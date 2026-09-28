@@ -1,0 +1,168 @@
+# Local development. Optional overrides: copy .env.example to .env.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: postgres
+      IAM_DB_PASSWORD: ${IAM_DB_PASSWORD:-iam_dev_password}
+      PLATFORM_TENANT_DB_PASSWORD: ${PLATFORM_TENANT_DB_PASSWORD:-platform_tenant_dev_password}
+      COMPANY_MEMBERSHIP_DB_PASSWORD: ${COMPANY_MEMBERSHIP_DB_PASSWORD:-company_membership_dev_password}
+      COMMUNITY_EVENT_DB_PASSWORD: ${COMMUNITY_EVENT_DB_PASSWORD:-community_event_dev_password}
+      B2B_NETWORKING_DB_PASSWORD: ${B2B_NETWORKING_DB_PASSWORD:-b2b_networking_dev_password}
+      BILLING_PAYMENT_DB_PASSWORD: ${BILLING_PAYMENT_DB_PASSWORD:-billing_payment_dev_password}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-notification_dev_password}
+      INSIGHTS_AUDIT_DB_PASSWORD: ${INSIGHTS_AUDIT_DB_PASSWORD:-insights_audit_dev_password}
+      AI_DB_PASSWORD: ${AI_DB_PASSWORD:-ai_dev_password}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres18-data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  gateway:
+    build:
+      context: ..
+      dockerfile: gateway/src/BizConnect.Gateway/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Routes__0__DownstreamHostAndPorts__0__Host: iam-service
+      Routes__0__DownstreamHostAndPorts__0__Port: "8080"
+      Routes__1__DownstreamHostAndPorts__0__Host: platform-tenant-service
+      Routes__1__DownstreamHostAndPorts__0__Port: "8080"
+      Routes__2__DownstreamHostAndPorts__0__Host: company-membership-service
+      Routes__2__DownstreamHostAndPorts__0__Port: "8080"
+      Routes__3__DownstreamHostAndPorts__0__Host: community-event-service
+      Routes__3__DownstreamHostAndPorts__0__Port: "8080"
+      Routes__4__DownstreamHostAndPorts__0__Host: b2b-networking-service
+      Routes__4__DownstreamHostAndPorts__0__Port: "8080"
+      Routes__5__DownstreamHostAndPorts__0__Host: billing-payment-service
+      Routes__5__DownstreamHostAndPorts__0__Port: "8080"
+      Routes__6__DownstreamHostAndPorts__0__Host: notification-service
+      Routes__6__DownstreamHostAndPorts__0__Port: "8080"
+      Routes__7__DownstreamHostAndPorts__0__Host: insights-audit-service
+      Routes__7__DownstreamHostAndPorts__0__Port: "8080"
+    ports:
+      - "5000:8080"
+    depends_on:
+      - iam-service
+      - platform-tenant-service
+      - company-membership-service
+      - community-event-service
+      - b2b-networking-service
+      - billing-payment-service
+      - notification-service
+      - insights-audit-service
+
+  iam-service:
+    build:
+      context: ..
+      dockerfile: services/iam-service/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=iam_db;Username=iam_user;Password=${IAM_DB_PASSWORD:-iam_dev_password}"
+    ports:
+      - "5100:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  platform-tenant-service:
+    build:
+      context: ..
+      dockerfile: services/platform-tenant-service/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=platform_tenant_db;Username=platform_tenant_user;Password=${PLATFORM_TENANT_DB_PASSWORD:-platform_tenant_dev_password}"
+    ports:
+      - "5101:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  company-membership-service:
+    build:
+      context: ..
+      dockerfile: services/company-membership-service/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=company_membership_db;Username=company_membership_user;Password=${COMPANY_MEMBERSHIP_DB_PASSWORD:-company_membership_dev_password}"
+    ports:
+      - "5102:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  community-event-service:
+    build:
+      context: ..
+      dockerfile: services/community-event-service/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=community_event_db;Username=community_event_user;Password=${COMMUNITY_EVENT_DB_PASSWORD:-community_event_dev_password}"
+    ports:
+      - "5103:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  b2b-networking-service:
+    build:
+      context: ..
+      dockerfile: services/b2b-networking-service/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=b2b_networking_db;Username=b2b_networking_user;Password=${B2B_NETWORKING_DB_PASSWORD:-b2b_networking_dev_password}"
+    ports:
+      - "5104:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  billing-payment-service:
+    build:
+      context: ..
+      dockerfile: services/billing-payment-service/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=billing_payment_db;Username=billing_payment_user;Password=${BILLING_PAYMENT_DB_PASSWORD:-billing_payment_dev_password}"
+    ports:
+      - "5105:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  notification-service:
+    build:
+      context: ..
+      dockerfile: services/notification-service/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=notification_db;Username=notification_user;Password=${NOTIFICATION_DB_PASSWORD:-notification_dev_password}"
+    ports:
+      - "5106:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  insights-audit-service:
+    build:
+      context: ..
+      dockerfile: services/insights-audit-service/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=insights_audit_db;Username=insights_audit_user;Password=${INSIGHTS_AUDIT_DB_PASSWORD:-insights_audit_dev_password}"
+    ports:
+      - "5107:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres18-data:

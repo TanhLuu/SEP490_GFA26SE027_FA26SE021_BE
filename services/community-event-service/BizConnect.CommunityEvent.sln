@@ -1,0 +1,49 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.CommunityEvent.Domain", "src\BizConnect.CommunityEvent.Domain\BizConnect.CommunityEvent.Domain.csproj", "{00000004-0000-4000-8000-000000000001}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.CommunityEvent.Application", "src\BizConnect.CommunityEvent.Application\BizConnect.CommunityEvent.Application.csproj", "{00000004-0000-4000-8000-000000000002}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.CommunityEvent.Infrastructure", "src\BizConnect.CommunityEvent.Infrastructure\BizConnect.CommunityEvent.Infrastructure.csproj", "{00000004-0000-4000-8000-000000000003}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.CommunityEvent.API", "src\BizConnect.CommunityEvent.API\BizConnect.CommunityEvent.API.csproj", "{00000004-0000-4000-8000-000000000004}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.CommunityEvent.UnitTests", "tests\BizConnect.CommunityEvent.UnitTests\BizConnect.CommunityEvent.UnitTests.csproj", "{00000004-0000-4000-8000-000000000005}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.CommunityEvent.IntegrationTests", "tests\BizConnect.CommunityEvent.IntegrationTests\BizConnect.CommunityEvent.IntegrationTests.csproj", "{00000004-0000-4000-8000-000000000006}"
+EndProject
+Global
+    GlobalSection(SolutionConfigurationPlatforms) = preSolution
+        Debug|Any CPU = Debug|Any CPU
+        Release|Any CPU = Release|Any CPU
+    EndGlobalSection
+    GlobalSection(ProjectConfigurationPlatforms) = postSolution
+        {00000004-0000-4000-8000-000000000001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+        {00000004-0000-4000-8000-000000000001}.Debug|Any CPU.Build.0 = Debug|Any CPU
+        {00000004-0000-4000-8000-000000000001}.Release|Any CPU.ActiveCfg = Release|Any CPU
+        {00000004-0000-4000-8000-000000000001}.Release|Any CPU.Build.0 = Release|Any CPU
+        {00000004-0000-4000-8000-000000000002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+        {00000004-0000-4000-8000-000000000002}.Debug|Any CPU.Build.0 = Debug|Any CPU
+        {00000004-0000-4000-8000-000000000002}.Release|Any CPU.ActiveCfg = Release|Any CPU
+        {00000004-0000-4000-8000-000000000002}.Release|Any CPU.Build.0 = Release|Any CPU
+        {00000004-0000-4000-8000-000000000003}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+        {00000004-0000-4000-8000-000000000003}.Debug|Any CPU.Build.0 = Debug|Any CPU
+        {00000004-0000-4000-8000-000000000003}.Release|Any CPU.ActiveCfg = Release|Any CPU
+        {00000004-0000-4000-8000-000000000003}.Release|Any CPU.Build.0 = Release|Any CPU
+        {00000004-0000-4000-8000-000000000004}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+        {00000004-0000-4000-8000-000000000004}.Debug|Any CPU.Build.0 = Debug|Any CPU
+        {00000004-0000-4000-8000-000000000004}.Release|Any CPU.ActiveCfg = Release|Any CPU
+        {00000004-0000-4000-8000-000000000004}.Release|Any CPU.Build.0 = Release|Any CPU
+        {00000004-0000-4000-8000-000000000005}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+        {00000004-0000-4000-8000-000000000005}.Debug|Any CPU.Build.0 = Debug|Any CPU
+        {00000004-0000-4000-8000-000000000005}.Release|Any CPU.ActiveCfg = Release|Any CPU
+        {00000004-0000-4000-8000-000000000005}.Release|Any CPU.Build.0 = Release|Any CPU
+        {00000004-0000-4000-8000-000000000006}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+        {00000004-0000-4000-8000-000000000006}.Debug|Any CPU.Build.0 = Debug|Any CPU
+        {00000004-0000-4000-8000-000000000006}.Release|Any CPU.ActiveCfg = Release|Any CPU
+        {00000004-0000-4000-8000-000000000006}.Release|Any CPU.Build.0 = Release|Any CPU
+    EndGlobalSection
+EndGlobal
+

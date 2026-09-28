@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../BizConnect.CommunityEvent.Application/BizConnect.CommunityEvent.Application.csproj" />
+    <ProjectReference Include="../BizConnect.CommunityEvent.Infrastructure/BizConnect.CommunityEvent.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
+
