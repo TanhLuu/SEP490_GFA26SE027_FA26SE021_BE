@@ -2,6 +2,15 @@ using BizConnect.IAM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using BizConnect.IAM.Application.Abstractions;
+using BizConnect.IAM.Application.Common;
+using BizConnect.IAM.Infrastructure.Security;
+using BizConnect.IAM.Infrastructure.Services;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using BizConnect.IAM.Application.Features.Mfa;
+using BizConnect.IAM.Infrastructure.Integration;
 
 namespace BizConnect.IAM.Infrastructure;
 
@@ -13,7 +22,92 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         services.AddDbContext<IAMDbContext>(options => options.UseNpgsql(connectionString));
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddOptions<PasswordPolicyOptions>().Bind(configuration.GetSection("PasswordPolicy"))
+            .Validate(x => x.MinimumLength >= 8 && x.MaximumLength >= x.MinimumLength && x.MaximumLength <= 128
+                && x.RequireUppercase && x.RequireLowercase && x.RequireDigit && x.RequireNonAlphanumeric,
+                "Password length configuration is invalid.").ValidateOnStart();
+        services.AddOptions<AccountActionTokenOptions>().Bind(configuration.GetSection("AccountActionTokens"))
+            .Validate(x => x.EmailVerificationLifetime > TimeSpan.Zero && x.EmailVerificationLifetime <= TimeSpan.FromDays(30)
+                && x.PasswordResetLifetime > TimeSpan.Zero && x.PasswordResetLifetime <= TimeSpan.FromDays(1)
+                && x.RequestCooldown >= TimeSpan.Zero && x.RequestCooldown <= TimeSpan.FromDays(1),
+                "Action token duration configuration is invalid.").ValidateOnStart();
+        services.AddOptions<PasswordHasherOptions>()
+            .Configure(x => x.IterationCount = 210_000)
+            .Bind(configuration.GetSection("PasswordHashing"))
+            .Validate(x => x.IterationCount >= 100_000 && x.IterationCount <= 2_000_000
+                && x.CompatibilityMode == PasswordHasherCompatibilityMode.IdentityV3,
+                "Password hashing must use IdentityV3 and an appropriate work factor.").ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<PasswordPolicyOptions>>().Value);
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<AccountActionTokenOptions>>().Value);
+        services.AddSingleton<IPasswordHasher, AccountPasswordHasher>();
+        services.AddSingleton<ISecureTokenService, SecureTokenService>();
+        services.AddScoped<IAccountLifecycleStore, AccountLifecycleStore>();
+        services.TryAddSingleton<IAccountActionMessageSender, UnconfiguredAccountActionMessageSender>();
+        services.AddOptions<LoginSecurityOptions>().Bind(configuration.GetSection("LoginSecurity"))
+            .Validate(x => x.MaxFailedAttempts > 0 && x.MaxFailedAttempts <= 100 && x.LockoutDuration > TimeSpan.Zero
+                && x.LockoutDuration <= TimeSpan.FromDays(1), "Login security configuration is invalid.").ValidateOnStart();
+        services.AddOptions<SessionOptions>().Bind(configuration.GetSection("Session"))
+            .Validate(x => x.IdleTimeout > TimeSpan.Zero && x.AbsoluteLifetime >= x.IdleTimeout && x.AbsoluteLifetime <= TimeSpan.FromDays(90)
+                && x.ActivityUpdateInterval > TimeSpan.Zero && x.ActivityUpdateInterval < x.IdleTimeout,
+                "Session configuration is invalid.").ValidateOnStart();
+        services.AddOptions<RefreshTokenOptions>().Bind(configuration.GetSection("RefreshToken"))
+            .Validate(x => x.Lifetime > TimeSpan.Zero && x.Lifetime <= TimeSpan.FromDays(90), "Refresh configuration is invalid.").ValidateOnStart();
+        services.AddOptions<JwtOptions>().Bind(configuration.GetSection("Jwt"))
+            .Validate(x => !string.IsNullOrWhiteSpace(x.Issuer) && !string.IsNullOrWhiteSpace(x.Audience)
+                && !string.IsNullOrWhiteSpace(x.KeyId) && x.AccessTokenLifetime > TimeSpan.Zero && x.AccessTokenLifetime <= TimeSpan.FromHours(1)
+                && x.ClockSkew >= TimeSpan.Zero && x.ClockSkew <= TimeSpan.FromMinutes(1), "JWT configuration is invalid.").ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<LoginSecurityOptions>>().Value);
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<SessionOptions>>().Value);
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<RefreshTokenOptions>>().Value);
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<JwtOptions>>().Value);
+        services.AddSingleton<IRsaSigningKeys, FileRsaSigningKeys>();
+        services.AddSingleton<IAccessTokenService, JwtAccessTokenService>();
+        services.AddSingleton<IDummyPasswordVerifier, DummyPasswordVerifier>();
+        services.AddHostedService<AuthenticationStartup>();
+        services.AddScoped<IAuthenticationStore, AuthenticationStore>();
+        services.AddScoped<ISessionAccessValidator, SessionAccessValidator>();
+        services.AddOptions<TotpOptions>().Bind(configuration.GetSection("Totp"))
+            .Validate(x => !string.IsNullOrWhiteSpace(x.Issuer) && x.Issuer.Length <= 100 && x.Digits == 6 && x.PeriodSeconds == 30
+                && x.AllowedPastWindows is >= 0 and <= 1 && x.AllowedFutureWindows is >= 0 and <= 1
+                && x.MfaChallengeLifetime > TimeSpan.Zero && x.MfaChallengeLifetime <= TimeSpan.FromMinutes(10)
+                && x.RecentMfaLifetime > TimeSpan.Zero && x.RecentMfaLifetime <= TimeSpan.FromMinutes(30)
+                && x.SetupLifetime > TimeSpan.Zero && x.SetupLifetime <= TimeSpan.FromHours(1)
+                && x.RecoveryCodeCount is >= 1 and <= 20, "TOTP configuration is invalid.").ValidateOnStart();
+        services.AddOptions<MfaEncryptionOptions>().Bind(configuration.GetSection("MfaEncryption"))
+            .Validate(x => x.IsValid(), "MFA encryption configuration is invalid.").ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<TotpOptions>>().Value);
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<MfaEncryptionOptions>>().Value);
+        services.AddSingleton<IMfaSecretProtector, AesMfaSecretProtector>();
+        services.AddSingleton<ITotpService, TotpService>();
+        services.AddSingleton<IRecoveryCodeService, RecoveryCodeService>();
+        services.AddSingleton<IMfaChallengeTokens, MfaChallengeTokens>();
+        services.AddScoped<IMfaStore, MfaStore>();
+        services.AddScoped<IMfaRequirementEvaluator, MfaStore>();
+        services.AddScoped<IAuthorizationStore, AuthorizationStore>();
+        services.TryAddSingleton<IScopeRelationshipValidator, UnverifiedScopeRelationshipValidator>();
+        services.AddScoped<IAuthorizationSeeder, AuthorizationSeeder>();
+        services.AddHostedService<AuthorizationSeedStartup>();
+        services.AddScoped<IAccessInvitationStore, AccessInvitationStore>();
+        services.AddScoped<IAccountAdministrationStore, AccountAdministrationStore>();
+        services.AddScoped<ILastSuperAdminGuard, AccountAdministrationStore>();
+        services.TryAddSingleton<IAccessInvitationMessageSender, UnconfiguredAccessInvitationMessageSender>();
+        services.AddOptions<Application.Features.Invitations.AccessInvitationOptions>().Bind(configuration.GetSection("AccessInvitation"))
+            .Validate(x => x.IsValid(), "Access invitation lifetime/cooldown configuration is invalid.").ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<Application.Features.Invitations.AccessInvitationOptions>>().Value);
+        services.AddOptions<Application.Features.Administration.BootstrapSuperAdminOptions>().Bind(configuration.GetSection("BootstrapSuperAdmin"))
+            .Validate(x => x.IsValid(), "Enabled Super Admin bootstrap requires an explicit valid email.").ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<Application.Features.Administration.BootstrapSuperAdminOptions>>().Value);
+        // Seed precedes bootstrap. Bootstrap is disabled by default and has no HTTP route.
+        services.AddHostedService<SuperAdminBootstrapStartup>();
+        services.AddScoped<IntegrationContext>();
+        services.AddOptions<MessagingOptions>().Bind(configuration.GetSection("Messaging"))
+            .Validate(x => x.IsValid(), "Messaging budgets are invalid.").ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<MessagingOptions>>().Value);
+        services.TryAddSingleton<IIntegrationEventPublisher, UnconfiguredIntegrationPublisher>();
+        services.AddScoped<IIntegrationEventReceiver, InboxReceiver>();
+        services.AddScoped<OutboxDispatcher>();
+        services.AddHostedService<OutboxWorker>();
         return services;
     }
 }
-

@@ -1,20 +1,81 @@
 using BizConnect.IAM.Application;
 using BizConnect.IAM.Infrastructure;
+using BizConnect.IAM.API.Extensions;
+using BizConnect.IAM.API.Middleware;
+using Microsoft.AspNetCore.Mvc;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    })
+    .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = context =>
+        new BadRequestObjectResult(new ProblemDetails
+        {
+            Status = 400, Title = "Invalid request.",
+            Extensions = { ["code"] = "VALIDATION_ERROR", ["traceId"] = context.HttpContext.TraceIdentifier,
+                ["correlationId"] = context.HttpContext.Items["correlationId"] }
+        }));
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-builder.Services.AddProblemDetails();
-builder.Services.AddHealthChecks();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+    { Type = Microsoft.OpenApi.Models.SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT" });
+    options.OperationFilter<BearerOperationFilter>();
+    options.OperationFilter<AuthenticationOperationFilter>();
+    options.OperationFilter<AuthorizationOperationFilter>();
+    options.OperationFilter<AdministrationOperationFilter>();
+});
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
+{
+    context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
+    context.ProblemDetails.Extensions["correlationId"] = context.HttpContext.Items["correlationId"];
+});
+builder.Services.AddOperationalSecurity(builder.Configuration);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<BizConnect.IAM.Application.Abstractions.ICurrentAccount, CurrentAccount>();
+builder.Services.AddAuthentication(Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddSingleton<Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions>, ConfigureBearer>();
+builder.Services.AddScoped<SessionBearerEvents>();
+builder.Services.AddAuthorization();
+builder.Services.AddOptions<AuthRateLimitOptions>().Bind(builder.Configuration.GetSection("AuthRateLimit"))
+    .Validate(x => x.PermitLimit > 0 && x.PermitLimit <= 10000 && x.WindowSeconds > 0 && x.WindowSeconds <= 3600,
+        "Auth rate limit configuration is invalid.").ValidateOnStart();
+builder.Services.AddOptions<AuthenticationRateOptions>().Bind(builder.Configuration.GetSection("AuthenticationRateLimit"))
+    .Validate(x => x.LoginPermitLimit > 0 && x.LoginPermitLimit <= 10000 && x.RefreshPermitLimit > 0 && x.RefreshPermitLimit <= 10000
+        && x.WindowSeconds > 0 && x.WindowSeconds <= 3600, "Authentication rate configuration is invalid.").ValidateOnStart();
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddPolicy<string, AuthRateLimitPolicy>("iam-public");
+    options.AddPolicy<string, LoginRatePolicy>("iam-login");
+    options.AddPolicy<string, RefreshRatePolicy>("iam-refresh");
+    options.AddPolicy<string, MfaRateLimitPolicy>("iam-mfa");
+    options.AddPolicy<string, InvitationRateLimitPolicy>("iam-invitations");
+});
+builder.Services.AddOptions<MfaRateLimitOptions>().Bind(builder.Configuration.GetSection("MfaRateLimit"))
+    .Validate(x => x.PermitLimit > 0 && x.PermitLimit <= 10000 && x.WindowSeconds > 0 && x.WindowSeconds <= 3600,
+        "MFA rate configuration is invalid.").ValidateOnStart();
+builder.Services.AddOptions<InvitationRateLimitOptions>().Bind(builder.Configuration.GetSection("InvitationRateLimit"))
+    .Validate(x => x.PermitLimit > 0 && x.PermitLimit <= 10000 && x.WindowSeconds > 0 && x.WindowSeconds <= 3600,
+        "Invitation rate limit configuration is invalid.").ValidateOnStart();
 
 var app = builder.Build();
 
-app.UseExceptionHandler();
+app.UseForwardedHeaders();
+app.UseMiddleware<RequestSecurityMiddleware>();
+app.UseMiddleware<IamExceptionMiddleware>();
 app.UseStatusCodePages();
+app.UseRouting();
+app.UseCors("iam");
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
@@ -29,8 +90,9 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 }
 
 app.MapControllers();
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health", new() { Predicate = _ => false });
+app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
+app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") });
 app.Run();
 
 public partial class Program { }
-
