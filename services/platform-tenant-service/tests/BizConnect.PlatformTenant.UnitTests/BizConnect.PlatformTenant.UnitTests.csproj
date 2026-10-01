@@ -10,8 +10,13 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/BizConnect.PlatformTenant.API/BizConnect.PlatformTenant.API.csproj" />
     <ProjectReference Include="../../src/BizConnect.PlatformTenant.Domain/BizConnect.PlatformTenant.Domain.csproj" />
     <ProjectReference Include="../../src/BizConnect.PlatformTenant.Application/BizConnect.PlatformTenant.Application.csproj" />
+    <ProjectReference Include="../../src/BizConnect.PlatformTenant.Infrastructure/BizConnect.PlatformTenant.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
 

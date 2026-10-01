@@ -10,6 +10,9 @@ services:
     depends_on: !reset {}
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres-pgvector;Port=5432;Database=platform_tenant_db;Username=platform_tenant_user;Password=${PLATFORM_TENANT_DB_PASSWORD:-platform_tenant_dev_password}"
+      Jwt__Issuer: "${JWT_ISSUER:-BizConnect.IAM}"
+      Jwt__Audience: "${JWT_PLATFORM_TENANT_AUDIENCE:-BizConnect.PlatformTenant}"
+      Jwt__SigningKey: "${JWT_SIGNING_KEY:-local-development-only-signing-key-change-me}"
   company-membership-service:
     depends_on: !reset {}
     environment:

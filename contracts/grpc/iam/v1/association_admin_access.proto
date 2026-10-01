@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package bizconnect.iam.v1;
+
+option csharp_namespace = "BizConnect.Contracts.Iam.V1";
+
+service IamTenantAccess {
+  rpc PrepareAssociationAdminAccess (AssociationAdminAccessRequest)
+      returns (AssociationAdminAccessResponse);
+  rpc ActivateAssociationAdminAccess (AssociationAdminAccessRequest)
+      returns (AssociationAdminAccessResponse);
+}
+
+message AssociationAdminAccessRequest {
+  string command_id = 1;
+  string account_id = 2;
+  string tenant_id = 3;
+}
+
+message AssociationAdminAccessResponse {
+  bool succeeded = 1;
+  bool already_applied = 2;
+  string error_code = 3;
+  string message = 4;
+}

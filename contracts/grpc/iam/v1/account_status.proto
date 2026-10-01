@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package bizconnect.iam.v1;
+
+option csharp_namespace = "BizConnect.Contracts.Iam.V1";
+
+service IamAccountStatus {
+  rpc GetAccountStatus (GetAccountStatusRequest) returns (GetAccountStatusResponse);
+}
+
+message GetAccountStatusRequest {
+  string account_id = 1;
+}
+
+message GetAccountStatusResponse {
+  string account_id = 1;
+  bool exists = 2;
+  string status = 3;
+  bool email_verified = 4;
+  bool usable = 5;
+}
