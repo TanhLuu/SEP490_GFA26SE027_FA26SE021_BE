@@ -10,7 +10,9 @@
 
 ## Base URL, headers và correlation
 
-Local trực tiếp `http://localhost:5100`; Ocelot `http://localhost:5000/iam`. Ví dụ gateway: `/iam/api/accounts/me`. Production dùng HTTPS origin do deployment cấp. Swagger trực tiếp `/swagger` chỉ trong Development. Path trong catalog tương đối với base URL.
+Web/Mobile local dùng API Gateway `http://localhost:5000/iam`, ví dụ `GET http://localhost:5000/iam/api/accounts/me`. Production FE dùng HTTPS Gateway origin do deployment cấp.
+
+Direct IAM `https://localhost:58513` dành cho backend development/debugging; Swagger `https://localhost:58513/swagger/index.html` chỉ trong Development. Profile Visual Studio giữ HTTP `http://localhost:58514`, là target của Ocelot local (`DownstreamScheme=http`), để Gateway không phụ thuộc trust HTTPS certificate của IAM. Docker dùng `http://iam-service:8080`; host published IAM `http://localhost:5100` là execution mode riêng của Compose. Path trong catalog tương đối với base URL; các API path qua Gateway có thêm `/iam`.
 
 JSON camelCase; Content-Type application/json. Bearer header chỉ nhận access JWT, không nhận refresh/MFA challenge. Không có X-Tenant-ID/X-Company-ID thay scope query/body. X-Correlation-ID tùy chọn, 1–64 ASCII chữ/số hoặc `-_.`; sai thì server tạo ID mới, luôn trả response header. CORS mặc định không cho cross-origin; cấu hình explicit allowed origins. Forwarded headers chỉ tin proxy IP khai báo. Các response identity đặt Cache-Control no-store, Pragma no-cache, nosniff và no-referrer.
 

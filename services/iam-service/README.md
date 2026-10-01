@@ -22,7 +22,7 @@ dotnet restore BizConnect.IAM.sln
 dotnet build BizConnect.IAM.sln --no-restore
 # Set IAM_TEST_DB_CONNECTION before running the full suite (see below).
 dotnet test BizConnect.IAM.sln --no-build
-dotnet run --project src/BizConnect.IAM.API -- --environment Development --urls http://localhost:5100
+dotnet run --project src/BizConnect.IAM.API --launch-profile BizConnect.IAM.API
 ```
 
 Endpoints: `/health`, `/api/system/info`, and `/swagger` (Development only).
@@ -32,6 +32,91 @@ Configure the connection, RSA keys and MFA encryption key before starting the AP
 Set `ConnectionStrings__DefaultConnection` through environment variables or a secret store.
 No startup database creation or migrations run. HTTPS redirection is opt-in via
 `HttpsRedirection__Enabled=true` when TLS is configured.
+
+## Local Development
+
+Profile `BizConnect.IAM.API` trong `Properties/launchSettings.json` chạy Development với các URL cố định:
+
+| Mục đích | URL |
+| --- | --- |
+| Direct API / debug backend | https://localhost:58513 |
+| Swagger | https://localhost:58513/swagger/index.html |
+| HTTP local / Gateway downstream | http://localhost:58514 |
+| Gateway cho Web/Mobile | http://localhost:5000/iam |
+| Docker host IAM (Compose) | http://localhost:5100 |
+| Docker internal IAM | http://iam-service:8080 |
+
+Visual Studio mở `/swagger` khi F5 với profile này. HTTPS dùng ASP.NET Core development certificate mặc định; nếu máy chưa trust, chạy `dotnet dev-certs https --trust`. Không export/commit certificate hoặc private key. Kiểm tra `GET https://localhost:58513/health` và `GET https://localhost:58513/api/system/info`.
+
+Gateway local giữ `DownstreamScheme=http`, target `localhost:58514`; public route `/iam/{everything}` không đổi. Compose ghi đè target thành `iam-service:8080`, còn port publish `5100:8080` vẫn dành riêng cho Docker. FE dùng Gateway; direct IAM dành cho backend development/debugging. `GlobalConfiguration:BaseUrl` mô tả URL Gateway; lệnh chạy Gateway phải bind `--urls http://localhost:5000`.
+
+`Jwt:Issuer` Development là `https://localhost:58513`, một định danh để ký/validate token, không phải cấu hình listener hoặc target Gateway. Đổi issuer local làm token phát hành với issuer cũ không còn hợp lệ; login lại. Environment/user-secrets có thể override issuer, cần dùng cùng giá trị cho bên ký và validate.
+
+## Local Development Secrets
+
+API thật cần cấu hình riêng; `dotnet test` không cấu hình máy developer. Test host dùng RSA-2048 trong bộ nhớ, issuer/audience/key ID test và AES ngẫu nhiên, đồng thời thay `IRsaSigningKeys`. API thật dùng `FileRsaSigningKeys` và fail-fast nếu thiếu cấu hình. Không bỏ `ValidateOnStart`, không dùng signing secret mặc định.
+
+Project API có `UserSecretsId` cố định `bizconnect-iam-api-local-development`. Khi chạy **Development**, `WebApplication.CreateBuilder` nạp appsettings → appsettings.Development → user-secrets → environment → command-line; provider sau ghi đè provider trước. User-secrets chỉ dành cho máy local, không phải vault production. Không commit key/password/token.
+
+| Configuration key | Required / validation | Local source / sensitivity |
+| --- | --- | --- |
+| `Jwt:Issuer` | Nonblank | appsettings.Development; non-secret |
+| `Jwt:Audience` | Nonblank | appsettings.Development; non-secret |
+| `Jwt:KeyId` | Nonblank; gắn với signing/verification key | appsettings.Development; non-secret |
+| `Jwt:PrivateKeyPath` | File PEM đọc được, có RSA private key, ít nhất2048-bit | Absolute path trong user-secrets; **nội dung file là secret** |
+| `Jwt:PublicKeyPath` | File PEM đọc được, RSA ít nhất2048-bit và matching private key | Absolute path trong user-secrets; public key không bí mật |
+| `Jwt:AccessTokenLifetime` | Optional default `00:15:00`; >0 và ≤`01:00:00` | Development config; non-secret |
+| `Jwt:ClockSkew` | Optional default `00:00:30`; ≥0 và ≤`00:01:00` | Development config; non-secret |
+| `MfaEncryption:ActiveKeyVersion` | Required; phải trỏ tới entry trong Keys | User-secrets; version non-secret |
+| `MfaEncryption:Keys:<version>` | Required active entry; mọi entry Base64 decode đúng32 bytes; version nonblank, ≤50 chars | User-secrets; **AES-256 key là secret** |
+| `ConnectionStrings:DefaultConnection` | PostgreSQL iam_db/iam_user; mật khẩu local đúng | User-secrets; **connection có password là secret** |
+
+JWT implementation nhận **đường dẫn file PEM**, không nhận PEM text/Base64 qua `Jwt:PrivateKeyPem` hoặc `Jwt:PublicKeyPem` (những keys đó không tồn tại). Loader kiểm tra private key ký được, public/private matching, không log material. PKCS#8 private PEM và SubjectPublicKeyInfo public PEM được hỗ trợ. `Totp` options đã có defaults hợp lệ: issuer BizConnect,6 digits/30s, past/future window0–1, challenge >0≤10m, recent-MFA >0≤30m, setup >0≤1h, recovery count1–20; không cần override nếu dùng defaults.
+
+Chạy **từ services/iam-service**, sau khi provision một development-only RSA key pair ở ngoài repository. Dùng path absolute; không paste multiline PEM vào user-secrets vì options nhận path. Các giá trị bên dưới là placeholders, phải thay ở máy local:
+
+```powershell
+$iamApiProject = 'src/BizConnect.IAM.API/BizConnect.IAM.API.csproj'
+dotnet user-secrets set 'Jwt:PrivateKeyPath' '<ABSOLUTE_DEVELOPMENT_RSA_PRIVATE_PEM_PATH>' --project $iamApiProject
+dotnet user-secrets set 'Jwt:PublicKeyPath' '<ABSOLUTE_DEVELOPMENT_RSA_PUBLIC_PEM_PATH>' --project $iamApiProject
+dotnet user-secrets set 'MfaEncryption:ActiveKeyVersion' 'development-v1' --project $iamApiProject
+dotnet user-secrets set 'MfaEncryption:Keys:development-v1' '<YOUR_MFA_ENCRYPTION_KEY_BASE64_32_BYTES>' --project $iamApiProject
+dotnet user-secrets set 'ConnectionStrings:DefaultConnection' 'Host=127.0.0.1;Port=5432;Database=iam_db;Username=iam_user;Password=<YOUR_LOCAL_IAM_DB_PASSWORD>' --project $iamApiProject
+
+# Non-secret JWT settings đã có trong appsettings.Development.json.
+# Chỉ dùng các dòng sau nếu muốn override tại máy này:
+dotnet user-secrets set 'Jwt:Issuer' 'https://localhost:58513' --project $iamApiProject
+dotnet user-secrets set 'Jwt:Audience' 'bizconnect.local' --project $iamApiProject
+dotnet user-secrets set 'Jwt:KeyId' 'iam-development-v1' --project $iamApiProject
+dotnet user-secrets set 'Jwt:AccessTokenLifetime' '00:15:00' --project $iamApiProject
+dotnet user-secrets set 'Jwt:ClockSkew' '00:00:30' --project $iamApiProject
+
+dotnet run --project $iamApiProject --launch-profile BizConnect.IAM.API
+```
+
+Nếu cần generate pair mới, OpenSSL example (PowerShell, không ghi keys vào repository; không ghi đè pair cũ):
+
+```powershell
+$iamDevKeyDirectory = Join-Path $env:LOCALAPPDATA 'BizConnect/IAM/DevelopmentKeys'
+New-Item -ItemType Directory -Force $iamDevKeyDirectory | Out-Null
+$iamDevPrivatePath = Join-Path $iamDevKeyDirectory 'jwt-private.pem'
+$iamDevPublicPath = Join-Path $iamDevKeyDirectory 'jwt-public.pem'
+if ((Test-Path -LiteralPath $iamDevPrivatePath) -or (Test-Path -LiteralPath $iamDevPublicPath)) {
+    throw 'Key files already exist; preserve them and configure their paths.'
+}
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out $iamDevPrivatePath
+if ($LASTEXITCODE -ne 0) { throw 'RSA private key generation failed.' }
+openssl pkey -in $iamDevPrivatePath -pubout -out $iamDevPublicPath
+if ($LASTEXITCODE -ne 0) { throw 'RSA public key generation failed.' }
+dotnet user-secrets set 'Jwt:PrivateKeyPath' $iamDevPrivatePath --project $iamApiProject
+dotnet user-secrets set 'Jwt:PublicKeyPath' $iamDevPublicPath --project $iamApiProject
+```
+
+AES key phải do CSPRNG sinh32 bytes và Base64 encode, không dùng password. Giữ nguyên key/version qua các lần restart; giữ keys cũ khi rotation để giải mã factor đã persist. Không tự regenerate lúc startup. Giới hạn quyền đọc key files cho local account. Không chạy `dotnet user-secrets list` để chụp/in secrets trong báo cáo.
+
+Environment là phương án thay thế với tên chính xác `Jwt__Issuer`, `Jwt__Audience`, `Jwt__KeyId`, `Jwt__PrivateKeyPath`, `Jwt__PublicKeyPath`, `Jwt__AccessTokenLifetime`, `Jwt__ClockSkew`, `MfaEncryption__ActiveKeyVersion`, `MfaEncryption__Keys__development-v1` và `ConnectionStrings__DefaultConnection`. Với tên chứa dấu `-`, dùng `Set-Item Env:MfaEncryption__Keys__development-v1 '<YOUR_MFA_ENCRYPTION_KEY>'`. **Đóng toàn bộ Visual Studio và mở lại sau khi thay environment ở User/Machine scope**; IDE đang chạy không tự reload environment. `$env:` chỉ ảnh hưởng process PowerShell và các process con, không cấu hình một Visual Studio đang mở. `IAM_TEST_DB_CONNECTION` chỉ dành cho fixture test, API không dùng nó làm connection string.
+
+Khởi động thành công rồi kiểm tra `/health`, `/health/live`, `/health/ready`, `/swagger` và `/swagger/v1/swagger.json`. API không tự migrate. Nếu chỉ có lỗi `JWT configuration is invalid`, kiểm tra issuer/audience/key ID và bounds trước; lỗi RSA riêng nghĩa là file/path/PEM/strength/matching không hợp lệ; lỗi MFA encryption nghĩa là key ring/version chưa đúng. Không log keys/password/tokens để debug. Login smoke cần account ACTIVE và email verified với credential đã biết; khi chưa có confidential email adapter thì không thể hoàn tất public verification chỉ qua Swagger, không dùng backdoor/SQL bypass.
 
 ## Docker
 
@@ -280,7 +365,7 @@ Generate a local development pair (OpenSSL example, from this service directory)
 New-Item -ItemType Directory -Force .secrets | Out-Null
 openssl genrsa -out .secrets/iam-jwt-private.pem 3072
 openssl rsa -in .secrets/iam-jwt-private.pem -pubout -out .secrets/iam-jwt-public.pem
-$env:Jwt__Issuer = 'https://localhost:5100'
+$env:Jwt__Issuer = 'https://localhost:58513'
 $env:Jwt__Audience = 'bizconnect-api'
 $env:Jwt__KeyId = 'iam-local-1'
 $env:Jwt__PrivateKeyPath = (Resolve-Path .secrets/iam-jwt-private.pem).Path

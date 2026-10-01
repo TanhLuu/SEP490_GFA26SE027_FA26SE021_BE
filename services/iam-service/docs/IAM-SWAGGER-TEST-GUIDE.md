@@ -4,10 +4,12 @@
 
 Cần SDK tương thích net8.0, PostgreSQL local đã có iam_db và application user iam_user, quyền tạo isolated test schema khi chạy test. Không dùng postgres làm application user; không drop/recreate database. Chạy từ services/iam-service.
 
+Khuyến nghị cấu hình bền vững bằng **dotnet user-secrets** của API trước khi chạy Visual Studio: xem [Local Development Secrets](../README.md#local-development-secrets) để biết exact JWT/MFA keys, validators và lệnh PowerShell. JWT nhận **absolute PEM file paths**; private RSA/AES/DB password nằm ngoài Git. Test host tự inject keys không chứng minh API thật đã được cấu hình. `IAM_TEST_DB_CONNECTION` không phải connection setting của API. Khi thay environment User/Machine scope, đóng toàn bộ Visual Studio và mở lại. Block bên dưới là phương án process-environment thay thế; các giá trị env có ưu tiên cao hơn user-secrets.
+
 ```powershell
 $env:ConnectionStrings__DefaultConnection='Host=127.0.0.1;Port=5432;Database=iam_db;Username=iam_user;Password=<YOUR_LOCAL_IAM_DB_PASSWORD>'
 $env:IAM_TEST_DB_CONNECTION=$env:ConnectionStrings__DefaultConnection
-$env:Jwt__Issuer='https://iam.local.test'
+$env:Jwt__Issuer='https://localhost:58513'
 $env:Jwt__Audience='bizconnect.local'
 $env:Jwt__KeyId='local-v1'
 $env:Jwt__PrivateKeyPath='<ABSOLUTE_PRIVATE_PEM_PATH>'
@@ -21,14 +23,16 @@ dotnet restore BizConnect.IAM.sln
 dotnet build BizConnect.IAM.sln --no-restore
 dotnet ef migrations has-pending-model-changes --project src/BizConnect.IAM.Infrastructure --startup-project src/BizConnect.IAM.Infrastructure --no-build
 dotnet test BizConnect.IAM.sln --no-build
-dotnet run --project src/BizConnect.IAM.API -- --environment Development --urls http://localhost:5100
+dotnet run --project src/BizConnect.IAM.API --launch-profile BizConnect.IAM.API
 ```
 
 PowerShell dùng tên environment có dấu `-` bằng Set-Item nếu shell không chấp nhận assignment trực tiếp: `Set-Item Env:MfaEncryption__Keys__local-v1 '<BASE64_32_RANDOM_BYTES>'`. Thay placeholders thật ở máy local, không commit. RSA PEM phải matching, tối thiểu 2048 bit; provision ngoài repository và giới hạn quyền đọc. MFA key là 32 random bytes Base64, không dùng password làm key. Giữ key version cũ để giải mã factor hiện có khi rotation; không regenerate key mỗi startup thật. Automated test tự tạo RSA/AES ephemeral.
 
 API không tự migrate. Kiểm database trước; khi cần áp migration đã review: `dotnet ef database update --project src/BizConnect.IAM.Infrastructure --startup-project src/BizConnect.IAM.Infrastructure`. Hiện đúng 17 business tables + __EFMigrationsHistory, không cần migration mới cho audit này.
 
-Swagger `http://localhost:5100/swagger`; JSON `/swagger/v1/swagger.json`. Authorize nhận **JWT thuần** trong HTTP bearer scheme, không nhập tiền tố Bearer lần nữa. Swagger tự gửi header. Logout/rotate/re-auth cần cập nhật Authorize bằng token mới. Test trực tiếp IAM trước khi qua gateway.
+Direct IAM Development: `https://localhost:58513`. Swagger: `https://localhost:58513/swagger/index.html`; JSON: `https://localhost:58513/swagger/v1/swagger.json`. Profile cũng giữ HTTP `http://localhost:58514` để Gateway local gọi IAM. HTTPS dùng ASP.NET Core development certificate; nếu chưa trust, chạy `dotnet dev-certs https --trust`, không export/commit certificate. Authorize nhận **JWT thuần** trong HTTP bearer scheme, không nhập tiền tố Bearer lần nữa. Swagger tự gửi header. Logout/rotate/re-auth cần cập nhật Authorize bằng token mới. Test trực tiếp IAM trước khi qua gateway.
+
+Ví dụ không cần Bearer: `GET https://localhost:58513/health`, `GET https://localhost:58513/health/ready`, `GET https://localhost:58513/api/system/info`. Có access JWT hợp lệ: `GET https://localhost:58513/api/accounts/me`.
 
 ## Secret delivery và bootstrap
 
@@ -61,7 +65,7 @@ Catalog bên dưới mô tả mỗi endpoint, body/response, permission/scope/MF
 
 ## Base URL, headers và correlation
 
-Local trực tiếp `http://localhost:5100`; Ocelot `http://localhost:5000/iam`. Ví dụ gateway: `/iam/api/accounts/me`. Production dùng HTTPS origin do deployment cấp. Swagger trực tiếp `/swagger` chỉ trong Development. Path trong catalog tương đối với base URL.
+Direct IAM local để debug backend: `https://localhost:58513`; Swagger `https://localhost:58513/swagger/index.html` chỉ trong Development. Web/Mobile dùng Ocelot `http://localhost:5000/iam`, ví dụ `GET http://localhost:5000/iam/api/accounts/me`. Gateway local gọi `http://localhost:58514`; Docker gọi `http://iam-service:8080` và publish IAM ra host `http://localhost:5100`. Production FE dùng HTTPS Gateway origin do deployment cấp. Path trong catalog tương đối với base URL.
 
 JSON camelCase; Content-Type application/json. Bearer header chỉ nhận access JWT, không nhận refresh/MFA challenge. Không có X-Tenant-ID/X-Company-ID thay scope query/body. X-Correlation-ID tùy chọn, 1–64 ASCII chữ/số hoặc `-_.`; sai thì server tạo ID mới, luôn trả response header. CORS mặc định không cho cross-origin; cấu hình explicit allowed origins. Forwarded headers chỉ tin proxy IP khai báo. Các response identity đặt Cache-Control no-store, Pragma no-cache, nosniff và no-referrer.
 
