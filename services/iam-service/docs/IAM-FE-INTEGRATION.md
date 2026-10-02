@@ -2,17 +2,17 @@
 
 ## Phạm vi và client product rule
 
-Đối chiếu implementation và test ngày 01-10-2026. IAM có 58 controller operations và 3 health routes: **61 endpoints**. Ví dụ là dữ liệu giả; không chứa credential local. Source của contract là controller, application validation và DTO thực tế. Không có Company/Association profile API trong IAM.
+Đối chiếu implementation và test ngày 02-10-2026. IAM có 58 controller operations và 3 health routes: **61 endpoints**. Ví dụ là dữ liệu giả; không chứa credential local. Source của contract là controller, application validation và DTO thực tế. Không có Company/Association profile API trong IAM.
 
-**WEB:** SUPER_ADMIN, ASSOCIATION_ADMIN, BUSINESS_OWNER, TENANT custom staff, COMPANY custom staff đều được hỗ trợ.
+**WEB:** SUPER_ADMIN, ASSOCIATION_ADMIN, BUSINESS_OWNER, Association custom staff đều được hỗ trợ.
 
-**MOBILE:** BUSINESS_OWNER ONLY. SUPER_ADMIN, ASSOCIATION_ADMIN, TENANT staff và COMPANY staff không thuộc phạm vi Mobile. Đây là quy tắc bề mặt sản phẩm, không thay backend authorization; không dùng User-Agent/X-Client-Type để cấp quyền. Common auth/profile/session/password/optional MFA và effective permissions có Mobile=YES cho Business Owner. Role/staff/invitation/admin management là Web-only. Một account có nhiều role vẫn được server đánh giá theo quyền hiệu lực.
+**MOBILE:** BUSINESS_OWNER ONLY. SUPER_ADMIN, ASSOCIATION_ADMIN, Association staff không thuộc phạm vi Mobile. Đây là quy tắc bề mặt sản phẩm, không thay backend authorization; không dùng User-Agent/X-Client-Type để cấp quyền. Common auth/profile/session/password/optional MFA và effective permissions có Mobile=YES cho Business Owner. Role/staff/invitation/admin management là Web-only. Mỗi account tối đa một ACTIVE role toàn cục. FE routing dựa trên role đó; không có role switcher cho nhiều active roles.
 
 ## Base URL, headers và correlation
 
 Web/Mobile local dùng API Gateway `http://localhost:5000/iam`, ví dụ `GET http://localhost:5000/iam/api/accounts/me`. Production FE dùng HTTPS Gateway origin do deployment cấp.
 
-Direct IAM `https://localhost:58513` dành cho backend development/debugging; Swagger `https://localhost:58513/swagger/index.html` chỉ trong Development. Profile Visual Studio giữ HTTP `http://localhost:58514`, là target của Ocelot local (`DownstreamScheme=http`), để Gateway không phụ thuộc trust HTTPS certificate của IAM. Docker dùng `http://iam-service:8080`; host published IAM `http://localhost:5100` là execution mode riêng của Compose. Path trong catalog tương đối với base URL; các API path qua Gateway có thêm `/iam`.
+Direct IAM `https://localhost:5100` dành cho backend development/debugging; Swagger `https://localhost:5100/swagger/index.html` chỉ trong Development. Profile Visual Studio và Ocelot local đều dùng HTTPS `localhost:5100`. Docker gọi `http://iam-service:8080`, publish host `http://localhost:5100`. Chạy một mode IAM local hoặc Docker tại một thời điểm vì dùng cùng host port5100. Path trong catalog tương đối với base URL; các API path qua Gateway có thêm `/iam`.
 
 JSON camelCase; Content-Type application/json. Bearer header chỉ nhận access JWT, không nhận refresh/MFA challenge. Không có X-Tenant-ID/X-Company-ID thay scope query/body. X-Correlation-ID tùy chọn, 1–64 ASCII chữ/số hoặc `-_.`; sai thì server tạo ID mới, luôn trả response header. CORS mặc định không cho cross-origin; cấu hình explicit allowed origins. Forwarded headers chỉ tin proxy IP khai báo. Các response identity đặt Cache-Control no-store, Pragma no-cache, nosniff và no-referrer.
 
@@ -54,11 +54,13 @@ Voluntary: login -> me/mfa/totp/setup(currentPassword) -> confirm(factorId,code)
 
 ## RBAC, role, permission và scope
 
+Chỉ SYSTEM SUPER_ADMIN (mọi Tenant) và ASSOCIATION_ADMIN (Tenant của mình) được tạo/sửa/activate/deactivate CUSTOM role và PUT RolePermission. Association CUSTOM staff luôn bị từ chối các thao tác này, kể cả role cũ chứa iam.roles.manage/iam.role_permissions.manage. Hai permission này không được delegate vào CUSTOM role; PUT/grant/invitation chứa chúng trả403 PERMISSION_NOT_ASSIGNABLE. Authorized Association manager vẫn được quản lý staff assignment/invitation đúng TENANT/UNIT nếu có đủ scoped permissions và mọi quyền cần delegate; BUSINESS_OWNER không có quyền này.
+
 Ba SYSTEM definitions đều PLATFORM-owned. SUPER_ADMIN assignment PLATFORM id=null; ASSOCIATION_ADMIN assignment TENANT UUID; BUSINESS_OWNER assignment COMPANY UUID. SYSTEM role immutable qua public CUSTOM-role APIs. SYSTEM role provisioning là bootstrap/event nội bộ.
 
-CUSTOM role chỉ TENANT/COMPANY-owned; mã uppercase ASCII A–Z/0–9/underscore, không trùng SYSTEM. Owner quyết định ai sửa định nghĩa; target scope quyết định nơi dùng quyền. TENANT role gán đúng TENANT hoặc UNIT có bằng chứng quan hệ; COMPANY role chỉ COMPANY đó. Adapter UNIT→TENANT authoritative chưa triển khai, suy quan hệ fail closed. Direct UNIT grant đã hợp lệ có thể đánh giá exact-unit. Không truy database service khác.
+CUSTOM role chỉ TENANT-owned; mã uppercase ASCII A–Z/0–9/underscore, không trùng SYSTEM. Owner quyết định ai sửa định nghĩa; target scope quyết định nơi dùng quyền. TENANT role gán đúng TENANT hoặc UNIT có bằng chứng quan hệ. COMPANY chỉ là target của SYSTEM BUSINESS_OWNER, không có Company custom role. Adapter UNIT→TENANT authoritative chưa triển khai, suy quan hệ fail closed. Direct UNIT grant đã hợp lệ có thể đánh giá exact-unit. Không truy database service khác.
 
-Đánh giá live: account/session/MFA, Role ACTIVE, Permission ACTIVE, assignment ACTIVE chưa revoke, effectiveFrom/expiresAt, scope. Tenant A không truy Tenant B, Company A không truy Company B; Tenant authority không tự thành Company authority. Không delegate quyền actor không có; phải custom-assignable và khớp owner/target. SUPER_ADMIN vẫn dùng catalog permission, không tin role claim client.
+Đánh giá live: account/session/MFA, Role ACTIVE, Permission ACTIVE, assignment ACTIVE chưa revoke, effectiveFrom/expiresAt, scope. Tenant A không truy Tenant B, Company A không truy Company B; Tenant authority không tự thành Company authority. Không delegate quyền actor không có; phải custom-assignable và khớp owner/target. SUPER_ADMIN vẫn dùng catalog permission, không tin role claim client. TENANT custom-delegation catalog có6 quyền, loại iam.roles.manage/iam.role_permissions.manage. PLATFORM catalog vẫn11; persisted IsCustomAssignable metadata của hai quyền cũ không vượt product policy và không dùng để hiện nút sửa role cho staff.
 
 me/permissions có thể trả mảng rỗng cho scope ngoài quyền; FE cache theo account+scope và reload sau mutation/403. Staff chỉ được thao tác khi có permission cụ thể trong matching scope, không phải mọi staff đều quản lý được.
 
@@ -78,7 +80,7 @@ Version gửi giá trị đọc gần nhất, integer không âm. 409 => reload,
 
 1. Register -> confidential verification delivery -> verify -> login; register không tự tạo role.
 2. Login đúng nhánh -> profile -> scope từ owning service -> effective permissions -> menu.
-3. Web: permissions catalog -> CUSTOM role -> PUT permission set (replace toàn bộ) -> grant account đã ACTIVE verified hoặc create invitation.
+3. Web SA/AA: permissions catalog -> CUSTOM role -> PUT permission set (replace toàn bộ). SA/AA/authorized Association manager: grant account ACTIVE verified hoặc create invitation theo scoped permissions; staff không sửa định nghĩa role.
 4. Inspect invitation -> accountExists=true: login đúng email rồi accept; false: accept/register. Registration chỉ token/password/displayName/phone, không cho chọn email/role/scope. Acceptance không trả JWT, login sau đó. Credential account hiện có không bị ghi đè.
 5. Resend sau cooldown 5 phút tạo ID/token mới và vô hiệu bản cũ; lifetime default 7 ngày. Expired/cancelled không accept. Inviter authority được revalidate khi accept, không cần inviter còn login.
 6. Admin đọc detail/version, nhập reason rồi suspend/reactivate hoặc lock/unlock. State mutation xoay stamp/revoke session; không self-disable hoặc loại SUPER_ADMIN khả dụng cuối. Force revoke giữ status; deactivate là bước cuối vì không có reactivate từ DEACTIVATED.
@@ -105,7 +107,7 @@ Media type application/problem+json. Không phụ thuộc stack/detail/provider 
 | 400 | VERSION_REQUIRED, INVALID_PAGINATION, INVALID_ASSIGNMENT_DATES, INVALID_ASSIGNMENT_STATUS, ROLE_INACTIVE | Sửa request |
 | 403 | FORBIDDEN, PERMISSION_NOT_ASSIGNABLE, SYSTEM_ROLE_IMMUTABLE | Dừng thao tác thiếu quyền |
 | 404 | RESOURCE_NOT_FOUND, ACCOUNT_NOT_FOUND, INVITATION_NOT_FOUND | Có thể resource bị giấu do scope |
-| 409 | CONCURRENCY_CONFLICT, EMAIL_ALREADY_REGISTERED, ROLE_CODE_ALREADY_EXISTS, ROLE_ASSIGNMENT_ALREADY_EXISTS | Reload hoặc dùng account/resource hiện có |
+| 409 | CONCURRENCY_CONFLICT, EMAIL_ALREADY_REGISTERED, ROLE_CODE_ALREADY_EXISTS, ROLE_ALREADY_ASSIGNED | Reload hoặc dùng account/resource hiện có |
 | 400/403 | ACCOUNT_NOT_ELIGIBLE | Kiểm verified/ACTIVE và operation |
 | 400/409 | INVITATION_INVALID | Token invalid hoặc cancel/resend state conflict |
 | 400 | INVITATION_ROLE_INVALID, INVALID_INVITATION_STATUS | Chọn CUSTOM ACTIVE role/filter |
@@ -122,73 +124,75 @@ Media type application/problem+json. Không phụ thuộc stack/detail/provider 
 
 **NOT A FRONTEND API:** Inbox, Outbox, IIntegrationEventReceiver, ISystemRoleAssignmentService và contracts/events/iam/v1. Không có public SYSTEM-role provisioning endpoint. Producer identity do transport xác thực, không tin payload tự khai. At-least-once cần consumer idempotent theo eventId. Trusted events: AssociationAdminAccessGrantedV1/RevokedV1 từ platform-tenant-service; BusinessOwnerAccessGrantedV1/RevokedV1 từ company-membership-service.
 
+**Current runtime: SMTP / Notification delivery NOT CONFIGURED / NOT VERIFIED.** Notification chưa triển khai delivery/configuration flow. Kiến trúc tương lai: SUPER_ADMIN cấu hình Platform SMTP operational values lúc runtime; Notification lưu mutable email configuration và có thể lưu SMTP credential được mã hóa at rest trong notification_db. Encryption/master key luôn nằm ngoài database và source code. Notification sở hữu email template/provider/delivery. IAM tiếp tục sở hữu action-token purpose/expiry/single-use/invalidation và credential-reset authority; không chuyển quyền reset credential cho Notification. Đây là kiến trúc dự kiến, không phải tính năng đã triển khai/kiểm chứng.
+
 Production email/Notification sender và broker publisher chưa có adapter cấu hình. Messaging disabled mặc định; enabled với publisher unconfigured làm readiness fail, không giả mark published. gRPC IAM và external scope-relationship adapter chưa triển khai; suite không chứng minh end-to-end của tám service còn lại.
 
 ## Endpoint / role / client matrix
 
-| Method | Endpoint | Permission | Scope | SUPER_ADMIN | ASSOCIATION_ADMIN | BUSINESS_OWNER | TENANT STAFF | COMPANY STAFF | Web | Mobile |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| POST | `/api/access-invitations` | iam.access_invitations.manage + iam.role_assignments.manage + delegated permissions | CUSTOM role; target TENANT/UNIT/COMPANY fixed in invitation. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| GET | `/api/access-invitations` | iam.access_invitations.read | CUSTOM role; target TENANT/UNIT/COMPANY fixed in invitation. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| GET | `/api/access-invitations/{id}` | iam.access_invitations.read | CUSTOM role; target TENANT/UNIT/COMPANY fixed in invitation. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| POST | `/api/access-invitations/{id}/cancel` | iam.access_invitations.manage | CUSTOM role; target TENANT/UNIT/COMPANY fixed in invitation. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| POST | `/api/access-invitations/{id}/resend` | iam.access_invitations.manage + iam.role_assignments.manage + delegated permissions | CUSTOM role; target TENANT/UNIT/COMPANY fixed in invitation. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| POST | `/api/access-invitations/inspect` | No invitee permission; valid token; accept requires matching verified account email | CUSTOM role; target TENANT/UNIT/COMPANY fixed in invitation. | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | NO |
-| POST | `/api/access-invitations/accept` | No invitee permission; valid token; accept requires matching verified account email | CUSTOM role; target TENANT/UNIT/COMPANY fixed in invitation. | YES | YES | YES | YES | YES | YES | NO |
-| POST | `/api/access-invitations/accept/register` | No invitee permission; valid token; accept requires matching verified account email | CUSTOM role; target TENANT/UNIT/COMPANY fixed in invitation. | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | NO |
-| GET | `/api/admin/accounts` | iam.accounts.read | PLATFORM, null ID | YES | NO | NO | NO | NO | YES | NO |
-| GET | `/api/admin/accounts/{id}` | iam.accounts.read | PLATFORM, null ID | YES | NO | NO | NO | NO | YES | NO |
-| POST | `/api/admin/accounts/{id}/suspend` | iam.accounts.manage | PLATFORM, null ID | YES | NO | NO | NO | NO | YES | NO |
-| POST | `/api/admin/accounts/{id}/reactivate` | iam.accounts.manage | PLATFORM, null ID | YES | NO | NO | NO | NO | YES | NO |
-| POST | `/api/admin/accounts/{id}/lock` | iam.accounts.manage | PLATFORM, null ID | YES | NO | NO | NO | NO | YES | NO |
-| POST | `/api/admin/accounts/{id}/unlock` | iam.accounts.manage | PLATFORM, null ID | YES | NO | NO | NO | NO | YES | NO |
-| POST | `/api/admin/accounts/{id}/deactivate` | iam.accounts.manage | PLATFORM, null ID | YES | NO | NO | NO | NO | YES | NO |
-| POST | `/api/admin/accounts/{id}/sessions/revoke` | iam.sessions.force_revoke | PLATFORM, null ID | YES | NO | NO | NO | NO | YES | NO |
-| POST | `/api/auth/register` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
-| POST | `/api/auth/verify-email` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
-| POST | `/api/auth/resend-verification` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
-| POST | `/api/auth/forgot-password` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
-| POST | `/api/auth/reset-password` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
-| POST | `/api/auth/login` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
-| POST | `/api/auth/refresh` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
-| POST | `/api/auth/logout` | None | Own account | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| POST | `/api/auth/logout-all` | None | Own account | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| GET | `/api/accounts/me/permissions` | None | Explicit scopeType/scopeId; unauthorized scope may return empty effective permissions | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| GET | `/api/accounts/me` | None | Own account | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| PATCH | `/api/accounts/me` | None | Own account | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| POST | `/api/accounts/me/change-password` | None | Own account | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| GET | `/api/accounts/me/sessions` | None | Own account | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| DELETE | `/api/accounts/me/sessions/{id}` | None | Own account | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| GET | `/api/accounts/me/devices` | None | Own account | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| DELETE | `/api/accounts/me/devices/{id}` | None | Own account | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| POST | `/api/auth/mfa/verify` | None | Purpose-bound MFA challenge | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
-| POST | `/api/auth/mfa/recovery` | None | Purpose-bound MFA challenge | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
-| POST | `/api/auth/mfa/enroll/totp/setup` | None | Purpose-bound MFA challenge | YES | YES | NO, role alone | NO, role alone | NO, role alone | YES | NO |
-| POST | `/api/auth/mfa/enroll/totp/confirm` | None | Purpose-bound MFA challenge | YES | YES | NO, role alone | NO, role alone | NO, role alone | YES | NO |
-| GET | `/api/accounts/me/mfa` | None | Own account | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| POST | `/api/accounts/me/mfa/totp/setup` | None | Own account | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| POST | `/api/accounts/me/mfa/totp/confirm` | None | Own account | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| POST | `/api/accounts/me/mfa/totp/reset` | None | Own account | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| POST | `/api/accounts/me/mfa/totp/reset/confirm` | None | Own account | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| POST | `/api/accounts/me/mfa/recovery-codes/regenerate` | None | Own account | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| POST | `/api/accounts/me/mfa/reverify` | None | Own account | YES | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| DELETE | `/api/accounts/me/mfa/totp` | None | Own account | NO | NO | YES | YES | YES | YES | YES, BUSINESS_OWNER |
-| GET | `/api/permissions` | iam.permissions.read | Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| POST | `/api/role-assignments` | iam.role_assignments.manage + iam.roles.read; delegation checks | Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| GET | `/api/role-assignments` | iam.role_assignments.read | Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| POST | `/api/role-assignments/{id}/revoke` | iam.role_assignments.manage + iam.roles.read; delegation checks | Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| POST | `/api/roles` | iam.roles.manage | Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| GET | `/api/roles` | iam.roles.read | Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| GET | `/api/roles/{id}` | iam.roles.read | Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| PATCH | `/api/roles/{id}` | iam.roles.manage + iam.roles.read | Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| POST | `/api/roles/{id}/deactivate` | iam.roles.manage + iam.roles.read | Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| POST | `/api/roles/{id}/activate` | iam.roles.manage + iam.roles.read | Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| GET | `/api/roles/{id}/permissions` | iam.roles.read | Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| PUT | `/api/roles/{id}/permissions` | iam.role_permissions.manage + iam.roles.read; every delegated permission | Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES, if permission assigned in matching COMPANY | YES | NO |
-| GET | `/api/system/info` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | NO |
-| GET | `/health` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | NO |
-| GET | `/health/live` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | NO |
-| GET | `/health/ready` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | NO |
+| Method | Endpoint | Permission | Scope | SUPER_ADMIN | ASSOCIATION_ADMIN | BUSINESS_OWNER | TENANT STAFF | Web | Mobile |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| POST | `/api/access-invitations` | iam.access_invitations.manage + iam.role_assignments.manage + delegated permissions | Association CUSTOM role; target TENANT/UNIT fixed in invitation; zero-role recipient required. | YES | YES, scoped TENANT | NO | YES, if permission assigned in matching TENANT/UNIT | YES | NO |
+| GET | `/api/access-invitations` | iam.access_invitations.read | Association CUSTOM role; target TENANT/UNIT fixed in invitation; zero-role recipient required. | YES | YES, scoped TENANT | NO | YES, if permission assigned in matching TENANT/UNIT | YES | NO |
+| GET | `/api/access-invitations/{id}` | iam.access_invitations.read | Association CUSTOM role; target TENANT/UNIT fixed in invitation; zero-role recipient required. | YES | YES, scoped TENANT | NO | YES, if permission assigned in matching TENANT/UNIT | YES | NO |
+| POST | `/api/access-invitations/{id}/cancel` | iam.access_invitations.manage | Association CUSTOM role; target TENANT/UNIT fixed in invitation; zero-role recipient required. | YES | YES, scoped TENANT | NO | YES, if permission assigned in matching TENANT/UNIT | YES | NO |
+| POST | `/api/access-invitations/{id}/resend` | iam.access_invitations.manage + iam.role_assignments.manage + delegated permissions | Association CUSTOM role; target TENANT/UNIT fixed in invitation; zero-role recipient required. | YES | YES, scoped TENANT | NO | YES, if permission assigned in matching TENANT/UNIT | YES | NO |
+| POST | `/api/access-invitations/inspect` | No invitee permission; valid token; accept requires matching verified account email | Association CUSTOM role; target TENANT/UNIT fixed in invitation; zero-role recipient required. | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | NO |
+| POST | `/api/access-invitations/accept` | No invitee permission; valid token; accept requires matching verified account email | Association CUSTOM role; target TENANT/UNIT fixed in invitation; zero-role recipient required. | 409 if active role; same accepted-invitation retry only | 409 if active role; same accepted-invitation retry only | 409 if active role; same accepted-invitation retry only | 409 if active role; same accepted-invitation retry only | YES | NO |
+| POST | `/api/access-invitations/accept/register` | No invitee permission; valid token; accept requires matching verified account email | Association CUSTOM role; target TENANT/UNIT fixed in invitation; zero-role recipient required. | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | NO |
+| GET | `/api/admin/accounts` | iam.accounts.read | PLATFORM, null ID | YES | NO | NO | NO | YES | NO |
+| GET | `/api/admin/accounts/{id}` | iam.accounts.read | PLATFORM, null ID | YES | NO | NO | NO | YES | NO |
+| POST | `/api/admin/accounts/{id}/suspend` | iam.accounts.manage | PLATFORM, null ID | YES | NO | NO | NO | YES | NO |
+| POST | `/api/admin/accounts/{id}/reactivate` | iam.accounts.manage | PLATFORM, null ID | YES | NO | NO | NO | YES | NO |
+| POST | `/api/admin/accounts/{id}/lock` | iam.accounts.manage | PLATFORM, null ID | YES | NO | NO | NO | YES | NO |
+| POST | `/api/admin/accounts/{id}/unlock` | iam.accounts.manage | PLATFORM, null ID | YES | NO | NO | NO | YES | NO |
+| POST | `/api/admin/accounts/{id}/deactivate` | iam.accounts.manage | PLATFORM, null ID | YES | NO | NO | NO | YES | NO |
+| POST | `/api/admin/accounts/{id}/sessions/revoke` | iam.sessions.force_revoke | PLATFORM, null ID | YES | NO | NO | NO | YES | NO |
+| POST | `/api/auth/register` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
+| POST | `/api/auth/verify-email` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
+| POST | `/api/auth/resend-verification` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
+| POST | `/api/auth/forgot-password` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
+| POST | `/api/auth/reset-password` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
+| POST | `/api/auth/login` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
+| POST | `/api/auth/refresh` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
+| POST | `/api/auth/logout` | None | Own account | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| POST | `/api/auth/logout-all` | None | Own account | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| GET | `/api/accounts/me/permissions` | None | Explicit scopeType/scopeId; unauthorized scope may return empty effective permissions | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| GET | `/api/accounts/me` | None | Own account | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| PATCH | `/api/accounts/me` | None | Own account | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| POST | `/api/accounts/me/change-password` | None | Own account | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| GET | `/api/accounts/me/sessions` | None | Own account | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| DELETE | `/api/accounts/me/sessions/{id}` | None | Own account | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| GET | `/api/accounts/me/devices` | None | Own account | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| DELETE | `/api/accounts/me/devices/{id}` | None | Own account | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| POST | `/api/auth/mfa/verify` | None | Purpose-bound MFA challenge | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
+| POST | `/api/auth/mfa/recovery` | None | Purpose-bound MFA challenge | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
+| POST | `/api/auth/mfa/enroll/totp/setup` | None | Purpose-bound MFA challenge | YES | YES | NO, role alone | NO, role alone | YES | NO |
+| POST | `/api/auth/mfa/enroll/totp/confirm` | None | Purpose-bound MFA challenge | YES | YES | NO, role alone | NO, role alone | YES | NO |
+| GET | `/api/accounts/me/mfa` | None | Own account | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| POST | `/api/accounts/me/mfa/totp/setup` | None | Own account | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| POST | `/api/accounts/me/mfa/totp/confirm` | None | Own account | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| POST | `/api/accounts/me/mfa/totp/reset` | None | Own account | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| POST | `/api/accounts/me/mfa/totp/reset/confirm` | None | Own account | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| POST | `/api/accounts/me/mfa/recovery-codes/regenerate` | None | Own account | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| POST | `/api/accounts/me/mfa/reverify` | None | Own account | YES | YES | YES | YES | YES | YES, BUSINESS_OWNER |
+| DELETE | `/api/accounts/me/mfa/totp` | None | Own account | NO | NO | YES | YES | YES | YES, BUSINESS_OWNER |
+| GET | `/api/permissions` | iam.permissions.read | CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES | NO |
+| POST | `/api/role-assignments` | iam.role_assignments.manage + iam.roles.read; delegation checks | CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported. | YES | YES, scoped TENANT | NO | YES, if permission assigned in matching TENANT/UNIT | YES | NO |
+| GET | `/api/role-assignments` | iam.role_assignments.read | CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported. | YES | YES, scoped TENANT | YES, scoped COMPANY | YES, if permission assigned in matching TENANT/UNIT | YES | NO |
+| POST | `/api/role-assignments/{id}/revoke` | iam.role_assignments.manage + iam.roles.read; delegation checks | CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported. | YES | YES, scoped TENANT | NO | YES, if permission assigned in matching TENANT/UNIT | YES | NO |
+| POST | `/api/roles` | iam.roles.manage | CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported. | YES | YES, scoped TENANT | NO | NO, including legacy management mappings | YES | NO |
+| GET | `/api/roles` | iam.roles.read | CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported. | YES | YES, scoped TENANT | NO | YES, if permission assigned in matching TENANT/UNIT | YES | NO |
+| GET | `/api/roles/{id}` | iam.roles.read | CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported. | YES | YES, scoped TENANT | NO | YES, if permission assigned in matching TENANT/UNIT | YES | NO |
+| PATCH | `/api/roles/{id}` | iam.roles.manage + iam.roles.read | CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported. | YES | YES, scoped TENANT | NO | NO, including legacy management mappings | YES | NO |
+| POST | `/api/roles/{id}/deactivate` | iam.roles.manage + iam.roles.read | CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported. | YES | YES, scoped TENANT | NO | NO, including legacy management mappings | YES | NO |
+| POST | `/api/roles/{id}/activate` | iam.roles.manage + iam.roles.read | CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported. | YES | YES, scoped TENANT | NO | NO, including legacy management mappings | YES | NO |
+| GET | `/api/roles/{id}/permissions` | iam.roles.read | CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported. | YES | YES, scoped TENANT | NO | YES, if permission assigned in matching TENANT/UNIT | YES | NO |
+| PUT | `/api/roles/{id}/permissions` | iam.role_permissions.manage + iam.roles.read; every delegated permission | CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported. | YES | YES, scoped TENANT | NO | NO, including legacy management mappings | YES | NO |
+| GET | `/api/system/info` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | NO |
+| GET | `/health` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | NO |
+| GET | `/health/live` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | NO |
+| GET | `/health/ready` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | NO |
 
 ## Detailed endpoint contracts (61)
 
@@ -198,9 +202,9 @@ Ví dụ dùng dữ liệu giả; thay UUID và mọi placeholder trước Execu
 
 Group: Invitation. Purpose: Thực hiện action được đặt tên trong path, theo permission và state của resource.
 
-Bearer required: True. Permission: iam.access_invitations.manage + iam.role_assignments.manage + delegated permissions. Scope: CUSTOM role; target TENANT/UNIT/COMPANY fixed in invitation.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.access_invitations.manage + iam.role_assignments.manage + delegated permissions. Scope: Association CUSTOM role; target TENANT/UNIT fixed in invitation; zero-role recipient required.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=NO; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -212,14 +216,14 @@ Request DTO: CreateInvitationRequest.
 {"inviteeEmail":"user@example.test","roleId":"11111111-1111-4111-8111-111111111111","targetScopeType":"TENANT","targetScopeId":"11111111-1111-4111-8111-111111111111"}
 ```
 
-Validation: inviteeEmail: Canonical email, max 320; required when creating invitation. roleId: Existing ACTIVE CUSTOM role in authorized scope for grants/invitations. targetScopeType: TENANT/UNIT/COMPANY compatible with role owner; invitation forbids PLATFORM. targetScopeId: Nonempty UUID, exact authorized target. 
+Validation: inviteeEmail: Canonical email, max 320; required when creating invitation. roleId: Existing ACTIVE CUSTOM role in authorized scope for grants/invitations. targetScopeType: TENANT/UNIT compatible with Tenant owner; invitations forbid PLATFORM and COMPANY. targetScopeId: Nonempty UUID, exact authorized target.
 
 Success: HTTP 201, DTO InvitationView.
 ```json
 {"invitationId":"11111111-1111-4111-8111-111111111111","inviterAccountId":"11111111-1111-4111-8111-111111111111","inviteeEmail":"user@example.test","roleId":"11111111-1111-4111-8111-111111111111","targetScopeType":"TENANT","targetScopeId":"11111111-1111-4111-8111-111111111111","status":"PENDING","expiresAt":"2030-01-01T00:00:00Z","createdAt":"2030-01-01T00:00:00Z","acceptedByAccountId":null,"acceptedAt":null,"cancelledAt":null,"version":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Expired/cancelled token => 400 INVITATION_INVALID; wrong email => 403 INVITATION_EMAIL_MISMATCH; stale inviter => 403 INVITATION_NO_LONGER_AUTHORIZED. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Expired/cancelled token => 400 INVITATION_INVALID; wrong email => 403 INVITATION_EMAIL_MISMATCH; stale inviter => 403 INVITATION_NO_LONGER_AUTHORIZED.
 
 Next step / save: Save invitationId/version; resend replaces ID and token. Accept saves accountId/assignmentId; register acceptance contains no JWT. Raw invitation token comes only from confidential delivery.
 
@@ -227,14 +231,14 @@ Next step / save: Save invitationId/version; resend replaces ID and token. Accep
 
 Group: Invitation. Purpose: Đọc resource/list được chỉ định, trong phạm vi được phép.
 
-Bearer required: True. Permission: iam.access_invitations.read. Scope: CUSTOM role; target TENANT/UNIT/COMPANY fixed in invitation.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.access_invitations.read. Scope: Association CUSTOM role; target TENANT/UNIT fixed in invitation; zero-role recipient required.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=NO; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
 Path/query:
-- targetScopeType: query, ScopeType, required=True, default=. TENANT/UNIT/COMPANY compatible with role owner; invitation forbids PLATFORM.
+- targetScopeType: query, ScopeType, required=True, default=. TENANT/UNIT compatible with Tenant owner; invitations forbid PLATFORM and COMPANY.
 - targetScopeId: query, string, required=True, default=. Nonempty UUID, exact authorized target.
 - status: query, AccessInvitationStatus, required=False, default=. Defined enum only.
 - inviteeEmail: query, string, required=False, default=. Canonical email, max 320; required when creating invitation.
@@ -249,7 +253,7 @@ Success: HTTP 200, DTO InvitationViewPage.
 {"items":[{"invitationId":"11111111-1111-4111-8111-111111111111","inviterAccountId":"11111111-1111-4111-8111-111111111111","inviteeEmail":"user@example.test","roleId":"11111111-1111-4111-8111-111111111111","targetScopeType":"TENANT","targetScopeId":"11111111-1111-4111-8111-111111111111","status":"PENDING","expiresAt":"2030-01-01T00:00:00Z","createdAt":"2030-01-01T00:00:00Z","acceptedByAccountId":null,"acceptedAt":null,"cancelledAt":null,"version":1}],"pageNumber":1,"pageSize":1,"total":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Expired/cancelled token => 400 INVITATION_INVALID; wrong email => 403 INVITATION_EMAIL_MISMATCH; stale inviter => 403 INVITATION_NO_LONGER_AUTHORIZED. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Expired/cancelled token => 400 INVITATION_INVALID; wrong email => 403 INVITATION_EMAIL_MISMATCH; stale inviter => 403 INVITATION_NO_LONGER_AUTHORIZED.
 
 Next step / save: Save invitationId/version; resend replaces ID and token. Accept saves accountId/assignmentId; register acceptance contains no JWT. Raw invitation token comes only from confidential delivery.
 
@@ -257,9 +261,9 @@ Next step / save: Save invitationId/version; resend replaces ID and token. Accep
 
 Group: Invitation. Purpose: Đọc resource/list được chỉ định, trong phạm vi được phép.
 
-Bearer required: True. Permission: iam.access_invitations.read. Scope: CUSTOM role; target TENANT/UNIT/COMPANY fixed in invitation.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.access_invitations.read. Scope: Association CUSTOM role; target TENANT/UNIT fixed in invitation; zero-role recipient required.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=NO; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -274,7 +278,7 @@ Success: HTTP 200, DTO InvitationView.
 {"invitationId":"11111111-1111-4111-8111-111111111111","inviterAccountId":"11111111-1111-4111-8111-111111111111","inviteeEmail":"user@example.test","roleId":"11111111-1111-4111-8111-111111111111","targetScopeType":"TENANT","targetScopeId":"11111111-1111-4111-8111-111111111111","status":"PENDING","expiresAt":"2030-01-01T00:00:00Z","createdAt":"2030-01-01T00:00:00Z","acceptedByAccountId":null,"acceptedAt":null,"cancelledAt":null,"version":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Expired/cancelled token => 400 INVITATION_INVALID; wrong email => 403 INVITATION_EMAIL_MISMATCH; stale inviter => 403 INVITATION_NO_LONGER_AUTHORIZED. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Expired/cancelled token => 400 INVITATION_INVALID; wrong email => 403 INVITATION_EMAIL_MISMATCH; stale inviter => 403 INVITATION_NO_LONGER_AUTHORIZED.
 
 Next step / save: Save invitationId/version; resend replaces ID and token. Accept saves accountId/assignmentId; register acceptance contains no JWT. Raw invitation token comes only from confidential delivery.
 
@@ -282,9 +286,9 @@ Next step / save: Save invitationId/version; resend replaces ID and token. Accep
 
 Group: Invitation. Purpose: Hủy invitation theo version.
 
-Bearer required: True. Permission: iam.access_invitations.manage. Scope: CUSTOM role; target TENANT/UNIT/COMPANY fixed in invitation.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.access_invitations.manage. Scope: Association CUSTOM role; target TENANT/UNIT fixed in invitation; zero-role recipient required.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=NO; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -296,14 +300,14 @@ Request DTO: VersionRequest.
 {"version":1}
 ```
 
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. 
+Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version.
 
 Success: HTTP 200, DTO InvitationView.
 ```json
 {"invitationId":"11111111-1111-4111-8111-111111111111","inviterAccountId":"11111111-1111-4111-8111-111111111111","inviteeEmail":"user@example.test","roleId":"11111111-1111-4111-8111-111111111111","targetScopeType":"TENANT","targetScopeId":"11111111-1111-4111-8111-111111111111","status":"PENDING","expiresAt":"2030-01-01T00:00:00Z","createdAt":"2030-01-01T00:00:00Z","acceptedByAccountId":null,"acceptedAt":null,"cancelledAt":null,"version":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Expired/cancelled token => 400 INVITATION_INVALID; wrong email => 403 INVITATION_EMAIL_MISMATCH; stale inviter => 403 INVITATION_NO_LONGER_AUTHORIZED. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Expired/cancelled token => 400 INVITATION_INVALID; wrong email => 403 INVITATION_EMAIL_MISMATCH; stale inviter => 403 INVITATION_NO_LONGER_AUTHORIZED.
 
 Next step / save: Save invitationId/version; resend replaces ID and token. Accept saves accountId/assignmentId; register acceptance contains no JWT. Raw invitation token comes only from confidential delivery.
 
@@ -311,9 +315,9 @@ Next step / save: Save invitationId/version; resend replaces ID and token. Accep
 
 Group: Invitation. Purpose: Hủy invitation cũ, tạo ID/token mới sau cooldown.
 
-Bearer required: True. Permission: iam.access_invitations.manage + iam.role_assignments.manage + delegated permissions. Scope: CUSTOM role; target TENANT/UNIT/COMPANY fixed in invitation.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.access_invitations.manage + iam.role_assignments.manage + delegated permissions. Scope: Association CUSTOM role; target TENANT/UNIT fixed in invitation; zero-role recipient required.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=NO; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -325,14 +329,14 @@ Request DTO: VersionRequest.
 {"version":1}
 ```
 
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. 
+Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version.
 
 Success: HTTP 201, DTO InvitationView.
 ```json
 {"invitationId":"11111111-1111-4111-8111-111111111111","inviterAccountId":"11111111-1111-4111-8111-111111111111","inviteeEmail":"user@example.test","roleId":"11111111-1111-4111-8111-111111111111","targetScopeType":"TENANT","targetScopeId":"11111111-1111-4111-8111-111111111111","status":"PENDING","expiresAt":"2030-01-01T00:00:00Z","createdAt":"2030-01-01T00:00:00Z","acceptedByAccountId":null,"acceptedAt":null,"cancelledAt":null,"version":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Expired/cancelled token => 400 INVITATION_INVALID; wrong email => 403 INVITATION_EMAIL_MISMATCH; stale inviter => 403 INVITATION_NO_LONGER_AUTHORIZED. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Expired/cancelled token => 400 INVITATION_INVALID; wrong email => 403 INVITATION_EMAIL_MISMATCH; stale inviter => 403 INVITATION_NO_LONGER_AUTHORIZED.
 
 Next step / save: Save invitationId/version; resend replaces ID and token. Accept saves accountId/assignmentId; register acceptance contains no JWT. Raw invitation token comes only from confidential delivery.
 
@@ -340,9 +344,9 @@ Next step / save: Save invitationId/version; resend replaces ID and token. Accep
 
 Group: Invitation. Purpose: Đọc metadata tối thiểu bằng valid invitation token.
 
-Bearer required: False. Permission: No invitee permission; valid token; accept requires matching verified account email. Scope: CUSTOM role; target TENANT/UNIT/COMPANY fixed in invitation.. MFA: None; login selects token or MFA challenge..
+Bearer required: False. Permission: No invitee permission; valid token; accept requires matching verified account email. Scope: Association CUSTOM role; target TENANT/UNIT fixed in invitation; zero-role recipient required.. MFA: None; login selects token or MFA challenge..
 
-Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS; COMPANY STAFF=ANONYMOUS. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -354,14 +358,14 @@ Request DTO: InvitationTokenRequest.
 {"token":"\u003ctoken\u003e"}
 ```
 
-Validation: token: Required; 43 Base64URL characters; correct purpose, unexpired and unconsumed. 
+Validation: token: Required; 43 Base64URL characters; correct purpose, unexpired and unconsumed.
 
 Success: HTTP 200, DTO InvitationInspection.
 ```json
 {"valid":true,"inviteeEmail":"user@example.test","role":{"code":"STAFF_VIEWER","name":"Staff viewer"},"targetScopeType":"TENANT","targetScopeId":"11111111-1111-4111-8111-111111111111","expiresAt":"2030-01-01T00:00:00Z","accountExists":true}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Expired/cancelled token => 400 INVITATION_INVALID; wrong email => 403 INVITATION_EMAIL_MISMATCH; stale inviter => 403 INVITATION_NO_LONGER_AUTHORIZED. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Expired/cancelled token => 400 INVITATION_INVALID; wrong email => 403 INVITATION_EMAIL_MISMATCH; stale inviter => 403 INVITATION_NO_LONGER_AUTHORIZED.
 
 Next step / save: Save invitationId/version; resend replaces ID and token. Accept saves accountId/assignmentId; register acceptance contains no JWT. Raw invitation token comes only from confidential delivery.
 
@@ -369,9 +373,9 @@ Next step / save: Save invitationId/version; resend replaces ID and token. Accep
 
 Group: Invitation. Purpose: Account hiện có nhận invitation đúng email, giữ nguyên credential.
 
-Bearer required: True. Permission: No invitee permission; valid token; accept requires matching verified account email. Scope: CUSTOM role; target TENANT/UNIT/COMPANY fixed in invitation.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: No invitee permission; valid token; accept requires matching verified account email. Scope: Association CUSTOM role; target TENANT/UNIT fixed in invitation; zero-role recipient required.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=NO.
+Role applicability: zero-active-role recipient only; existing SA/AA/BO/CUSTOM returns409 ROLE_ALREADY_ASSIGNED. Same accepted-invitation retry is idempotent. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -383,14 +387,14 @@ Request DTO: InvitationTokenRequest.
 {"token":"\u003ctoken\u003e"}
 ```
 
-Validation: token: Required; 43 Base64URL characters; correct purpose, unexpired and unconsumed. 
+Validation: token: Required; 43 Base64URL characters; correct purpose, unexpired and unconsumed.
 
 Success: HTTP 200, DTO InvitationAcceptance.
 ```json
 {"invitationId":"11111111-1111-4111-8111-111111111111","accountId":"11111111-1111-4111-8111-111111111111","assignmentId":"11111111-1111-4111-8111-111111111111","accountCreated":true}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Expired/cancelled token => 400 INVITATION_INVALID; wrong email => 403 INVITATION_EMAIL_MISMATCH; stale inviter => 403 INVITATION_NO_LONGER_AUTHORIZED. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Expired/cancelled token => 400 INVITATION_INVALID; wrong email => 403 INVITATION_EMAIL_MISMATCH; stale inviter => 403 INVITATION_NO_LONGER_AUTHORIZED.
 
 Next step / save: Save invitationId/version; resend replaces ID and token. Accept saves accountId/assignmentId; register acceptance contains no JWT. Raw invitation token comes only from confidential delivery.
 
@@ -398,9 +402,9 @@ Next step / save: Save invitationId/version; resend replaces ID and token. Accep
 
 Group: Invitation. Purpose: Tạo verified account theo invitee email cố định và grant CUSTOM role nguyên tử.
 
-Bearer required: False. Permission: No invitee permission; valid token; accept requires matching verified account email. Scope: CUSTOM role; target TENANT/UNIT/COMPANY fixed in invitation.. MFA: None; login selects token or MFA challenge..
+Bearer required: False. Permission: No invitee permission; valid token; accept requires matching verified account email. Scope: Association CUSTOM role; target TENANT/UNIT fixed in invitation; zero-role recipient required.. MFA: None; login selects token or MFA challenge..
 
-Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS; COMPANY STAFF=ANONYMOUS. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -412,14 +416,14 @@ Request DTO: RegisterInvitationRequest.
 {"token":"\u003ctoken\u003e","password":"BizConnect@2026","displayName":"Demo User","phone":null}
 ```
 
-Validation: token: Required; 43 Base64URL characters; correct purpose, unexpired and unconsumed. password: New password: default 10–128, ASCII uppercase/lowercase/digit and non-whitespace special character; never trim. Login verifies existing credential. displayName: Required; trim, 1–150. phone: Optional/null; trim, blank becomes null; max 30. 
+Validation: token: Required; 43 Base64URL characters; correct purpose, unexpired and unconsumed. password: New password: default 10–128, ASCII uppercase/lowercase/digit and non-whitespace special character; never trim. Login verifies existing credential. displayName: Required; trim, 1–150. phone: Optional/null; trim, blank becomes null; max 30.
 
 Success: HTTP 201, DTO InvitationAcceptance.
 ```json
 {"invitationId":"11111111-1111-4111-8111-111111111111","accountId":"11111111-1111-4111-8111-111111111111","assignmentId":"11111111-1111-4111-8111-111111111111","accountCreated":true}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Expired/cancelled token => 400 INVITATION_INVALID; wrong email => 403 INVITATION_EMAIL_MISMATCH; stale inviter => 403 INVITATION_NO_LONGER_AUTHORIZED. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Expired/cancelled token => 400 INVITATION_INVALID; wrong email => 403 INVITATION_EMAIL_MISMATCH; stale inviter => 403 INVITATION_NO_LONGER_AUTHORIZED.
 
 Next step / save: Save invitationId/version; resend replaces ID and token. Accept saves accountId/assignmentId; register acceptance contains no JWT. Raw invitation token comes only from confidential delivery.
 
@@ -429,7 +433,7 @@ Group: Account administration. Purpose: Đọc resource/list được chỉ đ�
 
 Bearer required: True. Permission: iam.accounts.read. Scope: PLATFORM, null ID. MFA: Mandatory SUPER_ADMIN MFA.
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO; COMPANY STAFF=NO. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -449,7 +453,7 @@ Success: HTTP 200, DTO AdminAccountViewPage.
 {"items":[{"accountId":"11111111-1111-4111-8111-111111111111","email":"user@example.test","displayName":"Demo User","phone":null,"status":"ACTIVE","emailVerified":true,"creationSource":"SELF_REGISTRATION","createdAt":"2030-01-01T00:00:00Z","updatedAt":"2030-01-01T00:00:00Z","version":1,"lastSuccessfulLoginAt":null,"mfaEnabled":true,"activeSessionCount":1}],"pageNumber":1,"pageSize":1,"total":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -459,7 +463,7 @@ Group: Account administration. Purpose: Đọc resource/list được chỉ đ�
 
 Bearer required: True. Permission: iam.accounts.read. Scope: PLATFORM, null ID. MFA: Mandatory SUPER_ADMIN MFA.
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO; COMPANY STAFF=NO. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -474,7 +478,7 @@ Success: HTTP 200, DTO AdminAccountDetail.
 {"account":{"accountId":"11111111-1111-4111-8111-111111111111","email":"user@example.test","displayName":"Demo User","phone":null,"status":"ACTIVE","emailVerified":true,"creationSource":"SELF_REGISTRATION","createdAt":"2030-01-01T00:00:00Z","updatedAt":"2030-01-01T00:00:00Z","version":1,"lastSuccessfulLoginAt":null,"mfaEnabled":true,"activeSessionCount":1},"failedLoginCount":1,"lockedUntil":null,"lastFailedLoginAt":null,"lastMfaFailureAt":null,"effectiveSystemRoles":["\u003c\u003e"]}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -484,7 +488,7 @@ Group: Account administration. Purpose: Đình chỉ ACTIVE/LOCKED account, rota
 
 Bearer required: True. Permission: iam.accounts.manage. Scope: PLATFORM, null ID. MFA: Mandatory SUPER_ADMIN MFA.
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO; COMPANY STAFF=NO. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -496,14 +500,14 @@ Request DTO: AdminActionRequest.
 {"version":1,"reason":"Authorized local security test"}
 ```
 
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters. 
+Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters.
 
 Success: HTTP 200, DTO AdminAccountView.
 ```json
 {"accountId":"11111111-1111-4111-8111-111111111111","email":"user@example.test","displayName":"Demo User","phone":null,"status":"ACTIVE","emailVerified":true,"creationSource":"SELF_REGISTRATION","createdAt":"2030-01-01T00:00:00Z","updatedAt":"2030-01-01T00:00:00Z","version":1,"lastSuccessfulLoginAt":null,"mfaEnabled":true,"activeSessionCount":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -513,7 +517,7 @@ Group: Account administration. Purpose: Khôi phục SUSPENDED verified account.
 
 Bearer required: True. Permission: iam.accounts.manage. Scope: PLATFORM, null ID. MFA: Mandatory SUPER_ADMIN MFA.
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO; COMPANY STAFF=NO. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -525,14 +529,14 @@ Request DTO: AdminActionRequest.
 {"version":1,"reason":"Authorized local security test"}
 ```
 
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters. 
+Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters.
 
 Success: HTTP 200, DTO AdminAccountView.
 ```json
 {"accountId":"11111111-1111-4111-8111-111111111111","email":"user@example.test","displayName":"Demo User","phone":null,"status":"ACTIVE","emailVerified":true,"creationSource":"SELF_REGISTRATION","createdAt":"2030-01-01T00:00:00Z","updatedAt":"2030-01-01T00:00:00Z","version":1,"lastSuccessfulLoginAt":null,"mfaEnabled":true,"activeSessionCount":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -542,7 +546,7 @@ Group: Account administration. Purpose: Khóa hành chính ACTIVE account.
 
 Bearer required: True. Permission: iam.accounts.manage. Scope: PLATFORM, null ID. MFA: Mandatory SUPER_ADMIN MFA.
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO; COMPANY STAFF=NO. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -554,14 +558,14 @@ Request DTO: AdminActionRequest.
 {"version":1,"reason":"Authorized local security test"}
 ```
 
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters. 
+Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters.
 
 Success: HTTP 200, DTO AdminAccountView.
 ```json
 {"accountId":"11111111-1111-4111-8111-111111111111","email":"user@example.test","displayName":"Demo User","phone":null,"status":"ACTIVE","emailVerified":true,"creationSource":"SELF_REGISTRATION","createdAt":"2030-01-01T00:00:00Z","updatedAt":"2030-01-01T00:00:00Z","version":1,"lastSuccessfulLoginAt":null,"mfaEnabled":true,"activeSessionCount":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -571,7 +575,7 @@ Group: Account administration. Purpose: Mở khóa LOCKED verified account.
 
 Bearer required: True. Permission: iam.accounts.manage. Scope: PLATFORM, null ID. MFA: Mandatory SUPER_ADMIN MFA.
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO; COMPANY STAFF=NO. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -583,14 +587,14 @@ Request DTO: AdminActionRequest.
 {"version":1,"reason":"Authorized local security test"}
 ```
 
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters. 
+Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters.
 
 Success: HTTP 200, DTO AdminAccountView.
 ```json
 {"accountId":"11111111-1111-4111-8111-111111111111","email":"user@example.test","displayName":"Demo User","phone":null,"status":"ACTIVE","emailVerified":true,"creationSource":"SELF_REGISTRATION","createdAt":"2030-01-01T00:00:00Z","updatedAt":"2030-01-01T00:00:00Z","version":1,"lastSuccessfulLoginAt":null,"mfaEnabled":true,"activeSessionCount":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -600,7 +604,7 @@ Group: Account administration. Purpose: Vô hiệu account, không có public re
 
 Bearer required: True. Permission: iam.accounts.manage. Scope: PLATFORM, null ID. MFA: Mandatory SUPER_ADMIN MFA.
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO; COMPANY STAFF=NO. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -612,14 +616,14 @@ Request DTO: AdminActionRequest.
 {"version":1,"reason":"Authorized local security test"}
 ```
 
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters. 
+Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters.
 
 Success: HTTP 200, DTO AdminAccountView.
 ```json
 {"accountId":"11111111-1111-4111-8111-111111111111","email":"user@example.test","displayName":"Demo User","phone":null,"status":"ACTIVE","emailVerified":true,"creationSource":"SELF_REGISTRATION","createdAt":"2030-01-01T00:00:00Z","updatedAt":"2030-01-01T00:00:00Z","version":1,"lastSuccessfulLoginAt":null,"mfaEnabled":true,"activeSessionCount":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -629,7 +633,7 @@ Group: Account administration. Purpose: Thu hồi mọi session của target acc
 
 Bearer required: True. Permission: iam.sessions.force_revoke. Scope: PLATFORM, null ID. MFA: Mandatory SUPER_ADMIN MFA.
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO; COMPANY STAFF=NO. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -641,14 +645,14 @@ Request DTO: AdminActionRequest.
 {"version":1,"reason":"Authorized local security test"}
 ```
 
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters. 
+Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters.
 
 Success: HTTP 200, DTO ForceRevokeResult.
 ```json
 {"accountId":"11111111-1111-4111-8111-111111111111","revokedSessionCount":1,"occurredAt":"2030-01-01T00:00:00Z"}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -658,7 +662,7 @@ Group: Account. Purpose: Đăng ký account PENDING_VERIFICATION, chưa có role
 
 Bearer required: False. Permission: None. Scope: None. MFA: None; login selects token or MFA challenge..
 
-Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS; COMPANY STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -670,14 +674,14 @@ Request DTO: RegisterRequest.
 {"email":"user@example.test","password":"BizConnect@2026","displayName":"Demo User","phone":null}
 ```
 
-Validation: email: Required; trim/lowercase, valid email, max 320, no CR/LF. password: New password: default 10–128, ASCII uppercase/lowercase/digit and non-whitespace special character; never trim. Login verifies existing credential. displayName: Required; trim, 1–150. phone: Optional/null; trim, blank becomes null; max 30. 
+Validation: email: Required; trim/lowercase, valid email, max 320, no CR/LF. password: New password: default 10–128, ASCII uppercase/lowercase/digit and non-whitespace special character; never trim. Login verifies existing credential. displayName: Required; trim, 1–150. phone: Optional/null; trim, blank becomes null; max 30.
 
 Success: HTTP 201, DTO RegisteredAccount.
 ```json
 {"accountId":"11111111-1111-4111-8111-111111111111","email":"user@example.test","displayName":"Demo User","status":"PENDING_VERIFICATION"}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -687,7 +691,7 @@ Group: Account. Purpose: Xác minh email và kích hoạt account.
 
 Bearer required: False. Permission: None. Scope: None. MFA: None; login selects token or MFA challenge..
 
-Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS; COMPANY STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -699,12 +703,12 @@ Request DTO: VerifyEmailRequest.
 {"token":"\u003ctoken\u003e"}
 ```
 
-Validation: token: Required; 43 Base64URL characters; correct purpose, unexpired and unconsumed. 
+Validation: token: Required; 43 Base64URL characters; correct purpose, unexpired and unconsumed.
 
 Success: HTTP 204, DTO empty.
 Empty body; do not call response.json().
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -714,7 +718,7 @@ Group: Account. Purpose: Gửi lại hướng dẫn xác minh.
 
 Bearer required: False. Permission: None. Scope: None. MFA: None; login selects token or MFA challenge..
 
-Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS; COMPANY STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -726,12 +730,12 @@ Request DTO: EmailRequest.
 {"email":"user@example.test"}
 ```
 
-Validation: email: Required; trim/lowercase, valid email, max 320, no CR/LF. 
+Validation: email: Required; trim/lowercase, valid email, max 320, no CR/LF.
 
 Success: HTTP 202, DTO empty.
 Example: {"message":"If the account is eligible, verification instructions will be sent."}
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -741,7 +745,7 @@ Group: Account. Purpose: Gửi reset instructions với response chống dò ema
 
 Bearer required: False. Permission: None. Scope: None. MFA: None; login selects token or MFA challenge..
 
-Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS; COMPANY STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -753,12 +757,12 @@ Request DTO: EmailRequest.
 {"email":"user@example.test"}
 ```
 
-Validation: email: Required; trim/lowercase, valid email, max 320, no CR/LF. 
+Validation: email: Required; trim/lowercase, valid email, max 320, no CR/LF.
 
 Success: HTTP 202, DTO empty.
 Example: {"message":"If the account is eligible, password reset instructions will be sent."}
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -768,7 +772,7 @@ Group: Account. Purpose: Đặt password mới, revoke mọi session.
 
 Bearer required: False. Permission: None. Scope: None. MFA: None; login selects token or MFA challenge..
 
-Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS; COMPANY STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -780,12 +784,12 @@ Request DTO: ResetPasswordRequest.
 {"token":"\u003ctoken\u003e","newPassword":"BizConnect@2026"}
 ```
 
-Validation: token: Required; 43 Base64URL characters; correct purpose, unexpired and unconsumed. newPassword: Required; canonical password policy 10–128, ASCII A–Z/a–z/0–9 plus non-whitespace special character. 
+Validation: token: Required; 43 Base64URL characters; correct purpose, unexpired and unconsumed. newPassword: Required; canonical password policy 10–128, ASCII A–Z/a–z/0–9 plus non-whitespace special character.
 
 Success: HTTP 204, DTO empty.
 Empty body; do not call response.json().
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Clear auth when current session is invalidated; login again.
 
@@ -795,7 +799,7 @@ Group: Account. Purpose: Kiểm mật khẩu và chọn TokenPair hoặc MFA cha
 
 Bearer required: False. Permission: None. Scope: None. MFA: None; login selects token or MFA challenge..
 
-Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS; COMPANY STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -807,7 +811,7 @@ Request DTO: LoginRequest.
 {"email":"user@example.test","password":"BizConnect@2026","device":{"identifier":null,"name":null,"platform":null,"browser":null}}
 ```
 
-Validation: email: Required; trim/lowercase, valid email, max 320, no CR/LF. password: New password: default 10–128, ASCII uppercase/lowercase/digit and non-whitespace special character; never trim. Login verifies existing credential. device: Optional LoginDevice; absent identifier means no device record. 
+Validation: email: Required; trim/lowercase, valid email, max 320, no CR/LF. password: New password: default 10–128, ASCII uppercase/lowercase/digit and non-whitespace special character; never trim. Login verifies existing credential. device: Optional LoginDevice; absent identifier means no device record.
 
 Success: HTTP 200, DTO TokenPair / MfaChallengeResult.
 ```json
@@ -815,7 +819,7 @@ Success: HTTP 200, DTO TokenPair / MfaChallengeResult.
 ```
 Alternative 200: {"authenticationStatus":"MFA_REQUIRED","mfaChallengeToken":"<challenge>","challengeExpiresAt":"2030-01-01T00:05:00Z","availableMethods":["TOTP","RECOVERY_CODE"]}. Enrollment uses MFA_ENROLLMENT_REQUIRED and ["TOTP_ENROLLMENT"]. TokenPair has no authenticationStatus.
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Atomically replace accessToken/refreshToken, save expiry/sessionId; login challenge follows MFA flow instead. Never reuse old refresh token.
 
@@ -825,7 +829,7 @@ Group: Account. Purpose: Rotate refresh token một lần.
 
 Bearer required: False. Permission: None. Scope: None. MFA: None; login selects token or MFA challenge..
 
-Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS; COMPANY STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -837,14 +841,14 @@ Request DTO: RefreshRequest.
 {"refreshToken":"\u003crefreshToken\u003e"}
 ```
 
-Validation: refreshToken: Required; 43 Base64URL characters; rotation single-use, reuse revokes session. 
+Validation: refreshToken: Required; 43 Base64URL characters; rotation single-use, reuse revokes session.
 
 Success: HTTP 200, DTO TokenPair.
 ```json
 {"accessToken":"\u003caccessToken\u003e","refreshToken":"\u003crefreshToken\u003e","tokenType":"Bearer","accessTokenExpiresAt":"2030-01-01T00:00:00Z","refreshTokenExpiresAt":"2030-01-01T00:00:00Z","sessionId":"11111111-1111-4111-8111-111111111111"}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Consumed/expired token => 401 INVALID_REFRESH_TOKEN; reuse revokes winner successor too. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Consumed/expired token => 401 INVALID_REFRESH_TOKEN; reuse revokes winner successor too.
 
 Next step / save: Atomically replace accessToken/refreshToken, save expiry/sessionId; login challenge follows MFA flow instead. Never reuse old refresh token.
 
@@ -854,7 +858,7 @@ Group: Account. Purpose: Thu hồi session hiện tại.
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -867,7 +871,7 @@ No body.
 Success: HTTP 204, DTO empty.
 Empty body; do not call response.json().
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Clear auth when current session is invalidated; login again.
 
@@ -877,7 +881,7 @@ Group: Account. Purpose: Thu hồi tất cả session của mình.
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -890,7 +894,7 @@ No body.
 Success: HTTP 204, DTO empty.
 Empty body; do not call response.json().
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Clear auth when current session is invalidated; login again.
 
@@ -900,7 +904,7 @@ Group: Account. Purpose: Đọc quyền/roles hiệu lực theo scope được c
 
 Bearer required: True. Permission: None. Scope: Explicit scopeType/scopeId; unauthorized scope may return empty effective permissions. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -916,7 +920,7 @@ Success: HTTP 200, DTO EffectivePermissions.
 {"scopeType":"TENANT","scopeId":null,"roles":[{"code":"STAFF_VIEWER","type":"CUSTOM"}],"permissions":["\u003c\u003e"],"mfaVerified":true}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -926,7 +930,7 @@ Group: Account. Purpose: Đọc resource/list được chỉ định, trong ph�
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -941,7 +945,7 @@ Success: HTTP 200, DTO AccountProfile.
 {"accountId":"11111111-1111-4111-8111-111111111111","email":"user@example.test","displayName":"Demo User","phone":null,"status":"ACTIVE","emailVerifiedAt":null,"createdAt":"2030-01-01T00:00:00Z","updatedAt":"2030-01-01T00:00:00Z"}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -951,7 +955,7 @@ Group: Account. Purpose: Cập nhật các field trong request DTO của resourc
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -963,14 +967,14 @@ Request DTO: UpdateProfileRequest.
 {"displayName":"Demo User","phone":null}
 ```
 
-Validation: displayName: Required; trim, 1–150. phone: Optional/null; trim, blank becomes null; max 30. 
+Validation: displayName: Required; trim, 1–150. phone: Optional/null; trim, blank becomes null; max 30.
 
 Success: HTTP 200, DTO AccountProfile.
 ```json
 {"accountId":"11111111-1111-4111-8111-111111111111","email":"user@example.test","displayName":"Demo User","phone":null,"status":"ACTIVE","emailVerifiedAt":null,"createdAt":"2030-01-01T00:00:00Z","updatedAt":"2030-01-01T00:00:00Z"}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -980,7 +984,7 @@ Group: Account. Purpose: Thực hiện action được đặt tên trong path, t
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -992,12 +996,12 @@ Request DTO: ChangePasswordRequest.
 {"currentPassword":"BizConnect@2026","newPassword":"BizConnect@2026"}
 ```
 
-Validation: currentPassword: Correct current credential; max 128, never trim. newPassword: Required; canonical password policy 10–128, ASCII A–Z/a–z/0–9 plus non-whitespace special character. 
+Validation: currentPassword: Correct current credential; max 128, never trim. newPassword: Required; canonical password policy 10–128, ASCII A–Z/a–z/0–9 plus non-whitespace special character.
 
 Success: HTTP 204, DTO empty.
 Empty body; do not call response.json().
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Clear auth when current session is invalidated; login again.
 
@@ -1007,7 +1011,7 @@ Group: Account. Purpose: Đọc resource/list được chỉ định, trong ph�
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1023,7 +1027,7 @@ Success: HTTP 200, DTO SessionView[].
 {"sessionId":"11111111-1111-4111-8111-111111111111","deviceId":null,"deviceName":null,"platform":null,"browser":null,"ipAddress":null,"createdAt":"2030-01-01T00:00:00Z","lastSeenAt":"2030-01-01T00:00:00Z","idleExpiresAt":"2030-01-01T00:00:00Z","absoluteExpiresAt":"2030-01-01T00:00:00Z","mfaVerified":true,"revokedAt":null,"isCurrent":true}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1033,7 +1037,7 @@ Group: Account. Purpose: Thu hồi resource/session/device/factor được chỉ
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1046,7 +1050,7 @@ No body.
 Success: HTTP 204, DTO empty.
 Empty body; do not call response.json().
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1056,7 +1060,7 @@ Group: Account. Purpose: Đọc resource/list được chỉ định, trong ph�
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1072,7 +1076,7 @@ Success: HTTP 200, DTO DeviceView[].
 {"deviceId":"11111111-1111-4111-8111-111111111111","deviceName":null,"platform":null,"browser":null,"firstSeenAt":"2030-01-01T00:00:00Z","lastSeenAt":"2030-01-01T00:00:00Z","revokedAt":null}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1082,7 +1086,7 @@ Group: Account. Purpose: Thu hồi resource/session/device/factor được chỉ
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1095,7 +1099,7 @@ No body.
 Success: HTTP 204, DTO empty.
 Empty body; do not call response.json().
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1105,7 +1109,7 @@ Group: MFA. Purpose: Hoàn tất login bằng challenge và OTP.
 
 Bearer required: False. Permission: None. Scope: Purpose-bound MFA challenge. MFA: Challenge + OTP/recovery; challenge is not Bearer.
 
-Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS; COMPANY STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1117,14 +1121,14 @@ Request DTO: MfaChallengeRequest.
 {"challengeToken":"\u003cchallengeToken\u003e","code":"\u003ccurrent-6-digit-OTP\u003e"}
 ```
 
-Validation: challengeToken: Required; signed MFA JWT, max 8192, correct purpose/audience; default lifetime 5 minutes. code: Role: uppercase A–Z/0–9/underscore, 1–100, reserved SYSTEM codes forbidden. MFA: exactly 6 ASCII digits, unused time-step. 
+Validation: challengeToken: Required; signed MFA JWT, max 8192, correct purpose/audience; default lifetime 5 minutes. code: Role: uppercase A–Z/0–9/underscore, 1–100, reserved SYSTEM codes forbidden. MFA: exactly 6 ASCII digits, unused time-step.
 
 Success: HTTP 200, DTO TokenPair.
 ```json
 {"accessToken":"\u003caccessToken\u003e","refreshToken":"\u003crefreshToken\u003e","tokenType":"Bearer","accessTokenExpiresAt":"2030-01-01T00:00:00Z","refreshTokenExpiresAt":"2030-01-01T00:00:00Z","sessionId":"11111111-1111-4111-8111-111111111111"}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY.
 
 Next step / save: Keep challengeToken/factorId only for current flow; show manualKey/otpauthUri/recoveryCodes once, never log. Enrollment returns tokens; requiresReauthentication=true means clear auth and login again.
 
@@ -1134,7 +1138,7 @@ Group: MFA. Purpose: Hoàn tất login bằng recovery code một lần.
 
 Bearer required: False. Permission: None. Scope: Purpose-bound MFA challenge. MFA: Challenge + OTP/recovery; challenge is not Bearer.
 
-Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS; COMPANY STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1146,14 +1150,14 @@ Request DTO: MfaRecoveryRequest.
 {"challengeToken":"\u003cchallengeToken\u003e","recoveryCode":"\u003crecoveryCode\u003e"}
 ```
 
-Validation: challengeToken: Required; signed MFA JWT, max 8192, correct purpose/audience; default lifetime 5 minutes. recoveryCode: Max 128; trim outside, remove hyphens, uppercase; exactly 32 hex digits after normalization; single-use. 
+Validation: challengeToken: Required; signed MFA JWT, max 8192, correct purpose/audience; default lifetime 5 minutes. recoveryCode: Max 128; trim outside, remove hyphens, uppercase; exactly 32 hex digits after normalization; single-use.
 
 Success: HTTP 200, DTO TokenPair.
 ```json
 {"accessToken":"\u003caccessToken\u003e","refreshToken":"\u003crefreshToken\u003e","tokenType":"Bearer","accessTokenExpiresAt":"2030-01-01T00:00:00Z","refreshTokenExpiresAt":"2030-01-01T00:00:00Z","sessionId":"11111111-1111-4111-8111-111111111111"}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY.
 
 Next step / save: Keep challengeToken/factorId only for current flow; show manualKey/otpauthUri/recoveryCodes once, never log. Enrollment returns tokens; requiresReauthentication=true means clear auth and login again.
 
@@ -1163,7 +1167,7 @@ Group: MFA. Purpose: Tạo TOTP setup bằng mandatory enrollment challenge.
 
 Bearer required: False. Permission: None. Scope: Purpose-bound MFA challenge. MFA: MFA_ENROLLMENT_REQUIRED challenge.
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=NO, role alone; TENANT STAFF=NO, role alone; COMPANY STAFF=NO, role alone. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=NO, role alone; TENANT STAFF=NO, role alone. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1175,14 +1179,14 @@ Request DTO: MfaEnrollRequest.
 {"challengeToken":"\u003cchallengeToken\u003e"}
 ```
 
-Validation: challengeToken: Required; signed MFA JWT, max 8192, correct purpose/audience; default lifetime 5 minutes. 
+Validation: challengeToken: Required; signed MFA JWT, max 8192, correct purpose/audience; default lifetime 5 minutes.
 
 Success: HTTP 200, DTO MfaSetupResult.
 ```json
 {"factorId":"11111111-1111-4111-8111-111111111111","manualKey":"\u003cmanualKey\u003e","otpauthUri":"\u003cotpauthUri\u003e","issuer":"BizConnect","accountName":"user@example.test","digits":6,"period":30}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY.
 
 Next step / save: Keep challengeToken/factorId only for current flow; show manualKey/otpauthUri/recoveryCodes once, never log. Enrollment returns tokens; requiresReauthentication=true means clear auth and login again.
 
@@ -1192,7 +1196,7 @@ Group: MFA. Purpose: Hoàn tất mandatory enrollment, trả tokens và recovery
 
 Bearer required: False. Permission: None. Scope: Purpose-bound MFA challenge. MFA: MFA_ENROLLMENT_REQUIRED challenge.
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=NO, role alone; TENANT STAFF=NO, role alone; COMPANY STAFF=NO, role alone. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=NO, role alone; TENANT STAFF=NO, role alone. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1204,14 +1208,14 @@ Request DTO: MfaEnrollConfirmRequest.
 {"challengeToken":"\u003cchallengeToken\u003e","factorId":"11111111-1111-4111-8111-111111111111","code":"\u003ccurrent-6-digit-OTP\u003e"}
 ```
 
-Validation: challengeToken: Required; signed MFA JWT, max 8192, correct purpose/audience; default lifetime 5 minutes. factorId: UUID of pending factor owned by account; setup expires after 15 minutes. code: Role: uppercase A–Z/0–9/underscore, 1–100, reserved SYSTEM codes forbidden. MFA: exactly 6 ASCII digits, unused time-step. 
+Validation: challengeToken: Required; signed MFA JWT, max 8192, correct purpose/audience; default lifetime 5 minutes. factorId: UUID of pending factor owned by account; setup expires after 15 minutes. code: Role: uppercase A–Z/0–9/underscore, 1–100, reserved SYSTEM codes forbidden. MFA: exactly 6 ASCII digits, unused time-step.
 
 Success: HTTP 200, DTO MfaEnrollmentResult.
 ```json
 {"tokens":{"accessToken":"\u003caccessToken\u003e","refreshToken":"\u003crefreshToken\u003e","tokenType":"Bearer","accessTokenExpiresAt":"2030-01-01T00:00:00Z","refreshTokenExpiresAt":"2030-01-01T00:00:00Z","sessionId":"11111111-1111-4111-8111-111111111111"},"recoveryCodes":["\u003c\u003e"]}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY.
 
 Next step / save: Keep challengeToken/factorId only for current flow; show manualKey/otpauthUri/recoveryCodes once, never log. Enrollment returns tokens; requiresReauthentication=true means clear auth and login again.
 
@@ -1221,7 +1225,7 @@ Group: MFA. Purpose: Đọc enabled, factor verification time, recovery count v�
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1236,7 +1240,7 @@ Success: HTTP 200, DTO MfaStatus.
 {"enabled":true,"factorType":null,"verifiedAt":null,"recoveryCodesRemaining":1,"requiredByPolicy":true}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY.
 
 Next step / save: Keep challengeToken/factorId only for current flow; show manualKey/otpauthUri/recoveryCodes once, never log. Enrollment returns tokens; requiresReauthentication=true means clear auth and login again.
 
@@ -1246,7 +1250,7 @@ Group: MFA. Purpose: Khởi tạo voluntary TOTP setup sau kiểm password.
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1258,14 +1262,14 @@ Request DTO: MfaPasswordRequest.
 {"currentPassword":"BizConnect@2026"}
 ```
 
-Validation: currentPassword: Correct current credential; max 128, never trim. 
+Validation: currentPassword: Correct current credential; max 128, never trim.
 
 Success: HTTP 200, DTO MfaSetupResult.
 ```json
 {"factorId":"11111111-1111-4111-8111-111111111111","manualKey":"\u003cmanualKey\u003e","otpauthUri":"\u003cotpauthUri\u003e","issuer":"BizConnect","accountName":"user@example.test","digits":6,"period":30}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY.
 
 Next step / save: Keep challengeToken/factorId only for current flow; show manualKey/otpauthUri/recoveryCodes once, never log. Enrollment returns tokens; requiresReauthentication=true means clear auth and login again.
 
@@ -1275,7 +1279,7 @@ Group: MFA. Purpose: Kích hoạt voluntary TOTP, thu hồi session, trả recov
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1287,14 +1291,14 @@ Request DTO: MfaConfirmRequest.
 {"factorId":"11111111-1111-4111-8111-111111111111","code":"\u003ccurrent-6-digit-OTP\u003e"}
 ```
 
-Validation: factorId: UUID of pending factor owned by account; setup expires after 15 minutes. code: Role: uppercase A–Z/0–9/underscore, 1–100, reserved SYSTEM codes forbidden. MFA: exactly 6 ASCII digits, unused time-step. 
+Validation: factorId: UUID of pending factor owned by account; setup expires after 15 minutes. code: Role: uppercase A–Z/0–9/underscore, 1–100, reserved SYSTEM codes forbidden. MFA: exactly 6 ASCII digits, unused time-step.
 
 Success: HTTP 200, DTO MfaRecoveryResult.
 ```json
 {"recoveryCodes":["\u003c\u003e"],"requiresReauthentication":true}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY.
 
 Next step / save: Keep challengeToken/factorId only for current flow; show manualKey/otpauthUri/recoveryCodes once, never log. Enrollment returns tokens; requiresReauthentication=true means clear auth and login again.
 
@@ -1304,7 +1308,7 @@ Group: MFA. Purpose: Tạo factor thay thế với recent MFA và password.
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: Recent MFA within 10 minutes; currentPassword when present; disable prohibited by mandatory policy.
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1316,14 +1320,14 @@ Request DTO: MfaPasswordRequest.
 {"currentPassword":"BizConnect@2026"}
 ```
 
-Validation: currentPassword: Correct current credential; max 128, never trim. 
+Validation: currentPassword: Correct current credential; max 128, never trim.
 
 Success: HTTP 200, DTO MfaSetupResult.
 ```json
 {"factorId":"11111111-1111-4111-8111-111111111111","manualKey":"\u003cmanualKey\u003e","otpauthUri":"\u003cotpauthUri\u003e","issuer":"BizConnect","accountName":"user@example.test","digits":6,"period":30}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY.
 
 Next step / save: Keep challengeToken/factorId only for current flow; show manualKey/otpauthUri/recoveryCodes once, never log. Enrollment returns tokens; requiresReauthentication=true means clear auth and login again.
 
@@ -1333,7 +1337,7 @@ Group: MFA. Purpose: Kích hoạt factor thay thế và buộc login lại.
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: Recent MFA within 10 minutes; currentPassword when present; disable prohibited by mandatory policy.
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1345,14 +1349,14 @@ Request DTO: MfaConfirmRequest.
 {"factorId":"11111111-1111-4111-8111-111111111111","code":"\u003ccurrent-6-digit-OTP\u003e"}
 ```
 
-Validation: factorId: UUID of pending factor owned by account; setup expires after 15 minutes. code: Role: uppercase A–Z/0–9/underscore, 1–100, reserved SYSTEM codes forbidden. MFA: exactly 6 ASCII digits, unused time-step. 
+Validation: factorId: UUID of pending factor owned by account; setup expires after 15 minutes. code: Role: uppercase A–Z/0–9/underscore, 1–100, reserved SYSTEM codes forbidden. MFA: exactly 6 ASCII digits, unused time-step.
 
 Success: HTTP 200, DTO MfaRecoveryResult.
 ```json
 {"recoveryCodes":["\u003c\u003e"],"requiresReauthentication":true}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY.
 
 Next step / save: Keep challengeToken/factorId only for current flow; show manualKey/otpauthUri/recoveryCodes once, never log. Enrollment returns tokens; requiresReauthentication=true means clear auth and login again.
 
@@ -1362,7 +1366,7 @@ Group: MFA. Purpose: Thay toàn bộ recovery codes, vô hiệu codes cũ.
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: Recent MFA within 10 minutes; currentPassword when present; disable prohibited by mandatory policy.
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1374,14 +1378,14 @@ Request DTO: MfaPasswordRequest.
 {"currentPassword":"BizConnect@2026"}
 ```
 
-Validation: currentPassword: Correct current credential; max 128, never trim. 
+Validation: currentPassword: Correct current credential; max 128, never trim.
 
 Success: HTTP 200, DTO MfaRecoveryResult.
 ```json
 {"recoveryCodes":["\u003c\u003e"],"requiresReauthentication":false}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY.
 
 Next step / save: Keep challengeToken/factorId only for current flow; show manualKey/otpauthUri/recoveryCodes once, never log. Enrollment returns tokens; requiresReauthentication=true means clear auth and login again.
 
@@ -1391,7 +1395,7 @@ Group: MFA. Purpose: Làm mới recent MFA bằng OTP chưa dùng.
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1403,12 +1407,12 @@ Request DTO: MfaCodeRequest.
 {"code":"\u003ccurrent-6-digit-OTP\u003e"}
 ```
 
-Validation: code: Role: uppercase A–Z/0–9/underscore, 1–100, reserved SYSTEM codes forbidden. MFA: exactly 6 ASCII digits, unused time-step. 
+Validation: code: Role: uppercase A–Z/0–9/underscore, 1–100, reserved SYSTEM codes forbidden. MFA: exactly 6 ASCII digits, unused time-step.
 
 Success: HTTP 204, DTO empty.
 Empty body; do not call response.json().
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY.
 
 Next step / save: Keep challengeToken/factorId only for current flow; show manualKey/otpauthUri/recoveryCodes once, never log. Enrollment returns tokens; requiresReauthentication=true means clear auth and login again.
 
@@ -1418,7 +1422,7 @@ Group: MFA. Purpose: Tắt voluntary MFA và thu hồi session, không cho manda
 
 Bearer required: True. Permission: None. Scope: Own account. MFA: Recent MFA within 10 minutes; currentPassword when present; disable prohibited by mandatory policy.
 
-Role applicability: SUPER_ADMIN=NO; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=YES; TENANT STAFF=YES; COMPANY STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
+Role applicability: SUPER_ADMIN=NO; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=YES; TENANT STAFF=YES. Web=YES; Mobile=YES, BUSINESS_OWNER.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1430,12 +1434,12 @@ Request DTO: MfaPasswordRequest.
 {"currentPassword":"BizConnect@2026"}
 ```
 
-Validation: currentPassword: Correct current credential; max 128, never trim. 
+Validation: currentPassword: Correct current credential; max 128, never trim.
 
 Success: HTTP 204, DTO empty.
 Empty body; do not call response.json().
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Wrong/replayed OTP => 401 MFA_INVALID_CODE/MFA_CODE_REPLAYED; expired challenge => MFA_CHALLENGE_INVALID; mandatory disable => 403 MFA_REQUIRED_BY_POLICY.
 
 Next step / save: Keep challengeToken/factorId only for current flow; show manualKey/otpauthUri/recoveryCodes once, never log. Enrollment returns tokens; requiresReauthentication=true means clear auth and login again.
 
@@ -1443,9 +1447,9 @@ Next step / save: Keep challengeToken/factorId only for current flow; show manua
 
 Group: RBAC. Purpose: Đọc resource/list được chỉ định, trong phạm vi được phép.
 
-Bearer required: True. Permission: iam.permissions.read. Scope: Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.permissions.read. Scope: CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1461,7 +1465,7 @@ Success: HTTP 200, DTO PermissionView[].
 {"code":"iam.roles.read","name":"Staff viewer","description":null,"serviceName":"\u003cserviceName\u003e","isCustomAssignable":true,"allowedScopes":["TENANT"],"status":"ACTIVE"}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1469,9 +1473,9 @@ Next step / save: Save returned resource ID and version for following operations
 
 Group: RBAC. Purpose: Thực hiện action được đặt tên trong path, theo permission và state của resource.
 
-Bearer required: True. Permission: iam.role_assignments.manage + iam.roles.read; delegation checks. Scope: Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.role_assignments.manage + iam.roles.read; delegation checks. Scope: CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=NO; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1483,14 +1487,14 @@ Request DTO: GrantRoleRequest.
 {"accountId":"11111111-1111-4111-8111-111111111111","roleId":"11111111-1111-4111-8111-111111111111","targetScopeType":"TENANT","targetScopeId":"11111111-1111-4111-8111-111111111111","effectiveFrom":null,"expiresAt":null}
 ```
 
-Validation: accountId: Target account UUID; grants require ACTIVE verified account. roleId: Existing ACTIVE CUSTOM role in authorized scope for grants/invitations. targetScopeType: TENANT/UNIT/COMPANY compatible with role owner; invitation forbids PLATFORM. targetScopeId: Nonempty UUID, exact authorized target. effectiveFrom: Optional ISO timestamp; null means now; converted to UTC. expiresAt: Optional for assignment; if supplied must be after effectiveFrom and now. 
+Validation: accountId: Target account UUID; grants require ACTIVE verified account. roleId: Existing ACTIVE CUSTOM role in authorized scope for grants/invitations. targetScopeType: TENANT/UNIT compatible with Tenant owner; invitations forbid PLATFORM and COMPANY. targetScopeId: Nonempty UUID, exact authorized target. effectiveFrom: Optional ISO timestamp; null means now; converted to UTC. expiresAt: Optional for assignment; if supplied must be after effectiveFrom and now.
 
 Success: HTTP 201, DTO AssignmentView.
 ```json
 {"assignmentId":"11111111-1111-4111-8111-111111111111","accountId":"11111111-1111-4111-8111-111111111111","roleId":"11111111-1111-4111-8111-111111111111","targetScopeType":"TENANT","targetScopeId":"11111111-1111-4111-8111-111111111111","status":"ACTIVE","effectiveFrom":"2030-01-01T00:00:00Z","expiresAt":null,"revokedAt":null,"revokedByAccountId":null,"revokeReason":null,"grantSourceType":"MANUAL","version":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1498,9 +1502,9 @@ Next step / save: Save returned resource ID and version for following operations
 
 Group: RBAC. Purpose: Đọc resource/list được chỉ định, trong phạm vi được phép.
 
-Bearer required: True. Permission: iam.role_assignments.read. Scope: Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.role_assignments.read. Scope: CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1521,7 +1525,7 @@ Success: HTTP 200, DTO AssignmentViewPage.
 {"items":[{"assignmentId":"11111111-1111-4111-8111-111111111111","accountId":"11111111-1111-4111-8111-111111111111","roleId":"11111111-1111-4111-8111-111111111111","targetScopeType":"TENANT","targetScopeId":"11111111-1111-4111-8111-111111111111","status":"ACTIVE","effectiveFrom":"2030-01-01T00:00:00Z","expiresAt":null,"revokedAt":null,"revokedByAccountId":null,"revokeReason":null,"grantSourceType":"MANUAL","version":1}],"pageNumber":1,"pageSize":1,"total":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1529,9 +1533,9 @@ Next step / save: Save returned resource ID and version for following operations
 
 Group: RBAC. Purpose: Thu hồi CUSTOM assignment, quyền mất hiệu lực ngay.
 
-Bearer required: True. Permission: iam.role_assignments.manage + iam.roles.read; delegation checks. Scope: Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.role_assignments.manage + iam.roles.read; delegation checks. Scope: CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=NO; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1543,14 +1547,14 @@ Request DTO: RevokeRoleRequest.
 {"version":1,"reason":null}
 ```
 
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters. 
+Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters.
 
 Success: HTTP 200, DTO AssignmentView.
 ```json
 {"assignmentId":"11111111-1111-4111-8111-111111111111","accountId":"11111111-1111-4111-8111-111111111111","roleId":"11111111-1111-4111-8111-111111111111","targetScopeType":"TENANT","targetScopeId":"11111111-1111-4111-8111-111111111111","status":"ACTIVE","effectiveFrom":"2030-01-01T00:00:00Z","expiresAt":null,"revokedAt":null,"revokedByAccountId":null,"revokeReason":null,"grantSourceType":"MANUAL","version":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1558,9 +1562,9 @@ Next step / save: Save returned resource ID and version for following operations
 
 Group: RBAC. Purpose: Thực hiện action được đặt tên trong path, theo permission và state của resource.
 
-Bearer required: True. Permission: iam.roles.manage. Scope: Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.roles.manage. Scope: CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=NO; TENANT STAFF=NO, including legacy management mappings. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1572,14 +1576,14 @@ Request DTO: CreateRoleRequest.
 {"code":"STAFF_VIEWER","name":"Staff viewer","description":null,"ownerScopeType":"TENANT","ownerScopeId":"11111111-1111-4111-8111-111111111111"}
 ```
 
-Validation: code: Role: uppercase A–Z/0–9/underscore, 1–100, reserved SYSTEM codes forbidden. MFA: exactly 6 ASCII digits, unused time-step. name: Role name trim 1–150; device name optional max 150. description: Optional/null; max 2000 before trim. ownerScopeType: CUSTOM create: TENANT or COMPANY. Read may use PLATFORM. ownerScopeId: Required nonempty UUID for TENANT/COMPANY; PLATFORM must be null. 
+Validation: code: Role: uppercase A–Z/0–9/underscore, 1–100, reserved SYSTEM codes forbidden. MFA: exactly 6 ASCII digits, unused time-step. name: Role name trim 1–150; device name optional max 150. description: Optional/null; max 2000 before trim. ownerScopeType: CUSTOM create: TENANT only. PLATFORM reads SYSTEM catalog; COMPANY owner rejected. ownerScopeId: Required nonempty UUID for TENANT; PLATFORM catalog read must be null. COMPANY custom owner is invalid.
 
 Success: HTTP 201, DTO RoleView.
 ```json
 {"roleId":"11111111-1111-4111-8111-111111111111","code":"STAFF_VIEWER","name":"Staff viewer","description":null,"roleType":"CUSTOM","ownerScopeType":"TENANT","ownerScopeId":"11111111-1111-4111-8111-111111111111","status":"ACTIVE","version":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1587,15 +1591,15 @@ Next step / save: Save returned resource ID and version for following operations
 
 Group: RBAC. Purpose: Đọc resource/list được chỉ định, trong phạm vi được phép.
 
-Bearer required: True. Permission: iam.roles.read. Scope: Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.roles.read. Scope: CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=NO; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
 Path/query:
-- ownerScopeType: query, OwnerScopeType, required=True, default=. CUSTOM create: TENANT or COMPANY. Read may use PLATFORM.
-- ownerScopeId: query, string, required=False, default=. Required nonempty UUID for TENANT/COMPANY; PLATFORM must be null.
+- ownerScopeType: query, OwnerScopeType, required=True, default=. CUSTOM create: TENANT only. PLATFORM reads SYSTEM catalog; COMPANY owner rejected.
+- ownerScopeId: query, string, required=False, default=. Required nonempty UUID for TENANT; PLATFORM catalog read must be null. COMPANY custom owner is invalid.
 - page: query, integer, required=False, default=1. Default 1, range 1–100000.
 - pageSize: query, integer, required=False, default=20. Default 20, range 1–100.
 
@@ -1607,7 +1611,7 @@ Success: HTTP 200, DTO RoleViewPage.
 {"items":[{"roleId":"11111111-1111-4111-8111-111111111111","code":"STAFF_VIEWER","name":"Staff viewer","description":null,"roleType":"CUSTOM","ownerScopeType":"TENANT","ownerScopeId":"11111111-1111-4111-8111-111111111111","status":"ACTIVE","version":1}],"pageNumber":1,"pageSize":1,"total":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1615,9 +1619,9 @@ Next step / save: Save returned resource ID and version for following operations
 
 Group: RBAC. Purpose: Đọc resource/list được chỉ định, trong phạm vi được phép.
 
-Bearer required: True. Permission: iam.roles.read. Scope: Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.roles.read. Scope: CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=NO; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1632,7 +1636,7 @@ Success: HTTP 200, DTO RoleView.
 {"roleId":"11111111-1111-4111-8111-111111111111","code":"STAFF_VIEWER","name":"Staff viewer","description":null,"roleType":"CUSTOM","ownerScopeType":"TENANT","ownerScopeId":"11111111-1111-4111-8111-111111111111","status":"ACTIVE","version":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1640,9 +1644,9 @@ Next step / save: Save returned resource ID and version for following operations
 
 Group: RBAC. Purpose: Cập nhật các field trong request DTO của resource.
 
-Bearer required: True. Permission: iam.roles.manage + iam.roles.read. Scope: Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.roles.manage + iam.roles.read. Scope: CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=NO; TENANT STAFF=NO, including legacy management mappings. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1654,14 +1658,14 @@ Request DTO: UpdateRoleRequest.
 {"version":1,"name":"Staff viewer","description":null}
 ```
 
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. name: Role name trim 1–150; device name optional max 150. description: Optional/null; max 2000 before trim. 
+Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. name: Role name trim 1–150; device name optional max 150. description: Optional/null; max 2000 before trim.
 
 Success: HTTP 200, DTO RoleView.
 ```json
 {"roleId":"11111111-1111-4111-8111-111111111111","code":"STAFF_VIEWER","name":"Staff viewer","description":null,"roleType":"CUSTOM","ownerScopeType":"TENANT","ownerScopeId":"11111111-1111-4111-8111-111111111111","status":"ACTIVE","version":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1669,9 +1673,9 @@ Next step / save: Save returned resource ID and version for following operations
 
 Group: RBAC. Purpose: Vô hiệu CUSTOM role và quyền hiệu lực.
 
-Bearer required: True. Permission: iam.roles.manage + iam.roles.read. Scope: Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.roles.manage + iam.roles.read. Scope: CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=NO; TENANT STAFF=NO, including legacy management mappings. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1683,14 +1687,14 @@ Request DTO: VersionRequest.
 {"version":1}
 ```
 
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. 
+Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version.
 
 Success: HTTP 200, DTO RoleView.
 ```json
 {"roleId":"11111111-1111-4111-8111-111111111111","code":"STAFF_VIEWER","name":"Staff viewer","description":null,"roleType":"CUSTOM","ownerScopeType":"TENANT","ownerScopeId":"11111111-1111-4111-8111-111111111111","status":"ACTIVE","version":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1698,9 +1702,9 @@ Next step / save: Save returned resource ID and version for following operations
 
 Group: RBAC. Purpose: Kích hoạt CUSTOM role và revalidate delegation.
 
-Bearer required: True. Permission: iam.roles.manage + iam.roles.read. Scope: Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.roles.manage + iam.roles.read. Scope: CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=NO; TENANT STAFF=NO, including legacy management mappings. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1712,14 +1716,14 @@ Request DTO: VersionRequest.
 {"version":1}
 ```
 
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. 
+Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version.
 
 Success: HTTP 200, DTO RoleView.
 ```json
 {"roleId":"11111111-1111-4111-8111-111111111111","code":"STAFF_VIEWER","name":"Staff viewer","description":null,"roleType":"CUSTOM","ownerScopeType":"TENANT","ownerScopeId":"11111111-1111-4111-8111-111111111111","status":"ACTIVE","version":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1727,9 +1731,9 @@ Next step / save: Save returned resource ID and version for following operations
 
 Group: RBAC. Purpose: Đọc resource/list được chỉ định, trong phạm vi được phép.
 
-Bearer required: True. Permission: iam.roles.read. Scope: Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.roles.read. Scope: CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=NO; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1744,7 +1748,7 @@ Success: HTTP 200, DTO PermissionView[].
 {"code":"iam.roles.read","name":"Staff viewer","description":null,"serviceName":"\u003cserviceName\u003e","isCustomAssignable":true,"allowedScopes":["TENANT"],"status":"ACTIVE"}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1752,9 +1756,9 @@ Next step / save: Save returned resource ID and version for following operations
 
 Group: RBAC. Purpose: Thay toàn bộ permission set của role.
 
-Bearer required: True. Permission: iam.role_permissions.manage + iam.roles.read; every delegated permission. Scope: Role owner TENANT/COMPANY; assignment target TENANT/UNIT/COMPANY; PLATFORM only where read supports it.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
+Bearer required: True. Permission: iam.role_permissions.manage + iam.roles.read; every delegated permission. Scope: CUSTOM owner TENANT; public grant target TENANT/UNIT; SYSTEM BUSINESS_OWNER target COMPANY through trusted integration only. PLATFORM catalog read remains supported.. MFA: SA/AA must complete MFA; any voluntarily enabled MFA applies at login..
 
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=YES, scoped COMPANY; TENANT STAFF=YES, if permission assigned in matching TENANT/UNIT; COMPANY STAFF=YES, if permission assigned in matching COMPANY. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=YES, scoped TENANT; BUSINESS_OWNER=NO; TENANT STAFF=NO, including legacy management mappings. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1766,14 +1770,14 @@ Request DTO: RolePermissionsRequest.
 {"version":1,"permissionCodes":["\u003c\u003e"]}
 ```
 
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. permissionCodes: At most 100 distinct nonblank codes; ACTIVE, custom-assignable, possessed by actor in owner and target scope; empty list removes all. 
+Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. permissionCodes: At most 100 distinct nonblank codes; ACTIVE, custom-assignable, possessed by actor in owner and target scope; empty list removes all.
 
 Success: HTTP 200, DTO RoleView.
 ```json
 {"roleId":"11111111-1111-4111-8111-111111111111","code":"STAFF_VIEWER","name":"Staff viewer","description":null,"roleType":"CUSTOM","ownerScopeType":"TENANT","ownerScopeId":"11111111-1111-4111-8111-111111111111","status":"ACTIVE","version":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1783,7 +1787,7 @@ Group: Operations. Purpose: Đọc resource/list được chỉ định, trong p
 
 Bearer required: False. Permission: None. Scope: None. MFA: None; login selects token or MFA challenge..
 
-Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS; COMPANY STAFF=ANONYMOUS. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1796,7 +1800,7 @@ No body.
 Success: HTTP 200, DTO empty.
 Example: {"service":"IAM","status":"Running"}
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1806,7 +1810,7 @@ Group: Operations. Purpose: Liveness tiến trình, không kiểm database.
 
 Bearer required: False. Permission: None. Scope: None. MFA: None.
 
-Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS; COMPANY STAFF=ANONYMOUS. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1819,7 +1823,7 @@ No body.
 Success: HTTP 200, DTO empty.
 text/plain: Healthy. /health/ready returns 503 Unhealthy on required dependency/schema failure; liveness does not test DB.
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1829,7 +1833,7 @@ Group: Operations. Purpose: Liveness tiến trình, không kiểm database.
 
 Bearer required: False. Permission: None. Scope: None. MFA: None.
 
-Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS; COMPANY STAFF=ANONYMOUS. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1842,7 +1846,7 @@ No body.
 Success: HTTP 200, DTO empty.
 text/plain: Healthy. /health/ready returns 503 Unhealthy on required dependency/schema failure; liveness does not test DB.
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1852,7 +1856,7 @@ Group: Operations. Purpose: Kiểm database/schema/keys và required transport, 
 
 Bearer required: False. Permission: None. Scope: None. MFA: None.
 
-Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS; COMPANY STAFF=ANONYMOUS. Web=YES; Mobile=NO.
+Role applicability: SUPER_ADMIN=ANONYMOUS; ASSOCIATION_ADMIN=ANONYMOUS; BUSINESS_OWNER=ANONYMOUS; TENANT STAFF=ANONYMOUS. Web=YES; Mobile=NO.
 
 Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
 
@@ -1865,7 +1869,7 @@ No body.
 Success: HTTP 200, DTO empty.
 text/plain: Healthy. /health/ready returns 503 Unhealthy on required dependency/schema failure; liveness does not test DB.
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. 
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -1938,7 +1942,7 @@ All fields use camelCase. Response fields are always serialized; nullability bel
 | assignmentId | string uuid | False | Response value: assignmentId. Secret-bearing token/seed/code fields must not be logged. |
 | accountId | string uuid | False | Target account UUID; grants require ACTIVE verified account. |
 | roleId | string uuid | False | Existing ACTIVE CUSTOM role in authorized scope for grants/invitations. |
-| targetScopeType | ScopeType  | False | TENANT/UNIT/COMPANY compatible with role owner; invitation forbids PLATFORM. |
+| targetScopeType | ScopeType  | False | TENANT/UNIT compatible with Tenant owner; invitations forbid PLATFORM and COMPANY. |
 | targetScopeId | string uuid | True | Nonempty UUID, exact authorized target. |
 | status | string  | False | Defined enum only. |
 | effectiveFrom | string date-time | False | Optional ISO timestamp; null means now; converted to UTC. |
@@ -1971,7 +1975,7 @@ All fields use camelCase. Response fields are always serialized; nullability bel
 | --- | --- | --- | --- |
 | inviteeEmail | string  | False | Canonical email, max 320; required when creating invitation. |
 | roleId | string uuid | False | Existing ACTIVE CUSTOM role in authorized scope for grants/invitations. |
-| targetScopeType | ScopeType  | False | TENANT/UNIT/COMPANY compatible with role owner; invitation forbids PLATFORM. |
+| targetScopeType | ScopeType  | False | TENANT/UNIT compatible with Tenant owner; invitations forbid PLATFORM and COMPANY. |
 | targetScopeId | string uuid | False | Nonempty UUID, exact authorized target. |
 
 ### CreateRoleRequest
@@ -1981,8 +1985,8 @@ All fields use camelCase. Response fields are always serialized; nullability bel
 | code | string  | False | Role: uppercase A–Z/0–9/underscore, 1–100, reserved SYSTEM codes forbidden. MFA: exactly 6 ASCII digits, unused time-step. |
 | name | string  | False | Role name trim 1–150; device name optional max 150. |
 | description | string  | True | Optional/null; max 2000 before trim. |
-| ownerScopeType | OwnerScopeType  | False | CUSTOM create: TENANT or COMPANY. Read may use PLATFORM. |
-| ownerScopeId | string uuid | True | Required nonempty UUID for TENANT/COMPANY; PLATFORM must be null. |
+| ownerScopeType | OwnerScopeType  | False | CUSTOM create: TENANT only. PLATFORM reads SYSTEM catalog; COMPANY owner rejected. |
+| ownerScopeId | string uuid | True | Required nonempty UUID for TENANT; PLATFORM catalog read must be null. COMPANY custom owner is invalid. |
 
 ### DeviceView
 
@@ -2033,7 +2037,7 @@ All fields use camelCase. Response fields are always serialized; nullability bel
 | --- | --- | --- | --- |
 | accountId | string uuid | False | Target account UUID; grants require ACTIVE verified account. |
 | roleId | string uuid | False | Existing ACTIVE CUSTOM role in authorized scope for grants/invitations. |
-| targetScopeType | ScopeType  | False | TENANT/UNIT/COMPANY compatible with role owner; invitation forbids PLATFORM. |
+| targetScopeType | ScopeType  | False | TENANT/UNIT compatible with Tenant owner; invitations forbid PLATFORM and COMPANY. |
 | targetScopeId | string uuid | True | Nonempty UUID, exact authorized target. |
 | effectiveFrom | string date-time | True | Optional ISO timestamp; null means now; converted to UTC. |
 | expiresAt | string date-time | True | Optional for assignment; if supplied must be after effectiveFrom and now. |
@@ -2054,7 +2058,7 @@ All fields use camelCase. Response fields are always serialized; nullability bel
 | valid | boolean  | False | Response value: valid. Secret-bearing token/seed/code fields must not be logged. |
 | inviteeEmail | string  | False | Canonical email, max 320; required when creating invitation. |
 | role | InvitationRole  | False | Response value: role. Secret-bearing token/seed/code fields must not be logged. |
-| targetScopeType | ScopeType  | False | TENANT/UNIT/COMPANY compatible with role owner; invitation forbids PLATFORM. |
+| targetScopeType | ScopeType  | False | TENANT/UNIT compatible with Tenant owner; invitations forbid PLATFORM and COMPANY. |
 | targetScopeId | string uuid | False | Nonempty UUID, exact authorized target. |
 | expiresAt | string date-time | False | Optional for assignment; if supplied must be after effectiveFrom and now. |
 | accountExists | boolean  | False | Response value: accountExists. Secret-bearing token/seed/code fields must not be logged. |
@@ -2080,7 +2084,7 @@ All fields use camelCase. Response fields are always serialized; nullability bel
 | inviterAccountId | string uuid | False | Response value: inviterAccountId. Secret-bearing token/seed/code fields must not be logged. |
 | inviteeEmail | string  | False | Canonical email, max 320; required when creating invitation. |
 | roleId | string uuid | False | Existing ACTIVE CUSTOM role in authorized scope for grants/invitations. |
-| targetScopeType | ScopeType  | False | TENANT/UNIT/COMPANY compatible with role owner; invitation forbids PLATFORM. |
+| targetScopeType | ScopeType  | False | TENANT/UNIT compatible with Tenant owner; invitations forbid PLATFORM and COMPANY. |
 | targetScopeId | string uuid | False | Nonempty UUID, exact authorized target. |
 | status | string  | False | Defined enum only. |
 | expiresAt | string date-time | False | Optional for assignment; if supplied must be after effectiveFrom and now. |
@@ -2283,8 +2287,8 @@ All fields use camelCase. Response fields are always serialized; nullability bel
 | name | string  | False | Role name trim 1–150; device name optional max 150. |
 | description | string  | True | Optional/null; max 2000 before trim. |
 | roleType | string  | False | Response value: roleType. Secret-bearing token/seed/code fields must not be logged. |
-| ownerScopeType | OwnerScopeType  | False | CUSTOM create: TENANT or COMPANY. Read may use PLATFORM. |
-| ownerScopeId | string uuid | True | Required nonempty UUID for TENANT/COMPANY; PLATFORM must be null. |
+| ownerScopeType | OwnerScopeType  | False | CUSTOM create: TENANT only. PLATFORM reads SYSTEM catalog; COMPANY owner rejected. |
+| ownerScopeId | string uuid | True | Required nonempty UUID for TENANT; PLATFORM catalog read must be null. COMPANY custom owner is invalid. |
 | status | string  | False | Defined enum only. |
 | version | integer int64 | False | Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. |
 
@@ -2360,7 +2364,7 @@ JsonStringEnumConverter writes strings. Send named values, not numeric values; u
 | Enum | Values |
 | --- | --- |
 | AccessInvitationStatus | PENDING,ACCEPTED,CANCELLED,EXPIRED |
-| AccessInvitationTargetScopeType | TENANT,UNIT,COMPANY |
+| AccessInvitationTargetScopeType | TENANT,UNIT (legacy COMPANY enum retained for decoding only; API/DB reject) |
 | AccountActionTokenPurpose | EMAIL_VERIFICATION,PASSWORD_RESET,INITIAL_PASSWORD_SETUP,EMAIL_CHANGE_CONFIRMATION |
 | AccountCreationSource | SELF_REGISTRATION,INVITATION,BOOTSTRAP |
 | AccountStatus | PENDING_VERIFICATION,ACTIVE,LOCKED,SUSPENDED,DEACTIVATED |
@@ -2368,7 +2372,7 @@ JsonStringEnumConverter writes strings. Send named values, not numeric values; u
 | MfaFactorStatus | PENDING,ACTIVE,REVOKED |
 | MfaFactorType | TOTP |
 | OutboxMessageStatus | PENDING,PUBLISHED,FAILED |
-| OwnerScopeType | PLATFORM,TENANT,COMPANY |
+| OwnerScopeType | PLATFORM for SYSTEM reads; TENANT for CUSTOM; legacy COMPANY enum is rejected for custom ownership |
 | PermissionStatus | ACTIVE,INACTIVE |
 | RoleAssignmentStatus | ACTIVE,REVOKED,EXPIRED |
 | RoleGrantSourceType | BOOTSTRAP,INVITATION,MANUAL,DOMAIN_EVENT |
@@ -2398,8 +2402,8 @@ JsonStringEnumConverter writes strings. Send named values, not numeric values; u
 | inviteeEmail | Canonical email, max 320; required when creating invitation. |
 | name | Role name trim 1–150; device name optional max 150. |
 | newPassword | Required; canonical password policy 10–128, ASCII A–Z/a–z/0–9 plus non-whitespace special character. |
-| ownerScopeId | Required nonempty UUID for TENANT/COMPANY; PLATFORM must be null. |
-| ownerScopeType | CUSTOM create: TENANT or COMPANY. Read may use PLATFORM. |
+| ownerScopeId | Required nonempty UUID for TENANT; PLATFORM catalog read must be null. COMPANY custom owner is invalid. |
+| ownerScopeType | CUSTOM create: TENANT only. PLATFORM reads SYSTEM catalog; COMPANY owner rejected. |
 | page | Default 1, range 1–100000. |
 | pageSize | Default 20, range 1–100. |
 | password | New password: default 10–128, ASCII uppercase/lowercase/digit and non-whitespace special character; never trim. Login verifies existing credential. |
@@ -2415,6 +2419,15 @@ JsonStringEnumConverter writes strings. Send named values, not numeric values; u
 | search | Optional trim/lowercase, max 320. |
 | status | Defined enum only. |
 | targetScopeId | Nonempty UUID, exact authorized target. |
-| targetScopeType | TENANT/UNIT/COMPANY compatible with role owner; invitation forbids PLATFORM. |
+| targetScopeType | TENANT/UNIT compatible with Tenant owner; invitations forbid PLATFORM and COMPANY. |
 | token | Required; 43 Base64URL characters; correct purpose, unexpired and unconsumed. |
 | version | Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. |
+
+## UI và conflict contract sau RBAC alignment
+
+- Association UI: Tenant custom roles, permissions, staff invitation, Tenant/Unit assignment; Association Admin chỉ own Tenant. Super Admin quản trị Tenant-owned roles ở mọi Tenant khi có permission/MFA; không tạo PLATFORM custom role.
+- Business UI: không role management, không staff invitation, không Business Staff screens. BUSINESS_OWNER vẫn có COMPANY system authority từ trusted Company integration.
+- SUPER_ADMIN UI giữ permission catalog, Tenant custom-role administration và account lifecycle/security. Email là identity/login/verification/reset; phone chỉ contact, không SMS OTP/MFA.
+- 409 ROLE_ALREADY_ASSIGNED: hiển thị account đã có vai trò; tải lại assignment hiện tại, không retry vô hạn, không tự revoke/replace. Áp dụng public grant và invitation accept, kể cả actor là SUPER_ADMIN/BO.
+- Existing zero-role recipient nhận invitation; new recipient đặt password riêng. Acceptance/token/grant atomic; hai invitation race chỉ một thắng. MembershipInvitation thuộc Company & Membership, không cấp staff role IAM.
+- Assignment ACTIVE hết expiresAt mất hiệu lực ngay; lần grant kế tiếp chuyển row cũ sang EXPIRED trước insert. ACTIVE future-effective vẫn chiếm slot. SYSTEM event replay cùng event/source là idempotent; grant khác conflict và Inbox ghi thất bại theo cơ chế retry hiện có.

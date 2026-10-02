@@ -56,7 +56,11 @@ public sealed class AuthorizationSeeder(IAMDbContext db, TimeProvider clock) : I
             var mappings = await db.RolePermissions.Where(rp => roleIds.Contains(rp.RoleId)).ToListAsync(ct);
             foreach (var role in roles)
             {
-                var expected = permissions.Where(p => role.Code == "SUPER_ADMIN" || p.IsCustomAssignable).Select(p => p.PermissionId).ToHashSet();
+                // BUSINESS_OWNER keeps Company read authority, never Association staff-management permissions.
+                var expected = permissions.Where(p => role.Code == "SUPER_ADMIN" ||
+                    role.Code == "ASSOCIATION_ADMIN" && p.IsCustomAssignable ||
+                    role.Code == "BUSINESS_OWNER" && p.Code is "iam.permissions.read" or "iam.roles.read" or "iam.role_assignments.read")
+                    .Select(p => p.PermissionId).ToHashSet();
                 if (mappings.Any(m => m.RoleId == role.RoleId && !expected.Contains(m.PermissionId))) throw new InvalidOperationException("Canonical IAM system-role permissions are inconsistent.");
                 foreach (var permissionId in expected.Where(id => !mappings.Any(m => m.RoleId == role.RoleId && m.PermissionId == id)))
                     db.RolePermissions.Add(new RolePermission { RoleId = role.RoleId, PermissionId = permissionId, GrantedAt = now });

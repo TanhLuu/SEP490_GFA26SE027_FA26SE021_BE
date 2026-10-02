@@ -36,5 +36,6 @@ public interface IAccountAdministrationStore
 /// Counting outside that lock permits two administrators to concurrently disable the last two accounts.</remarks>
 public interface ILastSuperAdminGuard
 {
+    Task<bool> HasUsableSuperAdminAsync(DateTimeOffset now, CancellationToken ct);
     Task EnsureCanDisableAsync(Guid accountId, DateTimeOffset now, CancellationToken ct);
 }

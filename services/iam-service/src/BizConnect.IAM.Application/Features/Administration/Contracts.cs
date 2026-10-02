@@ -11,17 +11,29 @@ public sealed record AdminAccountView(Guid AccountId, string Email, string Displ
 public sealed record AdminAccountDetail(AdminAccountView Account, int FailedLoginCount, DateTimeOffset? LockedUntil,
     DateTimeOffset? LastFailedLoginAt, DateTimeOffset? LastMfaFailureAt, IReadOnlyList<string> EffectiveSystemRoles);
 public sealed record ForceRevokeResult(Guid AccountId, int RevokedSessionCount, DateTimeOffset OccurredAt);
-/// <summary>Explicit operator opt-in selecting an existing verified account; no password or embedded default administrator.</summary>
+/// <summary>Explicit first-run inputs from a secret provider; never adopts an existing account or supplies default credentials.</summary>
 public sealed class BootstrapSuperAdminOptions
 {
     public bool Enabled { get; set; }
     public string Email { get; set; } = "";
-    public bool IsValid()
+    public string InitialPassword { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public void Validate(PasswordPolicy policy)
     {
-        if (!Enabled) return true;
-        try { AccountValidation.Email(Email); return true; } catch (IamException) { return false; }
+        try
+        {
+            AccountValidation.Email(Email);
+            AccountValidation.Profile(DisplayName, null);
+            policy.Validate(InitialPassword);
+        }
+        catch (IamException)
+        {
+            // No value or inner exception may leak operator configuration.
+            throw new InvalidOperationException("SUPER_ADMIN bootstrap requires a valid email, display name and initial password meeting the IAM password policy.");
+        }
     }
 }
+public enum BootstrapSuperAdminResult { ExistingAdmin, Disabled, Created }
 public static class AccountAdministrationRules
 {
     public static AccountStatus Transition(AccountStatus status, string action, bool verified)

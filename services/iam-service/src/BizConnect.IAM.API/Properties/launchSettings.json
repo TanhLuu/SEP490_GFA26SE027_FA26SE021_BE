@@ -3,11 +3,11 @@
     "BizConnect.IAM.API": {
       "commandName": "Project",
       "launchBrowser": true,
-      "launchUrl": "swagger",
+      "launchUrl": "https://localhost:5100/swagger/index.html",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
-      "applicationUrl": "https://localhost:58513;http://localhost:58514"
+      "applicationUrl": "https://localhost:5100"
     }
   }
 }

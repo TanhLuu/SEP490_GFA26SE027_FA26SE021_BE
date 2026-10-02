@@ -35,6 +35,8 @@ public sealed class AccountRoleAssignmentConfiguration : IEntityTypeConfiguratio
         builder.HasOne<Role>().WithMany().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_account_role_assignment_role_id");
         builder.HasOne<Account>().WithMany().HasForeignKey(x => x.RevokedByAccountId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_account_role_assignment_revoked_by_account_id");
         builder.HasIndex(x => x.AccountId).HasDatabaseName("ix_account_role_assignment_account_id");
+        // Application checks give a useful conflict; this index also protects concurrent/direct persistence writes.
+        builder.HasIndex(x => x.AccountId, "ux_account_role_assignment_one_active").IsUnique().HasFilter("status = 'ACTIVE'");
         builder.HasIndex(x => new { x.TargetScopeType, x.TargetScopeId }).HasDatabaseName("ix_account_role_assignment_target_scope_type_target_scope_id");
         builder.HasIndex(x => new { x.AccountId, x.RoleId, x.TargetScopeType, x.TargetScopeId }).HasDatabaseName("ux_account_role_assignment_active").IsUnique().AreNullsDistinct(false).HasFilter("status = 'ACTIVE'");
         builder.HasIndex(x => x.RoleId).HasDatabaseName("ix_account_role_assignment_role_id");

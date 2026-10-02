@@ -2,7 +2,7 @@ using BizConnect.IAM.Domain.Enums;
 
 namespace BizConnect.IAM.Domain.Entities;
 
-/// <summary>Email-bound invitation containing only a bearer-token hash; versioned acceptance/cancellation prevents concurrent reuse.</summary>
+/// <summary>Email-bound Association Staff invitation containing only a bearer-token hash; distinct from Company membership invitations.</summary>
 public sealed class AccessInvitation
 {
     public Guid InvitationId { get; set; }

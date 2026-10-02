@@ -22,7 +22,7 @@ public sealed class InvitationDelegationValidator(IAuthorizationStore store, ISc
         await RequireAsync(actor, sessionId, "iam.role_assignments.manage", owner, ct);
         foreach (var permission in await store.RolePermissionsAsync(roleId, ct))
         {
-            if (permission.Status != "ACTIVE" || !permission.IsCustomAssignable || !permission.AllowedScopes.Contains(owner.Type) || !permission.AllowedScopes.Contains(target.Type))
+            if (permission.Status != "ACTIVE" || !ScopeRules.CustomDelegable(permission) || !permission.AllowedScopes.Contains(owner.Type) || !permission.AllowedScopes.Contains(target.Type))
                 throw new IamException("PERMISSION_NOT_ASSIGNABLE", ErrorKind.Forbidden);
             await RequireAsync(actor, sessionId, permission.Code, owner, ct);
             await RequireAsync(actor, sessionId, permission.Code, target, ct);

@@ -52,11 +52,11 @@ public sealed class SecurityPolicyTests
         foreach (var code in new[] { "super_admin", " ASSOCIATION_ADMIN ", "business_owner", "", "a-b" })
             Assert.Throws<IamException>(() => ScopeRules.RoleCode(code));
         var rules = new ScopeRules(new NoRelationship());
-        foreach (var owner in new[] { OwnerScopeType.TENANT, OwnerScopeType.COMPANY })
+        foreach (var owner in Enum.GetValues<OwnerScopeType>())
         {
             var id = Guid.NewGuid(); var target = owner == OwnerScopeType.TENANT ? ScopeType.TENANT : ScopeType.COMPANY;
             var role = new Role { Code = "STAFF", Name = "Staff", RoleType = RoleType.CUSTOM, OwnerScopeType = owner, OwnerScopeId = id };
-            Assert.True(await rules.CompatibleAsync(role, new(target, id), default));
+            Assert.Equal(owner == OwnerScopeType.TENANT, await rules.CompatibleAsync(role, new(target, id), default));
             Assert.False(await rules.CompatibleAsync(role, new(target, Guid.NewGuid()), default));
             Assert.False(await rules.CompatibleAsync(role, new(ScopeType.UNIT, Guid.NewGuid()), default));
         }
@@ -68,18 +68,26 @@ public sealed class SecurityPolicyTests
             OwnerScopeType = OwnerScopeType.TENANT, OwnerScopeId = Guid.NewGuid(), Version = 0 };
         var permissions = new[]
         {
+            new PermissionView("iam.role_assignments.manage", "Manage staff", null, "iam-service", true, new[] { ScopeType.TENANT }, "ACTIVE"),
             new PermissionView("iam.roles.manage", "Manage roles", null, "iam-service", true, new[] { ScopeType.TENANT }, "ACTIVE"),
+            new PermissionView("iam.role_permissions.manage", "Manage role permissions", null, "iam-service", true, new[] { ScopeType.TENANT }, "ACTIVE"),
             new PermissionView("iam.accounts.manage", "Manage accounts", null, "iam-service", false, new[] { ScopeType.PLATFORM }, "ACTIVE")
         };
         var store = new DelegationStore(role, permissions);
         var accounts = new NoAccountWrites();
         // Owning a PLATFORM-only permission cannot make it CUSTOM-assignable.
         var actor = new TestActor(Guid.NewGuid(), Guid.NewGuid());
-        var authorization = new OwnedPermissions("iam.roles.read", "iam.role_permissions.manage", "iam.accounts.manage");
+        var authorization = new OwnedPermissions("iam.roles.read", "iam.roles.manage", "iam.role_permissions.manage", "iam.accounts.manage");
         var service = new RoleManagementService(store, accounts, authorization, actor, new ScopeRules(new NoRelationship()), new FixedClock());
         var unowned = await Assert.ThrowsAsync<IamException>(() => service.ReplacePermissionsAsync(role.RoleId,
-            new() { Version = role.Version, PermissionCodes = new() { "iam.roles.manage" } }));
+            new() { Version = role.Version, PermissionCodes = new() { "iam.role_assignments.manage" } }));
         Assert.Equal("FORBIDDEN", unowned.Code);
+        foreach (var code in new[] { "iam.roles.manage", "iam.role_permissions.manage" })
+        {
+            var reserved = await Assert.ThrowsAsync<IamException>(() => service.ReplacePermissionsAsync(role.RoleId,
+                new() { Version = role.Version, PermissionCodes = new() { code } }));
+            Assert.Equal("PERMISSION_NOT_ASSIGNABLE", reserved.Code);
+        }
         var platform = await Assert.ThrowsAsync<IamException>(() => service.ReplacePermissionsAsync(role.RoleId,
             new() { Version = role.Version, PermissionCodes = new() { "iam.accounts.manage" } }));
         Assert.Equal("PERMISSION_NOT_ASSIGNABLE", platform.Code);

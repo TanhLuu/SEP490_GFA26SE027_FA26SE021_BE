@@ -10,11 +10,17 @@ namespace BizConnect.IAM.Application.Features.Authorization;
 /// cannot prove UNIT-to-TENANT membership, and no IAM code may query those services' databases.</remarks>
 public sealed class ScopeRules(IScopeRelationshipValidator relationships)
 {
+    public static bool RoleDefinitionPermission(string code) => code is "iam.roles.manage" or "iam.role_permissions.manage";
+    // Persisted catalog flags remain compatible with existing deployments. Product policy additionally reserves
+    // definition writes to SYSTEM SA/AA; a legacy CUSTOM mapping must never make this authority effective.
+    public static bool CustomDelegable(PermissionView permission) => permission.IsCustomAssignable && !RoleDefinitionPermission(permission.Code);
     public static bool Effective(AuthorizationPath path, Guid accountId, DateTimeOffset now) =>
         path.Assignment.AccountId == accountId && path.Assignment.RoleId == path.Role.RoleId &&
         path.Assignment.Status == RoleAssignmentStatus.ACTIVE && path.Assignment.RevokedAt == null &&
         path.Assignment.EffectiveFrom <= now && (path.Assignment.ExpiresAt == null || path.Assignment.ExpiresAt > now) &&
-        path.Role.Status == RoleStatus.ACTIVE && path.Permission.Status == PermissionStatus.ACTIVE;
+        path.Role.Status == RoleStatus.ACTIVE && path.Permission.Status == PermissionStatus.ACTIVE &&
+        (!RoleDefinitionPermission(path.Permission.Code) ||
+            path.Role.RoleType == RoleType.SYSTEM && path.Role.Code is "SUPER_ADMIN" or "ASSOCIATION_ADMIN");
     public static bool Valid(Scope scope) => Enum.IsDefined(scope.Type) && (scope.Type == ScopeType.PLATFORM ? scope.Id is null : scope.Id is { } id && id != Guid.Empty);
     public static void Validate(Scope scope) { if (!Valid(scope)) throw new IamException("INVALID_ASSIGNMENT_SCOPE"); }
     public static Scope Owner(Role role) => new(role.OwnerScopeType switch
@@ -27,7 +33,7 @@ public sealed class ScopeRules(IScopeRelationshipValidator relationships)
         if (!Valid(target)) return false;
         if (role.RoleType == RoleType.SYSTEM) return role.OwnerScopeType == OwnerScopeType.PLATFORM && role.OwnerScopeId is null && SystemCompatible(role.Code, target);
         if (role.RoleType != RoleType.CUSTOM || role.OwnerScopeId is null || role.OwnerScopeId == Guid.Empty) return false;
-        if (role.OwnerScopeType == OwnerScopeType.COMPANY) return target.Type == ScopeType.COMPANY && target.Id == role.OwnerScopeId;
+        // COMPANY remains the fixed BUSINESS_OWNER assignment scope, never a CUSTOM owner or staff target.
         if (role.OwnerScopeType != OwnerScopeType.TENANT) return false;
         return target.Type == ScopeType.TENANT ? target.Id == role.OwnerScopeId : target.Type == ScopeType.UNIT &&
             await relationships.IsUnitWithinTenantAsync(target.Id!.Value, role.OwnerScopeId.Value, ct);

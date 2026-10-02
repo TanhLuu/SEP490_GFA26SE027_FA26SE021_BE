@@ -23,17 +23,8 @@ public sealed class SystemRoleAssignmentService(IAuthorizationStore store, IAcco
         if (account.Status != AccountStatus.ACTIVE || account.EmailVerifiedAt is null) throw new IamException("ACCOUNT_NOT_ELIGIBLE");
         var now = clock.GetUtcNow();
         var assignment = RoleManagementService.NewAssignment(request.AccountId, role.RoleId, scope, request.EffectiveFrom, request.ExpiresAt, request.Source, request.SourceId, now);
-        var duplicate = await store.DuplicateAsync(request.AccountId, role.RoleId, scope, cancel);
-        if (duplicate is not null)
-        {
-            if (duplicate.RevokedAt != null || duplicate.ExpiresAt <= now) throw new IamException("ROLE_ASSIGNMENT_ALREADY_EXISTS", ErrorKind.Conflict);
-            // Operator bootstrap must not re-grant or invalidate sessions when another trusted source already provisioned the account.
-            if (request.Source == RoleGrantSourceType.BOOTSTRAP && role.Code == "SUPER_ADMIN" && duplicate.EffectiveFrom <= now)
-                return ScopeRules.View(duplicate);
-            if (duplicate.GrantSourceType != request.Source || duplicate.GrantSourceId != request.SourceId || duplicate.ExpiresAt != assignment.ExpiresAt ||
-                (request.EffectiveFrom.HasValue && duplicate.EffectiveFrom != assignment.EffectiveFrom)) throw new IamException("ROLE_ASSIGNMENT_ALREADY_EXISTS", ErrorKind.Conflict);
-            return ScopeRules.View(duplicate);
-        }
+        var duplicate = await ActiveRoleAssignmentPolicy.CheckAsync(store, request.AccountId, now, cancel, assignment, request.EffectiveFrom.HasValue);
+        if (duplicate is not null) return ScopeRules.View(duplicate);
         store.Add(assignment);
         await InvalidateAdminSessionsAsync(account.AccountId, role.Code, now, cancel);
         Event("SystemRoleAssignmentGranted", assignment, role.Code, request.Source, null);

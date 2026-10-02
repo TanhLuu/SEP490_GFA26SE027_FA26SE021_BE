@@ -1,5 +1,7 @@
 # IAM Service
 
+[Hướng dẫn test login và MFA bằng Swagger](docs/IAM-SWAGGER-RUNBOOK.md).
+
 - Responsibility: Identity, authentication, sessions, MFA, roles, permissions and scoped authorization.
 - Database: `iam_db` (exclusive ownership).
 - Technology: .NET 8, ASP.NET Core controllers, EF Core 8, PostgreSQL 18.
@@ -39,18 +41,140 @@ Profile `BizConnect.IAM.API` trong `Properties/launchSettings.json` chạy Devel
 
 | Mục đích | URL |
 | --- | --- |
-| Direct API / debug backend | https://localhost:58513 |
-| Swagger | https://localhost:58513/swagger/index.html |
-| HTTP local / Gateway downstream | http://localhost:58514 |
+| Direct API / debug backend | https://localhost:5100 |
+| Swagger | https://localhost:5100/swagger/index.html |
+| HTTPS local / Gateway downstream | https://localhost:5100 |
 | Gateway cho Web/Mobile | http://localhost:5000/iam |
 | Docker host IAM (Compose) | http://localhost:5100 |
 | Docker internal IAM | http://iam-service:8080 |
 
-Visual Studio mở `/swagger` khi F5 với profile này. HTTPS dùng ASP.NET Core development certificate mặc định; nếu máy chưa trust, chạy `dotnet dev-certs https --trust`. Không export/commit certificate hoặc private key. Kiểm tra `GET https://localhost:58513/health` và `GET https://localhost:58513/api/system/info`.
+Visual Studio mở `https://localhost:5100/swagger/index.html` khi F5 với profile này. OpenAPI JSON: `https://localhost:5100/swagger/v1/swagger.json`. HTTPS dùng ASP.NET Core development certificate mặc định; nếu máy chưa trust, chạy `dotnet dev-certs https --trust`. Không export/commit certificate hoặc private key. Kiểm tra `GET https://localhost:5100/health` và `GET https://localhost:5100/api/system/info`.
 
-Gateway local giữ `DownstreamScheme=http`, target `localhost:58514`; public route `/iam/{everything}` không đổi. Compose ghi đè target thành `iam-service:8080`, còn port publish `5100:8080` vẫn dành riêng cho Docker. FE dùng Gateway; direct IAM dành cho backend development/debugging. `GlobalConfiguration:BaseUrl` mô tả URL Gateway; lệnh chạy Gateway phải bind `--urls http://localhost:5000`.
+Gateway local dùng `DownstreamScheme=https`, target `localhost:5100`; public route `/iam/{everything}` không đổi. Compose ghi đè scheme thành HTTP và target thành `iam-service:8080`, port publish giữ `5100:8080`. Chạy IAM local hoặc Docker từng mode một vì cùng dùng host port5100. FE dùng Gateway; direct IAM dành cho backend development/debugging. `GlobalConfiguration:BaseUrl` mô tả URL Gateway; lệnh chạy Gateway phải bind `--urls http://localhost:5000`.
 
-`Jwt:Issuer` Development là `https://localhost:58513`, một định danh để ký/validate token, không phải cấu hình listener hoặc target Gateway. Đổi issuer local làm token phát hành với issuer cũ không còn hợp lệ; login lại. Environment/user-secrets có thể override issuer, cần dùng cùng giá trị cho bên ký và validate.
+`Jwt:Issuer` Development là `https://localhost:5100`, một định danh để ký/validate token, không phải cấu hình listener hoặc target Gateway. Đổi issuer local làm token phát hành với issuer cũ không còn hợp lệ; login lại. Environment/user-secrets có thể override issuer, cần dùng cùng giá trị cho bên ký và validate.
+
+## Shared Development SUPER_ADMIN
+
+Chỉ dùng cho **local development / team demo**, đúng credential demo được yêu cầu trong task:
+
+- Email: `tienanhhaha@gmail.com`
+- Password lần seed đầu: `Admin@123`
+- Display name: `BizConnect Development Super Admin`
+- Environment: **Development only**. **DO NOT USE THESE CREDENTIALS IN STAGING OR PRODUCTION.**
+
+`appsettings.Development.json` bật `DevelopmentSuperAdmin:Enabled=true`. Startup chạy canonical authorization seeder, secure `BootstrapSuperAdmin`, rồi `DevelopmentSuperAdminStartup`. Startup và seeder đều kiểm tra `IHostEnvironment.IsDevelopment()` trước khi truy cập database. Production/Staging/Testing không seed dù flag bật. Test fixture mặc định tắt flag; focused tests chủ động bật riêng. Có thể tắt ở máy local bằng `DevelopmentSuperAdmin__Enabled=false`.
+
+Lần đầu tạo account BOOTSTRAP, ACTIVE, email verified, AccountSecurityState và PasswordCredential; trusted grant service cấp SYSTEM `SUPER_ADMIN`, PLATFORM/NULL, ACTIVE, nguồn BOOTSTRAP. Account graph và grant dùng cùng transaction dưới RBAC advisory lock; không tạo verification token, TOTP secret hoặc migration. AccountId/GrantSourceId cố định trong cột sẵn có nhận diện nguồn seed. Email có sẵn từ nguồn khác hoặc graph không hợp lệ gây startup conflict; không tự nâng/khôi phục quyền.
+
+Exception 9 ký tự chỉ nằm trong **initial adaptive hash Development** tạo bằng `AccountPasswordHasher` (Identity PBKDF2 V3, 210,000 iterations). Seeder chỉ lưu hash, không có plaintext password trong runtime config/source seeder. Policy canonical vẫn tối thiểu 10 ký tự cho register, change/reset-password và secure bootstrap; login vốn kiểm chứng hash, không áp lại policy tạo mật khẩu. Authentication code không đổi.
+
+Account ở lại `iam_db` khi dừng API. Restart không tạo duplicate, không ghi lại credential/stamp/MFA/sessions. Nếu đổi password, dùng password mới; seed không reset về credential demo ban đầu. Database Development đã seed không được tái sử dụng cho Staging/Production: guard ngăn tạo mới, không xóa account có sẵn. Secure `BootstrapSuperAdmin` vẫn là cơ chế thật cho môi trường triển khai.
+
+MFA vẫn bắt buộc: login đầu trả `MFA_ENROLLMENT_REQUIRED` và challenge; challenge không phải privileged Bearer. Gọi `/api/auth/mfa/enroll/totp/setup` với `challengeToken`, thêm TOTP vào authenticator, rồi `/api/auth/mfa/enroll/totp/confirm` với `challengeToken`, `factorId`, `code` để nhận full token pair. Login sau trả `MFA_REQUIRED`. Không hard-code TOTP secret. Shared account cũng chia sẻ factor sau enrollment; demo team quản lý authenticator/recovery codes ngoài Git hoặc dùng account riêng.
+
+Swagger local giữ **HTTPS** `https://localhost:5100/swagger/index.html` theo yêu cầu port mới nhất.
+
+## Development Seed Data
+
+**DEVELOPMENT ONLY — NEVER PRODUCTION.** Không dùng các credential/database demo ở Staging/Production.
+
+`DevelopmentDataSeeder` chỉ chạy khi **IsDevelopment() và DevelopmentSeed:Enabled=true**. Flag bật trong `appsettings.Development.json`; tắt bằng `DevelopmentSeed__Enabled=false`. Production/Staging/Testing luôn no-op dù flag=true; test fixture mặc định opt out, focused tests chọn Development và opt in.
+
+| Account | Initial status | Verified | Role | Initial Development password | Purpose |
+| --- | --- | --- | --- | --- | --- |
+| tienanhhaha@gmail.com | ACTIVE | Yes | SUPER_ADMIN | Admin@123 | Admin hiện có, mandatory MFA; seeder riêng không đổi |
+| dev.active1@example.test | ACTIVE | Yes | None | TestPass123! | Login/profile/password/session/refresh/logout, admin target |
+| dev.active2@example.test | ACTIVE | Yes | None | TestPass123! | Ownership / IDOR, foreign-account session |
+| dev.pending@example.test | PENDING_VERIFICATION | No | None | TestPass123! | Unverified login rejection |
+| dev.locked@example.test | LOCKED | Yes | None | TestPass123! | Explicit administrative lock |
+| dev.suspended@example.test | SUSPENDED | Yes | None | TestPass123! | Suspend/reactivate |
+| dev.deactivated@example.test | DEACTIVATED | Yes | None | TestPass123! | Deactivated login rejection; không public reactivate |
+
+| Account | Deterministic AccountId |
+| --- | --- |
+| tienanhhaha@gmail.com | 937e418b-8ec5-45c1-ae30-f7e6de49d3c1 (admin seeder hiện có) |
+| dev.active1@example.test | 10000000-0000-0000-0000-000000000001 |
+| dev.active2@example.test | 10000000-0000-0000-0000-000000000002 |
+| dev.pending@example.test | 10000000-0000-0000-0000-000000000003 |
+| dev.locked@example.test | 10000000-0000-0000-0000-000000000004 |
+| dev.suspended@example.test | 10000000-0000-0000-0000-000000000005 |
+| dev.deactivated@example.test | 10000000-0000-0000-0000-000000000006 |
+
+Sáu user chỉ có **Account + AccountSecurityState + PasswordCredential**. `creation_source=BOOTSTRAP` vì operator tạo demo identities; không phải self-registration/invitation, không thêm enum/schema. Hai bảng con dùng AccountId làm PK/FK theo model hiện có. SecurityStamp là nonce mới sinh, không phải seed entity ID. Password được canonical policy validate và hash bằng production `IPasswordHasher`/AccountPasswordHasher (Identity PBKDF2 V3, salt mới); không fake/SHA-256 password hoặc log hash/password.
+
+**Create-missing-only:** đúng ID/email/source thì no-op, giữ password/displayName/status/stamp/MFA/sessions/devices. Email case-insensitive thuộc account khác, ID bị nguồn khác sử dụng hoặc graph thiếu credential/security state thì fail closed với thông báo Development; không adopt/repair/nâng quyền. Sáu graph dùng cùng transaction và advisory lock bootstrap hiện có; concurrent starts chỉ tạo một bộ, failure rollback. Không DELETE/TRUNCATE/drop/reset DB. Seeder general không chạm shared SUPER_ADMIN.
+
+Không seed role/grant/SYSTEM/CUSTOM role/external scope giả. ASSOCIATION_ADMIN/BUSINESS_OWNER phải đến từ authoritative domain workflows. Không seed Device, Session, RefreshToken, MfaFactor, MfaRecoveryCode, AccountActionToken, AccessInvitation, Inbox/Outbox hoặc raw token/OTP: chúng phát sinh qua API thật.
+
+Startup: **DB/schema đã migrate** → AuthorizationSeedStartup → secure BootstrapSuperAdminStartup → DevelopmentSuperAdminStartup → DevelopmentDataStartup → API phục vụ request. AuthenticationStartup kiểm tra keys trước đó; OutboxWorker giữ pipeline hiện có. Seeder không tự migrate/tạo DB, dùng migration workflow hiện có; không viết database service khác.
+
+### Inspect PostgreSQL safely
+
+Chạy trong `iam_db`, user `iam_user`, schema `public` hoặc schema fixture. Không `SELECT *`/chụp raw hashes, security stamps hay token material.
+
+```sql
+-- Account
+SELECT account_id, email, display_name, status, email_verified_at IS NOT NULL AS verified,
+       creation_source, version FROM account ORDER BY email;
+-- Security state (không xuất stamp)
+SELECT a.email, s.failed_login_count, s.locked_until, s.last_successful_login_at,
+       s.last_failed_login_at FROM account_security_state s JOIN account a USING (account_id);
+-- Credential metadata only
+SELECT a.email, c.account_id, c.algorithm, c.password_changed_at, c.credential_version,
+       c.must_change_password, c.password_hash IS NOT NULL AS has_hash
+FROM password_credential c JOIN account a USING (account_id);
+-- Sáu demo users không có role; admin hiện có giữ SUPER_ADMIN PLATFORM/NULL
+SELECT a.email, r.code, r.role_type, g.target_scope_type, g.target_scope_id,
+       g.status, g.grant_source_type
+FROM account_role_assignment g JOIN account a USING (account_id) JOIN role r USING (role_id);
+-- Các row dưới chỉ xuất hiện sau API thật; không xuất hashes/token
+SELECT session_id, account_id, device_id, created_at, idle_expires_at,
+       absolute_expires_at, mfa_verified_at, revoked_at FROM session;
+SELECT device_id, account_id, device_name, platform, browser, first_seen_at,
+       last_seen_at, revoked_at FROM device;
+SELECT refresh_token_id, session_id, parent_token_id, issued_at, expires_at,
+       consumed_at, revoked_at, reuse_detected_at FROM refresh_token;
+SELECT token_id, account_id, purpose, expires_at, consumed_at, invalidated_at
+FROM account_action_token;
+```
+
+### Swagger quick checks
+
+Mở `https://localhost:5100/swagger/index.html`. Với initial state chưa đổi password/bật optional MFA, POST `/api/auth/login`:
+
+```json
+{ "email": "dev.active1@example.test", "password": "TestPass123!" }
+```
+
+→ **200 TokenPair**. Copy accessToken vào Authorize, GET `/api/accounts/me` → **200**, GET `/api/admin/accounts` → **403**. Active2 login tương tự; dùng active1 xóa session active2 qua DELETE `/api/accounts/me/sessions/{sessionId}` → **404**. Wrong password → **401 INVALID_CREDENTIALS**.
+
+| Login email (password TestPass123!) | Expected HTTP / code |
+| --- | --- |
+| dev.pending@example.test | 403 / EMAIL_VERIFICATION_REQUIRED |
+| dev.locked@example.test | 403 / ACCOUNT_LOCKED |
+| dev.suspended@example.test | 403 / ACCOUNT_SUSPENDED |
+| dev.deactivated@example.test | 403 / ACCOUNT_DEACTIVATED |
+
+`dev.locked` là Account.status LOCKED, không seeded failed-login count/locked_until; temporary lockout là cơ chế khác. Pending không có fake verification token, gửi email thật vẫn cần delivery adapter hợp lệ.
+
+Admin management: login SUPER_ADMIN, hoàn tất MFA theo [Swagger runbook](docs/IAM-SWAGGER-RUNBOOK.md), GET `/api/admin/accounts/{accountId}` lấy version, POST `/api/admin/accounts/{accountId}/unlock` cho locked hoặc `/reactivate` cho suspended với `{ "version": <version mới nhất>, "reason": "Development test" }`. Không reactivate DEACTIVATED. Dùng active1 thử password/profile/status; restart giữ thay đổi, không khôi phục initial state trong bảng.
+
+### Convention for future service seeders
+
+Tách reference/system seed khỏi demo seed; Development-only + explicit flag; IDs cố định được document; dataset nhỏ, quan hệ local hợp lệ; create-missing-only, atomic/concurrency/startup-safe; không destructive reset, cross-database writes hoặc production secrets. Chỉ seed external relationships khi authoritative Development IDs của service sở hữu đã có. Tokens/sessions/MFA phát sinh qua flow thật. Task này chỉ implement IAM.
+
+## Reset-password delivery ownership and current status
+
+Real email delivery: **NOT CONFIGURED / chưa implement provider**. IAM `AccountLifecycleService` xử lý forgot-password: normalize email, eligibility/cooldown; tạo 32 random bytes qua `SecureTokenService`, lưu SHA-256 `token_hash` trong AccountActionToken/PASSWORD_RESET, expiry mặc định 30 phút, invalidate token cũ. Sau commit đưa raw token tạm trong memory tới `IAccountActionMessageSender.SendAsync(email, displayName, purpose, rawToken, ct)`. Response 202 không trả token; Outbox `PasswordResetRequested` chỉ có event/account metadata, không chứa token/reset link.
+
+Runtime Development dùng `UnconfiguredAccountActionMessageSender`, đăng ký trong IAM `Infrastructure/DependencyInjection.cs`: chỉ warning không chứa email/token, không gửi/capture token. `CapturingSender` chỉ dùng memory trong test `Accounts/AccountApiFactory.cs`; Swagger local không có captured reset link. Delivery failure sau commit được sanitize/swallow; không raw-token retry queue; cần request lại sau cooldown khi adapter hoạt động.
+
+IAM reset-password validate policy, consume single-use atomically với expiry/invalidation checks, đổi adaptive credential, rotate stamp, invalidate reset tokens và revoke sessions/refresh tokens trong transaction. Notification không đổi password/security state.
+
+Notification chỉ có scaffold: `services/notification-service/src/BizConnect.Notification.API/Program.cs`, `appsettings.json`, `appsettings.Development.json`; Infrastructure `DependencyInjection.cs` chỉ đăng ký DbContext. **Chưa có SMTP/Gmail/provider, email options hay IAM delivery adapter**. Chưa có email config keys thực tế hoặc frontend reset URL/base URL; không giả định URL FE.
+
+Provider, templates, attempts/retry/status sau này thuộc `services/notification-service`; thêm confidential IAM sender adapter và cấu hình client reset URL ở delivery boundary. Secrets thuộc Notification API user-secrets, environment hoặc deployment secret store, không appsettings/Git. Nếu chọn Gmail SMTP, không dùng mật khẩu Gmail thường; App Password/OAuth secret cũng ở secret store. Task này không gửi email, không thêm SMTP keys, không claim Gmail hoạt động.
 
 ## Local Development Secrets
 
@@ -85,7 +209,7 @@ dotnet user-secrets set 'ConnectionStrings:DefaultConnection' 'Host=127.0.0.1;Po
 
 # Non-secret JWT settings đã có trong appsettings.Development.json.
 # Chỉ dùng các dòng sau nếu muốn override tại máy này:
-dotnet user-secrets set 'Jwt:Issuer' 'https://localhost:58513' --project $iamApiProject
+dotnet user-secrets set 'Jwt:Issuer' 'https://localhost:5100' --project $iamApiProject
 dotnet user-secrets set 'Jwt:Audience' 'bizconnect.local' --project $iamApiProject
 dotnet user-secrets set 'Jwt:KeyId' 'iam-development-v1' --project $iamApiProject
 dotnet user-secrets set 'Jwt:AccessTokenLifetime' '00:15:00' --project $iamApiProject
@@ -365,7 +489,7 @@ Generate a local development pair (OpenSSL example, from this service directory)
 New-Item -ItemType Directory -Force .secrets | Out-Null
 openssl genrsa -out .secrets/iam-jwt-private.pem 3072
 openssl rsa -in .secrets/iam-jwt-private.pem -pubout -out .secrets/iam-jwt-public.pem
-$env:Jwt__Issuer = 'https://localhost:58513'
+$env:Jwt__Issuer = 'https://localhost:5100'
 $env:Jwt__Audience = 'bizconnect-api'
 $env:Jwt__KeyId = 'iam-local-1'
 $env:Jwt__PrivateKeyPath = (Resolve-Path .secrets/iam-jwt-private.pem).Path
@@ -606,8 +730,7 @@ an account can use it. These are distinct:
 | BUSINESS_OWNER | PLATFORM, null ID | COMPANY, required ID | No, unless another policy requires it |
 
 Only these three system roles exist. Public APIs cannot create, rename, deactivate,
-change permissions on, grant or revoke a system role. Custom roles are TENANT- or
-COMPANY-owned with a required owner UUID. UNIT is an assignment target, never a role
+change permissions on, grant or revoke a system role. Custom roles are TENANT-owned only, with a required owner UUID. UNIT is an assignment target, never a role
 owner. Custom codes are trimmed, uppercased, at most 100 characters from A–Z, 0–9 and
 underscore. All three system codes are reserved globally. Codes and owner/type are
 immutable after creation. Names are required/max 150; descriptions max 2,000.
@@ -625,22 +748,23 @@ disable startup seed to retain their isolated fixtures; RBAC tests enable it.
 
 P = PLATFORM, T = TENANT, U = UNIT, C = COMPANY:
 
-| Permission code | Allowed scopes | Custom assignable |
+| Permission code | Allowed scopes | Custom delegation (product policy) |
 | --- | --- | --- |
 | iam.permissions.read | P,T,C | Yes |
 | iam.roles.read | P,T,C | Yes |
-| iam.roles.manage | T,C | Yes |
-| iam.role_permissions.manage | T,C | Yes |
+| iam.roles.manage | T | No; SYSTEM SA/AA only |
+| iam.role_permissions.manage | T | No; SYSTEM SA/AA only |
 | iam.role_assignments.read | P,T,U,C | Yes |
-| iam.role_assignments.manage | T,U,C | Yes |
-| iam.access_invitations.read | T,U,C | Yes |
-| iam.access_invitations.manage | T,U,C | Yes |
+| iam.role_assignments.manage | T,U | Yes |
+| iam.access_invitations.read | T,U | Yes |
+| iam.access_invitations.manage | T,U | Yes |
 | iam.accounts.read | P | No |
 | iam.accounts.manage | P | No |
 | iam.sessions.force_revoke | P | No |
 
-SUPER_ADMIN maps to all eleven; ASSOCIATION_ADMIN and BUSINESS_OWNER map to the
-first eight. Permissions have stable service-prefixed codes and ServiceName metadata.
+Definition management is reserved to SYSTEM SUPER_ADMIN at any Tenant and ASSOCIATION_ADMIN at its own Tenant. CUSTOM staff cannot write definitions or RolePermission mappings, even with legacy mappings. The runtime evaluator suppresses those paths and delegation rejects the two definition permissions. Existing persisted catalog flags and SYSTEM seeder mappings remain compatible: the runtime product rule is stricter than the legacy IsCustomAssignable metadata. Scoped custom-delegation catalogs omit the two permissions (six at TENANT); PLATFORM catalog remains eleven. Authorized Association managers retain scoped assignment/invitation management.
+
+SUPER_ADMIN maps to all eleven; ASSOCIATION_ADMIN maps to the first eight. BUSINESS_OWNER retains only iam.permissions.read, iam.roles.read and iam.role_assignments.read at its Company, with no custom RBAC or staff management. Permissions have stable service-prefixed codes and ServiceName metadata.
 The evaluator is not restricted to IAM codes, allowing future service-owned catalogs.
 PermissionScope limits the targets at which each permission can operate; RolePermission
 maps a role to permissions. Catalog APIs are read-only. Tenant/company readers see
@@ -670,7 +794,7 @@ database is queried and request fields cannot establish the relationship.
 Only a structurally valid SUPER_ADMIN platform assignment has cross-scope coverage.
 It still needs an active RolePermission, supported target scope and MFA. No blanket
 administrator bypass exists. Effective mandatory admin roles require a completed
-server-side MFA session for RBAC, even if another custom role supplies the permission.
+server-side MFA session for RBAC, and an account cannot simultaneously hold another active role.
 BUSINESS_OWNER alone does not impose mandatory MFA.
 
 Delegating a permission requires role-permission management plus possession of that
@@ -709,8 +833,7 @@ undefined values are rejected. Protected modifications require the last returned
 `version`; stale requests return 409 CONCURRENCY_CONFLICT. Revocation preserves the
 row, timestamp, actor and bounded reason (max 500, no control characters). Dates are
 normalized to UTC; expiry must be later than effectiveFrom and now. Future assignments
-are allowed but grant no authority until effective. An existing ACTIVE row, including
-one whose time window elapsed, must be revoked before granting a replacement.
+are allowed but grant no authority until effective. At most one ACTIVE assignment exists per account globally, including future-effective rows. Before a new grant, an elapsed expiresAt transitions the old row to EXPIRED in the same transaction; otherwise revoke it explicitly. History is retained.
 
 Example create body:
 
@@ -724,7 +847,7 @@ and optional `effectiveFrom`, `expiresAt`. Its source is always MANUAL; clients 
 provide grant source, role type, audit actor or timestamps. Cross-scope IDs return
 safe 404; unauthorized scopes return 403; unauthenticated calls return 401. Validation
 returns 400; duplicates return 409 ROLE_CODE_ALREADY_EXISTS or
-ROLE_ASSIGNMENT_ALREADY_EXISTS. Missing/stale versions cannot overwrite changes.
+ROLE_ALREADY_ASSIGNED. Missing/stale versions cannot overwrite changes.
 
 The effective-permission endpoint returns an empty set when the account has no
 effective authority in the requested scope. Revoke/deactivate/remove mappings or
@@ -758,10 +881,31 @@ Run the existing build and full PostgreSQL test commands; see
 [testing report source](docs/testing/IAM-TEST-REPORT-SOURCE.md) for verified counts and results. The report covers
 scope/MFA/delegation/concurrency tests and API flows using real login, RSA and MFA.
 
+## One active role and Association RBAC
+
+Every Account has **at most one ACTIVE AccountRoleAssignment globally**, SYSTEM or CUSTOM, across all scopes. `ux_account_role_assignment_one_active` is `UNIQUE(account_id) WHERE status = 'ACTIVE'`; application checks return **409 ROLE_ALREADY_ASSIGNED**, and PostgreSQL guards concurrent/direct writes. Revoked/expired history remains; expiry is normalized before replacement, never with NOW() in an index. Trusted retries with the same source/role/scope/dates are idempotent; different grants conflict, with no automatic revocation.
+
+CUSTOM owner is **TENANT only**. SUPER_ADMIN manages any Tenant-owned role using permission/delegation checks and MFA; ASSOCIATION_ADMIN manages only its own Tenant. Assign staff at that TENANT or a UNIT authoritatively belonging to it. The production relationship adapter still fails closed. BUSINESS_OWNER remains SYSTEM @ COMPANY with read authority only, no custom-role/staff management. No fourth SYSTEM role is added.
+
+AccessInvitation is Association Staff onboarding, separate from Company & Membership's MembershipInvitation. Acceptance rechecks zero active roles atomically with consumption/grant. Existing SUPER_ADMIN, ASSOCIATION_ADMIN, BUSINESS_OWNER or CUSTOM staff receives ROLE_ALREADY_ASSIGNED; retry of the already accepted invitation remains idempotent.
+
+Migration `20261002093627_OneActiveRoleAssociationRbac` adds the global index, narrows role-owner/invitation constraints and removes obsolete Company management permission mappings/scopes. The initial migration is unchanged, business table count remains17. Stop old API instances before applying the migration and restart with the updated catalog. Run the usual EF database update with the local iam_user connection. Existing incompatible data blocks migration, without automatic cleanup. Inspect first:
+
+```sql
+SELECT a.account_id, a.assignment_id, r.code, a.target_scope_type, a.target_scope_id
+FROM account_role_assignment a JOIN role r USING (role_id)
+WHERE a.status = 'ACTIVE' AND a.account_id IN
+ (SELECT account_id FROM account_role_assignment WHERE status = 'ACTIVE' GROUP BY account_id HAVING count(*) > 1);
+SELECT role_id, code, owner_scope_type, owner_scope_id FROM role
+WHERE role_type = 'CUSTOM' AND owner_scope_type <> 'TENANT';
+SELECT invitation_id, role_id, status FROM access_invitation WHERE target_scope_type = 'COMPANY';
+```
+
+If conflicts exist, the owner must explicitly select the valid authority and revoke/expire the others through a reviewed reconciliation; never delete assignments or arbitrarily choose a winner. Legacy Company role/invitation rows require an explicit archival/mapping decision before migration; do not invent Tenant ownership.
+
 ## Staff invitations, account administration and bootstrap
 
-AccessInvitation grants staff access to an existing TENANT, verified child UNIT or
-COMPANY. It is not a membership, business-connection or event invitation. Only active
+AccessInvitation grants Association Staff access to the owning TENANT or a verified child UNIT only. COMPANY targets are rejected. MembershipInvitation belongs to Company & Membership and does not grant IAM staff authority. Only active
 CUSTOM roles can be invited; SYSTEM roles and PLATFORM targets are rejected.
 Create/resend require target `iam.access_invitations.manage`, owner/target
 `iam.role_assignments.manage`, and authority to delegate each permission under the
@@ -861,26 +1005,46 @@ administrator. The last-admin error takes precedence over self-state error when
 both apply. This guard does not depend on an administrator already having a TOTP
 factor, so mandatory enrollment remains a valid recovery path.
 
-### Operator-controlled Super Admin bootstrap
+### First-Run SUPER_ADMIN Bootstrap
 
-Bootstrap is disabled by default. Register an ordinary account and complete email
-verification first, then set deployment configuration:
+Bootstrap mặc định **disabled**, không có email/password mặc định và không có public bootstrap endpoint. Giữ `UserSecretsId= bizconnect-iam-api-local-development` hiện tại. Từ thư mục `services/iam-service`, cấu hình operator inputs ngoài Git:
+
+| Configuration key | Sensitivity |
+| --- | --- |
+| `BootstrapSuperAdmin:Enabled` | Non-secret, mặc định false |
+| `BootstrapSuperAdmin:Email` | Non-secret operator identity, không có giá trị mặc định |
+| `BootstrapSuperAdmin:InitialPassword` | **Secret**, không có giá trị mặc định |
+| `BootstrapSuperAdmin:DisplayName` | Non-secret profile, canonical validation |
 
 ```powershell
-$env:BootstrapSuperAdmin__Enabled = 'true'
-$env:BootstrapSuperAdmin__Email = '<existing-verified-account-email>'
+$iamApiProject = 'src/BizConnect.IAM.API/BizConnect.IAM.API.csproj'
+dotnet user-secrets set 'BootstrapSuperAdmin:Email' '<YOUR_SUPER_ADMIN_EMAIL>' --project $iamApiProject
+dotnet user-secrets set 'BootstrapSuperAdmin:InitialPassword' '<YOUR_STRONG_INITIAL_PASSWORD>' --project $iamApiProject
+dotnet user-secrets set 'BootstrapSuperAdmin:DisplayName' '<YOUR_NAME>' --project $iamApiProject
+dotnet user-secrets set 'BootstrapSuperAdmin:Enabled' 'true' --project $iamApiProject
+dotnet run --project $iamApiProject --launch-profile BizConnect.IAM.API
 ```
 
-Startup runs after the catalog seeder, finds exactly that normalized existing ACTIVE
-verified email, and calls the trusted system assignment service. Missing/unverified/
-inactive target or invalid canonical role fails startup clearly. No default account,
-password, bootstrap credential or public bootstrap endpoint exists. Initial grant
-records BOOTSTRAP, rotates the stamp, revokes sessions and makes the next login require
-MFA enrollment/challenge. Repeated execution with an effective exact assignment is a
-no-op, even if another trusted source created it: no repeated stamp rotation, logout
-or bootstrap event. Disable Enabled after provisioning; disabling does not remove
-an existing grant. Tests alone provision test administrators; no local real account
-was selected for bootstrap as part of implementation.
+Các giá trị trên chỉ là placeholders. Deployment có thể dùng environment keys `BootstrapSuperAdmin__Enabled`, `BootstrapSuperAdmin__Email`, `BootstrapSuperAdmin__InitialPassword`, `BootstrapSuperAdmin__DisplayName` từ secret provider. Environment có ưu tiên cao hơn user-secrets; không đưa password thật vào source, launchSettings, appsettings, Dockerfile hoặc migration. Không in `user-secrets list`.
+
+Startup reuse/await canonical catalog seed trước provisioning. Trong một transaction giữ PostgreSQL RBAC advisory lock chung với grant/revoke/admin state changes, bootstrap kiểm tra **bất kỳ** usable SUPER_ADMIN nào: Account ACTIVE và email verified; SYSTEM SUPER_ADMIN ACTIVE, owner PLATFORM/NULL; assignment ACTIVE, chưa revoked, đã effective, chưa expired, target PLATFORM/NULL. MFA factor chưa tồn tại vẫn tính là admin đã tồn tại. Nếu có admin hợp lệ, toàn bộ creation inputs được bỏ qua: không tạo thêm account khi đổi email, không reset credential, không thay MFA/session/assignment. Không cần giữ cấu hình bootstrap để account tiếp tục hoạt động.
+
+Nếu chưa có admin và bootstrap disabled, không tạo account, log cảnh báo an toàn. Nếu database không truy cập được khi bootstrap disabled, availability check log cảnh báo và giữ health/readiness reporting; bootstrap enabled luôn fail closed khi database/seed/config lỗi. Nếu enabled, canonical email/profile/password validators được dùng (policy mặc định 10–128, ASCII uppercase/lowercase/digit và non-whitespace special; không trim password). Email đã thuộc **bất kỳ Account nào** sẽ bị từ chối, không tự promote/reset/overwrite tài khoản tự đăng ký.
+
+Provisioning tạo Account BOOTSTRAP, ACTIVE, EmailVerifiedAt; AccountSecurityState; PasswordCredential chỉ chứa salted adaptive Identity PBKDF2-V3 hash; trusted assignment service reuse SYSTEM SUPER_ADMIN tại PLATFORM/NULL, ACTIVE, source BOOTSTRAP và Outbox audit không có credential. Account/credential/state/grant/events cùng commit hoặc rollback, kể cả failure sau flush. Không verification token/email delivery hoặc TOTP seed nào được tạo trong bootstrap; không thêm bảng/migration.
+
+Direct API `https://localhost:5100`, Swagger `https://localhost:5100/swagger/index.html`. `POST /api/auth/login` với credential operator trả `MFA_ENROLLMENT_REQUIRED` khi chưa có factor; challenge không dùng như privileged Bearer. Gọi `/api/auth/mfa/enroll/totp/setup` rồi `/api/auth/mfa/enroll/totp/confirm` với OTP đúng mới nhận full token pair. SUPER_ADMIN tiếp tục bắt buộc MFA. Không có first-login password-change gate hiện tại, nên `MustChangePassword=false`; **đổi initial password ngay sau khi hoàn tất MFA** qua `/api/accounts/me/change-password`, rồi login/MFA lại.
+
+Sau khi provisioning và login/MFA thành công, dọn initialization inputs (database là source of truth):
+
+```powershell
+dotnet user-secrets set 'BootstrapSuperAdmin:Enabled' 'false' --project $iamApiProject
+dotnet user-secrets remove 'BootstrapSuperAdmin:InitialPassword' --project $iamApiProject
+dotnet user-secrets remove 'BootstrapSuperAdmin:Email' --project $iamApiProject
+dotnet user-secrets remove 'BootstrapSuperAdmin:DisplayName' --project $iamApiProject
+```
+
+Nếu dùng environment/deployment secret provider, tắt/remove các keys tương ứng ở provider đó; user-secrets không ghi đè environment. Restart sau cleanup; Account và assignment trong iam_db được giữ nguyên. Không có "adopt existing account" mặc định. Ba automated bootstrap workflows dùng isolated schemas và password sinh tại runtime; không phải credential của local admin.
 
 ### Events, errors and remaining integration
 
@@ -901,7 +1065,7 @@ invalid/expired/cancelled tokens share INVITATION_INVALID. No public by-email
 invitation enumeration exists. Swagger documents request/response DTOs, auth,
 permission/scope requirements and status codes without secret examples.
 
-Web supports SUPER_ADMIN, ASSOCIATION_ADMIN, BUSINESS_OWNER, TENANT custom staff and COMPANY custom staff.
+Web supports SUPER_ADMIN, ASSOCIATION_ADMIN, BUSINESS_OWNER and Association custom staff. Business has no role-management or staff-invitation screens; phone remains optional contact, email is identity/verification/reset, MFA is TOTP.
 Mobile targets BUSINESS_OWNER only; the other four categories are not targeted.
 This is a client/product-surface rule, not a backend authorization mechanism. IAM never authorizes by User-Agent or client headers.
 
@@ -1004,6 +1168,6 @@ The final API, frontend and testing documents are linked below and describe the 
 - [Frontend Integration Guide](docs/IAM-FE-INTEGRATION.md)
 - [Testing Report Source](docs/testing/IAM-TEST-REPORT-SOURCE.md)
 
-Lean test suite: 32 tests (8 Unit, 10 Infrastructure, 10 API/System, 4 Messaging), all passing, 0 failed, 0 skipped. Infrastructure includes 8 PostgreSQL workflows and 2 pure crypto adapter tests; MFA/RBAC persistence is also verified inside HTTP workflows. Baseline 48/48 passed before consolidation. The testing report source contains 6 Unit and 8 non-Unit representative cases (14 total), with mappings to the complete automated suite. Restart an already-open IDE to inherit the IAM_TEST_DB_CONNECTION user environment.
+Lean test suite: 35 tests (8 Unit, 12 Infrastructure, 11 API/System, 4 Messaging), all passing, 0 failed, 0 skipped. Infrastructure includes 10 PostgreSQL workflows and 2 pure crypto adapter tests; MFA/RBAC persistence is also verified inside HTTP workflows. Baseline 48/48 passed before consolidation to 32; first-run bootstrap adds only 3 grouped workflows. The testing report source retains 6 Unit and 8 non-Unit representative cases (14 total), with bootstrap coverage in Account Administration. Restart an already-open IDE to inherit the IAM_TEST_DB_CONNECTION user environment.
 
 Password defaults: 10–128 characters, ASCII uppercase/lowercase/digit and a non-whitespace special character, never trimmed. Session/device lists accept page/pageSize (1/20 defaults, maximum pageSize 100) and return paginated arrays. The final documents above describe the current contract.

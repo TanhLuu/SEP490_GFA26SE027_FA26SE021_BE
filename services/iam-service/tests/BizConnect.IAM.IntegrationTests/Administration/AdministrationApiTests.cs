@@ -128,9 +128,9 @@ public sealed partial class AdministrationWorkflowTests
 
     private async Task AssertResendInvalidatesTokenAndRevalidatesInviter()
     {
-        var owner = await UserWithRole("BUSINESS_OWNER");
+        var owner = await UserWithRole("ASSOCIATION_ADMIN");
         var role = await CustomRole(owner, "iam.roles.read");
-        var auth = await ApiLogin(owner.Account);
+        var auth = await ApiLogin(owner.Account, true);
         using var client = auth.Client;
         var email = $"{Guid.NewGuid():N}@example.test";
         var original = await ApiInvite(client, role, owner.Scope, email);

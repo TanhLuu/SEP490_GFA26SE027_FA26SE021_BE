@@ -92,8 +92,9 @@ public sealed class AccessInvitationService(IAuthorizationStore transactions, IA
     private async Task<InvitationAcceptance> CompleteAsync(AccessInvitation invitation, Account account, bool created, CancellationToken ct)
     {
         var target = Scope(invitation); var now = clock.GetUtcNow();
-        if (await transactions.DuplicateAsync(account.AccountId, invitation.RoleId, target, ct) is not null)
-            throw new IamException("ROLE_ASSIGNMENT_ALREADY_EXISTS", ErrorKind.Conflict);
+        // Issuance cannot reserve authority. Recheck now so two invitations cannot give one recipient two roles.
+        // This check, account creation, token consumption and the grant roll back together on conflict.
+        await ActiveRoleAssignmentPolicy.CheckAsync(transactions, account.AccountId, now, ct);
         if (!await store.ConsumeAsync(invitation, account.AccountId, now, ct)) throw new IamException("INVITATION_INVALID");
         var assignment = RoleManagementService.NewAssignment(account.AccountId, invitation.RoleId, target, now, null,
             RoleGrantSourceType.INVITATION, invitation.InvitationId, now);

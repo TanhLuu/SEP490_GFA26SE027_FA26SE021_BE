@@ -33,7 +33,8 @@ public sealed class RoleManagementService(IAuthorizationStore store, IAccountLif
         var role = new Role { RoleId = Guid.NewGuid(), Code = ScopeRules.RoleCode(request.Code), Name = Name(request.Name),
             Description = Description(request.Description), RoleType = RoleType.CUSTOM, OwnerScopeType = request.OwnerScopeType,
             OwnerScopeId = request.OwnerScopeId, Status = RoleStatus.ACTIVE, CreatedAt = clock.GetUtcNow(), UpdatedAt = clock.GetUtcNow(), CreatedByAccountId = Actor };
-        if (role.OwnerScopeType is not (OwnerScopeType.TENANT or OwnerScopeType.COMPANY)) throw new IamException("INVALID_ROLE_OWNER_SCOPE");
+        if (role.OwnerScopeType != OwnerScopeType.TENANT) throw new IamException("INVALID_ROLE_OWNER_SCOPE");
+        // PLATFORM SUPER_ADMIN coverage may authorize this Tenant, but the definition still belongs to that Tenant.
         await RequireAsync("iam.roles.manage", ScopeRules.Owner(role), cancel);
         if (await store.RoleCodeExistsAsync(role.Code, role.OwnerScopeType, role.OwnerScopeId, cancel)) throw new IamException("ROLE_CODE_ALREADY_EXISTS", ErrorKind.Conflict);
         store.Add(role);
@@ -43,6 +44,7 @@ public sealed class RoleManagementService(IAuthorizationStore store, IAccountLif
     public async Task<Page<RoleView>> ListAsync(OwnerScopeType type, Guid? id, int page = 1, int size = 20, CancellationToken ct = default)
     {
         ScopeRules.Pagination(page, size);
+        if (type == OwnerScopeType.COMPANY) throw new IamException("INVALID_ROLE_OWNER_SCOPE");
         await RequireAsync("iam.roles.read", Owner(type, id), ct);
         return await store.RolesAsync(type, id, page, size, ct);
     }
@@ -88,7 +90,7 @@ public sealed class RoleManagementService(IAuthorizationStore store, IAccountLif
         await RequireAsync("iam.permissions.read", scope, ct);
         var permissions = await store.PermissionsAsync(ct);
         if (scope.Type == ScopeType.PLATFORM) return permissions;
-        return permissions.Where(p => p.Status == "ACTIVE" && p.IsCustomAssignable && p.AllowedScopes.Contains(scope.Type)).ToArray();
+        return permissions.Where(p => p.Status == "ACTIVE" && ScopeRules.CustomDelegable(p) && p.AllowedScopes.Contains(scope.Type)).ToArray();
     }
     public async Task<EffectivePermissions> EffectiveAsync(Scope scope, CancellationToken ct = default)
     { ScopeRules.Validate(scope); return await authorization.EffectiveAsync(Actor, current.SessionId, scope, ct); }
@@ -109,7 +111,7 @@ public sealed class RoleManagementService(IAuthorizationStore store, IAccountLif
         var account = await accounts.LockAccountAsync(request.AccountId, cancel);
         if (account is null) throw new IamException("ACCOUNT_NOT_FOUND", ErrorKind.NotFound);
         if (account.Status != AccountStatus.ACTIVE || account.EmailVerifiedAt is null) throw new IamException("ACCOUNT_NOT_ELIGIBLE");
-        if (await store.DuplicateAsync(request.AccountId, request.RoleId, scope, cancel) is not null) throw new IamException("ROLE_ASSIGNMENT_ALREADY_EXISTS", ErrorKind.Conflict);
+        await ActiveRoleAssignmentPolicy.CheckAsync(store, request.AccountId, clock.GetUtcNow(), cancel);
         var assignment = NewAssignment(request.AccountId, request.RoleId, scope, request.EffectiveFrom, request.ExpiresAt, RoleGrantSourceType.MANUAL, null, clock.GetUtcNow());
         store.Add(assignment);
         Event("RoleAssignmentGranted", "AccountRoleAssignment", assignment.AssignmentId, new { assignment.AssignmentId, assignment.AccountId, assignment.RoleId, assignment.TargetScopeType, assignment.TargetScopeId, ActorId = Actor, assignment.GrantSourceType, assignment.EffectiveFrom, assignment.ExpiresAt });
@@ -140,7 +142,7 @@ public sealed class RoleManagementService(IAuthorizationStore store, IAccountLif
     {
         foreach (var permission in permissions)
         {
-            if (permission.Status != "ACTIVE" || !permission.IsCustomAssignable) throw new IamException("PERMISSION_NOT_ASSIGNABLE", ErrorKind.Forbidden);
+            if (permission.Status != "ACTIVE" || !ScopeRules.CustomDelegable(permission)) throw new IamException("PERMISSION_NOT_ASSIGNABLE", ErrorKind.Forbidden);
             if (!permission.AllowedScopes.Contains(owner.Type)) throw new IamException("PERMISSION_SCOPE_MISMATCH");
             await RequireAsync(permission.Code, owner, ct);
         }

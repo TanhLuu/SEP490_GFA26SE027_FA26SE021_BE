@@ -30,12 +30,15 @@ internal sealed class DelegationStore(Role role, IReadOnlyList<PermissionView> p
     public Task ReplacePermissionsAsync(Role r, IReadOnlyList<string> codes, Guid actor, DateTimeOffset now, CancellationToken ct)
     { PermissionWrites++; return Task.CompletedTask; }
     public Task<AuthorizationSubject> SubjectAsync(Guid a, Guid s, CancellationToken ct) => throw Unexpected();
+    public Task FlushAsync(CancellationToken ct) => throw Unexpected();
     public Task<IReadOnlyList<AuthorizationPath>> PathsAsync(Guid a, DateTimeOffset n, CancellationToken ct) => throw Unexpected();
     public Task<Role?> SystemRoleAsync(string c, CancellationToken ct) => throw Unexpected();
     public Task<bool> RoleCodeExistsAsync(string c, OwnerScopeType t, Guid? i, CancellationToken ct) => throw Unexpected();
     public Task<Page<RoleView>> RolesAsync(OwnerScopeType t, Guid? i, int p, int s, CancellationToken ct) => throw Unexpected();
     public Task<IReadOnlyList<PermissionView>> RolePermissionsAsync(Guid id, CancellationToken ct) => throw Unexpected();
     public Task<AccountRoleAssignment?> AssignmentAsync(Guid id, CancellationToken ct) => throw Unexpected();
+    public Task ExpireAssignmentsAsync(Guid a, DateTimeOffset n, CancellationToken ct) => throw Unexpected();
+    public Task<AccountRoleAssignment?> ActiveAssignmentAsync(Guid a, CancellationToken ct) => throw Unexpected();
     public Task<AccountRoleAssignment?> DuplicateAsync(Guid a, Guid r, Scope s, CancellationToken ct) => throw Unexpected();
     public Task<Page<AssignmentView>> AssignmentsAsync(Scope s, Guid? a, Guid? r, RoleAssignmentStatus? st, int p, int z, CancellationToken ct) => throw Unexpected();
     public void Add(Role r) => throw Unexpected();

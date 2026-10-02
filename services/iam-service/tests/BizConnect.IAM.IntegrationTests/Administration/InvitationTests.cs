@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Net.Http.Json;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Application.Features.Authorization;
@@ -56,6 +57,83 @@ public sealed partial class AdministrationWorkflowTests
         Assert.Equal(owner.Scope.Id, assignment.TargetScopeId);
         Assert.Equal(RoleAssignmentStatus.ACTIVE, assignment.Status);
         await AssertConcurrentAcceptAndRegistrationRollback();
+        await AssertRoleConflictsAndTwoInvitationRace();
+        await AssertAssociationInvitationScopes();
+    }
+
+    private async Task AssertRoleConflictsAndTwoInvitationRace()
+    {
+        var owner = await UserWithRole("ASSOCIATION_ADMIN");
+        var role = await CustomRole(owner, "iam.roles.read");
+        foreach (var code in new[] { "SUPER_ADMIN", "ASSOCIATION_ADMIN", "BUSINESS_OWNER", "CUSTOM" })
+        {
+            User recipient;
+            if (code == "CUSTOM")
+            {
+                var account = await Account();
+                recipient = new(account, await Session(account), owner.Scope);
+                await Roles(owner, s => s.GrantAsync(new() { AccountId = account.AccountId, RoleId = role.RoleId, TargetScopeType = ScopeType.TENANT, TargetScopeId = owner.Scope.Id }));
+            }
+            else recipient = await UserWithRole(code);
+            var invitation = await Invitation(owner, recipient.Account.Email, role);
+            var auth = await ApiLogin(recipient.Account, code is "SUPER_ADMIN" or "ASSOCIATION_ADMIN");
+            using var client = auth.Client;
+            await using var db = fixture.CreateContext();
+            var events = await db.OutboxMessages.CountAsync();
+            var response = await client.PostAsJsonAsync("/api/access-invitations/accept", new { token = invitation.Token });
+            Assert.Equal(System.Net.HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Equal("ROLE_ALREADY_ASSIGNED", await Error(response));
+            Assert.DoesNotContain("ux_account", await response.Content.ReadAsStringAsync());
+            Assert.Equal(events, await db.OutboxMessages.CountAsync());
+            Assert.Equal(AccessInvitationStatus.PENDING, (await db.AccessInvitations.AsNoTracking().SingleAsync(i => i.InvitationId == invitation.View.InvitationId)).Status);
+            Assert.Single(await db.AccountRoleAssignments.Where(a => a.AccountId == recipient.Account.AccountId && a.Status == RoleAssignmentStatus.ACTIVE).ToListAsync());
+        }
+        var zero = await Account();
+        var user = new User(zero, await Session(zero), owner.Scope);
+        var a = await Invitation(owner, zero.Email, role);
+        var b = await Invitation(owner, zero.Email, await CustomRole(owner, "iam.roles.read"));
+        async Task<string> Accept(string token)
+        { try { await Invite(user, s => s.AcceptAsync(token)); return "ok"; } catch (IamException e) { return e.Code; } }
+        var result = await Task.WhenAll(Accept(a.Token), Accept(b.Token));
+        Assert.Single(result, x => x == "ok"); Assert.Single(result, x => x == "ROLE_ALREADY_ASSIGNED");
+        await using var verify = fixture.CreateContext();
+        Assert.Single(await verify.AccountRoleAssignments.Where(x => x.AccountId == zero.AccountId && x.Status == RoleAssignmentStatus.ACTIVE).ToListAsync());
+        var rows = await verify.AccessInvitations.Where(x => x.InvitationId == a.View.InvitationId || x.InvitationId == b.View.InvitationId).ToListAsync();
+        Assert.Single(rows, i => i.Status == AccessInvitationStatus.ACCEPTED);
+        Assert.Single(rows, i => i.Status == AccessInvitationStatus.PENDING && i.AcceptedByAccountId == null);
+    }
+
+    private async Task AssertAssociationInvitationScopes()
+    {
+        var owner = await UserWithRole("ASSOCIATION_ADMIN");
+        var role = await CustomRole(owner, "iam.role_assignments.read");
+        var foreign = await UserWithRole("ASSOCIATION_ADMIN");
+        var foreignRole = await CustomRole(foreign);
+        await Reject(() => Invite(owner, s => s.CreateAsync(new() { InviteeEmail = "foreign@example.test", RoleId = foreignRole.RoleId, TargetScopeType = ScopeType.TENANT, TargetScopeId = owner.Scope.Id!.Value })), "INVALID_ASSIGNMENT_SCOPE");
+        await using var db = fixture.CreateContext();
+        var system = await db.Roles.SingleAsync(r => r.Code == "ASSOCIATION_ADMIN");
+        await Reject(() => Invite(owner, s => s.CreateAsync(new() { InviteeEmail = "system@example.test", RoleId = system.RoleId, TargetScopeType = ScopeType.TENANT, TargetScopeId = owner.Scope.Id!.Value })), "INVITATION_ROLE_INVALID");
+        await Reject(() => Invite(owner, s => s.CreateAsync(new() { InviteeEmail = "company@example.test", RoleId = role.RoleId, TargetScopeType = ScopeType.COMPANY, TargetScopeId = Guid.NewGuid() })), "INVALID_ASSIGNMENT_SCOPE");
+        var unit = Guid.NewGuid();
+        using var unitApi = api.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IScopeRelationshipValidator>();
+            services.AddSingleton<IScopeRelationshipValidator>(new UnitRelationship(owner.Scope.Id!.Value, unit));
+        }));
+        // Share the existing fixture/clock, substituting only authoritative UNIT relationship evidence.
+        using var host = unitApi.CreateClient();
+        using var scope = unitApi.Services.CreateScope();
+        var service = ActivatorUtilities.CreateInstance<AccessInvitationService>(scope.ServiceProvider, new Actor(owner.Account.AccountId, owner.Session.SessionId, true));
+        await Reject(() => service.CreateAsync(new() { InviteeEmail = "unit@example.test", RoleId = role.RoleId, TargetScopeType = ScopeType.UNIT, TargetScopeId = Guid.NewGuid() }), "FORBIDDEN");
+        var view = await service.CreateAsync(new() { InviteeEmail = "unit@example.test", RoleId = role.RoleId, TargetScopeType = ScopeType.UNIT, TargetScopeId = unit });
+        var accepted = await service.RegisterAsync(new() { Token = api.Invitations.LastToken(view.InviteeEmail), Password = Password, DisplayName = "Unit staff" });
+        Assert.Equal(unit, (await db.AccountRoleAssignments.AsNoTracking().SingleAsync(x => x.AssignmentId == accepted.AssignmentId)).TargetScopeId);
+        var cancelled = await Invitation(owner);
+        await Invite(owner, s => s.CancelAsync(cancelled.View.InvitationId, new() { Version = cancelled.View.Version }));
+        await Reject(() => Register(cancelled.Token), "INVITATION_INVALID");
+        var expired = await Invitation(owner);
+        api.Clock.Advance(TimeSpan.FromDays(8));
+        await Reject(() => Register(expired.Token), "INVITATION_INVALID");
     }
 
     private async Task AssertConcurrentAcceptAndRegistrationRollback()

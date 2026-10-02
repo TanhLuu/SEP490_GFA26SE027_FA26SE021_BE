@@ -64,7 +64,7 @@ public sealed partial class AdministrationWorkflowTests : IAsyncLifetime
     private async Task<RoleView> CustomRole(User owner, params string[] permissions)
     {
         var role = await Roles(owner, s => s.CreateAsync(new() { Code = "STAFF_" + Guid.NewGuid().ToString("N"), Name = "Staff",
-            OwnerScopeType = owner.Scope.Type == ScopeType.TENANT ? OwnerScopeType.TENANT : OwnerScopeType.COMPANY, OwnerScopeId = owner.Scope.Id }));
+            OwnerScopeType = OwnerScopeType.TENANT, OwnerScopeId = owner.Scope.Id }));
         return await Roles(owner, s => s.ReplacePermissionsAsync(role.RoleId, new() { Version = role.Version, PermissionCodes = permissions.ToList() }));
     }
     private async Task<(InvitationView View, string Token)> Invitation(User owner, string? email = null, RoleView? role = null)

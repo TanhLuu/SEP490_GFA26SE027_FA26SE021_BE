@@ -4,11 +4,11 @@
       "UpstreamPathTemplate": "/iam/{everything}",
       "UpstreamHttpMethod": [],
       "DownstreamPathTemplate": "/{everything}",
-      "DownstreamScheme": "http",
+      "DownstreamScheme": "https",
       "DownstreamHostAndPorts": [
         {
           "Host": "localhost",
-          "Port": 58514
+          "Port": 5100
         }
       ]
     },

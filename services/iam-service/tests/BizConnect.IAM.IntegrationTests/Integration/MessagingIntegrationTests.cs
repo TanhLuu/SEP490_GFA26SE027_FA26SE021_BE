@@ -258,6 +258,9 @@ public sealed class MessagingIntegrationTests : IAsyncLifetime
         await Assert.ThrowsAsync<IamException>(() => Receive(Event(account.AccountId, Guid.NewGuid()), "untrusted"));
         var company = Guid.NewGuid();
         var business = Event(account.AccountId, company, false);
+        Assert.Equal(InboxResult.Failed, await Receive(business));
+        Assert.Single(await db.AccountRoleAssignments.AsNoTracking().ToListAsync());
+        Assert.Equal(InboxResult.Processed, await Receive(Event(account.AccountId, target, association, false)));
         var concurrent = await Task.WhenAll(Receive(business), Receive(business));
         Assert.Contains(InboxResult.Processed, concurrent);
         Assert.Contains(InboxResult.Duplicate, concurrent);
@@ -265,7 +268,7 @@ public sealed class MessagingIntegrationTests : IAsyncLifetime
         var assignments = await db.AccountRoleAssignments.AsNoTracking().ToListAsync();
         Assert.Equal(2, assignments.Count);
         Assert.Equal(RoleAssignmentStatus.REVOKED, assignments.Single(x => x.TargetScopeId == company).Status);
-        Assert.Equal(RoleAssignmentStatus.ACTIVE, assignments.Single(x => x.TargetScopeId == target).Status);
+        Assert.Equal(RoleAssignmentStatus.REVOKED, assignments.Single(x => x.TargetScopeId == target).Status);
     }
 
     private sealed class FailAfterGrant(ISystemRoleAssignmentService inner, IAMDbContext db) : ISystemRoleAssignmentService

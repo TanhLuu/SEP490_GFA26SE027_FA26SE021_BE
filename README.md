@@ -73,9 +73,9 @@ README.md
 Gateway listens on port 5000. For example, `/iam/api/system/info` forwards to IAM
 `/api/system/info`, and `/iam/health` forwards to IAM `/health`.
 Gateway `/health` reports its own process health.
-Direct IAM Development uses HTTPS `https://localhost:58513` and HTTP `http://localhost:58514`.
-Local Ocelot targets IAM over HTTP `localhost:58514`; Compose overrides this to `iam-service:8080`.
-The table's IAM port 5100 is the Docker host publication, not the Visual Studio HTTPS port.
+Direct IAM Development and Swagger use HTTPS `https://localhost:5100`.
+Local Ocelot targets IAM over HTTPS `localhost:5100`; Compose overrides the scheme to HTTP and target to `iam-service:8080`.
+Docker publishes IAM on HTTP `localhost:5100`; local IAM and Docker share the host port and run separately.
 All service health endpoints are liveness checks, not database readiness checks.
 No authentication, authorization policy or rate limiting is implemented in the gateway yet.
 
@@ -168,10 +168,11 @@ Invoke-RestMethod http://localhost:5000/iam/api/system/info
 ```
 
 IAM requires its [local secrets configuration](services/iam-service/README.md#local-development-secrets).
-Direct IAM Swagger: `https://localhost:58513/swagger/index.html`; health: `https://localhost:58513/health`.
-The profile also binds HTTP `localhost:58514` for Gateway routing. If needed, trust the standard
+Direct IAM Swagger: `https://localhost:5100/swagger/index.html`; health: `https://localhost:5100/health`.
+The profile binds HTTPS `localhost:5100` for Swagger and Gateway routing. If needed, trust the standard
 ASP.NET Core development certificate with `dotnet dev-certs https --trust`; do not commit certificates.
 Frontend uses the Gateway base URL `http://localhost:5000/iam` for IAM routes.
+Run IAM through Visual Studio/CLI or Docker at a time: both execution modes use host port 5100.
 
 Start other APIs on their listed ports as needed. Local `ocelot.json` targets localhost;
 Compose overrides downstream hosts and ports using environment configuration.

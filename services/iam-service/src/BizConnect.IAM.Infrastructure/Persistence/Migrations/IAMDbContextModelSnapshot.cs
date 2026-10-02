@@ -121,7 +121,7 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_access_invitation_status", "status IN ('PENDING', 'ACCEPTED', 'CANCELLED', 'EXPIRED')");
 
-                            t.HasCheckConstraint("ck_access_invitation_target_scope_type", "target_scope_type IN ('TENANT', 'UNIT', 'COMPANY')");
+                            t.HasCheckConstraint("ck_access_invitation_target_scope_type", "target_scope_type IN ('TENANT', 'UNIT')");
                         });
                 });
 
@@ -354,6 +354,10 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
                         .HasFilter("status = 'ACTIVE'");
 
                     NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("AccountId", "RoleId", "TargetScopeType", "TargetScopeId"), false);
+
+                    b.HasIndex(new[] { "AccountId" }, "ux_account_role_assignment_one_active")
+                        .IsUnique()
+                        .HasFilter("status = 'ACTIVE'");
 
                     b.ToTable("account_role_assignment", null, t =>
                         {
@@ -978,7 +982,7 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_role_status", "status IN ('ACTIVE', 'INACTIVE')");
 
-                            t.HasCheckConstraint("ck_role_structure_1", "(owner_scope_type = 'PLATFORM' AND owner_scope_id IS NULL) OR (owner_scope_type IN ('TENANT', 'COMPANY') AND owner_scope_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_role_structure_1", "(role_type = 'SYSTEM' AND owner_scope_type = 'PLATFORM' AND owner_scope_id IS NULL) OR (role_type = 'CUSTOM' AND owner_scope_type = 'TENANT' AND owner_scope_id IS NOT NULL)");
                         });
                 });
 

@@ -95,11 +95,16 @@ public static class DependencyInjection
         services.AddOptions<Application.Features.Invitations.AccessInvitationOptions>().Bind(configuration.GetSection("AccessInvitation"))
             .Validate(x => x.IsValid(), "Access invitation lifetime/cooldown configuration is invalid.").ValidateOnStart();
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<Application.Features.Invitations.AccessInvitationOptions>>().Value);
-        services.AddOptions<Application.Features.Administration.BootstrapSuperAdminOptions>().Bind(configuration.GetSection("BootstrapSuperAdmin"))
-            .Validate(x => x.IsValid(), "Enabled Super Admin bootstrap requires an explicit valid email.").ValidateOnStart();
+        // Creation inputs are validated under the RBAC lock only when provisioning is needed.
+        // A usable administrator makes bootstrap a no-op even after inputs change or are removed.
+        services.AddOptions<Application.Features.Administration.BootstrapSuperAdminOptions>().Bind(configuration.GetSection("BootstrapSuperAdmin"));
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<Application.Features.Administration.BootstrapSuperAdminOptions>>().Value);
         // Seed precedes bootstrap. Bootstrap is disabled by default and has no HTTP route.
         services.AddHostedService<SuperAdminBootstrapStartup>();
+        services.AddScoped<DevelopmentSuperAdminSeeder>();
+        services.AddHostedService<DevelopmentSuperAdminStartup>();
+        services.AddScoped<DevelopmentDataSeeder>();
+        services.AddHostedService<DevelopmentDataStartup>();
         services.AddScoped<IntegrationContext>();
         services.AddOptions<MessagingOptions>().Bind(configuration.GetSection("Messaging"))
             .Validate(x => x.IsValid(), "Messaging budgets are invalid.").ValidateOnStart();

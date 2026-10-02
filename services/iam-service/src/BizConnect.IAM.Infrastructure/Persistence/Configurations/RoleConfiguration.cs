@@ -13,7 +13,7 @@ public sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
             table.HasCheckConstraint("ck_role_role_type", "role_type IN ('SYSTEM', 'CUSTOM')");
             table.HasCheckConstraint("ck_role_owner_scope_type", "owner_scope_type IN ('PLATFORM', 'TENANT', 'COMPANY')");
             table.HasCheckConstraint("ck_role_status", "status IN ('ACTIVE', 'INACTIVE')");
-            table.HasCheckConstraint("ck_role_structure_1", "(owner_scope_type = 'PLATFORM' AND owner_scope_id IS NULL) OR (owner_scope_type IN ('TENANT', 'COMPANY') AND owner_scope_id IS NOT NULL)");
+            table.HasCheckConstraint("ck_role_structure_1", "(role_type = 'SYSTEM' AND owner_scope_type = 'PLATFORM' AND owner_scope_id IS NULL) OR (role_type = 'CUSTOM' AND owner_scope_type = 'TENANT' AND owner_scope_id IS NOT NULL)");
         });
         builder.HasKey(x => x.RoleId).HasName("pk_role");
         builder.Property(x => x.RoleId).HasColumnName("role_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();

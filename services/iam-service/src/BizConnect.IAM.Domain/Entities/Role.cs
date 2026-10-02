@@ -2,7 +2,7 @@ using BizConnect.IAM.Domain.Enums;
 
 namespace BizConnect.IAM.Domain.Entities;
 
-/// <summary>Permission definition owned by PLATFORM, TENANT or COMPANY. Ownership is distinct from an assignment's target scope.</summary>
+/// <summary>SYSTEM definition owned by PLATFORM or Association CUSTOM role owned by TENANT; COMPANY is only a SYSTEM assignment target.</summary>
 public sealed class Role
 {
     public Guid RoleId { get; set; }

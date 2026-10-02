@@ -39,16 +39,20 @@ public sealed class AccountAdministrationStore(IAMDbContext db) : IAccountAdmini
         return new(account, state?.FailedLoginCount ?? 0, state?.LockedUntil, state?.LastFailedLoginAt, state?.LastMfaFailureAt, roles);
     }
     public Task<int> ActiveSessionsAsync(Guid id, DateTimeOffset now, CancellationToken ct) => db.Sessions.CountAsync(s => s.AccountId == id && s.RevokedAt == null && s.IdleExpiresAt > now && s.AbsoluteExpiresAt > now, ct);
-    public async Task EnsureCanDisableAsync(Guid accountId, DateTimeOffset now, CancellationToken ct)
-    {
-        // Caller holds the global RBAC transaction lock. Count distinct usable accounts, not assignments or custom role names.
-        // Without common serialization, two concurrent administrators could each observe the other and both disable themselves.
-        var usable = (from a in db.Accounts join grant in db.AccountRoleAssignments on a.AccountId equals grant.AccountId
+    // Bootstrap and last-admin protection share the same active/verified/effective platform semantics.
+    // MFA enrollment is deliberately absent: an admin awaiting enrollment must prevent another bootstrap.
+    private IQueryable<Guid> UsableSuperAdmins(DateTimeOffset now) =>
+        (from a in db.Accounts join grant in db.AccountRoleAssignments on a.AccountId equals grant.AccountId
             join role in db.Roles on grant.RoleId equals role.RoleId
             where a.Status == AccountStatus.ACTIVE && a.EmailVerifiedAt != null && grant.Status == RoleAssignmentStatus.ACTIVE && grant.RevokedAt == null &&
                 grant.EffectiveFrom <= now && (grant.ExpiresAt == null || grant.ExpiresAt > now) && grant.TargetScopeType == ScopeType.PLATFORM && grant.TargetScopeId == null &&
                 role.RoleType == RoleType.SYSTEM && role.Code == "SUPER_ADMIN" && role.Status == RoleStatus.ACTIVE && role.OwnerScopeType == OwnerScopeType.PLATFORM && role.OwnerScopeId == null
             select a.AccountId).Distinct();
+    public Task<bool> HasUsableSuperAdminAsync(DateTimeOffset now, CancellationToken ct) => UsableSuperAdmins(now).AnyAsync(ct);
+    public async Task EnsureCanDisableAsync(Guid accountId, DateTimeOffset now, CancellationToken ct)
+    {
+        // Caller holds the global RBAC transaction lock shared with bootstrap/grants/state changes.
+        var usable = UsableSuperAdmins(now);
         if (await usable.AnyAsync(id => id == accountId, ct) && !await usable.AnyAsync(id => id != accountId, ct))
             throw new IamException("LAST_SUPER_ADMIN_PROTECTED", ErrorKind.Conflict);
     }

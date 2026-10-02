@@ -10,7 +10,7 @@ public sealed class AccessInvitationConfiguration : IEntityTypeConfiguration<Acc
     {
         builder.ToTable("access_invitation", table =>
         {
-            table.HasCheckConstraint("ck_access_invitation_target_scope_type", "target_scope_type IN ('TENANT', 'UNIT', 'COMPANY')");
+            table.HasCheckConstraint("ck_access_invitation_target_scope_type", "target_scope_type IN ('TENANT', 'UNIT')");
             table.HasCheckConstraint("ck_access_invitation_status", "status IN ('PENDING', 'ACCEPTED', 'CANCELLED', 'EXPIRED')");
         });
         builder.HasKey(x => x.InvitationId).HasName("pk_access_invitation");

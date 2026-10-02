@@ -33,7 +33,7 @@ public async Task Migration_creates_exact_schema_and_physical_constraints()
     Assert.Equal(ExpectedTables.Order(), tables.Where(t => t != "__EFMigrationsHistory").Order());
     Assert.Contains("__EFMigrationsHistory", tables);
     Assert.DoesNotContain(tables, t => t.StartsWith("AspNet"));
-    Assert.Single(await db.Database.GetAppliedMigrationsAsync());
+    Assert.Equal(2, (await db.Database.GetAppliedMigrationsAsync()).Count());
     Assert.False(db.Database.HasPendingModelChanges());
     // Verify security-critical indexes and restrictive references rather than every ordinary column.
     var fks = await db.Database.SqlQueryRaw<ForeignKeyInfo>("""
@@ -57,8 +57,9 @@ public async Task Migration_creates_exact_schema_and_physical_constraints()
             """).ToListAsync();
     Assert.Contains("lower(", Assert.Single(indexes, i => i.Name == "ux_account_email_lower").Definition);
     Assert.Contains("NULLS NOT DISTINCT", Assert.Single(indexes, i => i.Name == "ux_role_code_owner_scope_type_owner_scope_id").Definition);
-    var assignmentIndex = Assert.Single(indexes, i => i.Name == "ux_account_role_assignment_active").Definition;
-    Assert.Contains("NULLS NOT DISTINCT", assignmentIndex);
+    var assignmentIndex = Assert.Single(indexes, i => i.Name == "ux_account_role_assignment_one_active").Definition;
+    Assert.Contains("UNIQUE", assignmentIndex);
+    Assert.Contains("(account_id)", assignmentIndex);
     Assert.Contains("WHERE", assignmentIndex);
     Assert.Contains("ACTIVE", assignmentIndex);
     Assert.DoesNotContain("now()", assignmentIndex, StringComparison.OrdinalIgnoreCase);
@@ -73,7 +74,52 @@ public async Task Migration_creates_exact_schema_and_physical_constraints()
     Assert.Equal(27, constraints.Count(c => c.Type == "c"));
     Assert.All(constraints, c => Assert.Matches("^[a-z0-9_]+$", c.Name));
     output.WriteLine($"Verified 17 business tables, 23 restrictive FKs, 27 checks in {fixture.Schema}.");
+    await VerifyUpgradeAndConflictGuard();
 }
+
+    private static async Task VerifyUpgradeAndConflictGuard()
+    {
+        var isolated = new PostgresFixture();
+        await isolated.InitializeAsync();
+        try
+        {
+            await using var db = isolated.CreateContext();
+            await new AuthorizationSeeder(db, TimeProvider.System).SeedAsync();
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync("20260930083758_InitialIamSchema");
+            var business = await db.Roles.SingleAsync(r => r.Code == "BUSINESS_OWNER");
+            Assert.Equal(8, await db.RolePermissions.CountAsync(p => p.RoleId == business.RoleId));
+            var account = TestData.Account(); var custom = TestData.Role();
+            db.Accounts.Add(account); db.Roles.Add(custom);
+            var first = TestData.Assignment(account.AccountId, custom.RoleId);
+            var second = TestData.Assignment(account.AccountId, custom.RoleId);
+            db.AccountRoleAssignments.AddRange(first, second);
+            await db.SaveChangesAsync();
+            var blocked = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync());
+            Assert.Equal("P0001", blocked.SqlState);
+            Assert.Single(await db.Database.GetAppliedMigrationsAsync());
+            Assert.Equal(2, await db.AccountRoleAssignments.CountAsync(a => a.AccountId == account.AccountId && a.Status == RoleAssignmentStatus.ACTIVE));
+            // Explicit fixture-only reconciliation preserves both rows; real migration must never select this winner.
+            second.Status = RoleAssignmentStatus.REVOKED; second.RevokedAt = TestData.Now;
+            await db.SaveChangesAsync();
+            await migrator.MigrateAsync();
+            await new AuthorizationSeeder(db, TimeProvider.System).SeedAsync();
+            Assert.Equal(2, (await db.Database.GetAppliedMigrationsAsync()).Count());
+            Assert.Equal(3, await db.RolePermissions.CountAsync(p => p.RoleId == business.RoleId));
+            Assert.Equal(2, await db.AccountRoleAssignments.CountAsync(a => a.AccountId == account.AccountId));
+            Assert.False(db.Database.HasPendingModelChanges());
+            var invalid = TestData.Role(); invalid.OwnerScopeType = OwnerScopeType.COMPANY;
+            db.Roles.Add(invalid);
+            var companyRole = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+            Assert.Equal("23514", ((PostgresException)companyRole.InnerException!).SqlState);
+            db.ChangeTracker.Clear();
+            var invite = TestData.Invitation(account.AccountId, custom.RoleId); invite.TargetScopeType = AccessInvitationTargetScopeType.COMPANY;
+            db.AccessInvitations.Add(invite);
+            var companyInvite = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+            Assert.Equal("23514", ((PostgresException)companyInvite.InnerException!).SqlState);
+        }
+        finally { await isolated.DisposeAsync(); }
+    }
 
     public sealed class ForeignKeyInfo
     {

@@ -1,20 +1,44 @@
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Application.Features.Authorization;
+using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
 
 namespace BizConnect.IAM.Application.Features.Administration;
 
-/// <summary>Disabled-by-default operator bootstrap for an existing verified account; creates no default password or public route.</summary>
-public sealed class SuperAdminBootstrapService(BootstrapSuperAdminOptions options, IAccountLifecycleStore accounts, ISystemRoleAssignmentService assignments)
+/// <summary>Creates the first operator-configured administrator under the shared database RBAC lock; never adopts existing accounts.</summary>
+public sealed class SuperAdminBootstrapService(BootstrapSuperAdminOptions options, IAccountLifecycleStore accounts,
+    ISystemRoleAssignmentService assignments, IAuthorizationStore authorization, ILastSuperAdminGuard guard,
+    IPasswordHasher passwords, PasswordPolicy policy, TimeProvider clock)
 {
-    public async Task RunAsync(CancellationToken ct = default)
+    public Task<BootstrapSuperAdminResult> RunAsync(CancellationToken ct = default) => authorization.TransactionAsync(async cancel =>
     {
-        if (!options.Enabled) return;
-        if (!options.IsValid()) throw new InvalidOperationException("BootstrapSuperAdmin requires an explicitly configured valid email.");
-        var account = await accounts.FindByEmailAsync(AccountValidation.Email(options.Email), ct);
-        if (account?.Status != AccountStatus.ACTIVE || account.EmailVerifiedAt is null)
-            throw new InvalidOperationException("BootstrapSuperAdmin target must be an existing ACTIVE verified account.");
-        await assignments.GrantAsync(new(account.AccountId, "SUPER_ADMIN", ScopeType.PLATFORM, null, RoleGrantSourceType.BOOTSTRAP), ct);
-    }
+        var now = clock.GetUtcNow();
+        // Check globally before reading/validating creation inputs. MFA-less existing admins also count.
+        if (await guard.HasUsableSuperAdminAsync(now, cancel)) return BootstrapSuperAdminResult.ExistingAdmin;
+        if (!options.Enabled) return BootstrapSuperAdminResult.Disabled;
+        options.Validate(policy);
+        var email = AccountValidation.Email(options.Email);
+        if (await accounts.FindByEmailAsync(email, cancel) is not null)
+            throw new InvalidOperationException("SUPER_ADMIN bootstrap refused: the configured email already belongs to an account. Existing accounts are never adopted.");
+        var profile = AccountValidation.Profile(options.DisplayName, null);
+        var account = new Account
+        {
+            AccountId = Guid.NewGuid(), Email = email, DisplayName = profile.DisplayName,
+            Status = AccountStatus.ACTIVE, EmailVerifiedAt = now, CreationSource = AccountCreationSource.BOOTSTRAP,
+            CreatedAt = now, UpdatedAt = now, StatusChangedAt = now
+        };
+        accounts.AddRegistration(account,
+            new AccountSecurityState { AccountId = account.AccountId, SecurityStamp = Guid.NewGuid(), UpdatedAt = now },
+            new PasswordCredential
+            {
+                AccountId = account.AccountId, PasswordHash = passwords.HashPassword(options.InitialPassword), Algorithm = passwords.Algorithm,
+                PasswordChangedAt = now, CredentialVersion = 1, MustChangePassword = false
+            });
+        // The trusted grant service must see/lock the new account. This flush does not commit;
+        // failure during grant rolls back account, credential, security state and events together.
+        await authorization.FlushAsync(cancel);
+        await assignments.GrantAsync(new(account.AccountId, "SUPER_ADMIN", ScopeType.PLATFORM, null, RoleGrantSourceType.BOOTSTRAP), cancel);
+        return BootstrapSuperAdminResult.Created;
+    }, ct);
 }

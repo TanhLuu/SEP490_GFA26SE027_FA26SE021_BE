@@ -30,6 +30,8 @@ public sealed record AuthorizationSubject(bool Active, Session? Session);
 public interface IAuthorizationStore
 {
     Task<T> TransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct);
+    /// <summary>Flushes pending IAM state inside the owned transaction without committing it.</summary>
+    Task FlushAsync(CancellationToken ct);
     Task<AuthorizationSubject> SubjectAsync(Guid accountId, Guid sessionId, CancellationToken ct);
     Task<IReadOnlyList<AuthorizationPath>> PathsAsync(Guid accountId, DateTimeOffset now, CancellationToken ct);
     Task<IReadOnlyList<PermissionView>> PermissionsAsync(CancellationToken ct);
@@ -41,6 +43,8 @@ public interface IAuthorizationStore
     Task ReplacePermissionsAsync(Role role, IReadOnlyList<string> codes, Guid actorId, DateTimeOffset now, CancellationToken ct);
     Task<IReadOnlyList<ScopeType>> AssignedScopesAsync(Guid roleId, CancellationToken ct);
     Task<AccountRoleAssignment?> AssignmentAsync(Guid id, CancellationToken ct);
+    Task ExpireAssignmentsAsync(Guid accountId, DateTimeOffset now, CancellationToken ct);
+    Task<AccountRoleAssignment?> ActiveAssignmentAsync(Guid accountId, CancellationToken ct);
     Task<AccountRoleAssignment?> DuplicateAsync(Guid accountId, Guid roleId, Scope scope, CancellationToken ct);
     Task<Page<AssignmentView>> AssignmentsAsync(Scope scope, Guid? accountId, Guid? roleId, RoleAssignmentStatus? status, int page, int size, CancellationToken ct);
     void Add(Role role);

@@ -10,6 +10,11 @@ namespace BizConnect.IAM.Infrastructure.Persistence;
 
 public sealed class AuthorizationStore(IAMDbContext db) : IAuthorizationStore
 {
+    public Task FlushAsync(CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("A transaction is required before flushing IAM state.");
+        return db.SaveChangesAsync(ct);
+    }
     // A transaction-scoped cross-process lock serializes RBAC writes and delegation checks.
     internal static Task LockAsync(IAMDbContext db, CancellationToken ct) =>
         db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(194732815, 5)", ct);
@@ -34,7 +39,7 @@ public sealed class AuthorizationStore(IAMDbContext db) : IAuthorizationStore
         catch (DbUpdateConcurrencyException) { throw new IamException("CONCURRENCY_CONFLICT", ErrorKind.Conflict); }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: "23505" } pg)
         { throw new IamException(pg.ConstraintName == "ux_account_email_lower" ? "ACCOUNT_ALREADY_EXISTS_USE_SIGN_IN" :
-            pg.ConstraintName?.Contains("assign", StringComparison.OrdinalIgnoreCase) == true ? "ROLE_ASSIGNMENT_ALREADY_EXISTS" : "ROLE_CODE_ALREADY_EXISTS", ErrorKind.Conflict); }
+            pg.ConstraintName?.Contains("assign", StringComparison.OrdinalIgnoreCase) == true ? "ROLE_ALREADY_ASSIGNED" : "ROLE_CODE_ALREADY_EXISTS", ErrorKind.Conflict); }
         finally { db.ChangeTracker.Clear(); }
     }
     public async Task<AuthorizationSubject> SubjectAsync(Guid accountId, Guid sessionId, CancellationToken ct)
@@ -94,6 +99,14 @@ public sealed class AuthorizationStore(IAMDbContext db) : IAuthorizationStore
     public async Task<IReadOnlyList<ScopeType>> AssignedScopesAsync(Guid roleId, CancellationToken ct) => await db.AccountRoleAssignments.AsNoTracking()
         .Where(a => a.RoleId == roleId && a.Status == RoleAssignmentStatus.ACTIVE && a.RevokedAt == null).Select(a => a.TargetScopeType).Distinct().ToListAsync(ct);
     public Task<AccountRoleAssignment?> AssignmentAsync(Guid id, CancellationToken ct) => db.AccountRoleAssignments.SingleOrDefaultAsync(a => a.AssignmentId == id, ct);
+    public Task ExpireAssignmentsAsync(Guid accountId, DateTimeOffset now, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("Assignment expiry requires the grant transaction.");
+        return db.AccountRoleAssignments.Where(a => a.AccountId == accountId && a.Status == RoleAssignmentStatus.ACTIVE && a.ExpiresAt <= now)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.Status, RoleAssignmentStatus.EXPIRED).SetProperty(a => a.Version, a => a.Version + 1), ct);
+    }
+    public Task<AccountRoleAssignment?> ActiveAssignmentAsync(Guid accountId, CancellationToken ct) =>
+        db.AccountRoleAssignments.AsNoTracking().SingleOrDefaultAsync(a => a.AccountId == accountId && a.Status == RoleAssignmentStatus.ACTIVE, ct);
     public Task<AccountRoleAssignment?> DuplicateAsync(Guid accountId, Guid roleId, Scope scope, CancellationToken ct) => db.AccountRoleAssignments.SingleOrDefaultAsync(a => a.AccountId == accountId && a.RoleId == roleId && a.TargetScopeType == scope.Type && a.TargetScopeId == scope.Id && a.Status == RoleAssignmentStatus.ACTIVE, ct);
     public async Task<Page<AssignmentView>> AssignmentsAsync(Scope scope, Guid? accountId, Guid? roleId, RoleAssignmentStatus? status, int page, int size, CancellationToken ct)
     {

@@ -53,12 +53,12 @@ public static class IamAuthorizationCatalog
     {
         new PermissionDefinition("iam.permissions.read", true, ScopeType.PLATFORM, ScopeType.TENANT, ScopeType.COMPANY),
         new PermissionDefinition("iam.roles.read", true, ScopeType.PLATFORM, ScopeType.TENANT, ScopeType.COMPANY),
-        new PermissionDefinition("iam.roles.manage", true, ScopeType.TENANT, ScopeType.COMPANY),
-        new PermissionDefinition("iam.role_permissions.manage", true, ScopeType.TENANT, ScopeType.COMPANY),
+        new PermissionDefinition("iam.roles.manage", true, ScopeType.TENANT),
+        new PermissionDefinition("iam.role_permissions.manage", true, ScopeType.TENANT),
         new PermissionDefinition("iam.role_assignments.read", true, ScopeType.PLATFORM, ScopeType.TENANT, ScopeType.UNIT, ScopeType.COMPANY),
-        new PermissionDefinition("iam.role_assignments.manage", true, ScopeType.TENANT, ScopeType.UNIT, ScopeType.COMPANY),
-        new PermissionDefinition("iam.access_invitations.read", true, ScopeType.TENANT, ScopeType.UNIT, ScopeType.COMPANY),
-        new PermissionDefinition("iam.access_invitations.manage", true, ScopeType.TENANT, ScopeType.UNIT, ScopeType.COMPANY),
+        new PermissionDefinition("iam.role_assignments.manage", true, ScopeType.TENANT, ScopeType.UNIT),
+        new PermissionDefinition("iam.access_invitations.read", true, ScopeType.TENANT, ScopeType.UNIT),
+        new PermissionDefinition("iam.access_invitations.manage", true, ScopeType.TENANT, ScopeType.UNIT),
         new PermissionDefinition("iam.accounts.read", false, ScopeType.PLATFORM),
         new PermissionDefinition("iam.accounts.manage", false, ScopeType.PLATFORM),
         new PermissionDefinition("iam.sessions.force_revoke", false, ScopeType.PLATFORM)

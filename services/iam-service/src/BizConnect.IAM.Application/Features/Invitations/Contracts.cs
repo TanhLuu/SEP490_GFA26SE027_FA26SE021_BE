@@ -39,8 +39,9 @@ public static class InvitationRules
     public static AccessInvitationTargetScopeType Target(ScopeType type, Guid id)
     {
         if (id == Guid.Empty) throw new IamException("INVALID_ASSIGNMENT_SCOPE");
+        // IAM invites Association Staff; Company membership invitations belong to Company & Membership.
         return type switch { ScopeType.TENANT => AccessInvitationTargetScopeType.TENANT, ScopeType.UNIT => AccessInvitationTargetScopeType.UNIT,
-            ScopeType.COMPANY => AccessInvitationTargetScopeType.COMPANY, _ => throw new IamException("INVALID_ASSIGNMENT_SCOPE") };
+            _ => throw new IamException("INVALID_ASSIGNMENT_SCOPE") };
     }
     public static ScopeType Scope(AccessInvitationTargetScopeType type) => type switch
     { AccessInvitationTargetScopeType.TENANT => ScopeType.TENANT, AccessInvitationTargetScopeType.UNIT => ScopeType.UNIT,

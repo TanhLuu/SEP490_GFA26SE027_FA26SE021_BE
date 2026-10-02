@@ -21,7 +21,7 @@ using Xunit;
 
 namespace BizConnect.IAM.IntegrationTests.Authorization;
 [Trait("Category", "Persistence")]
-public sealed class AuthorizationWorkflowTests : IAsyncLifetime
+public sealed partial class AuthorizationWorkflowTests : IAsyncLifetime
 {
     private readonly PostgresFixture fixture = new();
     private AccountApiFactory api = null!;
@@ -122,7 +122,7 @@ public sealed class AuthorizationWorkflowTests : IAsyncLifetime
         var admin = await Admin();
         var manager = await Account();
         var session = await Session(manager);
-        var limited = await Permissions(admin, await Create(admin, "LIMITED"), "iam.roles.read", "iam.role_permissions.manage", "iam.role_assignments.manage");
+        var limited = await Permissions(admin, await Create(admin, "LIMITED"), "iam.roles.read", "iam.role_assignments.manage");
         await Grant(admin, limited, manager);
         var strong = await Permissions(admin, await Create(admin, "STRONG"), "iam.permissions.read");
         await Reject(() => As(manager, session, s => s.ReplacePermissionsAsync(strong.RoleId, new() { Version = strong.Version, PermissionCodes = new() { "iam.permissions.read" } })), "FORBIDDEN");
@@ -168,16 +168,14 @@ public sealed class AuthorizationWorkflowTests : IAsyncLifetime
         return client;
     }
 
-    [Theory]
-    [InlineData("ASSOCIATION_ADMIN")]
-    [InlineData("BUSINESS_OWNER")]
+    [Fact]
     [Trait("Suite", "API")]
-    public async Task Scoped_role_workflow_enforces_delegation_live_revocation_and_idor(string code)
+    public async Task Association_role_workflow_enforces_delegation_live_revocation_and_idor()
     {
-        if (code == "ASSOCIATION_ADMIN")
-        {
-            await AssertActorCannotDelegateUnownedAuthority();
-        }
+        const string code = "ASSOCIATION_ADMIN";
+        await AssertActorCannotDelegateUnownedAuthority();
+        await AssertSuperAdminAndUnitScopes();
+        await AssertLegacyStaffCannotManageDefinitionsButCanManageStaff();
 
         using var anonymous = api.CreateClient();
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/permissions")).StatusCode);
@@ -189,8 +187,9 @@ public sealed class AuthorizationWorkflowTests : IAsyncLifetime
         using var staffClient = await Login(staff);
         var query = $"?scopeType={target.Type}&scopeId={target.Id}";
         var catalog = await client.GetFromJsonAsync<PermissionView[]>("/api/permissions" + query, Json);
-        Assert.Equal(8, catalog!.Length);
+        Assert.Equal(6, catalog!.Length);
         Assert.All(catalog, p => Assert.True(p.IsCustomAssignable));
+        Assert.DoesNotContain(catalog, p => ScopeRules.RoleDefinitionPermission(p.Code));
         var owner = code == "ASSOCIATION_ADMIN" ? "TENANT" : "COMPANY";
         var create = await client.PostAsJsonAsync("/api/roles", new { code = "STAFF", name = "Staff", ownerScopeType = owner, ownerScopeId = target.Id });
         Assert.Equal(HttpStatusCode.Created, create.StatusCode);
