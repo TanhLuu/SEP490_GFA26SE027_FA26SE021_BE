@@ -1,0 +1,41 @@
+namespace BizConnect.Gateway.Security;
+
+public static class PublicProxyHeaderPolicy
+{
+    public static void Sanitize(IHeaderDictionary headers)
+    {
+        RemoveHopByHop(headers);
+        // Exact names verified against the separate Notification internal contract;
+        // public user traffic must never carry or synthesize producer credentials.
+        headers.Remove("X-IAM-Delivery-KeyId");
+        headers.Remove("X-IAM-Delivery-Credential");
+
+        // No trusted upstream proxy is configured. Caller-supplied infrastructure
+        // claims must not cross this boundary; no proxy IPs/identities are invented.
+        headers.Remove("Forwarded");
+        headers.Remove("X-Forwarded-For");
+        headers.Remove("X-Forwarded-Proto");
+        headers.Remove("X-Forwarded-Host");
+    }
+
+    public static void SanitizeResponse(IHeaderDictionary headers)
+    {
+        RemoveHopByHop(headers);
+        // Downstream CORS cannot widen the Gateway browser policy. This runs
+        // before the outer CORS middleware writes its own approved response.
+        foreach (var header in new[] { "Access-Control-Allow-Origin", "Access-Control-Allow-Credentials",
+            "Access-Control-Allow-Methods", "Access-Control-Allow-Headers", "Access-Control-Expose-Headers",
+            "Access-Control-Max-Age" }) headers.Remove(header);
+    }
+
+    private static void RemoveHopByHop(IHeaderDictionary headers)
+    {
+        // Controlled Ocelot tests proved these leaked across hops. Transport
+        // framing is managed by ASP.NET/HttpClient, never blindly copied.
+        foreach (var connection in headers.Connection.ToArray())
+            foreach (var nominated in (connection ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                headers.Remove(nominated);
+        foreach (var header in new[] { "Connection", "Keep-Alive", "Proxy-Connection", "Proxy-Authenticate",
+            "Proxy-Authorization", "TE", "Trailer", "Transfer-Encoding", "Upgrade" }) headers.Remove(header);
+    }
+}
