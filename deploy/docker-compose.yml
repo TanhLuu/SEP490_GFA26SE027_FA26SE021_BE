@@ -46,6 +46,7 @@ services:
       Routes__5__DownstreamHostAndPorts__0__Port: "8080"
       Routes__6__DownstreamHostAndPorts__0__Host: notification-service
       Routes__6__DownstreamHostAndPorts__0__Port: "8080"
+      Routes__6__DownstreamScheme: http
       Routes__7__DownstreamHostAndPorts__0__Host: insights-audit-service
       Routes__7__DownstreamHostAndPorts__0__Port: "8080"
     ports:
@@ -146,7 +147,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=notification_db;Username=notification_user;Password=${NOTIFICATION_DB_PASSWORD:-notification_dev_password}"
     ports:
-      - "5106:8080"
+      - "5800:8080"
     depends_on:
       postgres:
         condition: service_healthy

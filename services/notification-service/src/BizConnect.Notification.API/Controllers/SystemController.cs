@@ -7,6 +7,5 @@ namespace BizConnect.Notification.API.Controllers;
 public sealed class SystemController : ControllerBase
 {
     [HttpGet("info")]
-    public IActionResult Info() => Ok(new { service = "Notification", status = "Running" });
+    public IActionResult Info() => Ok(new { service = "Notification", status = "Running", emailDelivery = "SMTP_TRANSPORT_IMPLEMENTED", externalSmtpVerification = "NOT_VERIFIED", phase = "DeliveryCore" });
 }
-
