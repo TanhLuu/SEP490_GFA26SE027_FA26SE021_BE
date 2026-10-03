@@ -320,10 +320,25 @@ public sealed class AssociationRegistrationService(
         Guid accountId,
         CancellationToken cancellationToken)
     {
-        var account = await iamAccountService.GetAccountStatusAsync(accountId, cancellationToken);
+        IamAccountStatusResult account;
+        try
+        {
+            account = await iamAccountService.GetAccountStatusAsync(accountId, cancellationToken);
+        }
+        catch (ServiceUnavailableException exception)
+        {
+            // Do not expose dependency diagnostics through the public ProblemDetails response.
+            throw new ServiceUnavailableException("IAM account verification is unavailable.", exception);
+        }
+
         if (!account.VerificationAvailable)
         {
-            return;
+            throw new ServiceUnavailableException("IAM account verification is unavailable.");
+        }
+
+        if (account.AccountId != accountId)
+        {
+            throw new ForbiddenException("IAM account verification does not match the authenticated identity.");
         }
 
         if (!account.Exists)

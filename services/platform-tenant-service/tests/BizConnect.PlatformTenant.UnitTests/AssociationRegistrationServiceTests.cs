@@ -52,7 +52,7 @@ public sealed class AssociationRegistrationServiceTests
     }
 
     [Fact]
-    public async Task CreateDraft_WhenIamVerificationIsUnavailable_UsesAuthenticatedIdentityFallback()
+    public async Task CreateDraft_WhenIamVerificationIsUnavailable_ThrowsServiceUnavailable()
     {
         var service = CreateService(new IamAccountStatusResult(
             AccountId,
@@ -62,9 +62,78 @@ public sealed class AssociationRegistrationServiceTests
             IsVerified: false,
             IsUsable: false));
 
-        var result = await service.CreateDraftAsync(NewRequest(), CancellationToken.None);
+        await Assert.ThrowsAsync<ServiceUnavailableException>(() =>
+            service.CreateDraftAsync(NewRequest(), CancellationToken.None));
+    }
 
-        Assert.Equal(AssociationRegistrationStatus.DRAFT, result.Status);
+    [Fact]
+    public async Task CreateDraft_WhenAccountIdDoesNotMatch_IsRejected()
+    {
+        var service = CreateService(EligibleAccount() with { AccountId = Guid.NewGuid() });
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            service.CreateDraftAsync(NewRequest(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Submit_WithVerifiedEligibleAccount_Succeeds()
+    {
+        var (service, repository) = await CreateDraftForSubmitAsync(EligibleAccount());
+
+        var result = await service.SubmitAsync(repository.Registration!.AssociationRegistrationId, CancellationToken.None);
+
+        Assert.Equal(AssociationRegistrationStatus.SUBMITTED, result.Status);
+        Assert.Equal(AssociationRegistrationStatus.SUBMITTED, result.History.Last().ToStatus);
+        Assert.Equal(2, repository.SaveCount);
+    }
+
+    [Fact]
+    public async Task Submit_WhenIamVerificationIsUnavailable_ThrowsWithoutChangingDraft()
+    {
+        var (service, repository) = await CreateDraftForSubmitAsync(
+            EligibleAccount() with { VerificationAvailable = false });
+        var draft = repository.Registration!;
+        var history = draft.History.ToArray();
+        var updatedAt = draft.UpdatedAt;
+        var version = draft.Version;
+
+        await Assert.ThrowsAsync<ServiceUnavailableException>(() =>
+            service.SubmitAsync(draft.AssociationRegistrationId, CancellationToken.None));
+
+        Assert.Equal(AssociationRegistrationStatus.DRAFT, draft.Status);
+        Assert.Equal(history, draft.History.ToArray());
+        Assert.Equal(updatedAt, draft.UpdatedAt);
+        Assert.Equal(version, draft.Version);
+        Assert.Null(draft.SubmittedAt);
+        Assert.Equal(1, repository.SaveCount);
+    }
+
+    [Theory]
+    [InlineData(false, true, true, true)]
+    [InlineData(true, false, true, true)]
+    [InlineData(true, true, false, true)]
+    [InlineData(true, true, true, false)]
+    public async Task Submit_WhenAccountBecomesIneligible_IsRejected(
+        bool exists, bool active, bool verified, bool usable)
+    {
+        var (service, repository) = await CreateDraftForSubmitAsync(
+            new IamAccountStatusResult(AccountId, true, exists, active, verified, usable));
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            service.SubmitAsync(repository.Registration!.AssociationRegistrationId, CancellationToken.None));
+
+        Assert.Equal(AssociationRegistrationStatus.DRAFT, repository.Registration!.Status);
+        Assert.Equal(1, repository.SaveCount);
+    }
+
+    [Fact]
+    public async Task Submit_WhenAccountIdDoesNotMatch_IsRejected()
+    {
+        var (service, repository) = await CreateDraftForSubmitAsync(
+            EligibleAccount() with { AccountId = Guid.NewGuid() });
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            service.SubmitAsync(repository.Registration!.AssociationRegistrationId, CancellationToken.None));
     }
 
     [Fact]
@@ -87,6 +156,27 @@ public sealed class AssociationRegistrationServiceTests
             new TestCurrentAccount(AccountId),
             TimeProvider.System);
 
+    private static IamAccountStatusResult EligibleAccount() =>
+        new(AccountId, true, true, true, true, true);
+
+    private static async Task<(AssociationRegistrationService Service, InMemoryRegistrationRepository Repository)>
+        CreateDraftForSubmitAsync(IamAccountStatusResult submitStatus)
+    {
+        var repository = new InMemoryRegistrationRepository();
+        var plan = PlatformPlan.Create("ELIGIBILITY", "Eligibility", null, CatalogStatus.ACTIVE, DateTimeOffset.UtcNow);
+        var planVersion = PlanVersion.Create(plan.PlanId, 1, 100m, "VND", BillingPeriod.MONTHLY,
+            DateTimeOffset.UtcNow.AddDays(-1), null, DateTimeOffset.UtcNow, [], []);
+        // Hydrate the navigation normally populated by EF, without changing domain setters.
+        typeof(PlanVersion).GetProperty(nameof(PlanVersion.Plan))!.SetValue(planVersion, plan);
+        repository.PlanVersion = planVersion;
+        var iam = new StubIamAccountService(EligibleAccount());
+        var service = new AssociationRegistrationService(repository, iam,
+            new TestCurrentAccount(AccountId), TimeProvider.System);
+        await service.CreateDraftAsync(NewRequest() with { RequestedPlanVersionId = planVersion.PlanVersionId }, CancellationToken.None);
+        iam.Status = submitStatus;
+        return (service, repository);
+    }
+
     private static CreateAssociationRegistrationRequest NewRequest() =>
         new(
             "Example Association",
@@ -100,9 +190,11 @@ public sealed class AssociationRegistrationServiceTests
 
     private sealed class StubIamAccountService(IamAccountStatusResult status) : IIamAccountService
     {
+        public IamAccountStatusResult Status { get; set; } = status;
+
         public Task<IamAccountStatusResult> GetAccountStatusAsync(
             Guid accountId,
-            CancellationToken cancellationToken) => Task.FromResult(status);
+            CancellationToken cancellationToken) => Task.FromResult(Status);
     }
 
     private sealed class UnavailableIamAccountService : IIamAccountService
@@ -134,6 +226,12 @@ public sealed class AssociationRegistrationServiceTests
     {
         private AssociationRegistration? _registration;
 
+        public AssociationRegistration? Registration => _registration;
+
+        public PlanVersion? PlanVersion { get; set; }
+
+        public int SaveCount { get; private set; }
+
         public Task AddAsync(
             AssociationRegistration registration,
             CancellationToken cancellationToken)
@@ -148,13 +246,18 @@ public sealed class AssociationRegistrationServiceTests
             CancellationToken cancellationToken) =>
             Task.FromResult(_registration);
 
-        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task SaveChangesAsync(CancellationToken cancellationToken)
+        {
+            SaveCount++;
+            return Task.CompletedTask;
+        }
 
         public Task<AssociationRegistration?> GetOwnedForUpdateAsync(
             Guid registrationId,
             Guid accountId,
             CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+            Task.FromResult(_registration?.SubmittedByAccountId == accountId
+                && _registration.AssociationRegistrationId == registrationId ? _registration : null);
 
         public Task<AssociationRegistration?> GetForUpdateAsync(
             Guid registrationId,
@@ -183,7 +286,7 @@ public sealed class AssociationRegistrationServiceTests
         public Task<PlanVersion?> GetPlanVersionWithPlanAsync(
             Guid planVersionId,
             CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+            Task.FromResult(PlanVersion?.PlanVersionId == planVersionId ? PlanVersion : null);
 
         public void RemoveDocument(AssociationRegistrationDocument document) =>
             throw new NotSupportedException();

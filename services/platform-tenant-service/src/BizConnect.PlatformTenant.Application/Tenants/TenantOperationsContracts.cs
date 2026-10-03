@@ -54,7 +54,16 @@ public sealed record EffectiveFeatureResponse(
     string Source,
     Guid? OverrideId,
     DateTimeOffset? EffectiveFrom,
-    DateTimeOffset? EffectiveTo);
+    DateTimeOffset? EffectiveTo,
+    bool TenantEnabled,
+    bool OperationalEnabled)
+{
+    // Keep IsEnabled as the legacy platform-entitlement alias, not operational availability.
+    public bool PlatformEnabled => IsEnabled;
+}
+
+public sealed record UpdateTenantFeaturePreferenceRequest(
+    [property: System.Text.Json.Serialization.JsonRequired] bool Enabled);
 
 public sealed record EffectiveEntitlementsResponse(
     Guid TenantId,

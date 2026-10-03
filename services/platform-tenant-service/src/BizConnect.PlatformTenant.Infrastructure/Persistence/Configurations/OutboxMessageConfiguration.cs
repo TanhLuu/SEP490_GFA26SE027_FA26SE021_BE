@@ -52,5 +52,7 @@ public sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outbox
             .HasColumnType("timestamp with time zone");
         builder.HasIndex(message => new { message.Status, message.OccurredAt })
             .HasDatabaseName("ix_outbox_messages_status_occurred_at");
+        builder.Property(message => message.ClaimToken).HasColumnName("claim_token").IsConcurrencyToken();
+        builder.Property(message => message.LeaseUntil).HasColumnName("lease_until").HasColumnType("timestamp with time zone");
     }
 }

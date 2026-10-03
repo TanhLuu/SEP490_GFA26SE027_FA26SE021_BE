@@ -83,6 +83,38 @@ public sealed class SubscriptionLifecycleTests
         Assert.Equal(Now.AddMonths(1), next.StartsAt);
     }
 
+    [Fact]
+    public void AutoRenewFalse_DoesNotDistinguishCancellationFromNaturalExpiry()
+    {
+        var natural = Active();
+        var cancelled = Active();
+        cancelled.CancelAtEnd("Explicit intent", Now);
+        Assert.Equal(natural.Status, cancelled.Status);
+        Assert.Equal(natural.StartsAt, cancelled.StartsAt);
+        Assert.Equal(natural.EndsAt, cancelled.EndsAt);
+        Assert.False(natural.AutoRenew);
+        Assert.False(cancelled.AutoRenew);
+        Assert.False(natural.CancelAtPeriodEnd);
+        Assert.True(cancelled.CancelAtPeriodEnd);
+        natural.FinishTerm(natural.EndsAt);
+        cancelled.FinishTerm(cancelled.EndsAt);
+        Assert.Equal(TenantSubscriptionStatus.EXPIRED, natural.Status);
+        Assert.Equal(TenantSubscriptionStatus.CANCELLED, cancelled.Status);
+    }
+
+    [Fact]
+    public void PaidInitialTerm_CannotUseScheduledActivationOrPendingExpiry()
+    {
+        var initial = TenantSubscription.CreateInitial(Guid.NewGuid(), Guid.NewGuid(), BillingPeriod.MONTHLY, Now);
+        initial.ConfirmVerifiedPayment(Guid.NewGuid(), Now);
+        Assert.Equal(SubscriptionOperation.INITIAL, initial.Operation);
+        Assert.Throws<DomainValidationException>(() => initial.ActivateScheduled(Now));
+        Assert.Throws<DomainValidationException>(() => initial.FinishTerm(initial.EndsAt.AddDays(1)));
+        Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, initial.Status);
+        Assert.True(initial.Activate(Now, BillingPeriod.MONTHLY));
+        Assert.Equal(TenantSubscriptionStatus.ACTIVE, initial.Status);
+    }
+
     private static TenantSubscription Active()
     {
         var term = TenantSubscription.CreateInitial(Guid.NewGuid(), Guid.NewGuid(), BillingPeriod.MONTHLY, Now);

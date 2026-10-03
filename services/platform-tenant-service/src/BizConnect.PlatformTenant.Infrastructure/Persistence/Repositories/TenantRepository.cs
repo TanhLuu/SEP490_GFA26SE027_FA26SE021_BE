@@ -1,15 +1,17 @@
 using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Application.Integration;
 using BizConnect.PlatformTenant.Application.Tenants;
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Domain.Exceptions;
-using BizConnect.PlatformTenant.Domain.Services;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories;
 
-public sealed class TenantRepository(PlatformTenantDbContext dbContext) : ITenantRepository
+public sealed class TenantRepository(PlatformTenantDbContext dbContext, ITenantIdentityGenerator identityGenerator,
+    DbContextOptions<PlatformTenantDbContext> dbContextOptions) : ITenantRepository
 {
     private const int TenantCodeGenerationAttempts = 5;
 
@@ -20,10 +22,40 @@ public sealed class TenantRepository(PlatformTenantDbContext dbContext) : ITenan
         TenantDefaults defaults,
         CancellationToken cancellationToken)
     {
+        TenantCodeCollisionException? lastCollision = null;
+        for (var attempt = 0; attempt < TenantCodeGenerationAttempts; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            // Approval owns its unit of work. Never reuse an aborted transaction or its mutated graph.
+            await using var approvalContext = new PlatformTenantDbContext(dbContextOptions);
+            try
+            {
+                return await ApproveOnceAsync(approvalContext, registrationId, reviewerAccountId,
+                    approvedAt, defaults, cancellationToken);
+            }
+            catch (TenantCodeCollisionException exception)
+            {
+                // ApproveOnce has rolled back and disposed the entire transaction before reaching here.
+                lastCollision = exception;
+            }
+        }
+        throw new ConflictException(
+            $"A unique TenantCode could not be generated after {TenantCodeGenerationAttempts} attempts.", lastCollision!);
+    }
+
+    private async Task<TenantApprovalPersistenceResult> ApproveOnceAsync(
+        PlatformTenantDbContext dbContext,
+        Guid registrationId,
+        Guid reviewerAccountId,
+        DateTimeOffset approvedAt,
+        TenantDefaults defaults,
+        CancellationToken cancellationToken)
+    {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         try
         {
             var registration = await GetRegistrationWithWriteLockAsync(
+                dbContext,
                 registrationId,
                 cancellationToken)
                 ?? throw new NotFoundException(
@@ -31,7 +63,7 @@ public sealed class TenantRepository(PlatformTenantDbContext dbContext) : ITenan
 
             if (registration.Status == AssociationRegistrationStatus.APPROVED)
             {
-                var existing = await LoadExistingApprovalAsync(registration, cancellationToken);
+                var existing = await LoadExistingApprovalAsync(dbContext, registration, cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 return existing;
             }
@@ -74,6 +106,7 @@ public sealed class TenantRepository(PlatformTenantDbContext dbContext) : ITenan
             }
 
             var (tenantId, tenantCode) = await GenerateUniqueTenantIdentityAsync(
+                dbContext,
                 registration,
                 cancellationToken);
             var tenant = Tenant.CreatePending(
@@ -103,6 +136,9 @@ public sealed class TenantRepository(PlatformTenantDbContext dbContext) : ITenan
             dbContext.TenantProfiles.Add(profile);
             dbContext.TenantSubscriptions.Add(subscription);
             dbContext.OutboxMessages.Add(BizConnect.PlatformTenant.Application.Integration.SubscriptionInvoiceRequest.Create(subscription, planVersion, now));
+            dbContext.OutboxMessages.Add(AssociationAdminAccessRequest.Create(
+                IntegrationEventTypes.AssociationAdminAccessPreparationRequested,
+                registration.SubmittedByAccountId, tenantId, now));
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return new TenantApprovalPersistenceResult(
@@ -132,6 +168,12 @@ public sealed class TenantRepository(PlatformTenantDbContext dbContext) : ITenan
             throw new ConflictException(
                 "The registration changed concurrently during approval.",
                 exception);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        { SqlState: PostgresErrorCodes.UniqueViolation, TableName: "tenants", ConstraintName: "ux_tenants_tenant_code" })
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            throw new TenantCodeCollisionException(exception);
         }
         catch (DbUpdateException exception)
         {
@@ -197,7 +239,7 @@ public sealed class TenantRepository(PlatformTenantDbContext dbContext) : ITenan
         Guid tenantId,
         CancellationToken cancellationToken)
     {
-        var tenant = await TenantDetailsQuery(tracking: false).SingleOrDefaultAsync(
+        var tenant = await TenantDetailsQuery(dbContext, tracking: false).SingleOrDefaultAsync(
             item => item.TenantId == tenantId,
             cancellationToken);
         if (tenant is null)
@@ -213,7 +255,8 @@ public sealed class TenantRepository(PlatformTenantDbContext dbContext) : ITenan
         return new TenantReadResult(tenant, sourceRegistrationId);
     }
 
-    private async Task<AssociationRegistration?> GetRegistrationWithWriteLockAsync(
+    private static async Task<AssociationRegistration?> GetRegistrationWithWriteLockAsync(
+        PlatformTenantDbContext dbContext,
         Guid registrationId,
         CancellationToken cancellationToken)
     {
@@ -233,7 +276,8 @@ public sealed class TenantRepository(PlatformTenantDbContext dbContext) : ITenan
                 cancellationToken);
     }
 
-    private async Task<TenantApprovalPersistenceResult> LoadExistingApprovalAsync(
+    private static async Task<TenantApprovalPersistenceResult> LoadExistingApprovalAsync(
+        PlatformTenantDbContext dbContext,
         AssociationRegistration registration,
         CancellationToken cancellationToken)
     {
@@ -243,7 +287,7 @@ public sealed class TenantRepository(PlatformTenantDbContext dbContext) : ITenan
                 "Approved registration is inconsistent because ApprovedTenantId is missing.");
         }
 
-        var tenant = await TenantDetailsQuery(tracking: false).SingleOrDefaultAsync(
+        var tenant = await TenantDetailsQuery(dbContext, tracking: false).SingleOrDefaultAsync(
             item => item.TenantId == registration.ApprovedTenantId.Value,
             cancellationToken)
             ?? throw new NotFoundException(
@@ -268,27 +312,20 @@ public sealed class TenantRepository(PlatformTenantDbContext dbContext) : ITenan
     }
 
     private async Task<(Guid TenantId, string TenantCode)> GenerateUniqueTenantIdentityAsync(
+        PlatformTenantDbContext dbContext,
         AssociationRegistration registration,
         CancellationToken cancellationToken)
     {
-        for (var attempt = 0; attempt < TenantCodeGenerationAttempts; attempt++)
+        var (tenantId, tenantCode) = identityGenerator.Generate(registration.ShortName, registration.LegalName);
+        if (await dbContext.Tenants.AnyAsync(tenant => tenant.TenantCode == tenantCode, cancellationToken))
         {
-            var tenantId = Guid.NewGuid();
-            var tenantCode = TenantCodeGenerator.Generate(
-                registration.ShortName,
-                registration.LegalName,
-                tenantId);
-            if (!await dbContext.Tenants.AnyAsync(
-                tenant => tenant.TenantCode == tenantCode,
-                cancellationToken))
-            {
-                return (tenantId, tenantCode);
-            }
+            throw new TenantCodeCollisionException();
         }
-
-        throw new ConflictException(
-            $"A unique TenantCode could not be generated after {TenantCodeGenerationAttempts} attempts.");
+        return (tenantId, tenantCode);
     }
+
+    private sealed class TenantCodeCollisionException(Exception? innerException = null)
+        : Exception("Generated TenantCode is already in use.", innerException);
 
     private async Task<Dictionary<Guid, Guid>> GetSourceRegistrationIdsAsync(
         IReadOnlyCollection<Guid> tenantIds,
@@ -318,7 +355,7 @@ public sealed class TenantRepository(PlatformTenantDbContext dbContext) : ITenan
                 || (subscription.Operation == SubscriptionOperation.INITIAL
                     && subscription.Status == TenantSubscriptionStatus.PENDING_PAYMENT)));
 
-    private IQueryable<Tenant> TenantDetailsQuery(bool tracking)
+    private static IQueryable<Tenant> TenantDetailsQuery(PlatformTenantDbContext dbContext, bool tracking)
     {
         var query = dbContext.Tenants
             .Include(tenant => tenant.Profile)

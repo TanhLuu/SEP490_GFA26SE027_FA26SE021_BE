@@ -54,11 +54,10 @@ public static class AuthenticationExtensions
                 policy => policy
                     .RequireAuthenticatedUser()
                     .RequireRole(jwt.SuperAdminRole));
+            // Tenant actions enforce permission + scope before querying any resource.
             options.AddPolicy(
                 AuthorizationPolicies.TenantScopedOperator,
-                policy => policy
-                    .RequireAuthenticatedUser()
-                    .RequireRole(jwt.SuperAdminRole, "ASSOCIATION_ADMIN"));
+                policy => policy.RequireAuthenticatedUser());
         });
 
         return services;

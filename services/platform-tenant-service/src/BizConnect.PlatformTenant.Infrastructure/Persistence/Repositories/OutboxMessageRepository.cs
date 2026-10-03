@@ -1,89 +1,104 @@
 using BizConnect.PlatformTenant.Application.Abstractions;
-using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Application.Integration;
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories;
 
-public sealed class OutboxMessageRepository(PlatformTenantDbContext dbContext)
-    : IOutboxMessageRepository
+public sealed class OutboxMessageRepository(PlatformTenantDbContext dbContext) : IOutboxMessageRepository
 {
-    public async Task<IReadOnlyList<OutboxMessage>> GetDueAsync(
-        DateTimeOffset now,
-        int batchSize,
-        int maxRetryCount,
-        CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<OutboxMessage>> ClaimDueAsync(DateTimeOffset now, int batchSize,
+        int maxRetryCount, TimeSpan leaseDuration, CancellationToken cancellationToken)
     {
-        var normalizedNow = now.ToUniversalTime();
-        // This repository feeds the IAM dispatcher only. Billing/unknown types remain pending
-        // until a dedicated transport is configured; never consume retry budget or mark success.
-        var query = dbContext.OutboxMessages.AsNoTracking().Where(message =>
-            message.EventType == BizConnect.PlatformTenant.Application.Integration.IntegrationEventTypes.AssociationAdminAccessPreparationRequested
-            || message.EventType == BizConnect.PlatformTenant.Application.Integration.IntegrationEventTypes.AssociationAdminAccessActivationRequested);
+        if (batchSize is < 1 or > 200 || maxRetryCount < 1 || leaseDuration <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(batchSize), "Claim bounds and lease duration must be positive; batch size must not exceed 200.");
+        var at = now.ToUniversalTime();
+        var prepare = IntegrationEventTypes.AssociationAdminAccessPreparationRequested;
+        var activate = IntegrationEventTypes.AssociationAdminAccessActivationRequested;
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        OutboxMessage[] messages;
         if (dbContext.Database.IsNpgsql())
         {
-            return await query
-                .Where(message =>
-                    (message.Status == OutboxMessageStatus.PENDING
-                        || message.Status == OutboxMessageStatus.FAILED)
-                    && message.RetryCount < maxRetryCount
-                    && (!message.NextAttemptAt.HasValue
-                        || message.NextAttemptAt.Value <= normalizedNow))
-                .OrderBy(message => message.OccurredAt)
-                .Take(batchSize)
-                .ToArrayAsync(cancellationToken);
+            // Eligibility, locking and bounded selection are one parameterized PostgreSQL statement.
+            messages = await dbContext.OutboxMessages.FromSqlInterpolated($"""
+                SELECT * FROM outbox_messages
+                WHERE event_type IN ({prepare}, {activate})
+                  AND (status = 'PENDING' OR (status = 'FAILED' AND next_attempt_at IS NOT NULL))
+                  AND retry_count < {maxRetryCount}
+                  AND (next_attempt_at IS NULL OR next_attempt_at <= {at})
+                  AND (claim_token IS NULL OR lease_until <= {at})
+                ORDER BY occurred_at, event_id
+                LIMIT {batchSize}
+                FOR UPDATE SKIP LOCKED
+                """).AsNoTracking().ToArrayAsync(cancellationToken);
         }
-
-        var messages = await query.ToArrayAsync(cancellationToken);
-        return messages
-            .Where(message =>
-                (message.Status == OutboxMessageStatus.PENDING
-                    || message.Status == OutboxMessageStatus.FAILED)
-                && message.RetryCount < maxRetryCount
-                && (!message.NextAttemptAt.HasValue
-                    || message.NextAttemptAt.Value <= normalizedNow))
-            .OrderBy(message => message.OccurredAt)
-            .Take(batchSize)
-            .ToArray();
-    }
-
-    public async Task MarkPublishedAsync(
-        Guid eventId,
-        DateTimeOffset publishedAt,
-        CancellationToken cancellationToken)
-    {
-        var message = await dbContext.OutboxMessages.SingleOrDefaultAsync(
-            item => item.EventId == eventId,
-            cancellationToken)
-            ?? throw new NotFoundException($"OutboxMessage '{eventId}' was not found.");
-        if (message.Status == OutboxMessageStatus.PUBLISHED)
+        else
         {
-            return;
+            // SQLite characterization only; production multi-instance guarantees use Npgsql above.
+            var candidates = await dbContext.OutboxMessages.AsNoTracking()
+                .Where(m => m.EventType == prepare || m.EventType == activate).ToArrayAsync(cancellationToken);
+            messages = candidates.Where(m => m.RetryCount < maxRetryCount
+                    && (m.Status == OutboxMessageStatus.PENDING || (m.Status == OutboxMessageStatus.FAILED && m.NextAttemptAt.HasValue))
+                    && (!m.NextAttemptAt.HasValue || m.NextAttemptAt <= at)
+                    && (!m.ClaimToken.HasValue || m.LeaseUntil <= at))
+                .OrderBy(m => m.OccurredAt).ThenBy(m => m.EventId).Take(batchSize).ToArray();
         }
-
-        message.MarkPublished(publishedAt);
-        await dbContext.SaveChangesAsync(cancellationToken);
-    }
-
-    public async Task MarkFailedAsync(
-        Guid eventId,
-        string error,
-        DateTimeOffset failedAt,
-        TimeSpan retryDelay,
-        CancellationToken cancellationToken)
-    {
-        var message = await dbContext.OutboxMessages.SingleOrDefaultAsync(
-            item => item.EventId == eventId,
-            cancellationToken)
-            ?? throw new NotFoundException($"OutboxMessage '{eventId}' was not found.");
-        if (message.Status == OutboxMessageStatus.PUBLISHED)
+        foreach (var message in messages)
         {
-            return;
+            dbContext.Attach(message);
+            message.Claim(Guid.NewGuid(), at, leaseDuration);
         }
-
-        var boundedError = error.Length <= 2000 ? error : error[..2000];
-        message.MarkFailed(boundedError, failedAt, retryDelay);
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        foreach (var message in messages) dbContext.Entry(message).State = EntityState.Detached;
+        return messages;
     }
+
+    // Atomic compare-and-set. Expiry permits reclaim; token replacement revokes ownership.
+    public async Task<bool> MarkPublishedAsync(Guid eventId, Guid claimToken, DateTimeOffset publishedAt, CancellationToken cancellationToken) =>
+        await Owned(eventId, claimToken).ExecuteUpdateAsync(setters => setters
+            .SetProperty(m => m.Status, OutboxMessageStatus.PUBLISHED)
+            .SetProperty(m => m.PublishedAt, publishedAt.ToUniversalTime())
+            .SetProperty(m => m.LastError, (string?)null)
+            .SetProperty(m => m.NextAttemptAt, (DateTimeOffset?)null)
+            .SetProperty(m => m.ClaimToken, (Guid?)null)
+            .SetProperty(m => m.LeaseUntil, (DateTimeOffset?)null), cancellationToken) == 1;
+
+    public async Task<bool> MarkFailedAsync(Guid eventId, Guid claimToken, string error, DateTimeOffset failedAt,
+        TimeSpan retryDelay, CancellationToken cancellationToken)
+    {
+        if (retryDelay < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(retryDelay));
+        var diagnostic = BoundedError(error);
+        var next = failedAt.ToUniversalTime().Add(retryDelay);
+        return await Owned(eventId, claimToken).ExecuteUpdateAsync(setters => setters
+            .SetProperty(m => m.Status, OutboxMessageStatus.FAILED)
+            .SetProperty(m => m.RetryCount, m => m.RetryCount + 1)
+            .SetProperty(m => m.LastError, diagnostic)
+            .SetProperty(m => m.NextAttemptAt, next)
+            .SetProperty(m => m.ClaimToken, (Guid?)null)
+            .SetProperty(m => m.LeaseUntil, (DateTimeOffset?)null), cancellationToken) == 1;
+    }
+
+    public async Task<bool> MarkTerminalFailureAsync(Guid eventId, Guid claimToken, string error, CancellationToken cancellationToken)
+    {
+        var diagnostic = BoundedError(error);
+        return await Owned(eventId, claimToken).ExecuteUpdateAsync(setters => setters
+            .SetProperty(m => m.Status, OutboxMessageStatus.FAILED)
+            .SetProperty(m => m.RetryCount, m => m.RetryCount + 1)
+            .SetProperty(m => m.LastError, diagnostic)
+            .SetProperty(m => m.NextAttemptAt, (DateTimeOffset?)null)
+            .SetProperty(m => m.ClaimToken, (Guid?)null)
+            .SetProperty(m => m.LeaseUntil, (DateTimeOffset?)null), cancellationToken) == 1;
+    }
+
+    private IQueryable<OutboxMessage> Owned(Guid eventId, Guid token)
+    {
+        if (token == Guid.Empty) throw new ArgumentException("Claim token must not be empty.", nameof(token));
+        return dbContext.OutboxMessages.Where(m => m.EventId == eventId && m.ClaimToken == token);
+    }
+
+    private static string BoundedError(string error) => string.IsNullOrWhiteSpace(error)
+        ? throw new ArgumentException("Diagnostic must not be empty.", nameof(error))
+        : error.Length <= 2000 ? error : error[..2000];
 }

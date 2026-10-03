@@ -13,7 +13,7 @@ public sealed class TenantWorkspaceService(
         Guid tenantId,
         CancellationToken cancellationToken)
     {
-        accessAuthorizer.EnsureTenantAccess(tenantId);
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.ProfileRead);
         var profile = await repository.GetProfileAsync(tenantId, cancellationToken)
             ?? throw new NotFoundException($"TenantProfile for Tenant '{tenantId}' was not found.");
         return MapProfile(profile);
@@ -24,7 +24,7 @@ public sealed class TenantWorkspaceService(
         UpdateTenantProfileRequest request,
         CancellationToken cancellationToken)
     {
-        accessAuthorizer.EnsureTenantAccess(tenantId);
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.ProfileUpdate);
         var profile = await repository.UpdateProfileAsync(
             tenantId,
             request.DisplayName,
@@ -43,7 +43,7 @@ public sealed class TenantWorkspaceService(
         Guid tenantId,
         CancellationToken cancellationToken)
     {
-        accessAuthorizer.EnsureTenantAccess(tenantId);
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.BrandingRead);
         var branding = await repository.GetBrandingAsync(tenantId, cancellationToken)
             ?? throw new NotFoundException($"TenantBranding for Tenant '{tenantId}' was not found.");
         return MapBranding(branding);
@@ -54,7 +54,7 @@ public sealed class TenantWorkspaceService(
         UpdateTenantBrandingRequest request,
         CancellationToken cancellationToken)
     {
-        accessAuthorizer.EnsureTenantAccess(tenantId);
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.BrandingUpdate);
         var branding = await repository.UpsertBrandingAsync(
             tenantId,
             request.LogoObjectKey,
@@ -70,7 +70,7 @@ public sealed class TenantWorkspaceService(
         Guid tenantId,
         CancellationToken cancellationToken)
     {
-        accessAuthorizer.EnsureTenantAccess(tenantId);
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.SettingRead);
         var settings = await repository.GetSettingsAsync(tenantId, cancellationToken);
         return settings.Select(MapSetting).ToArray();
     }
@@ -81,7 +81,8 @@ public sealed class TenantWorkspaceService(
         UpsertTenantSettingRequest request,
         CancellationToken cancellationToken)
     {
-        accessAuthorizer.EnsureTenantAccess(tenantId);
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.SettingUpdate);
+        TenantFeaturePreferences.EnsureGenericKeyAllowed(key);
         var setting = await repository.UpsertSettingAsync(
             tenantId,
             key,

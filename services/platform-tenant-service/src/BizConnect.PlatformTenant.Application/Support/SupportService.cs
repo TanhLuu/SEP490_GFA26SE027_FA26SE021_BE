@@ -12,26 +12,26 @@ public sealed class SupportService(
 {
     public Task<SupportRequestResponse> CreateAsync(Guid tenantId, CreateSupportRequest request, CancellationToken cancellationToken)
     {
-        accessAuthorizer.EnsureTenantAccess(tenantId);
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.SupportCreate);
         return repository.CreateAsync(tenantId, GetAccountId(), request, timeProvider.GetUtcNow(), cancellationToken);
     }
 
     public Task<IReadOnlyList<SupportRequestResponse>> GetTenantRequestsAsync(Guid tenantId, CancellationToken cancellationToken)
     {
-        accessAuthorizer.EnsureTenantAccess(tenantId);
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.SupportRead);
         return repository.GetTenantRequestsAsync(tenantId, cancellationToken);
     }
 
     public async Task<SupportRequestResponse> GetTenantRequestAsync(Guid tenantId, Guid requestId, CancellationToken cancellationToken)
     {
-        accessAuthorizer.EnsureTenantAccess(tenantId);
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.SupportRead);
         return await repository.GetTenantRequestAsync(tenantId, requestId, cancellationToken)
             ?? throw new NotFoundException($"SupportRequest '{requestId}' was not found.");
     }
 
     public Task<SupportRequestResponse> CancelAsync(Guid tenantId, Guid requestId, CancellationToken cancellationToken)
     {
-        accessAuthorizer.EnsureTenantAccess(tenantId);
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.SupportCancel);
         return repository.CancelAsync(tenantId, requestId, cancellationToken);
     }
 

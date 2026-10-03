@@ -29,19 +29,32 @@ public sealed class TenantOperationsService(
 
     public Task<EffectiveEntitlementsResponse> GetEffectiveFeaturesAsync(Guid tenantId, CancellationToken cancellationToken)
     {
-        accessAuthorizer.EnsureTenantAccess(tenantId);
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.FeatureRead);
         return repository.GetEffectiveFeaturesAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
+    }
+
+    public Task<EffectiveEntitlementsResponse> GetFeatureSettingsAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.FeatureConfigure);
+        return repository.GetEffectiveFeaturesAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
+    }
+
+    public Task<EffectiveFeatureResponse> SetFeaturePreferenceAsync(Guid tenantId, string featureCode,
+        UpdateTenantFeaturePreferenceRequest request, CancellationToken cancellationToken)
+    {
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.FeatureConfigure);
+        return repository.SetFeaturePreferenceAsync(tenantId, featureCode, request.Enabled, timeProvider.GetUtcNow(), cancellationToken);
     }
 
     public Task<EffectiveQuotasResponse> GetEffectiveQuotasAsync(Guid tenantId, CancellationToken cancellationToken)
     {
-        accessAuthorizer.EnsureTenantAccess(tenantId);
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.QuotaRead);
         return repository.GetEffectiveQuotasAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
     }
 
     public Task<IReadOnlyList<TenantUsageResponse>> GetUsageAsync(Guid tenantId, Guid? quotaId, DateTimeOffset? periodStart, DateTimeOffset? periodEnd, CancellationToken cancellationToken)
     {
-        accessAuthorizer.EnsureTenantAccess(tenantId);
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.UsageRead);
         if (periodStart.HasValue && periodEnd.HasValue && periodEnd <= periodStart)
         {
             throw new ApplicationValidationException("periodEnd must be later than periodStart.");
@@ -64,19 +77,19 @@ public sealed class TenantOperationsService(
 
     public Task<TenantExportPackageResponse> RequestExportAsync(Guid tenantId, CancellationToken cancellationToken)
     {
-        accessAuthorizer.EnsureTenantAccess(tenantId);
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.ExportRequest);
         return repository.RequestExportAsync(tenantId, GetAccountId(), timeProvider.GetUtcNow(), cancellationToken);
     }
 
     public Task<IReadOnlyList<TenantExportPackageResponse>> GetExportsAsync(Guid tenantId, CancellationToken cancellationToken)
     {
-        accessAuthorizer.EnsureTenantAccess(tenantId);
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.ExportRead);
         return repository.GetExportsAsync(tenantId, cancellationToken);
     }
 
     public async Task<TenantExportPackageResponse> GetExportAsync(Guid tenantId, Guid exportPackageId, CancellationToken cancellationToken)
     {
-        accessAuthorizer.EnsureTenantAccess(tenantId);
+        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.ExportRead);
         return await repository.GetExportAsync(tenantId, exportPackageId, cancellationToken)
             ?? throw new NotFoundException($"TenantExportPackage '{exportPackageId}' was not found.");
     }

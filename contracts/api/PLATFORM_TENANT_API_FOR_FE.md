@@ -1,5 +1,130 @@
 # Platform & Tenant API Contract for Frontend
 
+## PT-06 / PT-07 supplement — 2026-10-03
+
+Tenant API policy requires authentication; the application authorizer then checks the
+operation permission and signed tenant scope **before resource lookup**. It does not query IAM.
+Unknown permission identifiers are denied. Request bodies cannot override tenant scope.
+SUPER_ADMIN retains its existing bypass on tenant APIs. ASSOCIATION_ADMIN in the matching
+tenant retains all baseline permissions below even without permission claims (transitional
+compatibility). Other/custom roles require explicit repeated `permission` claims plus the
+matching `tenant_id`. Admin-only catalog, lifecycle and override APIs remain SUPER_ADMIN-only.
+Support changes here concern authorization only, not its workflow or history.
+
+| Tenant operation | Required permission |
+|---|---|
+| GET profile / PUT profile | TENANT_PROFILE_READ / TENANT_PROFILE_UPDATE |
+| GET branding / PUT branding | TENANT_BRANDING_READ / TENANT_BRANDING_UPDATE |
+| GET settings / PUT generic setting | TENANT_SETTING_READ / TENANT_SETTING_UPDATE |
+| GET entitlements | TENANT_FEATURE_READ |
+| GET feature-settings / PUT feature preference | TENANT_FEATURE_CONFIGURE |
+| GET quotas / GET usage | TENANT_QUOTA_READ / TENANT_USAGE_READ |
+| GET subscription lists/current/detail | TENANT_SUBSCRIPTION_READ |
+| POST subscription renew/change-plan/cancel | TENANT_SUBSCRIPTION_MANAGE |
+| GET support requests/list/page/detail | TENANT_SUPPORT_READ |
+| POST support request / POST cancel request | TENANT_SUPPORT_CREATE / TENANT_SUPPORT_CANCEL |
+| GET exports/list/detail / POST export request | TENANT_EXPORT_READ / TENANT_EXPORT_REQUEST |
+
+Feature response rules:
+
+- `platformEnabled` = current plan baseline plus effective SuperAdmin override.
+- `tenantEnabled` = explicit BOOLEAN preference, otherwise **true**.
+- `operationalEnabled` = tenant ACTIVE AND platformEnabled AND tenantEnabled.
+- Legacy `isEnabled` remains equal to platformEnabled for backward compatibility.
+  Clients deciding whether a feature can operate must use operationalEnabled.
+- `source` remains PLAN or OVERRIDE and describes entitlement, not preference.
+  Existing overrideId/effectiveFrom/effectiveTo metadata remains unchanged.
+- Preferences use only existing TenantSetting: `feature.<canonical FeatureDefinition.Code>.enabled`,
+  ValueType BOOLEAN and string value `"true"` or `"false"`. Reads/activation create no rows.
+- Generic PUT settings rejects the entire reserved `feature.` namespace with 400,
+  case-insensitively after trimming. Dedicated feature API is the only API writer.
+- Dedicated PUT requires exact, case-sensitive canonical code; it never creates a feature.
+  Tenant must be ACTIVE, including when operated by SuperAdmin. Enabling without entitlement
+  is 409. Disabling is allowed even when entitlement is currently false, preserving an explicit
+  opt-out if entitlement later returns. No plan, override or business data is modified/deleted.
+- Key length and sensitive-key guards of TenantSetting still apply (120 characters total;
+  the reserved prefix/suffix leaves at most 104 characters for a configurable feature code).
+- Non-ACTIVE tenant reads are allowed and operationalEnabled is always false.
+  If there is no effective ACTIVE subscription, the plan baseline is false for inspection;
+  pending/future subscriptions are not promoted into entitlement. ACTIVE tenants without an
+  effective subscription retain the existing 409 behavior. Malformed legacy preference rows
+  resolve disabled; do not treat arbitrary old values as grants.
+
+### GET /api/tenants/{tenantId}/feature-settings
+
+Authorization: TENANT_FEATURE_CONFIGURE + tenant scope, or the transitional/admin rules above.
+No request body. Returns 200 with EffectiveEntitlementsResponse, using the same expanded
+feature DTO as GET entitlements. Errors: 401, 403, 404, 409.
+
+```json
+{
+  "tenantId": "11111111-1111-4111-8111-111111111111",
+  "tenantOperational": true,
+  "evaluatedAt": "2026-10-03T00:00:00Z",
+  "features": [{
+    "featureId": "44444444-4444-4444-8444-444444444444",
+    "code": "VOTING",
+    "name": "Voting",
+    "isEnabled": true,
+    "platformEnabled": true,
+    "tenantEnabled": false,
+    "operationalEnabled": false,
+    "source": "PLAN",
+    "overrideId": null,
+    "effectiveFrom": null,
+    "effectiveTo": null
+  }]
+}
+```
+
+### PUT /api/tenants/{tenantId}/feature-settings/{featureCode}
+
+Authorization: TENANT_FEATURE_CONFIGURE + tenant scope, or the transitional/admin rules above.
+Request (enabled is required and must be a JSON boolean):
+
+```json
+{
+  "enabled": false
+}
+```
+
+Returns 200 with the updated EffectiveFeatureResponse (one item, no envelope).
+400: invalid body or unsupported setting key; 401: unauthenticated;
+403: missing permission/wrong tenant; 404: unknown or noncanonical feature code;
+409: non-ACTIVE tenant, missing active subscription, denied entitlement, or write conflict.
+
+### PT-06 / PT-07 verification scenarios
+
+Use test-host claims for automation; no IAM role/permission database fixture is needed.
+Verify own-tenant association admin can read without explicit permissions, custom staff can
+configure only with TENANT_FEATURE_CONFIGURE and matching tenant_id, and both wrong-scope
+and missing-permission requests return 403 before disclosing resource existence. For example:
+
+```json
+{
+  "title": "Access denied",
+  "status": 403,
+  "detail": "The authenticated account does not have access to this tenant."
+}
+```
+
+Toggle an entitled feature false/true and verify platformEnabled never changes. Verify a
+denying override cannot be bypassed, an allowing override supplies entitlement even if the
+plan baseline is false, and SUSPENDED tenants are not operational and cannot mutate preference.
+A denied enable returns:
+
+```json
+{
+  "title": "Resource conflict",
+  "status": 409,
+  "detail": "The platform entitlement does not allow enabling this feature."
+}
+```
+
+Try generic settings with feature.VOTING.enabled (also mixed case/whitespace): expect 400
+and no new row. Check plan/override values and history remain intact after preference changes.
+No tables, migrations, IAM records, custom-role APIs or revocation semantics are added.
+
 ## 1. Overview
 
 Baseline Phase 7 — 2026-10-01. Routes, DTO fields, enum values and success codes below are taken from the implementation's generated OpenAPI contract. Examples are mock fixtures, not real accounts or objects.
@@ -9,7 +134,7 @@ Direct local base: `http://localhost:5101`; routes begin with `/api`.
 Gateway route: `{gateway-base}/platform-tenant/api/...` (Ocelot removes `/platform-tenant`).
 Swagger is available in Development at `/swagger`; health routes are `/health`, `/health/live`, `/health/ready`.
 
-Roles: authenticated applicant, SUPER_ADMIN, ASSOCIATION_ADMIN. Tenant-scoped operations require ASSOCIATION_ADMIN with matching tenant_id or SUPER_ADMIN.
+Tenant operations require authentication plus the operation's permission and matching tenant_id. SUPER_ADMIN retains existing bypass; ASSOCIATION_ADMIN retains baseline permissions within its own tenant. Other roles require explicit permission claims. See the PT-06/PT-07 supplement below.
 This is a frontend contract baseline, not a production-readiness declaration.
 IAM issuance/account verification, Billing transport, export storage and real PostgreSQL verification remain deployment dependencies.
 
@@ -22,8 +147,8 @@ Default claims read by this service:
 |---|---|
 | sub | Account UUID; actors/requester IDs are derived from this claim |
 | role | Repeated role claim; SUPER_ADMIN or ASSOCIATION_ADMIN for privileged operations |
-| tenant_id | Tenant UUID for ASSOCIATION_ADMIN |
-| permission | Read by current-account abstraction; does not replace role/scope policy |
+| tenant_id | Trusted tenant UUID; required for non-SuperAdmin tenant operations |
+| permission | Repeated PlatformTenant permission code; must be combined with matching tenant scope |
 
 Claim names and SUPER_ADMIN role name are configurable. Current JWT resource server uses HS256 by default.
 IAM has not implemented production JWT issuance/Account/Role/TenantAssignment source of truth.
@@ -48,7 +173,7 @@ No existing route or response envelope was removed. The tenant summary's `curren
 | 204 | Document deletion success, no body |
 | 400 | Input/body/query validation failure |
 | 401 | Missing, invalid or expired token |
-| 403 | Wrong role or tenant scope |
+| 403 | Missing permission, wrong tenant scope, or forbidden admin role |
 | 404 | Resource not found or inaccessible; current subscription may not exist |
 | 409 | State transition, overlap, duplicate pending term or concurrency conflict |
 | 503 | Required external dependency unavailable |
@@ -1796,9 +1921,9 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### GET /api/tenants/{tenantId}/entitlements
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
-Behavior/validation: Only the unique ACTIVE subscription with startsAt <= now < endsAt supplies baseline. Pending/paid-future terms never supply entitlement. Override wins. No effective subscription: 409. tenantOperational is false unless tenant ACTIVE.
+Behavior/validation: Only the unique ACTIVE subscription with startsAt <= now < endsAt supplies baseline. Pending/paid-future terms never supply entitlement. Override wins. An ACTIVE tenant with no effective subscription returns 409. Non-ACTIVE tenants can inspect preferences even without an active subscription: absent baseline is false, effective overrides still apply, operationalEnabled is always false. isEnabled remains the legacy alias of platformEnabled. See the PT-06/PT-07 supplement for preference resolution.
 
 Path/query: `tenantId` (path, required).
 
@@ -1817,6 +1942,9 @@ Response: **200** — `EffectiveEntitlementsResponse`. Mock shape (state-depende
       "code": "EXAMPLE_CODE",
       "name": "Example",
       "isEnabled": true,
+      "platformEnabled": true,
+      "tenantEnabled": true,
+      "operationalEnabled": true,
       "source": "PLAN",
       "overrideId": null,
       "effectiveFrom": null,
@@ -1830,7 +1958,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### GET /api/tenants/{tenantId}/quotas
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Only the unique ACTIVE subscription with startsAt <= now < endsAt supplies baseline. Pending/paid-future terms never supply entitlement. Override wins. No effective subscription: 409. tenantOperational is false unless tenant ACTIVE.
 
@@ -1865,7 +1993,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### GET /api/tenants/{tenantId}/usage
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Read-only; quotaId/periodStart/periodEnd optional. If both boundaries are supplied, periodEnd > periodStart. Percentage null for zero/missing limit, may exceed 100. CLOSED history stays readable.
 
@@ -1899,7 +2027,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### GET /api/tenants/{tenantId}/profile
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Writes require tenant ACTIVE. Read-only remains possible for inactive tenants. Profile displayName max 255, shortName 100, website 500, email 320, phone 30. Branding uses object keys; nullable fields allowed. Missing branding/profile: 404.
 
@@ -1926,7 +2054,7 @@ Errors: `404`, `409`, `400`, `401`, `403` (common possibilities; see validation 
 
 ### PUT /api/tenants/{tenantId}/profile
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Writes require tenant ACTIVE. Read-only remains possible for inactive tenants. Profile displayName max 255, shortName 100, website 500, email 320, phone 30. Branding uses object keys; nullable fields allowed. Missing branding/profile: 404.
 
@@ -1965,7 +2093,7 @@ Errors: `400`, `403`, `409`, `401`, `404` (common possibilities; see validation 
 
 ### GET /api/tenants/{tenantId}/branding
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Writes require tenant ACTIVE. Read-only remains possible for inactive tenants. Profile displayName max 255, shortName 100, website 500, email 320, phone 30. Branding uses object keys; nullable fields allowed. Missing branding/profile: 404.
 
@@ -1989,7 +2117,7 @@ Errors: `404`, `409`, `400`, `401`, `403` (common possibilities; see validation 
 
 ### PUT /api/tenants/{tenantId}/branding
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Writes require tenant ACTIVE. Read-only remains possible for inactive tenants. Profile displayName max 255, shortName 100, website 500, email 320, phone 30. Branding uses object keys; nullable fields allowed. Missing branding/profile: 404.
 
@@ -2022,7 +2150,7 @@ Errors: `400`, `403`, `409`, `401`, `404` (common possibilities; see validation 
 
 ### GET /api/tenants/{tenantId}/settings
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Mutation requires tenant ACTIVE. Key max 120; secret/password/token/credential/payment credential keys rejected. valueType STRING/NUMBER/BOOLEAN/JSON; settingValue is a string and must match the type.
 
@@ -2048,7 +2176,7 @@ Errors: `403`, `409`, `400`, `401`, `404` (common possibilities; see validation 
 
 ### PUT /api/tenants/{tenantId}/settings/{key}
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Mutation requires tenant ACTIVE. Key max 120; secret/password/token/credential/payment credential keys rejected. valueType STRING/NUMBER/BOOLEAN/JSON; settingValue is a string and must match the type.
 
@@ -2301,7 +2429,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### GET /api/tenants/{tenantId}/subscriptions
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Renew/change: tenant ACTIVE, current ACTIVE term effective now, target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
 
@@ -2351,7 +2479,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### GET /api/tenants/{tenantId}/subscriptions/current
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Renew/change: tenant ACTIVE, current ACTIVE term effective now, target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
 
@@ -2393,7 +2521,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### GET /api/tenants/{tenantId}/subscriptions/{subscriptionId}
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Renew/change: tenant ACTIVE, current ACTIVE term effective now, target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
 
@@ -2435,7 +2563,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### POST /api/tenants/{tenantId}/subscriptions/renew
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Renew/change: tenant ACTIVE, current ACTIVE term effective now, target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
 
@@ -2486,7 +2614,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### POST /api/tenants/{tenantId}/subscriptions/change-plan
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Renew/change: tenant ACTIVE, current ACTIVE term effective now, target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
 
@@ -2537,7 +2665,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### POST /api/tenants/{tenantId}/subscriptions/{subscriptionId}/cancel
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Renew/change: tenant ACTIVE, current ACTIVE term effective now, target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
 
@@ -3076,7 +3204,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### GET /api/tenants/{tenantId}/support-requests/page
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
@@ -3144,7 +3272,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### POST /api/tenants/{tenantId}/support-requests
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
@@ -3181,7 +3309,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### GET /api/tenants/{tenantId}/support-requests
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
@@ -3223,7 +3351,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### GET /api/tenants/{tenantId}/support-requests/{requestId}
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
@@ -3263,7 +3391,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### POST /api/tenants/{tenantId}/support-requests/{requestId}/cancel
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
@@ -3308,7 +3436,7 @@ Tenant export storage provider: **NOT CONFIGURED / integration required**. No ac
 
 ### POST /api/tenants/{tenantId}/exports
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Request allowed for ACTIVE/SUSPENDED/CLOSING only. No body. CLOSED rejects new request. Only metadata is returned; no public generate/complete/download callback. Storage NOT CONFIGURED; REQUESTED does not imply an object exists.
 
@@ -3338,7 +3466,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### GET /api/tenants/{tenantId}/exports
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Request allowed for ACTIVE/SUSPENDED/CLOSING only. No body. CLOSED rejects new request. Only metadata is returned; no public generate/complete/download callback. Storage NOT CONFIGURED; REQUESTED does not imply an object exists.
 
@@ -3370,7 +3498,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 ### GET /api/tenants/{tenantId}/exports/{exportPackageId}
 
-Role: ASSOCIATION_ADMIN for path tenantId, or SUPER_ADMIN. Tenant scope is checked against tenantId in the path.
+Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
 Behavior/validation: Request allowed for ACTIVE/SUSPENDED/CLOSING only. No body. CLOSED rejects new request. Only metadata is returned; no public generate/complete/download callback. Storage NOT CONFIGURED; REQUESTED does not imply an object exists.
 
@@ -3684,6 +3812,9 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | code | string | no |
 | name | string | no |
 | isEnabled | boolean | no |
+| platformEnabled | boolean; equals legacy isEnabled | no |
+| tenantEnabled | boolean; explicit preference or default true | no |
+| operationalEnabled | boolean; ACTIVE tenant AND platformEnabled AND tenantEnabled | no |
 | source | string | no |
 | overrideId | string (uuid) | yes |
 | effectiveFrom | string (date-time) | yes |

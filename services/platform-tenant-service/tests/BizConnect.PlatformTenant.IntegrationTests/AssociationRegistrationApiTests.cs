@@ -5,11 +5,13 @@ using System.Text.Json.Serialization;
 using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Application.AssociationRegistrations;
 using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Application.Integration;
 using BizConnect.PlatformTenant.Application.PlatformCatalog;
 using BizConnect.PlatformTenant.Application.Tenants;
 using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -20,6 +22,164 @@ public sealed class AssociationRegistrationApiTests
     private static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();
     private static readonly DateTimeOffset Now =
         new(2027, 6, 1, 0, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task CreateDraft_WithVerifiedAccount_ReturnsCreated()
+    {
+        await using var factory = CreateFactory();
+        var accountId = Guid.NewGuid();
+        using var applicant = factory.CreateAuthenticatedClient(accountId: accountId);
+
+        var draft = await CreateDraftAsync(applicant, null);
+
+        Assert.Equal(accountId, draft.SubmittedByAccountId);
+        Assert.Equal(AssociationRegistrationStatus.DRAFT, draft.Status);
+    }
+
+    [Theory]
+    [InlineData("unavailable", HttpStatusCode.ServiceUnavailable)]
+    [InlineData("dependency-error", HttpStatusCode.ServiceUnavailable)]
+    [InlineData("missing", HttpStatusCode.Forbidden)]
+    [InlineData("unverified", HttpStatusCode.Forbidden)]
+    [InlineData("inactive", HttpStatusCode.Forbidden)]
+    [InlineData("unusable", HttpStatusCode.Forbidden)]
+    [InlineData("mismatch", HttpStatusCode.Forbidden)]
+    [InlineData("unexpected-error", HttpStatusCode.InternalServerError)]
+    public async Task CreateDraft_WhenEligibilityFails_ReturnsProblemWithoutPersisting(
+        string scenario, HttpStatusCode expectedStatus)
+    {
+        await using var factory = CreateFactory();
+        using var applicant = factory.CreateAuthenticatedClient();
+        ConfigureAccountEligibility(factory, scenario);
+
+        using var response = await PostAsync(applicant, "/api/association-registrations", NewCreateRequest(null));
+
+        await AssertEligibilityProblemAsync(response, expectedStatus);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+        Assert.Equal(0, await db.AssociationRegistrations.CountAsync());
+        Assert.Equal(0, await db.AssociationRegistrationHistory.CountAsync());
+    }
+
+    [Fact]
+    public async Task Submit_WithVerifiedAccount_ReturnsSubmitted()
+    {
+        await using var factory = CreateFactory();
+        factory.Clock.SetUtcNow(Now);
+        using var applicant = factory.CreateAuthenticatedClient();
+        using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
+        var plan = await CreateCurrentPlanVersionAsync(admin, "ELIGIBLE_SUBMIT", Now);
+        var draft = await CreateDraftAsync(applicant, plan.PlanVersionId);
+
+        var submitted = await PostAndReadAsync<AssociationRegistrationResponse>(applicant,
+            $"/api/association-registrations/{draft.AssociationRegistrationId}/submit", null);
+
+        Assert.Equal(AssociationRegistrationStatus.SUBMITTED, submitted.Status);
+        Assert.Equal(draft.History.Count + 1, submitted.History.Count);
+    }
+
+    [Theory]
+    [InlineData("unavailable", HttpStatusCode.ServiceUnavailable)]
+    [InlineData("dependency-error", HttpStatusCode.ServiceUnavailable)]
+    [InlineData("missing", HttpStatusCode.Forbidden)]
+    [InlineData("unverified", HttpStatusCode.Forbidden)]
+    [InlineData("inactive", HttpStatusCode.Forbidden)]
+    [InlineData("unusable", HttpStatusCode.Forbidden)]
+    [InlineData("mismatch", HttpStatusCode.Forbidden)]
+    [InlineData("unexpected-error", HttpStatusCode.InternalServerError)]
+    public async Task Submit_WhenEligibilityChanges_ReturnsProblemAndPreservesDraft(
+        string scenario, HttpStatusCode expectedStatus)
+    {
+        await using var factory = CreateFactory();
+        factory.Clock.SetUtcNow(Now);
+        using var applicant = factory.CreateAuthenticatedClient();
+        using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
+        var plan = await CreateCurrentPlanVersionAsync(admin, "ELIGIBILITY_CHANGE", Now);
+        var draft = await CreateDraftAsync(applicant, plan.PlanVersionId);
+        ConfigureAccountEligibility(factory, scenario);
+        factory.Clock.SetUtcNow(Now.AddMinutes(1));
+
+        using var response = await applicant.PostAsync(
+            $"/api/association-registrations/{draft.AssociationRegistrationId}/submit", null);
+
+        await AssertEligibilityProblemAsync(response, expectedStatus);
+        // Read in a separate request/DbContext to verify persisted state, not tracked state.
+        using var read = await applicant.GetAsync($"/api/association-registrations/{draft.AssociationRegistrationId}");
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        var after = await ReadAsync<AssociationRegistrationResponse>(read);
+        Assert.Equal(AssociationRegistrationStatus.DRAFT, after.Status);
+        Assert.Equal(draft.History.ToArray(), after.History.ToArray());
+        Assert.Equal(draft.UpdatedAt, after.UpdatedAt);
+        Assert.Equal(draft.Version, after.Version);
+        Assert.Null(after.SubmittedAt);
+    }
+
+    [Fact]
+    public async Task CreateDraft_WithSpoofedAccountInBody_UsesAuthenticatedIdentity()
+    {
+        await using var factory = CreateFactory();
+        var authenticatedId = Guid.NewGuid();
+        var spoofedId = Guid.NewGuid();
+        using var applicant = factory.CreateAuthenticatedClient(accountId: authenticatedId);
+        var body = new
+        {
+            legalName = "Eligibility Association",
+            shortName = "ELIGIBILITY",
+            contactEmail = "contact@example.com",
+            representativeName = "Applicant",
+            representativeEmail = "applicant@example.com",
+            submittedByAccountId = spoofedId,
+            accountId = spoofedId
+        };
+        Guid? verifiedId = null;
+        factory.IamAccount.Resolve = accountId =>
+        {
+            verifiedId = accountId;
+            return new IamAccountStatusResult(accountId, true, true, true, true, true);
+        };
+
+        using var response = await PostAsync(applicant, "/api/association-registrations", body);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var draft = await ReadAsync<AssociationRegistrationResponse>(response);
+        Assert.Equal(authenticatedId, draft.SubmittedByAccountId);
+        Assert.Equal(authenticatedId, verifiedId);
+    }
+
+    private static void ConfigureAccountEligibility(PlatformTenantWebApplicationFactory factory, string scenario)
+    {
+        factory.IamAccount.Resolve = accountId =>
+        {
+            var eligible = new IamAccountStatusResult(accountId, true, true, true, true, true);
+            return scenario switch
+            {
+                "unavailable" => eligible with { VerificationAvailable = false },
+                "missing" => eligible with { Exists = false },
+                "unverified" => eligible with { IsVerified = false },
+                "inactive" => eligible with { IsActive = false },
+                "unusable" => eligible with { IsUsable = false },
+                "mismatch" => eligible with { AccountId = Guid.NewGuid() },
+                "dependency-error" => throw new ServiceUnavailableException("IAM_INTERNAL_DIAGNOSTIC_SENTINEL"),
+                "unexpected-error" => throw new InvalidOperationException("IAM_INTERNAL_DIAGNOSTIC_SENTINEL"),
+                _ => throw new ArgumentOutOfRangeException(nameof(scenario))
+            };
+        };
+    }
+
+    private static async Task AssertEligibilityProblemAsync(HttpResponseMessage response, HttpStatusCode expectedStatus)
+    {
+        Assert.Equal(expectedStatus, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var body = await response.Content.ReadAsStringAsync();
+        using var problem = JsonDocument.Parse(body);
+        Assert.Equal((int)expectedStatus, problem.RootElement.GetProperty("status").GetInt32());
+        Assert.DoesNotContain("IAM_INTERNAL_DIAGNOSTIC_SENTINEL", body);
+        Assert.DoesNotContain("stackTrace", body, StringComparison.OrdinalIgnoreCase);
+        if (expectedStatus == HttpStatusCode.InternalServerError)
+        {
+            Assert.Equal("The server could not complete the request.", problem.RootElement.GetProperty("detail").GetString());
+        }
+    }
 
     [Fact]
     public async Task Registration_EndToEndInformationRoundsAndRejection_PreservesEvidence()
@@ -257,6 +417,27 @@ public sealed class AssociationRegistrationApiTests
         Assert.False(approved.Subscription.AutoRenew);
         Assert.Equal(Now.AddMinutes(1).AddMonths(1), approved.Subscription.EndsAt);
 
+        Guid prepareId;
+        await using (var approvalScope = factory.Services.CreateAsyncScope())
+        {
+            var db = approvalScope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+            var messages = await db.OutboxMessages.ToArrayAsync();
+            Assert.Equal(2, messages.Length);
+            Assert.Single(messages, message => message.EventType == SubscriptionInvoiceRequest.EventType);
+            var prepare = Assert.Single(messages, message => message.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested);
+            prepareId = prepare.EventId;
+            Assert.Equal(OutboxMessageStatus.PENDING, prepare.Status);
+            Assert.Equal(Now.AddMinutes(1), prepare.OccurredAt);
+            Assert.Equal(1, prepare.PayloadVersion);
+            var payload = JsonSerializer.Deserialize<AssociationAdminAccessCommand>(prepare.Payload, JsonOptions)!;
+            Assert.Equal(applicantId, payload.AccountId);
+            Assert.Equal(approved.Tenant.TenantId, payload.TenantId);
+            Assert.Equal(prepare.EventId, payload.CommandId);
+            Assert.DoesNotContain(messages, message => message.EventType == IntegrationEventTypes.AssociationAdminAccessActivationRequested);
+        }
+        Assert.Equal(0, factory.IamTenantAccess.PrepareCallCount);
+        Assert.Equal(0, factory.IamTenantAccess.ActivateCallCount);
+
         var retry = await PostAndReadAsync<AssociationRegistrationApprovalResponse>(
             admin,
             $"/api/admin/association-registrations/{registration.AssociationRegistrationId}/approve",
@@ -300,6 +481,57 @@ public sealed class AssociationRegistrationApiTests
         Assert.Equal(1, await dbContext.TenantStatusHistory.CountAsync());
         Assert.Equal(0, await dbContext.TenantBranding.CountAsync());
         Assert.Equal(0, await dbContext.TenantSettings.CountAsync());
+        Assert.Equal(2, await dbContext.OutboxMessages.CountAsync());
+        Assert.Equal(prepareId, (await dbContext.OutboxMessages.SingleAsync(
+            message => message.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested)).EventId);
+        Assert.Equal(1, await dbContext.AssociationRegistrationHistory.CountAsync(
+            history => history.ToStatus == AssociationRegistrationStatus.APPROVED));
+    }
+
+    [Fact]
+    public async Task Approve_WhenSaveFailsBeforeCommit_RollsBackBusinessStateAndBothOutboxRequests()
+    {
+        await using var factory = new PlatformTenantWebApplicationFactory(true, new FailApprovalBeforeCommit());
+        factory.Clock.SetUtcNow(Now);
+        using var applicant = factory.CreateAuthenticatedClient();
+        using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
+        var version = await CreateCurrentPlanVersionAsync(admin, "APPROVAL_ROLLBACK", Now);
+        var draft = await CreateDraftAsync(applicant, version.PlanVersionId);
+        await PostAndReadAsync<AssociationRegistrationResponse>(applicant,
+            $"/api/association-registrations/{draft.AssociationRegistrationId}/submit", null);
+        var review = await PostAndReadAsync<AssociationRegistrationResponse>(admin,
+            $"/api/admin/association-registrations/{draft.AssociationRegistrationId}/start-review", null);
+
+        using var response = await admin.PostAsync(
+            $"/api/admin/association-registrations/{draft.AssociationRegistrationId}/approve", null);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+        var registration = await db.AssociationRegistrations.Include(item => item.History).SingleAsync();
+        Assert.Equal(AssociationRegistrationStatus.UNDER_REVIEW, registration.Status);
+        Assert.Null(registration.ApprovedTenantId);
+        Assert.Equal(review.History.Count, registration.History.Count);
+        Assert.Equal(review.Version, registration.Version);
+        Assert.Empty(await db.Tenants.ToArrayAsync());
+        Assert.Empty(await db.TenantProfiles.ToArrayAsync());
+        Assert.Empty(await db.TenantSubscriptions.ToArrayAsync());
+        Assert.Empty(await db.TenantStatusHistory.ToArrayAsync());
+        Assert.Empty(await db.OutboxMessages.ToArrayAsync());
+    }
+
+    private sealed class FailApprovalBeforeCommit : SaveChangesInterceptor
+    {
+        public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result,
+            CancellationToken cancellationToken = default)
+        {
+            if (eventData.Context!.ChangeTracker.Entries<Domain.Entities.OutboxMessage>().Any(entry =>
+                entry.Entity.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested))
+            {
+                throw new InvalidOperationException("Injected failure after writes, before approval commit.");
+            }
+            return ValueTask.FromResult(result);
+        }
     }
 
     [Theory]
@@ -549,8 +781,9 @@ public sealed class AssociationRegistrationApiTests
             Now.AddMinutes(1));
 
         await firstRepository.SaveChangesAsync(CancellationToken.None);
-        await Assert.ThrowsAsync<ConflictException>(() =>
+        var conflict = await Assert.ThrowsAsync<ConflictException>(() =>
             secondRepository.SaveChangesAsync(CancellationToken.None));
+        Assert.IsType<DbUpdateConcurrencyException>(conflict.InnerException);
     }
 
     private static PlatformTenantWebApplicationFactory CreateFactory() => new(useRelationalDatabase: true);

@@ -9,6 +9,8 @@ public interface ITenantOperationsService
     Task<IReadOnlyList<TenantQuotaOverrideResponse>> GetQuotaOverridesAsync(Guid tenantId, CancellationToken cancellationToken);
     Task<TenantQuotaOverrideResponse> ExpireQuotaOverrideAsync(Guid tenantId, Guid overrideId, CancellationToken cancellationToken);
     Task<EffectiveEntitlementsResponse> GetEffectiveFeaturesAsync(Guid tenantId, CancellationToken cancellationToken);
+    Task<EffectiveEntitlementsResponse> GetFeatureSettingsAsync(Guid tenantId, CancellationToken cancellationToken);
+    Task<EffectiveFeatureResponse> SetFeaturePreferenceAsync(Guid tenantId, string featureCode, UpdateTenantFeaturePreferenceRequest request, CancellationToken cancellationToken);
     Task<EffectiveQuotasResponse> GetEffectiveQuotasAsync(Guid tenantId, CancellationToken cancellationToken);
     Task<IReadOnlyList<TenantUsageResponse>> GetUsageAsync(Guid tenantId, Guid? quotaId, DateTimeOffset? periodStart, DateTimeOffset? periodEnd, CancellationToken cancellationToken);
     Task<TenantLifecycleResponse> SuspendAsync(Guid tenantId, TenantLifecycleRequest request, CancellationToken cancellationToken);

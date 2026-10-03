@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -16,7 +17,8 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
-public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDatabase = false)
+public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDatabase = false, IInterceptor? databaseInterceptor = null,
+    ITenantIdentityGenerator? tenantIdentityGenerator = null)
     : WebApplicationFactory<Program>
 {
     public const string Issuer = "BizConnect.IAM.Tests";
@@ -24,21 +26,26 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
     public const string SigningKey = "integration-test-signing-key-with-at-least-32-bytes";
 
     private SqliteConnection? _sqliteConnection;
+    private PostgreSqlTestDatabase? _postgreSqlDatabase;
+    private readonly bool _usePostgreSql = PostgreSqlTestScope.Enabled;
 
     public AdjustableTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
 
     public FakeIamTenantAccessService IamTenantAccess { get; } = new();
 
+    public FakeIamAccountService IamAccount { get; } = new();
+
     public HttpClient CreateAuthenticatedClient(
         bool superAdmin = false,
         Guid? accountId = null,
         Guid? tenantId = null,
-        string? role = null)
+        string? role = null,
+        IReadOnlyCollection<string>? permissions = null)
     {
         var client = CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
             "Bearer",
-            CreateAccessToken(superAdmin, accountId, tenantId, role));
+            CreateAccessToken(superAdmin, accountId, tenantId, role, permissions));
         return client;
     }
 
@@ -58,12 +65,24 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
             services.AddSingleton<TimeProvider>(Clock);
             services.RemoveAll<IIamTenantAccessService>();
             services.AddSingleton<IIamTenantAccessService>(IamTenantAccess);
+            services.RemoveAll<IIamAccountService>();
+            services.AddSingleton<IIamAccountService>(IamAccount);
+            if (tenantIdentityGenerator is not null)
+            {
+                services.RemoveAll<ITenantIdentityGenerator>();
+                services.AddSingleton(tenantIdentityGenerator);
+            }
         });
 
         if (useRelationalDatabase)
         {
-            _sqliteConnection = new SqliteConnection("Data Source=:memory:");
-            _sqliteConnection.Open();
+            if (_usePostgreSql)
+                _postgreSqlDatabase = new PostgreSqlTestDatabase();
+            else
+            {
+                _sqliteConnection = new SqliteConnection("Data Source=:memory:");
+                _sqliteConnection.Open();
+            }
 
             builder.ConfigureServices(services =>
             {
@@ -82,14 +101,26 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
                 }
 
                 services.AddDbContext<PlatformTenantDbContext>(options =>
-                    options.UseSqlite(_sqliteConnection));
+                {
+                    if (_postgreSqlDatabase is not null)
+                        options.UseNpgsql(_postgreSqlDatabase.ConnectionString);
+                    else
+                        options.UseSqlite(_sqliteConnection!);
+                    if (databaseInterceptor is not null)
+                    {
+                        options.AddInterceptors(databaseInterceptor);
+                    }
+                });
 
-                using var provider = services.BuildServiceProvider();
-                using var scope = provider.CreateScope();
-                scope.ServiceProvider
-                    .GetRequiredService<PlatformTenantDbContext>()
-                    .Database
-                    .EnsureCreated();
+                if (!_usePostgreSql)
+                {
+                    using var provider = services.BuildServiceProvider();
+                    using var scope = provider.CreateScope();
+                    scope.ServiceProvider
+                        .GetRequiredService<PlatformTenantDbContext>()
+                        .Database
+                        .EnsureCreated();
+                }
             });
         }
     }
@@ -100,6 +131,7 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
         if (disposing)
         {
             _sqliteConnection?.Dispose();
+            _postgreSqlDatabase?.Dispose();
         }
     }
 
@@ -107,7 +139,8 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
         bool superAdmin,
         Guid? accountId,
         Guid? tenantId,
-        string? role)
+        string? role,
+        IReadOnlyCollection<string>? permissions)
     {
         var claims = new List<Claim>
         {
@@ -118,6 +151,7 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
         {
             claims.Add(new Claim("tenant_id", tenantId.Value.ToString()));
         }
+        claims.AddRange((permissions ?? []).Select(permission => new Claim("permission", permission)));
         var credentials = new SigningCredentials(
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKey)),
             SecurityAlgorithms.HmacSha256);
@@ -140,6 +174,8 @@ public sealed class FakeIamTenantAccessService : IIamTenantAccessService
     private readonly HashSet<Guid> _activatedCommands = [];
 
     public bool Available { get; set; } = true;
+
+    public string? RejectionCode { get; set; }
 
     public int PrepareCallCount { get; private set; }
 
@@ -186,6 +222,11 @@ public sealed class FakeIamTenantAccessService : IIamTenantAccessService
         if (!Available)
         {
             throw new ServiceUnavailableException("Test IAM is unavailable.");
+        }
+
+        if (RejectionCode is not null)
+        {
+            throw new IamCommandRejectedException(RejectionCode);
         }
     }
 }

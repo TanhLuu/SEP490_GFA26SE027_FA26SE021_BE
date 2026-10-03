@@ -1,5 +1,6 @@
 using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Application.Tenants;
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Domain.Exceptions;
@@ -106,6 +107,7 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext)
         DateTimeOffset updatedAt,
         CancellationToken cancellationToken)
     {
+        TenantFeaturePreferences.EnsureGenericKeyAllowed(key);
         var tenant = await GetTenantAsync(tenantId, tracking: true, requireActive: true, cancellationToken);
         var setting = tenant.Settings.SingleOrDefault(item => item.SettingKey == key);
         if (setting is null)

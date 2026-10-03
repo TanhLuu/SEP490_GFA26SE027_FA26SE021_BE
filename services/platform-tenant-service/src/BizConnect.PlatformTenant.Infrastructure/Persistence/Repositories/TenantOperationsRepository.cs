@@ -107,23 +107,66 @@ public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext
     {
         var tenant = await dbContext.Tenants.AsNoTracking().SingleOrDefaultAsync(item => item.TenantId == tenantId, cancellationToken)
             ?? throw new NotFoundException($"Tenant '{tenantId}' was not found.");
-        var subscription = await LoadActiveSubscriptionAsync(tenantId, at, cancellationToken);
+        var subscriptions = await dbContext.TenantSubscriptions.AsNoTracking()
+            .Where(item => item.TenantId == tenantId).ToArrayAsync(cancellationToken);
+        var subscription = CurrentSubscriptionResolver.Resolve(subscriptions, at);
+        if (subscription is null && tenant.Status == TenantStatus.ACTIVE)
+            throw new ConflictException("Tenant has no ACTIVE subscription for entitlement resolution.");
         var definitions = await dbContext.FeatureDefinitions.AsNoTracking().ToArrayAsync(cancellationToken);
-        var baseline = await dbContext.PlanVersionFeatures.AsNoTracking()
-            .Where(item => item.PlanVersionId == subscription.PlanVersionId)
-            .ToDictionaryAsync(item => item.FeatureId, item => item.IsEnabled, cancellationToken);
+        var baseline = subscription is null ? new Dictionary<Guid, bool>()
+            : await dbContext.PlanVersionFeatures.AsNoTracking()
+                .Where(item => item.PlanVersionId == subscription.PlanVersionId)
+                .ToDictionaryAsync(item => item.FeatureId, item => item.IsEnabled, cancellationToken);
         var overrides = (await dbContext.TenantFeatureOverrides.AsNoTracking()
             .Where(item => item.TenantId == tenantId).ToArrayAsync(cancellationToken))
             .Where(item => item.IsEffectiveAt(at)).ToDictionary(item => item.FeatureId);
+        var preferences = await dbContext.TenantSettings.AsNoTracking()
+            .Where(item => item.TenantId == tenantId)
+            .ToDictionaryAsync(item => item.SettingKey, cancellationToken);
         var features = definitions.OrderBy(item => item.Code).Select(definition =>
         {
             overrides.TryGetValue(definition.FeatureId, out var activeOverride);
-            return new EffectiveFeatureResponse(definition.FeatureId, definition.Code, definition.Name,
-                activeOverride?.IsEnabled ?? baseline.GetValueOrDefault(definition.FeatureId),
-                activeOverride is null ? "PLAN" : "OVERRIDE", activeOverride?.OverrideId,
-                activeOverride?.EffectiveFrom, activeOverride?.EffectiveTo);
+            preferences.TryGetValue(TenantFeaturePreferences.Key(definition.Code), out var preference);
+            return TenantFeaturePreferences.Resolve(definition, baseline.GetValueOrDefault(definition.FeatureId),
+                activeOverride, preference, tenant.Status);
         }).ToArray();
         return new EffectiveEntitlementsResponse(tenantId, tenant.Status == TenantStatus.ACTIVE, at.ToUniversalTime(), features);
+    }
+
+    public async Task<EffectiveFeatureResponse> SetFeaturePreferenceAsync(Guid tenantId, string featureCode,
+        bool enabled, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            // Serialize preference writes with lifecycle/subscription/override creation on this tenant.
+            var tenant = await LoadTenantWithLockAsync(tenantId, cancellationToken)
+                ?? throw new NotFoundException($"Tenant '{tenantId}' was not found.");
+            var definition = await dbContext.FeatureDefinitions.AsNoTracking()
+                .SingleOrDefaultAsync(item => item.Code == featureCode, cancellationToken);
+            if (definition is null || !string.Equals(definition.Code, featureCode, StringComparison.Ordinal))
+                throw new NotFoundException("The canonical feature code was not found.");
+            var effective = (await GetEffectiveFeaturesAsync(tenantId, at, cancellationToken)).Features
+                .Single(item => item.FeatureId == definition.FeatureId);
+            TenantFeaturePreferences.EnsureCanWrite(tenant.Status, effective.PlatformEnabled, enabled);
+            var key = TenantFeaturePreferences.Key(definition.Code);
+            var preference = await dbContext.TenantSettings.SingleOrDefaultAsync(
+                item => item.TenantId == tenantId && item.SettingKey == key, cancellationToken);
+            var value = enabled ? "true" : "false";
+            if (preference is null)
+            {
+                preference = TenantSetting.Create(tenantId, key, value, TenantSettingValueType.BOOLEAN, at);
+                dbContext.TenantSettings.Add(preference);
+            }
+            else
+            {
+                preference.Update(value, TenantSettingValueType.BOOLEAN, at);
+            }
+            await SaveConflictAsync("Feature preference changed concurrently.", cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return effective with { TenantEnabled = enabled, OperationalEnabled = effective.PlatformEnabled && enabled };
+        }
+        catch { await transaction.RollbackAsync(CancellationToken.None); throw; }
     }
 
     public async Task<EffectiveQuotasResponse> GetEffectiveQuotasAsync(Guid tenantId, DateTimeOffset at, CancellationToken cancellationToken)

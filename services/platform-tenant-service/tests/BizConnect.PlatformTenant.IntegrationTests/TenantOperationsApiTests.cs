@@ -192,10 +192,11 @@ public sealed class TenantOperationsApiTests
         Assert.Equal(1, await db.TenantExportPackages.CountAsync());
     }
 
-    private static async Task<SetupResult> CreateActiveTenantAsync(
+    internal static async Task<SetupResult> CreateActiveTenantAsync(
         PlatformTenantWebApplicationFactory factory,
         HttpClient applicant,
-        HttpClient admin)
+        HttpClient admin,
+        bool featureEnabled = false)
     {
         var feature = await PostCreatedAsync<FeatureDefinitionResponse>(admin, "/api/admin/platform/features",
             new CreateFeatureDefinitionRequest("PHASE6_FEATURE", "Phase 6 Feature", null, CatalogStatus.ACTIVE));
@@ -212,7 +213,7 @@ public sealed class TenantOperationsApiTests
                 Currency = "VND",
                 BillingPeriod = BillingPeriod.MONTHLY,
                 EffectiveFrom = Now.AddDays(-1),
-                Features = [new CreatePlanVersionFeatureRequest(feature.FeatureId, false)],
+                Features = [new CreatePlanVersionFeatureRequest(feature.FeatureId, featureEnabled)],
                 Quotas = [new CreatePlanVersionQuotaRequest(quota.QuotaId, 100m)]
             });
         var registration = await PostCreatedAsync<AssociationRegistrationResponse>(applicant,
@@ -273,5 +274,5 @@ public sealed class TenantOperationsApiTests
         return options;
     }
 
-    private sealed record SetupResult(Guid TenantId, Guid FeatureId, Guid QuotaId);
+    internal sealed record SetupResult(Guid TenantId, Guid FeatureId, Guid QuotaId);
 }

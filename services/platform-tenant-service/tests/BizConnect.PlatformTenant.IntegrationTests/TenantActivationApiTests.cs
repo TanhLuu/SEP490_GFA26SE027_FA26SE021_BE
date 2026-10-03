@@ -37,6 +37,14 @@ public sealed class TenantActivationApiTests
         Assert.Equal(TenantStatus.PENDING, approved.Tenant.Status);
         Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, approved.Subscription.Status);
 
+        Guid prepareId;
+        await using (var approvalScope = factory.Services.CreateAsyncScope())
+        {
+            var approvalDb = approvalScope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+            prepareId = (await approvalDb.OutboxMessages.SingleAsync(message =>
+                message.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested)).EventId;
+        }
+
         using var inactiveTenantAdmin = factory.CreateAuthenticatedClient(
             accountId: applicantId,
             tenantId: tenantId,
@@ -79,6 +87,11 @@ public sealed class TenantActivationApiTests
                 .HandleAsync(payment, CancellationToken.None);
             Assert.True(duplicate.WasDuplicateEvent);
             Assert.True(duplicate.WasAlreadyHandled);
+            var duplicateDb = duplicateScope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+            var prepare = await duplicateDb.OutboxMessages.SingleAsync(message =>
+                message.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested);
+            Assert.Equal(prepareId, prepare.EventId);
+            Assert.Equal(OutboxMessageStatus.PENDING, prepare.Status);
         }
 
         await using (var conflictingScope = factory.Services.CreateAsyncScope())
@@ -106,7 +119,16 @@ public sealed class TenantActivationApiTests
                 .GetRequiredService<IOutboxDispatcher>()
                 .DispatchDueAsync(CancellationToken.None);
             Assert.Equal(1, dispatch.Failed);
+            var unavailableDb = unavailableScope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+            var prepare = await unavailableDb.OutboxMessages.SingleAsync(message => message.EventId == prepareId);
+            Assert.Equal(OutboxMessageStatus.FAILED, prepare.Status);
+            Assert.Equal(verifiedAt.AddSeconds(5), prepare.NextAttemptAt);
+            Assert.Equal(1, prepare.RetryCount);
         }
+
+        using var failedPreparationCompletion = await admin.PostAsync(
+            $"/api/admin/tenants/{tenantId}/complete-provisioning", null);
+        Assert.Equal(HttpStatusCode.Conflict, failedPreparationCompletion.StatusCode);
 
         await AssertProvisioningStateAsync(factory, tenantId, subscriptionId, invoiceId);
 
@@ -223,6 +245,103 @@ public sealed class TenantActivationApiTests
         Assert.Equal(0, invoiceRequest.RetryCount);
         Assert.Equal(1, await db.TenantBranding.CountAsync());
         Assert.Equal(1, await db.TenantSettings.CountAsync());
+    }
+
+    [Theory]
+    [InlineData("ROLE_ALREADY_ASSIGNED")]
+    [InlineData("FUTURE_UNDOCUMENTED_CODE")]
+    public async Task PrepareBusinessRejection_IsTerminalAndBlocksProvisioning(string errorCode)
+    {
+        await using var factory = new PlatformTenantWebApplicationFactory(true);
+        factory.Clock.SetUtcNow(ApprovalTime);
+        using var applicant = factory.CreateAuthenticatedClient();
+        using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
+        factory.IamTenantAccess.RejectionCode = errorCode;
+        // Approval remains local and succeeds even though the later IAM call will reject.
+        var approved = await CreateApprovedTenantAsync(applicant, admin);
+        var tenantId = approved.Tenant.TenantId;
+        Guid prepareId;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            Assert.Equal(1, (await scope.ServiceProvider.GetRequiredService<IOutboxDispatcher>()
+                .DispatchDueAsync(default)).Failed);
+            var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+            var prepare = await db.OutboxMessages.SingleAsync(message =>
+                message.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested);
+            prepareId = prepare.EventId;
+            Assert.Equal(OutboxMessageStatus.FAILED, prepare.Status);
+            Assert.Null(prepare.NextAttemptAt);
+            Assert.Null(prepare.PublishedAt);
+            Assert.Equal(1, prepare.RetryCount);
+            Assert.Contains(errorCode, prepare.LastError);
+            Assert.Equal(TenantStatus.PENDING, (await db.Tenants.SingleAsync()).Status);
+        }
+
+        var retry = await PostAndReadAsync<AssociationRegistrationApprovalResponse>(admin,
+            $"/api/admin/association-registrations/{approved.AssociationRegistrationId}/approve");
+        Assert.Equal(tenantId, retry.Tenant.TenantId);
+        var payment = new PlatformSubscriptionPaymentVerified(Guid.NewGuid(), Guid.NewGuid(), tenantId,
+            approved.Subscription.SubscriptionId, ApprovalTime, ApprovalTime, "TERMINAL_PREPARE_PAYMENT");
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var paid = await scope.ServiceProvider.GetRequiredService<IPlatformSubscriptionPaymentHandler>()
+                .HandleAsync(payment, default);
+            Assert.Equal("PROVISIONING", paid.TenantStatus);
+        }
+
+        factory.IamTenantAccess.RejectionCode = null;
+        factory.Clock.SetUtcNow(ApprovalTime.AddDays(1));
+        // Fresh dispatcher/DbContext: terminal state survives process-local state and configuration changes.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            Assert.Equal(0, (await scope.ServiceProvider.GetRequiredService<IOutboxDispatcher>()
+                .DispatchDueAsync(default)).Attempted);
+            Assert.Empty(await scope.ServiceProvider.GetRequiredService<IOutboxMessageRepository>()
+                .ClaimDueAsync(ApprovalTime.AddYears(1), 20, 100, TimeSpan.FromSeconds(30), default));
+            var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+            var prepare = await db.OutboxMessages.SingleAsync(message =>
+                message.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested);
+            Assert.Equal(prepareId, prepare.EventId);
+            Assert.Equal(1, prepare.RetryCount);
+            Assert.Equal(2, await db.OutboxMessages.CountAsync());
+            Assert.Equal(AssociationRegistrationStatus.APPROVED, (await db.AssociationRegistrations.SingleAsync()).Status);
+        }
+        using var completion = await admin.PostAsync($"/api/admin/tenants/{tenantId}/complete-provisioning", null);
+        Assert.Equal(HttpStatusCode.Conflict, completion.StatusCode);
+        await AssertProvisioningStateAsync(factory, tenantId, approved.Subscription.SubscriptionId, payment.InvoiceId);
+        Assert.Equal(0, factory.IamTenantAccess.ActivateCallCount);
+    }
+
+    [Fact]
+    public async Task LegacyApprovalWithoutPrepare_IsNotSilentlyBackfilledByApprovalOrPayment()
+    {
+        await using var factory = new PlatformTenantWebApplicationFactory(true);
+        factory.Clock.SetUtcNow(ApprovalTime);
+        using var applicant = factory.CreateAuthenticatedClient();
+        using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
+        var approved = await CreateApprovedTenantAsync(applicant, admin);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+            // Simulate only old approved data in this isolated in-memory test database.
+            db.OutboxMessages.Remove(await db.OutboxMessages.SingleAsync(message =>
+                message.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested));
+            await db.SaveChangesAsync();
+        }
+        await PostAndReadAsync<AssociationRegistrationApprovalResponse>(admin,
+            $"/api/admin/association-registrations/{approved.AssociationRegistrationId}/approve");
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IPlatformSubscriptionPaymentHandler>()
+                .HandleAsync(new PlatformSubscriptionPaymentVerified(Guid.NewGuid(), Guid.NewGuid(), approved.Tenant.TenantId,
+                    approved.Subscription.SubscriptionId, ApprovalTime, ApprovalTime, null), default);
+            var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+            Assert.False(await db.OutboxMessages.AnyAsync(message =>
+                message.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested));
+        }
+        using var completion = await admin.PostAsync(
+            $"/api/admin/tenants/{approved.Tenant.TenantId}/complete-provisioning", null);
+        Assert.Equal(HttpStatusCode.Conflict, completion.StatusCode);
     }
 
     private static async Task AssertProvisioningStateAsync(

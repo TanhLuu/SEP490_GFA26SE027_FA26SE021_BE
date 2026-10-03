@@ -1,5 +1,130 @@
 # Platform & Tenant Swagger Test Guide
 
+## PT-06 / PT-07 supplement — 2026-10-03
+
+Tenant API policy requires authentication; the application authorizer then checks the
+operation permission and signed tenant scope **before resource lookup**. It does not query IAM.
+Unknown permission identifiers are denied. Request bodies cannot override tenant scope.
+SUPER_ADMIN retains its existing bypass on tenant APIs. ASSOCIATION_ADMIN in the matching
+tenant retains all baseline permissions below even without permission claims (transitional
+compatibility). Other/custom roles require explicit repeated `permission` claims plus the
+matching `tenant_id`. Admin-only catalog, lifecycle and override APIs remain SUPER_ADMIN-only.
+Support changes here concern authorization only, not its workflow or history.
+
+| Tenant operation | Required permission |
+|---|---|
+| GET profile / PUT profile | TENANT_PROFILE_READ / TENANT_PROFILE_UPDATE |
+| GET branding / PUT branding | TENANT_BRANDING_READ / TENANT_BRANDING_UPDATE |
+| GET settings / PUT generic setting | TENANT_SETTING_READ / TENANT_SETTING_UPDATE |
+| GET entitlements | TENANT_FEATURE_READ |
+| GET feature-settings / PUT feature preference | TENANT_FEATURE_CONFIGURE |
+| GET quotas / GET usage | TENANT_QUOTA_READ / TENANT_USAGE_READ |
+| GET subscription lists/current/detail | TENANT_SUBSCRIPTION_READ |
+| POST subscription renew/change-plan/cancel | TENANT_SUBSCRIPTION_MANAGE |
+| GET support requests/list/page/detail | TENANT_SUPPORT_READ |
+| POST support request / POST cancel request | TENANT_SUPPORT_CREATE / TENANT_SUPPORT_CANCEL |
+| GET exports/list/detail / POST export request | TENANT_EXPORT_READ / TENANT_EXPORT_REQUEST |
+
+Feature response rules:
+
+- `platformEnabled` = current plan baseline plus effective SuperAdmin override.
+- `tenantEnabled` = explicit BOOLEAN preference, otherwise **true**.
+- `operationalEnabled` = tenant ACTIVE AND platformEnabled AND tenantEnabled.
+- Legacy `isEnabled` remains equal to platformEnabled for backward compatibility.
+  Clients deciding whether a feature can operate must use operationalEnabled.
+- `source` remains PLAN or OVERRIDE and describes entitlement, not preference.
+  Existing overrideId/effectiveFrom/effectiveTo metadata remains unchanged.
+- Preferences use only existing TenantSetting: `feature.<canonical FeatureDefinition.Code>.enabled`,
+  ValueType BOOLEAN and string value `"true"` or `"false"`. Reads/activation create no rows.
+- Generic PUT settings rejects the entire reserved `feature.` namespace with 400,
+  case-insensitively after trimming. Dedicated feature API is the only API writer.
+- Dedicated PUT requires exact, case-sensitive canonical code; it never creates a feature.
+  Tenant must be ACTIVE, including when operated by SuperAdmin. Enabling without entitlement
+  is 409. Disabling is allowed even when entitlement is currently false, preserving an explicit
+  opt-out if entitlement later returns. No plan, override or business data is modified/deleted.
+- Key length and sensitive-key guards of TenantSetting still apply (120 characters total;
+  the reserved prefix/suffix leaves at most 104 characters for a configurable feature code).
+- Non-ACTIVE tenant reads are allowed and operationalEnabled is always false.
+  If there is no effective ACTIVE subscription, the plan baseline is false for inspection;
+  pending/future subscriptions are not promoted into entitlement. ACTIVE tenants without an
+  effective subscription retain the existing 409 behavior. Malformed legacy preference rows
+  resolve disabled; do not treat arbitrary old values as grants.
+
+### GET /api/tenants/{tenantId}/feature-settings
+
+Authorization: TENANT_FEATURE_CONFIGURE + tenant scope, or the transitional/admin rules above.
+No request body. Returns 200 with EffectiveEntitlementsResponse, using the same expanded
+feature DTO as GET entitlements. Errors: 401, 403, 404, 409.
+
+```json
+{
+  "tenantId": "11111111-1111-4111-8111-111111111111",
+  "tenantOperational": true,
+  "evaluatedAt": "2026-10-03T00:00:00Z",
+  "features": [{
+    "featureId": "44444444-4444-4444-8444-444444444444",
+    "code": "VOTING",
+    "name": "Voting",
+    "isEnabled": true,
+    "platformEnabled": true,
+    "tenantEnabled": false,
+    "operationalEnabled": false,
+    "source": "PLAN",
+    "overrideId": null,
+    "effectiveFrom": null,
+    "effectiveTo": null
+  }]
+}
+```
+
+### PUT /api/tenants/{tenantId}/feature-settings/{featureCode}
+
+Authorization: TENANT_FEATURE_CONFIGURE + tenant scope, or the transitional/admin rules above.
+Request (enabled is required and must be a JSON boolean):
+
+```json
+{
+  "enabled": false
+}
+```
+
+Returns 200 with the updated EffectiveFeatureResponse (one item, no envelope).
+400: invalid body or unsupported setting key; 401: unauthenticated;
+403: missing permission/wrong tenant; 404: unknown or noncanonical feature code;
+409: non-ACTIVE tenant, missing active subscription, denied entitlement, or write conflict.
+
+### PT-06 / PT-07 verification scenarios
+
+Use test-host claims for automation; no IAM role/permission database fixture is needed.
+Verify own-tenant association admin can read without explicit permissions, custom staff can
+configure only with TENANT_FEATURE_CONFIGURE and matching tenant_id, and both wrong-scope
+and missing-permission requests return 403 before disclosing resource existence. For example:
+
+```json
+{
+  "title": "Access denied",
+  "status": 403,
+  "detail": "The authenticated account does not have access to this tenant."
+}
+```
+
+Toggle an entitled feature false/true and verify platformEnabled never changes. Verify a
+denying override cannot be bypassed, an allowing override supplies entitlement even if the
+plan baseline is false, and SUSPENDED tenants are not operational and cannot mutate preference.
+A denied enable returns:
+
+```json
+{
+  "title": "Resource conflict",
+  "status": 409,
+  "detail": "The platform entitlement does not allow enabling this feature."
+}
+```
+
+Try generic settings with feature.VOTING.enabled (also mixed case/whitespace): expect 400
+and no new row. Check plan/override values and history remain intact after preference changes.
+No tables, migrations, IAM records, custom-role APIs or revocation semantics are added.
+
 ## 1. Prerequisites
 
 Phase 7 baseline, reviewed 2026-10-01. Start from repository root with .NET 8 SDK, restored packages and reachable PostgreSQL configured through the process environment/secret store.
@@ -874,7 +999,7 @@ Expected: 200; response keys `items`, `page`, `pageSize`, `totalCount`, `totalPa
 
 ### GET /api/tenants/{tenantId}/support-requests/page
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required); `page` (query, optional); `pageSize` (query, optional).
 
@@ -924,7 +1049,7 @@ Expected: 200; see response schema. Copy the resource ID from its creation/detai
 
 ### GET /api/tenants/{tenantId}/entitlements
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required).
 
@@ -934,7 +1059,7 @@ Expected: 200; response keys `tenantId`, `tenantOperational`, `evaluatedAt`, `fe
 
 ### GET /api/tenants/{tenantId}/quotas
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required).
 
@@ -944,7 +1069,7 @@ Expected: 200; response keys `tenantId`, `tenantOperational`, `evaluatedAt`, `qu
 
 ### GET /api/tenants/{tenantId}/usage
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required); `quotaId` (query, optional); `periodStart` (query, optional); `periodEnd` (query, optional).
 
@@ -954,7 +1079,7 @@ Expected: 200; response keys `usageSnapshotId`, `quota`, `usageValue`, `effectiv
 
 ### POST /api/tenants/{tenantId}/exports
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required).
 
@@ -964,7 +1089,7 @@ Expected: 201; response keys `exportPackageId`, `tenantId`, `requestedByAccountI
 
 ### GET /api/tenants/{tenantId}/exports
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required).
 
@@ -974,7 +1099,7 @@ Expected: 200; response keys `exportPackageId`, `tenantId`, `requestedByAccountI
 
 ### GET /api/tenants/{tenantId}/exports/{exportPackageId}
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required); `exportPackageId` (path, required).
 
@@ -984,7 +1109,7 @@ Expected: 200; response keys `exportPackageId`, `tenantId`, `requestedByAccountI
 
 ### GET /api/tenants/{tenantId}/subscriptions
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required); `page` (query, optional); `pageSize` (query, optional).
 
@@ -994,7 +1119,7 @@ Expected: 200; response keys `items`, `page`, `pageSize`, `totalCount`, `totalPa
 
 ### GET /api/tenants/{tenantId}/subscriptions/current
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required).
 
@@ -1004,7 +1129,7 @@ Expected: 200; response keys `subscriptionId`, `tenantId`, `planVersion`, `statu
 
 ### GET /api/tenants/{tenantId}/subscriptions/{subscriptionId}
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required); `subscriptionId` (path, required).
 
@@ -1014,7 +1139,7 @@ Expected: 200; response keys `subscriptionId`, `tenantId`, `planVersion`, `statu
 
 ### POST /api/tenants/{tenantId}/subscriptions/renew
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required).
 
@@ -1030,7 +1155,7 @@ Expected: 201; response keys `subscription`, `warnings`. Copy the resource ID fr
 
 ### POST /api/tenants/{tenantId}/subscriptions/change-plan
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required).
 
@@ -1046,7 +1171,7 @@ Expected: 201; response keys `subscription`, `warnings`. Copy the resource ID fr
 
 ### POST /api/tenants/{tenantId}/subscriptions/{subscriptionId}/cancel
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required); `subscriptionId` (path, required).
 
@@ -1063,7 +1188,7 @@ Expected: 200; response keys `subscriptionId`, `tenantId`, `planVersion`, `statu
 
 ### POST /api/tenants/{tenantId}/support-requests
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required).
 
@@ -1081,7 +1206,7 @@ Expected: 201; response keys `supportRequestId`, `tenantId`, `requesterAccountId
 
 ### GET /api/tenants/{tenantId}/support-requests
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required).
 
@@ -1091,7 +1216,7 @@ Expected: 200; response keys `supportRequestId`, `tenantId`, `requesterAccountId
 
 ### GET /api/tenants/{tenantId}/support-requests/{requestId}
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required); `requestId` (path, required).
 
@@ -1101,7 +1226,7 @@ Expected: 200; response keys `supportRequestId`, `tenantId`, `requesterAccountId
 
 ### POST /api/tenants/{tenantId}/support-requests/{requestId}/cancel
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required); `requestId` (path, required).
 
@@ -1111,7 +1236,7 @@ Expected: 200; response keys `supportRequestId`, `tenantId`, `requesterAccountId
 
 ### GET /api/tenants/{tenantId}/profile
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required).
 
@@ -1121,7 +1246,7 @@ Expected: 200; response keys `displayName`, `shortName`, `description`, `website
 
 ### PUT /api/tenants/{tenantId}/profile
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required).
 
@@ -1143,7 +1268,7 @@ Expected: 200; response keys `displayName`, `shortName`, `description`, `website
 
 ### GET /api/tenants/{tenantId}/branding
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required).
 
@@ -1153,7 +1278,7 @@ Expected: 200; response keys `logoObjectKey`, `faviconObjectKey`, `primaryColor`
 
 ### PUT /api/tenants/{tenantId}/branding
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required).
 
@@ -1172,7 +1297,7 @@ Expected: 200; response keys `logoObjectKey`, `faviconObjectKey`, `primaryColor`
 
 ### GET /api/tenants/{tenantId}/settings
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required).
 
@@ -1182,7 +1307,7 @@ Expected: 200; response keys `tenantSettingId`, `settingKey`, `settingValue`, `v
 
 ### PUT /api/tenants/{tenantId}/settings/{key}
 
-Token: ASSOCIATION_ADMIN with matching tenant_id, or SUPER_ADMIN.
+Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
 Path/query: `tenantId` (path, required); `key` (path, required).
 

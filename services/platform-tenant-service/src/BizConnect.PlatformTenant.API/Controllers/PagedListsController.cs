@@ -21,7 +21,7 @@ public sealed class PagedListsController(IPlatformListQueries queries, ICurrentA
     [Authorize(Policy = AuthorizationPolicies.TenantScopedOperator)]
     public async Task<ActionResult<PagedResponse<SupportRequestListItemResponse>>> TenantSupport(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20)
     {
-        authorizer.EnsureTenantAccess(tenantId);
+        authorizer.EnsureTenantAccess(tenantId, TenantPermissions.SupportRead);
         return Ok(await queries.GetSupportRequestsAsync(tenantId, page, pageSize, ct));
     }
 

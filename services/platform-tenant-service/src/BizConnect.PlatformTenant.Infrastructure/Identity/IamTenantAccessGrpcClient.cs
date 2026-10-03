@@ -70,18 +70,15 @@ public sealed class IamTenantAccessGrpcClient(IOptions<IamGrpcOptions> options)
                     request,
                     deadline: DateTime.UtcNow.AddSeconds(_options.TimeoutSeconds),
                     cancellationToken: timeout.Token);
-            if (!response.Succeeded && !response.AlreadyApplied)
-            {
-                throw new ConflictException(
-                    $"IAM tenant-access command was rejected ({response.ErrorCode}): {response.Message}");
-            }
+            IamTenantAccessFailureClassifier.EnsureSuccess(response);
         }
-        catch (RpcException exception) when (exception.StatusCode is
-            StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Cancelled)
+        catch (RpcException) when (cancellationToken.IsCancellationRequested)
         {
-            throw new ServiceUnavailableException(
-                "IAM gRPC tenant-access service is unavailable.",
-                exception);
+            throw new OperationCanceledException(cancellationToken);
+        }
+        catch (RpcException exception)
+        {
+            throw IamTenantAccessFailureClassifier.MapTransportFailure(exception);
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {

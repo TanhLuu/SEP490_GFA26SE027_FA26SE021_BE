@@ -11,6 +11,17 @@ namespace BizConnect.PlatformTenant.UnitTests;
 public sealed class AuthorizationPolicyTests
 {
     [Fact]
+    public async Task TenantPolicy_AllowsCustomIdentityButRequiresAuthentication()
+    {
+        using var provider = BuildProvider();
+        var authorization = provider.GetRequiredService<IAuthorizationService>();
+        Assert.True((await authorization.AuthorizeAsync(CreatePrincipal("CUSTOM_STAFF"), null,
+            AuthorizationPolicies.TenantScopedOperator)).Succeeded);
+        Assert.False((await authorization.AuthorizeAsync(new ClaimsPrincipal(new ClaimsIdentity()), null,
+            AuthorizationPolicies.TenantScopedOperator)).Succeeded);
+    }
+
+    [Fact]
     public async Task SuperAdminPolicy_AcceptsSuperAdminRole()
     {
         using var provider = BuildProvider();

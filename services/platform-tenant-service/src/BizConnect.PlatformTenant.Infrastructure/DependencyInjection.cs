@@ -31,6 +31,7 @@ public static class DependencyInjection
         };
         var outboxOptions = new OutboxProcessorOptions
         {
+            LeaseSeconds = ReadInt(configuration, $"{OutboxProcessorOptions.SectionName}:LeaseSeconds", 30),
             Enabled = ReadBool(
                 configuration,
                 $"{OutboxProcessorOptions.SectionName}:Enabled",
@@ -57,6 +58,8 @@ public static class DependencyInjection
                 900)
         };
         if (iamOptions.TimeoutSeconds is < 1 or > 120
+            || outboxOptions.LeaseSeconds <= iamOptions.TimeoutSeconds + OutboxProcessorOptions.LeaseSafetyMarginSeconds
+            || outboxOptions.LeaseSeconds > 3600
             || outboxOptions.BatchSize is < 1 or > 200
             || outboxOptions.PollingDelaySeconds is < 1 or > 3600
             || outboxOptions.MaxRetryCount is < 1 or > 100
@@ -73,6 +76,7 @@ public static class DependencyInjection
         services.AddSingleton<IOptions<OutboxProcessorOptions>>(Options.Create(outboxOptions));
         services.AddSingleton<IIamTenantAccessService, IamTenantAccessGrpcClient>();
         services.AddScoped<ITenantRepository, TenantRepository>();
+        services.AddSingleton<ITenantIdentityGenerator, TenantIdentityGenerator>();
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
         services.AddScoped<IPlatformListQueries, PlatformListQueries>();
         services.AddScoped<ITenantActivationRepository, TenantActivationRepository>();

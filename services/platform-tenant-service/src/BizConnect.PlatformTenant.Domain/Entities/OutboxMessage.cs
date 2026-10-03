@@ -35,6 +35,30 @@ public sealed class OutboxMessage
 
     public DateTimeOffset? NextAttemptAt { get; private set; }
 
+    public Guid? ClaimToken { get; private set; }
+
+    public DateTimeOffset? LeaseUntil { get; private set; }
+
+    public void Claim(Guid claimToken, DateTimeOffset now, TimeSpan leaseDuration)
+    {
+        Guard.NotEmpty(claimToken, nameof(ClaimToken));
+        if (leaseDuration <= TimeSpan.Zero)
+            throw new DomainValidationException("Lease duration must be positive.");
+        if (Status == OutboxMessageStatus.PUBLISHED
+            || (Status == OutboxMessageStatus.FAILED && !NextAttemptAt.HasValue)
+            || NextAttemptAt > now
+            || (ClaimToken.HasValue && (!LeaseUntil.HasValue || LeaseUntil > now)))
+            throw new DomainValidationException("Outbox message is not claimable.");
+        ClaimToken = claimToken;
+        LeaseUntil = now.ToUniversalTime().Add(leaseDuration);
+    }
+
+    private void ClearClaim()
+    {
+        ClaimToken = null;
+        LeaseUntil = null;
+    }
+
     public static OutboxMessage Create(
         Guid eventId,
         string? eventType,
@@ -75,6 +99,7 @@ public sealed class OutboxMessage
         PublishedAt = publishedAt.ToUniversalTime();
         NextAttemptAt = null;
         LastError = null;
+        ClearClaim();
     }
 
     public void MarkFailed(
@@ -91,6 +116,17 @@ public sealed class OutboxMessage
         RetryCount++;
         LastError = Guard.Required(error, 2000, nameof(LastError));
         NextAttemptAt = failedAt.ToUniversalTime().Add(retryDelay);
+        ClearClaim();
+    }
+
+    public void MarkTerminalFailure(string? error)
+    {
+        LastError = Guard.Required(error, 2000, nameof(LastError));
+        Status = OutboxMessageStatus.FAILED;
+        RetryCount++;
+        // FAILED without a next attempt is terminal; the record remains available for operations.
+        NextAttemptAt = null;
+        ClearClaim();
     }
 
     private static string ValidatePayload(string? payload)

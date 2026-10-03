@@ -127,18 +127,6 @@ public sealed class TenantActivationRepository(PlatformTenantDbContext dbContext
                     $"Verified payment cannot be applied while Tenant status is {state.Tenant.Status}.");
             }
 
-            if (startedProvisioning)
-            {
-                var administratorAccountId = await GetAdministratorCandidateAsync(
-                    payment.TenantId,
-                    cancellationToken);
-                AddIamOutboxMessage(
-                    IntegrationEventTypes.AssociationAdminAccessPreparationRequested,
-                    administratorAccountId,
-                    payment.TenantId,
-                    receivedAt);
-            }
-
             inbox.MarkProcessed(receivedAt);
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
@@ -385,18 +373,7 @@ public sealed class TenantActivationRepository(PlatformTenantDbContext dbContext
         Guid tenantId,
         DateTimeOffset occurredAt)
     {
-        var commandId = Guid.NewGuid();
-        var payload = JsonSerializer.Serialize(
-            new AssociationAdminAccessCommand(commandId, accountId, tenantId),
-            SerializerOptions);
-        dbContext.OutboxMessages.Add(OutboxMessage.Create(
-            commandId,
-            eventType,
-            "Tenant",
-            tenantId,
-            PayloadVersion,
-            payload,
-            occurredAt));
+        dbContext.OutboxMessages.Add(AssociationAdminAccessRequest.Create(eventType, accountId, tenantId, occurredAt));
     }
 
     private static void EnsureSameInboxPayload(InboxMessage inbox, string serializedPayload)

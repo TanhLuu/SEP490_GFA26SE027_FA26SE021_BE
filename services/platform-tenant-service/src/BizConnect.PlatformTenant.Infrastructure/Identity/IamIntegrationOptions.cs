@@ -11,6 +11,8 @@ public sealed class IamGrpcOptions
 
 public sealed class OutboxProcessorOptions
 {
+    public const int LeaseSafetyMarginSeconds = 5;
+    public int LeaseSeconds { get; init; } = 30;
     public const string SectionName = "OutboxProcessor";
 
     public bool Enabled { get; init; }

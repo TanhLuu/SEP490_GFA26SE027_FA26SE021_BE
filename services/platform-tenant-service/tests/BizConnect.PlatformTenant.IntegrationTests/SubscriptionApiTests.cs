@@ -23,9 +23,10 @@ public sealed class SubscriptionApiTests
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RegistrationThroughFutureTerm_EndToEndPreservesHistoryAndIsolation(bool changePlan)
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task RegistrationThroughFutureTerm_EndToEndPreservesHistoryAndIsolation(bool changePlan, bool samePlan)
     {
         await using var factory = new PlatformTenantWebApplicationFactory(true);
         factory.Clock.SetUtcNow(Now);
@@ -34,8 +35,17 @@ public sealed class SubscriptionApiTests
         var approved = await TenantActivationApiTests.CreateApprovedTenantAsync(applicant, admin);
         var id = approved.Tenant.TenantId;
         Assert.Equal(TenantStatus.PENDING, approved.Tenant.Status);
+        using var initialReader = factory.CreateAuthenticatedClient(tenantId: id, role: "ASSOCIATION_ADMIN");
+        var initial = await AssertOperationRoundtrip(factory, initialReader, id, approved.Subscription.SubscriptionId, SubscriptionOperation.INITIAL);
+        Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, initial.Status);
+        Assert.Null(initial.BillingInvoiceId);
+        Assert.False(initial.PaymentVerified);
         var initialPayment = Payment(id, approved.Subscription.SubscriptionId);
         Assert.Equal("PROVISIONING", (await Pay(factory, initialPayment)).TenantStatus);
+        Assert.Equal(0, await Transition(factory));
+        initial = await AssertOperationRoundtrip(factory, initialReader, id, initial.SubscriptionId, SubscriptionOperation.INITIAL);
+        Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, initial.Status);
+        Assert.True(initial.PaymentVerified);
         await using (var scope = factory.Services.CreateAsyncScope())
             Assert.Equal(1, (await scope.ServiceProvider.GetRequiredService<IOutboxDispatcher>().DispatchDueAsync(default)).Published);
         await Post<TenantActivationResult>(admin, $"/api/admin/tenants/{id}/complete-provisioning", null, HttpStatusCode.OK);
@@ -56,19 +66,21 @@ public sealed class SubscriptionApiTests
         var current = await tenant.GetFromJsonAsync<SubscriptionResponse>($"/api/tenants/{id}/subscriptions/current", Json);
         var targetVersion = current!.PlanVersion.PlanVersionId;
         Guid? featureId = null;
-        if (changePlan)
         {
             var feature = await Post<FeatureDefinitionResponse>(admin, "/api/admin/platform/features", new CreateFeatureDefinitionRequest("NEW_FEATURE", "New feature", null, CatalogStatus.ACTIVE), HttpStatusCode.Created);
             featureId = feature.FeatureId;
             var quota = await Post<QuotaDefinitionResponse>(admin, "/api/admin/platform/quotas", new CreateQuotaDefinitionRequest("TARGET_LIMIT", "Target limit", "members", null), HttpStatusCode.Created);
-            var plan = await Post<PlatformPlanResponse>(admin, "/api/admin/platform/plans", new CreatePlatformPlanRequest("NEXT_PLAN", "Next plan", null, CatalogStatus.ACTIVE), HttpStatusCode.Created);
-            var version = await Post<PlanVersionResponse>(admin, $"/api/admin/platform/plans/{plan.PlanId}/versions", new CreatePlanVersionRequest
+            var targetPlanId = current.PlanVersion.PlanId;
+            if (!samePlan)
+                targetPlanId = (await Post<PlatformPlanResponse>(admin, "/api/admin/platform/plans", new CreatePlatformPlanRequest("NEXT_PLAN", "Next plan", null, CatalogStatus.ACTIVE), HttpStatusCode.Created)).PlanId;
+            var version = await Post<PlanVersionResponse>(admin, $"/api/admin/platform/plans/{targetPlanId}/versions", new CreatePlanVersionRequest
             {
-                VersionNo = 1,
-                PriceAmount = 123m,
+                VersionNo = samePlan ? 2 : 1,
+                // Equal prices cannot classify the requested historical operation.
+                PriceAmount = current.PlanVersion.PriceAmount,
                 Currency = "VND",
                 BillingPeriod = BillingPeriod.MONTHLY,
-                EffectiveFrom = Now.AddDays(-1),
+                EffectiveFrom = Now.AddHours(-1),
                 Features = [new(feature.FeatureId, true)],
                 Quotas = [new(quota.QuotaId, 10m)]
             }, HttpStatusCode.Created);
@@ -80,6 +92,11 @@ public sealed class SubscriptionApiTests
         var route = $"/api/tenants/{id}/subscriptions/{(changePlan ? "change-plan" : "renew")}";
         var created = await Post<SubscriptionChangeResponse>(tenant, route, new RenewSubscriptionRequest(targetVersion), HttpStatusCode.Created);
         var next = created.Subscription;
+        var expectedOperation = changePlan ? SubscriptionOperation.CHANGE_PLAN : SubscriptionOperation.RENEW;
+        next = await AssertOperationRoundtrip(factory, tenant, id, next.SubscriptionId, expectedOperation);
+        Assert.Equal(samePlan, next.PlanVersion.PlanId == current.PlanVersion.PlanId);
+        Assert.NotEqual(current.PlanVersion.PlanVersionId, next.PlanVersion.PlanVersionId);
+        Assert.Equal(samePlan ? 2 : 1, next.PlanVersion.VersionNo);
         if (changePlan)
         {
             Assert.Equal("USAGE_EXCEEDS_TARGET_QUOTA", Assert.Single(created.Warnings).Code);
@@ -88,6 +105,7 @@ public sealed class SubscriptionApiTests
         Assert.Equal(current.EndsAt, next.StartsAt);
         Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, next.Status);
         Assert.False(next.PaymentVerified);
+        Assert.Null(next.BillingInvoiceId);
         Assert.NotEqual(current.SubscriptionId, next.SubscriptionId);
         using var duplicateChange = await tenant.PostAsJsonAsync(route, new RenewSubscriptionRequest(targetVersion), Json);
         Assert.Equal(HttpStatusCode.Conflict, duplicateChange.StatusCode);
@@ -105,6 +123,11 @@ public sealed class SubscriptionApiTests
         }
         var futurePayment = Payment(id, next.SubscriptionId);
         Assert.Equal("PENDING_PAYMENT", (await Pay(factory, futurePayment)).SubscriptionStatus);
+        var paidFuture = await AssertOperationRoundtrip(factory, tenant, id, next.SubscriptionId, expectedOperation);
+        Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, paidFuture.Status);
+        Assert.Equal(futurePayment.InvoiceId, paidFuture.BillingInvoiceId);
+        Assert.True(paidFuture.PaymentVerified);
+        Assert.False(paidFuture.TenantOperational);
         Assert.True((await Pay(factory, futurePayment)).WasDuplicateEvent);
         // JSONB can reorder fields/whitespace; semantic event identity must survive normalization.
         await using (var scope = factory.Services.CreateAsyncScope())
@@ -113,7 +136,10 @@ public sealed class SubscriptionApiTests
             using var document = JsonDocument.Parse(JsonSerializer.Serialize(futurePayment, Json));
             var reordered = document.RootElement.EnumerateObject().Reverse().ToDictionary(p => p.Name, p => p.Value.Clone());
             var serialized = JsonSerializer.Serialize(reordered, new JsonSerializerOptions { WriteIndented = true });
-            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE inbox_messages SET payload = {serialized} WHERE event_id = {futurePayment.EventId}");
+            if (db.Database.IsNpgsql())
+                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE inbox_messages SET payload = CAST({serialized} AS jsonb) WHERE event_id = {futurePayment.EventId}");
+            else
+                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE inbox_messages SET payload = {serialized} WHERE event_id = {futurePayment.EventId}");
         }
         Assert.True((await Pay(factory, futurePayment)).WasDuplicateEvent);
         await Assert.ThrowsAsync<ConflictException>(() => Pay(factory, futurePayment with { InvoiceId = Guid.NewGuid() }));
@@ -126,6 +152,7 @@ public sealed class SubscriptionApiTests
         Assert.Equal(2, await Transition(factory));
         Assert.Equal(0, await Transition(factory));
         Assert.Equal(next.SubscriptionId, (await tenant.GetFromJsonAsync<SubscriptionResponse>($"/api/tenants/{id}/subscriptions/current", Json))!.SubscriptionId);
+        Assert.Equal(TenantSubscriptionStatus.ACTIVE, (await AssertOperationRoundtrip(factory, tenant, id, next.SubscriptionId, expectedOperation)).Status);
         var after = await tenant.GetFromJsonAsync<EffectiveEntitlementsResponse>($"/api/tenants/{id}/entitlements", Json);
         if (featureId.HasValue) Assert.True(after!.Features.Single(f => f.FeatureId == featureId).IsEnabled);
         var history = await tenant.GetFromJsonAsync<PagedResponse<SubscriptionResponse>>($"/api/tenants/{id}/subscriptions?pageSize=1", Json);
@@ -154,6 +181,23 @@ public sealed class SubscriptionApiTests
         await Post<TenantLifecycleResponse>(admin, $"/api/admin/tenants/{id}/close", new TenantLifecycleRequest("Closed"), HttpStatusCode.OK);
         Assert.Equal(HttpStatusCode.Conflict, (await tenant.PostAsJsonAsync(route, new RenewSubscriptionRequest(targetVersion), Json)).StatusCode);
         Assert.Equal(2, (await tenant.GetFromJsonAsync<PagedResponse<SubscriptionResponse>>($"/api/tenants/{id}/subscriptions", Json))!.TotalCount);
+    }
+
+    private static async Task<SubscriptionResponse> AssertOperationRoundtrip(PlatformTenantWebApplicationFactory factory,
+        HttpClient client, Guid tenantId, Guid subscriptionId, SubscriptionOperation operation)
+    {
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+            var term = await db.TenantSubscriptions.AsNoTracking().SingleAsync(s => s.SubscriptionId == subscriptionId);
+            Assert.Equal(operation, term.Operation);
+            var invoice = await db.OutboxMessages.AsNoTracking().SingleAsync(m => m.AggregateId == subscriptionId && m.EventType == SubscriptionInvoiceRequest.EventType);
+            Assert.Equal(operation.ToString(), JsonSerializer.Deserialize<PlatformSubscriptionInvoiceRequested>(invoice.Payload, Json)!.Operation);
+        }
+        var response = (await client.GetFromJsonAsync<SubscriptionResponse>($"/api/tenants/{tenantId}/subscriptions/{subscriptionId}", Json))!;
+        Assert.Equal(operation, response.Operation);
+        Assert.Equal(response.BillingInvoiceId.HasValue, response.PaymentVerified);
+        return response;
     }
 
     private static PlatformSubscriptionPaymentVerified Payment(Guid tenantId, Guid subscriptionId) => new(Guid.NewGuid(), Guid.NewGuid(), tenantId, subscriptionId, Now, Now, null);
