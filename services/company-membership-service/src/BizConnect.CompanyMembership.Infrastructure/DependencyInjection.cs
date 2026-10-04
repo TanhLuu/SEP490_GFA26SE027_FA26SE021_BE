@@ -13,6 +13,21 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         services.AddDbContext<CompanyMembershipDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddScoped<Application.Business.ICompanyStore, Business.CompanyStore>();
+        services.AddSingleton(Delivery.RabbitMqOptions.Read(configuration));
+        services.AddSingleton<Delivery.RabbitMqConnection>();
+        services.AddSingleton<Delivery.BillingInboxConsumer>();
+        services.AddHostedService<Delivery.BillingInboxWorker>();
+        services.AddHealthChecks().AddCheck<Delivery.CompanyReadiness>("company_readiness", tags: ["ready"]);
+        services.AddSingleton<Application.Business.IBillingCallCredentials, Business.JwtBillingCallCredentials>();
+        services.AddScoped<Application.Business.IBillingMembershipFeeClient>(provider =>
+            new Business.BillingMembershipFeeClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+            { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 262144 },
+            provider.GetRequiredService<Application.Business.IBillingCallCredentials>(), configuration["BillingApi:BaseUrl"], configuration["BillingApi:AllowedAuthority"]));
+        services.AddSingleton<Application.Business.ITargetTenantValidation, Identity.UnverifiedTargetTenantValidation>();
+        services.AddSingleton<Application.Business.IIamIdentity>(_ =>
+            new Identity.IamHttpIdentity(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+            { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 262144 }, configuration["IamApi:BaseUrl"], configuration));
         return services;
     }
 }

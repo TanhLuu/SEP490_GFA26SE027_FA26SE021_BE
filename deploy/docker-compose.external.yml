@@ -11,7 +11,9 @@ services:
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres-pgvector;Port=5432;Database=platform_tenant_db;Username=platform_tenant_user;Password=${PLATFORM_TENANT_DB_PASSWORD:-platform_tenant_dev_password}"
   company-membership-service:
-    depends_on: !reset {}
+    depends_on: !override
+      rabbitmq:
+        condition: service_healthy
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres-pgvector;Port=5432;Database=company_membership_db;Username=company_membership_user;Password=${COMPANY_MEMBERSHIP_DB_PASSWORD:-company_membership_dev_password}"
   community-event-service:

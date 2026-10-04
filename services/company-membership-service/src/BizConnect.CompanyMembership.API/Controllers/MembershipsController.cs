@@ -1,0 +1,21 @@
+using BizConnect.CompanyMembership.Application.Business;
+using BizConnect.CompanyMembership.Domain.Entities;
+using BizConnect.CompanyMembership.Domain.Enums;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BizConnect.CompanyMembership.API.Controllers;
+
+[ApiController, Authorize, Route("api/association/tenants/{tenantId:guid}/memberships"), RequestSizeLimit(65536)]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class MembershipsController(MembershipApprovalService service, MembershipLifecycleService lifecycle) : ControllerBase
+{
+    [HttpGet] public Task<MembershipPage<Membership>> List(Guid tenantId, CancellationToken ct, [FromQuery] MembershipStatus? status = null, [FromQuery] Guid? tagId = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => lifecycle.ListAsync(tenantId, status, tagId, page, pageSize, ct);
+    [HttpGet("{membershipId:guid}")] public Task<Membership> Get(Guid tenantId, Guid membershipId, CancellationToken ct) => service.GetAsync(tenantId, membershipId, ct);
+    [HttpGet("{membershipId:guid}/history")] public Task<IReadOnlyList<MembershipHistory>> History(Guid tenantId, Guid membershipId, CancellationToken ct) => lifecycle.HistoryAsync(tenantId, membershipId, ct);
+    [HttpPost("{membershipId:guid}/suspend")] public Task<Membership> Suspend(Guid tenantId, Guid membershipId, MembershipActionInput input, CancellationToken ct) => lifecycle.TransitionAsync(tenantId, membershipId, MembershipStatus.SUSPENDED, input, ct);
+    [HttpPost("{membershipId:guid}/expire")] public Task<Membership> Expire(Guid tenantId, Guid membershipId, MembershipActionInput input, CancellationToken ct) => lifecycle.TransitionAsync(tenantId, membershipId, MembershipStatus.EXPIRED, input, ct);
+    [HttpPost("{membershipId:guid}/cancel")] public Task<Membership> Cancel(Guid tenantId, Guid membershipId, MembershipActionInput input, CancellationToken ct) => lifecycle.TransitionAsync(tenantId, membershipId, MembershipStatus.CANCELLED, input, ct);
+    [HttpPost("{membershipId:guid}/billing-invoice/retry")] public Task<MembershipInvoiceResult> Retry(Guid tenantId, Guid membershipId, VersionCommand input, CancellationToken ct)
+        => service.RetryAsync(tenantId, membershipId, input, ct);
+}

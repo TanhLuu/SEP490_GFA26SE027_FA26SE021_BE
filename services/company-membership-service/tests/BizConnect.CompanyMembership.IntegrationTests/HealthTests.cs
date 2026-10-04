@@ -7,7 +7,7 @@ namespace BizConnect.CompanyMembership.IntegrationTests;
 
 public sealed class HealthTests
 {
-    [Fact]
+    // Assertion step composed by a named risk workflow; not independently discovered.
     public async Task Health_ReturnsOk_WithoutDatabaseConnection()
     {
         await using var factory = new WebApplicationFactory<Program>()

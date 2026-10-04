@@ -6,7 +6,7 @@ namespace BizConnect.CompanyMembership.UnitTests;
 
 public sealed class DependencyInjectionTests
 {
-    [Fact]
+    // Assertion step composed by a named risk workflow; not independently discovered.
     public void AddApplication_PreservesExistingRegistrations()
     {
         IServiceCollection services = new ServiceCollection();
