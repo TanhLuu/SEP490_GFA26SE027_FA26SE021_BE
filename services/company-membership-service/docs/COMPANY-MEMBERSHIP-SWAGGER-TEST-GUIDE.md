@@ -1,6 +1,6 @@
 # Company & Membership — Swagger test guide
 
-## Phase 7 — identity và security hiện tại
+## Phase 8 — identity và security hiện tại
 
 Company kiểm chứng access JWT **RS256** bằng PUBLIC KEY trước khi gọi IAM; exact issuer/audience/kid, typJWT, lifetime/skew30s và UUID sub/sid/sst/jti, iat=nbf/exp. Contract IAM Development dùng issuer=https://localhost:5100, audience=bizconnect.local, kid=iam-development-v1: đây là audience IAM đã công bố, không phải audience billing-payment-service và không tự tạo Company audience.
 
@@ -8,13 +8,13 @@ Deployment cung cấp CompanyUserAuthentication__Issuer, __Audience, __KeyId, __
 
 Sau crypto, /api/accounts/me kiểm tra ACTIVE/verified account và accountId khớp JWT; /api/accounts/me/permissions kiểm tra SYSTEM role trong đúng context. IAM thực thi session/stamp/device/MFA/revocation; Company không cache authority và không tự suy ra role/scope từ JWT hoặc X-* headers. AA chỉ own Tenant; BO chỉ own Company; SA không thay AA trong governance. CUSTOM/UNIT deny vì actual catalog chưa công bố delegated Company permission/UNIT-to-Tenant grant.
 
-Body JSON metadata tối đa1MiB; vượt limit→413 REQUEST_TOO_LARGE, không raw diagnostics. Description/information text≤4000, decision reason≤2000, Company contact value≤500; các giới hạn UUID/enum/version/page≤100/search≤255/hierarchy/UTC hiện có được giữ. Không binary upload, không schema change.
+Kestrel giới hạn body toàn cục 1MiB; business controllers có RequestSizeLimit riêng 65.536 bytes. Vượt giới hạn tương ứng→413 REQUEST_TOO_LARGE, không raw diagnostics. Description/information text≤4000, decision reason≤2000, Company contact value≤500; các giới hạn UUID/enum/version/page≤100/search≤255/hierarchy/UTC hiện có được giữ. Không binary upload, không schema change.
 
-Suite giữ **19 discovered =5 Unit+14 Integration/System**; thêm assertion vào existing workflows, không thêm Fact/Theory. Current fresh result/evidence nằm ở test-report §6. HTTPS5102, Development110paths145operations, ProductionSwagger404; Docker app/UID1654/HTTP8080. Controlled AMQPS consumer kiểm tra CA/hostname/ACL; không đánh đồng với external Production deployment.
+Suite giữ **19 discovered =5 Unit+14 Integration/System**; thêm assertion vào existing workflows, không thêm Fact/Theory. Current fresh Phase8 result/evidence nằm ở test-report §6. HTTPS5102, Development110paths145operations, ProductionSwagger404; Docker app/UID1654/HTTP8080. Controlled AMQPS consumer kiểm tra CA/hostname/ACL; không đánh đồng với external Production deployment.
 
 Real IAM deployment/public trust, external Production AMQPS certificate/credentials/ACL và real MoMo transaction vẫn chưa verified. Company Outbox publisher, renewal/proration/recalculation/refund policy/Event Fee/Platform Subscription vẫn deferred.
 
-**FINAL REPORT 5 CONSOLIDATION DEFERRED TO COMPANY PHASE 8**
+**Report 5: canonical source được tổng hợp ở Phase 8; UAT/sign-off `<TBD>`.**
 
 
 Development: https://localhost:5102/swagger. JSON: /swagger/v1/swagger.json; **110 paths /145 operations**. /health200 ngoài Swagger. Authorize bằng access token thật của IAM, không role/account/company/tenant headers. Nếu IAM chưa chạy/không xác minh được →503; không bypass.
@@ -262,7 +262,7 @@ Controlled tests dùng production RS256 signer và Billing-compatible HTTP host:
 
 Không Swagger endpoint để giả payment/broker event. Internal trusted handler billing.invoice.status_changed.v1/version1 kiểm tra invoice/source/application/tenant/company/payer/payee; PAID→ACTIVE +history/Outbox/Inbox PROCESSED atomic. Duplicate không đổi history/timestamps. Wrong type/version/unknown status/correlation→safe FAILED Inbox/no activation; retry failed correlation sau provision được hỗ trợ. PARTIALLY_PAID/ISSUED/OVERDUE/VOID không activate; REFUNDED không auto-cancel. Không free-form status PATCH, payment engine, MoMo callback/network/credentials, Billing DB hoặc cross-DB FK.
 
-Persistence vẫn32 tables/278 columns/2 migrations. Real financial execution, renewal/recalculation/refund policy/Event Fee/Platform Subscription deferred. HISTORY Phase5 controlled78/78 không phải live payment proof; current Phase6 broker workflows cũng không chứng minh real MoMo payment.
+Persistence vẫn32 tables/278 columns/2 migrations. Real financial execution, renewal/recalculation/refund policy/Event Fee/Platform Subscription deferred. HISTORY Phase5 controlled78/78 không phải live payment proof; current controlled broker workflows cũng không chứng minh real MoMo payment.
 
 Errors:400 invalid request;401 anonymous/invalid Bearer;403 actor/scope/owner/email không đủ;404 missing permitted resource;409 lifecycle/unique/version conflict;503 IAM/DB dependency; response ProblemDetails/code/traceId, không SQL/token/private values.
 
@@ -330,4 +330,4 @@ Business Swagger vẫn **110 paths /145 operations**, HTTPS localhost5102; Devel
 
 Paid approval/invoice201/200 chỉ PENDING_FEE. Reload Membership để thấy ACTIVE sau trusted Billing PAID delivery; FE/Swagger không được gửi giả payment status hoặc claim authority bằng X-Role/X-Service. Non-PAID/REFUNDED không kích hoạt/cancel. Dùng controlled broker workflows để thử PAID/duplicate, invalid producer/version/DLQ, outage/recovery; không đổi actual admin/BO/SA/CUSTOM rules.
 
-RabbitMQ thật và production publisher/consumer có kiểm chứng; **real MoMo payment và external Production broker deployment NOT VERIFIED**. Fresh consolidated suite gồm19 workflows, không còn49 ordinary API discoveries riêng. Canonical Report5 finalization deferred Phase8.
+RabbitMQ thật và production publisher/consumer có kiểm chứng; **real MoMo payment và external Production broker deployment NOT VERIFIED**. Fresh Phase 8 suite gồm19 workflows; API/broker workflows nằm trong14 Integration, không cộng thêm. Canonical Report 5 source đã finalized; human UAT/sign-off `<TBD>`.

@@ -1,6 +1,6 @@
 # Company & Membership — FE integration
 
-## Phase 7 — identity và security hiện tại
+## Phase 8 — identity và security hiện tại
 
 Company kiểm chứng access JWT **RS256** bằng PUBLIC KEY trước khi gọi IAM; exact issuer/audience/kid, typJWT, lifetime/skew30s và UUID sub/sid/sst/jti, iat=nbf/exp. Contract IAM Development dùng issuer=https://localhost:5100, audience=bizconnect.local, kid=iam-development-v1: đây là audience IAM đã công bố, không phải audience billing-payment-service và không tự tạo Company audience.
 
@@ -8,13 +8,13 @@ Deployment cung cấp CompanyUserAuthentication__Issuer, __Audience, __KeyId, __
 
 Sau crypto, /api/accounts/me kiểm tra ACTIVE/verified account và accountId khớp JWT; /api/accounts/me/permissions kiểm tra SYSTEM role trong đúng context. IAM thực thi session/stamp/device/MFA/revocation; Company không cache authority và không tự suy ra role/scope từ JWT hoặc X-* headers. AA chỉ own Tenant; BO chỉ own Company; SA không thay AA trong governance. CUSTOM/UNIT deny vì actual catalog chưa công bố delegated Company permission/UNIT-to-Tenant grant.
 
-Body JSON metadata tối đa1MiB; vượt limit→413 REQUEST_TOO_LARGE, không raw diagnostics. Description/information text≤4000, decision reason≤2000, Company contact value≤500; các giới hạn UUID/enum/version/page≤100/search≤255/hierarchy/UTC hiện có được giữ. Không binary upload, không schema change.
+Kestrel giới hạn body toàn cục 1MiB; business controllers có RequestSizeLimit riêng 65.536 bytes. Vượt giới hạn tương ứng→413 REQUEST_TOO_LARGE, không raw diagnostics. Description/information text≤4000, decision reason≤2000, Company contact value≤500; các giới hạn UUID/enum/version/page≤100/search≤255/hierarchy/UTC hiện có được giữ. Không binary upload, không schema change.
 
-Suite giữ **19 discovered =5 Unit+14 Integration/System**; thêm assertion vào existing workflows, không thêm Fact/Theory. Current fresh result/evidence nằm ở test-report §6. HTTPS5102, Development110paths145operations, ProductionSwagger404; Docker app/UID1654/HTTP8080. Controlled AMQPS consumer kiểm tra CA/hostname/ACL; không đánh đồng với external Production deployment.
+Suite giữ **19 discovered =5 Unit+14 Integration/System**; thêm assertion vào existing workflows, không thêm Fact/Theory. Current fresh Phase8 result/evidence nằm ở test-report §6. HTTPS5102, Development110paths145operations, ProductionSwagger404; Docker app/UID1654/HTTP8080. Controlled AMQPS consumer kiểm tra CA/hostname/ACL; không đánh đồng với external Production deployment.
 
 Real IAM deployment/public trust, external Production AMQPS certificate/credentials/ACL và real MoMo transaction vẫn chưa verified. Company Outbox publisher, renewal/proration/recalculation/refund policy/Event Fee/Platform Subscription vẫn deferred.
 
-**FINAL REPORT 5 CONSOLIDATION DEFERRED TO COMPANY PHASE 8**
+**Report 5: canonical source được tổng hợp ở Phase 8; UAT/sign-off `<TBD>`.**
 
 
 Base Development HTTPS https://localhost:5102; Swagger110 paths/145 operations. [Endpoint inventory và test](COMPANY-MEMBERSHIP-SWAGGER-TEST-GUIDE.md). Chỉ gửi Authorization: Bearer <IAM_ACCESS_TOKEN>; không role/account/company/tenant hoặc membership/connected identity headers.
@@ -206,4 +206,4 @@ Child writes dùng latest Membership.version (contacts/assignment/participation/
 
 Billing event transport đã có: persisted Billing Outbox→RabbitMQ→Company transactional Inbox. Invoice provisioned vẫn PENDING_FEE; UI reload/poll scoped Membership GET theo cadence hợp lý và dùng status thực. Chỉ trusted PAID cùng correlation mới ACTIVE; event duplicate không đổi activatedAt hoặc tạo thêm History/Company Outbox. Non-PAID giữ pending, REFUNDED không tự cancel. FE không gọi internal handler, không truy cập broker và không gửi payment status/identity headers để activate.
 
-Health readiness503 khi enabled broker unavailable là dependency outage; liveness vẫn200 và process tự reconnect. Đừng diễn giải APPROVED/Invoice PROVISIONED/redirect từ MoMo là ACTIVE. Không expose broker password/service JWT/exception. RabbitMQ integration verified với actual isolated runtimes; real MoMo transaction/live IAM/external Production broker deployment chưa verified. Company32 tables/278 columns/2 migrations unchanged; renewal/recalculation/refund policy còn deferred. Final Report5 consolidation Phase8.
+Health readiness503 khi enabled broker unavailable là dependency outage; liveness vẫn200 và process tự reconnect. Đừng diễn giải APPROVED/Invoice PROVISIONED/redirect từ MoMo là ACTIVE. Không expose broker password/service JWT/exception. RabbitMQ integration verified với actual isolated runtimes; real MoMo transaction/live IAM/external Production broker deployment chưa verified. Company32 tables/278 columns/2 migrations unchanged; renewal/recalculation/refund policy còn deferred. Report 5 đã được tổng hợp trong canonical test source; human sign-off vẫn `<TBD>`.

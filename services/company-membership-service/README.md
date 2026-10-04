@@ -1,6 +1,6 @@
 # Company & Membership Service
 
-Phase1–4B retained. Phase5: production RS256 trusted Billing client/internal fee policy, Membership lifecycle/change requests/contacts/tags/units/offers; explicit current requirements and actual implementation authoritative.
+Phase 8 tổng hợp audit và release readiness cho phạm vi đã triển khai. Production RS256 IAM/Billing adapters, Membership workflows và controlled RabbitMQ/AMQPS đã có; kết quả fresh và giới hạn triển khai nằm trong docs/testing/COMPANY-MEMBERSHIP-TEST-REPORT-SOURCE.md.
 
 ## Ranh giới và kiến trúc
 
@@ -116,14 +116,14 @@ Docker Phase5 fresh original Dockerfile build/smoke PASS, USER app UID1654/HTTP8
 
 ## Deferred / NOT DEFINED
 
-DEFERRED: Company Outbox publisher, real Billing MoMo PaymentIntent/IPN/Query/PAID execution, renewal fee obligation, upgrade/downgrade fee recalculation, refund→Membership policy, Event Fee/Platform Subscription, IAM BUSINESS_OWNER consumer, binary upload/member-aware directory/connected context/legal re-verification. **COMPANY DIRECTORY: FOUNDATION / PARTIAL ONLY.** Next step: Company Phase8 final audit/Report5 consolidation; do not weaken current fail-closed adapters.
+DEFERRED: Company Outbox publisher, real Billing MoMo PaymentIntent/IPN/Query/PAID execution, renewal fee obligation, upgrade/downgrade fee recalculation, refund→Membership policy, Event Fee/Platform Subscription, IAM BUSINESS_OWNER consumer, binary upload/member-aware directory/connected context/legal re-verification. **COMPANY DIRECTORY: FOUNDATION / PARTIAL ONLY.** Phase 8 technical verification and Report 5 consolidation are finalized in the canonical test source; human UAT/sign-off remains `<TBD>`.
 
 Concurrent same-Tenant application policy, information-request deadline, registration reapplication after rejection, Company status admin transitions, legal re-verification, Industry admin/taxonomy và các business rule ngoài prompt: **NOT DEFINED**. Không local IAM tables/role assignment, Business Staff, Company CUSTOM RBAC, payment engine hay cross-database access.
 
 Canonical docs: [Swagger guide](docs/COMPANY-MEMBERSHIP-SWAGGER-TEST-GUIDE.md), [Runbook](docs/COMPANY-MEMBERSHIP-RUNBOOK.md), [FE guide](docs/COMPANY-MEMBERSHIP-FE-INTEGRATION.md), [Test report](docs/testing/COMPANY-MEMBERSHIP-TEST-REPORT-SOURCE.md).
 
 
-## Phase 7 — identity và security hiện tại
+## Phase 8 — identity và security hiện tại
 
 Company kiểm chứng access JWT **RS256** bằng PUBLIC KEY trước khi gọi IAM; exact issuer/audience/kid, typJWT, lifetime/skew30s và UUID sub/sid/sst/jti, iat=nbf/exp. Contract IAM Development dùng issuer=https://localhost:5100, audience=bizconnect.local, kid=iam-development-v1: đây là audience IAM đã công bố, không phải audience billing-payment-service và không tự tạo Company audience.
 
@@ -131,13 +131,13 @@ Deployment cung cấp CompanyUserAuthentication__Issuer, __Audience, __KeyId, __
 
 Sau crypto, /api/accounts/me kiểm tra ACTIVE/verified account và accountId khớp JWT; /api/accounts/me/permissions kiểm tra SYSTEM role trong đúng context. IAM thực thi session/stamp/device/MFA/revocation; Company không cache authority và không tự suy ra role/scope từ JWT hoặc X-* headers. AA chỉ own Tenant; BO chỉ own Company; SA không thay AA trong governance. CUSTOM/UNIT deny vì actual catalog chưa công bố delegated Company permission/UNIT-to-Tenant grant.
 
-Body JSON metadata tối đa1MiB; vượt limit→413 REQUEST_TOO_LARGE, không raw diagnostics. Description/information text≤4000, decision reason≤2000, Company contact value≤500; các giới hạn UUID/enum/version/page≤100/search≤255/hierarchy/UTC hiện có được giữ. Không binary upload, không schema change.
+Kestrel giới hạn body toàn cục 1MiB; business controllers có RequestSizeLimit riêng 65.536 bytes. Vượt giới hạn tương ứng→413 REQUEST_TOO_LARGE, không raw diagnostics. Description/information text≤4000, decision reason≤2000, Company contact value≤500; các giới hạn UUID/enum/version/page≤100/search≤255/hierarchy/UTC hiện có được giữ. Không binary upload, không schema change.
 
-Suite giữ **19 discovered =5 Unit+14 Integration/System**; thêm assertion vào existing workflows, không thêm Fact/Theory. Current fresh result/evidence nằm ở test-report §6. HTTPS5102, Development110paths145operations, ProductionSwagger404; Docker app/UID1654/HTTP8080. Controlled AMQPS consumer kiểm tra CA/hostname/ACL; không đánh đồng với external Production deployment.
+Suite giữ **19 discovered =5 Unit+14 Integration/System**; thêm assertion vào existing workflows, không thêm Fact/Theory. Current fresh Phase8 result/evidence nằm ở test-report §6. HTTPS5102, Development110paths145operations, ProductionSwagger404; Docker app/UID1654/HTTP8080. Controlled AMQPS consumer kiểm tra CA/hostname/ACL; không đánh đồng với external Production deployment.
 
 Real IAM deployment/public trust, external Production AMQPS certificate/credentials/ACL và real MoMo transaction vẫn chưa verified. Company Outbox publisher, renewal/proration/recalculation/refund policy/Event Fee/Platform Subscription vẫn deferred.
 
-**FINAL REPORT 5 CONSOLIDATION DEFERRED TO COMPANY PHASE 8**
+**Report 5: canonical source được tổng hợp ở Phase 8; UAT/sign-off `<TBD>`.**
 
 
 
@@ -169,5 +169,5 @@ Canonical `deploy/docker-compose.yml` mở rộng bằng official **rabbitmq:4.3
 
 Controlled full test suite dùng actual Billing image/publisher + PostgreSQL + RabbitMQ + actual Company runtime. Billing source read-only. Normal tests không chạm MoMo Internet; không chứng minh tiền đã thanh toán. Schema32 tables/278 columns/2 migrations/39 internal RESTRICT FKs/35 CHECK/0 external FKs. Runtime real IAM/Tenant integration, Company Outbox publication, renewal/financial recalculation/refund policy vẫn deferred.
 
-Final Report5 consolidation **deferred to Company Phase8**; chỉ cập nhật minimal factual result trong source hiện có.
-HISTORY Phase6 fresh full suite: **19/19 passed =5 Unit+14 Integration/System;failed0/skipped0**, 10 ordinary API workflows+3 broker workflows subsets. Baseline78 assertion steps retained in16 grouped workflows; no critical assertions deleted. Build0errors/0warnings, EF no drift;HTTPS live/ready/UI/JSON200,110paths145operations,ProductionSwagger404. PAID/duplicate/commit-barrier/DLQ/durable-retry/outage/recovery/canonicalCompose+volume E2E PASS. HISTORY Billing401/401 hashes/status unchanged; Phase7 preservation in current §6, no stage/commit/push. Source scan no foreign Billing DB in production, no auth/TLS bypass/real secrets;75 frozen persistence/entity files unchanged. Report5 finalization remains Phase8.
+Final Report 5 source đã được tổng hợp ở Phase 8; §6 ghi kết quả mới, §7 giữ lịch sử riêng, §9–10 có 5 Unit +14 Integration formal cases. Chưa tạo file Office hoặc thực hiện human UAT.
+HISTORY Phase6 fresh full suite: **19/19 passed =5 Unit+14 Integration/System;failed0/skipped0**, 10 ordinary API workflows+3 broker workflows subsets. Baseline78 assertion steps retained in16 grouped workflows; no critical assertions deleted. Build0errors/0warnings, EF no drift;HTTPS live/ready/UI/JSON200,110paths145operations,ProductionSwagger404. PAID/duplicate/commit-barrier/DLQ/durable-retry/outage/recovery/canonicalCompose+volume E2E PASS. HISTORY Billing401/401 hashes/status unchanged; Historical Phase6 preservation; Phase8 Git publication/preservation is recorded in current §6. Source scan no foreign Billing DB in production, no auth/TLS bypass/real secrets;75 frozen persistence/entity files unchanged. Report5 finalized in the canonical source; human sign-off remains`<TBD>`.

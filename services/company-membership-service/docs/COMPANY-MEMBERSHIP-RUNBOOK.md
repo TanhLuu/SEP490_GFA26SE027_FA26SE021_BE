@@ -1,6 +1,6 @@
 # Company & Membership — Runbook
 
-## Phase 7 — identity và security hiện tại
+## Phase 8 — identity và security hiện tại
 
 Company kiểm chứng access JWT **RS256** bằng PUBLIC KEY trước khi gọi IAM; exact issuer/audience/kid, typJWT, lifetime/skew30s và UUID sub/sid/sst/jti, iat=nbf/exp. Contract IAM Development dùng issuer=https://localhost:5100, audience=bizconnect.local, kid=iam-development-v1: đây là audience IAM đã công bố, không phải audience billing-payment-service và không tự tạo Company audience.
 
@@ -8,13 +8,13 @@ Deployment cung cấp CompanyUserAuthentication__Issuer, __Audience, __KeyId, __
 
 Sau crypto, /api/accounts/me kiểm tra ACTIVE/verified account và accountId khớp JWT; /api/accounts/me/permissions kiểm tra SYSTEM role trong đúng context. IAM thực thi session/stamp/device/MFA/revocation; Company không cache authority và không tự suy ra role/scope từ JWT hoặc X-* headers. AA chỉ own Tenant; BO chỉ own Company; SA không thay AA trong governance. CUSTOM/UNIT deny vì actual catalog chưa công bố delegated Company permission/UNIT-to-Tenant grant.
 
-Body JSON metadata tối đa1MiB; vượt limit→413 REQUEST_TOO_LARGE, không raw diagnostics. Description/information text≤4000, decision reason≤2000, Company contact value≤500; các giới hạn UUID/enum/version/page≤100/search≤255/hierarchy/UTC hiện có được giữ. Không binary upload, không schema change.
+Kestrel giới hạn body toàn cục 1MiB; business controllers có RequestSizeLimit riêng 65.536 bytes. Vượt giới hạn tương ứng→413 REQUEST_TOO_LARGE, không raw diagnostics. Description/information text≤4000, decision reason≤2000, Company contact value≤500; các giới hạn UUID/enum/version/page≤100/search≤255/hierarchy/UTC hiện có được giữ. Không binary upload, không schema change.
 
-Suite giữ **19 discovered =5 Unit+14 Integration/System**; thêm assertion vào existing workflows, không thêm Fact/Theory. Current fresh result/evidence nằm ở test-report §6. HTTPS5102, Development110paths145operations, ProductionSwagger404; Docker app/UID1654/HTTP8080. Controlled AMQPS consumer kiểm tra CA/hostname/ACL; không đánh đồng với external Production deployment.
+Suite giữ **19 discovered =5 Unit+14 Integration/System**; thêm assertion vào existing workflows, không thêm Fact/Theory. Current fresh Phase8 result/evidence nằm ở test-report §6. HTTPS5102, Development110paths145operations, ProductionSwagger404; Docker app/UID1654/HTTP8080. Controlled AMQPS consumer kiểm tra CA/hostname/ACL; không đánh đồng với external Production deployment.
 
 Real IAM deployment/public trust, external Production AMQPS certificate/credentials/ACL và real MoMo transaction vẫn chưa verified. Company Outbox publisher, renewal/proration/recalculation/refund policy/Event Fee/Platform Subscription vẫn deferred.
 
-**FINAL REPORT 5 CONSOLIDATION DEFERRED TO COMPANY PHASE 8**
+**Report 5: canonical source được tổng hợp ở Phase 8; UAT/sign-off `<TBD>`.**
 
 
 ## Chạy local HTTPS
@@ -110,7 +110,7 @@ Delegated CUSTOM membership permission chưa có trong actual IAM catalog: NOT V
 
 MANUAL LIVE APPROVAL/RECOVERY cần IAM chạy, Company private key và Billing matching public trust key configured external, Billing HTTPS reachable với certificate trusted. Khi chưa có key, fail closed503 BILLING_TRUSTED_AUTHENTICATION_NOT_CONFIGURED; không bypass auth/TLS.
 
-AUTOMATED workflow dùng production Company IAM/Billing response adapters với controlled handlers, PostgreSQL thật; không cần live unsecured Billing. Actual financial PAID execution/MoMo PaymentIntent/IPN/Query/renewal/recalculation/refund policy/Event Fee/Platform Subscription deferred. Next step Company Phase8 final audit, không nới auth để test.
+AUTOMATED workflow dùng production Company IAM/Billing response adapters với controlled handlers, PostgreSQL thật; không cần live unsecured Billing. Actual financial PAID execution/MoMo PaymentIntent/IPN/Query/renewal/recalculation/refund policy/Event Fee/Platform Subscription deferred. Phase 8 final verification được ghi trong canonical test source §6; không nới auth để test.
 
 ## Docker
 
@@ -175,7 +175,7 @@ Fresh original Docker build/smoke PASS (no metadata EOF this run), HTTP8080 USER
 - Tests tạo project `company-p7-<random>`, canonical Compose +ignored test-only port/image override, external ephemeral credentials; DB company_membership_user/billing_payment_user non-superuser. Billing init chỉ qua read-only compiled probe. Cleanup project container/network/volumes, không chạm shared postgres-pgvector. Không cần chạy IAM/MoMo Internet.
 - Controlled Docker build có thể dùng ignored copy với official .NET base digests đã resolved nếu mutable-tag registry unavailable; production Dockerfile không đổi.
 
-No external Production AMQPS/live IAM/live MoMo deployment claim; controlled AMQPS acceptance is separate. No stage/commit/push. **FINAL REPORT 5 CONSOLIDATION DEFERRED TO COMPANY PHASE 8**.
+No external Production AMQPS/live IAM/live MoMo deployment claim; controlled AMQPS acceptance is separate. Phase8 explicitly authorizes two reviewed Company commits/pushes; no force-push. **Report 5: canonical source được tổng hợp ở Phase 8; UAT/sign-off `<TBD>`.**.
 ## AMQPS consumer và deployment ACL
 
 Runtime không cần administrator/management/impersonator tag. Vhost được provision riêng. Vì consumer hiện tự declare/bind topology:
