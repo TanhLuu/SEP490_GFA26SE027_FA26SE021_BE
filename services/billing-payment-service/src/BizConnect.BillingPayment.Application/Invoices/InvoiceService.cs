@@ -1,0 +1,125 @@
+using BizConnect.BillingPayment.Application.Configuration;
+using BizConnect.BillingPayment.Domain.Entities;
+using BizConnect.BillingPayment.Domain.Enums;
+using BizConnect.BillingPayment.Domain.Policies;
+using static BizConnect.BillingPayment.Application.Configuration.BillingActor;
+
+namespace BizConnect.BillingPayment.Application.Invoices;
+
+public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, BillingServiceActor serviceActor, TimeProvider clock)
+{
+    public static InvoiceResultV1 View(Invoice invoice) => new(invoice.InvoiceId, invoice.InvoiceNumber, invoice.TenantId, invoice.SourceType, invoice.SourceId,
+        invoice.PayerType, invoice.PayerId, invoice.PayeeType, invoice.PayeeId, invoice.Currency, invoice.Subtotal, invoice.TotalAmount,
+        invoice.PaidAmount, invoice.Status, invoice.IssuedAt, invoice.DueAt, invoice.Version);
+    private static string MembershipDescription(Guid tier) => $"Membership Fee for tier {tier:D}";
+    private static T Policy<T>(Func<T> action)
+    {
+        try { return action(); }
+        catch (InvoicePolicyException e) { throw new BillingException(e.IsConflict ? 409 : 400, e.Code); }
+    }
+    private Guid? ReadScope(Guid? requested)
+    {
+        Require(requested is null || requested != Guid.Empty, 400, "INVALID_TENANT_ID");
+        var identity = actor.Identity; Require(identity is not null, 401, "UNAUTHENTICATED");
+        if (identity!.RoleKind == "SYSTEM" && identity.RoleCode == "SUPER_ADMIN" && identity.ScopeType == "PLATFORM") return requested;
+        Require(identity.RoleKind == "SYSTEM" && identity.RoleCode == "ASSOCIATION_ADMIN" && identity.ScopeType == "TENANT" &&
+            identity.ScopeId is not null && identity.ScopeId != Guid.Empty && (requested is null || requested == identity.ScopeId), 403, "INVOICE_READ_FORBIDDEN");
+        return identity.ScopeId;
+    }
+    public Task<MembershipFeeInvoiceOutcome> CreateMembershipAsync(MembershipFeeInvoiceRequestV1 request, CancellationToken ct)
+    {
+        serviceActor.MembershipCaller(request.TenantId);
+        Require(request.MembershipFeeObligationId != Guid.Empty && request.CompanyId != Guid.Empty && request.MembershipTierId != Guid.Empty &&
+            request.DueAt != default, 400, "INVALID_MEMBERSHIP_FEE_REQUEST");
+        var due = InvoiceRules.Utc(request.DueAt);
+        return store.InSourceTransactionAsync<MembershipFeeInvoiceOutcome>(InvoiceSourceType.MEMBERSHIP_FEE, request.MembershipFeeObligationId, request.TenantId, async () =>
+        {
+            // Check the original obligation before price resolution. Retry returns the immutable original snapshot,
+            // even if the active pricing period changed. Never silently reprice or recreate a VOID/paid obligation.
+            var existing = await store.BySourceAsync(InvoiceSourceType.MEMBERSHIP_FEE, request.MembershipFeeObligationId, null, ct);
+            Require(existing.Count <= 1, 409, "INVOICE_SOURCE_INVARIANT_VIOLATION");
+            if (existing.Count == 1)
+            {
+                var invoice = existing[0]; var lines = await store.LinesAsync(invoice.InvoiceId, ct);
+                Require(invoice.TenantId == request.TenantId && invoice.PayerType == PayerType.COMPANY && invoice.PayerId == request.CompanyId &&
+                    invoice.PayeeType == PayeeType.TENANT && invoice.PayeeId == request.TenantId && invoice.DueAt == due &&
+                    lines.Count == 1 && lines[0].DescriptionSnapshot == MembershipDescription(request.MembershipTierId) &&
+                    lines[0].SourceType == "CHARGE_RULE" && lines[0].SourceId is not null && lines[0].SourceId != Guid.Empty &&
+                    lines[0].Quantity == 1 && lines[0].UnitPrice == lines[0].Amount && lines[0].Amount > 0 &&
+                    invoice.Subtotal == lines[0].Amount && invoice.TotalAmount == invoice.Subtotal && ConfigurationRules.Currency(invoice.Currency),
+                    409, "SOURCE_IDEMPOTENCY_CONFLICT");
+                return new(false, View(invoice));
+            }
+            var now = InvoiceRules.Utc(clock.GetUtcNow());
+            var prices = await store.EffectiveMembershipRulesAsync(request.TenantId, request.MembershipTierId, now, ct);
+            Require(prices.Count > 0, 422, "MEMBERSHIP_CHARGE_RULE_NOT_AVAILABLE");
+            Require(prices.Count == 1, 409, "AMBIGUOUS_MEMBERSHIP_CHARGE_RULE");
+            var price = prices[0];
+            Require(ConfigurationRules.Amount(price.Amount) && ConfigurationRules.Currency(price.Currency), 422, "INVALID_MEMBERSHIP_PRICE");
+            var draft = Policy(() => InvoiceRules.CreateDraft(InvoiceSourceType.MEMBERSHIP_FEE, request.MembershipFeeObligationId,
+                new(request.TenantId, PayerType.COMPANY, request.CompanyId, PayeeType.TENANT, request.TenantId), price.Currency,
+                [new(MembershipDescription(request.MembershipTierId), 1, price.Amount, price.Currency, "CHARGE_RULE", price.ChargeRuleId)],
+                due, now, ActorType.SYSTEM, null));
+            var issued = Policy(() => InvoiceRules.Transition(draft.Invoice, InvoiceStatus.ISSUED, 0, now, ActorType.SYSTEM, null, "Membership Fee obligation issued"));
+            store.AddInvoice(draft.Invoice, draft.Lines, draft.InitialHistory); store.AddHistory(issued);
+            // Initial issuance has exactly one source-specific event. Generic status events accompany later actions.
+            store.AddEvent(InvoiceEvents.Issued(draft.Invoice));
+            await store.SaveAsync(ct);
+            return new(true, View(draft.Invoice));
+        }, ct);
+    }
+    private async Task<InvoiceDetail> Detail(Invoice invoice, CancellationToken ct)
+    {
+        var lines = await store.LinesAsync(invoice.InvoiceId, ct); var history = await store.HistoryAsync(invoice.InvoiceId, ct);
+        return new(View(invoice), lines.Select(x => new InvoiceLineView(x.InvoiceLineId, x.DescriptionSnapshot, x.Quantity, x.UnitPrice, x.Amount, x.SourceType, x.SourceId)).ToArray(),
+            history.Select(x => new InvoiceHistoryView(x.InvoiceStatusHistoryId, x.FromStatus, x.ToStatus, x.Reason, x.ChangedByType, x.ChangedById, x.ChangedAt)).ToArray());
+    }
+    public async Task<InvoiceDetail> ServiceSourceAsync(Guid source, Guid tenant, CancellationToken ct)
+    {
+        serviceActor.MembershipCaller(tenant, "billing.membership-fee.read");
+        BillingActor.Require(source != Guid.Empty, 400, "INVALID_SOURCE_ID");
+        var rows = await store.BySourceAsync(InvoiceSourceType.MEMBERSHIP_FEE, source, tenant, ct);
+        BillingActor.Require(rows.Count <= 1, 409, "INVOICE_SOURCE_INVARIANT_VIOLATION");
+        var invoice = rows.SingleOrDefault() ?? throw new BillingException(404, "INVOICE_NOT_FOUND");
+        return await Detail(invoice, ct);
+    }
+    public async Task<InvoiceDetail> GetAsync(Guid id, Guid? tenant, CancellationToken ct)
+    {
+        var scope = ReadScope(tenant); var invoice = await store.ByIdAsync(id, scope, ct) ?? throw new BillingException(404, "INVOICE_NOT_FOUND");
+        return await Detail(invoice, ct);
+    }
+    public async Task<InvoiceDetail> SourceAsync(InvoiceSourceType type, Guid source, Guid? tenant, CancellationToken ct)
+    {
+        var scope = ReadScope(tenant); Require(Enum.IsDefined(type) && source != Guid.Empty, 400, "INVALID_INVOICE_SOURCE");
+        var matches = await store.BySourceAsync(type, source, scope, ct);
+        Require(matches.Count <= 1, 409, "INVOICE_SOURCE_INVARIANT_VIOLATION");
+        if (matches.Count == 0) throw new BillingException(404, "INVOICE_NOT_FOUND");
+        return await Detail(matches[0], ct);
+    }
+    public async Task<Page<InvoiceResultV1>> ListAsync(InvoiceQuery query, CancellationToken ct)
+    {
+        var scope = ReadScope(query.TenantId);
+        Require(query.Page is > 0 and <= 100000 && query.PageSize is > 0 and <= 100, 400, "INVALID_PAGINATION");
+        Require((query.SourceType is null || Enum.IsDefined(query.SourceType.Value)) && (query.PayerType is null || Enum.IsDefined(query.PayerType.Value)) &&
+            (query.Status is null || Enum.IsDefined(query.Status.Value)) && query.SourceId != Guid.Empty && query.PayerId != Guid.Empty, 400, "INVALID_INVOICE_FILTER");
+        var page = await store.ListAsync(query, scope, ct); return new(page.Items.Select(View).ToArray(), page.PageNumber, page.PageSize, page.Total);
+    }
+    public Task<InvoiceResultV1> ActAsync(Guid tenant, Guid id, InvoiceStatus target, InvoiceAction request, CancellationToken ct)
+    {
+        actor.Association(tenant); Require(request.Version is >= 0, 400, "INVOICE_VERSION_REQUIRED");
+        return store.InInvoiceTransactionAsync(id, async () =>
+        {
+            var invoice = await store.ByIdAsync(id, tenant, ct) ?? throw new BillingException(404, "INVOICE_NOT_FOUND");
+            if (target == InvoiceStatus.ISSUED)
+            {
+                var lines = await store.LinesAsync(id, ct);
+                Policy(() => { InvoiceRules.ValidateDraftForIssue(invoice, lines); return true; });
+            }
+            var changed = Policy(() => InvoiceRules.Transition(invoice, target, request.Version!.Value, clock.GetUtcNow(), ActorType.ACCOUNT, actor.Identity!.AccountId, request.Reason));
+            store.AddHistory(changed); store.AddEvent(InvoiceEvents.Changed(invoice, changed));
+            if (target == InvoiceStatus.ISSUED && invoice.SourceType == InvoiceSourceType.MEMBERSHIP_FEE) store.AddEvent(InvoiceEvents.Issued(invoice));
+            await store.SaveAsync(ct);
+            return View(invoice);
+        }, ct);
+    }
+}

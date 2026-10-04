@@ -6,7 +6,7 @@ namespace BizConnect.BillingPayment.UnitTests;
 
 public sealed class DependencyInjectionTests
 {
-    [Fact]
+    /* Named assertion step retained by RiskWorkflows.cs. */
     public void AddApplication_PreservesExistingRegistrations()
     {
         IServiceCollection services = new ServiceCollection();

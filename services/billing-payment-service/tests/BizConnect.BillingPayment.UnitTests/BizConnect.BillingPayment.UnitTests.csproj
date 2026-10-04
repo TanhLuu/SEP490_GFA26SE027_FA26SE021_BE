@@ -10,8 +10,10 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/BizConnect.BillingPayment.Infrastructure/BizConnect.BillingPayment.Infrastructure.csproj" />
     <ProjectReference Include="../../src/BizConnect.BillingPayment.Domain/BizConnect.BillingPayment.Domain.csproj" />
     <ProjectReference Include="../../src/BizConnect.BillingPayment.Application/BizConnect.BillingPayment.Application.csproj" />
   </ItemGroup>
+  <ItemGroup><Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" /></ItemGroup>
 </Project>
 

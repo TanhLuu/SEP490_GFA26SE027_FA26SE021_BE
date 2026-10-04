@@ -26,6 +26,26 @@ services:
       timeout: 5s
       retries: 20
 
+  # Development infrastructure only. Production uses externally provisioned AMQPS + per-service ACLs.
+  rabbitmq:
+    image: rabbitmq:4.3.4-management@sha256:cfba143b43318e968df9ddb1fc60c5cc5bab43eb056816ca5ac72b1b0d95172a
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Inject an external Development broker username}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Inject an external Development broker password}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-bizconnect}
+    ports:
+      - "127.0.0.1:${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
   gateway:
     build:
       context: ..
@@ -131,10 +151,21 @@ services:
       dockerfile: services/billing-payment-service/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      RabbitMQ__Enabled: ${BILLING_RABBITMQ_ENABLED:-false}
+      RabbitMQ__HostName: rabbitmq
+      RabbitMQ__Port: "5672"
+      RabbitMQ__VirtualHost: ${RABBITMQ_VHOST:-bizconnect}
+      RabbitMQ__UserName: ${RABBITMQ_DEFAULT_USER:?Inject an external Development broker username}
+      RabbitMQ__Password: ${RABBITMQ_DEFAULT_PASS:?Inject an external Development broker password}
+      RabbitMQ__TlsEnabled: "false"
+      RabbitMQ__InboxEnabled: "false"
+      Workers__Outbox__Enabled: ${BILLING_OUTBOX_ENABLED:-false}
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=billing_payment_db;Username=billing_payment_user;Password=${BILLING_PAYMENT_DB_PASSWORD:-billing_payment_dev_password}"
     ports:
       - "5105:8080"
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       postgres:
         condition: service_healthy
 
@@ -166,3 +197,4 @@ services:
 
 volumes:
   postgres18-data:
+  rabbitmq-data:
