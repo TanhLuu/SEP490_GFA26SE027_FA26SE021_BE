@@ -1,4 +1,5 @@
 using DotNet.Testcontainers.Images;
+using DotNet.Testcontainers.Builders;
 using Testcontainers.RabbitMq;
 using BizConnect.BillingPayment.Infrastructure.Delivery;
 using Microsoft.Extensions.FileProviders;
@@ -16,8 +17,20 @@ public sealed class RabbitMqFixture:IAsyncLifetime
     public async Task InitializeAsync()
     {
         container=new RabbitMqBuilder(Image).WithUsername("billing-test-publisher").WithPassword(password)
-            .WithImagePullPolicy(PullPolicy.Missing).Build();
-        try{await container.StartAsync();}catch{await container.DisposeAsync();throw;}
+            .WithImagePullPolicy(PullPolicy.Missing)
+            // Bound startup without depending on Docker log streaming.
+            // No root Erlang CLI during bootstrap: avoid cookie ownership races.
+            .WithWaitStrategy(Wait.ForUnixContainer().UntilInternalTcpPortIsAvailable(
+                5672, wait => wait.WithTimeout(TimeSpan.FromSeconds(90))))
+            .Build();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        try
+        {
+            await container.StartAsync(deadline.Token);
+            // TCP alone is insufficient: require native AMQP authentication before tests.
+            await using var probe = await Options().Factory().CreateConnectionAsync(deadline.Token);
+        }
+        catch{await container.DisposeAsync();throw;}
     }
     public RabbitMqOptions Options()=>new(){Enabled=true,HostName=container!.Hostname,Port=container.GetMappedPublicPort(5672),
         VirtualHost="/",UserName="billing-test-publisher",Password=password,TlsEnabled=false,TimeoutSeconds=3,RecoverySeconds=1};
