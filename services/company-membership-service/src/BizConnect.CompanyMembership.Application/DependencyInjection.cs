@@ -6,7 +6,18 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<Business.RegistrationService>();
+        services.AddScoped<Business.CompanyProfileService>();
+        services.AddScoped<Business.MembershipCatalogService>();
+        services.AddScoped<Business.MembershipApplicationService>();
+        services.AddScoped<Business.MembershipInvitationService>();
+        services.AddScoped<Business.MembershipApprovalService>();
+        services.AddScoped<Business.BillingInvoiceStatusHandler>();
+        services.AddScoped<Business.MembershipLifecycleService>();
+        services.AddScoped<Business.MembershipMetadataService>();
+        services.AddScoped<Business.OrganizationUnitService>();
+        services.AddScoped<Business.MemberOfferService>();
         return services;
     }
 }
-

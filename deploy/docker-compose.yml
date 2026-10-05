@@ -26,6 +26,25 @@ services:
       timeout: 5s
       retries: 20
 
+  rabbitmq:
+    image: rabbitmq:4.3.4-management@sha256:cfba143b43318e968df9ddb1fc60c5cc5bab43eb056816ca5ac72b1b0d95172a
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Inject an external Development broker username}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Inject an external Development broker password}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-bizconnect}
+    ports:
+      - "127.0.0.1:${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
   gateway:
     build:
       context: ..
@@ -93,9 +112,19 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=company_membership_db;Username=company_membership_user;Password=${COMPANY_MEMBERSHIP_DB_PASSWORD:-company_membership_dev_password}"
+      RabbitMQ__Enabled: ${COMPANY_RABBITMQ_ENABLED:-false}
+      RabbitMQ__HostName: rabbitmq
+      RabbitMQ__Port: "5672"
+      RabbitMQ__VirtualHost: ${RABBITMQ_VHOST:-bizconnect}
+      RabbitMQ__UserName: ${RABBITMQ_COMPANY_USER:-}
+      RabbitMQ__Password: ${RABBITMQ_COMPANY_PASSWORD:-}
+      RabbitMQ__BillingPublisherUser: ${RABBITMQ_BILLING_USER:-}
+      RabbitMQ__TlsEnabled: "false"
     ports:
       - "5102:8080"
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       postgres:
         condition: service_healthy
 
@@ -166,3 +195,4 @@ services:
 
 volumes:
   postgres18-data:
+  rabbitmq-data:

@@ -1,0 +1,126 @@
+using System.Text.Json;
+using BizConnect.CompanyMembership.Domain.Entities;
+using BizConnect.CompanyMembership.Domain.Enums;
+
+namespace BizConnect.CompanyMembership.Application.Business;
+
+public sealed class RegistrationService(ICompanyStore store, IBusinessActor actor, TimeProvider clock)
+{
+    public async Task<RegistrationView> CreateAsync(RegistrationInput input, CancellationToken ct)
+    {
+        await actor.ApplicantAsync(ct);
+        return await store.TransactionAsync(async () =>
+        {
+            var now = clock.GetUtcNow();
+            var company = new Company { CompanyId = Guid.NewGuid(), TaxId = input.TaxId, LegalName = input.LegalName,
+                Status = CompanyStatus.PENDING_VERIFICATION, CreatedAt = now, UpdatedAt = now };
+            Apply(company, input);
+            var registration = new BusinessRegistration { RegistrationId = Guid.NewGuid(), CompanyId = company.CompanyId,
+                ApplicantAccountId = actor.AccountId, Status = BusinessRegistrationStatus.DRAFT, CreatedAt = now, UpdatedAt = now };
+            store.Add(company); store.Add(registration);
+            await store.SaveAsync(ct);
+            return new RegistrationView(registration, company);
+        }, ct);
+    }
+    private async Task<BusinessRegistration> LoadAsync(Guid id, bool admin, CancellationToken ct)
+    {
+        if (admin) await actor.SuperAdminAsync(ct); else await actor.ApplicantAsync(ct);
+        var registration = await store.FindAsync<BusinessRegistration>(x => x.RegistrationId == id, ct)
+            ?? throw new BusinessException(404, "REGISTRATION_NOT_FOUND");
+        Rules.Require(admin || registration.ApplicantAccountId == actor.AccountId, 403, "REGISTRATION_OWNER_REQUIRED");
+        return registration;
+    }
+    private async Task<Company> CompanyAsync(BusinessRegistration registration, CancellationToken ct) =>
+        await store.FindAsync<Company>(x => x.CompanyId == registration.CompanyId, ct)
+            ?? throw new BusinessException(404, "COMPANY_NOT_FOUND");
+    public async Task<RegistrationView> GetAsync(Guid id, bool admin, CancellationToken ct)
+    {
+        var registration = await LoadAsync(id, admin, ct);
+        return new(registration, await CompanyAsync(registration, ct));
+    }
+    public async Task<RegistrationPage> ListAsync(BusinessRegistrationStatus? status, string? search, int page, int pageSize, CancellationToken ct)
+    {
+        await actor.SuperAdminAsync(ct); Rules.Page(page, pageSize);
+        Rules.Require(search is null || search.Length <= 255, 400, "INVALID_SEARCH");
+        return await store.RegistrationsAsync(status, search, page, pageSize, ct);
+    }
+    public async Task<RegistrationView> EditAsync(Guid id, RegistrationInput input, CancellationToken ct) =>
+        await store.TransactionAsync(async () =>
+        {
+            var registration = await LoadAsync(id, false, ct);
+            Rules.Version(registration.Version, input.Version);
+            Rules.Require(Rules.Editable(registration.Status), 409, "REGISTRATION_NOT_EDITABLE");
+            var company = await CompanyAsync(registration, ct);
+            Rules.Version(company.Version, input.CompanyVersion);
+            Rules.Require(company.Status == CompanyStatus.PENDING_VERIFICATION, 409, "LEGAL_IDENTITY_LOCKED");
+            company.TaxId = input.TaxId; company.LegalName = input.LegalName; Apply(company, input);
+            company.UpdatedAt = registration.UpdatedAt = clock.GetUtcNow();
+            store.Touch(company); store.Touch(registration);
+            await store.SaveAsync(ct);
+            return new RegistrationView(registration, company);
+        }, ct);
+    public async Task<RegistrationView> TransitionAsync(Guid id, BusinessRegistrationStatus target, ReviewCommand input,
+        bool admin, bool resubmit, CancellationToken ct) => await store.TransactionAsync(async () =>
+    {
+        var registration = await LoadAsync(id, admin, ct);
+        Rules.Version(registration.Version, input.Version);
+        // Separate routes cannot become an arbitrary workflow command.
+        Rules.Require(admin ? target is BusinessRegistrationStatus.UNDER_REVIEW or BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.APPROVED or BusinessRegistrationStatus.REJECTED
+            : target == BusinessRegistrationStatus.SUBMITTED && registration.Status == (resubmit ? BusinessRegistrationStatus.NEED_MORE_INFO : BusinessRegistrationStatus.DRAFT),
+            409, "INVALID_REGISTRATION_TRANSITION");
+        Rules.Require(Rules.Transition(registration.Status, target), 409, "INVALID_REGISTRATION_TRANSITION");
+        if (target is BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.REJECTED)
+            Rules.Require(!string.IsNullOrWhiteSpace(input.Reason), 400, "REASON_REQUIRED");
+        var now = clock.GetUtcNow();
+        var previous = registration.Status;
+        registration.Status = target; registration.UpdatedAt = now;
+        if (target == BusinessRegistrationStatus.SUBMITTED) registration.SubmittedAt ??= now;
+        if (admin) registration.ReviewedByAccountId = actor.AccountId;
+        if (target is BusinessRegistrationStatus.APPROVED or BusinessRegistrationStatus.REJECTED)
+        { registration.ReviewedAt = now; registration.DecisionReason = input.Reason; }
+        store.Add(new BusinessRegistrationHistory { HistoryId = Guid.NewGuid(), RegistrationId = id,
+            FromStatus = previous, ToStatus = target, Reason = admin ? input.Reason : null,
+            ChangedByAccountId = actor.AccountId, ChangedAt = now });
+        var company = await CompanyAsync(registration, ct);
+        if (target == BusinessRegistrationStatus.APPROVED)
+        {
+            Rules.Require(company.Status == CompanyStatus.PENDING_VERIFICATION, 409, "INVALID_COMPANY_STATE");
+            company.Status = CompanyStatus.ACTIVE; company.VerifiedAt = company.UpdatedAt = now;
+            // This is a durable business fact. IAM owns global role conflicts and later provisioning.
+            store.Add(new OutboxMessage { EventId = Guid.NewGuid(), EventType = "BusinessRegistrationApproved",
+                AggregateType = "BusinessRegistration", AggregateId = id, PayloadVersion = 1,
+                Payload = JsonSerializer.Serialize(new { registrationId = id, companyId = company.CompanyId,
+                    applicantAccountId = registration.ApplicantAccountId, approvedAt = now }),
+                OccurredAt = now, Status = OutboxStatus.PENDING });
+        }
+        await store.SaveAsync(ct);
+        return new RegistrationView(registration, company);
+    }, ct);
+    public async Task<IReadOnlyList<BusinessRegistrationHistory>> HistoryAsync(Guid id, bool admin, CancellationToken ct)
+    {
+        await LoadAsync(id, admin, ct);
+        return (await store.ListAsync<BusinessRegistrationHistory>(x => x.RegistrationId == id, ct)).OrderBy(x => x.ChangedAt).ThenBy(x => x.HistoryId).ToArray();
+    }
+    public async Task<IReadOnlyList<BusinessRegistrationDocument>> DocumentsAsync(Guid id, bool admin, CancellationToken ct)
+    {
+        await LoadAsync(id, admin, ct);
+        return await store.ListAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id, ct);
+    }
+    public async Task<BusinessRegistrationDocument> AddDocumentAsync(Guid id, DocumentInput input, CancellationToken ct) =>
+        await store.TransactionAsync(async () =>
+        {
+            var registration = await LoadAsync(id, false, ct);
+            Rules.Version(registration.Version, input.Version);
+            Rules.Require(Rules.Editable(registration.Status), 409, "REGISTRATION_NOT_EDITABLE");
+            var document = new BusinessRegistrationDocument { DocumentId = Guid.NewGuid(), RegistrationId = id,
+                DocumentType = input.DocumentType, FileName = input.FileName, ObjectKey = input.ObjectKey,
+                ContentType = input.ContentType, ChecksumSha256 = input.ChecksumSha256, UploadedAt = clock.GetUtcNow() };
+            registration.UpdatedAt = clock.GetUtcNow(); store.Touch(registration); store.Add(document);
+            await store.SaveAsync(ct); return document;
+        }, ct);
+    internal static void Apply(Company company, ProfileFields input)
+    {
+        company.DisplayName = input.DisplayName; company.FoundedDate = input.FoundedDate; company.WebsiteUrl = input.WebsiteUrl;
+        company.Description = input.Description; company.LogoObjectKey = input.LogoObjectKey; company.CompanySize = input.CompanySize;
+    }
+}

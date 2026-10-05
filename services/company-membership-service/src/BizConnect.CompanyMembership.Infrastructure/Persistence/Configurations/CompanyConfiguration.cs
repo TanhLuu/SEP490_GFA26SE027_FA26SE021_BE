@@ -1,0 +1,32 @@
+using BizConnect.CompanyMembership.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Configurations;
+
+public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
+{
+    public void Configure(EntityTypeBuilder<Company> builder)
+    {
+        builder.ToTable("Company", table =>
+        {
+            table.HasCheckConstraint("CK_Company_status", "\"status\" IN ('PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED')");
+        });
+        builder.HasKey(entity => entity.CompanyId);
+        builder.Property(entity => entity.CompanyId).HasColumnName("company_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();
+        builder.Property(entity => entity.TaxId).HasColumnName("tax_id").HasColumnType("varchar(50)").IsRequired().HasMaxLength(50);
+        builder.Property(entity => entity.LegalName).HasColumnName("legal_name").HasColumnType("varchar(255)").IsRequired().HasMaxLength(255);
+        builder.Property(entity => entity.DisplayName).HasColumnName("display_name").HasColumnType("varchar(255)").IsRequired().HasMaxLength(255);
+        builder.Property(entity => entity.Status).HasColumnName("status").HasColumnType("varchar(30)").HasConversion<string>().IsRequired().HasMaxLength(30);
+        builder.Property(entity => entity.FoundedDate).HasColumnName("founded_date").HasColumnType("date");
+        builder.Property(entity => entity.WebsiteUrl).HasColumnName("website_url").HasColumnType("varchar(500)").HasMaxLength(500);
+        builder.Property(entity => entity.Description).HasColumnName("description").HasColumnType("text");
+        builder.Property(entity => entity.LogoObjectKey).HasColumnName("logo_object_key").HasColumnType("varchar(500)").HasMaxLength(500);
+        builder.Property(entity => entity.CompanySize).HasColumnName("company_size").HasColumnType("varchar(100)").HasMaxLength(100);
+        builder.Property(entity => entity.VerifiedAt).HasColumnName("verified_at").HasColumnType("timestamptz");
+        builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").HasColumnType("timestamptz").IsRequired();
+        builder.Property(entity => entity.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamptz").IsRequired();
+        builder.Property(entity => entity.Version).HasColumnName("version").HasColumnType("bigint").IsRequired().HasDefaultValue(0L).IsConcurrencyToken();
+        builder.HasIndex(entity => entity.TaxId).IsUnique();
+    }
+}

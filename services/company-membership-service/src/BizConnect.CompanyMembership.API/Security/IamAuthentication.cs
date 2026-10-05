@@ -1,0 +1,62 @@
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using BizConnect.CompanyMembership.Application.Business;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Options;
+namespace BizConnect.CompanyMembership.API.Security;
+
+public sealed class IamAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger,
+    UrlEncoder encoder, IIamIdentity iam) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        if (Context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            return AuthenticateResult.NoResult();
+        if (!Request.Headers.ContainsKey("Authorization")) return AuthenticateResult.NoResult();
+        if (!AuthenticationHeaderValue.TryParse(Request.Headers.Authorization, out var header) ||
+            !string.Equals(header.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(header.Parameter) ||
+            header.Parameter.Length > 8192 || header.Parameter.Any(char.IsWhiteSpace)) return AuthenticateResult.Fail("Invalid authentication.");
+        try
+        {
+            var account = await iam.AccountAsync(header.Parameter, Context.RequestAborted);
+            var claims = new[] { new Claim("sub", account.AccountId.ToString()),
+                new Claim("cm_verified_email", account.EmailVerified ? "true" : "false") };
+            return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name));
+        }
+        catch (BusinessException error) when (error.Status == 401) { return AuthenticateResult.Fail("Invalid authentication."); }
+    }
+    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+    {
+        Response.Headers.WWWAuthenticate = "Bearer";
+        return Results.Problem(statusCode: 401, title: "UNAUTHORIZED", extensions: new Dictionary<string, object?> { ["code"] = "UNAUTHORIZED" }).ExecuteAsync(Context);
+    }
+}
+public sealed class BusinessActor(IHttpContextAccessor accessor, IIamIdentity iam) : IBusinessActor
+{
+    private HttpContext Context => accessor.HttpContext ?? throw new BusinessException(401, "UNAUTHORIZED");
+    public Guid AccountId => Guid.TryParse(Context.User.FindFirstValue("sub"), out var id) ? id : throw new BusinessException(401, "UNAUTHORIZED");
+    public Task ApplicantAsync(CancellationToken ct)
+    {
+        Rules.Require(Context.User.Identity?.IsAuthenticated == true, 401, "UNAUTHORIZED");
+        Rules.Require(Context.User.FindFirstValue("cm_verified_email") == "true", 403, "VERIFIED_EMAIL_REQUIRED");
+        return Task.CompletedTask;
+    }
+    private async Task RequireRoleAsync(string role, string scope, Guid? id, CancellationToken ct)
+    {
+        await ApplicantAsync(ct);
+        var bearer = AuthenticationHeaderValue.Parse(Context.Request.Headers.Authorization!).Parameter!;
+        var result = await iam.ScopeAsync(bearer, scope, id, ct);
+        Rules.Require(result.Roles.Any(x => x.Type == "SYSTEM" && x.Code == role), 403, "SYSTEM_ROLE_SCOPE_REQUIRED");
+    }
+    public Task SuperAdminAsync(CancellationToken ct) => RequireRoleAsync("SUPER_ADMIN", "PLATFORM", null, ct);
+    public Task OwnerAsync(Guid companyId, CancellationToken ct) => RequireRoleAsync("BUSINESS_OWNER", "COMPANY", companyId, ct);
+    public Task AssociationAsync(Guid tenantId, CancellationToken ct)
+    {
+        Rules.Require(tenantId != Guid.Empty, 400, "INVALID_TENANT_ID");
+        // No delegated membership permission identifiers exist in the audited IAM catalog.
+        // CUSTOM/UNIT staff and SUPER_ADMIN must not inherit Association membership administration.
+        return RequireRoleAsync("ASSOCIATION_ADMIN", "TENANT", tenantId, ct);
+    }
+}
