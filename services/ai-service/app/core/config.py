@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     assistant_max_output_chars: int = Field(default=4000, ge=1, le=8000, validation_alias="AI_ASSISTANT_MAX_OUTPUT_CHARS")
     engagement_max_input_chars: int = Field(default=12000, ge=1, le=24000, validation_alias="AI_ENGAGEMENT_MAX_INPUT_CHARS")
     engagement_max_rationale_chars: int = Field(default=3000, ge=1, le=8000, validation_alias="AI_ENGAGEMENT_MAX_RATIONALE_CHARS")
+    iam_issuer: str | None = Field(default=None, max_length=2048, validation_alias="AI_IAM_ISSUER")
+    iam_audience: str | None = Field(default=None, max_length=256, validation_alias="AI_IAM_AUDIENCE")
+    iam_expected_kid: str | None = Field(default=None, max_length=128, validation_alias="AI_IAM_EXPECTED_KID")
+    iam_public_key_path: str | None = Field(default=None, max_length=4096, repr=False, validation_alias="AI_IAM_PUBLIC_KEY_PATH")
+    allowed_service_subjects: str = Field(default="", max_length=10000, repr=False, validation_alias="AI_ALLOWED_SERVICE_SUBJECTS")
 
     @model_validator(mode="after")
     def context_limits(self):

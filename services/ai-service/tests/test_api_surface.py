@@ -8,9 +8,10 @@ from pydantic import ValidationError
 from app.core.config import Settings
 from app.core.logging import SafeFormatter
 from app.main import create_app
+from service_tokens import INTERNAL_PATHS, ServiceTokens
 
 
-async def test_service_safety_workflow():
+async def test_service_safety_workflow(tmp_path):
     settings = Settings(AI_ENVIRONMENT="Development", ConnectionStrings__DefaultConnection=None, DevelopmentSeed__Enabled=False)
     application = create_app(settings)
     async with application.router.lifespan_context(application):
@@ -21,11 +22,12 @@ async def test_service_safety_workflow():
             assert response.json() == {"service": "ai-service", "version": "0.1.0", "environment": "Development"}
             assert (await client.get("/swagger")).status_code == 200
             document = (await client.get("/swagger/v1/swagger.json")).json()
-            assert set(document["paths"]) == {"/health", "/health/ready", "/api/system/info"}
-            assert sum(len(operations) for operations in document["paths"].values()) == 3
+            assert set(document["paths"]) == {"/health", "/health/ready", "/api/system/info"} | set(INTERNAL_PATHS)
+            assert sum(len(operations) for operations in document["paths"].values()) == 11
             assert not {"password", "connection_string", "secret_reference", "token"} & set(response.json())
 
-    production = create_app(Settings(AI_ENVIRONMENT="Production", DevelopmentSeed__Enabled=True, ConnectionStrings__DefaultConnection=None))
+    keys = ServiceTokens(tmp_path / "public.pem")
+    production = create_app(keys.settings("Production", DevelopmentSeed__Enabled=True))
     async with production.router.lifespan_context(production):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=production), base_url="http://test") as client:
             for route in ("/swagger", "/swagger/v1/swagger.json", "/redoc", "/docs", "/openapi.json"):

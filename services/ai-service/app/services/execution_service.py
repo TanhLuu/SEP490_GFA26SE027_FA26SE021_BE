@@ -104,7 +104,8 @@ class ExecutionService:
             raise
         return ExecutionResult(claim, "SUCCEEDED", selection.provider_id, selection.model_id,
                                content=completion.content, input_tokens=completion.input_tokens,
-                               output_tokens=completion.output_tokens, total_tokens=completion.total_tokens)
+                               output_tokens=completion.output_tokens, total_tokens=completion.total_tokens,
+                               retrieved_chunk_count=grounding.retrieved_chunk_count if grounding else None)
 
     async def _claim(self, request: ExecutionRequest, selection: SelectedModel, fingerprint: str | None, grounding: ExecutionGrounding | None = None, prompt: PromptContract | None = None) -> UUID | ExecutionResult:
         if self.database.sessions is None:
@@ -139,7 +140,7 @@ class ExecutionService:
             return ExecutionResult(existing.id, existing.status, existing.provider_id, existing.model_id,
                                    duplicate=True, input_tokens=existing.input_tokens,
                                    output_tokens=existing.output_tokens, total_tokens=existing.total_tokens,
-                                   error_code=existing.error_code)
+                                   error_code=existing.error_code, retrieved_chunk_count=existing.retrieved_chunk_count)
 
     async def _finish(self, identity: UUID, status: str, error: ErrorCode | None = None, completion: ProviderCompletion | None = None, success_writer: SuccessWriter | None = None) -> None:
         try:

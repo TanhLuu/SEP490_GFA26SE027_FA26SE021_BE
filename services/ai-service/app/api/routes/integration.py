@@ -1,0 +1,92 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.encoders import jsonable_encoder
+from pydantic import ValidationError
+
+from app.api.dependencies.service_auth import BoundaryError, ServiceCall, require_service_call
+from app.prompts.registry import PROMPTS
+from app.schemas.advisory import AssistantRequest, EngagementRequest, ExplanationRequest
+from app.schemas.context import ContextIngestionRequest
+from app.schemas.integration import AssistantBody, CandidateBody, CandidateDeactivationBody, ContextDeactivationBody, EngagementBody, ExplanationBody, RecommendationBody
+from app.schemas.matching import CandidateProjectionRequest, MatchRequest
+from app.services.candidate_projection import CandidateProjectionService
+from app.services.context_ingestion import ContextIngestionService
+from app.services.engagement_analysis import create_engagement_analysis_service
+from app.services.grounded_assistant import create_grounded_assistant_service
+from app.services.recommendation_explanation import create_recommendation_explanation_service
+from app.services.recommendation_service import RecommendationService
+
+DESCRIPTION = "Internal service-to-service: requires trusted-authority service JWT. Not for browser/frontend. Upstream owning service enforces end-user and tenant authorization."
+router = APIRouter(prefix="/internal/ai", tags=["Internal / service-to-service"], dependencies=[Depends(require_service_call)])
+Call = Annotated[ServiceCall, Depends(require_service_call)]
+
+
+def command(schema, **values):
+    try:
+        return schema(**values)
+    except ValidationError:
+        raise BoundaryError("AI_INVALID_INPUT") from None
+
+
+def response(request, call, result):
+    from fastapi.responses import JSONResponse
+    return JSONResponse(jsonable_encoder(result), headers={"X-Correlation-Id":call.correlation_id})
+
+
+@router.put("/context/documents", description=DESCRIPTION)
+async def ingest_context(body: ContextIngestionRequest, request: Request, call: Call):
+    result = await ContextIngestionService(request.app.state.database, request.app.state.settings).ingest(body)
+    return response(request, call, {**jsonable_encoder(result), "source_version":body.source_version})
+
+
+@router.post("/context/sources/deactivate", description=DESCRIPTION)
+async def deactivate_context(body: ContextDeactivationBody, request: Request, call: Call):
+    await ContextIngestionService(request.app.state.database, request.app.state.settings).deactivate_source(body.tenant_id, body.source_type, body.external_source_id)
+    return response(request, call, {"is_active":False})
+
+
+@router.put("/match-candidates", description=DESCRIPTION)
+async def ingest_candidate(body: CandidateBody, request: Request, call: Call):
+    result = await CandidateProjectionService(request.app.state.database, request.app.state.settings).ingest(command(CandidateProjectionRequest, **body.model_dump(), candidate_type="COMPANY"))
+    # The application reports actual persisted activation state; replay must
+    # not pretend that a historical projection has been reactivated.
+    return response(request, call, {**jsonable_encoder(result), "external_candidate_id":body.external_candidate_id, "source_version":body.source_version})
+
+
+@router.post("/match-candidates/deactivate", description=DESCRIPTION)
+async def deactivate_candidate(body: CandidateDeactivationBody, request: Request, call: Call):
+    await CandidateProjectionService(request.app.state.database, request.app.state.settings).deactivate_candidate(body.tenant_id, body.external_candidate_id)
+    return response(request, call, {"is_active":False})
+
+
+@router.post("/recommendations", description=DESCRIPTION)
+async def recommend(body: RecommendationBody, request: Request, call: Call):
+    result = await RecommendationService(request.app.state.database, request.app.state.settings).recommend(command(MatchRequest, **body.model_dump(), idempotency_key=call.idempotency_key))
+    return response(request, call, result)
+
+
+@router.post("/recommendations/explain", description=DESCRIPTION)
+async def explain(body: ExplanationBody, request: Request, call: Call):
+    result = await create_recommendation_explanation_service(request.app.state.database, request.app.state.settings).explain(command(ExplanationRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key))
+    prompt = PROMPTS["recommendation.explanation"]
+    return response(request, call, {**jsonable_encoder(result), "recommendation_result_id":body.recommendation_result_id, "prompt_key":prompt.key, "prompt_version":prompt.version})
+
+
+@router.post("/assistant/answer", description=DESCRIPTION)
+async def answer(body: AssistantBody, request: Request, call: Call):
+    result = await create_grounded_assistant_service(request.app.state.database, request.app.state.settings).answer(command(AssistantRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key))
+    # Response DTO deliberately excludes provider/model routing metadata.
+    prompt = PROMPTS["assistant.grounded"]
+    return response(request, call, {"execution_id":result.execution_id, "duplicate":result.duplicate,
+        "status":result.status, "content":result.content, "prompt_key":prompt.key, "prompt_version":prompt.version,
+        "retrieved_chunk_count":result.retrieved_chunk_count})
+
+
+@router.post("/engagement/analyze", description=DESCRIPTION)
+async def analyze(body: EngagementBody, request: Request, call: Call):
+    result = await create_engagement_analysis_service(request.app.state.database, request.app.state.settings).analyze(command(EngagementRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key))
+    prompt = PROMPTS["engagement.analysis"]
+    return response(request, call, {**jsonable_encoder(result), "subject_type":body.subject_type,
+        "external_subject_id":body.external_subject_id, "subject_version":body.subject_version,
+        "prompt_key":prompt.key, "prompt_version":prompt.version})

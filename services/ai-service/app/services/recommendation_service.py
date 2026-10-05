@@ -93,6 +93,7 @@ class RecommendationService:
                     AiMatchCandidate.id.label("candidate_id"), AiMatchCandidate.external_candidate_id,
                     AiMatchCandidate.candidate_type, AiMatchCandidate.source_version,
                     AiMatchCandidate.display_name, AiRecommendationResult.rank,
+                    AiRecommendationResult.id.label("recommendation_result_id"),
                     AiRecommendationResult.score, AiRecommendationResult.score_kind,
                     AiRecommendationResult.reason_code,
                 ).select_from(AiRecommendationResult).join(AiRecommendationRun).join(

@@ -1,0 +1,49 @@
+import re
+from dataclasses import dataclass
+
+from fastapi import Depends, Request
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+
+from app.auth.service_jwt import AuthError
+
+bearer = HTTPBearer(auto_error=False, scheme_name="ServiceBearer",
+    description="External trusted-authority RS256 backend-service JWT; not a user/browser token.")
+
+
+class BoundaryError(Exception):
+    def __init__(self, code: str, status: int = 400):
+        self.code, self.status = code, status
+        super().__init__(code)
+
+
+@dataclass(frozen=True)
+class ServiceCall:
+    subject: str
+    correlation_id: str
+    idempotency_key: str | None
+
+
+def single_header(request, name, required=False):
+    values = request.headers.getlist(name)
+    if not values and not required:
+        return None
+    if len(values) != 1 or re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", values[0]) is None:
+        raise BoundaryError("AI_INVALID_HEADERS")
+    return values[0]
+
+
+async def require_service_call(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> ServiceCall:
+    if getattr(request.state, "service_call", None) is not None:
+        return request.state.service_call
+    if not request.headers.get("Authorization"):
+        raise AuthError("AI_AUTH_REQUIRED", 401)
+    if credentials is None or len(request.headers.getlist("Authorization")) != 1:
+        raise AuthError("AI_AUTH_INVALID_TOKEN", 401)
+    subject = request.app.state.service_verifier.verify(credentials.credentials)
+    correlation = single_header(request, "X-Correlation-Id", True)
+    key = single_header(request, "Idempotency-Key")
+    request.state.correlation_id = correlation
+    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+        raise BoundaryError("AI_JSON_REQUIRED", 415)
+    request.state.service_call = ServiceCall(subject, correlation, key)
+    return request.state.service_call

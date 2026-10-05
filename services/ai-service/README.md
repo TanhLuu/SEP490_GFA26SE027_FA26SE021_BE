@@ -1,4 +1,4 @@
-# BizConnect AI Service — Phase 5
+# BizConnect AI Service — Phase 6
 
 Decision-support service for project FA26SE021. Phase 1 supplies the runtime and
 persistence foundation; Phase 2 supplies internal provider/model execution;
@@ -6,8 +6,10 @@ Phase 3 adds AI-owned context projections, versioned ingestion, PostgreSQL
 lexical retrieval and grounded execution. Phase 4 adds versioned COMPANY
 projections and deterministic advisory recommendations. Phase 5 adds versioned
 code-owned prompt contracts, recommendation explanation, grounded assistant and
-structured advisory engagement analysis. All capabilities remain internal;
-no public execution, context, matching or Phase 5 business API exists.
+structured advisory engagement analysis. Phase 6 exposes eight authenticated
+backend-to-backend integration operations under `/internal/ai`. No generic execute
+API or direct frontend business API exists. Upstream services retain user/tenant
+authorization and all authoritative domain decisions.
 
 AI output is advisory. IAM and domain services retain authority for identity,
 permissions, tenant, company, membership, event, connection, invoice, payment,
@@ -20,7 +22,9 @@ HTTP/event contracts or AI-owned projections; no teammate contract is invented.
 
 Python 3.12, PEP 621/setuptools + pip, FastAPI, uvicorn, SQLAlchemy 2.0 async,
 asyncpg, Alembic, pydantic-settings and HTTPX. Tests use pytest/pytest-asyncio.
-Phase 3–5 add no dependency, vendor SDK, tokenizer, embedding or vector database.
+Phase 3–5 add no dependency. Phase 6 adds `PyJWT[crypto]>=2.10,<3` for RS256
+verification, verified **PyJWT 2.15.1 / cryptography 50.0.2**. No vendor SDK,
+tokenizer, embedding, vector database or OAuth framework is added.
 
 Verified: Python **3.12.15**, FastAPI **0.142.2**, uvicorn **0.54.0**, SQLAlchemy
 **2.0.54**, asyncpg **0.31.0**, Alembic **1.20.0**, pydantic **2.13.5**,
@@ -69,6 +73,11 @@ The `ai_dev_password` example is an obvious local placeholder only.
 | `AI_ASSISTANT_MAX_OUTPUT_CHARS` | `4000`; 1–8000 |
 | `AI_ENGAGEMENT_MAX_INPUT_CHARS` | `12000`; 1–24000 summary characters |
 | `AI_ENGAGEMENT_MAX_RATIONALE_CHARS` | `3000`; 1–8000 |
+| `AI_IAM_ISSUER` | Required explicitly in Production; Development/Test default `https://localhost:5100` |
+| `AI_IAM_AUDIENCE` | Required explicitly in Production; Development/Test default `bizconnect.local` |
+| `AI_IAM_EXPECTED_KID` | Externally provisioned exact key identity |
+| `AI_IAM_PUBLIC_KEY_PATH` | External readable RSA PUBLIC PEM; >=2048 bits, <=16 KiB; never private material |
+| `AI_ALLOWED_SERVICE_SUBJECTS` | Comma-separated exact approved subjects, 1–100 symbolic characters; empty/wildcard forbidden |
 
 Invalid cross-field configuration fails validation. Excessive chunk counts are
 rejected at 4096 chunks to bound pathological overlap/size combinations.
@@ -96,7 +105,8 @@ tables and adds only nullable `context_fingerprint` and `retrieved_chunk_count`
 to executions, with a nonnegative count CHECK. Phase 4 adds exactly three matching/recommendation
 tables without altering existing tables. Phase 5 adds exactly two advisory tables
 and only nullable `prompt_key` / `prompt_version` on executions. Either both trace
-fields are NULL (old executions) or both contain nonblank values. Startup does not run migrations.
+fields are NULL (old executions) or both contain nonblank values. Phase 6 adds no
+table, column or migration; all five migration file hashes are preserved. Startup does not run migrations.
 
 | Business table | Columns |
 | --- | ---: |
@@ -213,7 +223,8 @@ reactivates it; an inactive source is not implicitly reactivated by ingestion.
 Inactive sources/documents, expired documents and superseded versions are excluded
 from retrieval. Historical rows/chunk text remain for traceability. **Physical
 purge policy and scheduler are deferred**; expiry is eligibility, not erasure.
-No external domain state is mutated, and no ingestion HTTP endpoint exists.
+No external domain state is mutated. Phase 6 adds service-authenticated HTTP
+ingestion/deactivation adapters without changing these projection semantics.
 
 ## PostgreSQL lexical retrieval and grounded execution
 
@@ -264,7 +275,8 @@ Configuration errors use sanitized pydantic validation; Phase 2 codes are unchan
 Models: `app/models/matching.py`; DTOs: `app/schemas/matching.py`. Internal ports:
 `CandidateProjectionService` (`candidate_projection.py`), `MatchingService`
 (`matching_service.py`) and `RecommendationService` (`recommendation_service.py`)
-under `app/services/`. No public matching API or Company-service client exists.
+under `app/services/`. Phase 6 exposes authenticated internal recommendation and
+candidate ingestion/deactivation adapters; no Company-service client exists.
 Candidate type is exactly COMPANY; external matching subjects are NEED/OPPORTUNITY.
 These projections/results are advisory, not authoritative Company or subject state.
 
@@ -400,6 +412,111 @@ or forge sections. No untrusted input enters the system instruction. This is a
 structural boundary, **not complete prompt-injection immunity**. Frontend output
 rendering/sanitization is separate. Production capabilities have no content logs.
 
+## Phase 6 service trust and HTTP integration
+
+### Verified repository evidence and adopted contract
+
+READ ONLY inspection of `origin/feature/implementation_IAMService` at
+`2c55962d12a2f4dfd9622aa3c3687e7244e53619` found `JwtTokens.cs`,
+`BearerAuthentication.cs`, Development settings and README JWT documentation:
+RS256, expected kid, issuer `https://localhost:5100`, audience `bizconnect.local`,
+account `sub`, `sid`/`sst`, access lifetime 15 minutes and clock skew 30 seconds.
+**This IAM revision does not issue backend-service JWTs.** Its account token
+cannot authenticate an AI integration call.
+
+After this gap was reported, the user authorized a reasonable implementation.
+AI adopts the existing Billing service verifier's identity/time pattern from
+`JwtBillingServiceIdentityVerifier.cs`: `sub` equals explicit `service`, numeric
+iat/nbf/exp, nbf=iat, lifetime <=300 seconds, nonempty UUID jti, 15-second skew.
+Company's Billing credentials/client were inspected read-only; Notification uses
+dedicated service keys rather than proving an IAM service-token issuer.
+These are source patterns, **not proof of deployed IAM service-token issuance**.
+AI's accepted contract is implemented/tested; real issuance, approved subjects,
+public trust material and external provisioning remain operational dependencies.
+An externally configured issuer must mint this contract before live integration.
+No sibling service was changed and AI never possesses a signing key.
+
+Verifier: `app/auth/service_jwt.py`. Signature algorithm is hard-pinned RS256;
+header cannot select HS256/none. Exact kid/typ=JWT, issuer, single audience,
+required sub/service/iat/nbf/exp/jti, expiration and not-before are verified.
+`sub==service` must exactly match the configured allowlist. Account claims sid/sst
+are rejected even if an account subject was mistakenly allowlisted. No substring
+or wildcard matching, no request-supplied key/path, no JWKS/key-fetch network call.
+Configured public key is loaded once before startup; Production fails closed with
+`AI_AUTH_CONFIGURATION_INVALID` if trust/key/allowlist is missing or invalid.
+Development/Test without trust can expose health/docs but business calls fail
+closed (missing token 401; supplied token with absent trust 503). There is no bypass.
+One public key/kid pair is supported; coordinated deployment/restart key rotation
+is an operational limitation. Private key PEM configuration is rejected.
+
+Middleware verifies every `/internal/ai/**` call before JSON parsing/business
+work; router dependency documents and reuses that verified identity. Tokens and
+claims are neither logged nor forwarded to the AI provider. Provider Authorization
+continues using its separate transient `env://` secret. Health requires no IAM
+network availability; PostgreSQL remains the readiness dependency.
+
+### Integration operations
+
+All accept `application/json`, a valid service Bearer token, required
+`X-Correlation-Id` and optional `Idempotency-Key`. Header values use existing
+execution-safe syntax `[A-Za-z0-9._:-]`, 1–128 characters; duplicate headers,
+CR/LF, blank or oversized values are rejected. Correlation is echoed in response
+headers/safe errors and passed into execution capabilities. Headers, not body,
+carry correlation/key. Context/candidate versions remain their replay mechanism;
+no redundant key columns or correlation schema are introduced.
+
+| Method / route | JSON fields / application mapping |
+| --- | --- |
+| PUT `/internal/ai/context/documents` | tenant_id, source_type, external_source_id, external_document_id, source_version, content; optional title/expires_at → ContextIngestionService |
+| POST `/internal/ai/context/sources/deactivate` | tenant_id, source_type, external_source_id → tenant-scoped deactivate_source |
+| PUT `/internal/ai/match-candidates` | tenant_id, external_candidate_id, source_version, profile_text; optional display_name/expires_at → CandidateProjectionService; COMPANY set internally |
+| POST `/internal/ai/match-candidates/deactivate` | tenant_id, external_candidate_id → tenant-scoped COMPANY deactivation |
+| POST `/internal/ai/recommendations` | tenant_id, subject_type NEED/OPPORTUNITY, external_subject_id, subject_version, query_text; optional top_k → RecommendationService |
+| POST `/internal/ai/recommendations/explain` | tenant_id, recommendation_run_id, recommendation_result_id, subject_text → RecommendationExplanationService |
+| POST `/internal/ai/assistant/answer` | tenant_id, user_message, retrieval_query; optional top_k/source_types → GroundedAssistantService |
+| POST `/internal/ai/engagement/analyze` | tenant_id, subject_type, external_subject_id, subject_version, interaction_summary, retrieval_query; optional top_k/source_types → EngagementAnalysisService |
+
+Transport DTOs forbid additional fields, caller score/rank/prompt/model/provider/
+secret/status/activation overrides, source URLs, SQL and file uploads. Projection
+responses contain identity/version/hash/replay metadata, not raw content/profile.
+Candidate result reports actual is_active, including old inactive-version replay.
+Recommendation items now include their AI-owned `recommendation_result_id`, so
+callers can request an explanation without querying a database. This identity is
+per-run response metadata and does not alter ranking-value equality or persistence.
+Explanation returns normalized output/IDs/prompt trace. Assistant returns execution
+metadata/prompt trace/chunk count plus transient content; duplicate content stays
+NULL. Engagement returns approved label/rationale and safe subject/prompt metadata.
+Deactivation responses are idempotent `{is_active:false}`; history is preserved.
+
+AI verifies **backend service identity**, not end-user authority. The caller must
+authenticate/authorize its user and determine the permitted tenant before calling
+AI. The allowlist does not grant end users tenant rights; AI-owned queries still
+scope resource ownership by supplied tenant. There is no user role graph, browser
+login flow, generic `/internal/ai/execute`, CORS bypass or authority mutation.
+
+Safe error envelope: `{code, message, correlation_id}`. Invalid correlation becomes
+NULL; no validation input, SQL/provider exception, token, key path or stack leaks.
+400 input/header/domain validation; 401 missing/invalid token; 403 valid forbidden
+caller; 404 missing eligible context; 409 version/idempotency conflict/in-progress;
+413 configured document/profile size; 415 non-JSON; 422 schema/malformed JSON;
+502 provider rejection/invalid output; 503 unconfigured/dependency unavailable;
+504 provider timeout. Existing bounded inputs/outputs/top_k/timeouts remain enforced.
+Distributed rate limiting belongs to Phase 7.
+
+### Event discovery
+
+Inspected current `contracts/events/README.md`, CompanyMembership remote contracts/
+producer code, B2BNetworking and CommunityEvent scaffold event directories, and
+PlatformTenant remote billing contracts. Platform defines
+`platform.v1.PlatformSubscriptionInvoiceRequested` and
+`billing.v1.PlatformSubscriptionPaymentVerified` for financial lifecycle integration;
+these are not authoritative AI projection source contracts. No stable AI source
+schema with producer ownership, exchange/routing key, event identity/version and
+projection semantics was found for the relevant services in the inspected refs.
+**EVENT-BASED SOURCE INGESTION DEFERRED — PRODUCER CONTRACT NOT YET AUTHORITATIVE.**
+No RabbitMQ consumer/inbox/migration or event schema is invented. Authenticated HTTP
+ingestion is the supported Phase 6 contract; teammate services remain read-only.
+
 ## Runtime, tests and Docker verification
 
 ```powershell
@@ -411,17 +528,22 @@ python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18080 --
 Canonical public port **UNRESOLVED**; gateway **NOT ROUTED YET**. Shared Compose
 and gateway files are unchanged. Public GET routes remain `/health`,
 `/health/ready`, `/api/system/info`. Development/Test `/swagger` and
-`/swagger/v1/swagger.json` expose **3 paths / 3 operations**. Production docs,
+`/swagger/v1/swagger.json` expose **11 paths / 11 operations**, including the eight internal service operations. Production docs,
 OpenAPI and ReDoc return 404. System info contains only service/version/environment.
 
-Actual Phase 5 Development verification port **57063**: health/ready/info/docs 200.
-Stopping only disposable PostgreSQL gives health 200/readiness 503; restart
-restores readiness 200. SMTP/LLM/RabbitMQ are not readiness dependencies.
+Actual Phase 6 temporary verification ports: Development **54840**, Production
+Docker smoke **60063**. Development health/ready/info/Swagger/OpenAPI return 200;
+Production health/ready/info return 200 and all docs endpoints return 404.
+Stopping only disposable PostgreSQL gives health 200/readiness 503 in both
+environments; restart restores readiness 200. SMTP/LLM/RabbitMQ are not readiness
+dependencies. These ephemeral ports are historical verification evidence, not
+deployment configuration; the test resources were removed after verification.
 
 For tests, create disposable DBs owned by non-superuser `ai_user`:
 `ai_test_migration`, `ai_test_readiness`, `ai_test_seed`, `ai_test_execution`,
 `ai_test_context`, `ai_test_rag`, `ai_test_candidates`, `ai_test_recommendations`,
-`ai_test_explanation`, `ai_test_assistant`, `ai_test_engagement`. Set `AI_TEST_ISOLATED_DB=true` and an externally
+`ai_test_explanation`, `ai_test_assistant`, `ai_test_engagement`, `ai_test_auth`,
+`ai_test_integration`. Set `AI_TEST_ISOLATED_DB=true` and an externally
 supplied `AI_TEST_DB_CONNECTION` ending in `/ai_test` (base name only, never
 queried). Workflows can downgrade their isolated DBs; do not use shared data.
 
@@ -430,10 +552,17 @@ python -m pytest --collect-only -q -p no:cacheprovider
 python -m pytest -q -p no:cacheprovider
 ```
 
-Unchanged Phase 1–4 regression passed **10/10 before source edits** in **36.31s**.
-Phase 5 current result: **13 discovered / 13 passed / 0 failed / 0 skipped** in **65.05s**.
-Exactly three broad workflows were added; prior assertions remain, including all
-four historical migration inventories. Total stays below the 14-test maximum.
+Phase 5 historical result: **13/13 PASS**, 65.05s. Phase 1–5 regression before the
+local checkpoint passed **13/13**, 54.90s; dependency/import/static/scans also passed.
+Fresh Phase 6 result: **15 discovered / 15 passed / 0 failed / 0 skipped**, **78.19s**,
+using `python -m pytest -q -p no:cacheprovider --tb=short` against isolated real
+PostgreSQL and controlled HTTP providers. Phase 6 adds exactly two broad workflows; existing assertions remain (OpenAPI
+inventory and configured Production bootstrap are updated for the new boundary).
+The final total stays below the 16-test maximum. `pip check`, import/AST checks,
+clean/repeated migration, `alembic check` and `git diff --check` pass. All five
+migration hashes match the pre-checkpoint baseline. Production source scan found
+no sibling DB connection, eval/exec, private PEM, token logging or TLS bypass;
+test-only secret/key generation and illustrative placeholders are intentional.
 
 | Test | Coverage |
 | --- | --- |
@@ -450,19 +579,29 @@ four historical migration inventories. Total stays below the 14-test maximum.
 | `test_recommendation_explanation_preserves_ranking_and_idempotency_workflow` | Ownership/subject SHA, exact ranking preservation, escaped data, trace/output SHA, replay/conflict/concurrency/call counts, invalid output FAILED, atomic DB rejection |
 | `test_grounded_assistant_context_boundary_and_idempotency_workflow` | Immutable prompt/no overrides, tenant data boundary, transient answer/message, replay/context conflict/no-context/call counts, invalid input/output |
 | `test_engagement_analysis_structured_output_and_tenant_safety_workflow` | All four labels, strict JSON/shape/rationale rejection, trace/context, tenant isolation, replay/version/input/context conflict, concurrency, transient summary/raw envelope |
+| `test_service_authentication_and_internal_api_contract_workflow` | Real ephemeral RS256, all eight route guards, signature/issuer/audience/kid/time/identity failures, HMAC confusion, allowlist, startup/key failure, headers/JSON/error safety, zero unauthorized mutation/provider calls |
+| `test_authenticated_projection_and_ai_capability_integration_workflow` | Real PG+FastAPI+controlled HTTP provider, all eight operations, tenant filters/deactivation, replay/conflict/call counts, ranking preservation, correlation, safe provider errors, no token forwarding/log leaks |
 
 Normal tests use controlled loopback HTTP, not paid/public AI endpoints. Real
 external provider connectivity/output quality remain **NOT VERIFIED**.
 
 ```powershell
 docker build -t bizconnect-ai:local .
-docker run --rm -p 127.0.0.1:18080:8080 -e ConnectionStrings__DefaultConnection bizconnect-ai:local
+# First provision the five trust variables above and a public PEM externally.
+# AI_IAM_PUBLIC_KEY_PATH must refer to the mounted container path.
+docker run --rm -p 127.0.0.1:18080:8080 -v "${env:AI_PUBLIC_KEY_DIRECTORY}:/keys:ro" -e AI_IAM_ISSUER -e AI_IAM_AUDIENCE -e AI_IAM_EXPECTED_KID -e AI_IAM_PUBLIC_KEY_PATH -e AI_ALLOWED_SERVICE_SUBJECTS -e ConnectionStrings__DefaultConnection bizconnect-ai:local
 ```
 
-Use a DB hostname reachable from the container. Phase 5 build/Production smoke PASS,
-including in-image grounded engagement + persisted replay with exactly one
-controlled loopback provider call. Health/readiness/info return 200; Production
-Swagger/OpenAPI/ReDoc return 404. Runtime **app / UID1654 / container HTTP8080**;
+Use a DB hostname reachable from the container. Phase 6 build/Production smoke PASS:
+missing/invalid token 401, valid forbidden service 403, valid allowed service 200;
+unauthorized calls create no DB mutation/provider call. In-image context ingestion
+and grounded assistant with persisted replay make exactly one controlled private
+test-network provider call; the ingress JWT is not forwarded. An ephemeral public
+PEM is mounted read-only; its private signing key exists only in the separate test
+harness. Private material is absent from the final application image/key mount.
+Unconfigured Production startup fails closed as `AI_AUTH_CONFIGURATION_INVALID`.
+Health/readiness/info return 200; Production Swagger/OpenAPI/ReDoc return 404.
+Runtime **app / UID1654 / container HTTP8080**;
 no DB/vector/RabbitMQ server or provider secret baked in. Cached official base
 images were reused. Legacy builder deprecation warning and pip update notice
 were informational; TLS verification/shared Docker configuration stayed intact.
@@ -470,14 +609,14 @@ were informational; TLS verification/shared Docker configuration stayed intact.
 ## Scope and continuation
 
 Completed: **1 foundation, 2 provider/model core, 3 context/retrieval/RAG,
-4 deterministic matching/recommendation, 5 explanation/grounded assistant/engagement**.
-No public AI business API, IAM/service auth, event consumer or cross-service
-adapter is implemented. Other services remain read-only. Report 5 belongs to Phase 8.
-Generated verification resources are cleaned; no stage/commit/push.
+4 deterministic matching/recommendation, 5 explanation/grounded assistant/engagement**;
+Phase 6 supplies the service-authenticated HTTP boundary. No direct frontend API,
+service-token issuer or event consumer is implemented. Other services remain
+read-only. Report 5 belongs to Phase 8. Only one local Phase 1–5 checkpoint commit
+is created; Phase 6 changes remain unstaged/uncommitted and nothing is pushed.
 
-Phase 6 should first establish authoritative IAM/service-trust and external
-projection/source/event contracts before exposing the internal capabilities.
-External candidate integration belongs to Phase 6. Provider vendor/endpoint/
-credentials, service authorization, physical purge and canonical routing remain
+Phase 7 should review route/resource limits, tenant and injection attacks, key
+rotation, failure/crash recovery and the compact suite. Live service-token issuance,
+external source/event adoption, provider vendor/endpoint/credentials, physical purge and canonical routing remain
 unresolved; owning services retain domain authority. Lexical quality/fairness or
 semantic matching is not claimed verified by the controlled automated suite.

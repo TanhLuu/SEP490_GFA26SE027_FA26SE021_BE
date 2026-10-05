@@ -2,9 +2,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
 
 from app import __version__
-from app.api.routes import health, system
+from app.api.routes import health, system, integration
+from app.auth.service_jwt import AuthError, ServiceJwtVerifier
+from app.api.dependencies.service_auth import BoundaryError, bearer, require_service_call
+from app.api.errors import safe_error, domain_status
+from app.services.errors import ExecutionError
 from app.core.config import Settings
 from app.core.logging import configure_logging
 from app.db.seed import seed_development
@@ -13,6 +18,7 @@ from app.db.session import Database
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
+    verifier = ServiceJwtVerifier.from_settings(settings)  # Production fails closed before startup.
     logger = configure_logging(settings.environment, settings.log_level)
 
     @asynccontextmanager
@@ -39,12 +45,38 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     application.state.settings = settings
+    application.state.service_verifier = verifier
     application.include_router(health.router)
     application.include_router(system.router)
+    application.include_router(integration.router)
+
+    @application.middleware("http")
+    async def internal_boundary(request: Request, call_next):
+        if request.url.path == "/internal/ai" or request.url.path.startswith("/internal/ai/"):
+            try:
+                # Authenticate before JSON parsing/validation, not merely before
+                # the application method. Dependencies reuse this verified call.
+                await require_service_call(request, await bearer(request))
+            except (AuthError, BoundaryError) as failure:
+                return safe_error(request, failure.code, failure.status)
+        return await call_next(request)
+
+    @application.exception_handler(AuthError)
+    @application.exception_handler(BoundaryError)
+    async def boundary_error(request: Request, exception) -> JSONResponse:
+        return safe_error(request, exception.code, exception.status)
+
+    @application.exception_handler(ExecutionError)
+    async def execution_error(request: Request, exception: ExecutionError) -> JSONResponse:
+        return safe_error(request, exception.code.value, domain_status(exception.code))
+
+    @application.exception_handler(RequestValidationError)
+    async def invalid_body(request: Request, exception: RequestValidationError) -> JSONResponse:
+        return safe_error(request, "AI_INVALID_REQUEST", 422)
 
     @application.exception_handler(Exception)
     async def unexpected_error(request: Request, exception: Exception) -> JSONResponse:
         logger.error("unhandled_request_error")
-        return JSONResponse({"status": "error", "code": "INTERNAL_ERROR"}, status_code=500)
+        return safe_error(request, "INTERNAL_ERROR", 500)
 
     return application

@@ -47,7 +47,7 @@ class CandidateProjectionService:
                 if existing is not None:
                     if existing.profile_sha256 != fingerprint:
                         raise ExecutionError(ErrorCode.MATCH_CANDIDATE_VERSION_CONFLICT)
-                    return CandidateProjectionResult(existing.id, fingerprint, True)
+                    return CandidateProjectionResult(existing.id, fingerprint, True, existing.is_active)
                 await session.execute(update(AiMatchCandidate).where(*identity, AiMatchCandidate.is_active.is_(True)).values(is_active=False, updated_at=utc_now()))
                 candidate = AiMatchCandidate(tenant_id=request.tenant_id, candidate_type=request.candidate_type,
                     external_candidate_id=request.external_candidate_id, source_version=request.source_version,

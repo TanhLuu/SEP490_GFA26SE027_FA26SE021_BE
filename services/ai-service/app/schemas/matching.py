@@ -56,6 +56,7 @@ class CandidateProjectionResult:
     candidate_id: UUID
     profile_sha256: str
     duplicate: bool = False
+    is_active: bool = True
 
 
 @dataclass(frozen=True)
@@ -88,6 +89,8 @@ class Recommendation:
     score: float
     score_kind: str = "LEXICAL_FTS"
     reason_code: str = "LEXICAL_MATCH"
+    # Per-run identity is response metadata, not part of ranking-value equality.
+    recommendation_result_id: UUID | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)

@@ -49,3 +49,4 @@ class ExecutionResult:
     output_tokens: int | None = None
     total_tokens: int | None = None
     error_code: str | None = None
+    retrieved_chunk_count: int | None = None
