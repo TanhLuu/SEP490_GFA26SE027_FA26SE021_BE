@@ -76,7 +76,7 @@ class ExecutionService:
             try:
                 await asyncio.shield(self._finish(claim, "CANCELLED", ErrorCode.CANCELLED))
             except Exception:
-                pass  # Best effort; crash/stale-RUNNING recovery belongs to Phase 7.
+                pass  # Best effort; bounded stale recovery repairs a surviving claim.
             raise
         except ExecutionError as failure:
             code = validator.failure_code if validator is not None and failure.code == ErrorCode.INVALID_RESPONSE else failure.code
@@ -148,7 +148,13 @@ class ExecutionService:
                 values = {"status": status, "completed_at": utc_now(), "updated_at": utc_now(), "error_code": error.value if error else None}
                 if completion is not None:
                     values.update(input_tokens=completion.input_tokens, output_tokens=completion.output_tokens, total_tokens=completion.total_tokens)
-                await session.execute(update(AiExecution).where(AiExecution.id == identity).values(**values))
+                finished = await session.scalar(update(AiExecution).where(
+                    AiExecution.id == identity, AiExecution.status == "RUNNING"
+                ).values(**values).returning(AiExecution.id))
+                if finished is None:
+                    # A recovery winner cannot be overwritten by a late provider
+                    # completion, nor gain a fabricated advisory success row.
+                    raise ExecutionError(ErrorCode.STALE_RECOVERED, identity)
                 if success_writer is not None and completion is not None:
                     await success_writer(session, identity, completion.content)
                     await session.flush()
@@ -160,5 +166,8 @@ class ExecutionService:
 
 def create_execution_service(database: Database, settings: Settings) -> ExecutionService:
     from app.providers.openai_compatible import OpenAiCompatibleTransport
+    from app.providers.capacity import ProviderCapacity
+    if database.provider_capacity is None:
+        database.provider_capacity = ProviderCapacity(settings)
     return ExecutionService(database, ModelSelector(PostgresModelRepository(database), settings.environment),
-                            OpenAiCompatibleTransport(settings), EnvironmentSecretResolver())
+                            OpenAiCompatibleTransport(settings, database.provider_capacity), EnvironmentSecretResolver())

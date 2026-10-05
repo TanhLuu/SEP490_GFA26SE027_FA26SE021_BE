@@ -91,5 +91,36 @@ async def test_service_authentication_and_internal_api_contract_workflow(tmp_pat
         with pytest.raises(AuthError) as failed:create_app(configured.model_copy(update=update))
         assert str(failed.value)=="AI_AUTH_CONFIGURATION_INVALID" and str(tmp_path) not in str(failed.value)
     with pytest.raises(AuthError):create_app(Settings(AI_ENVIRONMENT="Production"))
+    # Rotation overlap uses PUBLIC files only; the existing legacy assertions above remain.
+    second = ServiceTokens(tmp_path/'second-public.pem', kid='rotation-key-b')
+    ring = [{'kid':keys.kid,'public_key_path':str(keys.public_path)},
+            {'kid':second.kid,'public_key_path':str(second.public_path)}]
+    rotated_settings = keys.settings('Production', connection=url,
+        AI_IAM_TRUSTED_KEYS_JSON=json.dumps(ring)).model_copy(update={'iam_expected_kid':'ignored-legacy','iam_public_key_path':'ignored-missing.pem'})
+    rotated = create_app(rotated_settings)
+    async with rotated.router.lifespan_context(rotated):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=rotated),base_url='http://test') as client:
+            for token in (keys.token(),second.token()):
+                tokens.append(token)
+                result=await client.post('/internal/ai/context/sources/deactivate',json={'tenant_id':str(uuid4()),'source_type':'APPROVED','external_source_id':'none'},
+                    headers={'Authorization':'Bearer '+token,'X-Correlation-Id':'rotation-test'})
+                assert result.status_code==200 and result.headers['Cache-Control']=='no-store'
+            for token in (keys.token(headers={'kid':'unknown'}),keys.token(signer=second.key)):
+                tokens.append(token)
+                result=await client.put('/internal/ai/context/documents',json={},headers={'Authorization':'Bearer '+token,'X-Correlation-Id':'rotation-test'})
+                assert result.status_code==401
+    remaining=create_app(rotated_settings.model_copy(update={'iam_trusted_keys_json':json.dumps([ring[1]])}))
+    with pytest.raises(AuthError) as retired:remaining.state.service_verifier.verify(keys.token())
+    assert retired.value.status==401
+    assert remaining.state.service_verifier.verify(second.token())==keys.subject
+    weak_path=tmp_path/'weak-public.pem'
+    weak_path.write_bytes(rsa.generate_private_key(public_exponent=65537,key_size=1024).public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
+    for invalid in ('not-json','{}','[]',json.dumps([ring[0],ring[0]]),
+        json.dumps([{'kid':'*','public_key_path':str(keys.public_path)}]),
+        json.dumps([{'kid':'private','public_key_path':str(private_path)}]),
+        json.dumps([{'kid':'weak','public_key_path':str(weak_path)}]),
+        json.dumps([{'kid':'missing','public_key_path':str(tmp_path/'absent.pem')}] )):
+        with pytest.raises(AuthError) as failure:create_app(rotated_settings.model_copy(update={'iam_trusted_keys_json':invalid}))
+        assert str(failure.value)=='AI_AUTH_CONFIGURATION_INVALID'
     assert all(token not in caplog.text for token in tokens)
     assert private_path.read_text() not in caplog.text and secret_marker not in caplog.text

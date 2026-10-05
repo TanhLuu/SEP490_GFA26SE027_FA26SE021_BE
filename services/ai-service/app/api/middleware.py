@@ -1,0 +1,49 @@
+"""Bound transport bytes before business parsing; never buffer an unlimited body."""
+from collections import deque
+
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.requests import Request
+
+from app.api.errors import safe_error
+
+
+class InternalBodyLimitMiddleware:
+    def __init__(self, app, max_bytes: int):
+        self.app, self.max_bytes = app, max_bytes
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        if scope["type"] != "http" or not (path == "/internal/ai" or path.startswith("/internal/ai/")):
+            return await self.app(scope, receive, send)
+
+        async def no_store(message):
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message)["Cache-Control"] = "no-store"
+            await send(message)
+
+        async def reject(code, status):
+            await safe_error(Request(scope), code, status)(scope, receive, no_store)
+
+        lengths = Headers(scope=scope).getlist("content-length")
+        if lengths:
+            if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit() or len(lengths[0]) > 20:
+                return await reject("AI_INVALID_HEADERS", 400)
+            if int(lengths[0]) > self.max_bytes:
+                return await reject("AI_REQUEST_TOO_LARGE", 413)
+        body, total = bytearray(), 0
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            total += len(chunk)
+            if total > self.max_bytes:
+                return await reject("AI_REQUEST_TOO_LARGE", 413)
+            body.extend(chunk)
+            if not message.get("more_body", False):
+                break
+        # One bounded replay frame avoids unbounded overhead from tiny/empty chunks.
+        frames = deque([{"type":"http.request", "body":bytes(body), "more_body":False}])
+        async def bounded_receive():
+            return frames.popleft() if frames else await receive()
+        await self.app(scope, bounded_receive, no_store)

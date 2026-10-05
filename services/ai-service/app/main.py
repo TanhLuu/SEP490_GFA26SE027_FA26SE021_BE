@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import asyncio
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -14,6 +15,10 @@ from app.core.config import Settings
 from app.core.logging import configure_logging
 from app.db.seed import seed_development
 from app.db.session import Database
+from app.api.middleware import InternalBodyLimitMiddleware
+from app.providers.capacity import ProviderCapacity
+from app.services.execution_recovery import ExecutionRecovery
+from app.services.maintenance import maintenance_loop
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -25,15 +30,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(application: FastAPI):
         database = Database(settings.connection_string.get_secret_value() if settings.connection_string else None)
         application.state.database = database
+        database.provider_capacity = ProviderCapacity(settings)
+        application.state.maintenance_task = None
         try:
             try:
                 await seed_development(settings, database)
             except Exception:
                 # An optional development seed outage must not prevent liveness.
                 logger.warning("development_seed_failed")
+            try:
+                recovered = await ExecutionRecovery(database, settings).recover_stale()
+                logger.info("startup_recovery_completed recovered=%d", recovered)
+            except Exception:
+                logger.warning("startup_recovery_failed")
+            if settings.maintenance_enabled:
+                application.state.maintenance_task = asyncio.create_task(maintenance_loop(database, settings, logger), name="ai-maintenance")
             logger.info("service_started")
             yield
         finally:
+            task = application.state.maintenance_task
+            if task is not None:
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
             await database.close()
             logger.info("service_stopped")
 
@@ -79,4 +100,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         logger.error("unhandled_request_error")
         return safe_error(request, "INTERNAL_ERROR", 500)
 
+    application.add_middleware(InternalBodyLimitMiddleware, max_bytes=settings.internal_max_body_bytes)
     return application

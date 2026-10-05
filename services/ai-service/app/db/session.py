@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 class Database:
     def __init__(self, connection_string: str | None):
+        self.provider_capacity = None  # Shared by factories; never one gate per HTTP request.
         # Engine construction is lazy: it does not open a connection.
         self.engine = create_async_engine(
             connection_string, pool_pre_ping=True,

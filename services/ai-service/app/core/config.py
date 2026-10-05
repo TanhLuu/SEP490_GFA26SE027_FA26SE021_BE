@@ -45,6 +45,14 @@ class Settings(BaseSettings):
     iam_expected_kid: str | None = Field(default=None, max_length=128, validation_alias="AI_IAM_EXPECTED_KID")
     iam_public_key_path: str | None = Field(default=None, max_length=4096, repr=False, validation_alias="AI_IAM_PUBLIC_KEY_PATH")
     allowed_service_subjects: str = Field(default="", max_length=10000, repr=False, validation_alias="AI_ALLOWED_SERVICE_SUBJECTS")
+    iam_trusted_keys_json: str | None = Field(default=None, max_length=65536, repr=False, validation_alias="AI_IAM_TRUSTED_KEYS_JSON")
+    execution_stale_after_seconds: int = Field(default=300, ge=30, le=86400, validation_alias="AI_EXECUTION_STALE_AFTER_SECONDS")
+    provider_max_concurrency: int = Field(default=8, ge=1, le=128, validation_alias="AI_PROVIDER_MAX_CONCURRENCY")
+    provider_queue_timeout_seconds: float = Field(default=2.0, ge=0.05, le=30, allow_inf_nan=False, validation_alias="AI_PROVIDER_QUEUE_TIMEOUT_SECONDS")
+    internal_max_body_bytes: int = Field(default=262144, ge=1024, le=4194304, validation_alias="AI_INTERNAL_MAX_BODY_BYTES")
+    maintenance_enabled: bool = Field(default=False, validation_alias="AI_MAINTENANCE_ENABLED")
+    maintenance_interval_seconds: int = Field(default=3600, ge=1, le=86400, validation_alias="AI_MAINTENANCE_INTERVAL_SECONDS")
+    projection_purge_after_days: int = Field(default=0, ge=0, le=3650, validation_alias="AI_PROJECTION_PURGE_AFTER_DAYS")
 
     @model_validator(mode="after")
     def context_limits(self):

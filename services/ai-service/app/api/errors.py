@@ -10,6 +10,8 @@ def safe_error(request: Request, code: str, status: int):
     values = request.headers.getlist("X-Correlation-Id")
     correlation = values[0] if len(values) == 1 and re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", values[0]) else None
     headers = {"X-Correlation-Id": correlation} if correlation else {}
+    if request.url.path == "/internal/ai" or request.url.path.startswith("/internal/ai/"):
+        headers["Cache-Control"] = "no-store"
     if status == 401:
         headers["WWW-Authenticate"] = "Bearer"
     # No pydantic input/errors(), raw exception, key path or token is serialized.

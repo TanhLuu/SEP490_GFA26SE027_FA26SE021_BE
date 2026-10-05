@@ -9,15 +9,26 @@ from types import SimpleNamespace
 
 @contextmanager
 def controlled_provider(output_marker: str, failure_marker: str):
-    state = SimpleNamespace(mode="success", output=output_marker, calls=[], started=threading.Event(), release=threading.Event())
+    state = SimpleNamespace(mode="success", output=output_marker, calls=[], started=threading.Event(), release=threading.Event(),
+        active=0, max_active=0, lock=threading.Lock(), delay_seconds=.15)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args): pass
 
         def do_POST(self):
+            with state.lock:
+                state.active += 1
+                state.max_active = max(state.max_active, state.active)
+            try:
+                self.respond()
+            finally:
+                with state.lock:state.active -= 1
+
+        def respond(self):
             request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             state.calls.append({"path": self.path, "payload": request, "authorization": self.headers.get("Authorization")})
             mode = state.mode
+            if mode == "delay":time.sleep(state.delay_seconds)
             if mode == "blocked":
                 state.started.set()
                 state.release.wait(5)

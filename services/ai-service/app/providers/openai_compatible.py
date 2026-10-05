@@ -7,14 +7,16 @@ from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.providers.base import ProviderCompletion
+from app.providers.capacity import ProviderCapacity
 from app.schemas.execution import Message
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.model_selector import SelectedModel
 
 
 class OpenAiCompatibleTransport:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, capacity: ProviderCapacity | None = None):
         self.timeout = settings.provider_timeout_seconds
+        self.capacity = capacity or ProviderCapacity(settings)
         # HTTP-core DEBUG transcripts can include untrusted response headers.
         # Keep protocol diagnostics off even if the hosting root logger is DEBUG.
         for name in ("httpx", "httpcore"):
@@ -29,7 +31,7 @@ class OpenAiCompatibleTransport:
             # Bound the whole operation as well as HTTPX's per-I/O timeouts.
             # TLS verification stays enabled. No redirects, proxy inheritance,
             # automatic retry, protocol/header/body logging or plaintext cache.
-            async with asyncio.timeout(self.timeout):
+            async with self.capacity.hold(), asyncio.timeout(self.timeout):
                 async with httpx.AsyncClient(
                     timeout=httpx.Timeout(self.timeout, connect=min(self.timeout, 5)),
                     verify=True, follow_redirects=False, trust_env=False,

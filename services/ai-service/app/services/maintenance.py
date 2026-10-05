@@ -1,0 +1,72 @@
+"""Explicit opt-in derived projection purge; never erase execution/advisory truth."""
+import asyncio
+from dataclasses import dataclass
+from datetime import timedelta
+
+from sqlalchemy import and_, delete, exists, or_, select
+
+from app.db.base import utc_now
+from app.models import AiContextChunk, AiContextDocument, AiMatchCandidate, AiRecommendationResult
+from app.services.execution_recovery import ExecutionRecovery
+from app.services.errors import ErrorCode, ExecutionError
+
+
+@dataclass(frozen=True)
+class PurgeCounts:
+    context_documents_deleted: int = 0
+    context_chunks_deleted: int = 0
+    candidates_deleted: int = 0
+
+
+class ProjectionMaintenance:
+    BATCH_SIZE = 100
+
+    def __init__(self, database, settings):
+        self.database, self.settings = database, settings
+
+    async def purge_obsolete(self) -> PurgeCounts:
+        # Direct operational invocation is testable, but still requires both opt-ins.
+        if not self.settings.maintenance_enabled or self.settings.projection_purge_after_days == 0:
+            return PurgeCounts()
+        if self.database.sessions is None:
+            raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)
+        cutoff = utc_now() - timedelta(days=self.settings.projection_purge_after_days)
+
+        def obsolete(model):
+            # Recent updates postpone deletion, even if the expiry itself is old.
+            return and_(model.updated_at < cutoff, or_(model.is_active.is_(False), model.expires_at < cutoff))
+
+        async with self.database.sessions.begin() as session:
+            docs = (await session.scalars(select(AiContextDocument.id).where(obsolete(AiContextDocument))
+                .order_by(AiContextDocument.updated_at, AiContextDocument.id).limit(self.BATCH_SIZE)
+                .with_for_update(skip_locked=True))).all()
+            chunks_deleted = docs_deleted = 0
+            if docs:
+                # Locked parent rows and RESTRICT FKs protect concurrent writers.
+                chunks_deleted = (await session.execute(delete(AiContextChunk).where(AiContextChunk.document_id.in_(docs)))).rowcount
+                docs_deleted = (await session.execute(delete(AiContextDocument).where(AiContextDocument.id.in_(docs)))).rowcount
+            referenced = exists(select(AiRecommendationResult.id).where(AiRecommendationResult.candidate_id == AiMatchCandidate.id))
+            candidates = (await session.scalars(select(AiMatchCandidate.id).where(obsolete(AiMatchCandidate), ~referenced)
+                .order_by(AiMatchCandidate.updated_at, AiMatchCandidate.id).limit(self.BATCH_SIZE)
+                .with_for_update(skip_locked=True))).all()
+            candidates_deleted = 0
+            if candidates:
+                candidates_deleted = (await session.execute(delete(AiMatchCandidate).where(AiMatchCandidate.id.in_(candidates), ~referenced))).rowcount
+            return PurgeCounts(docs_deleted, chunks_deleted, candidates_deleted)
+
+
+async def maintenance_loop(database, settings, logger):
+    recovery, purge = ExecutionRecovery(database, settings), ProjectionMaintenance(database, settings)
+    while True:
+        await asyncio.sleep(settings.maintenance_interval_seconds)
+        try:
+            # Sequential cycles cannot overlap within this process. Row locks and
+            # SKIP LOCKED protect explicitly enabled maintenance on other replicas.
+            recovered = await recovery.recover_stale()
+            counts = await purge.purge_obsolete()
+            logger.info("maintenance_completed recovered=%d documents=%d chunks=%d candidates=%d",
+                recovered, counts.context_documents_deleted, counts.context_chunks_deleted, counts.candidates_deleted)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.warning("maintenance_failed")  # No SQL/connection/content exception.

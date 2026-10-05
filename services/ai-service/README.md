@@ -1,4 +1,4 @@
-# BizConnect AI Service — Phase 6
+# BizConnect AI Service — Phase 7
 
 Decision-support service for project FA26SE021. Phase 1 supplies the runtime and
 persistence foundation; Phase 2 supplies internal provider/model execution;
@@ -7,7 +7,9 @@ lexical retrieval and grounded execution. Phase 4 adds versioned COMPANY
 projections and deterministic advisory recommendations. Phase 5 adds versioned
 code-owned prompt contracts, recommendation explanation, grounded assistant and
 structured advisory engagement analysis. Phase 6 exposes eight authenticated
-backend-to-backend integration operations under `/internal/ai`. No generic execute
+backend-to-backend integration operations under `/internal/ai`. Phase 7 adds local
+public-key rotation, stale-execution recovery, process-local provider capacity,
+bounded raw request bodies and explicit opt-in projection maintenance. No generic execute
 API or direct frontend business API exists. Upstream services retain user/tenant
 authorization and all authoritative domain decisions.
 
@@ -78,6 +80,14 @@ The `ai_dev_password` example is an obvious local placeholder only.
 | `AI_IAM_EXPECTED_KID` | Externally provisioned exact key identity |
 | `AI_IAM_PUBLIC_KEY_PATH` | External readable RSA PUBLIC PEM; >=2048 bits, <=16 KiB; never private material |
 | `AI_ALLOWED_SERVICE_SUBJECTS` | Comma-separated exact approved subjects, 1–100 symbolic characters; empty/wildcard forbidden |
+| `AI_IAM_TRUSTED_KEYS_JSON` | Optional external JSON ring, 1–16 unique kid/public_key_path entries; overrides legacy pair |
+| `AI_EXECUTION_STALE_AFTER_SECONDS` | `300`; 30–86400 seconds |
+| `AI_PROVIDER_MAX_CONCURRENCY` | `8`; 1–128 outbound requests per application process |
+| `AI_PROVIDER_QUEUE_TIMEOUT_SECONDS` | `2.0`; 0.05–30 seconds |
+| `AI_INTERNAL_MAX_BODY_BYTES` | `262144`; 1024–4194304 bytes |
+| `AI_MAINTENANCE_ENABLED` | `false`; no periodic task or physical purge by default |
+| `AI_MAINTENANCE_INTERVAL_SECONDS` | `3600`; 1–86400 seconds |
+| `AI_PROJECTION_PURGE_AFTER_DAYS` | `0` disables purge; 1–3650 days only with maintenance enabled |
 
 Invalid cross-field configuration fails validation. Excessive chunk counts are
 rejected at 4096 chunks to bound pathological overlap/size combinations.
@@ -105,7 +115,7 @@ tables and adds only nullable `context_fingerprint` and `retrieved_chunk_count`
 to executions, with a nonnegative count CHECK. Phase 4 adds exactly three matching/recommendation
 tables without altering existing tables. Phase 5 adds exactly two advisory tables
 and only nullable `prompt_key` / `prompt_version` on executions. Either both trace
-fields are NULL (old executions) or both contain nonblank values. Phase 6 adds no
+fields are NULL (old executions) or both contain nonblank values. Phases 6–7 add no
 table, column or migration; all five migration file hashes are preserved. Startup does not run migrations.
 
 | Business table | Columns |
@@ -184,8 +194,9 @@ canonical semantic request/routing input excludes credentials, secret references
 DB URL and correlation ID. Same key/fingerprint returns existing metadata with
 `duplicate=true`, no content replay and no second provider call. Different
 fingerprint conflicts. Running/failed/cancelled claims also deduplicate.
-Crash/stale-RUNNING recovery and provider/DB atomicity remain deferred; never
-silently retry an operation after uncertain finalization. Phase 2 downgrade to
+Phase 7 repairs stale RUNNING metadata without provider replay; provider/DB
+atomicity remains unresolved. Never silently retry an operation after uncertain
+finalization. Phase 2 downgrade to
 the old narrower key uniqueness can fail with newer cross-capability data; it
 never deletes business data to force rollback.
 
@@ -221,8 +232,8 @@ reactivates it; an inactive source is not implicitly reactivated by ingestion.
 
 `deactivate_source(tenant_id, source_type, external_source_id)` is tenant-scoped.
 Inactive sources/documents, expired documents and superseded versions are excluded
-from retrieval. Historical rows/chunk text remain for traceability. **Physical
-purge policy and scheduler are deferred**; expiry is eligibility, not erasure.
+from retrieval. Historical rows/chunk text remain unless explicit Phase 7
+retention purge is enabled; expiry alone is eligibility, not immediate erasure.
 No external domain state is mutated. Phase 6 adds service-authenticated HTTP
 ingestion/deactivation adapters without changing these projection semantics.
 
@@ -253,7 +264,8 @@ JSON escapes quotes/newlines; delimiter characters are escaped inside data so
 retrieved text cannot fabricate a closing block. Source provenance is included,
 without exposing internal IDs in the prompt. This is structural untrusted-data
 separation, **not a claim of complete prompt-injection defense**; deeper security
-hardening belongs to Phase 7.
+Phase 7 supplies raw body/capacity/recovery bounds; these do not prove complete
+prompt-injection immunity or remove upstream content approval responsibilities.
 
 Select a rank-order prefix of complete chunks within max context characters,
 counting encoded provenance/delimiters. No oversized chunk is silently truncated.
@@ -295,7 +307,8 @@ unseen version wins. Replaying old versions never reactivates them. Transaction-
 scoped advisory identity locks serialize ingestion even before any row exists;
 partial UNIQUE on tenant/type/external ID WHERE is_active is the DB guard.
 Tenant-scoped `deactivate_candidate` affects future matching. Inactive/expired
-profiles remain stored and are excluded; physical purge/scheduler is deferred.
+profiles remain stored and are excluded unless eligible for explicit Phase 7
+purge; recommendation-referenced snapshots are always preserved.
 
 Stored/generated TSVECTOR uses `simple`, with a GIN index. Parameterized
 `plainto_tsquery` + `@@` + `ts_rank_cd` run in PostgreSQL. Every ranking filters
@@ -404,7 +417,7 @@ fails with `AI_EXPLANATION_IDEMPOTENCY_CONFLICT` or `AI_ENGAGEMENT_IDEMPOTENCY_C
 Concurrent losers poll using bounded, short fresh reads without holding a DB
 transaction across a wait/provider call. Unfinished claims return
 `AI_ADVISORY_IN_PROGRESS` after the bounded wait, never automatically resend.
-Durable stale-claim/crash recovery remains Phase 7 work.
+Phase 7 repairs stale RUNNING executions; it does not replay provider work.
 
 Subject/profile/user/interaction inputs use JSON-escaped data blocks; context uses
 the existing CONTEXT blocks. Delimiter characters are escaped so data cannot close
@@ -446,8 +459,9 @@ Configured public key is loaded once before startup; Production fails closed wit
 `AI_AUTH_CONFIGURATION_INVALID` if trust/key/allowlist is missing or invalid.
 Development/Test without trust can expose health/docs but business calls fail
 closed (missing token 401; supplied token with absent trust 503). There is no bypass.
-One public key/kid pair is supported; coordinated deployment/restart key rotation
-is an operational limitation. Private key PEM configuration is rejected.
+Phase 7 supports overlapping local public keys selected by exact kid, with
+configuration update plus controlled restart for rotation. Legacy single-key
+configuration remains supported. Private key PEM configuration is rejected.
 
 Middleware verifies every `/internal/ai/**` call before JSON parsing/business
 work; router dependency documents and reuses that verified identity. Tokens and
@@ -501,7 +515,8 @@ caller; 404 missing eligible context; 409 version/idempotency conflict/in-progre
 413 configured document/profile size; 415 non-JSON; 422 schema/malformed JSON;
 502 provider rejection/invalid output; 503 unconfigured/dependency unavailable;
 504 provider timeout. Existing bounded inputs/outputs/top_k/timeouts remain enforced.
-Distributed rate limiting belongs to Phase 7.
+Distributed rate limiting remains external infrastructure; the Phase 7 gate is
+process-local provider concurrency control, not a cluster or tenant billing quota.
 
 ### Event discovery
 
@@ -517,6 +532,76 @@ projection semantics was found for the relevant services in the inspected refs.
 No RabbitMQ consumer/inbox/migration or event schema is invented. Authenticated HTTP
 ingestion is the supported Phase 6 contract; teammate services remain read-only.
 
+## Phase 7 operational hardening
+
+Trust rotation (`app/auth/service_jwt.py`): externally supply, for example,
+`AI_IAM_TRUSTED_KEYS_JSON=[{"kid":"key-a","public_key_path":"/keys/key-a.pem"},{"kid":"key-b","public_key_path":"/keys/key-b.pem"}]`.
+Files must contain RSA public PEM, >=2048 bits and <=16 KiB each. A configured ring
+completely overrides the legacy kid/path pair; absent ring falls back to that pair.
+Empty/malformed ring, duplicate/blank/wildcard kid, extra fields, missing/unreadable
+or non-RSA/private/weak key fail configuration. Keys load once before startup.
+Deploy overlapping old/new public keys, restart, rotate the external issuer, wait
+for old-token lifetime/skew to pass, then remove the old key and restart. Both
+trusted kids verify during overlap; unknown kid or mismatched signature returns
+401. No JWKS fetch, watcher or signing key exists in AI. IAM issuance remains
+NOT IMPLEMENTED / NOT VERIFIED IN INSPECTED IAM.
+
+Recovery (`app/services/execution_recovery.py`) attempts one bounded batch at every
+startup, independent of maintenance enablement. A row is stale only if RUNNING
+and non-null started_at is older than the UTC threshold. Up to 1000 locked rows
+per invocation become FAILED with completed_at/updated_at and
+`AI_EXECUTION_STALE_RECOVERED`. Fresh RUNNING, null-started RUNNING and terminal
+statuses stay untouched. SKIP LOCKED and guarded UPDATE make concurrent/repeated
+recovery safe. Late completion cannot overwrite a recovered execution or write
+an advisory success row. There is no provider replay or automatic reuse of the
+old key; an owning caller may deliberately issue a new idempotency key. PENDING
+is not recovered: this implementation commits its claim directly as RUNNING.
+Startup DB failure logs only a safe event and preserves liveness; later direct
+operational recovery or enabled maintenance can repair rows after DB recovery.
+Choose the stale threshold above expected queue+provider+finalization time to
+avoid classifying slow live work as stale; no cross-replica heartbeat is claimed.
+
+Capacity (`app/providers/capacity.py`) uses a shared asyncio bounded semaphore per
+application process, immediately around outbound provider I/O. Default maximum
+8 and queue timeout 2 seconds; timeout returns `AI_PROVIDER_CAPACITY_EXCEEDED`
+(HTTP 503). JWT validation, retrieval and unrelated DB operations do not hold a
+permit. Success, failure, timeout and cancellation release it in finally. This
+is not distributed rate limiting, tenant quota or a circuit breaker. Cancelling
+an HTTP request cannot guarantee that a remote provider stops processing it.
+No provider retry/fallback is added and provider/DB atomicity remains unresolved.
+
+Body protection (`app/api/middleware.py`) applies only to `/internal/ai/**`.
+Oversized Content-Length is rejected immediately; actual streamed bytes are
+counted even without/with false Content-Length. Reading stops at the ceiling;
+only a bounded body is replayed for authentication/JSON parsing. Default 256 KiB
+returns safe 413 `AI_REQUEST_TOO_LARGE`, no body echo/log/mutation/provider call.
+Both raw UTF-8 byte limits and existing semantic character limits apply; Unicode
+content can reach the raw ceiling first. Ingress timeout/connection limits still
+belong to deployment infrastructure. Internal success/error responses use
+`Cache-Control: no-store`; container uvicorn disables access and Server headers.
+
+Maintenance (`app/services/maintenance.py`) creates one sequential asyncio loop
+only when `AI_MAINTENANCE_ENABLED=true`; default interval 3600 seconds. Shutdown
+cancels/joins it before closing the DB. Failures log a safe event and a later cycle
+can try maintenance again; this does not retry an AI provider operation.
+Physical purge additionally requires positive `AI_PROJECTION_PURGE_AFTER_DAYS`;
+zero disables it, including direct service invocation. Each transactional batch
+locks up to 100 documents and 100 candidates with SKIP LOCKED. Updated_at must be
+older than the cutoff AND the row must be inactive or have expiry older than the
+cutoff. Recent edits and active/unexpired rows survive. Delete context chunks
+before documents, retain source metadata, and delete candidates only if no
+recommendation result references them. RESTRICT FKs remain intact. Maintenance
+may cover AI-owned tenants globally but never deletes unrelated current rows.
+Execution/recommendation/explanation/engagement/configuration history is never
+purged. No maintenance HTTP endpoint exists.
+
+After purge, historical executions retain fingerprints/counts, not guaranteed
+reconstructable old context text. Physically purged projection versions also no
+longer provide indefinite replay deduplication; upstream integrations must honor
+their retention horizon. Purging projections never changes authoritative source
+records. Explicit operational retention approval/provisioning is still needed;
+the default does not impose an invented business retention period.
+
 ## Runtime, tests and Docker verification
 
 ```powershell
@@ -531,11 +616,12 @@ and gateway files are unchanged. Public GET routes remain `/health`,
 `/swagger/v1/swagger.json` expose **11 paths / 11 operations**, including the eight internal service operations. Production docs,
 OpenAPI and ReDoc return 404. System info contains only service/version/environment.
 
-Actual Phase 6 temporary verification ports: Development **54840**, Production
-Docker smoke **60063**. Development health/ready/info/Swagger/OpenAPI return 200;
+Actual Phase 7 temporary verification ports: Development **55994**, Production
+Docker smoke **55805** (then **62432** after outage restart). Development health/ready/info/Swagger/OpenAPI return 200;
 Production health/ready/info return 200 and all docs endpoints return 404.
 Stopping only disposable PostgreSQL gives health 200/readiness 503 in both
-environments; restart restores readiness 200. SMTP/LLM/RabbitMQ are not readiness
+environments; Production also starts while DB is unavailable and later recovers
+readiness 200. SMTP/LLM/RabbitMQ are not readiness
 dependencies. These ephemeral ports are historical verification evidence, not
 deployment configuration; the test resources were removed after verification.
 
@@ -554,15 +640,33 @@ python -m pytest -q -p no:cacheprovider
 
 Phase 5 historical result: **13/13 PASS**, 65.05s. Phase 1–5 regression before the
 local checkpoint passed **13/13**, 54.90s; dependency/import/static/scans also passed.
-Fresh Phase 6 result: **15 discovered / 15 passed / 0 failed / 0 skipped**, **78.19s**,
+Historical Phase 6 result: **15 discovered / 15 passed / 0 failed / 0 skipped**, **78.19s**,
 using `python -m pytest -q -p no:cacheprovider --tb=short` against isolated real
-PostgreSQL and controlled HTTP providers. Phase 6 adds exactly two broad workflows; existing assertions remain (OpenAPI
+PostgreSQL and controlled HTTP providers. The fresh Phase 6 pre-checkpoint
+regression passed **15/15**, **74.11s**, with dependency/import/static/scans,
+clean/repeated migration/drift and Docker Production smoke PASS. Phase 6 adds
+exactly two broad workflows; existing assertions remain (OpenAPI
 inventory and configured Production bootstrap are updated for the new boundary).
 The final total stays below the 16-test maximum. `pip check`, import/AST checks,
 clean/repeated migration, `alembic check` and `git diff --check` pass. All five
 migration hashes match the pre-checkpoint baseline. Production source scan found
 no sibling DB connection, eval/exec, private PEM, token logging or TLS bypass;
 test-only secret/key generation and illustrative placeholders are intentional.
+
+Current authoritative Phase 7 result: **16 discovered / 16 passed / 0 failed /
+0 skipped**, **89.64s**, command `python -m pytest -q -p no:cacheprovider --tb=short`.
+Exactly one discovered workflow is added; the existing auth workflow now verifies
+two-key overlap, retirement after reload, unknown/mismatched kid, duplicate/private/
+weak/missing key rejection and legacy precedence. Runtime observed maximum outbound
+provider concurrency is 2; saturation returns 503, failure/timeout/cancellation
+return capacity. Streamed requests without/with false Content-Length reject at
+413 without mutation/provider calls. Recovery is concurrent/idempotent and never
+replays; fresh/terminal/null-started rows stay unchanged. Concurrent purge deletes
+2 eligible documents and their 2 chunks, plus 1 unreferenced inactive candidate;
+current rows in two tenants, source metadata, referenced candidates and all
+execution/advisory/recommendation history survive. Second recovery/purge changes
+zero eligible previously processed rows. Enabled periodic recovery and clean
+cancellation/join, disabled defaults and DB outage startup are verified.
 
 | Test | Coverage |
 | --- | --- |
@@ -581,6 +685,7 @@ test-only secret/key generation and illustrative placeholders are intentional.
 | `test_engagement_analysis_structured_output_and_tenant_safety_workflow` | All four labels, strict JSON/shape/rationale rejection, trace/context, tenant isolation, replay/version/input/context conflict, concurrency, transient summary/raw envelope |
 | `test_service_authentication_and_internal_api_contract_workflow` | Real ephemeral RS256, all eight route guards, signature/issuer/audience/kid/time/identity failures, HMAC confusion, allowlist, startup/key failure, headers/JSON/error safety, zero unauthorized mutation/provider calls |
 | `test_authenticated_projection_and_ai_capability_integration_workflow` | Real PG+FastAPI+controlled HTTP provider, all eight operations, tenant filters/deactivation, replay/conflict/call counts, ranking preservation, correlation, safe provider errors, no token forwarding/log leaks |
+| `test_security_reliability_and_maintenance_hardening_workflow` | Stale/concurrent/startup/periodic recovery and late completion, shared capacity/queue/failure/cancel, streamed body ceiling, FK-safe concurrent purge across tenants, disabled defaults and clean lifecycle/outage |
 
 Normal tests use controlled loopback HTTP, not paid/public AI endpoints. Real
 external provider connectivity/output quality remain **NOT VERIFIED**.
@@ -592,13 +697,16 @@ docker build -t bizconnect-ai:local .
 docker run --rm -p 127.0.0.1:18080:8080 -v "${env:AI_PUBLIC_KEY_DIRECTORY}:/keys:ro" -e AI_IAM_ISSUER -e AI_IAM_AUDIENCE -e AI_IAM_EXPECTED_KID -e AI_IAM_PUBLIC_KEY_PATH -e AI_ALLOWED_SERVICE_SUBJECTS -e ConnectionStrings__DefaultConnection bizconnect-ai:local
 ```
 
-Use a DB hostname reachable from the container. Phase 6 build/Production smoke PASS:
+Use a DB hostname reachable from the container. Phase 7 build/Production smoke PASS:
 missing/invalid token 401, valid forbidden service 403, valid allowed service 200;
-unauthorized calls create no DB mutation/provider call. In-image context ingestion
-and grounded assistant with persisted replay make exactly one controlled private
-test-network provider call; the ingress JWT is not forwarded. An ephemeral public
-PEM is mounted read-only; its private signing key exists only in the separate test
-harness. Private material is absent from the final application image/key mount.
+unauthorized calls create no DB mutation/provider call. Two ephemeral public PEMs
+are mounted read-only. Key A/B both authenticate; unknown kid or known kid with
+wrong signer returns 401. In-image context ingestion/assistant/replay make one
+controlled private test-network provider call; two additional simultaneous requests
+prove max concurrency 2 and a third queued request returns safe capacity 503.
+Streamed oversized body returns 413 with zero mutation/provider calls; ingress JWT
+is not forwarded. Both private signing keys stay only in the separate test harness.
+Private material is absent from the final application image/key mount.
 Unconfigured Production startup fails closed as `AI_AUTH_CONFIGURATION_INVALID`.
 Health/readiness/info return 200; Production Swagger/OpenAPI/ReDoc return 404.
 Runtime **app / UID1654 / container HTTP8080**;
@@ -612,11 +720,14 @@ Completed: **1 foundation, 2 provider/model core, 3 context/retrieval/RAG,
 4 deterministic matching/recommendation, 5 explanation/grounded assistant/engagement**;
 Phase 6 supplies the service-authenticated HTTP boundary. No direct frontend API,
 service-token issuer or event consumer is implemented. Other services remain
-read-only. Report 5 belongs to Phase 8. Only one local Phase 1–5 checkpoint commit
-is created; Phase 6 changes remain unstaged/uncommitted and nothing is pushed.
+read-only. Report 5 belongs to Phase 8. Local checkpoint chain:
+`f80521115b7f2480c1b9dba870dc278997942de0` (Phases 1–5) ->
+`334cc2c5ffdf715eb91f1bccc4013e548d39826a` (Phase 6).
+Phase 7 changes remain unstaged/uncommitted; neither checkpoint is pushed here.
 
-Phase 7 should review route/resource limits, tenant and injection attacks, key
-rotation, failure/crash recovery and the compact suite. Live service-token issuance,
-external source/event adoption, provider vendor/endpoint/credentials, physical purge and canonical routing remain
-unresolved; owning services retain domain authority. Lexical quality/fairness or
+Phase 7 hardens trust, transport/resource limits, execution recovery and optional
+derived projection retention. Phase 8 should finalize the audit/runbook/Report 5
+source and publication. Live service-token issuance, external source/event adoption,
+provider vendor/endpoint/credentials and canonical routing remain unresolved;
+owning services retain domain authority. Lexical quality/fairness or
 semantic matching is not claimed verified by the controlled automated suite.
