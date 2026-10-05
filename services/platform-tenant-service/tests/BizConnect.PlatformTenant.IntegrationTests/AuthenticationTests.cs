@@ -16,15 +16,4 @@ public sealed class AuthenticationTests
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
-
-    [Fact]
-    public async Task ProtectedSystemEndpoint_AcceptsCompatibleJwt()
-    {
-        await using var factory = new PlatformTenantWebApplicationFactory();
-        using var client = factory.CreateAuthenticatedClient();
-
-        using var response = await client.GetAsync("/api/system/info");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
 }

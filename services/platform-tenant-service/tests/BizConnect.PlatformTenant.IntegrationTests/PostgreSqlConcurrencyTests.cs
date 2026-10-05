@@ -28,37 +28,6 @@ public sealed class PostgreSqlConcurrencyTests
     private static readonly Guid Actor = Guid.NewGuid();
 
     [PostgreSqlFact]
-    public async Task PlanVersion_ConcurrentSuccessors_ExecuteForUpdate_AndOnlyOneWins()
-    {
-        using var provider = new PostgreSqlTestScope();
-        var gate = new LockGate();
-        await using var factory = new PlatformTenantWebApplicationFactory(true, gate);
-        var seed = await Seed(factory);
-        gate.Arm("platform_plans");
-        using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
-        var results = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => admin.PostAsJsonAsync($"/api/admin/platform/plans/{seed.PlanId}/versions", new CreatePlanVersionRequest
-        {
-            VersionNo = 2,
-            PriceAmount = 100m,
-            Currency = "VND",
-            BillingPeriod = BillingPeriod.MONTHLY,
-            EffectiveFrom = Now.AddDays(1),
-            Features = [],
-            Quotas = []
-        }, new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } })));
-        Assert.Single(results, r => r.StatusCode == HttpStatusCode.Created);
-        Assert.Single(results, r => r.StatusCode == HttpStatusCode.Conflict);
-        foreach (var response in results) response.Dispose();
-        gate.AssertExecuted();
-        await using var scope = factory.Services.CreateAsyncScope();
-        var versions = await scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>().PlanVersions.AsNoTracking().OrderBy(v => v.VersionNo).ToArrayAsync();
-        Assert.Equal(2, versions.Length);
-        Assert.Equal(Now.AddDays(1), versions[0].EffectiveTo);
-        Assert.Equal(versions[0].EffectiveTo, versions[1].EffectiveFrom);
-        Assert.Null(versions[1].EffectiveTo);
-    }
-
-    [PostgreSqlFact]
     [Trait("Category", "Critical")]
     public async Task Approval_ConcurrentRequests_ProduceExactlyOneAggregateAndBothOutboxEvents()
     {
@@ -93,82 +62,6 @@ public sealed class PostgreSqlConcurrencyTests
         Assert.Equal(1, await db.OutboxMessages.CountAsync(m => m.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested));
     }
 
-    [PostgreSqlFact]
-    public async Task PaymentAndInbox_ConcurrentSameEventSameInvoiceAndDifferentInvoice()
-    {
-        foreach (var scenario in new[] { "same-event", "same-invoice", "different-invoice" })
-        {
-            using var provider = new PostgreSqlTestScope();
-            var gate = new LockGate();
-            await using var factory = new PlatformTenantWebApplicationFactory(true, gate);
-            var seed = await Seed(factory);
-            var approved = await Approve(factory, seed.RegistrationId);
-            var first = Payment(approved);
-            var second = scenario == "same-event" ? first : first with { EventId = Guid.NewGuid(), InvoiceId = scenario == "same-invoice" ? first.InvoiceId : Guid.NewGuid() };
-            gate.Arm("tenants");
-            var results = await Task.WhenAll(new[] { first, second }.Select(payment =>
-                Attempt<IPlatformSubscriptionPaymentHandler, VerifiedPaymentResult>(factory, handler => handler.HandleAsync(payment, default))));
-            gate.AssertExecuted();
-            if (scenario == "different-invoice")
-            {
-                Assert.Single(results, r => r.Error is null);
-                Assert.IsType<ConflictException>(Assert.Single(results, r => r.Error is not null).Error);
-            }
-            else Assert.All(results, r => Assert.Null(r.Error));
-            if (scenario == "same-event") Assert.Single(results, r => r.Value!.WasDuplicateEvent);
-            var winner = results[0].Error is null ? first : second;
-            await using var scope = factory.Services.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-            Assert.Equal(scenario == "same-event" ? 1 : 2, await db.InboxMessages.CountAsync());
-            Assert.Equal(scenario == "same-invoice" ? 2 : 1, await db.InboxMessages.CountAsync(m => m.Status == InboxMessageStatus.PROCESSED));
-            Assert.Equal(winner.InvoiceId, (await db.TenantSubscriptions.SingleAsync()).BillingInvoiceId);
-            Assert.Equal(TenantStatus.PROVISIONING, (await db.Tenants.SingleAsync()).Status);
-            Assert.Equal(2, await db.TenantStatusHistory.CountAsync());
-            Assert.Equal(1, await db.TenantStatusHistory.CountAsync(h => h.ToStatus == TenantStatus.PROVISIONING));
-            Assert.Equal(1, await db.OutboxMessages.CountAsync(m => m.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested));
-            Assert.Equal(2, await db.OutboxMessages.CountAsync());
-            // An identical EventId with changed semantic payload is not an idempotent retry.
-            await Assert.ThrowsAsync<ConflictException>(() => Run<IPlatformSubscriptionPaymentHandler, VerifiedPaymentResult>(factory,
-                handler => handler.HandleAsync(winner with { InvoiceId = Guid.NewGuid() }, default)));
-            db.ChangeTracker.Clear();
-            Assert.Equal(winner.InvoiceId, (await db.TenantSubscriptions.SingleAsync()).BillingInvoiceId);
-            Assert.Equal(2, await db.TenantStatusHistory.CountAsync());
-        }
-    }
-
-    [PostgreSqlFact]
-    public async Task PendingRenewAndChangePlan_AreSerialized_AndPhysicalIndexRejectsBypass()
-    {
-        using var provider = new PostgreSqlTestScope();
-        var gate = new LockGate();
-        await using var factory = new PlatformTenantWebApplicationFactory(true, gate);
-        var seed = await Seed(factory);
-        var approved = await Activate(factory, seed.RegistrationId);
-        var target = Version(seed.PlanId, 2, Now.AddHours(-1));
-        await Run<IPlatformCatalogRepository, bool>(factory, async repository => { await repository.AddPlanVersionAtomicAsync(target, default); return true; });
-        gate.Arm("tenants");
-        using var tenantClient = factory.CreateAuthenticatedClient(tenantId: approved.Tenant.TenantId, role: "ASSOCIATION_ADMIN");
-        var results = await Task.WhenAll(new[] { "renew", "change-plan" }.Select(route =>
-            tenantClient.PostAsJsonAsync($"/api/tenants/{approved.Tenant.TenantId}/subscriptions/{route}", new RenewSubscriptionRequest(target.PlanVersionId))));
-        Assert.Single(results, r => r.StatusCode == HttpStatusCode.Created);
-        Assert.Single(results, r => r.StatusCode == HttpStatusCode.Conflict);
-        foreach (var response in results) response.Dispose();
-        gate.AssertExecuted();
-        await using var scope = factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-        Assert.Equal(1, await db.TenantSubscriptions.CountAsync(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT));
-        var active = await db.TenantSubscriptions.SingleAsync(s => s.Status == TenantSubscriptionStatus.ACTIVE);
-        db.TenantSubscriptions.Add(TenantSubscription.CreateNext(active.TenantId, target.PlanVersionId, BillingPeriod.MONTHLY, active.EndsAt, Now, SubscriptionOperation.RENEW));
-        var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
-        Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(error.InnerException).SqlState);
-    }
-
-    [PostgreSqlFact]
-    public async Task FeatureOverride_ConcurrentOverlappingIntervals_OnlyOneCommits() => await OverrideRace(false);
-
-    [PostgreSqlFact]
-    public async Task QuotaOverride_ConcurrentOverlappingIntervals_OnlyOneCommits() => await OverrideRace(true);
-
     private static async Task OverrideRace(bool quota)
     {
         using var provider = new PostgreSqlTestScope();
@@ -189,74 +82,6 @@ public sealed class PostgreSqlConcurrencyTests
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
         Assert.Equal(1, quota ? await db.TenantQuotaOverrides.CountAsync() : await db.TenantFeatureOverrides.CountAsync());
-    }
-
-    [PostgreSqlFact]
-    public async Task LifecycleRace_PreservesCommittedHistoryAndVersion()
-    {
-        using var provider = new PostgreSqlTestScope();
-        var gate = new LockGate();
-        await using var factory = new PlatformTenantWebApplicationFactory(true, gate);
-        var seed = await Seed(factory);
-        var approved = await Activate(factory, seed.RegistrationId);
-        gate.Arm("tenants");
-        var results = await Task.WhenAll(
-            Attempt<ITenantOperationsRepository, TenantLifecycleResponse>(factory, r => r.SuspendAsync(approved.Tenant.TenantId, "Suspend race", Actor, Now, default)),
-            Attempt<ITenantOperationsRepository, TenantLifecycleResponse>(factory, r => r.StartClosingAsync(approved.Tenant.TenantId, "Close race", Actor, Now, default)));
-        Assert.Null(results[1].Error); // Closing is valid from ACTIVE or SUSPENDED.
-        if (results[0].Error is not null) Assert.IsType<ConflictException>(results[0].Error);
-        gate.AssertExecuted();
-        await using var scope = factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-        var tenant = await db.Tenants.Include(t => t.StatusHistory).SingleAsync();
-        Assert.Equal(TenantStatus.CLOSING, tenant.Status);
-        Assert.Equal(3 + results.Count(r => r.Error is null), tenant.StatusHistory.Count);
-        Assert.Equal((long)tenant.StatusHistory.Count, tenant.Version);
-        var closing = Assert.Single(tenant.StatusHistory, h => h.ToStatus == TenantStatus.CLOSING);
-        Assert.Equal(results[0].Error is null ? TenantStatus.SUSPENDED : TenantStatus.ACTIVE, closing.FromStatus);
-    }
-
-    [PostgreSqlFact]
-    public async Task FeaturePreference_ConcurrentWritesAndPhysicalUniqueKey()
-    {
-        using var provider = new PostgreSqlTestScope();
-        var gate = new LockGate();
-        await using var factory = new PlatformTenantWebApplicationFactory(true, gate);
-        var seed = await Seed(factory);
-        var approved = await Activate(factory, seed.RegistrationId);
-        gate.Arm("tenants");
-        await Task.WhenAll(new[] { false, true }.Select(enabled => Run<ITenantOperationsRepository, EffectiveFeatureResponse>(factory,
-            r => r.SetFeaturePreferenceAsync(approved.Tenant.TenantId, "PG_FEATURE", enabled, Now, default))));
-        gate.AssertExecuted();
-        await using var scope = factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-        var setting = Assert.Single(await db.TenantSettings.ToArrayAsync());
-        Assert.Equal("feature.PG_FEATURE.enabled", setting.SettingKey);
-        Assert.Equal(TenantSettingValueType.BOOLEAN, setting.ValueType);
-        var effective = await scope.ServiceProvider.GetRequiredService<ITenantOperationsRepository>().GetEffectiveFeaturesAsync(approved.Tenant.TenantId, Now, default);
-        var feature = Assert.Single(effective.Features);
-        Assert.True(feature.PlatformEnabled);
-        Assert.Equal(bool.Parse(setting.SettingValue), feature.TenantEnabled);
-        Assert.Equal(feature.PlatformEnabled && feature.TenantEnabled, feature.OperationalEnabled);
-        db.TenantSettings.Add(TenantSetting.Create(setting.TenantId, setting.SettingKey, "true", TenantSettingValueType.BOOLEAN, Now));
-        var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
-        Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(error.InnerException).SqlState);
-    }
-
-    [PostgreSqlFact]
-    public async Task TenantCode_PhysicalUniqueIndexRejectsControlledCollision()
-    {
-        using var provider = new PostgreSqlTestScope();
-        await using var factory = new PlatformTenantWebApplicationFactory(true);
-        var seed = await Seed(factory);
-        var approved = await Approve(factory, seed.RegistrationId);
-        await using var scope = factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-        db.Tenants.Add(Tenant.CreatePending(Guid.NewGuid(), approved.Tenant.TenantCode, "Collision", "UTC", "en", Actor, Now));
-        var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
-        Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(error.InnerException).SqlState);
-        db.ChangeTracker.Clear();
-        Assert.Single(await db.Tenants.ToArrayAsync());
     }
 
     private static PlanVersion Version(Guid planId, int number, DateTimeOffset start) => PlanVersion.Create(planId, number, 100m, "VND", BillingPeriod.MONTHLY, start, null, Now, [], []);

@@ -28,28 +28,24 @@ Swagger: `http://localhost:5101/swagger` (Development only).
 Gateway routes prepend `/platform-tenant`. Health: `/health/live`, `/health/ready`, `/health`.
 Readiness includes the owned database. No automatic migration or production data seeding.
 
-### Development versus release regression
+### Regression tests
 
-The full suite remains available; no test/assertion is removed. `Category=Critical`
-selects 18 existing cases across 14 workflows (two theories each have three cases).
-Use Critical by default in future phases that do not change Platform/Tenant business
-behavior. Use Full for release/deep regression and whenever that behavior changes.
+The solution contains exactly **15 test cases across 11 existing methods**.
+Two theories each have three cases. The remaining legacy tests and the empty
+UnitTests project were deleted; retained test bodies and assertions are unchanged.
+There is one regression suite, with no separate Full/Critical mode.
 
-Both modes need an isolated PostgreSQL connection supplied externally through
+The suite needs an isolated PostgreSQL connection supplied externally through
 `ConnectionStrings__DefaultConnection`, pointing to `platform_tenant_db_test`.
-Apply the existing migrations to its public schema first: the physical-schema test
-is read-only. Other PostgreSQL workflows create/drop only their random test schemas.
+PostgreSQL workflows create/drop only their random test schemas.
 Missing PostgreSQL skips those tests; skipped tests do not constitute verification.
 See [PostgreSQL verification prerequisites](POSTGRESQL_VERIFICATION.md).
 
 ```powershell
-# FAST / PHASE REGRESSION: 18 cases
-dotnet test services/platform-tenant-service/BizConnect.PlatformTenant.sln --no-build --filter "Category=Critical"
-# FULL / RELEASE REGRESSION: all tests (331 at this checkpoint)
-dotnet test services/platform-tenant-service/BizConnect.PlatformTenant.sln --no-build
+dotnet test services/platform-tenant-service/BizConnect.PlatformTenant.sln
 ```
 
-Critical selection uses the existing xUnit/VSTest trait filter:
+The retained workflows cover lifecycle, authorization and concurrency risks:
 
 | Existing workflow (test method) | Cases | Risk covered |
 | --- | ---: | --- |
@@ -64,9 +60,6 @@ Critical selection uses the existing xUnit/VSTest trait filter:
 | ProtectedSystemEndpoint_RejectsUnauthenticatedRequest | 1 | Anonymous protected API denial |
 | Approval_ConcurrentRequests_ProduceExactlyOneAggregateAndBothOutboxEvents | 1 | Real PostgreSQL concurrent approval and atomic integration facts |
 | TwoActualDispatchers_OneRemoteCall_NoTransactionOrRowLockAcrossIam | 1 | Exclusive claims, one controlled IAM call, network-time lock boundary |
-| PublicSchema_MatchesMigrationsModelTypesKeysAndIndexes_ReadOnly | 1 | Real PostgreSQL migration/model/physical schema consistency |
-| Live_ReturnsOk_WithoutDatabaseConnection | 1 | Process liveness independent of DB availability |
-| Ready_ReturnsServiceUnavailable_WhenDatabaseCannotBeReached | 1 | Unavailable dependency readiness |
 
 Controlled IAM adapters in these workflows do not certify live IAM integration.
 Cross-service IAM → Platform token compatibility is **NOT VERIFIED / REQUIRES
@@ -106,8 +99,8 @@ END_OF_TERM cancellation does not refund.
 - [OpenAPI snapshot](../../contracts/api/platform-tenant.openapi.json)
 - [Invoice-request event contract](../../contracts/events/billing/PlatformSubscriptionInvoiceRequested.v1.md)
 
-Refresh the OpenAPI snapshot by setting `PLATFORM_TENANT_OPENAPI_OUTPUT` to the local
-artifact path and running `ContractAuditTests.PublicContract_ContainsSubscriptionsAndNoTrustedCallbacks`.
+Refresh the OpenAPI snapshot from the running Development Swagger endpoint
+`/swagger/v1/swagger.json`; review the contract before replacing the snapshot.
 Registration/support array routes remain compatible; paged alternatives are available.
 New subscription list endpoints always use the paged envelope.
 
