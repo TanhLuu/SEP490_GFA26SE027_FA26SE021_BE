@@ -7,7 +7,7 @@ namespace BizConnect.BillingPayment.IntegrationTests;
 
 public sealed class HealthTests
 {
-    [Fact]
+    /* Named assertion step retained by RiskWorkflows.cs. */
     public async Task Health_ReturnsOk_WithoutDatabaseConnection()
     {
         await using var factory = new WebApplicationFactory<Program>()

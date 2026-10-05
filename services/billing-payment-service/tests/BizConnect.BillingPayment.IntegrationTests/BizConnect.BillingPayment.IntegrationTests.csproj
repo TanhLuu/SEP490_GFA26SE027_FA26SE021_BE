@@ -9,10 +9,12 @@
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.11" />
+    <PackageReference Include="Testcontainers.RabbitMq" Version="4.15.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/BizConnect.BillingPayment.API/BizConnect.BillingPayment.API.csproj" />
     <ProjectReference Include="../../src/BizConnect.BillingPayment.Infrastructure/BizConnect.BillingPayment.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup><Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" /></ItemGroup>
 </Project>
 

@@ -28,7 +28,9 @@ services:
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres-pgvector;Port=5432;Database=b2b_networking_db;Username=b2b_networking_user;Password=${B2B_NETWORKING_DB_PASSWORD:-b2b_networking_dev_password}"
   billing-payment-service:
-    depends_on: !reset {}
+    depends_on: !override
+      rabbitmq:
+        condition: service_healthy
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres-pgvector;Port=5432;Database=billing_payment_db;Username=billing_payment_user;Password=${BILLING_PAYMENT_DB_PASSWORD:-billing_payment_dev_password}"
   notification-service:
