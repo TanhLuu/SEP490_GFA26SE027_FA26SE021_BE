@@ -12,7 +12,7 @@ async, asyncpg and Alembic; PEP 621 packaging with pip. AI owns only `ai_db` /
   not probability/confidence; ranking does not call an AI provider.
 - Versioned `v1` recommendation explanation, grounded assistant and structured
   advisory engagement analysis through the OPENAI_COMPATIBLE transport.
-- Eight authenticated backend-to-backend operations under `/internal/ai`.
+- Eleven authenticated backend-to-backend operations under `/internal/ai`.
   Upstream services own end-user/tenant authorization. AI cannot grant roles or
   change Membership, Connection, Event, Invoice or Payment state.
 - RS256 service JWT verification, public-key rotation, safe errors, bounded bodies/
@@ -26,7 +26,8 @@ verification stays enabled; no redirect, retry or fallback.
 
 Approved projection text and validated explanation/engagement derivatives are
 retained. Execution rows store metadata/hashes, not raw prompts/provider envelopes.
-Assistant answers remain transient; replay returns metadata with `content=null`.
+Stateless assistant answers remain transient; replay returns metadata with `content=null`.
+Optional bounded conversation mode persists successful USER/ASSISTANT pairs.
 Physical purge is disabled by default and preserves execution/advisory history.
 
 ## Start
@@ -54,7 +55,7 @@ without trust exposes health/docs but cannot authorize business calls. No automa
 `GET /health/ready`: PostgreSQL readiness 200/503.
 `GET /api/system/info`: service/version/environment only.
 Development/Test Swagger: `/swagger`, JSON: `/swagger/v1/swagger.json`,
-**11 paths / 11 operations**. Production Swagger/OpenAPI/ReDoc disabled.
+**14 paths / 14 operations**. Production Swagger/OpenAPI/ReDoc disabled.
 
 Seed requires Development plus `DevelopmentSeed__Enabled=true`. It creates one
 disabled provider/model using a non-resolving secret reference; repeated/concurrent
@@ -76,11 +77,11 @@ integration, not model quality. Internet-provider status stays unverified.
 
 ## Final verification baseline
 
-- PostgreSQL **18.6**; **12 business tables / 143 columns / 5 migrations**.
-- **13 RESTRICT internal FKs / 0 external FKs / 56 CHECK / 12 UNIQUE / 12 PK**.
-- **36 indexes / 30 unique / 2 GIN**; schema/model drift: **NONE**.
-- Post-release document upload: **18 discovered / 18 passed / 0 failed / 0 skipped,
-  63.74s**; the original 16 workflows plus two grouped document workflows.
+- PostgreSQL **18.6**; **14 business tables / 159 columns / 6 migrations**.
+- **15 RESTRICT internal FKs / 0 external FKs / 63 CHECK / 14 UNIQUE / 14 PK**.
+- **44 indexes / 34 unique / 2 GIN**; schema/model drift: **NONE**.
+- Post-release conversation memory: **20 discovered / 20 passed / 0 failed / 0 skipped,
+  60.36s**; the original 18 workflows plus two grouped conversation workflows.
   Isolated PostgreSQL and controlled HTTP provider; Report 5 retains release history.
 - Docker build/Production smoke pass; runtime **app / UID 1654**.
 - Dependency/import/static checks, clean/repeat migration, seed idempotency,
@@ -108,7 +109,7 @@ UAT was not executed.
 ## Canonical documentation
 
 - [Runbook](../../docs/AI-SERVICE-RUNBOOK.md): installation, configuration, operations.
-- [Integration](../../docs/AI-SERVICE-INTEGRATION.md): all nine internal route contracts.
+- [Integration](../../docs/AI-SERVICE-INTEGRATION.md): all eleven internal route contracts.
 - [Swagger guide](../../docs/AI-SERVICE-SWAGGER-TEST-GUIDE.md): Development smoke.
 - [Report 5 master source](../../docs/testing/AI-SERVICE-TEST-REPORT-SOURCE.md):
   self-contained verified evidence/formal cases; no Office files generated.
@@ -138,8 +139,8 @@ Image-only PDF returns `AI_DOCUMENT_TEXT_NOT_FOUND`; **OCR NOT IMPLEMENTED**.
 
 Dependencies added: `python-multipart` (verified 0.0.32), `pypdf` (6.19.0),
 `python-docx` (1.2.0). Real `qwen2.5:3b` grounded TXT, PDF, DOCX paragraph and table
-smoke PASS. Development OpenAPI **12 paths / 12 operations**, Production docs 404.
-Docker image `bizconnect-ai:upload-dev`; runtime remains app/1654/HTTP8080.
+smoke PASS. Current Development OpenAPI **14 paths / 14 operations**, Production docs 404.
+Docker image `bizconnect-ai:conversation-dev`; runtime remains app/1654/HTTP8080.
 Reproduction commands: [Ollama upload guide](../../docs/AI-SERVICE-OLLAMA-DOCKER-GUIDE.md#document-upload-and-grounded-rag).
 
 ## Token Usage and Limits
@@ -157,6 +158,49 @@ RAG context budget defaults to 8000 encoded characters including provenance;
 only selected whole chunks reach the model. Daily/monthly/per-user/plan quotas,
 cost accounting, reservations and distributed token settlement are not implemented.
 Authentication JWTs are separate from model token usage.
+
+## Bounded Conversation Memory
+
+Create `POST /internal/ai/conversations` with `tenant_id`, a symbolic
+`external_actor_id` (1–128 chars), and optional shorter timezone-aware `expires_at`.
+Server generates the UUID and derives owner from **validated service JWT sub**.
+Upstream verifies the end user's tenant/actor authority; AI does not validate an
+IAM end-user identity. Continue `/internal/ai/assistant/answer` with the returned
+`conversation_id` and same actor/tenant/service. Ownership mismatch returns safe404.
+Without conversation_id, the existing v1/stateless behavior is unchanged.
+
+Conversation mode uses immutable `assistant.grounded/v2`: trusted system, freshly
+retrieved encoded RAG, chronological prior USER/ASSISTANT pairs, current USER.
+RAG remains lexical tenant-scoped document memory; history is conversation-scoped
+application data. No cross-conversation recall, summaries or personal profiling.
+Default storage ceilings: **4000 chars/message, 200 messages/conversation**.
+Default prompt window: **20 messages / 12000 history chars / 32000 total input
+chars**, complete newest pairs only, oldest pairs dropped from the prompt.
+No semantic truncation or silent storage eviction. Exact tokenizer enforcement
+is **NOT IMPLEMENTED**; model context_window remains metadata.
+
+Default TTL30 days, configurable1–90; caller may only shorten it. Expired/inactive
+conversations cannot supply history or accept turns. Deactivation is soft and
+idempotent. Physical purge requires `AI_MAINTENANCE_ENABLED=true` and positive
+`AI_CONVERSATION_PURGE_AFTER_DAYS` (default0, disabled): updated_at before cutoff
+and inactive or expires_at before cutoff; bounded100, messages before parent.
+Active unexpired/recent inactive rows remain. Disabled purge retains expired
+content physically; expiry immediately removes eligibility, not rows.
+
+PostgreSQL session advisory lock per UUID serializes ownership→replay→history→
+RAG→provider→success commit across replicas. Dedicated NullPool connection closes
+on success/failure/timeout/cancellation; no DB transaction across provider I/O.
+Different conversations run concurrently. Lock wait defaults30s, bounded120s.
+Pair + execution success commit atomically; external provider and DB cannot.
+Failed provider/commit stores no pair and is never automatically retried.
+Replay checks stable caller-input hash before fresh history, returns same execution,
+duplicate=true/content=null, no second call/pair. Changed logical input conflicts;
+mutable model/RAG/history do not invalidate a completed conversation replay.
+
+Two new tables only: `ai_conversations`, `ai_conversation_messages`; new head
+`9bf31ea6c420`. No seeded chats, provider envelope, system/RAG bundle or JWT storage;
+no body/history logging. Conversation content requires upstream privacy approval.
+See [tested PowerShell flow](../../docs/AI-SERVICE-OLLAMA-DOCKER-GUIDE.md#bounded-conversation-memory).
 
 ## Current Super Admin AI Configuration Status
 

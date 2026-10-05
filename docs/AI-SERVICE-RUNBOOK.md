@@ -41,8 +41,8 @@ Do not copy a real credential into files or Markdown. Startup does not migrate.
 .\.venv\Scripts\python -m alembic check
 ```
 
-Baseline: 12 business tables, 143 columns, 5 migrations; current head
-`6822b9193ee8`. Never downgrade shared data. Historical Phase 2 downgrade may
+Baseline: 14 business tables, 159 columns, 6 migrations; current head
+`9bf31ea6c420`. Never downgrade shared data. Historical Phase 2 downgrade may
 conflict with newer keys reused across capabilities; no data deletion workaround.
 
 ## Configuration inventory
@@ -93,6 +93,14 @@ loaded automatically. None of the following represents a configured real secret.
 | AI_MAINTENANCE_ENABLED | false |
 | AI_MAINTENANCE_INTERVAL_SECONDS | 3600; 1–86400 |
 | AI_PROJECTION_PURGE_AFTER_DAYS | 0 disables; 1–3650 only with maintenance enabled |
+| AI_CONVERSATION_MESSAGE_MAX_CHARS | 4000; 1–8000, both USER/ASSISTANT; oversized rejected |
+| AI_CONVERSATION_MAX_MESSAGES | 200; 2–1000; full conversation requires a new UUID |
+| AI_CONVERSATION_HISTORY_MAX_MESSAGES | 20; 0–60, complete pairs only |
+| AI_CONVERSATION_HISTORY_MAX_CHARS | 12000; 0–48000, newest complete pairs |
+| AI_CONVERSATION_INPUT_MAX_CHARS | 32000; 1024–64000, system+encoded RAG+history+current USER |
+| AI_CONVERSATION_DEFAULT_TTL_DAYS | 30; 1–90; caller expiry can only be shorter |
+| AI_CONVERSATION_PURGE_AFTER_DAYS | 0 disables; 1–90, also requires maintenance enabled |
+| AI_CONVERSATION_LOCK_TIMEOUT_SECONDS | 30; 0.05–120 finite, bounded lock acquisition |
 
 Raw UTF-8 byte and semantic character limits both apply. Token estimates from
 chunk length are approximate, not provider usage. Chunk count is capped at 4096.
@@ -121,7 +129,7 @@ Liveness `/health` 200; readiness `/health/ready` 200 when PostgreSQL answers,
 service/version/environment only. A DB outage does not prevent Production
 startup with valid trust; startup recovery failure logs a safe event.
 
-Development/Test docs: `/swagger`, `/swagger/v1/swagger.json`, 11 paths/11
+Development/Test docs: `/swagger`, `/swagger/v1/swagger.json`, 14 paths/14
 operations. Production docs, OpenAPI and ReDoc return 404.
 
 ## Trust and rotation
@@ -251,8 +259,8 @@ $env:AI_TEST_ISOLATED_DB = "true"
 .venv\Scripts\python -m pytest -q -p no:cacheprovider --tb=short
 ```
 
-Current post-release total is 18 workflows (original 16 + two document workflows),
-18 passed / 0 failed / 0 skipped in 63.74s. No public Internet
+Current post-release total is 20 workflows (original 18 + two conversation workflows),
+20 passed / 0 failed / 0 skipped in 60.36s. No public Internet
 provider required. Ephemeral RSA signing material exists only in test harnesses
 or the separate ignored Development token tool; never in the AI runtime/image.
 
@@ -313,8 +321,38 @@ extract archive members to caller-selected paths. No URL fetch or OCR.
 TXT/PDF/DOCX text follows existing normalization, secret-content guard, SHA,
 versioning, chunking, FTS and RAG budgets. `AI_DOCUMENT_TEXT_NOT_FOUND` for scanned
 PDF is expected. Approved context text is persisted; raw file/body logs are not.
-Image `bizconnect-ai:upload-dev` builds/runs app1654/8080. Actual Development12/12,
-Production Swagger/OpenAPI/ReDoc404. Database remains12/143/5 with no drift.
+Image `bizconnect-ai:conversation-dev` builds/runs app1654/8080. Current Development14/14,
+Production Swagger/OpenAPI/ReDoc404. Database14/159/6 with no drift.
+
+## Conversation operations and retention
+
+Use [conversation API](AI-SERVICE-INTEGRATION.md#conversation-memory) and
+[tested PowerShell flow](AI-SERVICE-OLLAMA-DOCKER-GUIDE.md#bounded-conversation-memory).
+No conversations/messages are seeded. Owner = validated service subject + tenant +
+opaque actor; caller must authenticate/authorize the actual end user upstream.
+Inactive/expired conversations stop influencing responses immediately, while rows
+remain until explicitly enabled retention. TTL defaults30 days/max90, not sliding.
+Message storage defaults4000 chars/200 rows; exceeding ceilings fails safely,
+never truncates/evicts stored turns. History defaults20 rows/12000 chars, newest
+whole pairs restored chronologically; total input32000 chars. These are character
+budgets, not exact token/context-window enforcement.
+
+Same-UUID advisory lock covers ownership/replay/history/retrieval/provider/final
+pair commit. Dedicated NullPool session closes on all exit paths, so locks are
+not returned to an ORM connection pool. Acquisition30s default; unrelated UUIDs
+do not share a global lock. Maintenance obtains the same key nonblocking and
+skips an in-flight turn. No open DB transaction during provider I/O.
+
+Conversation purge shares the existing scheduler and requires both maintenance
+and positive conversation purge days. Max100 eligible parents per cycle:
+updated_at < cutoff AND (inactive OR expires_at < cutoff). Delete children before
+parent, retain active unexpired and recently inactive conversations. Context/
+candidate purge keeps its original separate opt-in. Execution traces survive.
+Default purge0 disables physical deletion; agree privacy retention explicitly.
+Never log user/assistant/history or JWT. Provider success followed by DB failure
+is a safe failure, no pair, no automatic provider retry. Replay same logical
+request returns duplicate metadata/content=null before loading grown history.
+Wrong owner404; expired/inactive/full/lock-conflict409; message/input too large413.
 
 ## Token Usage and Limits / Current Super Admin AI Configuration Status
 

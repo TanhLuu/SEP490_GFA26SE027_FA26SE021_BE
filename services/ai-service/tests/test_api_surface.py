@@ -23,7 +23,7 @@ async def test_service_safety_workflow(tmp_path):
             assert (await client.get("/swagger")).status_code == 200
             document = (await client.get("/swagger/v1/swagger.json")).json()
             assert set(document["paths"]) == {"/health", "/health/ready", "/api/system/info"} | set(INTERNAL_PATHS)
-            assert sum(len(operations) for operations in document["paths"].values()) == 12
+            assert sum(len(operations) for operations in document["paths"].values()) == 14
             assert not {"password", "connection_string", "secret_reference", "token"} & set(response.json())
 
     keys = ServiceTokens(tmp_path / "public.pem")

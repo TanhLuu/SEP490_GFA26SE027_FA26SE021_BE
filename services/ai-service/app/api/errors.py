@@ -19,6 +19,10 @@ def safe_error(request: Request, code: str, status: int):
 
 
 def domain_status(code: ErrorCode):
+    if code == ErrorCode.CONVERSATION_NOT_FOUND:
+        return 404
+    if code in (ErrorCode.CONVERSATION_INACTIVE, ErrorCode.CONVERSATION_EXPIRED, ErrorCode.CONVERSATION_MESSAGE_LIMIT_REACHED):
+        return 409
     if code.value.endswith("CONFLICT") or code == ErrorCode.ADVISORY_IN_PROGRESS:
         return 409
     if code.value.endswith("TOO_LARGE"):

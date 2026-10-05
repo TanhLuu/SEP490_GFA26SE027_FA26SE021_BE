@@ -63,6 +63,14 @@ class Settings(BaseSettings):
     maintenance_enabled: bool = Field(default=False, validation_alias="AI_MAINTENANCE_ENABLED")
     maintenance_interval_seconds: int = Field(default=3600, ge=1, le=86400, validation_alias="AI_MAINTENANCE_INTERVAL_SECONDS")
     projection_purge_after_days: int = Field(default=0, ge=0, le=3650, validation_alias="AI_PROJECTION_PURGE_AFTER_DAYS")
+    conversation_message_max_chars: int = Field(default=4000, ge=1, le=8000, validation_alias="AI_CONVERSATION_MESSAGE_MAX_CHARS")
+    conversation_max_messages: int = Field(default=200, ge=2, le=1000, validation_alias="AI_CONVERSATION_MAX_MESSAGES")
+    conversation_history_max_messages: int = Field(default=20, ge=0, le=60, validation_alias="AI_CONVERSATION_HISTORY_MAX_MESSAGES")
+    conversation_history_max_chars: int = Field(default=12000, ge=0, le=48000, validation_alias="AI_CONVERSATION_HISTORY_MAX_CHARS")
+    conversation_input_max_chars: int = Field(default=32000, ge=1024, le=64000, validation_alias="AI_CONVERSATION_INPUT_MAX_CHARS")
+    conversation_default_ttl_days: int = Field(default=30, ge=1, le=90, validation_alias="AI_CONVERSATION_DEFAULT_TTL_DAYS")
+    conversation_purge_after_days: int = Field(default=0, ge=0, le=90, validation_alias="AI_CONVERSATION_PURGE_AFTER_DAYS")
+    conversation_lock_timeout_seconds: float = Field(default=30, ge=0.05, le=120, allow_inf_nan=False, validation_alias="AI_CONVERSATION_LOCK_TIMEOUT_SECONDS")
 
     @model_validator(mode="after")
     def context_limits(self):

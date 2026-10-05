@@ -25,6 +25,8 @@ class GroundedAdvisoryRequest(AdvisoryRequest):
 
 class AssistantRequest(GroundedAdvisoryRequest):
     user_message: str = Field(min_length=1, max_length=16000, repr=False)
+    conversation_id: UUID | None = None
+    external_actor_id: str | None = Field(default=None, min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
 
 
 class EngagementRequest(GroundedAdvisoryRequest):

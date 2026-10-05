@@ -1,4 +1,5 @@
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.encoders import jsonable_encoder
@@ -17,6 +18,8 @@ from app.services.grounded_assistant import create_grounded_assistant_service
 from app.services.recommendation_explanation import create_recommendation_explanation_service
 from app.services.recommendation_service import RecommendationService
 from app.documents.upload import ingest_uploaded_document, UPLOAD_OPENAPI
+from app.schemas.integration import ConversationBody, ConversationCreateBody
+from app.services.conversations import ConversationService
 
 DESCRIPTION = "Internal service-to-service: requires trusted-authority service JWT. Not for browser/frontend. Upstream owning service enforces end-user and tenant authorization."
 router = APIRouter(prefix="/internal/ai", tags=["Internal / service-to-service"], dependencies=[Depends(require_service_call)])
@@ -85,12 +88,27 @@ async def explain(body: ExplanationBody, request: Request, call: Call):
 
 @router.post("/assistant/answer", description=DESCRIPTION)
 async def answer(body: AssistantBody, request: Request, call: Call):
-    result = await create_grounded_assistant_service(request.app.state.database, request.app.state.settings).answer(command(AssistantRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key))
+    result = await create_grounded_assistant_service(request.app.state.database, request.app.state.settings).answer(command(AssistantRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key), service_subject=call.subject)
     # Response DTO deliberately excludes provider/model routing metadata.
-    prompt = PROMPTS["assistant.grounded"]
+    prompt = PROMPTS["assistant.grounded.v2" if body.conversation_id else "assistant.grounded"]
     return response(request, call, {"execution_id":result.execution_id, "duplicate":result.duplicate,
         "status":result.status, "content":result.content, "prompt_key":prompt.key, "prompt_version":prompt.version,
-        "retrieved_chunk_count":result.retrieved_chunk_count})
+        "retrieved_chunk_count":result.retrieved_chunk_count,
+        **({"conversation_id": body.conversation_id, "history_message_count_used": result.history_message_count_used} if body.conversation_id else {})})
+
+
+@router.post("/conversations", description=DESCRIPTION)
+async def create_conversation(body: ConversationCreateBody, request: Request, call: Call):
+    result = await ConversationService(request.app.state.database, request.app.state.settings).create(
+        body.tenant_id, call.subject, body.external_actor_id, body.expires_at)
+    return response(request, call, result)
+
+
+@router.post("/conversations/{conversation_id}/deactivate", description=DESCRIPTION)
+async def deactivate_conversation(conversation_id: UUID, body: ConversationBody, request: Request, call: Call):
+    await ConversationService(request.app.state.database, request.app.state.settings).deactivate(
+        conversation_id, body.tenant_id, call.subject, body.external_actor_id)
+    return response(request, call, {"conversation_id": conversation_id, "is_active": False})
 
 
 @router.post("/engagement/analyze", description=DESCRIPTION)

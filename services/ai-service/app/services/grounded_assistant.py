@@ -15,12 +15,15 @@ class GroundedAssistantService:
     def __init__(self, grounded: GroundedExecutionService, settings: Settings):
         self.grounded, self.settings = grounded, settings
 
-    async def answer(self, request: AssistantRequest) -> ExecutionResult:
+    async def answer(self, request: AssistantRequest, *, service_subject: str | None = None) -> ExecutionResult:
         request = validate_request(request, AssistantRequest, ErrorCode.ASSISTANT_INVALID_INPUT)
         message = normalized_text(request.user_message, self.settings.assistant_max_input_chars, self.settings, ErrorCode.ASSISTANT_INVALID_INPUT)
+        if request.conversation_id is not None:
+            from app.services.conversations import ConversationService
+            return await ConversationService(self.grounded.execution.database, self.settings).answer(request, service_subject, message, self.grounded)
         prompt = PROMPTS["assistant.grounded"]
         try:
-            command = GroundedExecutionRequest(**request.model_dump(exclude={"user_message"}), capability=prompt.key,
+            command = GroundedExecutionRequest(**request.model_dump(exclude={"user_message", "conversation_id", "external_actor_id"}), capability=prompt.key,
                 messages=(Message(role="user", content=data_block("USER", message)),))
         except ValidationError:
             raise ExecutionError(ErrorCode.ASSISTANT_INVALID_INPUT) from None

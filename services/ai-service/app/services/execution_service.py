@@ -54,12 +54,14 @@ class ExecutionService:
 
     async def execute(self, request: ExecutionRequest, *, grounding: ExecutionGrounding | None = None,
                       prompt: PromptContract | None = None, validator: OutputValidator | None = None,
-                      success_writer: SuccessWriter | None = None) -> ExecutionResult:
+                      success_writer: SuccessWriter | None = None, request_identity: str | None = None) -> ExecutionResult:
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)
         try:
             selection = await self.selector.select(request)
-            fingerprint = request_fingerprint(request, selection, grounding, prompt)
+            # Internal conversation orchestration supplies a stable caller-input
+            # hash so replay does not depend on history grown by the original turn.
+            fingerprint = request_identity if request_identity is not None else request_fingerprint(request, selection, grounding, prompt)
             claim = await self._claim(request, selection, fingerprint, grounding, prompt)
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None
@@ -67,8 +69,9 @@ class ExecutionService:
             return claim
         try:
             credential = self.secrets.resolve(selection.secret_reference)
-            # Transaction A is already committed. No DB connection/transaction is
-            # held while the provider network operation uses transient content.
+            # Transaction A is committed and no ORM connection/transaction is
+            # held during provider I/O. Conversation orchestration may separately
+            # hold a dedicated session advisory-lock connection (no transaction).
             completion = await self.transport.complete(selection, request.messages, credential)
             if validator is not None:
                 completion = replace(completion, content=validator.validate(completion.content))

@@ -58,7 +58,12 @@ async def test_grounded_assistant_context_boundary_and_idempotency_workflow(capl
                 assert execution.context_fingerprint and execution.retrieved_chunk_count >= 1
             persisted = await rows_json(database)
             assert message not in persisted and answer not in persisted
-            assert len(Base.metadata.tables) == 12 and not any("conversation" in name or "chat" in name for name in Base.metadata.tables)
+            assert len(Base.metadata.tables) == 14
+            from app.models import AiConversation, AiConversationMessage
+            from sqlalchemy import func
+            async with database.sessions() as session:
+                assert await session.scalar(select(func.count()).select_from(AiConversation)) == 0
+                assert await session.scalar(select(func.count()).select_from(AiConversationMessage)) == 0
             duplicate = await service.answer(request)
             assert duplicate.duplicate and duplicate.content is None and duplicate.execution_id == response.execution_id and len(server.calls) == 1
             with pytest.raises(ExecutionError) as failed:

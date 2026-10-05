@@ -10,6 +10,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from app.core.config import Settings
 
 INTERNAL_PATHS = {
+    "/internal/ai/conversations":"post",
+    "/internal/ai/conversations/{conversation_id}/deactivate":"post",
     "/internal/ai/context/files":"post",
     "/internal/ai/context/documents":"put",
     "/internal/ai/context/sources/deactivate":"post",

@@ -2,6 +2,7 @@ import asyncio
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
 
 class Database:
@@ -14,6 +15,10 @@ class Database:
             hide_parameters=True,
         ) if connection_string else None
         self.sessions = async_sessionmaker(self.engine, expire_on_commit=False) if self.engine else None
+        # Session advisory locks need a dedicated connection across the provider
+        # call. Never consume the normal ORM pool or return a locked session to it.
+        self.conversation_locks = create_async_engine(connection_string, poolclass=NullPool,
+            connect_args={"timeout": 3, "command_timeout": 3}, hide_parameters=True) if connection_string else None
 
     async def is_ready(self) -> bool:
         if self.engine is None:
@@ -28,5 +33,7 @@ class Database:
             return False
 
     async def close(self) -> None:
+        if self.conversation_locks is not None:
+            await self.conversation_locks.dispose()
         if self.engine is not None:
             await self.engine.dispose()

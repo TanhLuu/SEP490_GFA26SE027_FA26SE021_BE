@@ -64,13 +64,13 @@ async def test_persistence_migration_workflow():
                 inspector = inspect(sync)
                 tables = set(inspector.get_table_names()) - {"alembic_version"}
                 assert tables == set(Base.metadata.tables)
-                assert len(tables) == 12
-                assert sum(len(inspector.get_columns(table)) for table in tables) == 143
+                assert len(tables) == 14
+                assert sum(len(inspector.get_columns(table)) for table in tables) == 159
                 foreign_keys = [fk for table in tables for fk in inspector.get_foreign_keys(table)]
-                assert len(foreign_keys) == 13
+                assert len(foreign_keys) == 15
                 assert all(fk["referred_table"] in tables and fk["options"]["ondelete"] == "RESTRICT" for fk in foreign_keys)
-                assert sum(len(inspector.get_check_constraints(table)) for table in tables) == 56
-                assert sum(len(inspector.get_unique_constraints(table)) for table in tables) == 12
+                assert sum(len(inspector.get_check_constraints(table)) for table in tables) == 63
+                assert sum(len(inspector.get_unique_constraints(table)) for table in tables) == 14
                 for table, columns in (("ai_recommendation_explanations", ["tenant_id", "recommendation_result_id", "idempotency_key"]),
                                        ("ai_engagement_analyses", ["tenant_id", "subject_type", "external_subject_id", "idempotency_key"])):
                     index = next(i for i in inspector.get_indexes(table) if i["name"] == f"uq_{table}_idempotency")
@@ -90,7 +90,7 @@ async def test_persistence_migration_workflow():
                 assert "idempotency_key IS NOT NULL" in str(partial["dialect_options"]["postgresql_where"])
                 assert compare_metadata(MigrationContext.configure(sync, opts={"compare_server_default": True}), Base.metadata) == []
             await connection.run_sync(inventory)
-            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "6822b9193ee8"
+            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "9bf31ea6c420"
 
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         async with sessions.begin() as session:

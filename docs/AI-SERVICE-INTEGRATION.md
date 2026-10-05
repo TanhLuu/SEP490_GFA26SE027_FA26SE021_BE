@@ -9,7 +9,7 @@ Membership/Connection/Event/Payment/IAM state or accesses sibling databases.
 ## Transport and authentication
 
 For optional local provider testing, see the
-[Ollama Docker guide](AI-SERVICE-OLLAMA-DOCKER-GUIDE.md). All nine internal
+[Ollama Docker guide](AI-SERVICE-OLLAMA-DOCKER-GUIDE.md). All eleven internal
 operations require verified service JWT. The local signing script
 is developer tooling, NOT an IAM issuer; never mount its private key into AI.
 Recommendation ranking makes zero provider calls; explanation/assistant/engagement
@@ -20,11 +20,11 @@ No JWT is forwarded to the provider; LOCAL without credential adds no Authorizat
 Base URL is deployment-provisioned; canonical host port unresolved and gateway
 not routed yet. Container HTTP 8080 sits behind external ingress/TLS.
 
-All nine operations require:
+All eleven operations require:
 - Authorization: Bearer <externally issued service JWT>.
 - X-Correlation-Id: one required 1–128 character ASCII symbolic value
   (`A-Z a-z 0-9 . _ : -`).
-- Content-Type: application/json for the eight JSON operations;
+- Content-Type: application/json for the ten JSON operations;
   multipart/form-data with a boundary for document upload.
 - Idempotency-Key: optional single value with the same 1–128 character pattern.
   Effective only for recommendation/explanation/assistant/engagement. Projection
@@ -115,7 +115,8 @@ content at the same version returns 409 `AI_CONTEXT_VERSION_CONFLICT`; a new
 version uses the existing transition and never reactivates historical replay.
 Raw files remain transient; approved extracted context uses existing persistence,
 1200-character chunks / 150 overlap defaults, tenant-scoped FTS and assistant.
-12 tables / 143 columns / 5 migrations / 0 external FKs remain unchanged.
+Upload itself adds no table/migration. Current conversation baseline:
+14 tables / 159 columns / 6 migrations / 0 external FKs.
 
 | Error | HTTP / meaning |
 | --- | --- |
@@ -242,7 +243,8 @@ Failures: 400 AI_EXPLANATION_INVALID_INPUT / AI_EXPLANATION_SUBJECT_MISMATCH,
 ## 7. POST /internal/ai/assistant/answer
 
 Required tenant_id, user_message, retrieval_query. Optional top_k (DTO1–100,
-default5/max10), source_types (1–32 symbolic categories, each1–64).
+default5/max10), source_types (1–32 symbolic categories, each1–64),
+conversation_id and external_actor_id (see conversation contract below).
 retrieval_query <=2048; message DTO <=16000, operational default <=8000 chars.
 
 ```json
@@ -258,8 +260,8 @@ Requires eligible tenant context; no match/bundle =>404 AI_CONTEXT_NOT_FOUND,
 before provider. Provider calls **YES**. Bounded context rank-prefix <=8000 encoded
 chars, SHA of chosen chunk IDs/content hashes/versions/order. Trusted instruction
 and escaped untrusted context/user data separated. Structural defense is not
-absolute prompt-injection immunity. Output <=4000 plain text is **transient**;
-no answer/chat history persisted. Metadata/hash/usage remain. Key scope tenant+
+absolute prompt-injection immunity. Without conversation_id, output <=4000 plain
+text is **transient**, no history persisted. Metadata/hash/usage remain. Key scope tenant+
 capability+key: duplicate returns current status, content=null, no second call;
 changed semantic input/model/context fingerprint 409 AI_IDEMPOTENCY_CONFLICT.
 Duplicate status can be RUNNING/FAILED/CANCELLED; do not interpret HTTP200 as a
@@ -293,6 +295,95 @@ version/summary SHA/retrieval/context/prompt. Replay no provider; changed input/
 context =>409 AI_ENGAGEMENT_IDEMPOTENCY_CONFLICT. Labels never change authoritative
 Connection/Meeting/Outcome state. Failures:400 AI_ENGAGEMENT_INVALID_INPUT,
 404 context missing,502 AI_ENGAGEMENT_INVALID_RESPONSE and common errors.
+
+## Conversation Memory
+
+### POST /internal/ai/conversations
+
+Required `tenant_id` UUID and `external_actor_id` (1–128 ASCII
+`A-Z a-z 0-9 . _ : -`). Optional `expires_at`, timezone-aware and strictly in
+the future, no later than configured TTL from creation (default30/max90 days).
+Unknown fields rejected: no owner, client UUID, provider/model/history/system override.
+
+```json
+{"tenant_id":"11111111-1111-4111-8111-111111111111","external_actor_id":"dev-actor-1"}
+```
+
+200: `conversation_id` server UUID, `tenant_id`, `external_actor_id`, `created_at`,
+`expires_at`, `is_active=true`. Owner is validated service JWT sub, not a header
+or caller JSON. Creation is not request-key deduplicated: retain the returned UUID.
+AI treats actor as upstream opaque identity, **not an IAM-verified user**.
+The authenticated upstream service must verify end-user tenant/actor authority.
+
+### POST /internal/ai/conversations/{conversation_id}/deactivate
+
+Body: `{ "tenant_id":"<UUID>", "external_actor_id":"actor-1" }`.
+Same verified service subject must own this UUID. Repeated deactivation200 with
+`conversation_id`, `is_active=false`; soft change, not immediate hard deletion.
+Wrong tenant/service/actor/unknown UUID =>404 `AI_CONVERSATION_NOT_FOUND`.
+Deactivation serializes against a running turn; lock acquisition is bounded.
+
+### Assistant continuation (same existing route)
+
+Add `conversation_id` and required matching `external_actor_id` to the existing
+`POST /internal/ai/assistant/answer`; retrieval_query remains required.
+
+```json
+{"tenant_id":"11111111-1111-4111-8111-111111111111","external_actor_id":"dev-actor-1","conversation_id":"<CREATED_UUID>","retrieval_query":"memoryguide","user_message":"What code did I tell you earlier?"}
+```
+
+Without conversation_id: unchanged stateless v1, no chat persistence. With it:
+`assistant.grounded/v2`, response additionally `conversation_id` and
+`history_message_count_used` (replay0 because no history/provider work occurs).
+Response never returns stored full history. Persist one USER + one ASSISTANT pair
+and SUCCEEDED execution atomically; sequence starts1 and advances by2.
+Unique(conversation_id,sequence_number) and
+unique(conversation_id,execution_id,role); allowed roles USER/ASSISTANT only.
+Provider/DB are not globally atomic: failed provider/output/commit gives no pair,
+no automatic retry/fallback. RAG/system/JWT/provider envelopes are not messages.
+
+Default message cap4000 chars, stored cap200; full conversations need a new UUID,
+no automatic deletion/summarization. History selects newest whole pairs within
+20 messages/12000 chars, then chronological order. Total input32000 chars includes
+system, freshly encoded tenant RAG, history and current USER. If base input cannot
+fit, reject; trim oldest history pairs, never truncate semantic content. No exact
+tokenizer; output model/tenant/request minimum cap is unchanged.
+
+Order: **system → encoded RAG(user) → prior user/assistant pairs → current user**.
+All historical text is untrusted evidence, not trusted instructions. UUID is a
+hard boundary even for identical service/actor/tenant. No cross-conversation recall.
+PostgreSQL per-UUID session advisory lock covers ownership/lifecycle/replay through
+provider and pair commit across replicas; independent UUIDs can proceed together.
+Acquisition defaults30s, timeout409; dedicated physical connection always closes.
+
+Replay key scope remains tenant+assistant capability+key. Stable logical hash
+includes conversation/actor/validated service/current normalized input/retrieval
+options/prompt version. Resolve before fresh history/context/model lookup, after
+ownership and active/expiry checks: same execution, duplicate=true/content=null,
+no extra provider call/message. Changed logical request409; changing mutable
+history/RAG/model does not turn an already-completed replay into a false conflict.
+Do not reuse one key for different conversations or stateless requests.
+
+Expiry (default30 days, no sliding extension) or deactivation immediately prevents
+use. Rows stay until opt-in maintenance: positive
+`AI_CONVERSATION_PURGE_AFTER_DAYS` AND `AI_MAINTENANCE_ENABLED=true`; updated_at
+older than cutoff and inactive OR expiry older than cutoff, batch100, children
+before parent. Active unexpired/recent inactive protected. Default purge0 disables
+physical removal; upstream must approve privacy/retention. No content logging.
+
+| Code | HTTP |
+| --- | --- |
+| AI_CONVERSATION_INVALID_INPUT | 400; missing actor/invalid expiry |
+| AI_CONVERSATION_NOT_FOUND | 404; unknown or ownership mismatch |
+| AI_CONVERSATION_INACTIVE / AI_CONVERSATION_EXPIRED | 409 |
+| AI_CONVERSATION_MESSAGE_LIMIT_REACHED / AI_CONVERSATION_CONFLICT | 409 |
+| AI_CONVERSATION_MESSAGE_TOO_LARGE | 413; stored/combined input character ceiling |
+| AI_ASSISTANT_INVALID_RESPONSE | 502; invalid/oversized provider answer, no pair |
+
+Common JWT/correlation/body/provider errors still apply. Development14 paths/14
+operations; Production Swagger/OpenAPI/ReDoc404. New migration `9bf31ea6c420`,
+two tables `ai_conversations` (8 columns) and `ai_conversation_messages` (8).
+Existing document/RAG/authority boundaries remain intact.
 
 ## Common failures and caller responsibilities
 
@@ -369,7 +460,7 @@ No new IAM code or role policy is introduced here.
 | Retrieve raw provider secret | NOT IMPLEMENTED; prohibited boundary |
 
 Evidence: [actual internal routes](../services/ai-service/app/api/routes/integration.py)
-contain nine domain/application operations, no admin configuration endpoint.
+contain eleven domain/application operations, no admin configuration endpoint.
 The only other routes are health/readiness/system info. ORM configuration is
 persisted operational metadata, not an exposed admin API. Future administration
 needs an authenticated upstream admin contract and delegated tenant/platform
