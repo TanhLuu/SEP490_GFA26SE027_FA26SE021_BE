@@ -9,8 +9,8 @@ Membership/Connection/Event/Payment/IAM state or accesses sibling databases.
 ## Transport and authentication
 
 For optional local provider testing, see the
-[Ollama Docker guide](AI-SERVICE-OLLAMA-DOCKER-GUIDE.md). No API contract changes:
-all eight operations still require verified service JWT. The local signing script
+[Ollama Docker guide](AI-SERVICE-OLLAMA-DOCKER-GUIDE.md). All nine internal
+operations require verified service JWT. The local signing script
 is developer tooling, NOT an IAM issuer; never mount its private key into AI.
 Recommendation ranking makes zero provider calls; explanation/assistant/engagement
 use the configured model. Local Ollama `qwen2.5:3b` E2E and outage/recovery pass
@@ -20,11 +20,12 @@ No JWT is forwarded to the provider; LOCAL without credential adds no Authorizat
 Base URL is deployment-provisioned; canonical host port unresolved and gateway
 not routed yet. Container HTTP 8080 sits behind external ingress/TLS.
 
-All eight operations require:
+All nine operations require:
 - Authorization: Bearer <externally issued service JWT>.
 - X-Correlation-Id: one required 1–128 character ASCII symbolic value
   (`A-Z a-z 0-9 . _ : -`).
-- Content-Type: application/json.
+- Content-Type: application/json for the eight JSON operations;
+  multipart/form-data with a boundary for document upload.
 - Idempotency-Key: optional single value with the same 1–128 character pattern.
   Effective only for recommendation/explanation/assistant/engagement. Projection
   ingestion deduplicates by identity/version; deactivation is idempotent state.
@@ -41,7 +42,8 @@ are controlled Development conventions, not a provisioned production contract.
 Success is 200 with X-Correlation-Id and Cache-Control: no-store. Error:
 `{"code":"AI_...","message":"Request could not be completed.","correlation_id":"value-or-null"}`.
 No raw validation/provider/SQL errors or secrets. Unknown body fields rejected.
-Raw bytes default <=262144; stricter semantic limits also apply.
+JSON raw bytes default <=262144; upload has a separate bounded budget below.
+Stricter semantic limits also apply.
 
 ## Field conventions
 
@@ -85,6 +87,52 @@ No external source truth changes. Source lock and unique indexes arbitrate races
 Failures: 400 AI_CONTEXT_INVALID_INPUT, 409 version conflict, 413
 AI_CONTEXT_DOCUMENT_TOO_LARGE, 503 AI_CONTEXT_PERSISTENCE_UNAVAILABLE, common
 auth/header/schema/raw-body errors.
+
+## Document upload: POST /internal/ai/context/files
+
+Required multipart fields: `file` (one file), `tenant_id` (UUID), `source_type`
+(1–64 symbolic chars), `external_source_id`, `external_document_id`,
+`source_version` (1–128). Optional `title` (<=256, nonblank), `expires_at`
+(timezone-aware ISO-8601). Unknown/duplicate fields, multiple files, caller
+provider/model/URL/path/JWT overrides are rejected. Metadata fields <=4096 bytes
+at multipart parsing; semantic DTO limits remain stricter. Do not set a manual
+Content-Type with curl `-F`; curl supplies the boundary.
+
+Supported: TXT UTF-8 with optional BOM, PDF with extractable text, DOCX paragraphs
+and tables. Correct extension, compatible MIME (or generic octet-stream), file
+signature and parser/OOXML structure are checked. Scanned/image-only PDF fails;
+no OCR, remote URL fetch, arbitrary ZIP extraction or vector/embedding engine.
+DOC, DOCM, XLS/XLSX, PPT/PPTX, HTML, images and ZIP uploads are unsupported.
+
+200 adds `original_filename`, `detected_file_type` (TXT/PDF/DOCX),
+`extracted_character_count`, `page_count` (PDF integer; otherwise null) to the
+existing source/document/chunk/hash/duplicate/source_version response. No full
+text/chunks/raw file returned. Filename is never a filesystem path; max255,
+no slash/backslash/colon/control characters. It is not stored in the database.
+
+Same existing identity/version/extracted normalized SHA replays. Different
+content at the same version returns 409 `AI_CONTEXT_VERSION_CONFLICT`; a new
+version uses the existing transition and never reactivates historical replay.
+Raw files remain transient; approved extracted context uses existing persistence,
+1200-character chunks / 150 overlap defaults, tenant-scoped FTS and assistant.
+12 tables / 143 columns / 5 migrations / 0 external FKs remain unchanged.
+
+| Error | HTTP / meaning |
+| --- | --- |
+| AI_MULTIPART_REQUIRED | 415; wrong Content-Type |
+| AI_DOCUMENT_UNSUPPORTED_TYPE | 415; unsupported extension / contradictory MIME |
+| AI_DOCUMENT_FILE_TOO_LARGE | 413; file or observed total multipart byte budget |
+| AI_DOCUMENT_INVALID_FILE | 400 metadata/filename/multipart; 422 decoding/structure/encrypted PDF |
+| AI_DOCUMENT_TEXT_NOT_FOUND | 422; empty/textless/image-only document |
+| AI_DOCUMENT_TOO_MANY_PAGES | 413; PDF page limit |
+| AI_DOCUMENT_ARCHIVE_UNSAFE | 422; ZIP path/entry/expanded-size/ratio/macros/DTD rejection |
+| AI_DOCUMENT_EXTRACTION_FAILED | 422; sanitized unexpected parser failure |
+| AI_CONTEXT_DOCUMENT_TOO_LARGE | 413; extracted text character budget |
+
+Existing 401/403, header validation, narrow secret-content rejection and
+persistence errors still apply. No parser details/paths/stack traces are returned.
+An approved service subject does not establish end-user/tenant authorization;
+the upstream service must verify permission to ingest the document.
 
 ## 2. POST /internal/ai/context/sources/deactivate
 
@@ -256,8 +304,8 @@ Connection/Meeting/Outcome state. Failures:400 AI_ENGAGEMENT_INVALID_INPUT,
 | 404 | AI_CONTEXT_NOT_FOUND |
 | 409 | immutable-version/idempotency conflicts, AI_ADVISORY_IN_PROGRESS |
 | 413 | AI_REQUEST_TOO_LARGE, document/profile TOO_LARGE |
-| 415 | AI_JSON_REQUIRED |
-| 422 | AI_INVALID_REQUEST: malformed JSON/schema/extra fields |
+| 415 | AI_JSON_REQUIRED / AI_MULTIPART_REQUIRED / AI_DOCUMENT_UNSUPPORTED_TYPE |
+| 422 | AI_INVALID_REQUEST or safe document parser/content categories above |
 | 502 | AI_PROVIDER_REJECTED / AI_PROVIDER_INVALID_RESPONSE / capability INVALID_RESPONSE |
 | 503 | configuration/secret/tenant/model/provider/persistence unavailable, AI_PROVIDER_CAPACITY_EXCEEDED, AI_EXECUTION_STALE_RECOVERED |
 | 504 | AI_PROVIDER_TIMEOUT |
@@ -274,3 +322,59 @@ Agree retention with upstream; fingerprints do not guarantee reconstruction.
 No cross-service DB fetch, embeddings/vector search, Notification/Billing action
 or RabbitMQ consumer. Event contracts **NOT AVAILABLE**; ingestion **DEFERRED**.
 Real Internet provider **NOT VERIFIED**; real IAM issuance **NOT VERIFIED**.
+
+## Token Usage and Limits
+
+| Verified source field | Actual behavior |
+| --- | --- |
+| AiExecution.input_tokens | `usage.prompt_tokens` from OPENAI_COMPATIBLE |
+| AiExecution.output_tokens | `usage.completion_tokens` |
+| AiExecution.total_tokens | `usage.total_tokens`; no estimate substituted |
+| AiModel.context_window | Nullable positive DB metadata; not exact pre-call enforcement |
+| AiModel.max_output_tokens | Nullable positive model cap |
+| AiTenantConfiguration.max_output_tokens | Nullable positive tenant cap |
+| ExecutionRequest.requested_max_output_tokens | Optional positive application DTO cap; not exposed in current HTTP advisory DTOs |
+| AiContextChunk.token_estimate | `(character_count+3)//4`, estimate only |
+| AI_RAG_MAX_CONTEXT_CHARS | Default8000; selected whole chunks with encoded provenance/delimiters |
+
+Evidence: [model selector](../services/ai-service/app/services/model_selector.py),
+[provider parsing](../services/ai-service/app/providers/openai_compatible.py),
+[execution persistence](../services/ai-service/app/services/execution_service.py),
+[RAG budgeting](../services/ai-service/app/services/grounded_execution.py).
+The outgoing `max_tokens` is minimum of the three non-null caps; all-null omits it
+and uses provider default. Output character validators apply separately after the
+provider response. Missing usage remains null; malformed/out-of-range counters
+are rejected. Current Ollama qwen2.5:3b returns real usage: observed215 input,
+11 output,226 total matched the exact saved execution. No provider-specific
+tokenizer exists: **EXACT PRE-CALL INPUT TOKEN COUNT: NOT GUARANTEED**.
+Upload cannot bypass RAG character budgeting. Context_window is not a quota.
+Daily/monthly/per-user/plan quotas, pricing/currency costs, token reservation,
+distributed token limiting and AI billing settlement are **NOT IMPLEMENTED**.
+Service JWT authentication tokens and AI model tokens are unrelated counters.
+
+## Current Super Admin AI Configuration Status
+
+No SUPER_ADMIN definition was found in the inspected current repository IAM
+scaffold; earlier external implementation cannot be inferred from this checkout.
+No new IAM code or role policy is introduced here.
+
+| Callable AI Super Admin operation | Current implementation |
+| --- | --- |
+| Configure model context_window | NOT IMPLEMENTED |
+| Configure model max_output_tokens | NOT IMPLEMENTED |
+| Configure tenant max_output_tokens | NOT IMPLEMENTED |
+| Configure daily/monthly/per-user/plan quota | NOT IMPLEMENTED |
+| Configure provider metadata | NOT IMPLEMENTED |
+| Configure provider secret reference | NOT IMPLEMENTED |
+| Retrieve raw provider secret | NOT IMPLEMENTED; prohibited boundary |
+
+Evidence: [actual internal routes](../services/ai-service/app/api/routes/integration.py)
+contain nine domain/application operations, no admin configuration endpoint.
+The only other routes are health/readiness/system info. ORM configuration is
+persisted operational metadata, not an exposed admin API. Future administration
+needs an authenticated upstream admin contract and delegated tenant/platform
+authorization. Never trust X-Role/caller-declared admin identity or replace a
+service JWT with an IAM user JWT. `AiProvider.secret_reference` remains a reference:
+[EnvironmentSecretResolver](../services/ai-service/app/services/secret_resolver.py)
+accepts `env://NAME`, resolves externally without caching; `secret://` unsupported.
+No raw provider key column, response, new secret-management API or bypass exists.

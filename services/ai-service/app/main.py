@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import asyncio
+import anyio
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -19,6 +20,7 @@ from app.api.middleware import InternalBodyLimitMiddleware
 from app.providers.capacity import ProviderCapacity
 from app.services.execution_recovery import ExecutionRecovery
 from app.services.maintenance import maintenance_loop
+from app.documents.models import DocumentError
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -67,6 +69,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.state.settings = settings
     application.state.service_verifier = verifier
+    application.state.document_extraction_limiter = anyio.CapacityLimiter(2)
     application.include_router(health.router)
     application.include_router(system.router)
     application.include_router(integration.router)
@@ -91,6 +94,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def execution_error(request: Request, exception: ExecutionError) -> JSONResponse:
         return safe_error(request, exception.code.value, domain_status(exception.code))
 
+    @application.exception_handler(DocumentError)
+    async def document_error(request: Request, exception: DocumentError) -> JSONResponse:
+        return safe_error(request, exception.code, exception.status)
+
     @application.exception_handler(RequestValidationError)
     async def invalid_body(request: Request, exception: RequestValidationError) -> JSONResponse:
         return safe_error(request, "AI_INVALID_REQUEST", 422)
@@ -100,5 +107,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         logger.error("unhandled_request_error")
         return safe_error(request, "INTERNAL_ERROR", 500)
 
-    application.add_middleware(InternalBodyLimitMiddleware, max_bytes=settings.internal_max_body_bytes)
+    application.add_middleware(InternalBodyLimitMiddleware, max_bytes=settings.internal_max_body_bytes,
+                               upload_max_bytes=settings.document_upload_max_bytes)
     return application

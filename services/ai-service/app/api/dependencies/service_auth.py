@@ -5,6 +5,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.auth.service_jwt import AuthError
+from app.documents.upload import UPLOAD_PATH
 
 bearer = HTTPBearer(auto_error=False, scheme_name="ServiceBearer",
     description="External trusted-authority RS256 backend-service JWT; not a user/browser token.")
@@ -43,7 +44,10 @@ async def require_service_call(request: Request, credentials: HTTPAuthorizationC
     correlation = single_header(request, "X-Correlation-Id", True)
     key = single_header(request, "Idempotency-Key")
     request.state.correlation_id = correlation
-    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
-        raise BoundaryError("AI_JSON_REQUIRED", 415)
+    is_upload = request.url.path == UPLOAD_PATH and request.method == "POST"
+    required_type = "multipart/form-data" if is_upload else "application/json"
+    types = request.headers.getlist("content-type")
+    if len(types) != 1 or types[0].split(";", 1)[0].strip().lower() != required_type:
+        raise BoundaryError("AI_MULTIPART_REQUIRED" if is_upload else "AI_JSON_REQUIRED", 415)
     request.state.service_call = ServiceCall(subject, correlation, key)
     return request.state.service_call

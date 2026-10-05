@@ -16,6 +16,7 @@ from app.services.engagement_analysis import create_engagement_analysis_service
 from app.services.grounded_assistant import create_grounded_assistant_service
 from app.services.recommendation_explanation import create_recommendation_explanation_service
 from app.services.recommendation_service import RecommendationService
+from app.documents.upload import ingest_uploaded_document, UPLOAD_OPENAPI
 
 DESCRIPTION = "Internal service-to-service: requires trusted-authority service JWT. Not for browser/frontend. Upstream owning service enforces end-user and tenant authorization."
 router = APIRouter(prefix="/internal/ai", tags=["Internal / service-to-service"], dependencies=[Depends(require_service_call)])
@@ -38,6 +39,15 @@ def response(request, call, result):
 async def ingest_context(body: ContextIngestionRequest, request: Request, call: Call):
     result = await ContextIngestionService(request.app.state.database, request.app.state.settings).ingest(body)
     return response(request, call, {**jsonable_encoder(result), "source_version":body.source_version})
+
+
+@router.post("/context/files", description=DESCRIPTION + " TXT/text-PDF/DOCX only; no OCR. Original files are not retained.",
+             openapi_extra=UPLOAD_OPENAPI)
+async def ingest_file(request: Request, call: Call):
+    result, extracted, version = await ingest_uploaded_document(request)
+    return response(request, call, {**jsonable_encoder(result), "source_version": version,
+        "original_filename": extracted.original_filename, "detected_file_type": extracted.detected_file_type,
+        "extracted_character_count": extracted.extracted_character_count, "page_count": extracted.page_count})
 
 
 @router.post("/context/sources/deactivate", description=DESCRIPTION)

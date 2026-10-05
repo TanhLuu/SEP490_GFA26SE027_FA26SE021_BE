@@ -5,11 +5,14 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.requests import Request
 
 from app.api.errors import safe_error
+from app.api.dependencies.service_auth import BoundaryError, bearer, require_service_call
+from app.auth.service_jwt import AuthError
+from app.documents.upload import UPLOAD_PATH, MULTIPART_OVERHEAD_BYTES
 
 
 class InternalBodyLimitMiddleware:
-    def __init__(self, app, max_bytes: int):
-        self.app, self.max_bytes = app, max_bytes
+    def __init__(self, app, max_bytes: int, upload_max_bytes: int):
+        self.app, self.max_bytes, self.upload_max_bytes = app, max_bytes, upload_max_bytes
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
@@ -24,12 +27,24 @@ class InternalBodyLimitMiddleware:
         async def reject(code, status):
             await safe_error(Request(scope), code, status)(scope, receive, no_store)
 
+        is_upload = path == UPLOAD_PATH and scope.get("method") == "POST"
+        # Authenticate upload before receiving body or allocating parser/spool
+        # resources. JSON endpoints preserve the previous outer byte limit.
+        if is_upload:
+            request = Request(scope)
+            try:
+                await require_service_call(request, await bearer(request))
+            except (AuthError, BoundaryError) as failure:
+                return await reject(failure.code, failure.status)
+        maximum = self.upload_max_bytes + MULTIPART_OVERHEAD_BYTES if is_upload else self.max_bytes
+        too_large = "AI_DOCUMENT_FILE_TOO_LARGE" if is_upload else "AI_REQUEST_TOO_LARGE"
+
         lengths = Headers(scope=scope).getlist("content-length")
         if lengths:
             if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit() or len(lengths[0]) > 20:
                 return await reject("AI_INVALID_HEADERS", 400)
-            if int(lengths[0]) > self.max_bytes:
-                return await reject("AI_REQUEST_TOO_LARGE", 413)
+            if int(lengths[0]) > maximum:
+                return await reject(too_large, 413)
         body, total = bytearray(), 0
         while True:
             message = await receive()
@@ -37,8 +52,8 @@ class InternalBodyLimitMiddleware:
                 return
             chunk = message.get("body", b"")
             total += len(chunk)
-            if total > self.max_bytes:
-                return await reject("AI_REQUEST_TOO_LARGE", 413)
+            if total > maximum:
+                return await reject(too_large, 413)
             body.extend(chunk)
             if not message.get("more_body", False):
                 break

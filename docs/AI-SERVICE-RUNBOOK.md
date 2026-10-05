@@ -71,6 +71,11 @@ loaded automatically. None of the following represents a configured real secret.
 | AI_PROVIDER_MAX_CONCURRENCY | 8; 1–128 per process |
 | AI_PROVIDER_QUEUE_TIMEOUT_SECONDS | 2; 0.05–30, finite |
 | AI_INTERNAL_MAX_BODY_BYTES | 262144; 1024–4194304 |
+| AI_DOCUMENT_UPLOAD_MAX_BYTES | 10485760 (10 MiB); 1024–20971520 |
+| AI_DOCUMENT_PDF_MAX_PAGES | 200; 1–500 |
+| AI_DOCUMENT_DOCX_MAX_ENTRIES | 1000; 2–2000 |
+| AI_DOCUMENT_DOCX_MAX_UNCOMPRESSED_BYTES | 52428800 (50 MiB); 1024–104857600 |
+| AI_DOCUMENT_DOCX_MAX_COMPRESSION_RATIO | 100 per entry; 1–200, finite |
 | AI_CONTEXT_MAX_DOCUMENT_CHARS | 100000; 1–1000000 |
 | AI_CONTEXT_CHUNK_SIZE_CHARS | 1200; 1–16000 |
 | AI_CONTEXT_CHUNK_OVERLAP_CHARS | 150; 0–15999, less than chunk size |
@@ -234,7 +239,7 @@ and two keys; this is not a live production deployment.
 Use disposable PostgreSQL 18 with AI-owned role, never shared data. Tests derive
 these databases from the base URL database name `ai_test`:
 ai_test_migration, readiness, seed, execution, context, rag, candidates,
-recommendations, explanation, assistant, engagement, auth, integration, hardening
+recommendations, explanation, assistant, engagement, auth, integration, hardening, upload
 (each suffix prefixed `ai_test_`). Create them owned by ai_user.
 Fixtures may downgrade/rebuild these isolated schemas.
 
@@ -246,7 +251,8 @@ $env:AI_TEST_ISOLATED_DB = "true"
 .venv\Scripts\python -m pytest -q -p no:cacheprovider --tb=short
 ```
 
-Final total is 16 workflows, not 16 plus API/security subsets. No public Internet
+Current post-release total is 18 workflows (original 16 + two document workflows),
+18 passed / 0 failed / 0 skipped in 63.74s. No public Internet
 provider required. Ephemeral RSA signing material exists only in test harnesses
 or the separate ignored Development token tool; never in the AI runtime/image.
 
@@ -282,3 +288,42 @@ External dependencies: IAM service-token issuance/provisioning, approved product
 subjects, real provider endpoint/credentials, authoritative producer contracts,
 routing/ingress, distributed quota and approved retention policy. RabbitMQ,
 vector/semantic search and embeddings remain unimplemented. UAT not executed.
+
+## Document upload operations
+
+Use [multipart contract](AI-SERVICE-INTEGRATION.md#document-upload-post-internalaicontextfiles)
+and [tested PowerShell/curl examples](AI-SERVICE-OLLAMA-DOCKER-GUIDE.md#document-upload-and-grounded-rag).
+Service JWT/correlation are checked before receiving upload bytes. File max10MiB
+plus64KiB aggregate multipart overhead is counted from ASGI bytes even with absent
+or false Content-Length. JSON max256KiB stays unchanged. The request is buffered
+before Starlette parses it; file reads are capped at file limit+1, not unbounded.
+One file, seven metadata fields, 4096 bytes per metadata part. The form context
+closes spooled temporary files after success/failure; raw files are not retained.
+This is bounded buffering, not zero-copy streaming. Set ingress body/timeout/rate
+controls separately; the application cannot protect buffers in an upstream proxy.
+
+Two parser threads per process are permitted concurrently. No unbounded executor
+or durable queue. Cancellation waits for thread completion; parser CPU cannot be
+forcibly terminated here. PDF decoded content has an additional cumulative50MiB
+guard after decoding (pypdf also has a75000000-byte decompression guard); this is
+not a process-level memory/CPU sandbox. ZIP entry/actual expansion/CRC, safe paths,
+compression ratio, OOXML and DTD/macros are checked before python-docx. Never
+extract archive members to caller-selected paths. No URL fetch or OCR.
+
+TXT/PDF/DOCX text follows existing normalization, secret-content guard, SHA,
+versioning, chunking, FTS and RAG budgets. `AI_DOCUMENT_TEXT_NOT_FOUND` for scanned
+PDF is expected. Approved context text is persisted; raw file/body logs are not.
+Image `bizconnect-ai:upload-dev` builds/runs app1654/8080. Actual Development12/12,
+Production Swagger/OpenAPI/ReDoc404. Database remains12/143/5 with no drift.
+
+## Token Usage and Limits / Current Super Admin AI Configuration Status
+
+See the exact [usage/limit and admin audit](../services/ai-service/README.md#token-usage-and-limits).
+Real Ollama usage215/11/226 matches the saved execution, independently of JWT auth.
+No exact pre-call tokenizer/context-window enforcement, quota or cost ledger is
+implemented. Model/tenant output metadata and application request limits select
+the smallest non-null value; all-null uses provider default. Request output
+override is not exposed in current HTTP DTOs. No callable AI Super Admin/config
+API exists; the IAM checkout is scaffold, with no verifiable SUPER_ADMIN role
+definition. Future admin/trust integration must not substitute X-Role or expose
+raw provider secrets. `env://NAME` remains externally resolved.

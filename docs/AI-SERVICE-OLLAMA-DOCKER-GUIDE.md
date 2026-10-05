@@ -11,7 +11,7 @@ Direct POST `/v1/chat/completions` trả `OLLAMA_OK`. Shared network đã kiểm
 DB AI Development riêng: `bizconnect-ai-ollama-dev-db`, image `postgres:18`, volume
 cùng tên, `ai_db`/`ai_user` (NOSUPERUSER/NOCREATEDB/NOCREATEROLE). PostgreSQL có sẵn
 `postgres-pgvector` chỉ inspect, không sửa dữ liệu. AI/Ollama/DB AI cùng network.
-AI image `bizconnect-ai:ollama-dev`, container `bizconnect-ai-ollama-dev`,
+AI image `bizconnect-ai:upload-dev`, container `bizconnect-ai-ollama-dev`,
 URL `http://127.0.0.1:58080`, Swagger `http://127.0.0.1:58080/swagger`.
 Port58080 chỉ Development; canonical host port vẫn **UNRESOLVED**.
 Fallback `host.docker.internal` không cần dùng và chưa được kiểm chứng.
@@ -109,10 +109,10 @@ Không sửa Compose/gateway. Nếu container nghe port khác, phải kiểm tra
 ```powershell
 # Build trước token tool để dùng dependencies sẵn có, không cài lại mỗi lần.
 $env:DOCKER_BUILDKIT = '0' # legacy builder đã dùng trong kiểm chứng Docker Desktop này
-docker build -t bizconnect-ai:ollama-dev services/ai-service
+docker build -t bizconnect-ai:upload-dev services/ai-service
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 function New-DevToken {
-    docker run --rm --user 0 --env AI_ENVIRONMENT=Development --mount "type=bind,source=$Service,target=/workspace" -w /workspace bizconnect-ai:ollama-dev python scripts/dev_generate_service_jwt.py
+    docker run --rm --user 0 --env AI_ENVIRONMENT=Development --mount "type=bind,source=$Service,target=/workspace" -w /workspace bizconnect-ai:upload-dev python scripts/dev_generate_service_jwt.py
     if ($LASTEXITCODE -ne 0) { throw 'Cannot generate local development token' }
 }
 New-DevToken
@@ -132,7 +132,7 @@ Private key không mount vào AI. Tool riêng không phải IAM issuer Productio
 ### 6. Build image và cấu hình/migrate/bootstrap
 
 ```powershell
-docker build -t bizconnect-ai:ollama-dev services/ai-service
+docker build -t bizconnect-ai:upload-dev services/ai-service
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 $EnvFile = Join-Path $Local 'ollama-dev.env'
 if (-not (Test-Path $EnvFile)) {
@@ -152,11 +152,11 @@ $Trust = '[' + (@{kid='ollama-dev-key';public_key_path='/keys/public.pem'} | Con
 Remove-Variable DbPlain, DbEncoded
 }
 # File đã tạo trong lượt kiểm chứng: giữ nguyên secret, không in nội dung.
-docker run --rm --network $Network --env-file $EnvFile bizconnect-ai:ollama-dev python -m alembic upgrade head
+docker run --rm --network $Network --env-file $EnvFile bizconnect-ai:upload-dev python -m alembic upgrade head
 if ($LASTEXITCODE -ne 0) { throw 'Migration failed; verify AI-only DB/role/config' }
-docker run --rm --network $Network --env-file $EnvFile bizconnect-ai:ollama-dev python -m alembic check
+docker run --rm --network $Network --env-file $EnvFile bizconnect-ai:upload-dev python -m alembic check
 if ($LASTEXITCODE -ne 0) { throw 'Schema drift' }
-docker run --rm --network $Network --env-file $EnvFile bizconnect-ai:ollama-dev python -m app.db.seed
+docker run --rm --network $Network --env-file $EnvFile bizconnect-ai:upload-dev python -m app.db.seed
 if ($LASTEXITCODE -ne 0) { throw 'Bootstrap failed; do not overwrite conflicting rows' }
 ```
 
@@ -176,7 +176,7 @@ không sửa display name/budget khác. Không có migration mới hay model aut
 ```powershell
 # Nếu AI này đang chạy sau kiểm chứng, dùng luôn. Nếu đã xóa, recreate:
 if (-not (docker ps -a --filter "name=^/$AiName$" --format '{{.Names}}')) {
-    docker run -d --name $AiName --network $Network -p '127.0.0.1:58080:8080' --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" bizconnect-ai:ollama-dev
+    docker run -d --name $AiName --network $Network -p '127.0.0.1:58080:8080' --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" bizconnect-ai:upload-dev
     if ($LASTEXITCODE -ne 0) { throw 'AI startup failed' }
 } else { docker start $AiName | Out-Null }
 $HostPort = ((docker port $AiName 8080/tcp).Trim() -split ':')[-1]
@@ -349,7 +349,7 @@ Không xóa Ollama/PostgreSQL/container/volume/model hay disconnect network cũ.
 Private/public test key còn trong ignored `.local/iam` để tái sử dụng; xóa riêng
 hai file nếu không cần nữa, rồi tạo/cập nhật public trust ở lần chạy tiếp theo.
 
-## Regression và bằng chứng
+## Historical Ollama-only integration evidence (before document upload)
 
 Giữ chính xác 16 pytest workflows; mở rộng seed workflow trong test hiện có.
 Kiểm tra triple opt-in, Production không seed, validation model/tenant/URL,
@@ -376,3 +376,213 @@ Restart cùng container/model: assistant SUCCEEDED với context. Không xóa vo
 Explanation của model có nhận xét lexical không chính xác; giữ nguyên rank/score
 trong DB. Đây là PASS tích hợp, không phải phê duyệt chất lượng explanation.
 Source secret/cross-database/TLS-bypass scan has no positive findings.
+
+## Document Upload and Grounded RAG
+
+Trạng thái hiện tại: TXT UTF-8/BOM, PDF có text, DOCX đoạn văn + bảng **PASS**.
+Ollama thật `qwen2.5:3b` trả đúng `ORANGE-COMET-7421`, `PDF-NEBULA-3819`,
+`DOCX-AURORA-5294`, `TABLE-VEGA-6382` sau upload → chunk → FTS → grounded assistant.
+PDF chỉ có ảnh trả422 `AI_DOCUMENT_TEXT_NOT_FOUND`; **OCR NOT IMPLEMENTED**.
+DOC/DOCM/XLS/XLSX/PPT/PPTX/HTML/images/ZIP/URL upload không hỗ trợ.
+
+Đây là các lệnh đã kiểm chứng trên Windows PowerShell5.1. Dùng `curl.exe -F`;
+`Invoke-RestMethod -Form` không có trên bản5.1. Không tự đặt Content-Type cho
+multipart; curl tạo boundary. Không in `$Jwt` hoặc nội dung env/private key.
+Chuẩn bị DB/network/env/public key theo bước1–6 ở trên nếu chưa có.
+
+### 1. Build và chạy container mới
+
+```powershell
+Set-Location E:\Project\SEP490\SEP490_GFA26SE027_FA26SE021_BE
+$ErrorActionPreference = 'Stop'
+$Service = Join-Path (Get-Location) 'services\ai-service'
+$Local = Join-Path $Service '.local'
+$EnvFile = Join-Path $Local 'ollama-dev.env'
+$Public = Join-Path $Local 'iam\public.pem'
+$AiName = 'bizconnect-ai-ollama-dev'
+$AiUrl = 'http://127.0.0.1:58080'
+$Tenant = '11111111-1111-4111-8111-111111111111'
+docker start ollama
+docker exec ollama ollama list # model hiện tại qwen2.5:3b; không tự tải model khác
+$env:DOCKER_BUILDKIT = '0'
+docker build -t bizconnect-ai:upload-dev services/ai-service
+if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+docker run --rm --network bizconnect-local --env-file $EnvFile bizconnect-ai:upload-dev python -m alembic upgrade head
+if ($LASTEXITCODE -ne 0) { throw 'Migration failed' }
+docker run --rm --network bizconnect-local --env-file $EnvFile bizconnect-ai:upload-dev python -m alembic check
+if ($LASTEXITCODE -ne 0) { throw 'Schema drift' }
+# Thay riêng AI Development container cũ khi muốn chạy source mới; giữ DB/Ollama.
+if (docker ps -a --filter "name=^/$AiName$" --format '{{.Names}}') {
+    docker stop $AiName
+    docker rm $AiName
+}
+docker run -d --name $AiName --network bizconnect-local -p '127.0.0.1:58080:8080' --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" bizconnect-ai:upload-dev
+if ($LASTEXITCODE -ne 0) { throw 'AI startup failed' }
+Invoke-RestMethod "$AiUrl/health"
+Invoke-RestMethod "$AiUrl/health/ready"
+Invoke-WebRequest -UseBasicParsing "$AiUrl/swagger" | Select-Object StatusCode
+$Schema = Invoke-RestMethod "$AiUrl/swagger/v1/swagger.json"
+@($Schema.paths.PSObject.Properties).Count # 12 paths, mỗi path một operation
+```
+
+App/UID1654, containerHTTP8080; network `bizconnect-local`, provider
+`http://ollama:11434`. Host58080 chỉ Development, canonical port vẫn unresolved.
+JWT tool là Development riêng; chưa phải IAM issuer Production.
+
+### 2. Tạo samples an toàn và refresh JWT
+
+Không đưa tài liệu khách hàng vào source. Samples tổng hợp nằm trong ignored
+`.local/upload-samples`; container tooling mount service, runtime không mount
+samples/private key. Helper dưới đây dùng dependencies đã có trong image,
+không thêm PDF-generation runtime package.
+
+```powershell
+@'
+from pathlib import Path
+import sys
+sys.path.insert(0, 'tests')
+from document_fixtures import pdf_bytes, docx_bytes
+folder = Path('.local/upload-samples'); folder.mkdir(parents=True, exist_ok=True)
+(folder/'reference.txt').write_text('BizConnect TXT verification document. The internal TXT verification phrase is ORANGE-COMET-7421.', encoding='utf-8')
+(folder/'reference.pdf').write_bytes(pdf_bytes('BizConnect PDF nebula verification phrase is PDF-NEBULA-3819.'))
+(folder/'reference.docx').write_bytes(docx_bytes('BizConnect DOCX aurora verification phrase is DOCX-AURORA-5294.', 'Table vega verification phrase is TABLE-VEGA-6382.'))
+(folder/'scanned.pdf').write_bytes(pdf_bytes(image_only=True))
+print('Synthetic samples generated')
+'@ | docker run --rm -i --user 0 --env AI_ENVIRONMENT=Development --mount "type=bind,source=$Service,target=/workspace" -w /workspace bizconnect-ai:upload-dev python -
+if ($LASTEXITCODE -ne 0) { throw 'Sample generation failed' }
+$Samples = Join-Path $Local 'upload-samples'
+$Source = 'upload-' + [guid]::NewGuid().ToString('N')
+function New-DevToken {
+    docker run --rm --user 0 --env AI_ENVIRONMENT=Development --mount "type=bind,source=$Service,target=/workspace" -w /workspace bizconnect-ai:upload-dev python scripts/dev_generate_service_jwt.py
+    if ($LASTEXITCODE -ne 0) { throw 'Token tool failed' }
+    $script:Jwt = (Get-Content -Raw -LiteralPath (Join-Path $Local 'iam\service.jwt')).Trim()
+}
+New-DevToken
+```
+
+### 3. Upload đủ TXT/PDF/DOCX
+
+```powershell
+foreach ($Extension in @('txt','pdf','docx')) {
+    $File = Join-Path $Samples "reference.$Extension"
+    $Response = curl.exe --silent --show-error --fail-with-body -H "Authorization: Bearer $Jwt" -H 'X-Correlation-Id: upload-smoke' -F "file=@$File" -F "tenant_id=$Tenant" -F 'source_type=APPROVED_UPLOAD' -F "external_source_id=$Source" -F "external_document_id=$Extension" -F 'source_version=v1' "$AiUrl/internal/ai/context/files"
+    if ($LASTEXITCODE -ne 0) { throw "$Extension upload failed" }
+    $Uploaded = $Response | ConvertFrom-Json
+    $Uploaded # chỉ metadata, không full text/chunks
+}
+$Scanned = Join-Path $Samples 'scanned.pdf'
+curl.exe --silent --show-error -H "Authorization: Bearer $Jwt" -H 'X-Correlation-Id: upload-scanned' -F "file=@$Scanned" -F "tenant_id=$Tenant" -F 'source_type=APPROVED_UPLOAD' -F "external_source_id=$Source" -F 'external_document_id=scanned' -F 'source_version=v1' "$AiUrl/internal/ai/context/files"
+# Expected: AI_DOCUMENT_TEXT_NOT_FOUND, HTTP422; không có chunks rỗng.
+```
+
+Fields bắt buộc: file, tenant_id, source_type, external_source_id,
+external_document_id, source_version; tùy chọn title/expires_at. Một file,
+metadata không trùng/không field lạ. Replay cùng version/text trả duplicate=true;
+đổi text cùng version409; đổi source_version dùng transition hiện có.
+Tên file<=255, không path/control. MIME/extension/structure phải phù hợp.
+
+Giới hạn mặc định: file10MiB; multipart tổng<=10MiB+64KiB; JSON256KiB vẫn giữ nguyên.
+PDF200pages; DOCX1000entries/50MiB expanded/100:1 mỗi entry; text100000chars.
+Observed bytes được đếm dù Content-Length thiếu/sai. Form đóng temporary spool;
+raw file không persist, context text đã duyệt có persist trong chunks.
+Hai parser threads/process; không phải CPU/memory sandbox hoặc zero-copy streaming.
+Không giải nén ZIP ra đường dẫn, không tải URL, không OCR/vector engine mới.
+
+### 4. Grounded assistant cho từng format và bảng DOCX
+
+```powershell
+$Utf8 = New-Object System.Text.UTF8Encoding($false)
+$Cases = @(
+    @{format='TXT'; query='TXT verification'; question='What is the internal TXT verification phrase? Reply with only the exact phrase.'; marker='ORANGE-COMET-7421'},
+    @{format='PDF'; query='nebula'; question='What is the PDF nebula verification phrase? Reply with only the exact phrase.'; marker='PDF-NEBULA-3819'},
+    @{format='DOCX paragraph'; query='aurora'; question='What is the DOCX aurora verification phrase? Reply with only the exact phrase.'; marker='DOCX-AURORA-5294'},
+    @{format='DOCX table'; query='vega'; question='What is the table vega verification phrase? Reply with only the exact phrase.'; marker='TABLE-VEGA-6382'}
+)
+foreach ($Case in $Cases) {
+    New-DevToken # lifetime300s; refresh trước mỗi model call
+    $Body = @{tenant_id=$Tenant; user_message=$Case.question; retrieval_query=$Case.query; source_types=@('APPROVED_UPLOAD')} | ConvertTo-Json -Depth 5
+    $BodyFile = Join-Path $Samples 'assistant-request.json'
+    [System.IO.File]::WriteAllText($BodyFile, $Body, $Utf8)
+    $Response = curl.exe --silent --show-error --fail-with-body --max-time 130 -H "Authorization: Bearer $Jwt" -H 'X-Correlation-Id: upload-rag-smoke' -H 'Content-Type: application/json' --data-binary "@$BodyFile" "$AiUrl/internal/ai/assistant/answer"
+    if ($LASTEXITCODE -ne 0) { throw "$($Case.format) request failed" }
+    $Answer = $Response | ConvertFrom-Json
+    if ($Answer.status -ne 'SUCCEEDED' -or $Answer.content -notlike "*$($Case.marker)*" -or $Answer.retrieved_chunk_count -lt 1) { throw "$($Case.format) grounding failed" }
+    $ExecutionId = $Answer.execution_id
+    "$($Case.format): PASS, execution=$ExecutionId"
+}
+Remove-Variable Jwt
+```
+
+RAG query là lexical `plainto_tsquery('simple')`, dùng từ khóa tồn tại trong tài
+liệu. Không có đủ context trả404, không tự thêm kiến thức ngoài. File nhiều chunks
+chỉ gửi top-k và context đã chọn trong8000encoded chars; không gửi full file.
+Upload/query tenant khác không được thấy chunks của tenant này. Model output vẫn
+untrusted/advisory; PASS transport/grounding không phải UAT/chất lượng model.
+
+### 5. Kiểm tra usage của execution (operator read-only)
+
+Không có public/admin token-statistics API. Lệnh Docker dưới đây là kiểm tra
+operator trên đúng AI DB, dùng ai_user đã cấu hình, không cần viết SQL tay và
+không hiển thị connection string. `$ExecutionId` lấy từ response thật ở trên.
+
+```powershell
+@'
+import asyncio, json, sys
+from uuid import UUID
+from app.core.config import Settings
+from app.db.session import Database
+from app.models import AiExecution
+async def main():
+    settings = Settings(); database = Database(settings.connection_string.get_secret_value())
+    try:
+        async with database.sessions() as session:
+            row = await session.get(AiExecution, UUID(sys.argv[1]))
+            if row is None: raise RuntimeError('Execution not found')
+            print(json.dumps({'execution_id':str(row.id), 'status':row.status, 'input_tokens':row.input_tokens,
+                'output_tokens':row.output_tokens, 'total_tokens':row.total_tokens}))
+    finally: await database.close()
+asyncio.run(main())
+'@ | docker exec -i $AiName python - $ExecutionId
+```
+
+### Token Usage and Limits
+
+Provider usage.prompt_tokens/completion_tokens/total_tokens →
+AiExecution.input_tokens/output_tokens/total_tokens. Real same-call audit
+qwen2.5:3b: **215/11/226 persisted exactly**; thiếu usage giữNULL, không dùng ước
+lượng làm usage thật. AiModel.context_window chỉ metadata. Output max=min(các
+giá trị khôngNULL của AiModel.max_output_tokens,
+AiTenantConfiguration.max_output_tokens, ExecutionRequest.requested_max_output_tokens),
+gửi max_tokens; cả baNULL dùng provider default. Request override chỉ application
+DTO, chưa có trong HTTP advisory DTO. Không có tokenizer chính xác;
+token_estimate=ceil(character_count/4), RAG8000chars gồm provenance/delimiters.
+Daily/monthly/per-user/plan quota, pricing/cost, reservation/distributed limiting
+và AI billing settlement **NOT IMPLEMENTED**. JWT auth khác model token.
+
+### Current Super Admin AI Configuration Status
+
+IAM source checkout này là scaffold, không có definitionSUPER_ADMIN để kiểm chứng.
+AI không có API admin cấu hình context_window/model output/tenant output/quota/
+provider metadata/secret_reference. Những API đó **NOT IMPLEMENTED**; DB metadata
+không có nghĩa đã có UI/API cho Super Admin. Cần authoritative upstream admin
+contract trong task sau. Không dùng X-Role hay identity do caller tự khai.
+Provider giữ external env://NAME reference; không trả/lưu raw key.
+
+### Fresh document feature verification
+
+- Baseline trước feature:16/16 PASS,49.18s. Sau feature:18/18 PASS,63.74s,
+  0failed/0skipped; chỉ thêm hai broad workflows, không thêm test19.
+- Build/pip check/import/AST PASS. PostgreSQL18.6,ai_db/ai_user:12tables,
+  143columns,5migrations,13internal RESTRICT/0externalFK,56CHECK,12UNIQUE;
+  clean/repeat migration và Alembic check PASS, no drift.
+- Docker app/UID1654/8080, không bundle DB/Ollama/signing keys/samples;
+  Development12paths/12operations; Production Swagger/OpenAPI/ReDoc404.
+- Real TXT/PDF/DOCX paragraph/table RAG PASS; scannedPDF safe rejection;
+  original JSON/auth/capability workflows vẫn PASS. Không sửa prompt registry/v1,
+  schema/migrations, sibling services, gateway, Compose hoặc Report5 master.
+- Parser libraries:python-multipart0.0.32,pypdf6.19.0,python-docx1.2.0.
+  Source/runtime/persistence scans không có secret leak hoặc cross-service DB access.
+
+Samples chỉ dữ liệu tổng hợp ở client ignored folder; có thể xóa từng file khi
+không cần. Không xóa database/volume/model để cleanup. Không in/log body/token;
+không coi Development issuer là IAM Production đã triển khai.

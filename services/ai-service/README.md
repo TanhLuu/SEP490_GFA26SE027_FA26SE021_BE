@@ -79,8 +79,9 @@ integration, not model quality. Internet-provider status stays unverified.
 - PostgreSQL **18.6**; **12 business tables / 143 columns / 5 migrations**.
 - **13 RESTRICT internal FKs / 0 external FKs / 56 CHECK / 12 UNIQUE / 12 PK**.
 - **36 indexes / 30 unique / 2 GIN**; schema/model drift: **NONE**.
-- **16 discovered / 16 passed / 0 failed / 0 skipped**; isolated real PostgreSQL
-  and controlled HTTP provider. No test 17. Master source records final duration.
+- Post-release document upload: **18 discovered / 18 passed / 0 failed / 0 skipped,
+  63.74s**; the original 16 workflows plus two grouped document workflows.
+  Isolated PostgreSQL and controlled HTTP provider; Report 5 retains release history.
 - Docker build/Production smoke pass; runtime **app / UID 1654**.
 - Dependency/import/static checks, clean/repeat migration, seed idempotency,
   two-key auth, body/capacity limits and DB outage/recovery pass.
@@ -107,7 +108,7 @@ UAT was not executed.
 ## Canonical documentation
 
 - [Runbook](../../docs/AI-SERVICE-RUNBOOK.md): installation, configuration, operations.
-- [Integration](../../docs/AI-SERVICE-INTEGRATION.md): all eight route contracts.
+- [Integration](../../docs/AI-SERVICE-INTEGRATION.md): all nine internal route contracts.
 - [Swagger guide](../../docs/AI-SERVICE-SWAGGER-TEST-GUIDE.md): Development smoke.
 - [Report 5 master source](../../docs/testing/AI-SERVICE-TEST-REPORT-SOURCE.md):
   self-contained verified evidence/formal cases; no Office files generated.
@@ -115,3 +116,55 @@ UAT was not executed.
 Implemented progression: foundation → provider → context/RAG → matching → advisory
 → service integration → hardening → final audit. Vector/semantic search, embeddings,
 live event ingestion and domain-authoritative actions are not implemented.
+
+## Post-release document upload and RAG
+
+`POST /internal/ai/context/files` requires the existing service JWT and correlation
+header. Multipart: `file`, `tenant_id`, `source_type`, `external_source_id`,
+`external_document_id`, `source_version`; optional `title`, `expires_at`.
+TXT UTF-8/BOM, text PDF and DOCX paragraphs/tables feed the existing ingestion,
+SHA/versioning, chunks, PostgreSQL FTS and grounded assistant. No new RAG engine,
+table or migration. Raw files are not retained; approved extracted context is
+stored in existing chunks. Original filename is response metadata only.
+
+Defaults: file 10 MiB; PDF 200 pages; DOCX 1000 ZIP entries, 50 MiB expanded,
+100:1 maximum per-entry compression ratio. Extension/MIME/structure, filename,
+ZIP paths/CRC/expansion/macros/DTD are checked. Parsers use a dedicated two-thread
+capacity limiter; this is not a CPU/memory sandbox. Multipart is buffered up to
+file limit + 64 KiB overhead before parsing; Starlette may temporarily spool a
+file, and the form context closes it. JSON remains capped at 256 KiB.
+DOC/DOCM/spreadsheets/slides/images/HTML/ZIP/URL fetching are unsupported.
+Image-only PDF returns `AI_DOCUMENT_TEXT_NOT_FOUND`; **OCR NOT IMPLEMENTED**.
+
+Dependencies added: `python-multipart` (verified 0.0.32), `pypdf` (6.19.0),
+`python-docx` (1.2.0). Real `qwen2.5:3b` grounded TXT, PDF, DOCX paragraph and table
+smoke PASS. Development OpenAPI **12 paths / 12 operations**, Production docs 404.
+Docker image `bizconnect-ai:upload-dev`; runtime remains app/1654/HTTP8080.
+Reproduction commands: [Ollama upload guide](../../docs/AI-SERVICE-OLLAMA-DOCKER-GUIDE.md#document-upload-and-grounded-rag).
+
+## Token Usage and Limits
+
+`AiExecution.input_tokens/output_tokens/total_tokens` store real provider
+`usage.prompt_tokens/completion_tokens/total_tokens`, nullable when absent.
+Real Ollama audit: **215/11/226**, compared exactly with the same saved execution.
+`AiModel.context_window` is metadata, not exact pre-call enforcement. Effective
+output is minimum of non-null `AiModel.max_output_tokens`,
+`AiTenantConfiguration.max_output_tokens`, `ExecutionRequest.requested_max_output_tokens`,
+sent as `max_tokens`; all null means provider default. The request override exists
+in the application DTO, not current assistant/explanation/engagement HTTP DTOs.
+No exact tokenizer: chunk `token_estimate=ceil(character_count/4)` is an estimate.
+RAG context budget defaults to 8000 encoded characters including provenance;
+only selected whole chunks reach the model. Daily/monthly/per-user/plan quotas,
+cost accounting, reservations and distributed token settlement are not implemented.
+Authentication JWTs are separate from model token usage.
+
+## Current Super Admin AI Configuration Status
+
+The inspected current IAM checkout is scaffold; it contains no `SUPER_ADMIN`
+definition, so this branch cannot establish the IAM role implementation. AI has
+no callable admin API for model context/output limits, tenant output limits,
+quota, provider metadata or secret references. All are **NOT IMPLEMENTED** as
+admin APIs; persisted metadata is not an administration endpoint. Future upstream
+authenticated admin integration needs an authoritative contract. No X-Role bypass
+or caller-declared admin identity was added. Providers keep `secret_reference`;
+`env://NAME` resolves externally at runtime, no raw secret is stored/returned.
