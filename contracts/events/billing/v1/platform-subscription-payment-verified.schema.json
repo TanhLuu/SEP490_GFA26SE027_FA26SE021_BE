@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bizconnect.vn/contracts/events/billing/v1/platform-subscription-payment-verified.schema.json",
+  "title": "PlatformSubscriptionPaymentVerified",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "invoiceId",
+    "tenantId",
+    "subscriptionId",
+    "verifiedAt",
+    "occurredAt"
+  ],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "invoiceId": { "type": "string", "format": "uuid" },
+    "tenantId": { "type": "string", "format": "uuid" },
+    "subscriptionId": { "type": "string", "format": "uuid" },
+    "verifiedAt": { "type": "string", "format": "date-time" },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "paymentReference": { "type": ["string", "null"], "maxLength": 200 }
+  }
+}

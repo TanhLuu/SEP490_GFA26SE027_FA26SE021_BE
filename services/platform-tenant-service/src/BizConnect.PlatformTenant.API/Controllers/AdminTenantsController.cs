@@ -1,0 +1,51 @@
+using BizConnect.PlatformTenant.API.Authentication;
+using BizConnect.PlatformTenant.Application.AssociationRegistrations;
+using BizConnect.PlatformTenant.Application.Tenants;
+using BizConnect.PlatformTenant.Domain.Enums;
+using BizConnect.PlatformTenant.Application.Integration;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BizConnect.PlatformTenant.API.Controllers;
+
+[ApiController]
+[Route("api/admin/tenants")]
+[Authorize(Policy = AuthorizationPolicies.SuperAdminOnly)]
+public sealed class AdminTenantsController(
+    ITenantOnboardingService tenantOnboardingService,
+    ITenantProvisioningService tenantProvisioningService)
+    : ControllerBase
+{
+    [HttpGet]
+    [ProducesResponseType<PagedResponse<TenantSummaryResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<PagedResponse<TenantSummaryResponse>>> GetPage(
+        [FromQuery] TenantStatus? status,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Ok(await tenantOnboardingService.GetTenantsAsync(
+            status,
+            page,
+            pageSize,
+            cancellationToken));
+
+    [HttpGet("{tenantId:guid}")]
+    [ProducesResponseType<TenantDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<TenantDetailResponse>> GetById(
+        Guid tenantId,
+        CancellationToken cancellationToken) =>
+        Ok(await tenantOnboardingService.GetTenantAsync(tenantId, cancellationToken));
+
+    [HttpPost("{tenantId:guid}/complete-provisioning")]
+    [ProducesResponseType<TenantActivationResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<TenantActivationResult>> CompleteProvisioning(
+        Guid tenantId,
+        CancellationToken cancellationToken) =>
+        Ok(await tenantProvisioningService.CompleteAsync(tenantId, cancellationToken));
+}

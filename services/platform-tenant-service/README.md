@@ -1,46 +1,143 @@
-# PlatformTenant Service
+# Platform & Tenant Service
 
-- Responsibility: Platform configuration and tenant lifecycle.
-- Database: `platform_tenant_db` (exclusive ownership).
-- Technology: .NET 8, ASP.NET Core controllers, EF Core 8, PostgreSQL 18.
-- Status: foundation only; business behavior is not implemented.
+Owns platform plans and immutable plan-version snapshots, association registration,
+tenant onboarding/workspace/lifecycle, subscription terms, effective entitlements,
+usage snapshots, scoped support and export metadata. Phase 7 is the final API baseline.
 
-## Layers
+Domain → Application → Infrastructure → API; .NET 8, EF Core, PostgreSQL.
+Only `platform_tenant_db` is owned here. No IAM/Billing/other-service database access.
 
-Domain contains domain code only, with no framework dependencies.
-Application references Domain. Infrastructure references Application and Domain.
-API composes Application and Infrastructure.
-UnitTests reference Domain and Application; IntegrationTests reference API and Infrastructure.
-No project or database dependencies on other services are permitted.
+Database schema currently contains known implementation extensions awaiting
+architecture-document synchronization. These are not yet approved canonical fields;
+see [PlatformTenant Schema Decisions](PLATFORM_TENANT_SCHEMA_DECISIONS.md)
+for the retained fields, current invariants, characterization evidence and required decisions.
 
-## Local commands
+## Run and verify
 
-Run from this service directory:
-
-```powershell
-dotnet restore BizConnect.PlatformTenant.sln
-dotnet build BizConnect.PlatformTenant.sln --no-restore
-dotnet test BizConnect.PlatformTenant.sln --no-build
-dotnet run --project src/BizConnect.PlatformTenant.API -- --environment Development --urls http://localhost:5101
-```
-
-Endpoints: `/health`, `/api/system/info`, and `/swagger` (Development only).
-The health endpoint is a process liveness check and does not check PostgreSQL.
-Tests require no running database.
-Development credentials are local placeholders. In other environments set
-`ConnectionStrings__DefaultConnection` through environment variables or a secret store.
-No startup database creation or migrations run. HTTPS redirection is opt-in via
-`HttpsRedirection__Enabled=true` when TLS is configured.
-
-## Docker
-
-Run from the repository root:
+From repository root, configure connection/JWT settings through environment or secret store:
 
 ```powershell
-docker build -f services/platform-tenant-service/Dockerfile -t bizconnect-platform-tenant .
+dotnet restore services/platform-tenant-service/BizConnect.PlatformTenant.sln
+dotnet build services/platform-tenant-service/BizConnect.PlatformTenant.sln --no-restore
+dotnet test services/platform-tenant-service/BizConnect.PlatformTenant.sln --no-build
+dotnet ef database update --project services/platform-tenant-service/src/BizConnect.PlatformTenant.Infrastructure --startup-project services/platform-tenant-service/src/BizConnect.PlatformTenant.Infrastructure
+dotnet run --project services/platform-tenant-service/src/BizConnect.PlatformTenant.API -- --environment Development --urls http://localhost:5101
 ```
 
-The build context is the repository root to include Directory.Build.props.
-The image builds only this service and listens on port 8080.
-The root .dockerignore controls this build context.
+Swagger: `http://localhost:5101/swagger` (Development only).
+Gateway routes prepend `/platform-tenant`. Health: `/health/live`, `/health/ready`, `/health`.
+Readiness includes the owned database. No automatic migration or production data seeding.
+
+## Configuration
+
+| Key (environment uses double underscores) | Purpose/default |
+|---|---|
+| ConnectionStrings:DefaultConnection | Required PostgreSQL connection; never committed |
+| Jwt:Issuer / Audience / SigningKey | Required runtime token validation configuration |
+| Jwt:SigningAlgorithm | HS256 by default |
+| Jwt:AccountIdClaim / RoleClaim / TenantIdClaim / PermissionClaim | sub / role / tenant_id / permission |
+| Jwt:SuperAdminRole | SUPER_ADMIN |
+| TenantDefaults:Timezone / Locale | Asia/Ho_Chi_Minh / vi-VN |
+| IamGrpc:Address / TimeoutSeconds | Runtime integration endpoint / 10 seconds |
+| OutboxProcessor:Enabled | false; controls IAM dispatcher only |
+| OutboxProcessor:BatchSize / PollingDelaySeconds | 20 / 10 |
+| OutboxProcessor:LeaseSeconds | 30; must exceed IAM request timeout + 5 seconds; maximum 3600 |
+| OutboxProcessor:MaxRetryCount / BaseRetryDelaySeconds / MaxRetryDelaySeconds | 8 / 5 / 900; bounded exponential retry |
+| SubscriptionTransition:Enabled | false; controls effective-time term transitions |
+| SubscriptionTransition:PollingSeconds / BatchSize | 30 / 50; bounds 1..3600 / 1..500 |
+| HttpsRedirection:Enabled | false; enable with configured TLS |
+
+Initial provisioning starts the first subscription period at activation time. Renewal/change
+periods preserve planned dates and require both verified payment and effective time.
+Worker delay can leave no current subscription temporarily; query handlers do not activate terms.
+AutoRenew remains false; automatic renewal invoice scheduling is not implemented.
+END_OF_TERM cancellation does not refund.
+
+## API and QA documentation
+
+- [PT-Fix 5 PostgreSQL verification and safe reproduction](POSTGRESQL_VERIFICATION.md)
+
+- [Frontend contract](../../contracts/api/PLATFORM_TENANT_API_FOR_FE.md)
+- [Swagger test guide and 40 representative Report 5 cases](PLATFORM_TENANT_SWAGGER_TEST_GUIDE.md)
+- [OpenAPI snapshot](../../contracts/api/platform-tenant.openapi.json)
+- [Invoice-request event contract](../../contracts/events/billing/PlatformSubscriptionInvoiceRequested.v1.md)
+
+Refresh the OpenAPI snapshot by setting `PLATFORM_TENANT_OPENAPI_OUTPUT` to the local
+artifact path and running `ContractAuditTests.PublicContract_ContainsSubscriptionsAndNoTrustedCallbacks`.
+Registration/support array routes remain compatible; paged alternatives are available.
+New subscription list endpoints always use the paged envelope.
+
+## Release dependencies
+
+### Approval and IAM delivery (PT-04 / PT-05)
+
+Approval atomically persists APPROVED registration/history, its linked PENDING tenant,
+profile, PENDING_PAYMENT subscription, tenant history, invoice-request Outbox and
+`AssociationAdminAccessPreparationRequested`. The candidate account is the registration's
+`SubmittedByAccountId`, not representative contact data. No IAM call occurs in the
+transaction. Retrying approval returns the existing result without replacing event IDs.
+
+Verified payment only records/validates payment and starts PROVISIONING; it never creates
+Prepare. Complete provisioning requires a PUBLISHED Prepare before activating tenant and
+subscription and atomically adding one Activation request. Delivery reuses the persisted
+EventId as CommandId; duplicate delivery relies on IAM's AlreadyApplied/idempotency contract.
+Preparation is not activation; PlatformTenant does not make an IAM role usable itself.
+
+IAM delivery classification:
+
+- Succeeded or AlreadyApplied: PUBLISHED with PublishedAt.
+- Unavailable, DeadlineExceeded, non-caller Cancelled, or typed dependency unavailable:
+  FAILED with NextAttemptAt, bounded exponential retry and incremented RetryCount.
+- Response-level business rejection (including ROLE_ALREADY_ASSIGNED): terminal FAILED,
+  NextAttemptAt null. The due-message query excludes these rows regardless of retry limit.
+  Records are retained; no role/account mutation or automatic retry is attempted.
+- Unknown response codes or unclassified failures: fail closed for operational review.
+  The current contract has no business retryability flag; no semantics are inferred.
+  LastError/logs retain a bounded safe error code and local diagnostic, never IAM free text,
+  remote stack traces or credentials. Invalid/missing codes use IAM_REJECTION_UNSPECIFIED.
+
+Approval HTTP success means the local transaction committed, not that IAM accepted Prepare.
+A later business conflict does not retroactively turn approval into an HTTP 409.
+Provisioning completion remains blocked until preparation is actually PUBLISHED.
+
+PT-Fix 6B adds PostgreSQL exclusive claiming: a short `FOR UPDATE SKIP LOCKED` transaction
+persists ClaimToken/LeaseUntil before IAM is called. Each cycle is bounded by BatchSize,
+but claims one message immediately before each call. Completion requires the current token;
+abandoned leases can be reclaimed with the original CommandId. No DB lock spans the network.
+This remains at-least-once delivery; IAM idempotency is mandatory, including AlreadyApplied.
+Stop/drain old workers, apply `AddOutboxClaimLease`, deploy claim-aware workers, then enable
+dispatch. Mixed-version workers are unsafe. See [schema decisions](PLATFORM_TENANT_SCHEMA_DECISIONS.md)
+and [real PostgreSQL verification](POSTGRESQL_VERIFICATION.md) for evidence and limitations.
+
+**Operational reconciliation required for legacy approved data:** approval retries and
+payment deliberately do not backfill a missing Prepare. Before rollout, inspect approved
+registrations and linked tenants lacking a preparation event, and retained terminal or
+retry-exhausted failures. Any recovery must explicitly validate account/tenant linkage and
+IAM idempotency; do not mark a failure PUBLISHED to bypass readiness. FAILED rows with null
+NextAttemptAt are now terminal and require review, not automatic scheduling. No startup
+backfill, reconciliation API, legacy-data rewrite, or production data changes are included.
+
+### External dependencies
+
+- Registration account eligibility is fail-closed. Production DI currently uses
+  `DeferredIamAccountService`: create draft and submit return ProblemDetails 503
+  until an IAM account-verification adapter is integrated. Authenticated JWTs are
+  not proof of verification. Both operations require a matching account ID and
+  an existing, active, usable, verified account; negative eligibility returns 403.
+  Verified-account fakes are registered only in the test project.
+
+- LOCAL/TEST PostgreSQL physical schema/FK/JSONB/index/concurrency verification is recorded
+  in POSTGRESQL_VERIFICATION.md. This does not certify production data, scale or rollout.
+- IAM skeleton lacks production Account/Role/TenantAssignment/JWT issuance and preparation/
+  activation gRPC server. Resource-server/client boundary and test adapters exist.
+- Billing skeleton lacks invoice request transport/payment consumer. Billing Outbox messages
+  remain PENDING and never enter the IAM dispatcher.
+- Tenant export storage provider: NOT CONFIGURED / integration required. Metadata,
+  state machine, storage abstraction and test fake exist.
+- Refund/reconciliation, proration, automatic renewal scheduling, restart-after-expiry
+  purchase flow and cross-service export are not implemented here.
+- Legacy large array endpoints should be retired through an agreed versioning change;
+  use paged routes for new frontend work.
+
+Do not label the service production-ready until real dependency/database verification is complete.
 
