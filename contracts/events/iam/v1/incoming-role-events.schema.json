@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "IAM incoming role access events v1",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    },
+    {
+      "oneOf": [
+        {
+          "properties": {
+            "eventType": {
+              "const": "AssociationAdminAccessGrantedV1"
+            },
+            "payloadVersion": {
+              "const": 1
+            },
+            "producerService": {
+              "const": "platform-tenant-service"
+            },
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "accountId",
+                "tenantId"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "not": {
+                    "const": "00000000-0000-0000-0000-000000000000"
+                  }
+                },
+                "tenantId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "not": {
+                    "const": "00000000-0000-0000-0000-000000000000"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "eventType": {
+              "const": "AssociationAdminAccessRevokedV1"
+            },
+            "payloadVersion": {
+              "const": 1
+            },
+            "producerService": {
+              "const": "platform-tenant-service"
+            },
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "accountId",
+                "tenantId"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "not": {
+                    "const": "00000000-0000-0000-0000-000000000000"
+                  }
+                },
+                "tenantId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "not": {
+                    "const": "00000000-0000-0000-0000-000000000000"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "eventType": {
+              "const": "BusinessOwnerAccessGrantedV1"
+            },
+            "payloadVersion": {
+              "const": 1
+            },
+            "producerService": {
+              "const": "company-membership-service"
+            },
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "accountId",
+                "companyId"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "not": {
+                    "const": "00000000-0000-0000-0000-000000000000"
+                  }
+                },
+                "companyId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "not": {
+                    "const": "00000000-0000-0000-0000-000000000000"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "eventType": {
+              "const": "BusinessOwnerAccessRevokedV1"
+            },
+            "payloadVersion": {
+              "const": 1
+            },
+            "producerService": {
+              "const": "company-membership-service"
+            },
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "accountId",
+                "companyId"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "not": {
+                    "const": "00000000-0000-0000-0000-000000000000"
+                  }
+                },
+                "companyId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "not": {
+                    "const": "00000000-0000-0000-0000-000000000000"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

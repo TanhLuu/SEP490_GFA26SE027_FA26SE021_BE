@@ -1,0 +1,83 @@
+using BizConnect.IAM.Application.Abstractions;
+using BizConnect.IAM.Application.Features.Authorization;
+using BizConnect.IAM.Domain.Entities;
+using BizConnect.IAM.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace BizConnect.IAM.Infrastructure.Persistence;
+
+public sealed class AuthorizationSeeder(IAMDbContext db, TimeProvider clock) : IAuthorizationSeeder
+{
+    public async Task SeedAsync(CancellationToken ct = default)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        try
+        {
+            await AuthorizationStore.LockAsync(db, ct);
+            var roles = await db.Roles.Where(r => r.RoleType == RoleType.SYSTEM || IamAuthorizationCatalog.SystemRoles.Contains(r.Code)).ToListAsync(ct);
+            if (roles.Any(r => !IamAuthorizationCatalog.SystemRoles.Contains(r.Code) || r.RoleType != RoleType.SYSTEM || r.OwnerScopeType != OwnerScopeType.PLATFORM || r.OwnerScopeId != null) ||
+                roles.GroupBy(r => r.Code).Any(g => g.Count() > 1)) throw new InvalidOperationException("Canonical IAM system roles are inconsistent.");
+            var now = clock.GetUtcNow();
+            foreach (var code in IamAuthorizationCatalog.SystemRoles)
+            {
+                var role = roles.SingleOrDefault(r => r.Code == code);
+                if (role is null)
+                {
+                    role = new Role { RoleId = Guid.NewGuid(), Code = code, Name = code, RoleType = RoleType.SYSTEM,
+                        OwnerScopeType = OwnerScopeType.PLATFORM, Status = RoleStatus.ACTIVE, CreatedAt = now, UpdatedAt = now };
+                    db.Roles.Add(role); roles.Add(role);
+                }
+                else if (role.Status != RoleStatus.ACTIVE) throw new InvalidOperationException("Canonical IAM system role is inactive.");
+            }
+            var codes = IamAuthorizationCatalog.Permissions.Select(p => p.Code).ToArray();
+            var permissions = await db.Permissions.Where(p => codes.Contains(p.Code)).ToListAsync(ct);
+            var scopes = await db.PermissionScopes.ToListAsync(ct);
+            foreach (var definition in IamAuthorizationCatalog.Permissions)
+            {
+                var permission = permissions.SingleOrDefault(p => p.Code == definition.Code);
+                if (permission is null)
+                {
+                    permission = new Permission { PermissionId = Guid.NewGuid(), Code = definition.Code, Name = definition.Code,
+                        ServiceName = "IAM", IsCustomAssignable = definition.CustomAssignable, Status = PermissionStatus.ACTIVE, CreatedAt = now };
+                    db.Permissions.Add(permission); permissions.Add(permission);
+                    foreach (var type in definition.Scopes) db.PermissionScopes.Add(new PermissionScope { PermissionId = permission.PermissionId, ScopeType = type });
+                }
+                else
+                {
+                    var actual = scopes.Where(s => s.PermissionId == permission.PermissionId).Select(s => s.ScopeType).ToHashSet();
+                    if (permission.ServiceName != "IAM" || permission.IsCustomAssignable != definition.CustomAssignable || permission.Status != PermissionStatus.ACTIVE || !actual.SetEquals(definition.Scopes))
+                        throw new InvalidOperationException("Canonical IAM permission metadata is inconsistent.");
+                }
+            }
+            var roleIds = roles.Select(r => r.RoleId).ToArray();
+            var mappings = await db.RolePermissions.Where(rp => roleIds.Contains(rp.RoleId)).ToListAsync(ct);
+            foreach (var role in roles)
+            {
+                // BUSINESS_OWNER keeps Company read authority, never Association staff-management permissions.
+                var expected = permissions.Where(p => role.Code == "SUPER_ADMIN" ||
+                    role.Code == "ASSOCIATION_ADMIN" && p.IsCustomAssignable ||
+                    role.Code == "BUSINESS_OWNER" && p.Code is "iam.permissions.read" or "iam.roles.read" or "iam.role_assignments.read")
+                    .Select(p => p.PermissionId).ToHashSet();
+                if (mappings.Any(m => m.RoleId == role.RoleId && !expected.Contains(m.PermissionId))) throw new InvalidOperationException("Canonical IAM system-role permissions are inconsistent.");
+                foreach (var permissionId in expected.Where(id => !mappings.Any(m => m.RoleId == role.RoleId && m.PermissionId == id)))
+                    db.RolePermissions.Add(new RolePermission { RoleId = role.RoleId, PermissionId = permissionId, GrantedAt = now });
+            }
+            await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
+        }
+        finally { db.ChangeTracker.Clear(); }
+    }
+}
+
+public sealed class AuthorizationSeedStartup(IServiceScopeFactory scopes, IConfiguration configuration) : IHostedService
+{
+    public async Task StartAsync(CancellationToken ct)
+    {
+        if (!configuration.GetValue("AuthorizationSeed:Enabled", true)) return;
+        using var scope = scopes.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IAuthorizationSeeder>().SeedAsync(ct);
+    }
+    public Task StopAsync(CancellationToken ct) => Task.CompletedTask;
+}

@@ -1,0 +1,59 @@
+using BizConnect.IAM.Application.Abstractions;
+using BizConnect.IAM.Application.Common;
+using BizConnect.IAM.Application.Features.Administration;
+using BizConnect.IAM.Application.Features.Authorization;
+using BizConnect.IAM.Domain.Entities;
+using BizConnect.IAM.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace BizConnect.IAM.Infrastructure.Persistence;
+
+public sealed class AccountAdministrationStore(IAMDbContext db) : IAccountAdministrationStore, ILastSuperAdminGuard
+{
+    private IQueryable<AdminAccountView> Views(IQueryable<Account> query, DateTimeOffset now) => query.Select(a => new AdminAccountView(
+        a.AccountId, a.Email, a.DisplayName, a.Phone, a.Status.ToString(), a.EmailVerifiedAt != null, a.CreationSource.ToString(), a.CreatedAt, a.UpdatedAt, a.Version,
+        db.AccountSecurityStates.Where(s => s.AccountId == a.AccountId).Select(s => s.LastSuccessfulLoginAt).FirstOrDefault(),
+        db.MfaFactors.Any(f => f.AccountId == a.AccountId && f.FactorType == MfaFactorType.TOTP && f.Status == MfaFactorStatus.ACTIVE && f.RevokedAt == null),
+        db.Sessions.Count(s => s.AccountId == a.AccountId && s.RevokedAt == null && s.IdleExpiresAt > now && s.AbsoluteExpiresAt > now)));
+    public async Task<Page<AdminAccountView>> ListAsync(string? search, AccountStatus? status, AccountCreationSource? source, bool? verified, int page, int size, DateTimeOffset now, CancellationToken ct)
+    {
+        var query = db.Accounts.AsNoTracking();
+        if (search is not null) query = query.Where(a => a.Email.ToLower().Contains(search) || a.DisplayName.ToLower().Contains(search));
+        if (status.HasValue) query = query.Where(a => a.Status == status);
+        if (source.HasValue) query = query.Where(a => a.CreationSource == source);
+        if (verified.HasValue) query = query.Where(a => (a.EmailVerifiedAt != null) == verified.Value);
+        var count = await query.CountAsync(ct);
+        var rows = await Views(query.OrderBy(a => a.CreatedAt).ThenBy(a => a.AccountId).Skip((page - 1) * size).Take(size), now).ToListAsync(ct);
+        return new(rows, page, size, count);
+    }
+    public async Task<AdminAccountDetail?> DetailAsync(Guid id, DateTimeOffset now, CancellationToken ct)
+    {
+        var account = await Views(db.Accounts.AsNoTracking().Where(a => a.AccountId == id), now).SingleOrDefaultAsync(ct);
+        if (account is null) return null;
+        var state = await db.AccountSecurityStates.AsNoTracking().SingleOrDefaultAsync(s => s.AccountId == id, ct);
+        var candidates = await (from a in db.AccountRoleAssignments.AsNoTracking() join r in db.Roles.AsNoTracking() on a.RoleId equals r.RoleId
+            where a.AccountId == id && a.Status == RoleAssignmentStatus.ACTIVE && a.RevokedAt == null && a.EffectiveFrom <= now && (a.ExpiresAt == null || a.ExpiresAt > now) &&
+                r.RoleType == RoleType.SYSTEM && r.Status == RoleStatus.ACTIVE && r.OwnerScopeType == OwnerScopeType.PLATFORM && r.OwnerScopeId == null
+            select new { r.Code, a.TargetScopeType, a.TargetScopeId }).ToListAsync(ct);
+        var roles = account.Status == "ACTIVE" && account.EmailVerified ? candidates.Where(x => ScopeRules.SystemCompatible(x.Code, new(x.TargetScopeType, x.TargetScopeId))).Select(x => x.Code).Distinct().Order().ToArray() : Array.Empty<string>();
+        return new(account, state?.FailedLoginCount ?? 0, state?.LockedUntil, state?.LastFailedLoginAt, state?.LastMfaFailureAt, roles);
+    }
+    public Task<int> ActiveSessionsAsync(Guid id, DateTimeOffset now, CancellationToken ct) => db.Sessions.CountAsync(s => s.AccountId == id && s.RevokedAt == null && s.IdleExpiresAt > now && s.AbsoluteExpiresAt > now, ct);
+    // Bootstrap and last-admin protection share the same active/verified/effective platform semantics.
+    // MFA enrollment is deliberately absent: an admin awaiting enrollment must prevent another bootstrap.
+    private IQueryable<Guid> UsableSuperAdmins(DateTimeOffset now) =>
+        (from a in db.Accounts join grant in db.AccountRoleAssignments on a.AccountId equals grant.AccountId
+            join role in db.Roles on grant.RoleId equals role.RoleId
+            where a.Status == AccountStatus.ACTIVE && a.EmailVerifiedAt != null && grant.Status == RoleAssignmentStatus.ACTIVE && grant.RevokedAt == null &&
+                grant.EffectiveFrom <= now && (grant.ExpiresAt == null || grant.ExpiresAt > now) && grant.TargetScopeType == ScopeType.PLATFORM && grant.TargetScopeId == null &&
+                role.RoleType == RoleType.SYSTEM && role.Code == "SUPER_ADMIN" && role.Status == RoleStatus.ACTIVE && role.OwnerScopeType == OwnerScopeType.PLATFORM && role.OwnerScopeId == null
+            select a.AccountId).Distinct();
+    public Task<bool> HasUsableSuperAdminAsync(DateTimeOffset now, CancellationToken ct) => UsableSuperAdmins(now).AnyAsync(ct);
+    public async Task EnsureCanDisableAsync(Guid accountId, DateTimeOffset now, CancellationToken ct)
+    {
+        // Caller holds the global RBAC transaction lock shared with bootstrap/grants/state changes.
+        var usable = UsableSuperAdmins(now);
+        if (await usable.AnyAsync(id => id == accountId, ct) && !await usable.AnyAsync(id => id != accountId, ct))
+            throw new IamException("LAST_SUPER_ADMIN_PROTECTED", ErrorKind.Conflict);
+    }
+}

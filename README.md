@@ -58,7 +58,7 @@ README.md
 
 ## Services and routes
 
-| Service | Database | Database role | Direct port | Gateway prefix |
+| Service | Database | Database role | Docker published port | Gateway prefix |
 | --- | --- | --- | --- | --- |
 | IAM | iam_db | iam_user | 5100 | /iam |
 | PlatformTenant | platform_tenant_db | platform_tenant_user | 5101 | /platform-tenant |
@@ -73,6 +73,9 @@ README.md
 Gateway listens on port 5000. For example, `/iam/api/system/info` forwards to IAM
 `/api/system/info`, and `/iam/health` forwards to IAM `/health`.
 Gateway `/health` reports its own process health.
+Direct IAM Development and Swagger use HTTPS `https://localhost:5100`.
+Local Ocelot targets IAM over HTTPS `localhost:5100`; Compose overrides the scheme to HTTP and target to `iam-service:8080`.
+Docker publishes IAM on HTTP `localhost:5100`; local IAM and Docker share the host port and run separately.
 All service health endpoints are liveness checks, not database readiness checks.
 No authentication, authorization policy or rate limiting is implemented in the gateway yet.
 
@@ -126,7 +129,7 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.yml down
 
 Copy the example only if `deploy/.env` does not already exist. The example values are local
 development placeholders. Supply real credentials outside source control for other environments.
-PostgreSQL is exposed only on `127.0.0.1:5432`; gateway is on 5000 and APIs on 5100-5107.
+PostgreSQL is exposed only on `127.0.0.1:5432`; Docker publishes gateway on 5000 and APIs on 5100-5107.
 AI has a database reserved but no container or gateway route.
 
 PostgreSQL 18 stores data in the named `postgres18-data` volume mounted at
@@ -154,7 +157,7 @@ Start PostgreSQL alone if database access is needed:
 
 ```powershell
 docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d postgres
-dotnet run --project services/iam-service/src/BizConnect.IAM.API -- --environment Development --urls http://localhost:5100
+dotnet run --project services/iam-service/src/BizConnect.IAM.API --launch-profile BizConnect.IAM.API
 ```
 
 In another terminal:
@@ -163,6 +166,13 @@ In another terminal:
 dotnet run --project gateway/src/BizConnect.Gateway -- --urls http://localhost:5000
 Invoke-RestMethod http://localhost:5000/iam/api/system/info
 ```
+
+IAM requires its [local secrets configuration](services/iam-service/README.md#local-development-secrets).
+Direct IAM Swagger: `https://localhost:5100/swagger/index.html`; health: `https://localhost:5100/health`.
+The profile binds HTTPS `localhost:5100` for Swagger and Gateway routing. If needed, trust the standard
+ASP.NET Core development certificate with `dotnet dev-certs https --trust`; do not commit certificates.
+Frontend uses the Gateway base URL `http://localhost:5000/iam` for IAM routes.
+Run IAM through Visual Studio/CLI or Docker at a time: both execution modes use host port 5100.
 
 Start other APIs on their listed ports as needed. Local `ocelot.json` targets localhost;
 Compose overrides downstream hosts and ports using environment configuration.
