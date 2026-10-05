@@ -76,11 +76,11 @@
       "UpstreamPathTemplate": "/notification/{everything}",
       "UpstreamHttpMethod": [],
       "DownstreamPathTemplate": "/{everything}",
-      "DownstreamScheme": "http",
+      "DownstreamScheme": "https",
       "DownstreamHostAndPorts": [
         {
           "Host": "localhost",
-          "Port": 5106
+          "Port": 5800
         }
       ]
     },

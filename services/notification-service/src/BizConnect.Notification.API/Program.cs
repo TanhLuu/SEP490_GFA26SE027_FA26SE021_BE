@@ -1,12 +1,49 @@
 using BizConnect.Notification.Application;
 using BizConnect.Notification.Infrastructure;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using BizConnect.Notification.API.Security;
+using BizConnect.Notification.API.Errors;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.OpenApi.Models;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers().AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
+builder.Services.Configure<ApiBehaviorOptions>(options => options.InvalidModelStateResponseFactory = _ =>
+    new BadRequestObjectResult(new ProblemDetails { Status = 400, Title = "INVALID_REQUEST", Extensions = { ["code"] = "INVALID_REQUEST" } }));
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-builder.Services.AddProblemDetails();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer",
+        Description = "Requires a trusted identity adapter. Current runtime fails closed; arbitrary bearer text grants no access." });
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement { [new OpenApiSecurityScheme { Reference = new() { Type = ReferenceType.SecurityScheme, Id = "Bearer" } }] = Array.Empty<string>() });
+});
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
+{
+    if (!context.ProblemDetails.Extensions.ContainsKey("code")) context.ProblemDetails.Extensions["code"] = context.HttpContext.Response.StatusCode switch
+    { 401 => "UNAUTHENTICATED", 403 => "FORBIDDEN", 404 => "NOT_FOUND", _ => "REQUEST_FAILED" };
+});
+builder.Services.AddExceptionHandler<AdminExceptionHandler>();
+builder.Services.AddRateLimiter(options => options.AddPolicy<string, EmailConfigurationTestRateLimit>(EmailConfigurationTestRateLimit.Policy));
+builder.Services.AddHttpClient<ITrustedNotificationIdentity, IamNotificationIdentity>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+    client.MaxResponseContentBufferSize = 65536;
+}).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+{
+    AllowAutoRedirect = false, UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(5)
+}).RemoveAllLoggers();
+builder.Services.AddAuthentication(NotificationAuthentication.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, NotificationAuthentication>(NotificationAuthentication.SchemeName, _ => { })
+    .AddScheme<AuthenticationSchemeOptions, InternalDeliveryAuthentication>(InternalDeliveryAuthentication.SchemeName, _ => { });
+builder.Services.AddAuthorization(options => options.AddPolicy(NotificationAuthentication.AdminPolicy, policy =>
+    policy.AddAuthenticationSchemes(NotificationAuthentication.SchemeName).RequireAuthenticatedUser()
+        .RequireAssertion(context => NotificationAuthentication.IsPlatformAdmin(context.User))));
+builder.Services.AddAuthorization(options => options.AddPolicy(InternalDeliveryAuthentication.Policy, policy =>
+    policy.AddAuthenticationSchemes(InternalDeliveryAuthentication.SchemeName).RequireAuthenticatedUser()
+        .RequireClaim("producer", "iam-service")));
 builder.Services.AddHealthChecks();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -28,9 +65,13 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
     app.UseHttpsRedirection();
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 app.MapControllers();
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 app.Run();
 
 public partial class Program { }
-

@@ -1,0 +1,18 @@
+# Optional Development HTTPS. Apply after docker-compose.yml and any DB override.
+# Certificate/private key/password are supplied externally; base Compose remains HTTP-only.
+services:
+  notification-service:
+    environment:
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ASPNETCORE_HTTPS_PORTS: "8081"
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /https/notification.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: ${NOTIFICATION_HTTPS_CERT_PASSWORD:?Supply external Notification HTTPS certificate password}
+    ports: !override
+      - "5800:8081"
+    volumes:
+      - type: bind
+        source: ${NOTIFICATION_HTTPS_CERT_PATH:?Supply absolute external Notification PFX path}
+        target: /https/notification.pfx
+        read_only: true
+        bind:
+          create_host_path: false

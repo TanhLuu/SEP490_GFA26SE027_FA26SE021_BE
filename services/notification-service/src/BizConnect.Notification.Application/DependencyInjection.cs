@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using BizConnect.Notification.Application.EmailDelivery;
 
 namespace BizConnect.Notification.Application;
 
@@ -6,7 +7,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        services.AddSingleton<SafeTemplateRenderer>();
+        services.AddScoped<IEmailDeliveryService, EmailDeliveryService>();
         return services;
     }
 }
-

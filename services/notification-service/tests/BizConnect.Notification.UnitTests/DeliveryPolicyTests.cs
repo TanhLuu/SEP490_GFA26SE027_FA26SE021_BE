@@ -1,0 +1,66 @@
+using System.Net;
+using BizConnect.Notification.Application.Administration;
+using BizConnect.Notification.Application.EmailDelivery;
+using Xunit;
+
+namespace BizConnect.Notification.UnitTests;
+
+public sealed class DeliveryPolicyTests
+{
+    private static readonly SafeTemplateRenderer Renderer = new();
+    private static EmailDeliveryRequest Request() => new(Guid.NewGuid(), "ASSOCIATION_STAFF_INVITATION", "vi-VN", Guid.NewGuid(),
+        "recipient@example.test", "Recipient", [new("displayName", "<script>alert(1)</script>"), new("associationName", "<img src=x onerror=alert(1)>"),
+        new("roleName", "<b>Staff</b>"), new("actionUrl", "https://app.example.test/action?token=transient&kind=invite"), new("expiresAt", "2030-01-01T00:00:00Z")]);
+    private static ActiveEmailTemplate Template() => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "ASSOCIATION_STAFF_INVITATION_EMAIL", "vi-VN",
+        "Invitation for {{displayName}}", "<p>{{displayName}} {{associationName}} {{roleName}}</p><a href=\"{{actionUrl}}\">Accept</a> {{expiresAt}}");
+    [Fact]
+    public void Rendering_encodes_untrusted_text_and_url_attributes_and_rejects_unsafe_or_incomplete_templates()
+    {
+        var request = Request(); var rendered = Renderer.Render(Template(), request);
+        Assert.StartsWith("<p>", rendered.HtmlBody); Assert.DoesNotContain("<script>", rendered.HtmlBody);
+        Assert.DoesNotContain("<img src=x", rendered.HtmlBody); Assert.DoesNotContain("<b>Staff</b>", rendered.HtmlBody);
+        Assert.Contains(request.TemplateVariables.Single(v=>v.Name=="actionUrl").Value!, WebUtility.HtmlDecode(rendered.HtmlBody));
+        Assert.Contains("&amp;", rendered.HtmlBody); Assert.DoesNotContain("{{", rendered.HtmlBody);
+        Assert.DoesNotContain("transient", rendered.ToString()); Assert.DoesNotContain("transient", request.ToString());
+        foreach (var variables in new IReadOnlyList<EmailVariable>[] {
+            request.TemplateVariables.Where(v=>v.Name!="actionUrl").ToArray(),
+            request.TemplateVariables.Append(new("unknown","x")).ToArray(), request.TemplateVariables.Append(new("roleName","duplicate")).ToArray(),
+            request.TemplateVariables.Select(v=>v.Name=="actionUrl"?v with{Value="javascript:alert(1)"}:v).ToArray(),
+            request.TemplateVariables.Select(v=>v.Name=="actionUrl"?v with{Value="https://app.example.test/%0d%0aInjected"}:v).ToArray(),
+            request.TemplateVariables.Select(v=>v.Name=="displayName"?v with{Value="{{actionUrl}}"}:v).ToArray(),
+            request.TemplateVariables.Select(v=>v.Name=="expiresAt"?v with{Value=null}:v).ToArray() })
+            Assert.Throws<AdminFault>(()=>Renderer.Render(Template(), request with{TemplateVariables=variables}));
+        foreach (var body in new[]{"<script>{{displayName}}</script>","<p onclick=\"{{displayName}}\">x</p>",
+            "<img alt=\"{{displayName}}\">", "<a href={{actionUrl}}>x</a>", "<a href=\"prefix{{actionUrl}}\">x</a>", "{{object.Method()}}"})
+            Assert.Throws<AdminFault>(()=>Renderer.Render(Template() with{Body=body+" {{associationName}} {{actionUrl}} {{expiresAt}}"},request));
+        Assert.Throws<AdminFault>(()=>Renderer.Render(Template() with{Subject="{{actionUrl}}"},request));
+        var oversized = request with { TemplateVariables = request.TemplateVariables.Select(v => v.Name == "actionUrl"
+            ? v with { Value = "https://app.example.test/action?token=" + new string('x', 3900) } : v).ToArray() };
+        Assert.Throws<AdminFault>(() => Renderer.Render(Template() with { Body = string.Concat(Enumerable.Repeat("{{actionUrl}}", 100)) + " {{associationName}} {{expiresAt}}" }, oversized));
+    }
+    [Fact]
+    public void Internal_request_only_accepts_supported_templates_logical_identity_and_safe_address_headers()
+    {
+        var request=Request(); DeliveryPolicy.ValidateRequest(request);
+        foreach(var code in new[]{"EMAIL_VERIFICATION","PASSWORD_RESET","ASSOCIATION_STAFF_INVITATION"}) Assert.EndsWith("_EMAIL",DeliveryPolicy.PersistedCode(code));
+        foreach(var bad in new[]{request with{TemplateCode="DEMO_NOTICE"},request with{TemplateCode="BUSINESS_STAFF_INVITATION"},
+            request with{RequestId=Guid.Empty},request with{RecipientAccountId=Guid.Empty},request with{Locale="bad_locale"},
+            request with{RecipientEmail="invalid"},request with{RecipientEmail="recipient@example.test\r\nBcc: other@example.test"},
+            request with{RecipientDisplayName="Name\nInjected"},request with{RecipientDisplayName=new string('x',257)},request with{TemplateVariables=null!}})
+            Assert.Throws<AdminFault>(()=>DeliveryPolicy.ValidateRequest(bad));
+        foreach(var value in new[]{"https://user:secret@app.example.test/action", "http://app.example.test/action", new string('x',4097)})
+            Assert.Throws<AdminFault>(()=>Renderer.Render(Template(),request with{TemplateVariables=request.TemplateVariables.Select(v=>v.Name=="actionUrl"?v with{Value=value}:v).ToArray()}));
+        Assert.Throws<AdminFault>(()=>Renderer.Render(Template(),request with{TemplateVariables=request.TemplateVariables.Select(v=>v.Name=="displayName"?v with{Value="Name\r\nInjected"}:v).ToArray()}));
+    }
+    [Fact]
+    public void Transport_result_codes_are_bounded_and_success_does_not_mean_recipient_delivery()
+    {
+        foreach(var category in Enum.GetValues<TransportCategory>())
+        {
+            var result=new EmailTransportResult(category); Assert.Matches("^[A-Z_]+$",result.Code);
+            Assert.Equal(category==TransportCategory.Success,result.Success);
+        }
+        Assert.Equal("SMTP_PROVIDER_ERROR",new EmailTransportResult((TransportCategory)999).Code);
+        Assert.False(new EmailTransportResult(TransportCategory.AuthenticationFailed).Success);
+    }
+}

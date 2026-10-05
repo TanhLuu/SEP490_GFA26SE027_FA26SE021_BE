@@ -66,7 +66,7 @@ README.md
 | CommunityEvent | community_event_db | community_event_user | 5103 | /community-event |
 | B2BNetworking | b2b_networking_db | b2b_networking_user | 5104 | /b2b-networking |
 | BillingPayment | billing_payment_db | billing_payment_user | 5105 | /billing-payment |
-| Notification | notification_db | notification_user | 5106 | /notification |
+| Notification | notification_db | notification_user | 5800 | /notification |
 | InsightsAudit | insights_audit_db | insights_audit_user | 5107 | /insights-audit |
 | AI (placeholder) | ai_db | ai_user | - | Not routed yet |
 
