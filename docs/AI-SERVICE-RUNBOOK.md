@@ -12,6 +12,16 @@ is temporary. Container HTTP 8080 requires external ingress/TLS/network controls
 
 ## Install and database
 
+Post-Phase-8 optional Development Ollama setup:
+[PowerShell Docker guide](AI-SERVICE-OLLAMA-DOCKER-GUIDE.md). Default disabled;
+requires Development + `DevelopmentSeed__Enabled=true` + `AI_DEV_OLLAMA_ENABLED=true`
+and explicit URL/model/tenant. It uses existing LOCAL/OPENAI_COMPATIBLE transport,
+without credential. Conflicting non-bootstrap-owned configuration fails safely.
+Dev JWT signing is separate tooling; runtime mounts public key only. Real Ollama
+`qwen2.5:3b` in `ollama` is verified through `bizconnect-local`, including strict
+engagement and actual outage/recovery. Integration PASS does not prove model quality.
+Historical Report5 results and production trust requirements remain unchanged.
+
 From `services/ai-service`:
 
 ```powershell
@@ -46,6 +56,10 @@ loaded automatically. None of the following represents a configured real secret.
 | AI_LOG_LEVEL | INFO; controlled safe event logs |
 | ConnectionStrings__DefaultConnection | Unset; PostgreSQL asyncpg URL |
 | DevelopmentSeed__Enabled | false; effective only in Development |
+| AI_DEV_OLLAMA_ENABLED | false; additionally requires Development and seed enabled |
+| AI_DEV_OLLAMA_BASE_URL | unset; required valid trusted LOCAL URL when bootstrap enabled |
+| AI_DEV_OLLAMA_MODEL | unset; required explicit installed model name, 1–128 chars, nonblank/no NUL |
+| AI_DEV_OLLAMA_TENANT_ID | unset; required nonzero external development tenant UUID |
 | AI_PROVIDER_TIMEOUT_SECONDS | 30; 0.05–120 seconds, finite |
 | AI_IAM_ISSUER | Required in Production; Dev/Test default https://localhost:5100 |
 | AI_IAM_AUDIENCE | Required in Production; Dev/Test default bizconnect.local |
@@ -80,10 +94,15 @@ chunk length are approximate, not provider usage. Chunk count is capped at 4096.
 
 ## Development seed and startup
 
-Seed is deterministic, create-missing-only, idempotent and concurrency safe. It
+Default seed is deterministic, create-missing-only, idempotent and concurrency safe. It
 preserves admin changes and creates only disabled provider/model metadata with
 `secret://development/not-configured`, deliberately unsupported at execution.
 It does not configure tenant execution or insert a real secret.
+
+The optional Ollama bootstrap is the explicit exception: three opt-ins create
+enabled LOCAL provider/model and the configured development tenant defaults.
+Only proven bootstrap-owned rows may update URL/model/enabled; unknown ownership
+fails without overwriting data. See the separate guide before enabling it.
 
 ```powershell
 $env:AI_ENVIRONMENT = "Development"
@@ -228,7 +247,8 @@ $env:AI_TEST_ISOLATED_DB = "true"
 ```
 
 Final total is 16 workflows, not 16 plus API/security subsets. No public Internet
-provider required. Ephemeral RSA signing material exists only in test harnesses.
+provider required. Ephemeral RSA signing material exists only in test harnesses
+or the separate ignored Development token tool; never in the AI runtime/image.
 
 ## Troubleshooting and security
 

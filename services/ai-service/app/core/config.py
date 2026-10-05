@@ -1,4 +1,5 @@
 from typing import Literal
+from uuid import UUID
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -20,6 +21,10 @@ class Settings(BaseSettings):
     development_seed_enabled: bool = Field(
         default=False, validation_alias="DevelopmentSeed__Enabled"
     )
+    dev_ollama_enabled: bool = Field(default=False, validation_alias="AI_DEV_OLLAMA_ENABLED")
+    dev_ollama_base_url: str | None = Field(default=None, max_length=512, repr=False, validation_alias="AI_DEV_OLLAMA_BASE_URL")
+    dev_ollama_model: str | None = Field(default=None, max_length=128, validation_alias="AI_DEV_OLLAMA_MODEL")
+    dev_ollama_tenant_id: UUID | None = Field(default=None, validation_alias="AI_DEV_OLLAMA_TENANT_ID")
     provider_timeout_seconds: float = Field(
         default=30, ge=0.05, le=120, allow_inf_nan=False,
         validation_alias="AI_PROVIDER_TIMEOUT_SECONDS",
@@ -56,6 +61,18 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def context_limits(self):
+        if self.environment == "Development" and self.development_seed_enabled and self.dev_ollama_enabled:
+            if not self.dev_ollama_model or not self.dev_ollama_model.strip() or "\x00" in self.dev_ollama_model:
+                raise ValueError("Development Ollama requires a nonblank model name without NUL")
+            if self.dev_ollama_tenant_id is None or self.dev_ollama_tenant_id.int == 0:
+                raise ValueError("Development Ollama requires an explicit nonzero tenant UUID")
+            # Imports here avoid introducing a config/model-selector import cycle.
+            from app.services.model_selector import validate_base_url
+            from app.services.errors import ExecutionError
+            try:
+                validate_base_url(self.dev_ollama_base_url, "LOCAL", self.environment)
+            except ExecutionError:
+                raise ValueError("Development Ollama requires a valid LOCAL provider URL") from None
         if self.context_chunk_overlap_chars >= self.context_chunk_size_chars:
             raise ValueError("Context overlap must be smaller than chunk size")
         if self.rag_default_top_k > self.rag_max_top_k:

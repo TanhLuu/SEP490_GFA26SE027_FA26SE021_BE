@@ -58,7 +58,21 @@ Development/Test Swagger: `/swagger`, JSON: `/swagger/v1/swagger.json`,
 
 Seed requires Development plus `DevelopmentSeed__Enabled=true`. It creates one
 disabled provider/model using a non-resolving secret reference; repeated/concurrent
-runs preserve metadata. No real credential or usable tenant configuration is seeded.
+runs preserve metadata. By default no real credential or usable tenant configuration is seeded.
+
+Optional local Ollama bootstrap additionally requires `AI_DEV_OLLAMA_ENABLED=true`,
+an explicit valid `AI_DEV_OLLAMA_BASE_URL`, installed `AI_DEV_OLLAMA_MODEL` and
+nonzero `AI_DEV_OLLAMA_TENANT_ID`. All three opt-ins are required; Production ignores
+development seed. Bootstrap-owned provider/model/tenant rows are deterministic;
+unknown ownership conflicts roll back without overwriting administrator data.
+No schema change, SDK, auth bypass or automatic model download is introduced.
+[Ollama Docker guide](../../docs/AI-SERVICE-OLLAMA-DOCKER-GUIDE.md) includes
+PowerShell setup and local JWT tooling. This is NOT a real IAM issuer.
+Local Ollama **VERIFIED IN DEVELOPMENT DOCKER ENVIRONMENT**: `ollama`,
+`ollama/ollama:latest`, installed `qwen2.5:3b`, `bizconnect-local` network,
+`http://ollama:11434`. Authenticated explanation/assistant/strict engagement and
+actual outage/recovery pass; ranking remains zero model calls. This verifies
+integration, not model quality. Internet-provider status stays unverified.
 
 ## Final verification baseline
 

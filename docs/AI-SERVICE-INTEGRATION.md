@@ -8,6 +8,15 @@ Membership/Connection/Event/Payment/IAM state or accesses sibling databases.
 
 ## Transport and authentication
 
+For optional local provider testing, see the
+[Ollama Docker guide](AI-SERVICE-OLLAMA-DOCKER-GUIDE.md). No API contract changes:
+all eight operations still require verified service JWT. The local signing script
+is developer tooling, NOT an IAM issuer; never mount its private key into AI.
+Recommendation ranking makes zero provider calls; explanation/assistant/engagement
+use the configured model. Local Ollama `qwen2.5:3b` E2E and outage/recovery pass
+on `bizconnect-local`; production Internet provider remains unverified.
+No JWT is forwarded to the provider; LOCAL without credential adds no Authorization.
+
 Base URL is deployment-provisioned; canonical host port unresolved and gateway
 not routed yet. Container HTTP 8080 sits behind external ingress/TLS.
 
