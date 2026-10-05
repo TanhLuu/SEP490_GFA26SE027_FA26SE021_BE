@@ -372,6 +372,7 @@ public sealed class AssociationRegistrationApiTests
     }
 
     [Fact]
+    [Trait("Category", "Critical")]
     public async Task Approve_CreatesPendingTenantAtomicallyAndRetryIsIdempotent()
     {
         await using var factory = CreateFactory();

@@ -463,12 +463,19 @@ changes can cause an idempotency conflict. A plan is not an Event. Upstream inte
 dedicated IAM permission, subscription entitlement and real IAM service-token issuance
 are not implemented/verified here. Report 5 history and Office artifacts remain unchanged.
 
-Real Event Planning verification: qwen2.5:3b through http://ollama:11434 on
-bizconnect-local returned "BizConnect Tech & Manufacturing Summit" with3 topics,
-3 agenda items,2 audience groups,3 checklist items and3 risks. Recorded usage
-508 input +415 output =923; reservation FINALIZED/ACTUAL_PROVIDER_USAGE, daily/monthly
-delta923, reserved0. Exact replay returned metadata only with unchanged counters.
-Initial strict validation correctly rejected empty optional descriptions; unpublished
-v1 instructions were clarified to omit/null optional text, without weakening validation.
-Requests/proposals were never written as execution payloads. This is controlled local
-Development integration evidence, not live IAM issuance or a guaranteed Event outcome.
+Stabilization verified Ollama0.32.5 / qwen2.5:3b through http://ollama:11434 on
+bizconnect-local: three distinct requests passed, usage932/874/935, total2741.
+Each used one provider call, FINALIZED/ACTUAL_PROVIDER_USAGE, matching daily/monthly
+delta and reserved0. Replay returned metadata only with no new call/charge.
+The old prompt produced unsupported agenda aliases; DTO-derived `json_schema`
+response_format and exact example now guide output. Local strict validation remains
+unchanged; no canonicalization, retry or fallback. Rebuild before manual verification:
+
+```powershell
+docker build -t bizconnect-ai:event-planning-stability services/ai-service
+```
+
+Use this image with the existing external environment/public-key mount and Docker
+network prerequisites above. Temporary output2048 was restored to model512/tenant256
+after each test. Requests/proposals were not persisted. Local Development RSA signing
+is not live IAM issuance, and a proposal does not guarantee an Event outcome.

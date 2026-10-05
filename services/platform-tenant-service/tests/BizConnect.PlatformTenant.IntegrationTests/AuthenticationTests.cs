@@ -6,6 +6,7 @@ namespace BizConnect.PlatformTenant.IntegrationTests;
 public sealed class AuthenticationTests
 {
     [Fact]
+    [Trait("Category", "Critical")]
     public async Task ProtectedSystemEndpoint_RejectsUnauthenticatedRequest()
     {
         await using var factory = new PlatformTenantWebApplicationFactory();

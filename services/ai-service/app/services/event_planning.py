@@ -38,7 +38,8 @@ class EventPlanningService:
                           Message(role="user", content=data_block("EVENT PLANNING", snapshot))))
         except ValidationError:
             raise ExecutionError(ErrorCode.EVENT_PLANNING_INVALID_INPUT) from None
-        result = await self.execution.execute(command, prompt=prompt, validator=EventPlanOutputValidator())
+        result = await self.execution.execute(command, prompt=prompt, validator=EventPlanOutputValidator(),
+                                              response_schema=EventPlanProposal.model_json_schema())
         return EventPlanningResponse(execution_id=result.execution_id, status=result.status,
             duplicate=result.duplicate, error_code=result.error_code,
             proposal=EventPlanProposal.model_validate_json(result.content) if result.content is not None else None)

@@ -13,6 +13,7 @@ namespace BizConnect.PlatformTenant.IntegrationTests;
 public sealed class PostgreSqlPhysicalSchemaTests(ITestOutputHelper output)
 {
     [PostgreSqlFact]
+    [Trait("Category", "Critical")]
     public async Task PublicSchema_MatchesMigrationsModelTypesKeysAndIndexes_ReadOnly()
     {
         var connectionString = PostgreSqlTestDatabase.ValidatedConnection();

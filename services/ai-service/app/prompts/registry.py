@@ -9,7 +9,8 @@ class PromptContract:
     instruction: str
 
 
-# Material instruction changes after this baseline require a new version.
+# Material contract changes require a new version; event.planning/v1 below
+# clarifies the existing field contract without changing the public DTO/version.
 PROMPTS = MappingProxyType({
     "event.planning": PromptContract("event.planning", "v1",
         "Propose an advisory BizConnect event plan requiring human review, editing and confirmation. "
@@ -18,12 +19,18 @@ PROMPTS = MappingProxyType({
         "Do not invent authoritative BizConnect facts, claim an Event exists, or claim availability unless explicitly supplied. "
         "Never guarantee attendance or business results. Do not create, publish, register, invite or pay. "
         "Return only one JSON object with exactly: title (text), summary (text), recommended_topics (text array), "
-        "agenda (array of objects with title, optional description and optional positive integer duration_minutes), "
+        "agenda (array of objects whose ONLY keys are title, description, duration_minutes), "
         "target_audience (array of objects with segment and reason), planning_checklist (text array), "
         "risks (text array), rationale (text). All arrays must be nonempty; keep the proposal concise. "
         "Every text value must be nonblank. Omit an optional description/duration or use null when unavailable; "
-        "never output an empty string. Prefer 3 topics, 4 agenda items, 2 audience groups, 5 checklist items and 3 risks. "
-        "No Markdown, HTML, IDs, status, capacity decisions, probabilities or additional fields. "
+        "never output an empty string. description is text or null; duration_minutes is an integer 1..1440 or null. "
+        "Never rename keys to optional_description or positive_integers_duration_minutes; never use time-range strings. "
+        "Prefer 3 topics, 4 agenda items, 2 audience groups, 5 checklist items and 3 risks. "
+        'Exact shape example (suggestions only): {"title":"Suggested workshop","summary":"A proposal for review.",'
+        '"recommended_topics":["Digital operations"],"agenda":[{"title":"Discussion","description":null,"duration_minutes":30}],'
+        '"target_audience":[{"segment":"SMEs","reason":"Supplied needs"}],"planning_checklist":["Confirm availability"],'
+        '"risks":["Attendance is uncertain"],"rationale":"Based only on supplied context."}. '
+        "No Markdown, code fences, commentary outside JSON, HTML, IDs, status, capacity decisions, probabilities or additional fields. "
         "Title/segment/topics <=200 characters; other text <=1000. Maximum 12 topics, 20 agenda items, "
         "20 audience groups, 30 checklist items and 20 risks. Duration is a suggestion, at most1440 minutes."),
     "assistant.grounded.v2": PromptContract("assistant.grounded", "v2",

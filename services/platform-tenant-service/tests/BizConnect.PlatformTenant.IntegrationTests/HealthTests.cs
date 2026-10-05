@@ -10,6 +10,7 @@ namespace BizConnect.PlatformTenant.IntegrationTests;
 public sealed class HealthTests
 {
     [Fact]
+    [Trait("Category", "Critical")]
     public async Task Live_ReturnsOk_WithoutDatabaseConnection()
     {
         await using var factory = new PlatformTenantWebApplicationFactory();
@@ -25,6 +26,7 @@ public sealed class HealthTests
     }
 
     [Fact]
+    [Trait("Category", "Critical")]
     public async Task Ready_ReturnsServiceUnavailable_WhenDatabaseCannotBeReached()
     {
         await using var factory = new PlatformTenantWebApplicationFactory();

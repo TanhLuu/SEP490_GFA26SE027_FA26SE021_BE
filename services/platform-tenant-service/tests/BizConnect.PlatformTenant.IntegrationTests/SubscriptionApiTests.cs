@@ -26,6 +26,7 @@ public sealed class SubscriptionApiTests
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(true, true)]
+    [Trait("Category", "Critical")]
     public async Task RegistrationThroughFutureTerm_EndToEndPreservesHistoryAndIsolation(bool changePlan, bool samePlan)
     {
         await using var factory = new PlatformTenantWebApplicationFactory(true);
@@ -202,6 +203,7 @@ public sealed class SubscriptionApiTests
 
     private static PlatformSubscriptionPaymentVerified Payment(Guid tenantId, Guid subscriptionId) => new(Guid.NewGuid(), Guid.NewGuid(), tenantId, subscriptionId, Now, Now, null);
     [Fact]
+    [Trait("Category", "Critical")]
     public async Task PendingCancellation_AllowsReplacementAndSuspensionBlocksNewChanges()
     {
         await using var factory = new PlatformTenantWebApplicationFactory(true);

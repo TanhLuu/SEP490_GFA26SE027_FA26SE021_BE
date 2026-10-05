@@ -23,6 +23,7 @@ public sealed class TenantActivationApiTests
         new(2027, 8, 1, 9, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    [Trait("Category", "Critical")]
     public async Task TrustedPaymentAndProvisioning_ActivateTenantAndScopedWorkspaceSafely()
     {
         await using var factory = new PlatformTenantWebApplicationFactory(

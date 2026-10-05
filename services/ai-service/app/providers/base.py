@@ -16,4 +16,5 @@ class ProviderCompletion:
 
 
 class ProviderTransport(Protocol):
-    async def complete(self, selection: SelectedModel, messages: tuple[Message, ...], secret: SecretStr | None) -> ProviderCompletion: ...
+    async def complete(self, selection: SelectedModel, messages: tuple[Message, ...], secret: SecretStr | None,
+                       *, response_schema: dict | None = None) -> ProviderCompletion: ...

@@ -902,3 +902,26 @@ execution, reservation finalized và delta daily/monthly; reserved0. Estimate hi
 TXT/PDF/DOCX RAG, AI-only restart/history4, fresh-conversation history0/deactivation PASS.
 23/23 automated workflows,74.70s;16tables/184columns/7migrations,no drift.
 Per-user/plan/cost, real IAM issuance, Internet provider và Billing entitlements chưa có.
+
+## Event Planning structured-output stabilization
+
+Rebuild current source before using Event Planning:
+
+```powershell
+docker build -t bizconnect-ai:event-planning-stability services/ai-service
+```
+
+Keep the same external environment/public-key mount and `bizconnect-local` network;
+provider URL remains `http://ollama:11434`, actual model `qwen2.5:3b` (Ollama0.32.5).
+The adapter sends an application-owned JSON schema generated from the strict proposal
+DTO; callers cannot choose it. The prompt shows exact agenda fields. No output repair,
+automatic retry, fallback model or permissive validation was added.
+
+Three sequential real API scenarios passed: manufacturing/technology932tokens,
+online SME digital transformation874tokens, logistics networking935tokens.
+Each used one Ollama call; replay used none. Actual usage matched daily/monthly
+deltas, reserved0. Temporary2048 output limits were restored to model512/tenant256.
+The normal256 cap may still truncate a proposal and safely return502.
+Fresh suite25/25 (88.56s); schema16tables/184columns/7migrations, no drift.
+This is local Development verification, not live IAM token issuance or guaranteed
+Event quality. Apply-to-DRAFT, smart Company/B2B context and entitlements remain deferred.

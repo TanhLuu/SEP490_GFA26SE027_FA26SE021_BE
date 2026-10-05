@@ -552,6 +552,18 @@ prohibits embedded instructions, unsupported facts/availability, attendance guar
 and domain actions. Suggestions are not guaranteed forecasts. Human review is mandatory.
 No raw prompt/request/proposal is persisted; there is no Event table or durable plan store.
 
+The application generates JSON schema from the same strict `EventPlanProposal` DTO
+and sends `response_format={type:json_schema,json_schema:{name:application_response,
+strict:true,schema:...}}` through the generic OpenAI-compatible adapter. This is
+internal policy, not a caller field; overrides remain422. Exact agenda keys are
+`title`, `description`, `duration_minutes`; no aliases are normalized. The returned
+JSON is still validated locally. A provider rejecting schema support fails safely;
+there is no retry/fallback without constraints. Other capabilities are unchanged.
+The schema is included in the Event Planning request fingerprint: use a new key
+after a contract/configuration change, retain the first transient proposal upstream.
+Ollama0.32.5 / qwen2.5:3b passed three sequential distinct real requests locally.
+This does not verify every OpenAI-compatible provider or live IAM issuance.
+
 Tenant-enabled defaults resolve the provider/model; OPENAI_COMPATIBLE security,
 timeouts/concurrency/no-retry policy and existing token budget engine are unchanged.
 Final messages determine input estimate and output reservation. Valid provider usage

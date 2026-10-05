@@ -22,10 +22,17 @@ class OpenAiCompatibleTransport:
         for name in ("httpx", "httpcore"):
             logging.getLogger(name).setLevel(logging.WARNING)
 
-    async def complete(self, selection: SelectedModel, messages: tuple[Message, ...], secret: SecretStr | None) -> ProviderCompletion:
+    async def complete(self, selection: SelectedModel, messages: tuple[Message, ...], secret: SecretStr | None,
+                       *, response_schema: dict | None = None) -> ProviderCompletion:
         payload = {"model": selection.provider_model_name, "messages": [message.model_dump() for message in messages]}
         if selection.max_output_tokens is not None:
             payload["max_tokens"] = selection.max_output_tokens
+        if response_schema is not None:
+            # Application-owned contract, never a caller-selectable format.
+            # Unsupported providers fail safely; no retry without the schema.
+            payload["response_format"] = {"type": "json_schema", "json_schema": {
+                "name": "application_response", "strict": True, "schema": response_schema,
+            }}
         headers = {"Authorization": "Bearer " + secret.get_secret_value()} if secret is not None else {}
         try:
             # Bound the whole operation as well as HTTPX's per-I/O timeouts.

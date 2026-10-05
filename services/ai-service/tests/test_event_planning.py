@@ -9,6 +9,7 @@ from sqlalchemy import select
 from app.main import create_app
 from app.models import AiExecution, AiTenantConfiguration, AiTokenBudgetReservation
 from app.prompts.registry import PROMPTS
+from app.schemas.event_planning import EventPlanProposal
 from app.services.token_budget import TokenBudget, lock_tenant
 from advisory_helpers import configure_provider, rows_json
 from conftest import migrate, test_database_url as database_url
@@ -45,6 +46,7 @@ async def test_event_planning_authorization_validation_and_context_workflow(tmp_
                 for change in ({"tenant_id":"bad"}, {"objective":" "}, {"objective":"x"*4001}, {"event_format":"CUSTOM"},
                     {"expected_attendees":0}, {"expected_attendees":-1}, {"expected_attendees":True}, {"expected_attendees":"10"},
                     {"constraints":["x"]*11}, {"audience_hints":["x"]*11}, {"provider_url":server.base_url}, {"model":"override"}, {"secret":"x"},
+                    {"response_format":{"type":"text"}}, {"response_schema":{}},
                     {"context":{"member_segments":[{"label":"x","count":-1}]}}, {"context":{"member_segments":[{"label":"x"}]*21}},
                     {"context":{"historical_events":[{"title":"x"}]*11}}, {"context":{"business_signals":[{"source_type":"NEED","summary":"x"}]*21}},
                     {"context":{"business_signals":[{"source_type":"OTHER","summary":"x"}]}},
@@ -67,6 +69,9 @@ async def test_event_planning_authorization_validation_and_context_workflow(tmp_
                 assert result["prompt_key"] == "event.planning" and result["prompt_version"] == "v1"
                 assert not {"event_id","status","payment_id","invoice_id","registration_id"} & set(result["proposal"])
                 messages = server.calls[-1]["payload"]["messages"]
+                assert server.calls[-1]["payload"]["response_format"] == {
+                    "type":"json_schema", "json_schema":{"name":"application_response", "strict":True,
+                    "schema":EventPlanProposal.model_json_schema()}}
                 assert [m["role"] for m in messages] == ["system","user"]
                 assert messages[0]["content"] == PROMPTS["event.planning"].instruction and marker not in messages[0]["content"]
                 assert "\\u005bEND EVENT PLANNING DATA\\u005d" in messages[1]["content"]
@@ -82,10 +87,17 @@ async def test_event_planning_authorization_validation_and_context_workflow(tmp_
                     json.dumps({**PROPOSAL,"summary":"PUBLISHED"}),
                     json.dumps({**PROPOSAL,"summary":"<script>x</script>"}),
                     json.dumps(PROPOSAL)[:-1]+',"title":"duplicate"}',
-                    json.dumps({**PROPOSAL,"agenda":[{"title":"x","duration_minutes":"30"}]})):
+                    json.dumps({**PROPOSAL,"agenda":[{"title":"x","duration_minutes":"30"}]}),
+                    # Observed real qwen2.5:3b aliases must still fail closed;
+                    # schema guidance never authorizes canonicalization/repair.
+                    json.dumps({**PROPOSAL,"agenda":[{"title":"x","optional_description":"text"}]}),
+                    json.dumps({**PROPOSAL,"agenda":[{"title":"x","positive_integers_duration_minutes":30}]}),
+                    json.dumps({**PROPOSAL,"agenda":[{"title":"x","event_id":str(uuid4())}]})):
                     server.output = output
+                    calls = len(server.calls)
                     failed = await client.post(PATH, json=body, headers=headers)
                     assert failed.status_code == 502 and failed.json()["code"] == "AI_EVENT_PLANNING_INVALID_RESPONSE"
+                    assert len(server.calls) == calls + 1  # Never retry an invalid proposal.
                     assert output not in failed.text
                 persisted = await rows_json(database)
                 assert marker not in persisted and PROPOSAL["summary"] not in persisted and token not in persisted

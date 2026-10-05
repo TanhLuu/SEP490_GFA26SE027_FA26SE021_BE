@@ -199,12 +199,12 @@ service JWT; record and restore original settings. Never enter a credential into
 | Missing/bad JWT, unallowlisted service |401,401,403; X-Role/X-Admin do not grant access |
 | Missing/duplicate/invalid correlation |400; safe error |
 | Empty objective, invalid format/UUID/count, arrays/aggregate over bounds |422; no provider call |
-| provider/model/secret/unknown field override |422 |
+| provider/model/secret/response_format/response_schema/unknown field override |422 |
 | Secret-pattern/NUL text or escaped final message beyond execution limit |400 AI_EVENT_PLANNING_INVALID_INPUT |
 | Budget exhausted |429 AI_TOKEN_BUDGET_EXCEEDED; no model call |
 | Same key/input/configuration replay |200; duplicate true, same execution ID, proposal null, no new charge |
 | Same key with changed objective/configuration |409 AI_IDEMPOTENCY_CONFLICT |
-| Invalid/truncated/extra-field/duplicate-key/HTML proposal |502 AI_EVENT_PLANNING_INVALID_RESPONSE; no raw envelope |
+| Invalid/truncated/extra-field/duplicate-key/HTML proposal or agenda alias keys |502 AI_EVENT_PLANNING_INVALID_RESPONSE; no raw envelope, repair or retry |
 | Provider rejection/timeout |502/504; existing release/uncertain-reservation recovery semantics |
 
 Inspect usage through authorized `GET /internal/ai/admin/tenants/{tenant_id}/token-usage`;
@@ -213,3 +213,10 @@ the existing conservative estimate, not fabricated actual tokens. Proposal and i
 are transient. Execution status is not Event status. Review/edit/confirm is mandatory;
 AI cannot create/publish/register/pay. Community & Event apply-to-DRAFT and smart context
 producers are not integrated. Model suggestions are not guarantees of attendance or availability.
+
+The backend supplies a strict DTO-derived JSON schema to the provider; callers do
+not choose it. Rebuild the AI image to use the stabilization fix. Real local Ollama
+verification passed3/3: manufacturing/technology932tokens, online SME874tokens,
+hybrid logistics935tokens. Each made one model call; replay made none, reserved0.
+This used temporary2048 output limits, restored to model512/tenant256 afterwards.
+Do not expect an ordinary256-token allowance to fit every complete proposal.

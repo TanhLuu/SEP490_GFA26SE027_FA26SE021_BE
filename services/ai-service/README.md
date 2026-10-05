@@ -80,8 +80,8 @@ integration, not model quality. Internet-provider status stays unverified.
 - PostgreSQL **18.6**; **16 business tables / 184 columns / 7 migrations**.
 - **18 RESTRICT internal FKs / 0 external FKs / 72 CHECK / 16 UNIQUE / 16 PK**.
 - **51 indexes / 38 unique / 2 GIN**; schema/model drift: **NONE**.
-- Event Planning: **25 discovered / 25 passed / 0 failed / 0 skipped**, **82.61s**;
-  unchanged 23 workflows plus two grouped Event Planning workflows. Fresh pre-change baseline: **23/23**, **79.58s**.
+- Event Planning stabilization: **25 discovered / 25 passed / 0 failed / 0 skipped**, **88.56s**;
+  unchanged 23 workflows plus two grouped Event Planning workflows. Historical pre-Event baseline: **23/23**, **79.58s**.
   Isolated PostgreSQL and controlled HTTP provider; Report 5 retains release history.
 - Docker build/Production smoke pass; runtime **app / UID 1654**.
 - Dependency/import/static checks, clean/repeat migration, seed idempotency,
@@ -254,12 +254,20 @@ historical events and NEED/OPPORTUNITY signals. It requires an allowlisted servi
 JWT and correlation ID, **not** an admin subject. Upstream authorizes the Association
 user and tenant. No documents, RAG, conversation memory or sibling DB query is required.
 
-Immutable `event.planning/v1` separates untrusted caller data from system instructions.
+Application-owned `event.planning/v1` separates untrusted caller data from system instructions.
 Strict bounded JSON proposal: title, summary, topics, agenda, target audience,
 checklist, risks and rationale. Extra fields, invalid JSON, duplicate JSON keys,
 HTML and authoritative status markers are rejected. Human review/edit/confirmation
 is required; AI does not create, publish, register, invite or pay for an Event.
 Prompt/output guards do not guarantee factual correctness or absolute injection immunity.
+
+Event Planning sends `response_format.type=json_schema`, with the schema generated
+from `EventPlanProposal`, through the generic OpenAI-compatible transport. The caller
+cannot supply a format/schema. The prompt gives exact field names and a minimal valid
+example; strict local validation remains mandatory. Unsupported providers fail safely,
+without a second request or unconstrained fallback. Other capabilities keep their
+existing payloads. Schema identity participates in the idempotency fingerprint.
+See [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs).
 
 The existing tenant model defaults, transport/capacity/timeouts and daily/monthly
 token reservation/reconciliation apply. No caller provider/model/secret override,
@@ -276,13 +284,21 @@ invitations and Insights forecasting are **NOT IMPLEMENTED**. Direct end-user
 SUPER_ADMIN authentication in AI is not implemented. Real IAM service issuance
 and Internet providers remain unverified; provider and DB are not globally atomic.
 
-Real Development Docker Event Planning **PASS**: `qwen2.5:3b` returned a validated
-"BizConnect Tech & Manufacturing Summit" proposal from the supplied ERP/automation/
-cloud objective,100 expected attendees,3 member segments and3 business signals.
-It suggested3 topics,3 agenda items,2 audience groups,3 checklist items and3 risks;
-no Event/registration/payment state or guaranteed attendance was returned.
-Actual provider usage **508 input / 415 output / 923 total** matched execution,
-FINALIZED/ACTUAL_PROVIDER_USAGE reservation and **+923** daily/monthly counters.
-Reserved0; replay had no additional charge and proposal=null. Temporary output
-limits2048 were restored to model512/tenant256. This verifies local integration,
-not factual quality, venue/speaker availability or Internet-provider operation.
+Real Development Docker stabilization **3/3 PASS**, Ollama0.32.5 / `qwen2.5:3b`:
+
+| Distinct scenario | Input / output / total | Provider calls | Daily/monthly delta |
+| --- | --- | ---: | ---: |
+| Manufacturing + technology, offline | 606 / 326 / 932 | 1 | +932 each |
+| SME digital transformation, online | 611 / 263 / 874 | 1 | +874 each |
+| Logistics networking, hybrid | 610 / 325 / 935 | 1 | +935 each |
+
+All three proposals passed the unchanged strict DTO/validator; each replay returned
+metadata/proposal=null, with no extra provider call or charge. Reservations finalized
+with actual provider usage; reserved0. The pre-fix real response used unsupported
+agenda keys `optional_description` and `positive_integers_duration_minutes`, causing
+`extra_forbidden`; no alias canonicalization or retry was added. Temporary output
+limits2048 were restored to model512/tenant256 after each request. The ordinary256
+cap can still truncate a full proposal and correctly yield502. No Event was created.
+This verifies local integration, not factual quality, venue/speaker availability,
+real IAM issuance or Internet-provider operation. Schema remains16tables/184columns/
+7migrations; Alembic comparison has no drift. Report5 history is unchanged.

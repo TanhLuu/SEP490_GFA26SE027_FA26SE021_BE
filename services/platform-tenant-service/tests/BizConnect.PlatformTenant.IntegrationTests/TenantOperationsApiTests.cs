@@ -22,6 +22,7 @@ public sealed class TenantOperationsApiTests
     private static readonly DateTimeOffset Now = new(2027, 11, 1, 8, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    [Trait("Category", "Critical")]
     public async Task OverridesUsageLifecycleSupportAndExport_PreserveTenantHistoryAndScope()
     {
         await using var factory = new PlatformTenantWebApplicationFactory(useRelationalDatabase: true);

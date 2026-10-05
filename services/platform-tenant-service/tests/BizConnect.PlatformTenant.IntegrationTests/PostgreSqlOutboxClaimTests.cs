@@ -175,6 +175,7 @@ public sealed class PostgreSqlOutboxClaimTests
     }
 
     [PostgreSqlFact]
+    [Trait("Category", "Critical")]
     public async Task TwoActualDispatchers_OneRemoteCall_NoTransactionOrRowLockAcrossIam()
     {
         using var provider = new PostgreSqlTestScope();

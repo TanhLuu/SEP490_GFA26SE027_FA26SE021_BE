@@ -27,7 +27,7 @@ from app.services.token_budget import TokenBudget, lock_tenant
 SuccessWriter = Callable[[AsyncSession, UUID, str], Awaitable[None]]
 
 
-def request_fingerprint(request: ExecutionRequest, selection: SelectedModel, grounding: ExecutionGrounding | None = None, prompt: PromptContract | None = None) -> str | None:
+def request_fingerprint(request: ExecutionRequest, selection: SelectedModel, grounding: ExecutionGrounding | None = None, prompt: PromptContract | None = None, response_schema: dict | None = None) -> str | None:
     if request.idempotency_key is None:
         return None
     semantic_input = {
@@ -45,6 +45,8 @@ def request_fingerprint(request: ExecutionRequest, selection: SelectedModel, gro
         }
     if prompt is not None:
         semantic_input["prompt_contract"] = {"key": prompt.key, "version": prompt.version}
+    if response_schema is not None:
+        semantic_input["response_schema"] = response_schema
     # Hash only; input text and provider secrets never become persistence payloads.
     return hashlib.sha256(json.dumps(semantic_input, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
 
@@ -56,14 +58,15 @@ class ExecutionService:
 
     async def execute(self, request: ExecutionRequest, *, grounding: ExecutionGrounding | None = None,
                       prompt: PromptContract | None = None, validator: OutputValidator | None = None,
-                      success_writer: SuccessWriter | None = None, request_identity: str | None = None) -> ExecutionResult:
+                      success_writer: SuccessWriter | None = None, request_identity: str | None = None,
+                      response_schema: dict | None = None) -> ExecutionResult:
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)
         try:
             selection = await self.selector.select(request)
             # Internal conversation orchestration supplies a stable caller-input
             # hash so replay does not depend on history grown by the original turn.
-            fingerprint = request_identity if request_identity is not None else request_fingerprint(request, selection, grounding, prompt)
+            fingerprint = request_identity if request_identity is not None else request_fingerprint(request, selection, grounding, prompt, response_schema)
             claim = await self._claim(request, selection, fingerprint, grounding, prompt)
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None
@@ -77,7 +80,7 @@ class ExecutionService:
             # Transaction A is committed and no ORM connection/transaction is
             # held during provider I/O. Conversation orchestration may separately
             # hold a dedicated session advisory-lock connection (no transaction).
-            completion = await self.transport.complete(selection, request.messages, credential)
+            completion = await self.transport.complete(selection, request.messages, credential, response_schema=response_schema)
             if validator is not None:
                 completion = replace(completion, content=validator.validate(completion.content))
         except asyncio.CancelledError:

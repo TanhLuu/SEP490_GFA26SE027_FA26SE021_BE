@@ -21,6 +21,7 @@ public sealed class TenantFeatureSettingsApiTests
     private const string Code = "PHASE6_FEATURE";
 
     [Fact]
+    [Trait("Category", "Critical")]
     public async Task PreferenceToggle_IsLazyAndDoesNotChangePlatformEntitlement()
     {
         await using var factory = Factory();
@@ -71,6 +72,7 @@ public sealed class TenantFeatureSettingsApiTests
     [InlineData(true, true, HttpStatusCode.OK)]
     [InlineData(false, true, HttpStatusCode.Forbidden)]
     [InlineData(true, false, HttpStatusCode.Forbidden)]
+    [Trait("Category", "Critical")]
     public async Task CustomStaff_MustHavePermissionAndMatchingTrustedScope(bool permission, bool correctTenant, HttpStatusCode expected)
     {
         await using var factory = Factory();
@@ -179,6 +181,7 @@ public sealed class TenantFeatureSettingsApiTests
     }
 
     [Fact]
+    [Trait("Category", "Critical")]
     public async Task ExistingMutations_RequireTheirOwnPermission_NotReadPermission()
     {
         await using var factory = Factory();

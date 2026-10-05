@@ -59,6 +59,7 @@ public sealed class PostgreSqlConcurrencyTests
     }
 
     [PostgreSqlFact]
+    [Trait("Category", "Critical")]
     public async Task Approval_ConcurrentRequests_ProduceExactlyOneAggregateAndBothOutboxEvents()
     {
         using var provider = new PostgreSqlTestScope();
