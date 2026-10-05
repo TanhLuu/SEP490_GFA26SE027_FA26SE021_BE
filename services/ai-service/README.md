@@ -12,7 +12,7 @@ async, asyncpg and Alembic; PEP 621 packaging with pip. AI owns only `ai_db` /
   not probability/confidence; ranking does not call an AI provider.
 - Versioned `v1` recommendation explanation, grounded assistant and structured
   advisory engagement analysis through the OPENAI_COMPATIBLE transport.
-- Eighteen authenticated backend-to-backend operations (11 business + 7 admin) under `/internal/ai`.
+- Nineteen authenticated backend-to-backend operations (12 business + 7 admin) under `/internal/ai`.
   Upstream services own end-user/tenant authorization. AI cannot grant roles or
   change Membership, Connection, Event, Invoice or Payment state.
 - RS256 service JWT verification, public-key rotation, safe errors, bounded bodies/
@@ -55,7 +55,7 @@ without trust exposes health/docs but cannot authorize business calls. No automa
 `GET /health/ready`: PostgreSQL readiness 200/503.
 `GET /api/system/info`: service/version/environment only.
 Development/Test Swagger: `/swagger`, JSON: `/swagger/v1/swagger.json`,
-**20 paths / 21 operations**. Production Swagger/OpenAPI/ReDoc disabled.
+**21 paths / 22 operations**. Production Swagger/OpenAPI/ReDoc disabled.
 
 Seed requires Development plus `DevelopmentSeed__Enabled=true`. It creates one
 disabled provider/model using a non-resolving secret reference; repeated/concurrent
@@ -80,8 +80,8 @@ integration, not model quality. Internet-provider status stays unverified.
 - PostgreSQL **18.6**; **16 business tables / 184 columns / 7 migrations**.
 - **18 RESTRICT internal FKs / 0 external FKs / 72 CHECK / 16 UNIQUE / 16 PK**.
 - **51 indexes / 38 unique / 2 GIN**; schema/model drift: **NONE**.
-- Post-release admin/token budgets: **23 discovered / 23 passed / 0 failed / 0 skipped**;
-  original 20 workflows plus three grouped admin/token workflows; final **74.70s**. Pre-change baseline: 20/20, 62.80s.
+- Event Planning: **25 discovered / 25 passed / 0 failed / 0 skipped**, **82.61s**;
+  unchanged 23 workflows plus two grouped Event Planning workflows. Fresh pre-change baseline: **23/23**, **79.58s**.
   Isolated PostgreSQL and controlled HTTP provider; Report 5 retains release history.
 - Docker build/Production smoke pass; runtime **app / UID 1654**.
 - Dependency/import/static checks, clean/repeat migration, seed idempotency,
@@ -109,7 +109,7 @@ UAT was not executed.
 ## Canonical documentation
 
 - [Runbook](../../docs/AI-SERVICE-RUNBOOK.md): installation, configuration, operations.
-- [Integration](../../docs/AI-SERVICE-INTEGRATION.md): all eighteen internal operation contracts.
+- [Integration](../../docs/AI-SERVICE-INTEGRATION.md): all nineteen internal operation contracts.
 - [Swagger guide](../../docs/AI-SERVICE-SWAGGER-TEST-GUIDE.md): Development smoke.
 - [Report 5 master source](../../docs/testing/AI-SERVICE-TEST-REPORT-SOURCE.md):
   self-contained verified evidence/formal cases; no Office files generated.
@@ -139,8 +139,8 @@ Image-only PDF returns `AI_DOCUMENT_TEXT_NOT_FOUND`; **OCR NOT IMPLEMENTED**.
 
 Dependencies added: `python-multipart` (verified 0.0.32), `pypdf` (6.19.0),
 `python-docx` (1.2.0). Real `qwen2.5:3b` grounded TXT, PDF, DOCX paragraph and table
-smoke PASS. Current Development OpenAPI **20 paths / 21 operations**, Production docs 404.
-Docker image `bizconnect-ai:admin-token-dev`; runtime remains app/1654/HTTP8080.
+smoke PASS. Current Development OpenAPI **21 paths / 22 operations**, Production docs 404.
+Docker image `bizconnect-ai:event-planning-dev`; runtime remains app/1654/HTTP8080.
 Reproduction commands: [Ollama upload guide](../../docs/AI-SERVICE-OLLAMA-DOCKER-GUIDE.md#document-upload-and-grounded-rag).
 
 ## Token Budget: Daily UTC / Monthly UTC
@@ -239,9 +239,50 @@ raising applies immediately. No DELETE or usage-reset API exists.
 See [admin contracts](../../docs/AI-SERVICE-INTEGRATION.md#ai-administration) and
 [tested PowerShell](../../docs/AI-SERVICE-OLLAMA-DOCKER-GUIDE.md#ai-administration-and-token-budget).
 
-Real local qwen2.5:3b audit: assistant461/9/470, engagement558/56/614,
+Previous admin/token checkpoint qwen2.5:3b audit: assistant461/9/470, engagement558/56/614,
 conversation494/26/520 then542/16/558, raised-budget retry461/9/470.
 All five actual totals exactly match execution, finalized reservation and UTC counters;
 delta2632, reserved0. Small-budget429 caused zero model calls. History estimate412->455.
 TXT/text-PDF/DOCX grounding and AI-only restart/isolation/deactivation pass.
 Historical Report5 stays unchanged; Internet provider/real IAM issuance remain unverified.
+
+## Event Planning Copilot (AI-side Phase 1)
+
+`POST /internal/ai/events/plan` accepts a tenant UUID, objective and optional bounded
+format/period/attendee/constraint/audience fields and structured member segments,
+historical events and NEED/OPPORTUNITY signals. It requires an allowlisted service
+JWT and correlation ID, **not** an admin subject. Upstream authorizes the Association
+user and tenant. No documents, RAG, conversation memory or sibling DB query is required.
+
+Immutable `event.planning/v1` separates untrusted caller data from system instructions.
+Strict bounded JSON proposal: title, summary, topics, agenda, target audience,
+checklist, risks and rationale. Extra fields, invalid JSON, duplicate JSON keys,
+HTML and authoritative status markers are rejected. Human review/edit/confirmation
+is required; AI does not create, publish, register, invite or pay for an Event.
+Prompt/output guards do not guarantee factual correctness or absolute injection immunity.
+
+The existing tenant model defaults, transport/capacity/timeouts and daily/monthly
+token reservation/reconciliation apply. No caller provider/model/secret override,
+retry, fallback, new quota engine, table or migration. Requests and proposals are
+transient; only existing execution/accounting metadata is retained. Matching replay
+returns `duplicate=true`, execution metadata and `proposal=null`, without another
+model call/charge. Preserve the first proposal in the authorized upstream workflow.
+See [Event Planning contract](../../docs/AI-SERVICE-INTEGRATION.md#event-planning-copilot)
+and [Swagger flow](../../docs/AI-SERVICE-SWAGGER-TEST-GUIDE.md#event-planning).
+
+Community & Event apply-to-DRAFT integration, Company/Membership and B2B context
+producers, dedicated IAM permission, subscription entitlement, Notification
+invitations and Insights forecasting are **NOT IMPLEMENTED**. Direct end-user
+SUPER_ADMIN authentication in AI is not implemented. Real IAM service issuance
+and Internet providers remain unverified; provider and DB are not globally atomic.
+
+Real Development Docker Event Planning **PASS**: `qwen2.5:3b` returned a validated
+"BizConnect Tech & Manufacturing Summit" proposal from the supplied ERP/automation/
+cloud objective,100 expected attendees,3 member segments and3 business signals.
+It suggested3 topics,3 agenda items,2 audience groups,3 checklist items and3 risks;
+no Event/registration/payment state or guaranteed attendance was returned.
+Actual provider usage **508 input / 415 output / 923 total** matched execution,
+FINALIZED/ACTUAL_PROVIDER_USAGE reservation and **+923** daily/monthly counters.
+Reserved0; replay had no additional charge and proposal=null. Temporary output
+limits2048 were restored to model512/tenant256. This verifies local integration,
+not factual quality, venue/speaker availability or Internet-provider operation.

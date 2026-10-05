@@ -9,7 +9,7 @@ Membership/Connection/Event/Payment/IAM state or accesses sibling databases.
 ## Transport and authentication
 
 For optional local provider testing, see the
-[Ollama Docker guide](AI-SERVICE-OLLAMA-DOCKER-GUIDE.md). All eleven business
+[Ollama Docker guide](AI-SERVICE-OLLAMA-DOCKER-GUIDE.md). All twelve business
 operations require verified service JWT. The local signing script
 is developer tooling, NOT an IAM issuer; never mount its private key into AI.
 Recommendation ranking makes zero provider calls; explanation/assistant/engagement
@@ -381,7 +381,7 @@ physical removal; upstream must approve privacy/retention. No content logging.
 | AI_CONVERSATION_MESSAGE_TOO_LARGE | 413; stored/combined input character ceiling |
 | AI_ASSISTANT_INVALID_RESPONSE | 502; invalid/oversized provider answer, no pair |
 
-Common JWT/correlation/body/provider errors still apply. Development20 paths/21
+Common JWT/correlation/body/provider errors still apply. Development21 paths/22
 operations; Production Swagger/OpenAPI/ReDoc404. Conversation migration `9bf31ea6c420` is preserved; current head `b7d402ce18a9`,
 two tables `ai_conversations` (8 columns) and `ai_conversation_messages` (8).
 Existing document/RAG/authority boundaries remain intact.
@@ -508,3 +508,68 @@ budget lock -> execution/reservation rows; budget never acquires conversation lo
 Replay returns existing metadata/content=null with no second call/reservation/charge.
 Ranking/upload/extraction/chunking/retrieval/persistence alone cost zero provider tokens.
 Per-user/plan quotas, subscription/entitlement integration, cost ledger and RabbitMQ deferred.
+
+## Event Planning Copilot
+
+`POST /internal/ai/events/plan` is service-to-service only. Existing RS256 verification,
+general service allowlist, JSON content type, required `X-Correlation-Id` and optional
+`Idempotency-Key` apply. Admin allowlist is **not** required. Upstream must authorize
+ASSOCIATION_ADMIN or authorized Association Staff and the requested tenant. A tenant
+UUID or role header proves no user authorization. No new IAM contract is introduced.
+
+Request `EventPlanningBody`: required `tenant_id` UUID and `objective` (1–4000 chars,
+nonblank). Optional `event_format` OFFLINE/ONLINE/HYBRID/UNSPECIFIED (default UNSPECIFIED),
+`preferred_period` (200 chars), `expected_attendees` (strict positive integer),
+`constraints` and `audience_hints` (at most10 items of1000 chars each).
+Optional `context` contains only:
+
+| Snapshot | Limits |
+|---|---|
+| member_segments | <=20; label200, count optional nonnegative integer, description1000 |
+| historical_events | <=10; title200, optional format enum, registrations/attendance nonnegative, summary1000 |
+| business_signals | <=20; source_type NEED/OPPORTUNITY, summary1000 |
+
+Counts are strict integers <=2147483647. Unknown fields are forbidden throughout;
+null optional values are accepted except top-level event_format/lists, which may instead be omitted.
+Serialized request <=24000 UTF-8 bytes. Existing normalization/secret guard is applied
+to every text value. Escaped final model messages additionally obey the shared
+32768-char per-message/262144-byte total limits and global body limit (default262144).
+No URLs/model/API keys/raw arbitrary JSON overrides; no uploaded documents or RAG prerequisite.
+
+Response `EventPlanningResponse`: `execution_id`, **execution** `status`, `duplicate`,
+`prompt_key=event.planning`, `prompt_version=v1`, `advisory=true`,
+`human_review_required=true`, `proposal` and optional safe `error_code`.
+`EventPlanProposal` has exactly title, summary, recommended_topics, agenda,
+target_audience, planning_checklist, risks, rationale. Agenda items contain title,
+optional description/duration_minutes (1–1440); audience items contain segment/reason.
+Text limits: title/segment/topics200, other text1000. Nonempty arrays: topics<=12,
+agenda<=20, audience<=20, checklist<=30, risks<=20. Provider JSON <=24000 bytes;
+duplicate keys, extra/nested authority fields, HTML and PUBLISHED/APPROVED markers fail
+with502 `AI_EVENT_PLANNING_INVALID_RESPONSE`. Proposal text is still untrusted/advisory.
+
+System prompt `event.planning/v1` treats objective/context as untrusted reference data,
+prohibits embedded instructions, unsupported facts/availability, attendance guarantees
+and domain actions. Suggestions are not guaranteed forecasts. Human review is mandatory.
+No raw prompt/request/proposal is persisted; there is no Event table or durable plan store.
+
+Tenant-enabled defaults resolve the provider/model; OPENAI_COMPATIBLE security,
+timeouts/concurrency/no-retry policy and existing token budget engine are unchanged.
+Final messages determine input estimate and output reservation. Valid provider usage
+reconciles actual totals; missing/contradictory usage charges estimated reservation.
+Known rejection releases; uncertain timeout/cancellation retains reservation for
+existing recovery. Budget exhausted429 precedes provider call and rolls back the claim.
+
+Idempotency is scoped by tenant/capability/key. Same normalized request and selected
+configuration returns existing metadata with **proposal=null**, even after success;
+no call/reservation/charge is repeated. In-flight duplicate may return RUNNING; failed
+replay returns execution status/error_code. Changed input or routing/output-cap configuration
+with the same key409 `AI_IDEMPOTENCY_CONFLICT`. No automatic replay of a failed call.
+Callers retain/review the first proposal according to their own authorized retention policy.
+
+Future boundary: Association user → Community & Event authorizes user/tenant →
+bounded request/snapshots → AI proposal → Community & Event human review/edit/confirm →
+owning service validates business rules and creates Event DRAFT. This caller/apply
+workflow is **NOT INTEGRATED**. Company/Membership member context and B2B NEED/OPPORTUNITY
+producers, dedicated IAM Event-AI permission, subscription entitlement, invitations
+and Insights forecasting/post-event analysis are deferred. No events/routing keys or
+producer payload contracts are invented. No sibling database access or code changes.

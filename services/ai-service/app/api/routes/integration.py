@@ -20,6 +20,8 @@ from app.services.recommendation_service import RecommendationService
 from app.documents.upload import ingest_uploaded_document, UPLOAD_OPENAPI
 from app.schemas.integration import ConversationBody, ConversationCreateBody
 from app.services.conversations import ConversationService
+from app.schemas.event_planning import EventPlanningBody, EventPlanningResponse
+from app.services.event_planning import EventPlanningService
 
 DESCRIPTION = "Internal service-to-service: requires trusted-authority service JWT. Not for browser/frontend. Upstream owning service enforces end-user and tenant authorization."
 router = APIRouter(prefix="/internal/ai", tags=["Internal / service-to-service"], dependencies=[Depends(require_service_call)])
@@ -36,6 +38,14 @@ def command(schema, **values):
 def response(request, call, result):
     from fastapi.responses import JSONResponse
     return JSONResponse(jsonable_encoder(result), headers={"X-Correlation-Id":call.correlation_id})
+
+
+@router.post("/events/plan", description=DESCRIPTION + " Advisory proposal only; human review required. No Event is created. Replay returns metadata with proposal=null.",
+             response_model=EventPlanningResponse)
+async def plan_event(body: EventPlanningBody, request: Request, call: Call):
+    result = await EventPlanningService(request.app.state.database, request.app.state.settings).plan(
+        body, correlation_id=call.correlation_id, idempotency_key=call.idempotency_key)
+    return response(request, call, result)
 
 
 @router.put("/context/documents", description=DESCRIPTION)

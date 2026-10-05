@@ -132,7 +132,7 @@ Liveness `/health` 200; readiness `/health/ready` 200 when PostgreSQL answers,
 service/version/environment only. A DB outage does not prevent Production
 startup with valid trust; startup recovery failure logs a safe event.
 
-Development/Test docs: `/swagger`, `/swagger/v1/swagger.json`, 20 paths/21
+Development/Test docs: `/swagger`, `/swagger/v1/swagger.json`, 21 paths/22
 operations. Production docs, OpenAPI and ReDoc return 404.
 
 ## Trust and rotation
@@ -250,7 +250,8 @@ and two keys; this is not a live production deployment.
 Use disposable PostgreSQL 18 with AI-owned role, never shared data. Tests derive
 these databases from the base URL database name `ai_test`:
 ai_test_migration, readiness, seed, execution, context, rag, candidates,
-recommendations, explanation, assistant, engagement, auth, integration, hardening, upload
+recommendations, explanation, assistant, engagement, auth, integration, hardening, upload,
+conversations, conversation_limits, admin, budgets, budget_recovery, event_planning, event_planning_budget
 (each suffix prefixed `ai_test_`). Create them owned by ai_user.
 Fixtures may downgrade/rebuild these isolated schemas.
 
@@ -262,10 +263,15 @@ $env:AI_TEST_ISOLATED_DB = "true"
 .venv\Scripts\python -m pytest -q -p no:cacheprovider --tb=short
 ```
 
-Current post-release total is 23 workflows (original20 + three admin/token workflows),
-23 passed / 0 failed / 0 skipped in74.70s. Before-change20/20 baseline was rerun in62.80s. No public Internet
+Current total is25 workflows (prior23 + two Event Planning workflows),
+25 passed / 0 failed / 0 skipped in82.61s. Fresh pre-change23/23 baseline passed in79.58s. No public Internet
 provider required. Ephemeral RSA signing material exists only in test harnesses
 or the separate ignored Development token tool; never in the AI runtime/image.
+
+Run the regression suite separately from manual/E2E calls using the same database
+role: an existing provider workflow asserts pg_stat_activity across that role,
+so another database's short transaction can interfere. The final isolated run
+passed all25 workflows; no assertion was relaxed.
 
 ## Troubleshooting and security
 
@@ -369,6 +375,7 @@ not direct frontend/user token. Admin secret references stay external env://NAME
 
 Use [actual seven contracts](AI-SERVICE-INTEGRATION.md#ai-administration) and
 [tested PowerShell](AI-SERVICE-OLLAMA-DOCKER-GUIDE.md#ai-administration-and-token-budget).
+
 Provider/Model Management supports full PUT and is_enabled lifecycle, no DELETE.
 Models remain provider-scoped. Active tenant defaults require enabled related CHAT
 provider/model; disabled preconfiguration is allowed. Raw secret input/response prohibited.
@@ -397,8 +404,71 @@ startup recovery also runs with periodic maintenance disabled. Do not blindly re
 ambiguous reservation or retry model operation after provider/DB outcome uncertainty.
 Per-user/plan quotas, pricing/cost ledger and Billing entitlement integration deferred.
 
-Fresh real Ollama evidence: five successful calls used2632 total tokens, exact execution /
+Previous admin/token checkpoint Ollama evidence: five successful calls used2632 total tokens, exact execution /
 reservation / daily+monthly delta; reserved0. 429 had0 model calls; raised-budget retry
 passed. History estimate412->455; model input494->542. TXT/PDF/DOCX RAG, AI-only restart,
 cross-conversation isolation and deactivation pass. Local integration does not prove
 model quality or Internet provider availability. Historical Report5 remains unchanged.
+
+## Event Planning operations
+
+No migration is required: measured ai_db/ai_user PostgreSQL18.6 retains16 tables,
+184 columns,7 migrations; head b7d402ce18a9,18 RESTRICT internal FKs/0 external,
+72 CHECK/16 UNIQUE/16 PK,51 indexes/38 unique/2 GIN. `alembic check` reports no changes.
+The two new workflows cover auth/input/context/strict output and budgets/usage/replay/
+provider failures/concurrency on disposable PostgreSQL and controlled HTTP providers.
+No provider Internet access is required for pytest; no formatter/linter is configured.
+Source compile and dependency `pip check` pass.
+
+Build `docker build -t bizconnect-ai:event-planning-dev services/ai-service`.
+Container contract remains app/UID1654/HTTP8080; no Ollama/database server is bundled.
+Existing Development Docker network and external trust setup remain applicable.
+Local verification URL: http://127.0.0.1:58080, Swagger `/swagger`; canonical host port
+still unresolved and gateway not routed. Health/readiness do not probe Ollama.
+
+With the existing ignored Development environment/public-key files and the
+AI-owned PostgreSQL/Ollama containers already on bizconnect-local, the tested
+PowerShell launch is (repository root; recreates only the AI application):
+
+```powershell
+$service = Join-Path (Get-Location) 'services/ai-service'
+docker build -t bizconnect-ai:event-planning-dev services/ai-service
+docker rm -f bizconnect-ai-ollama-dev
+docker run -d --name bizconnect-ai-ollama-dev --network bizconnect-local `
+  --env-file "$service/.local/ollama-dev.env" `
+  --mount "type=bind,source=$service/.local/iam/public.pem,target=/keys/public.pem,readonly" `
+  -p 127.0.0.1:58080:8080 bizconnect-ai:event-planning-dev
+# Development signing tool; never print the token or mount private.pem into AI.
+docker run --rm --user 0 -e AI_ENVIRONMENT=Development `
+  --mount "type=bind,source=$service,target=/workspace" -w /workspace `
+  bizconnect-ai:event-planning-dev python scripts/dev_generate_service_jwt.py
+$serviceJwt = (Get-Content -Raw "$service/.local/iam/service.jwt").Trim()
+$headers = @{ Authorization = "Bearer $serviceJwt"; 'X-Correlation-Id' = 'event-planning-manual' }
+# Submit the bounded JSON example in the Swagger guide using these headers.
+```
+
+The existing environment/trust prerequisites are documented in the Ollama guide;
+its older image tags are historical. Use event-planning-dev for this capability.
+The token tool signs a Development test identity, not a token issued by real IAM.
+
+Planning uses the tenant's ordinary configured output limit. A small256-token cap
+may truncate structured JSON and correctly yield502. The real model verification
+temporarily used2048 at both model and tenant through authenticated admin PUTs,
+then restored the original limits (model512, tenant256). Never loosen JWT/TLS trust.
+Do not change historical model identity or clear usage counters to make a test pass.
+
+Use the [Swagger planning flow](AI-SERVICE-SWAGGER-TEST-GUIDE.md#event-planning).
+Keep the first returned proposal for review; replay has proposal=null and configuration
+changes can cause an idempotency conflict. A plan is not an Event. Upstream integration,
+dedicated IAM permission, subscription entitlement and real IAM service-token issuance
+are not implemented/verified here. Report 5 history and Office artifacts remain unchanged.
+
+Real Event Planning verification: qwen2.5:3b through http://ollama:11434 on
+bizconnect-local returned "BizConnect Tech & Manufacturing Summit" with3 topics,
+3 agenda items,2 audience groups,3 checklist items and3 risks. Recorded usage
+508 input +415 output =923; reservation FINALIZED/ACTUAL_PROVIDER_USAGE, daily/monthly
+delta923, reserved0. Exact replay returned metadata only with unchanged counters.
+Initial strict validation correctly rejected empty optional descriptions; unpublished
+v1 instructions were clarified to omit/null optional text, without weakening validation.
+Requests/proposals were never written as execution payloads. This is controlled local
+Development integration evidence, not live IAM issuance or a guaranteed Event outcome.

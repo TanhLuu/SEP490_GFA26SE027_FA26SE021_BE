@@ -4,8 +4,10 @@ import re
 from dataclasses import dataclass
 from typing import Protocol
 
-from app.services.errors import ErrorCode, ExecutionError
+from pydantic import ValidationError
 
+from app.schemas.event_planning import EventPlanProposal
+from app.services.errors import ErrorCode, ExecutionError
 
 class OutputValidator(Protocol):
     failure_code: ErrorCode
@@ -33,6 +35,35 @@ def strict_object(pairs):
             raise ValueError("Duplicate JSON member")
         value[key] = item
     return value
+
+
+@dataclass(frozen=True)
+class EventPlanOutputValidator:
+    failure_code: ErrorCode = ErrorCode.EVENT_PLANNING_INVALID_RESPONSE
+
+    def validate(self, content: str) -> str:
+        try:
+            if len(content.encode("utf-8")) > 24000:
+                raise ValueError("Structured output too large")
+            value = json.loads(content, object_pairs_hook=strict_object)
+            proposal = EventPlanProposal.model_validate(value, strict=True)
+
+            def validate_text(item):
+                if isinstance(item, str):
+                    PlainTextOutputValidator(1000, self.failure_code).validate(item)
+                    if re.search(r"\b(?:PUBLISHED|APPROVED)\b", item):
+                        raise ValueError("Authoritative status is not proposal content")
+                elif isinstance(item, list):
+                    for nested in item:
+                        validate_text(nested)
+                elif isinstance(item, dict):
+                    for nested in item.values():
+                        validate_text(nested)
+
+            validate_text(proposal.model_dump())
+            return proposal.model_dump_json()
+        except (ValidationError, ValueError, TypeError, RecursionError):
+            raise ExecutionError(self.failure_code) from None
 
 
 @dataclass(frozen=True)

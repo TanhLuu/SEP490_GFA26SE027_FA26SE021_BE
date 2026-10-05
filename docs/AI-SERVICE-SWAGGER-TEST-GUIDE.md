@@ -4,7 +4,8 @@ Canonical port is unresolved; use an available temporary host port such as 18080
 Start with external ai_db connection and trust configured per runbook:
 `python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18080 --no-access-log --no-server-header`.
 Open http://127.0.0.1:18080/swagger; JSON /swagger/v1/swagger.json.
-Current inventory: **11 paths / 11 operations**, including **8 internal APIs**.
+Current inventory: **21 paths / 22 operations**, including **19 internal operations**
+(12 business,7 admin), plus3 health/system operations.
 Production /swagger, /swagger/v1/swagger.json, /redoc, /docs, /openapi.json: **404**.
 
 These are backend-service tests; Swagger is not a frontend authorization path.
@@ -154,5 +155,61 @@ workflows cover cancellation, false/missing Content-Length, tenant isolation,
 concurrency, stale recovery and purge. Output remains advisory and untrusted.
 Maintenance is disabled by default; no durable provider retry or token replay cache.
 
-Current implemented scope is verified; live IAM issuance/provider/events/routing
-are not. See integration/runbook and Report 5 master for exact evidence/limits.
+Current implemented scope is verified; real IAM issuance, Internet provider, live
+producer events and canonical routing are not. Local Ollama is separately verified.
+See integration/runbook; Report 5 master retains historical release evidence.
+
+## Event Planning
+
+Use `POST /internal/ai/events/plan`. Authorize with an allowed **service JWT**, send
+one `X-Correlation-Id`, optionally `Idempotency-Key`; no admin subject or role header
+is required. Upstream owns end-user/tenant authorization. No document upload needed.
+
+```json
+{
+  "tenant_id": "11111111-1111-4111-8111-111111111111",
+  "objective": "Organize an offline event connecting manufacturing and technology companies to discuss ERP, automation and digital transformation.",
+  "event_format": "OFFLINE",
+  "expected_attendees": 100,
+  "context": {
+    "member_segments": [
+      {"label":"Manufacturing","count":28},
+      {"label":"Software / IT","count":35},
+      {"label":"Logistics","count":15}
+    ],
+    "business_signals": [
+      {"source_type":"NEED","summary":"ERP modernization"},
+      {"source_type":"NEED","summary":"Automation integration"},
+      {"source_type":"OPPORTUNITY","summary":"Cloud transformation"}
+    ]
+  }
+}
+```
+
+This tenant is only the explicitly configured Development tenant. Substitute your
+authorized tenant for other environments. Provider/model defaults must be enabled;
+the inherited output allowance must be enough for JSON (2048 used in real verification).
+For local configuration changes use existing admin APIs with an admin-allowlisted
+service JWT; record and restore original settings. Never enter a credential into source.
+
+| Check | Expected |
+|---|---|
+| Valid request/context |200; advisory/human_review_required true; title/topics/agenda/audience/checklist/risks/rationale |
+| Only tenant/objective supplied |Supported; no RAG/document/history requirement |
+| Missing/bad JWT, unallowlisted service |401,401,403; X-Role/X-Admin do not grant access |
+| Missing/duplicate/invalid correlation |400; safe error |
+| Empty objective, invalid format/UUID/count, arrays/aggregate over bounds |422; no provider call |
+| provider/model/secret/unknown field override |422 |
+| Secret-pattern/NUL text or escaped final message beyond execution limit |400 AI_EVENT_PLANNING_INVALID_INPUT |
+| Budget exhausted |429 AI_TOKEN_BUDGET_EXCEEDED; no model call |
+| Same key/input/configuration replay |200; duplicate true, same execution ID, proposal null, no new charge |
+| Same key with changed objective/configuration |409 AI_IDEMPOTENCY_CONFLICT |
+| Invalid/truncated/extra-field/duplicate-key/HTML proposal |502 AI_EVENT_PLANNING_INVALID_RESPONSE; no raw envelope |
+| Provider rejection/timeout |502/504; existing release/uncertain-reservation recovery semantics |
+
+Inspect usage through authorized `GET /internal/ai/admin/tenants/{tenant_id}/token-usage`;
+valid actual usage raises used_tokens and clears reserved_tokens. Missing usage charges
+the existing conservative estimate, not fabricated actual tokens. Proposal and input
+are transient. Execution status is not Event status. Review/edit/confirm is mandatory;
+AI cannot create/publish/register/pay. Community & Event apply-to-DRAFT and smart context
+producers are not integrated. Model suggestions are not guarantees of attendance or availability.
