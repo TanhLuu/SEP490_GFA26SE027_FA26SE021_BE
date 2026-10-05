@@ -1,0 +1,66 @@
+from typing import Literal
+
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(hide_input_in_errors=True)
+
+    environment: Literal["Development", "Test", "Production"] = Field(
+        default="Production", validation_alias="AI_ENVIRONMENT"
+    )
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(
+        default="INFO", validation_alias="AI_LOG_LEVEL"
+    )
+    connection_string: SecretStr | None = Field(
+        default=None, validation_alias="ConnectionStrings__DefaultConnection"
+    )
+    development_seed_enabled: bool = Field(
+        default=False, validation_alias="DevelopmentSeed__Enabled"
+    )
+    provider_timeout_seconds: float = Field(
+        default=30, ge=0.05, le=120, allow_inf_nan=False,
+        validation_alias="AI_PROVIDER_TIMEOUT_SECONDS",
+    )
+    context_max_document_chars: int = Field(default=100000, ge=1, le=1000000, validation_alias="AI_CONTEXT_MAX_DOCUMENT_CHARS")
+    context_chunk_size_chars: int = Field(default=1200, ge=1, le=16000, validation_alias="AI_CONTEXT_CHUNK_SIZE_CHARS")
+    context_chunk_overlap_chars: int = Field(default=150, ge=0, le=15999, validation_alias="AI_CONTEXT_CHUNK_OVERLAP_CHARS")
+    rag_default_top_k: int = Field(default=5, ge=1, le=100, validation_alias="AI_RAG_DEFAULT_TOP_K")
+    rag_max_top_k: int = Field(default=10, ge=1, le=100, validation_alias="AI_RAG_MAX_TOP_K")
+    rag_max_context_chars: int = Field(default=8000, ge=1, le=24000, validation_alias="AI_RAG_MAX_CONTEXT_CHARS")
+    match_max_profile_chars: int = Field(default=20000, ge=1, le=100000, validation_alias="AI_MATCH_MAX_PROFILE_CHARS")
+    match_max_query_chars: int = Field(default=4000, ge=1, le=16000, validation_alias="AI_MATCH_MAX_QUERY_CHARS")
+    match_default_top_k: int = Field(default=5, ge=1, le=100, validation_alias="AI_MATCH_DEFAULT_TOP_K")
+    match_max_top_k: int = Field(default=20, ge=1, le=100, validation_alias="AI_MATCH_MAX_TOP_K")
+    explanation_max_input_chars: int = Field(default=12000, ge=1, le=24000, validation_alias="AI_EXPLANATION_MAX_INPUT_CHARS")
+    explanation_max_output_chars: int = Field(default=3000, ge=1, le=8000, validation_alias="AI_EXPLANATION_MAX_OUTPUT_CHARS")
+    assistant_max_input_chars: int = Field(default=8000, ge=1, le=16000, validation_alias="AI_ASSISTANT_MAX_INPUT_CHARS")
+    assistant_max_output_chars: int = Field(default=4000, ge=1, le=8000, validation_alias="AI_ASSISTANT_MAX_OUTPUT_CHARS")
+    engagement_max_input_chars: int = Field(default=12000, ge=1, le=24000, validation_alias="AI_ENGAGEMENT_MAX_INPUT_CHARS")
+    engagement_max_rationale_chars: int = Field(default=3000, ge=1, le=8000, validation_alias="AI_ENGAGEMENT_MAX_RATIONALE_CHARS")
+
+    @model_validator(mode="after")
+    def context_limits(self):
+        if self.context_chunk_overlap_chars >= self.context_chunk_size_chars:
+            raise ValueError("Context overlap must be smaller than chunk size")
+        if self.rag_default_top_k > self.rag_max_top_k:
+            raise ValueError("Default top_k must not exceed maximum top_k")
+        if self.match_default_top_k > self.match_max_top_k:
+            raise ValueError("Default matching top_k must not exceed maximum top_k")
+        return self
+
+    @field_validator("connection_string")
+    @classmethod
+    def validate_connection(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
+        try:
+            url = make_url(value.get_secret_value())
+            valid = url.drivername == "postgresql+asyncpg" and bool(url.database)
+        except Exception:
+            valid = False
+        if not valid:
+            raise ValueError("A PostgreSQL asyncpg connection URL is required")
+        return value

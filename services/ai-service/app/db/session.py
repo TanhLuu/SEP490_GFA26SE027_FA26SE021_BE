@@ -1,0 +1,31 @@
+import asyncio
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+
+class Database:
+    def __init__(self, connection_string: str | None):
+        # Engine construction is lazy: it does not open a connection.
+        self.engine = create_async_engine(
+            connection_string, pool_pre_ping=True,
+            connect_args={"timeout": 3, "command_timeout": 3},
+            hide_parameters=True,
+        ) if connection_string else None
+        self.sessions = async_sessionmaker(self.engine, expire_on_commit=False) if self.engine else None
+
+    async def is_ready(self) -> bool:
+        if self.engine is None:
+            return False
+        try:
+            async with asyncio.timeout(4):
+                async with self.engine.connect() as connection:
+                    await connection.execute(text("SELECT 1"))
+            return True
+        except Exception:
+            # Expected dependency outages never expose driver/SQL exception text.
+            return False
+
+    async def close(self) -> None:
+        if self.engine is not None:
+            await self.engine.dispose()

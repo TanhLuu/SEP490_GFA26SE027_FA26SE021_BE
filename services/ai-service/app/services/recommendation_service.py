@@ -1,0 +1,113 @@
+import hashlib
+import json
+from uuid import uuid4
+
+from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.core.config import Settings
+from app.db.base import utc_now
+from app.db.session import Database
+from app.models import AiMatchCandidate, AiRecommendationResult, AiRecommendationRun
+from app.schemas.matching import MatchRequest, PreparedMatch, RankedCandidate, Recommendation, RecommendationResponse
+from app.services.errors import ErrorCode, ExecutionError
+from app.services.matching_service import MatchingService
+from app.services.matching_validation import prepare_match
+
+
+def hash_json(value) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def request_fingerprint(prepared: PreparedMatch) -> str:
+    request = prepared.request
+    return hash_json({"tenant_id": str(request.tenant_id), "subject_type": request.subject_type,
+        "external_subject_id": request.external_subject_id, "subject_version": request.subject_version,
+        "query_text": prepared.query_text, "top_k": prepared.top_k, "candidate_type": "COMPANY"})
+
+
+def candidate_set_fingerprint(candidates: tuple[RankedCandidate, ...]) -> str:
+    return hash_json([{"candidate_id": str(item.candidate_id), "external_candidate_id": item.external_candidate_id,
+        "source_version": item.source_version, "profile_sha256": item.profile_sha256,
+        "rank": item.rank, "score": item.score.hex()} for item in candidates])
+
+
+class RecommendationService:
+    """Atomic advisory recommendation snapshots. Never calls a model/provider."""
+    def __init__(self, database: Database, settings: Settings):
+        self.database, self.settings = database, settings
+        self.matching = MatchingService(database, settings)
+
+    async def recommend(self, request: MatchRequest) -> RecommendationResponse:
+        prepared = prepare_match(request, self.settings)
+        request = prepared.request
+        if self.database.sessions is None:
+            raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE)
+        try:
+            async with self.database.sessions.begin() as session:
+                # A bounded local transaction: PostgreSQL ranks one eligible
+                # snapshot; claim/results/completion commit or roll back together.
+                candidates = await self.matching.rank(session, prepared)
+                request_hash = request_fingerprint(prepared)
+                set_hash = candidate_set_fingerprint(candidates)
+                identity = uuid4()
+                inserted = await session.scalar(insert(AiRecommendationRun).values(
+                    id=identity, tenant_id=request.tenant_id, subject_type=request.subject_type,
+                    external_subject_id=request.external_subject_id, subject_version=request.subject_version,
+                    query_sha256=hashlib.sha256(prepared.query_text.encode("utf-8")).hexdigest(),
+                    request_fingerprint=request_hash, candidate_set_fingerprint=set_hash,
+                    idempotency_key=request.idempotency_key, top_k=prepared.top_k,
+                    status="RUNNING", candidate_count=len(candidates), started_at=utc_now(),
+                ).on_conflict_do_nothing(
+                    index_elements=[AiRecommendationRun.tenant_id, AiRecommendationRun.subject_type,
+                                    AiRecommendationRun.external_subject_id, AiRecommendationRun.idempotency_key],
+                    index_where=AiRecommendationRun.idempotency_key.is_not(None),
+                ).returning(AiRecommendationRun.id))
+                duplicate = inserted is None
+                if duplicate:
+                    # ON CONFLICT waits for the winner's atomic commit; this next
+                    # READ COMMITTED statement sees its complete results.
+                    existing = await session.scalar(select(AiRecommendationRun).where(
+                        AiRecommendationRun.tenant_id == request.tenant_id,
+                        AiRecommendationRun.subject_type == request.subject_type,
+                        AiRecommendationRun.external_subject_id == request.external_subject_id,
+                        AiRecommendationRun.idempotency_key == request.idempotency_key,
+                    ))
+                    if existing is None or existing.status != "SUCCEEDED":
+                        raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE)
+                    if existing.request_fingerprint != request_hash or existing.candidate_set_fingerprint != set_hash:
+                        raise ExecutionError(ErrorCode.RECOMMENDATION_IDEMPOTENCY_CONFLICT)
+                    identity = existing.id
+                else:
+                    session.add_all([AiRecommendationResult(recommendation_run_id=identity,
+                        candidate_id=item.candidate_id, rank=item.rank, score=item.score,
+                        score_kind="LEXICAL_FTS", reason_code="LEXICAL_MATCH") for item in candidates])
+                    await session.flush()
+                    await session.execute(update(AiRecommendationRun).where(
+                        AiRecommendationRun.id == identity, AiRecommendationRun.tenant_id == request.tenant_id,
+                    ).values(status="SUCCEEDED", completed_at=utc_now(), updated_at=utc_now()))
+                # Even replay lookup scopes both run and candidate tenant; no
+                # public/unscoped history fetch and no projection body response.
+                rows = (await session.execute(select(
+                    AiMatchCandidate.id.label("candidate_id"), AiMatchCandidate.external_candidate_id,
+                    AiMatchCandidate.candidate_type, AiMatchCandidate.source_version,
+                    AiMatchCandidate.display_name, AiRecommendationResult.rank,
+                    AiRecommendationResult.score, AiRecommendationResult.score_kind,
+                    AiRecommendationResult.reason_code,
+                ).select_from(AiRecommendationResult).join(AiRecommendationRun).join(
+                    AiMatchCandidate, AiRecommendationResult.candidate_id == AiMatchCandidate.id,
+                ).where(AiRecommendationRun.id == identity,
+                        AiRecommendationRun.tenant_id == request.tenant_id,
+                        AiMatchCandidate.tenant_id == request.tenant_id,
+                        AiMatchCandidate.candidate_type == "COMPANY",
+                ).order_by(AiRecommendationResult.rank))).mappings().all()
+                if len(rows) != len(candidates):
+                    raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE)
+                return RecommendationResponse(identity, request.tenant_id, request.subject_type,
+                    request.external_subject_id, request.subject_version, duplicate, len(rows),
+                    tuple(Recommendation(**row) for row in rows))
+        except SQLAlchemyError:
+            # Expected DB failures roll back the entire run/results. No partial
+            # success, durable raw query, raw SQL error or provider retry payload.
+            raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE) from None

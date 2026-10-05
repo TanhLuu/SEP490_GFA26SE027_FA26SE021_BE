@@ -1,0 +1,98 @@
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.core.config import Settings
+from app.db.session import Database
+from app.models import AiMatchCandidate, AiRecommendationExplanation, AiRecommendationResult, AiRecommendationRun
+from app.prompts.registry import PROMPTS
+from app.schemas.advisory import ExplanationRequest, ExplanationResult
+from app.schemas.execution import ExecutionRequest, Message
+from app.services.advisory_support import data_block, find_result, scoped_execution_key, sha, validate_request
+from app.services.errors import ErrorCode, ExecutionError
+from app.services.execution_service import ExecutionService, create_execution_service
+from app.services.matching_validation import normalize_match_text
+from app.services.output_validation import PlainTextOutputValidator
+from app.services.recommendation_service import hash_json
+
+
+class RecommendationExplanationService:
+    def __init__(self, database: Database, execution: ExecutionService, settings: Settings):
+        self.database, self.execution, self.settings = database, execution, settings
+
+    async def explain(self, request: ExplanationRequest) -> ExplanationResult:
+        request = validate_request(request, ExplanationRequest, ErrorCode.EXPLANATION_INVALID_INPUT)
+        try:
+            subject = normalize_match_text(request.subject_text, self.settings)
+        except ExecutionError:
+            raise ExecutionError(ErrorCode.EXPLANATION_INVALID_INPUT) from None
+        if self.database.sessions is None:
+            raise ExecutionError(ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE)
+        try:
+            async with self.database.sessions() as session:
+                snapshot = (await session.execute(select(AiRecommendationRun, AiRecommendationResult, AiMatchCandidate)
+                    .join(AiRecommendationResult, AiRecommendationResult.recommendation_run_id == AiRecommendationRun.id)
+                    .join(AiMatchCandidate, AiMatchCandidate.id == AiRecommendationResult.candidate_id).where(
+                        AiRecommendationRun.id == request.recommendation_run_id,
+                        AiRecommendationRun.tenant_id == request.tenant_id,
+                        AiRecommendationRun.status == "SUCCEEDED",
+                        AiRecommendationResult.id == request.recommendation_result_id,
+                        AiMatchCandidate.tenant_id == request.tenant_id))).one_or_none()
+        except SQLAlchemyError:
+            raise ExecutionError(ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE) from None
+        if snapshot is None:
+            raise ExecutionError(ErrorCode.EXPLANATION_INVALID_INPUT)
+        run, result, candidate = snapshot
+        if sha(subject) != run.query_sha256:
+            raise ExecutionError(ErrorCode.EXPLANATION_SUBJECT_MISMATCH)
+        if len(subject) + len(candidate.profile_text) + len(candidate.display_name or "") > self.settings.explanation_max_input_chars:
+            raise ExecutionError(ErrorCode.EXPLANATION_INVALID_INPUT)
+        prompt = PROMPTS["recommendation.explanation"]
+        fingerprint = hash_json({"tenant_id": str(request.tenant_id), "run_id": str(run.id), "result_id": str(result.id),
+            "query_sha256": run.query_sha256, "candidate_id": str(candidate.id), "source_version": candidate.source_version,
+            "profile_sha256": candidate.profile_sha256, "display_name": candidate.display_name,
+            "rank": result.rank, "score": result.score.hex(), "score_kind": result.score_kind, "reason_code": result.reason_code,
+            "prompt_key": prompt.key, "prompt_version": prompt.version})
+        model = AiRecommendationExplanation
+        filters = [model.tenant_id == request.tenant_id, model.recommendation_result_id == result.id,
+                   model.idempotency_key == request.idempotency_key]
+        if request.idempotency_key is not None:
+            existing = await find_result(self.database, model, filters, fingerprint, ErrorCode.EXPLANATION_IDEMPOTENCY_CONFLICT, tenant_id=request.tenant_id)
+            if existing is not None:
+                return self.response(existing, True)
+        try:
+            command = ExecutionRequest(tenant_id=request.tenant_id, capability=prompt.key, correlation_id=request.correlation_id,
+                idempotency_key=scoped_execution_key(str(result.id), request.idempotency_key),
+                messages=(Message(role="system", content=prompt.instruction),
+                    Message(role="user", content=data_block("SUBJECT", subject)),
+                    Message(role="user", content=data_block("CANDIDATE", {"rank": result.rank, "score": result.score,
+                        "score_kind": result.score_kind, "reason_code": result.reason_code,
+                        "display_name": candidate.display_name, "profile_text": candidate.profile_text, "source_version": candidate.source_version}))))
+        except ValidationError:
+            raise ExecutionError(ErrorCode.EXPLANATION_INVALID_INPUT) from None
+
+        async def persist(session, execution_id, content):
+            # Only normalized approved output, never source text or envelope.
+            session.add(model(tenant_id=request.tenant_id, recommendation_run_id=run.id, recommendation_result_id=result.id,
+                execution_id=execution_id, idempotency_key=request.idempotency_key, input_fingerprint=fingerprint,
+                prompt_key=prompt.key, prompt_version=prompt.version, explanation_text=content, explanation_sha256=sha(content)))
+
+        try:
+            execution = await self.execution.execute(command, prompt=prompt,
+                validator=PlainTextOutputValidator(self.settings.explanation_max_output_chars, ErrorCode.EXPLANATION_INVALID_RESPONSE), success_writer=persist)
+        except ExecutionError as failure:
+            if failure.code == ErrorCode.IDEMPOTENCY_CONFLICT:
+                raise ExecutionError(ErrorCode.EXPLANATION_IDEMPOTENCY_CONFLICT, failure.execution_id) from None
+            raise
+        row = await find_result(self.database, model, [model.tenant_id == request.tenant_id, model.execution_id == execution.execution_id],
+            fingerprint, ErrorCode.EXPLANATION_IDEMPOTENCY_CONFLICT, tenant_id=request.tenant_id,
+            execution_id=execution.execution_id, timeout=self.settings.provider_timeout_seconds + 2)
+        return self.response(row, execution.duplicate)
+
+    @staticmethod
+    def response(row, duplicate):
+        return ExplanationResult(row.id, row.execution_id, row.explanation_text, row.explanation_sha256, duplicate)
+
+
+def create_recommendation_explanation_service(database: Database, settings: Settings):
+    return RecommendationExplanationService(database, create_execution_service(database, settings), settings)
