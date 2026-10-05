@@ -41,8 +41,8 @@ Do not copy a real credential into files or Markdown. Startup does not migrate.
 .\.venv\Scripts\python -m alembic check
 ```
 
-Baseline: 14 business tables, 159 columns, 6 migrations; current head
-`9bf31ea6c420`. Never downgrade shared data. Historical Phase 2 downgrade may
+Baseline: 16 business tables, 184 columns, 7 migrations; current head
+`b7d402ce18a9`. Never downgrade shared data. Historical Phase 2 downgrade may
 conflict with newer keys reused across capabilities; no data deletion workaround.
 
 ## Configuration inventory
@@ -61,6 +61,9 @@ loaded automatically. None of the following represents a configured real secret.
 | AI_DEV_OLLAMA_MODEL | unset; required explicit installed model name, 1–128 chars, nonblank/no NUL |
 | AI_DEV_OLLAMA_TENANT_ID | unset; required nonzero external development tenant UUID |
 | AI_PROVIDER_TIMEOUT_SECONDS | 30; 0.05–120 seconds, finite |
+| AI_ADMIN_SERVICE_SUBJECTS | empty; <=100 exact symbolic entries, all in general allowlist; no automatic Dev subject |
+| AI_TOKEN_RESERVATION_STALE_AFTER_SECONDS | 600; 300–86400; startup and existing maintenance |
+| AI_TOKEN_RESERVATION_DEFAULT_OUTPUT_TOKENS | 4096; 1–32768; only when all output/time-period limits null |
 | AI_IAM_ISSUER | Required in Production; Dev/Test default https://localhost:5100 |
 | AI_IAM_AUDIENCE | Required in Production; Dev/Test default bizconnect.local |
 | AI_IAM_EXPECTED_KID | Legacy exact key identity, no wildcard |
@@ -129,7 +132,7 @@ Liveness `/health` 200; readiness `/health/ready` 200 when PostgreSQL answers,
 service/version/environment only. A DB outage does not prevent Production
 startup with valid trust; startup recovery failure logs a safe event.
 
-Development/Test docs: `/swagger`, `/swagger/v1/swagger.json`, 14 paths/14
+Development/Test docs: `/swagger`, `/swagger/v1/swagger.json`, 20 paths/21
 operations. Production docs, OpenAPI and ReDoc return 404.
 
 ## Trust and rotation
@@ -259,8 +262,8 @@ $env:AI_TEST_ISOLATED_DB = "true"
 .venv\Scripts\python -m pytest -q -p no:cacheprovider --tb=short
 ```
 
-Current post-release total is 20 workflows (original 18 + two conversation workflows),
-20 passed / 0 failed / 0 skipped in 60.36s. No public Internet
+Current post-release total is 23 workflows (original20 + three admin/token workflows),
+23 passed / 0 failed / 0 skipped in74.70s. Before-change20/20 baseline was rerun in62.80s. No public Internet
 provider required. Ephemeral RSA signing material exists only in test harnesses
 or the separate ignored Development token tool; never in the AI runtime/image.
 
@@ -294,7 +297,7 @@ the owning upstream service. Prompt boundaries are not absolute immunity.
 
 External dependencies: IAM service-token issuance/provisioning, approved production
 subjects, real provider endpoint/credentials, authoritative producer contracts,
-routing/ingress, distributed quota and approved retention policy. RabbitMQ,
+routing/ingress, global provider capacity and approved retention policy. Tenant token quota is implemented. RabbitMQ,
 vector/semantic search and embeddings remain unimplemented. UAT not executed.
 
 ## Document upload operations
@@ -321,8 +324,8 @@ extract archive members to caller-selected paths. No URL fetch or OCR.
 TXT/PDF/DOCX text follows existing normalization, secret-content guard, SHA,
 versioning, chunking, FTS and RAG budgets. `AI_DOCUMENT_TEXT_NOT_FOUND` for scanned
 PDF is expected. Approved context text is persisted; raw file/body logs are not.
-Image `bizconnect-ai:conversation-dev` builds/runs app1654/8080. Current Development14/14,
-Production Swagger/OpenAPI/ReDoc404. Database14/159/6 with no drift.
+Image `bizconnect-ai:admin-token-dev` builds/runs app1654/8080. Current Development20paths/21operations,
+Production Swagger/OpenAPI/ReDoc404. Database16/184/7 with no drift.
 
 ## Conversation operations and retention
 
@@ -354,14 +357,48 @@ is a safe failure, no pair, no automatic provider retry. Replay same logical
 request returns duplicate metadata/content=null before loading grown history.
 Wrong owner404; expired/inactive/full/lock-conflict409; message/input too large413.
 
-## Token Usage and Limits / Current Super Admin AI Configuration Status
+## AI Administration / Token Budget Operations
 
-See the exact [usage/limit and admin audit](../services/ai-service/README.md#token-usage-and-limits).
-Real Ollama usage215/11/226 matches the saved execution, independently of JWT auth.
-No exact pre-call tokenizer/context-window enforcement, quota or cost ledger is
-implemented. Model/tenant output metadata and application request limits select
-the smallest non-null value; all-null uses provider default. Request output
-override is not exposed in current HTTP DTOs. No callable AI Super Admin/config
-API exists; the IAM checkout is scaffold, with no verifiable SUPER_ADMIN role
-definition. Future admin/trust integration must not substitute X-Role or expose
-raw provider secrets. `env://NAME` remains externally resolved.
+DIRECT SUPER_ADMIN USER AUTHORIZATION: **NOT IMPLEMENTED / NOT VERIFIED**;
+SERVICE-MEDIATED AI ADMIN CONFIGURATION: **IMPLEMENTED**. IAM in this checkout is
+scaffold. Provision admin subjects externally as a subset of existing exact service
+allowlist; default empty and never automatically grants a Development subject in Production.
+Verified RS256 -> general subject -> admin subject. Non-admin403, invalid/missingJWT401;
+X-Role/X-Admin/body declarations cannot authorize. Use upstream privileged service,
+not direct frontend/user token. Admin secret references stay external env://NAME.
+
+Use [actual seven contracts](AI-SERVICE-INTEGRATION.md#ai-administration) and
+[tested PowerShell](AI-SERVICE-OLLAMA-DOCKER-GUIDE.md#ai-administration-and-token-budget).
+Provider/Model Management supports full PUT and is_enabled lifecycle, no DELETE.
+Models remain provider-scoped. Active tenant defaults require enabled related CHAT
+provider/model; disabled preconfiguration is allowed. Raw secret input/response prohibited.
+Operational changes affect the next call without rebuild/migration/restart.
+
+Daily UTC Budget / Monthly UTC Budget use positive/null total model tokens (input+output),
+not JWTs/money. Null unlimited; zero invalid. Usage query reads current period counters;
+rollover creates new periods, preserving old. Lowering below used+reserved does not erase
+history; next call429, higher budget permits next call. No usage reset API.
+
+Reservation/Reconciliation: final payload includes system+RAG+history+current input.
+Estimated input=ceil(content characters/4). Output min of model/tenant/application and
+finite daily/monthly remaining-input. When all limits null, bounded output reservation
+default4096 applies. Reservation commits before provider I/O; conversation lock first,
+tenant lock second; no tenant lock or SQL transaction across network. Replay charges once.
+Actual usage finalizes ACTUAL_PROVIDER_USAGE; missing/contradictory usage conservatively
+charges full ESTIMATED_RESERVATION while execution actual fields stay unknown.
+Real total overrun remains truthful; exact pre-call enforcement is not mathematically
+exact without provider tokenization. Ranking/retrieval/upload alone consume zero.
+
+Stale Reservation Recovery uses existing startup/maintenance, batch100, state checks
+and tenant locks: actual usage -> actual finalize; known clear failure -> release;
+unknown/timeout/cancel/crash -> conservative estimate. Run twice: no double charge.
+No second scheduler/retry. Maintenance must remain enabled for periodic recovery;
+startup recovery also runs with periodic maintenance disabled. Do not blindly release
+ambiguous reservation or retry model operation after provider/DB outcome uncertainty.
+Per-user/plan quotas, pricing/cost ledger and Billing entitlement integration deferred.
+
+Fresh real Ollama evidence: five successful calls used2632 total tokens, exact execution /
+reservation / daily+monthly delta; reserved0. 429 had0 model calls; raised-budget retry
+passed. History estimate412->455; model input494->542. TXT/PDF/DOCX RAG, AI-only restart,
+cross-conversation isolation and deactivation pass. Local integration does not prove
+model quality or Internet provider availability. Historical Report5 remains unchanged.

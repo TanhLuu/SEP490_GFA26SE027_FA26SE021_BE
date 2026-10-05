@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     iam_expected_kid: str | None = Field(default=None, max_length=128, validation_alias="AI_IAM_EXPECTED_KID")
     iam_public_key_path: str | None = Field(default=None, max_length=4096, repr=False, validation_alias="AI_IAM_PUBLIC_KEY_PATH")
     allowed_service_subjects: str = Field(default="", max_length=10000, repr=False, validation_alias="AI_ALLOWED_SERVICE_SUBJECTS")
+    admin_service_subjects: str = Field(default="", max_length=10000, repr=False, validation_alias="AI_ADMIN_SERVICE_SUBJECTS")
+    token_reservation_stale_after_seconds: int = Field(default=600, ge=300, le=86400, validation_alias="AI_TOKEN_RESERVATION_STALE_AFTER_SECONDS")
+    token_reservation_default_output_tokens: int = Field(default=4096, ge=1, le=32768, validation_alias="AI_TOKEN_RESERVATION_DEFAULT_OUTPUT_TOKENS")
     iam_trusted_keys_json: str | None = Field(default=None, max_length=65536, repr=False, validation_alias="AI_IAM_TRUSTED_KEYS_JSON")
     execution_stale_after_seconds: int = Field(default=300, ge=30, le=86400, validation_alias="AI_EXECUTION_STALE_AFTER_SECONDS")
     provider_max_concurrency: int = Field(default=8, ge=1, le=128, validation_alias="AI_PROVIDER_MAX_CONCURRENCY")
@@ -74,6 +77,13 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def context_limits(self):
+        import re
+        entries = self.admin_service_subjects.split(",") if self.admin_service_subjects else []
+        general = {s.strip() for s in self.allowed_service_subjects.split(",") if s.strip()}
+        if len(entries) > 100 or any(re.fullmatch(r"[A-Za-z0-9._:-]{1,100}", s.strip()) is None for s in entries):
+            raise ValueError("Invalid admin service allowlist")
+        if not {s.strip() for s in entries}.issubset(general):
+            raise ValueError("Admin service subjects must be generally authorized services")
         if self.environment == "Development" and self.development_seed_enabled and self.dev_ollama_enabled:
             if not self.dev_ollama_model or not self.dev_ollama_model.strip() or "\x00" in self.dev_ollama_model:
                 raise ValueError("Development Ollama requires a nonblank model name without NUL")

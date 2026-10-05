@@ -171,6 +171,12 @@ async def test_security_reliability_and_maintenance_hardening_workflow(tmp_path,
                     assert await s.scalar(select(func.count()).select_from(AiRecommendationResult))==1
                 assert await rows_json(db,history_tables)==history and len(provider.calls)==calls
             enabled_app=create_app(settings.model_copy(update={'maintenance_enabled':True,'maintenance_interval_seconds':1}))
+            maintenance_done=asyncio.Event()
+            class CycleObserver(logging.Handler):
+                def emit(self, record):
+                    if record.getMessage().startswith('maintenance_completed'):
+                        maintenance_done.set()
+            logging.getLogger('bizconnect.ai').addHandler(CycleObserver())
             async with enabled_app.router.lifespan_context(enabled_app):
                 task=enabled_app.state.maintenance_task;assert task is not None and not task.done()
                 periodic=AiExecution(tenant_id=tenant,capability='periodic',correlation_id='periodic',status='RUNNING',started_at=old)
@@ -181,6 +187,9 @@ async def test_security_reliability_and_maintenance_hardening_workflow(tmp_path,
                     await asyncio.sleep(.03)
                 async with enabled_app.state.database.sessions() as s:
                     assert (await s.get(AiExecution,periodic.id)).error_code==ErrorCode.STALE_RECOVERED.value
+                # Recovery is the first operation in a complete maintenance
+                # cycle; don't cancel while reservation recovery/purge is pending.
+                await asyncio.wait_for(maintenance_done.wait(),3)
             assert task.done() and task.cancelled()
             outage=create_app(settings.model_copy(update={'connection_string':__import__('pydantic').SecretStr('postgresql+asyncpg://ai_user:local_test_placeholder@127.0.0.1:1/ai_test_hardening')}))
             async with outage.router.lifespan_context(outage):

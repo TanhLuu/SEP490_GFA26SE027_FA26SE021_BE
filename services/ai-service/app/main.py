@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 
 from app import __version__
-from app.api.routes import health, system, integration
+from app.api.routes import health, system, integration, admin
 from app.auth.service_jwt import AuthError, ServiceJwtVerifier
 from app.api.dependencies.service_auth import BoundaryError, bearer, require_service_call
 from app.api.errors import safe_error, domain_status
@@ -19,6 +19,7 @@ from app.db.session import Database
 from app.api.middleware import InternalBodyLimitMiddleware
 from app.providers.capacity import ProviderCapacity
 from app.services.execution_recovery import ExecutionRecovery
+from app.services.token_budget import TokenBudget
 from app.services.maintenance import maintenance_loop
 from app.documents.models import DocumentError
 
@@ -42,6 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 logger.warning("development_seed_failed")
             try:
                 recovered = await ExecutionRecovery(database, settings).recover_stale()
+                await TokenBudget(database, settings).recover_stale()
                 logger.info("startup_recovery_completed recovered=%d", recovered)
             except Exception:
                 logger.warning("startup_recovery_failed")
@@ -73,6 +75,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(health.router)
     application.include_router(system.router)
     application.include_router(integration.router)
+    application.include_router(admin.router)
 
     @application.middleware("http")
     async def internal_boundary(request: Request, call_next):
@@ -81,6 +84,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 # Authenticate before JSON parsing/validation, not merely before
                 # the application method. Dependencies reuse this verified call.
                 await require_service_call(request, await bearer(request))
+                if request.url.path.startswith("/internal/ai/admin/"):
+                    await admin.require_admin_call(request, request.state.service_call)
             except (AuthError, BoundaryError) as failure:
                 return safe_error(request, failure.code, failure.status)
         return await call_next(request)

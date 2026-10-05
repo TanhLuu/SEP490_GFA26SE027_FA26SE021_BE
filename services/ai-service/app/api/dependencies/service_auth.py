@@ -11,6 +11,12 @@ bearer = HTTPBearer(auto_error=False, scheme_name="ServiceBearer",
     description="External trusted-authority RS256 backend-service JWT; not a user/browser token.")
 
 
+def require_admin_subject(request, subject):
+    subjects = frozenset(s.strip() for s in request.app.state.settings.admin_service_subjects.split(",") if s.strip())
+    if subject not in subjects:
+        raise AuthError("AI_AUTH_ADMIN_FORBIDDEN", 403)
+
+
 class BoundaryError(Exception):
     def __init__(self, code: str, status: int = 400):
         self.code, self.status = code, status
@@ -41,13 +47,15 @@ async def require_service_call(request: Request, credentials: HTTPAuthorizationC
     if credentials is None or len(request.headers.getlist("Authorization")) != 1:
         raise AuthError("AI_AUTH_INVALID_TOKEN", 401)
     subject = request.app.state.service_verifier.verify(credentials.credentials)
+    if request.url.path.startswith("/internal/ai/admin/"):
+        require_admin_subject(request, subject)
     correlation = single_header(request, "X-Correlation-Id", True)
     key = single_header(request, "Idempotency-Key")
     request.state.correlation_id = correlation
     is_upload = request.url.path == UPLOAD_PATH and request.method == "POST"
     required_type = "multipart/form-data" if is_upload else "application/json"
     types = request.headers.getlist("content-type")
-    if len(types) != 1 or types[0].split(";", 1)[0].strip().lower() != required_type:
+    if request.method not in {"GET", "HEAD"} and (len(types) != 1 or types[0].split(";", 1)[0].strip().lower() != required_type):
         raise BoundaryError("AI_MULTIPART_REQUIRED" if is_upload else "AI_JSON_REQUIRED", 415)
     request.state.service_call = ServiceCall(subject, correlation, key)
     return request.state.service_call

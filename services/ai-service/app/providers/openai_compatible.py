@@ -64,6 +64,10 @@ class OpenAiCompatibleTransport:
                 if value is not None and (type(value) is not int or not 0 <= value <= 2147483647):
                     raise ValueError
                 values.append(value)
+            if all(value is not None for value in values) and values[0]+values[1] != values[2]:
+                # Contradictory usage is not trustworthy accounting. Preserve
+                # successful content, but don't persist invented actual numbers.
+                values = [None, None, None]
             return ProviderCompletion(content, *values)
         except (ValueError, TypeError, KeyError, IndexError, AttributeError, UnicodeError):
             raise ExecutionError(ErrorCode.INVALID_RESPONSE) from None

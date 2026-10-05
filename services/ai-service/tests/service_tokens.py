@@ -23,6 +23,15 @@ INTERNAL_PATHS = {
     "/internal/ai/engagement/analyze":"post",
 }
 
+ADMIN_PATHS = {
+    "/internal/ai/admin/providers": ("get",),
+    "/internal/ai/admin/providers/{provider_code}": ("put",),
+    "/internal/ai/admin/models": ("get",),
+    "/internal/ai/admin/models/{model_code}": ("put",),
+    "/internal/ai/admin/tenants/{tenant_id}/configuration": ("get", "put"),
+    "/internal/ai/admin/tenants/{tenant_id}/token-usage": ("get",),
+}
+
 
 @dataclass
 class ServiceTokens:

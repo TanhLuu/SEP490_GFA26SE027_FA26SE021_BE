@@ -30,7 +30,7 @@ class InternalBodyLimitMiddleware:
         is_upload = path == UPLOAD_PATH and scope.get("method") == "POST"
         # Authenticate upload before receiving body or allocating parser/spool
         # resources. JSON endpoints preserve the previous outer byte limit.
-        if is_upload:
+        if is_upload or path.startswith("/internal/ai/admin/"):
             request = Request(scope)
             try:
                 await require_service_call(request, await bearer(request))

@@ -11,7 +11,7 @@ Direct POST `/v1/chat/completions` trả `OLLAMA_OK`. Shared network đã kiểm
 DB AI Development riêng: `bizconnect-ai-ollama-dev-db`, image `postgres:18`, volume
 cùng tên, `ai_db`/`ai_user` (NOSUPERUSER/NOCREATEDB/NOCREATEROLE). PostgreSQL có sẵn
 `postgres-pgvector` chỉ inspect, không sửa dữ liệu. AI/Ollama/DB AI cùng network.
-AI image `bizconnect-ai:conversation-dev`, container `bizconnect-ai-ollama-dev`,
+AI image `bizconnect-ai:admin-token-dev`, container `bizconnect-ai-ollama-dev`,
 URL `http://127.0.0.1:58080`, Swagger `http://127.0.0.1:58080/swagger`.
 Port58080 chỉ Development; canonical host port vẫn **UNRESOLVED**.
 Fallback `host.docker.internal` không cần dùng và chưa được kiểm chứng.
@@ -109,10 +109,10 @@ Không sửa Compose/gateway. Nếu container nghe port khác, phải kiểm tra
 ```powershell
 # Build trước token tool để dùng dependencies sẵn có, không cài lại mỗi lần.
 # Lần kiểm chứng conversation dùng Docker Desktop builder mặc định.
-docker build -t bizconnect-ai:conversation-dev services/ai-service
+docker build -t bizconnect-ai:admin-token-dev services/ai-service
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 function New-DevToken {
-    docker run --rm --user 0 --env AI_ENVIRONMENT=Development --mount "type=bind,source=$Service,target=/workspace" -w /workspace bizconnect-ai:conversation-dev python scripts/dev_generate_service_jwt.py
+    docker run --rm --user 0 --env AI_ENVIRONMENT=Development --mount "type=bind,source=$Service,target=/workspace" -w /workspace bizconnect-ai:admin-token-dev python scripts/dev_generate_service_jwt.py
     if ($LASTEXITCODE -ne 0) { throw 'Cannot generate local development token' }
 }
 New-DevToken
@@ -132,7 +132,7 @@ Private key không mount vào AI. Tool riêng không phải IAM issuer Productio
 ### 6. Build image và cấu hình/migrate/bootstrap
 
 ```powershell
-docker build -t bizconnect-ai:conversation-dev services/ai-service
+docker build -t bizconnect-ai:admin-token-dev services/ai-service
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 $EnvFile = Join-Path $Local 'ollama-dev.env'
 if (-not (Test-Path $EnvFile)) {
@@ -152,11 +152,11 @@ $Trust = '[' + (@{kid='ollama-dev-key';public_key_path='/keys/public.pem'} | Con
 Remove-Variable DbPlain, DbEncoded
 }
 # File đã tạo trong lượt kiểm chứng: giữ nguyên secret, không in nội dung.
-docker run --rm --network $Network --env-file $EnvFile bizconnect-ai:conversation-dev python -m alembic upgrade head
+docker run --rm --network $Network --env-file $EnvFile bizconnect-ai:admin-token-dev python -m alembic upgrade head
 if ($LASTEXITCODE -ne 0) { throw 'Migration failed; verify AI-only DB/role/config' }
-docker run --rm --network $Network --env-file $EnvFile bizconnect-ai:conversation-dev python -m alembic check
+docker run --rm --network $Network --env-file $EnvFile bizconnect-ai:admin-token-dev python -m alembic check
 if ($LASTEXITCODE -ne 0) { throw 'Schema drift' }
-docker run --rm --network $Network --env-file $EnvFile bizconnect-ai:conversation-dev python -m app.db.seed
+docker run --rm --network $Network --env-file $EnvFile bizconnect-ai:admin-token-dev python -m app.db.seed
 if ($LASTEXITCODE -ne 0) { throw 'Bootstrap failed; do not overwrite conflicting rows' }
 ```
 
@@ -176,7 +176,7 @@ không sửa display name/budget khác. Không có migration mới hay model aut
 ```powershell
 # Nếu AI này đang chạy sau kiểm chứng, dùng luôn. Nếu đã xóa, recreate:
 if (-not (docker ps -a --filter "name=^/$AiName$" --format '{{.Names}}')) {
-    docker run -d --name $AiName --network $Network -p '127.0.0.1:58080:8080' --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" bizconnect-ai:conversation-dev
+    docker run -d --name $AiName --network $Network -p '127.0.0.1:58080:8080' --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" bizconnect-ai:admin-token-dev
     if ($LASTEXITCODE -ne 0) { throw 'AI startup failed' }
 } else { docker start $AiName | Out-Null }
 $HostPort = ((docker port $AiName 8080/tcp).Trim() -split ':')[-1]
@@ -202,7 +202,7 @@ function Invoke-Ai($Method, $Path, $Body, $Step) {
 ```
 
 Health/ready: 200 khi DB sẵn sàng; system info chỉ service/version/environment.
-Development OpenAPI `/swagger/v1/swagger.json`: 14 paths/14 operations;
+Development OpenAPI `/swagger/v1/swagger.json`: 20 paths/21 operations;
 Production docs 404. Swagger không miễn JWT. Không nhập token vào website khác.
 
 ### 11. Ingest context
@@ -405,24 +405,24 @@ $Tenant = '11111111-1111-4111-8111-111111111111'
 docker start ollama
 docker exec ollama ollama list # model hiện tại qwen2.5:3b; không tự tải model khác
 $env:DOCKER_BUILDKIT = '0'
-docker build -t bizconnect-ai:conversation-dev services/ai-service
+docker build -t bizconnect-ai:admin-token-dev services/ai-service
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
-docker run --rm --network bizconnect-local --env-file $EnvFile bizconnect-ai:conversation-dev python -m alembic upgrade head
+docker run --rm --network bizconnect-local --env-file $EnvFile bizconnect-ai:admin-token-dev python -m alembic upgrade head
 if ($LASTEXITCODE -ne 0) { throw 'Migration failed' }
-docker run --rm --network bizconnect-local --env-file $EnvFile bizconnect-ai:conversation-dev python -m alembic check
+docker run --rm --network bizconnect-local --env-file $EnvFile bizconnect-ai:admin-token-dev python -m alembic check
 if ($LASTEXITCODE -ne 0) { throw 'Schema drift' }
 # Thay riêng AI Development container cũ khi muốn chạy source mới; giữ DB/Ollama.
 if (docker ps -a --filter "name=^/$AiName$" --format '{{.Names}}') {
     docker stop $AiName
     docker rm $AiName
 }
-docker run -d --name $AiName --network bizconnect-local -p '127.0.0.1:58080:8080' --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" bizconnect-ai:conversation-dev
+docker run -d --name $AiName --network bizconnect-local -p '127.0.0.1:58080:8080' --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" bizconnect-ai:admin-token-dev
 if ($LASTEXITCODE -ne 0) { throw 'AI startup failed' }
 Invoke-RestMethod "$AiUrl/health"
 Invoke-RestMethod "$AiUrl/health/ready"
 Invoke-WebRequest -UseBasicParsing "$AiUrl/swagger" | Select-Object StatusCode
 $Schema = Invoke-RestMethod "$AiUrl/swagger/v1/swagger.json"
-@($Schema.paths.PSObject.Properties).Count # 14 paths, mỗi path một operation
+@($Schema.paths.PSObject.Properties).Count # 20 paths / 21 operations; configuration path có GET + PUT
 ```
 
 App/UID1654, containerHTTP8080; network `bizconnect-local`, provider
@@ -448,12 +448,12 @@ folder = Path('.local/upload-samples'); folder.mkdir(parents=True, exist_ok=True
 (folder/'reference.docx').write_bytes(docx_bytes('BizConnect DOCX aurora verification phrase is DOCX-AURORA-5294.', 'Table vega verification phrase is TABLE-VEGA-6382.'))
 (folder/'scanned.pdf').write_bytes(pdf_bytes(image_only=True))
 print('Synthetic samples generated')
-'@ | docker run --rm -i --user 0 --env AI_ENVIRONMENT=Development --mount "type=bind,source=$Service,target=/workspace" -w /workspace bizconnect-ai:conversation-dev python -
+'@ | docker run --rm -i --user 0 --env AI_ENVIRONMENT=Development --mount "type=bind,source=$Service,target=/workspace" -w /workspace bizconnect-ai:admin-token-dev python -
 if ($LASTEXITCODE -ne 0) { throw 'Sample generation failed' }
 $Samples = Join-Path $Local 'upload-samples'
 $Source = 'upload-' + [guid]::NewGuid().ToString('N')
 function New-DevToken {
-    docker run --rm --user 0 --env AI_ENVIRONMENT=Development --mount "type=bind,source=$Service,target=/workspace" -w /workspace bizconnect-ai:conversation-dev python scripts/dev_generate_service_jwt.py
+    docker run --rm --user 0 --env AI_ENVIRONMENT=Development --mount "type=bind,source=$Service,target=/workspace" -w /workspace bizconnect-ai:admin-token-dev python scripts/dev_generate_service_jwt.py
     if ($LASTEXITCODE -ne 0) { throw 'Token tool failed' }
     $script:Jwt = (Get-Content -Raw -LiteralPath (Join-Path $Local 'iam\service.jwt')).Trim()
 }
@@ -545,28 +545,21 @@ asyncio.run(main())
 '@ | docker exec -i $AiName python - $ExecutionId
 ```
 
-### Token Usage and Limits
+### Token Usage and Limits / Super Admin boundary
 
-Provider usage.prompt_tokens/completion_tokens/total_tokens →
-AiExecution.input_tokens/output_tokens/total_tokens. Real same-call audit
-qwen2.5:3b: **215/11/226 persisted exactly**; thiếu usage giữNULL, không dùng ước
-lượng làm usage thật. AiModel.context_window chỉ metadata. Output max=min(các
-giá trị khôngNULL của AiModel.max_output_tokens,
-AiTenantConfiguration.max_output_tokens, ExecutionRequest.requested_max_output_tokens),
-gửi max_tokens; cả baNULL dùng provider default. Request override chỉ application
-DTO, chưa có trong HTTP advisory DTO. Không có tokenizer chính xác;
-token_estimate=ceil(character_count/4), RAG8000chars gồm provenance/delimiters.
-Daily/monthly/per-user/plan quota, pricing/cost, reservation/distributed limiting
-và AI billing settlement **NOT IMPLEMENTED**. JWT auth khác model token.
+Usage thật từ provider được lưu vào AiExecution; thiếu hoặc mâu thuẫn usage giữ
+NULL/UNKNOWN và quota dùng ESTIMATED_RESERVATION. Ước lượng input dựa trên final
+system+RAG+history+current content: ceil(chars/4), không phải tokenizer chính xác.
+Output=min(model,tenant,application request,remaining daily/monthly-input); nếu
+mọi limit đều NULL, reservation output có default4096 cấu hình được.
+Daily/monthly UTC quota và reservation/reconciliation đã có; per-user/plan/cost/
+Billing entitlement chưa có. JWT authentication không phải AI model token.
 
-### Current Super Admin AI Configuration Status
-
-IAM source checkout này là scaffold, không có definitionSUPER_ADMIN để kiểm chứng.
-AI không có API admin cấu hình context_window/model output/tenant output/quota/
-provider metadata/secret_reference. Những API đó **NOT IMPLEMENTED**; DB metadata
-không có nghĩa đã có UI/API cho Super Admin. Cần authoritative upstream admin
-contract trong task sau. Không dùng X-Role hay identity do caller tự khai.
-Provider giữ external env://NAME reference; không trả/lưu raw key.
+DIRECT SUPER_ADMIN USER AUTHORIZATION: **NOT IMPLEMENTED / NOT VERIFIED**.
+IAM checkout vẫn là scaffold. SERVICE-MEDIATED AI ADMIN CONFIGURATION: **IMPLEMENTED**.
+Admin service JWT phải qua general allowlist rồi exact admin allowlist riêng;
+mặc định rỗng. Không X-Role/X-Admin/identity tự khai; không trả/lưu raw provider key.
+Các lệnh quản trị đã chạy thật nằm ở phần cuối tài liệu này.
 
 ### Historical document feature verification (before conversation memory)
 
@@ -607,16 +600,16 @@ Actual provider usage (input/output/total), không phải ước lượng:
 | Sau restart AI | 376 / 10 / 386 |
 
 Các giá trị này là kết quả lần chạy đã kiểm chứng, không phải giá trị cố định.
-Current PostgreSQL18.6 `ai_db`/`ai_user`: **14 tables /159 columns /6 migrations**,
-15 internal RESTRICT/0externalFK,63CHECK,14UNIQUE,14PK,44indexes(34unique/2GIN),
-head `9bf31ea6c420`, no drift. Clean/repeat/downgrade/re-upgrade chỉ trong DB test
+Current PostgreSQL18.6 `ai_db`/`ai_user`: **16 tables /184 columns /7 migrations**,
+18 internal RESTRICT/0externalFK,72CHECK,16UNIQUE,16PK,51indexes(38unique/2GIN),
+head `b7d402ce18a9`, no drift. Clean/repeat/downgrade/re-upgrade chỉ trong DB test
 disposable đều PASS. Historical Report5 giữ nguyên.
-Automated: **20 discovered /20 passed /0 failed /0 skipped, 60.36s**;
+Automated hiện tại: **23 discovered /23 passed /0 failed /0 skipped,74.70s**;
 18 workflows gốc giữ nguyên, chỉ thêm hai workflow conversation.
 
 ### PowerShell đã chạy: tạo, hai lượt, isolation, restart, deactivate
 
-Chạy từ repository root, với container Development mới `bizconnect-ai:conversation-dev`
+Chạy từ repository root, với container Development mới `bizconnect-ai:admin-token-dev`
 đã migrate theo các bước trên. Nếu còn container image cũ, recreate **chỉ AI**
 bằng lệnh sau; giữ nguyên DB/Ollama/volume, không dùng `docker compose down -v`.
 
@@ -624,12 +617,12 @@ bằng lệnh sau; giữ nguyên DB/Ollama/volume, không dùng `docker compose 
 $Service = Join-Path (Get-Location) 'services\ai-service'
 $EnvFile = Join-Path $Service '.local\ollama-dev.env'
 $Public = Join-Path $Service '.local\iam\public.pem'
-docker build -t bizconnect-ai:conversation-dev services/ai-service
-docker run --rm --network bizconnect-local --env-file $EnvFile bizconnect-ai:conversation-dev python -m alembic upgrade head
-docker run --rm --network bizconnect-local --env-file $EnvFile bizconnect-ai:conversation-dev python -m alembic check
+docker build -t bizconnect-ai:admin-token-dev services/ai-service
+docker run --rm --network bizconnect-local --env-file $EnvFile bizconnect-ai:admin-token-dev python -m alembic upgrade head
+docker run --rm --network bizconnect-local --env-file $EnvFile bizconnect-ai:admin-token-dev python -m alembic check
 docker stop bizconnect-ai-ollama-dev
 docker rm bizconnect-ai-ollama-dev
-docker run -d --name bizconnect-ai-ollama-dev --network bizconnect-local -p '127.0.0.1:58080:8080' --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" bizconnect-ai:conversation-dev
+docker run -d --name bizconnect-ai-ollama-dev --network bizconnect-local -p '127.0.0.1:58080:8080' --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" bizconnect-ai:admin-token-dev
 ```
 
 Token và private key chỉ trong ignored Development tooling; không in ra terminal.
@@ -641,7 +634,7 @@ $AiUrl = 'http://127.0.0.1:58080'
 $Tenant = '11111111-1111-4111-8111-111111111111'
 $Run = [guid]::NewGuid().ToString('N')
 function New-Token {
-    docker run --rm --user 0 --env AI_ENVIRONMENT=Development --mount "type=bind,source=$Service,target=/workspace" -w /workspace bizconnect-ai:conversation-dev python scripts/dev_generate_service_jwt.py | Out-Null
+    docker run --rm --user 0 --env AI_ENVIRONMENT=Development --mount "type=bind,source=$Service,target=/workspace" -w /workspace bizconnect-ai:admin-token-dev python scripts/dev_generate_service_jwt.py | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Token tool failed' }
 }
 function Invoke-Ai($Method, $Path, $Body, $Step) {
@@ -738,5 +731,174 @@ updated_at cũ hơn cutoff và inactive hoặc expires_at cũ hơn cutoff; child
 parent. Mặc định0 giữ rows vật lý; active unexpired/recent inactive được bảo vệ.
 History là application data nhạy cảm: không log body/history, không lưu JWT,
 system/RAG bundle/provider envelope. Không cross-conversation/personal memory,
-summarization, exact tokenizer, quota, Super Admin, Internet provider hoặc RabbitMQ.
+summarization, exact tokenizer, direct Super Admin user auth, Internet provider hoặc RabbitMQ.
+Daily/monthly operational quota qua admin-service đã có; per-user/plan/cost chưa có.
 Real IAM service-token issuance vẫn unresolved; local signer không thay thế IAM.
+
+## AI Administration and Token Budget
+
+Các lệnh PowerShell 5.1 dưới đây đã được chạy trong lượt audit admin/token.
+Prerequisite: phần setup ở trên đã có AI DB riêng, Ollama `qwen2.5:3b`, public
+trust và `.local/ollama-dev.env`. Không in file env/key/JWT. Port58080 chỉ Development.
+Không phải direct Super Admin user API: upstream service phải xác thực/authorize
+admin người dùng. JWT chỉ nhận diện backend service; quota đếm **model input+output**.
+
+### 1. Cấu hình admin-service riêng và recreate chỉ AI
+
+```powershell
+$Service = Join-Path (Get-Location) 'services\ai-service'
+$EnvFile = Join-Path $Service '.local\ollama-dev.env'
+$Lines = @(Get-Content -LiteralPath $EnvFile | Where-Object {
+    -not $_.StartsWith('AI_ALLOWED_SERVICE_SUBJECTS=') -and
+    -not $_.StartsWith('AI_ADMIN_SERVICE_SUBJECTS=')
+})
+$Lines += 'AI_ALLOWED_SERVICE_SUBJECTS=ollama-api-test-client,ollama-ai-admin-client'
+$Lines += 'AI_ADMIN_SERVICE_SUBJECTS=ollama-ai-admin-client'
+$Lines | Set-Content -LiteralPath $EnvFile -Encoding ASCII
+docker build -t bizconnect-ai:admin-token-dev services/ai-service
+if ($LASTEXITCODE -ne 0) { throw 'AI build failed' }
+docker run --rm --network bizconnect-local --env-file $EnvFile bizconnect-ai:admin-token-dev python -m alembic upgrade head
+if ($LASTEXITCODE -ne 0) { throw 'AI migration failed' }
+docker run --rm --network bizconnect-local --env-file $EnvFile bizconnect-ai:admin-token-dev python -m alembic check
+if ($LASTEXITCODE -ne 0) { throw 'AI schema drift' }
+$Public = Join-Path $Service '.local\iam\public.pem'
+docker rm -f bizconnect-ai-ollama-dev | Out-Null
+docker run -d --name bizconnect-ai-ollama-dev --network bizconnect-local --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" -p 127.0.0.1:58080:8080 bizconnect-ai:admin-token-dev
+```
+
+Không restart/xóa DB hoặc Ollama. Admin mặc định rỗng, không tự bật trong Production;
+chỉ cấp subject trên ở external Development config. Mọi admin subject phải thuộc
+general allowlist, exact match, tối đa100, không wildcard/blank. Config sai chặn startup.
+
+### 2. Token Development và helper dùng chung
+
+```powershell
+$Base = 'http://127.0.0.1:58080'
+$Tenant = '11111111-1111-4111-8111-111111111111'
+$Run = [guid]::NewGuid().ToString('N')
+function New-Token($Subject) {
+    docker run --rm --user 0 --env AI_ENVIRONMENT=Development --mount "type=bind,source=$Service,target=/workspace" -w /workspace bizconnect-ai:admin-token-dev python scripts/dev_generate_service_jwt.py --subject $Subject | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Token tooling failed' }
+    return (Get-Content -Raw -LiteralPath (Join-Path $Service '.local\iam\service.jwt')).Trim()
+}
+$Admin = New-Token 'ollama-ai-admin-client'
+$Caller = New-Token 'ollama-api-test-client'
+$AdminHeaders = @{Authorization="Bearer $Admin";'X-Correlation-Id'="admin-$Run"}
+$CallHeaders = @{Authorization="Bearer $Caller";'X-Correlation-Id'="call-$Run"}
+function Api($Method,$Path,$Body,$Headers=$AdminHeaders) {
+    $Params = @{Method=$Method;Uri="$Base$Path";Headers=$Headers;TimeoutSec=120;ContentType='application/json'}
+    if ($null -ne $Body) { $Params.Body = ConvertTo-Json -InputObject $Body -Depth 10 -Compress }
+    return Invoke-RestMethod @Params
+}
+```
+
+NOT A REAL IAM TOKEN; token sống300s. Hết hạn thì chạy lại New-Token và cập nhật
+Authorization tương ứng. Không mount private key vào runtime. Swagger dùng token
+admin mới cho admin routes; normal subject403 dù có X-Role. Anonymous/invalidJWT401.
+
+### 3. Provider Management / Model Management / Tenant AI Configuration
+
+```powershell
+$Providers = Api Get '/internal/ai/admin/providers' $null
+$Models = Api Get '/internal/ai/admin/models' $null
+$Provider = $Providers | Where-Object {$_.code -eq 'ollama-local'}
+$Model = $Models | Where-Object {$_.code -eq 'ollama-local-chat'}
+$ProviderBody = @{
+    display_name=$Provider.display_name;provider_kind='LOCAL';adapter_type='OPENAI_COMPATIBLE'
+    base_url='http://ollama:11434';secret_reference=$null;is_enabled=$true
+}
+Api Put '/internal/ai/admin/providers/ollama-local' $ProviderBody
+$ModelBody = @{
+    provider_code='ollama-local';display_name=$Model.display_name
+    provider_model_name=$Model.provider_model_name;model_kind='CHAT'
+    context_window=32768;max_output_tokens=512;is_enabled=$true
+}
+Api Put '/internal/ai/admin/models/ollama-local-chat' $ModelBody
+Api Get "/internal/ai/admin/tenants/$Tenant/configuration" $null
+$Config = @{
+    default_provider_code='ollama-local';default_model_code='ollama-local-chat'
+    is_enabled=$true;max_output_tokens=256
+    daily_total_token_budget=100000;monthly_total_token_budget=1000000
+}
+Api Put "/internal/ai/admin/tenants/$Tenant/configuration" $Config
+```
+
+PUT là full replacement; nullable bỏ qua sẽ thànhNULL. Code ổn định, model code
+scoped theo provider_code. Secret chỉ env://NAME reference; NULL xóa reference.
+Model/provider identity đã có execution không được đổi gây sai lịch sử409.
+Enabled tenant phải dùng enabled CHAT defaults cùng provider; disabled preconfiguration
+được phép. Limit positive/null; zero/negative/oversize422. Daily UTC Budget=00:00→ngày
+sau; Monthly UTC Budget=ngày1→tháng sau, không rolling30days. NULL unlimited, không phải0.
+Giảm budget không xóa used/reserved; tăng áp dụng ngay. Không DELETE/reset usage API.
+
+### 4. Token Usage Query trước/sau grounded assistant
+
+```powershell
+$Before = Api Get "/internal/ai/admin/tenants/$Tenant/token-usage" $null
+$Context = @{
+    tenant_id=$Tenant;source_type='APPROVED';external_source_id="admin-$Run"
+    external_document_id="admin-doc-$Run";source_version='v1'
+    content='Admin budget verification reference is BUDGET-RAG-73. Association members discuss solar partnerships.'
+}
+Api Put '/internal/ai/context/documents' $Context $CallHeaders
+$Question = @{
+    tenant_id=$Tenant;retrieval_query='budget verification reference'
+    user_message='What is the admin budget verification reference? Answer concisely.'
+}
+$H = @{}+$CallHeaders; $H['Idempotency-Key'] = "assistant-$Run"
+$Answer = Api Post '/internal/ai/assistant/answer' $Question $H
+$Answer
+$After = Api Get "/internal/ai/admin/tenants/$Tenant/token-usage" $null
+$Before.daily; $After.daily
+$After.daily.used_tokens - $Before.daily.used_tokens
+```
+
+Usage trả daily/monthly: period_start/end,budget,used_tokens,reserved_tokens,
+remaining_tokens,unlimited,reset_at. Unlimited remainingNULL; finite remaining>=0.
+Ranking/upload/extraction/chunking/retrieval/persistence không gọi model nên không
+tiêu quota. Explanation/assistant/engagement đi qua shared execution budget.
+
+### 5. 429 Budget Rejection → tăng budget → retry key mới
+
+```powershell
+$Small = @{}+$Config
+$Small['daily_total_token_budget']=1; $Small['monthly_total_token_budget']=1
+Api Put "/internal/ai/admin/tenants/$Tenant/configuration" $Small
+$H = @{}+$CallHeaders; $H['Idempotency-Key'] = "blocked-$Run"
+try {
+    Api Post '/internal/ai/assistant/answer' $Question $H | Out-Null
+    throw 'Budget request unexpectedly succeeded'
+} catch {
+    if (-not $_.Exception.Response -or [int]$_.Exception.Response.StatusCode -ne 429) { throw }
+    if ($_.ErrorDetails.Message) { $Failure=$_.ErrorDetails.Message | ConvertFrom-Json } else {
+        $Reader=New-Object System.IO.StreamReader($_.Exception.Response.GetResponseStream())
+        $Failure=$Reader.ReadToEnd() | ConvertFrom-Json
+    }
+    if ($Failure.code -ne 'AI_TOKEN_BUDGET_EXCEEDED') { throw 'Unexpected failure' }
+}
+Api Put "/internal/ai/admin/tenants/$Tenant/configuration" $Config
+$H = @{}+$CallHeaders; $H['Idempotency-Key'] = "raised-$Run"
+Api Post '/internal/ai/assistant/answer' $Question $H
+Api Get "/internal/ai/admin/tenants/$Tenant/token-usage" $null
+```
+
+Reservation/Reconciliation dùng PostgreSQL advisory transaction lock theo tenant;
+conversation lock trước tenant lock. Commit reservation rồi mới gọi provider,
+không giữ tenant lock/SQL transaction trong network I/O. Replay không charge lại.
+Actual vs Estimated Usage: actual từ provider finalizes ACTUAL_PROVIDER_USAGE;
+missing/contradictory usage charge full reservation với ESTIMATED_RESERVATION,
+không ghi estimate thành AiExecution actual. Clear failure release; timeout/cancel/
+crash chưa rõ giữ RESERVED, Stale Reservation Recovery mặc định600s/batch100 qua
+startup/existing maintenance finalize conservative. Không worker/retry thứ hai.
+Exact Tokenizer Limitation: ceil(final content chars/4) không chính xác tuyệt đối;
+actual overrun được giữ thật, quota sau đó chặn. Mọi cap NULL dùng output reservation
+default4096 (AI_TOKEN_RESERVATION_DEFAULT_OUTPUT_TOKENS); không thêm time quota.
+
+Kết quả thật qwen2.5:3b: assistant461/9/470, engagement558/56/614, conversation
+494/26/520 rồi542/16/558, raised retry461/9/470. Tổng2632 khớp usage provider,
+execution, reservation finalized và delta daily/monthly; reserved0. Estimate history
+412→455, actual input494→542. Fixture chỉ giữ số liệu/role/call-count trong memory;
+429 gây0 provider calls, fixture đã gỡ và provider URL đã trả về http://ollama:11434.
+TXT/PDF/DOCX RAG, AI-only restart/history4, fresh-conversation history0/deactivation PASS.
+23/23 automated workflows,74.70s;16tables/184columns/7migrations,no drift.
+Per-user/plan/cost, real IAM issuance, Internet provider và Billing entitlements chưa có.

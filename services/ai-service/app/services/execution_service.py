@@ -22,6 +22,7 @@ from app.services.execution_grounding import ExecutionGrounding
 from app.services.model_selector import ModelSelector, PostgresModelRepository, SelectedModel
 from app.services.secret_resolver import EnvironmentSecretResolver, SecretResolver
 from app.services.output_validation import OutputValidator
+from app.services.token_budget import TokenBudget, lock_tenant
 
 SuccessWriter = Callable[[AsyncSession, UUID, str], Awaitable[None]]
 
@@ -49,8 +50,9 @@ def request_fingerprint(request: ExecutionRequest, selection: SelectedModel, gro
 
 
 class ExecutionService:
-    def __init__(self, database: Database, selector: ModelSelector, transport: ProviderTransport, secrets: SecretResolver):
+    def __init__(self, database: Database, selector: ModelSelector, transport: ProviderTransport, secrets: SecretResolver, settings: Settings | None = None):
         self.database, self.selector, self.transport, self.secrets = database, selector, transport, secrets
+        self.budget = TokenBudget(database, settings or Settings(AI_ENVIRONMENT="Test"))
 
     async def execute(self, request: ExecutionRequest, *, grounding: ExecutionGrounding | None = None,
                       prompt: PromptContract | None = None, validator: OutputValidator | None = None,
@@ -67,6 +69,9 @@ class ExecutionService:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None
         if isinstance(claim, ExecutionResult):
             return claim
+        claim, output_cap = claim
+        selection = replace(selection, max_output_tokens=output_cap)
+        completion = None
         try:
             credential = self.secrets.resolve(selection.secret_reference)
             # Transaction A is committed and no ORM connection/transaction is
@@ -77,16 +82,16 @@ class ExecutionService:
                 completion = replace(completion, content=validator.validate(completion.content))
         except asyncio.CancelledError:
             try:
-                await asyncio.shield(self._finish(claim, "CANCELLED", ErrorCode.CANCELLED))
+                await asyncio.shield(self._finish(claim, "CANCELLED", ErrorCode.CANCELLED, completion=completion))
             except Exception:
                 pass  # Best effort; bounded stale recovery repairs a surviving claim.
             raise
         except ExecutionError as failure:
             code = validator.failure_code if validator is not None and failure.code == ErrorCode.INVALID_RESPONSE else failure.code
-            await self._finish(claim, "FAILED", code)
+            await self._finish(claim, "FAILED", code, completion=completion)
             raise ExecutionError(code, claim) from None
         except Exception:
-            await self._finish(claim, "FAILED", ErrorCode.UNAVAILABLE)
+            await self._finish(claim, "FAILED", ErrorCode.UNAVAILABLE, completion=completion)
             raise ExecutionError(ErrorCode.UNAVAILABLE, claim) from None
         finally:
             credential = None  # Limit the resolved credential reference lifetime.
@@ -94,7 +99,7 @@ class ExecutionService:
             await self._finish(claim, "SUCCEEDED", completion=completion, success_writer=success_writer)
         except asyncio.CancelledError:
             try:
-                await asyncio.shield(self._finish(claim, "CANCELLED", ErrorCode.CANCELLED))
+                await asyncio.shield(self._finish(claim, "CANCELLED", ErrorCode.CANCELLED, completion=completion))
             except Exception:
                 pass
             raise
@@ -102,7 +107,7 @@ class ExecutionService:
             if success_writer is not None:
                 # The success/result transaction rolled back together. Never
                 # automatically repeat the already-completed provider operation.
-                await self._finish(claim, "FAILED", ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE)
+                await self._finish(claim, "FAILED", ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE, completion=completion)
                 raise ExecutionError(ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE, claim) from None
             raise
         return ExecutionResult(claim, "SUCCEEDED", selection.provider_id, selection.model_id,
@@ -110,7 +115,7 @@ class ExecutionService:
                                output_tokens=completion.output_tokens, total_tokens=completion.total_tokens,
                                retrieved_chunk_count=grounding.retrieved_chunk_count if grounding else None)
 
-    async def _claim(self, request: ExecutionRequest, selection: SelectedModel, fingerprint: str | None, grounding: ExecutionGrounding | None = None, prompt: PromptContract | None = None) -> UUID | ExecutionResult:
+    async def _claim(self, request: ExecutionRequest, selection: SelectedModel, fingerprint: str | None, grounding: ExecutionGrounding | None = None, prompt: PromptContract | None = None) -> tuple[UUID, int] | ExecutionResult:
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)
         identity = uuid4()
@@ -129,7 +134,8 @@ class ExecutionService:
             ).returning(AiExecution.id)
             inserted = await session.scalar(statement)
             if inserted is not None:
-                return inserted
+                cap = await self.budget.reserve(session, inserted, request, selection.max_output_tokens)
+                return inserted, cap
             # PostgreSQL's partial unique index arbitrates concurrent claimers.
             existing = await session.scalar(select(AiExecution).where(
                 AiExecution.tenant_id == request.tenant_id, AiExecution.capability == request.capability,
@@ -148,6 +154,8 @@ class ExecutionService:
     async def _finish(self, identity: UUID, status: str, error: ErrorCode | None = None, completion: ProviderCompletion | None = None, success_writer: SuccessWriter | None = None) -> None:
         try:
             async with self.database.sessions.begin() as session:
+                tenant = await session.scalar(select(AiExecution.tenant_id).where(AiExecution.id == identity))
+                await lock_tenant(session, tenant)
                 values = {"status": status, "completed_at": utc_now(), "updated_at": utc_now(), "error_code": error.value if error else None}
                 if completion is not None:
                     values.update(input_tokens=completion.input_tokens, output_tokens=completion.output_tokens, total_tokens=completion.total_tokens)
@@ -158,6 +166,12 @@ class ExecutionService:
                     # A recovery winner cannot be overwritten by a late provider
                     # completion, nor gain a fabricated advisory success row.
                     raise ExecutionError(ErrorCode.STALE_RECOVERED, identity)
+                if completion is not None:
+                    await self.budget.reconcile(session, identity, actual_total=completion.total_tokens)
+                elif error is not None and error.value in TokenBudget.CLEAR_FAILURES:
+                    await self.budget.reconcile(session, identity, clear_failure=True)
+                # Timeout/cancel/unknown failure leaves RESERVED for bounded
+                # conservative stale recovery, never frees possibly spent quota.
                 if success_writer is not None and completion is not None:
                     await success_writer(session, identity, completion.content)
                     await session.flush()
@@ -173,4 +187,4 @@ def create_execution_service(database: Database, settings: Settings) -> Executio
     if database.provider_capacity is None:
         database.provider_capacity = ProviderCapacity(settings)
     return ExecutionService(database, ModelSelector(PostgresModelRepository(database), settings.environment),
-                            OpenAiCompatibleTransport(settings, database.provider_capacity), EnvironmentSecretResolver())
+                            OpenAiCompatibleTransport(settings, database.provider_capacity), EnvironmentSecretResolver(), settings)

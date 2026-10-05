@@ -11,6 +11,7 @@ from app.models import AiConversation, AiConversationMessage
 from app.services.conversations import lock_key
 from sqlalchemy import text
 from app.services.execution_recovery import ExecutionRecovery
+from app.services.token_budget import TokenBudget
 from app.services.errors import ErrorCode, ExecutionError
 
 
@@ -83,6 +84,7 @@ async def maintenance_loop(database, settings, logger):
             # Sequential cycles cannot overlap within this process. Row locks and
             # SKIP LOCKED protect explicitly enabled maintenance on other replicas.
             recovered = await recovery.recover_stale()
+            await TokenBudget(database, settings).recover_stale()
             counts = await purge.purge_obsolete()
             logger.info("maintenance_completed recovered=%d documents=%d chunks=%d candidates=%d conversations=%d messages=%d",
                 recovered, counts.context_documents_deleted, counts.context_chunks_deleted, counts.candidates_deleted,

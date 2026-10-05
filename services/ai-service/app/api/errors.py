@@ -19,6 +19,8 @@ def safe_error(request: Request, code: str, status: int):
 
 
 def domain_status(code: ErrorCode):
+    if code == ErrorCode.TOKEN_BUDGET_EXCEEDED:
+        return 429
     if code == ErrorCode.CONVERSATION_NOT_FOUND:
         return 404
     if code in (ErrorCode.CONVERSATION_INACTIVE, ErrorCode.CONVERSATION_EXPIRED, ErrorCode.CONVERSATION_MESSAGE_LIMIT_REACHED):

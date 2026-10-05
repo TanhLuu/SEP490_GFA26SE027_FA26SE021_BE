@@ -9,7 +9,7 @@ Membership/Connection/Event/Payment/IAM state or accesses sibling databases.
 ## Transport and authentication
 
 For optional local provider testing, see the
-[Ollama Docker guide](AI-SERVICE-OLLAMA-DOCKER-GUIDE.md). All eleven internal
+[Ollama Docker guide](AI-SERVICE-OLLAMA-DOCKER-GUIDE.md). All eleven business
 operations require verified service JWT. The local signing script
 is developer tooling, NOT an IAM issuer; never mount its private key into AI.
 Recommendation ranking makes zero provider calls; explanation/assistant/engagement
@@ -20,12 +20,13 @@ No JWT is forwarded to the provider; LOCAL without credential adds no Authorizat
 Base URL is deployment-provisioned; canonical host port unresolved and gateway
 not routed yet. Container HTTP 8080 sits behind external ingress/TLS.
 
-All eleven operations require:
+All business/admin operations require:
 - Authorization: Bearer <externally issued service JWT>.
 - X-Correlation-Id: one required 1–128 character ASCII symbolic value
   (`A-Z a-z 0-9 . _ : -`).
-- Content-Type: application/json for the ten JSON operations;
-  multipart/form-data with a boundary for document upload.
+- Content-Type: application/json for JSON writes (ten business operations plus
+  three admin PUTs); multipart/form-data with a boundary for document upload.
+  Admin GETs do not require Content-Type.
 - Idempotency-Key: optional single value with the same 1–128 character pattern.
   Effective only for recommendation/explanation/assistant/engagement. Projection
   ingestion deduplicates by identity/version; deactivation is idempotent state.
@@ -116,7 +117,7 @@ version uses the existing transition and never reactivates historical replay.
 Raw files remain transient; approved extracted context uses existing persistence,
 1200-character chunks / 150 overlap defaults, tenant-scoped FTS and assistant.
 Upload itself adds no table/migration. Current conversation baseline:
-14 tables / 159 columns / 6 migrations / 0 external FKs.
+16 tables / 184 columns / 7 migrations / 0 external FKs.
 
 | Error | HTTP / meaning |
 | --- | --- |
@@ -380,8 +381,8 @@ physical removal; upstream must approve privacy/retention. No content logging.
 | AI_CONVERSATION_MESSAGE_TOO_LARGE | 413; stored/combined input character ceiling |
 | AI_ASSISTANT_INVALID_RESPONSE | 502; invalid/oversized provider answer, no pair |
 
-Common JWT/correlation/body/provider errors still apply. Development14 paths/14
-operations; Production Swagger/OpenAPI/ReDoc404. New migration `9bf31ea6c420`,
+Common JWT/correlation/body/provider errors still apply. Development20 paths/21
+operations; Production Swagger/OpenAPI/ReDoc404. Conversation migration `9bf31ea6c420` is preserved; current head `b7d402ce18a9`,
 two tables `ai_conversations` (8 columns) and `ai_conversation_messages` (8).
 Existing document/RAG/authority boundaries remain intact.
 
@@ -432,40 +433,78 @@ Evidence: [model selector](../services/ai-service/app/services/model_selector.py
 [provider parsing](../services/ai-service/app/providers/openai_compatible.py),
 [execution persistence](../services/ai-service/app/services/execution_service.py),
 [RAG budgeting](../services/ai-service/app/services/grounded_execution.py).
-The outgoing `max_tokens` is minimum of the three non-null caps; all-null omits it
-and uses provider default. Output character validators apply separately after the
-provider response. Missing usage remains null; malformed/out-of-range counters
-are rejected. Current Ollama qwen2.5:3b returns real usage: observed215 input,
-11 output,226 total matched the exact saved execution. No provider-specific
-tokenizer exists: **EXACT PRE-CALL INPUT TOKEN COUNT: NOT GUARANTEED**.
-Upload cannot bypass RAG character budgeting. Context_window is not a quota.
-Daily/monthly/per-user/plan quotas, pricing/currency costs, token reservation,
-distributed token limiting and AI billing settlement are **NOT IMPLEMENTED**.
-Service JWT authentication tokens and AI model tokens are unrelated counters.
+The outgoing max_tokens additionally fits finite daily/monthly remaining-input
+allowances; all output/time-period limits null uses bounded reservation default4096.
+Output character validators apply separately after response. Missing/contradictory usage
+remains unknown; malformed/out-of-range counters are rejected. Current actual Ollama
+usage is documented in the README (historical pre-admin usage215/11/226 remains history).
+No provider tokenizer exists: **EXACT PRE-CALL INPUT TOKEN COUNT: NOT GUARANTEED**.
+Upload cannot bypass RAG character budgeting. Context_window is metadata, not a quota.
+Daily/monthly budgets, reservations and tenant concurrency are implemented below;
+per-user/plan/cost/Billing integration is not. JWT and model tokens are separate.
 
-## Current Super Admin AI Configuration Status
+## AI Administration
 
-No SUPER_ADMIN definition was found in the inspected current repository IAM
-scaffold; earlier external implementation cannot be inferred from this checkout.
-No new IAM code or role policy is introduced here.
+DIRECT SUPER_ADMIN USER AUTHORIZATION: **NOT IMPLEMENTED / NOT VERIFIED**.
+Current IAM is scaffold. SERVICE-MEDIATED AI ADMIN CONFIGURATION: **IMPLEMENTED**.
+Admin service authorization reuses RS256 trust and general subjects, then requires
+exact membership in `AI_ADMIN_SERVICE_SUBJECTS` (default empty, subset, <=100 valid
+symbolic entries). No browser user token, X-Role/X-Admin/X-User or request role grants access.
+Upstream must authorize its admin user and platform/tenant action. Missing/invalidJWT401,
+non-admin verified service403, allowed admin200. Authorization precedes body validation.
+GET needs JWT/correlation, no content-type; PUT needs application/json. Responses no-store.
 
-| Callable AI Super Admin operation | Current implementation |
-| --- | --- |
-| Configure model context_window | NOT IMPLEMENTED |
-| Configure model max_output_tokens | NOT IMPLEMENTED |
-| Configure tenant max_output_tokens | NOT IMPLEMENTED |
-| Configure daily/monthly/per-user/plan quota | NOT IMPLEMENTED |
-| Configure provider metadata | NOT IMPLEMENTED |
-| Configure provider secret reference | NOT IMPLEMENTED |
-| Retrieve raw provider secret | NOT IMPLEMENTED; prohibited boundary |
+| Method | Path after `/internal/ai/admin` | Contract |
+| --- | --- | --- |
+| GET | /providers | Existing safe metadata array; secret reference only, never resolved value |
+| PUT | /providers/{provider_code} | display_name, provider_kind LOCAL/REMOTE, adapter_type OPENAI_COMPATIBLE, base_url, is_enabled; optional secret_reference/null |
+| GET | /models | Existing model metadata array |
+| PUT | /models/{model_code} | provider_code, display_name, provider_model_name, model_kind CHAT/EMBEDDING, is_enabled; nullable context_window/max_output_tokens |
+| GET | /tenants/{tenant_id}/configuration | Existing defaults/output/daily/monthly metadata; missing404 |
+| PUT | /tenants/{tenant_id}/configuration | default_provider_code, default_model_code, is_enabled; nullable max_output_tokens/daily_total_token_budget/monthly_total_token_budget |
+| GET | /tenants/{tenant_id}/token-usage | Current daily/monthly counters, no historical execution SUM |
 
-Evidence: [actual internal routes](../services/ai-service/app/api/routes/integration.py)
-contain eleven domain/application operations, no admin configuration endpoint.
-The only other routes are health/readiness/system info. ORM configuration is
-persisted operational metadata, not an exposed admin API. Future administration
-needs an authenticated upstream admin contract and delegated tenant/platform
-authorization. Never trust X-Role/caller-declared admin identity or replace a
-service JWT with an IAM user JWT. `AiProvider.secret_reference` remains a reference:
-[EnvironmentSecretResolver](../services/ai-service/app/services/secret_resolver.py)
-accepts `env://NAME`, resolves externally without caching; `secret://` unsupported.
-No raw provider key column, response, new secret-management API or bypass exists.
+PUT is full operational replacement; omitted nullable values become null, including
+secret_reference (removes reference, not a secret-store operation). Codes stay stable.
+Model codes are unique per provider: provider_code disambiguates model PUT; no global
+code redesign. Historical provider kind/adapter and model name/kind cannot change
+after executions (409 AI_ADMIN_HISTORICAL_IDENTITY_CONFLICT). Other uniqueness conflicts409.
+No DELETE/reset endpoints; lifecycle uses is_enabled. Text bounded/nonblank/no controls;
+unknown fields/raw secret fields422. Provider URL credentials/query/fragment rejected400
+AI_ADMIN_PROVIDER_CONFIGURATION_INVALID; REMOTE requires HTTPS except existing Test loopback.
+secret_reference only `env://NAME`, never resolved on GET. No caller execution URL override.
+Missing provider404; enabled tenant defaults must be related enabled CHAT provider/model400
+AI_ADMIN_DEFAULTS_INVALID. Disabled tenant preconfiguration may reference disabled defaults.
+Model limits positive/null INT32, max_output<=context_window when both present. Tenant
+budgets positive/null BIGINT <=9223372036854775807, strict integers; zero/negative/oversize422.
+context_window is metadata, not exact tokenizer enforcement. Tenant UUID is external, no FK.
+
+## Token Budget / Token Usage Query
+
+JWT authentication is distinct from provider model tokens. Daily UTC calendar day,
+monthly UTC calendar month; null limit is unlimited, not zero. Each usage period returns
+period_start/period_end/budget/used_tokens/reserved_tokens/remaining_tokens/unlimited/reset_at.
+Finite remaining=max(budget-used-reserved,0); unlimited remaining=null. Lower limits do
+not rewrite usage; higher limits apply next request. No reset or billing/currency semantics.
+
+Shared execution estimates final system+RAG+history+current message content chars/4
+(ceil), reserves input+output transactionally, then releases tenant lock before provider I/O.
+Output cap=min(non-null model, tenant, application request, daily/monthly remaining-input).
+All limits null uses bounded output reservation default4096; this is explicitly configurable,
+not a finite daily/monthly quota. Nonpositive allowance429 AI_TOKEN_BUDGET_EXCEEDED before
+provider call. Normal HTTP capability DTOs still do not accept arbitrary provider/output overrides.
+
+Actual vs estimated usage: provider facts stay in AiExecution. Valid actual total finalizes
+ACTUAL_PROVIDER_USAGE and releases unused reservation; missing/contradictory usage charges
+full ESTIMATED_RESERVATION without fabricating execution tokens. Actual overrun is truthful
+and blocks future calls as appropriate. Without exact tokenization, pre-call enforcement
+is conservative but not mathematically exact. Provider/DB cannot be globally atomic.
+Known clear failures release; ambiguous timeout/cancel/crash retains quota until conservative
+stale recovery (600s default, batch100), existing startup/maintenance only, no automatic retry.
+
+Concurrency: PostgreSQL tenant transaction advisory lock before first period creation,
+unique tenant/kind/start + one reservation/execution. Conversation session lock -> tenant
+budget lock -> execution/reservation rows; budget never acquires conversation lock.
+Replay returns existing metadata/content=null with no second call/reservation/charge.
+Ranking/upload/extraction/chunking/retrieval/persistence alone cost zero provider tokens.
+Per-user/plan quotas, subscription/entitlement integration, cost ledger and RabbitMQ deferred.

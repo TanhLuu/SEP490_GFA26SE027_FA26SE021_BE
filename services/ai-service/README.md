@@ -12,7 +12,7 @@ async, asyncpg and Alembic; PEP 621 packaging with pip. AI owns only `ai_db` /
   not probability/confidence; ranking does not call an AI provider.
 - Versioned `v1` recommendation explanation, grounded assistant and structured
   advisory engagement analysis through the OPENAI_COMPATIBLE transport.
-- Eleven authenticated backend-to-backend operations under `/internal/ai`.
+- Eighteen authenticated backend-to-backend operations (11 business + 7 admin) under `/internal/ai`.
   Upstream services own end-user/tenant authorization. AI cannot grant roles or
   change Membership, Connection, Event, Invoice or Payment state.
 - RS256 service JWT verification, public-key rotation, safe errors, bounded bodies/
@@ -55,7 +55,7 @@ without trust exposes health/docs but cannot authorize business calls. No automa
 `GET /health/ready`: PostgreSQL readiness 200/503.
 `GET /api/system/info`: service/version/environment only.
 Development/Test Swagger: `/swagger`, JSON: `/swagger/v1/swagger.json`,
-**14 paths / 14 operations**. Production Swagger/OpenAPI/ReDoc disabled.
+**20 paths / 21 operations**. Production Swagger/OpenAPI/ReDoc disabled.
 
 Seed requires Development plus `DevelopmentSeed__Enabled=true`. It creates one
 disabled provider/model using a non-resolving secret reference; repeated/concurrent
@@ -77,11 +77,11 @@ integration, not model quality. Internet-provider status stays unverified.
 
 ## Final verification baseline
 
-- PostgreSQL **18.6**; **14 business tables / 159 columns / 6 migrations**.
-- **15 RESTRICT internal FKs / 0 external FKs / 63 CHECK / 14 UNIQUE / 14 PK**.
-- **44 indexes / 34 unique / 2 GIN**; schema/model drift: **NONE**.
-- Post-release conversation memory: **20 discovered / 20 passed / 0 failed / 0 skipped,
-  60.36s**; the original 18 workflows plus two grouped conversation workflows.
+- PostgreSQL **18.6**; **16 business tables / 184 columns / 7 migrations**.
+- **18 RESTRICT internal FKs / 0 external FKs / 72 CHECK / 16 UNIQUE / 16 PK**.
+- **51 indexes / 38 unique / 2 GIN**; schema/model drift: **NONE**.
+- Post-release admin/token budgets: **23 discovered / 23 passed / 0 failed / 0 skipped**;
+  original 20 workflows plus three grouped admin/token workflows; final **74.70s**. Pre-change baseline: 20/20, 62.80s.
   Isolated PostgreSQL and controlled HTTP provider; Report 5 retains release history.
 - Docker build/Production smoke pass; runtime **app / UID 1654**.
 - Dependency/import/static checks, clean/repeat migration, seed idempotency,
@@ -109,7 +109,7 @@ UAT was not executed.
 ## Canonical documentation
 
 - [Runbook](../../docs/AI-SERVICE-RUNBOOK.md): installation, configuration, operations.
-- [Integration](../../docs/AI-SERVICE-INTEGRATION.md): all eleven internal route contracts.
+- [Integration](../../docs/AI-SERVICE-INTEGRATION.md): all eighteen internal operation contracts.
 - [Swagger guide](../../docs/AI-SERVICE-SWAGGER-TEST-GUIDE.md): Development smoke.
 - [Report 5 master source](../../docs/testing/AI-SERVICE-TEST-REPORT-SOURCE.md):
   self-contained verified evidence/formal cases; no Office files generated.
@@ -139,25 +139,41 @@ Image-only PDF returns `AI_DOCUMENT_TEXT_NOT_FOUND`; **OCR NOT IMPLEMENTED**.
 
 Dependencies added: `python-multipart` (verified 0.0.32), `pypdf` (6.19.0),
 `python-docx` (1.2.0). Real `qwen2.5:3b` grounded TXT, PDF, DOCX paragraph and table
-smoke PASS. Current Development OpenAPI **14 paths / 14 operations**, Production docs 404.
-Docker image `bizconnect-ai:conversation-dev`; runtime remains app/1654/HTTP8080.
+smoke PASS. Current Development OpenAPI **20 paths / 21 operations**, Production docs 404.
+Docker image `bizconnect-ai:admin-token-dev`; runtime remains app/1654/HTTP8080.
 Reproduction commands: [Ollama upload guide](../../docs/AI-SERVICE-OLLAMA-DOCKER-GUIDE.md#document-upload-and-grounded-rag).
 
-## Token Usage and Limits
+## Token Budget: Daily UTC / Monthly UTC
 
-`AiExecution.input_tokens/output_tokens/total_tokens` store real provider
-`usage.prompt_tokens/completion_tokens/total_tokens`, nullable when absent.
-Real Ollama audit: **215/11/226**, compared exactly with the same saved execution.
-`AiModel.context_window` is metadata, not exact pre-call enforcement. Effective
-output is minimum of non-null `AiModel.max_output_tokens`,
-`AiTenantConfiguration.max_output_tokens`, `ExecutionRequest.requested_max_output_tokens`,
-sent as `max_tokens`; all null means provider default. The request override exists
-in the application DTO, not current assistant/explanation/engagement HTTP DTOs.
-No exact tokenizer: chunk `token_estimate=ceil(character_count/4)` is an estimate.
-RAG context budget defaults to 8000 encoded characters including provenance;
-only selected whole chunks reach the model. Daily/monthly/per-user/plan quotas,
-cost accounting, reservations and distributed token settlement are not implemented.
-Authentication JWTs are separate from model token usage.
+JWT is an authentication token. AI model tokens are provider input + output;
+daily/monthly budgets are operational limits, not money, credits or requests.
+`daily_total_token_budget` and `monthly_total_token_budget` are positive nullable
+BIGINT values: null means unlimited for that period; zero is invalid. Periods are
+UTC calendar day and calendar month; rollover creates new counters, preserving history.
+
+All provider-backed execution reserves `ceil(final message content chars / 4)`
+estimated input plus capped output in PostgreSQL before network I/O. Final messages
+include system instructions, selected RAG, conversation history and current input.
+Effective output is the minimum of normal model/tenant/application-request limits
+and each finite period's `budget-used-reserved-estimated_input` allowance.
+If no positive allowance exists: **429 AI_TOKEN_BUDGET_EXCEEDED**, zero provider calls.
+If every output/time-period limit is null, the explicit bounded reservation default
+is 4096 output tokens (`AI_TOKEN_RESERVATION_DEFAULT_OUTPUT_TOKENS`), not a time quota.
+`context_window` remains metadata, not exact tokenization enforcement.
+
+Actual trustworthy usage stays in AiExecution and finalizes quota with
+`ACTUAL_PROVIDER_USAGE`. Missing/contradictory usage leaves actual fields unknown
+and charges the full reservation with `ESTIMATED_RESERVATION`. Unused reservation
+is released; actual overruns remain truthful and reduce future capacity. Without
+exact provider tokenization, pre-call enforcement is conservative, not mathematically exact.
+Clear failures release; timeout/cancel/unknown outcomes retain reservation for bounded
+conservative stale recovery (default600s) at startup/existing maintenance, never provider retry.
+
+Tenant transaction advisory lock serializes reserve/reconcile/config updates;
+conversation lock comes first. No tenant lock/SQL transaction spans provider I/O.
+Replay charges once. Ranking, extraction, chunking, retrieval and persistence alone
+consume zero model tokens. Per-user/plan quotas, money/cost ledger and Billing
+entitlement integration are not implemented.
 
 ## Bounded Conversation Memory
 
@@ -197,18 +213,35 @@ Replay checks stable caller-input hash before fresh history, returns same execut
 duplicate=true/content=null, no second call/pair. Changed logical input conflicts;
 mutable model/RAG/history do not invalidate a completed conversation replay.
 
-Two new tables only: `ai_conversations`, `ai_conversation_messages`; new head
-`9bf31ea6c420`. No seeded chats, provider envelope, system/RAG bundle or JWT storage;
+Conversation memory added `ai_conversations` and `ai_conversation_messages` in
+preserved migration `9bf31ea6c420`; current head is `b7d402ce18a9`. No seeded chats, provider envelope, system/RAG bundle or JWT storage;
 no body/history logging. Conversation content requires upstream privacy approval.
 See [tested PowerShell flow](../../docs/AI-SERVICE-OLLAMA-DOCKER-GUIDE.md#bounded-conversation-memory).
 
-## Current Super Admin AI Configuration Status
+## AI Administration / Super Admin Authorization Boundary
 
-The inspected current IAM checkout is scaffold; it contains no `SUPER_ADMIN`
-definition, so this branch cannot establish the IAM role implementation. AI has
-no callable admin API for model context/output limits, tenant output limits,
-quota, provider metadata or secret references. All are **NOT IMPLEMENTED** as
-admin APIs; persisted metadata is not an administration endpoint. Future upstream
-authenticated admin integration needs an authoritative contract. No X-Role bypass
-or caller-declared admin identity was added. Providers keep `secret_reference`;
-`env://NAME` resolves externally at runtime, no raw secret is stored/returned.
+**DIRECT SUPER_ADMIN USER AUTHORIZATION: NOT IMPLEMENTED / NOT VERIFIED.**
+The inspected IAM checkout is scaffold, without an authoritative SUPER_ADMIN contract.
+**SERVICE-MEDIATED AI ADMIN CONFIGURATION: IMPLEMENTED.** Seven operations under
+`/internal/ai/admin` configure providers/models/tenant limits and query token usage.
+Verified service JWT -> general exact subject allowlist -> dedicated
+`AI_ADMIN_SERVICE_SUBJECTS` exact allowlist. Admin defaults empty, requires general
+allowlist membership, rejects blanks/wildcards/>100 entries. Missing/invalidJWT401;
+normal service403; authorized admin200. No X-Role/header/body bypass or direct browser API.
+Upstream admin-owning service must enforce user/tenant/platform authorization.
+
+Providers use existing metadata and external `env://NAME` references, never raw keys;
+LOCAL trusted HTTP allowed, REMOTE HTTPS, TLS verification/redirect restrictions preserved.
+Models are provider-scoped; PUT requires provider_code, preserving existing identities.
+Active tenant configuration needs enabled CHAT defaults; disabled preconfiguration is
+allowed. Lowering budgets preserves consumed/reserved history and blocks future calls;
+raising applies immediately. No DELETE or usage-reset API exists.
+See [admin contracts](../../docs/AI-SERVICE-INTEGRATION.md#ai-administration) and
+[tested PowerShell](../../docs/AI-SERVICE-OLLAMA-DOCKER-GUIDE.md#ai-administration-and-token-budget).
+
+Real local qwen2.5:3b audit: assistant461/9/470, engagement558/56/614,
+conversation494/26/520 then542/16/558, raised-budget retry461/9/470.
+All five actual totals exactly match execution, finalized reservation and UTC counters;
+delta2632, reserved0. Small-budget429 caused zero model calls. History estimate412->455.
+TXT/text-PDF/DOCX grounding and AI-only restart/isolation/deactivation pass.
+Historical Report5 stays unchanged; Internet provider/real IAM issuance remain unverified.
