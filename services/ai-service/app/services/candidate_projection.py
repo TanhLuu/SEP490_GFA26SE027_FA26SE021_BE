@@ -30,6 +30,8 @@ class CandidateProjectionService:
             request = CandidateProjectionRequest.model_validate(request.model_dump())
         except ValidationError:
             raise ExecutionError(ErrorCode.MATCH_INVALID_INPUT) from None
+        if request.external_candidate_id.startswith("cm:"):
+            raise ExecutionError(ErrorCode.MATCH_INVALID_INPUT)
         profile = normalize_match_text(request.profile_text, self.settings, profile=True)
         fingerprint = hashlib.sha256(profile.encode("utf-8")).hexdigest()
         if self.database.sessions is None:
@@ -59,6 +61,8 @@ class CandidateProjectionService:
             raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE) from None
 
     async def deactivate_candidate(self, tenant_id: UUID, external_candidate_id: str) -> bool:
+        if external_candidate_id.startswith("cm:"):
+            raise ExecutionError(ErrorCode.MATCH_INVALID_INPUT)
         if not external_candidate_id.strip() or len(external_candidate_id) > 128:
             raise ExecutionError(ErrorCode.MATCH_INVALID_INPUT)
         if self.database.sessions is None:

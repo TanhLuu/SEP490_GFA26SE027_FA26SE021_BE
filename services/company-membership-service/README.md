@@ -133,7 +133,7 @@ Sau crypto, /api/accounts/me kiểm tra ACTIVE/verified account và accountId kh
 
 Kestrel giới hạn body toàn cục 1MiB; business controllers có RequestSizeLimit riêng 65.536 bytes. Vượt giới hạn tương ứng→413 REQUEST_TOO_LARGE, không raw diagnostics. Description/information text≤4000, decision reason≤2000, Company contact value≤500; các giới hạn UUID/enum/version/page≤100/search≤255/hierarchy/UTC hiện có được giữ. Không binary upload, không schema change.
 
-Suite giữ **19 discovered =5 Unit+14 Integration/System**; thêm assertion vào existing workflows, không thêm Fact/Theory. Current fresh Phase8 result/evidence nằm ở test-report §6. HTTPS5102, Development110paths145operations, ProductionSwagger404; Docker app/UID1654/HTTP8080. Controlled AMQPS consumer kiểm tra CA/hostname/ACL; không đánh đồng với external Production deployment.
+Lịch sử Phase8: **19 discovered =5 Unit+14 Integration/System**; kết quả Phase8 nằm ở test-report §6. Phase smart-context hiện tại: **21 passed =5 Unit+16 Integration/System, failed0/skipped0**, thêm hai broad workflows producer/bootstrap và signer/allowlist. HTTPS5102, Development110paths145operations, ProductionSwagger404; Docker app/UID1654/HTTP8080. Controlled AMQPS consumer kiểm tra CA/hostname/ACL; không đánh đồng với external Production deployment.
 
 Real IAM deployment/public trust, external Production AMQPS certificate/credentials/ACL và real MoMo transaction vẫn chưa verified. Company Outbox publisher, renewal/proration/recalculation/refund policy/Event Fee/Platform Subscription vẫn deferred.
 
@@ -171,3 +171,30 @@ Controlled full test suite dùng actual Billing image/publisher + PostgreSQL + R
 
 Final Report 5 source đã được tổng hợp ở Phase 8; §6 ghi kết quả mới, §7 giữ lịch sử riêng, §9–10 có 5 Unit +14 Integration formal cases. Chưa tạo file Office hoặc thực hiện human UAT.
 HISTORY Phase6 fresh full suite: **19/19 passed =5 Unit+14 Integration/System;failed0/skipped0**, 10 ordinary API workflows+3 broker workflows subsets. Baseline78 assertion steps retained in16 grouped workflows; no critical assertions deleted. Build0errors/0warnings, EF no drift;HTTPS live/ready/UI/JSON200,110paths145operations,ProductionSwagger404. PAID/duplicate/commit-barrier/DLQ/durable-retry/outage/recovery/canonicalCompose+volume E2E PASS. HISTORY Billing401/401 hashes/status unchanged; Historical Phase6 preservation; Phase8 Git publication/preservation is recorded in current §6. Source scan no foreign Billing DB in production, no auth/TLS bypass/real secrets;75 frozen persistence/entity files unchanged. Report5 finalized in the canonical source; human sign-off remains`<TBD>`.
+
+## AI smart-context producer
+
+Đã thêm operator command `--sync-ai-context`: đọc snapshot Company/Membership theo
+tenant, phân trang, gửi HTTP có JWT RS256 vào AI. Không thêm public API, broker,
+table/migration hay quyền cho user. Company outbox publisher vẫn chưa triển khai.
+Bootstrap dữ liệu cũ và reconciliation định kỳ dùng cùng command; repeat an toàn,
+không mutate nguồn, không giữ DB transaction trong lúc gọi HTTP. Chưa có automatic
+event sync; deployment phải chọn lịch chạy phù hợp freshness và chạy lại từ page1
+sau thay đổi đồng thời hoặc lỗi giữa chừng.
+
+Eligible = Company ACTIVE + Membership ACTIVE; PENDING_FEE/SUSPENDED/EXPIRED/CANCELLED
+không đóng góp aggregate. Không tự phát minh rule chuyển trạng thái theo EndsAt.
+Tenant lấy từ Membership; Company không tự là member mọi tenant. Chỉ profile PUBLIC,
+Industry.Code active và tên capability/product PUBLIC/ACTIVE được gửi. Private profile
+active chỉ đóng góp count, không xuất chi tiết. Inactive gửi IDs/versions, không profile.
+Không gửi tax/legal/contact/token/document/invoice/bank. Company.Version bao phủ profile
+và child writes; Membership.Version bao phủ lifecycle. Industry catalog hiện read-only;
+out-of-band catalog mutation không tăng version bị AI từ chối409.
+
+AI dùng `ai_match_candidates` và namespace `cm:<CompanyId>`, giữ vector version,
+chống stale/replay; không đổi lexical ranking. Không query DB của AI; chỉ own Company
+repository + authenticated HTTP. Sync/bootstrap/aggregate **0 provider calls/0 tokens**.
+Production HTTPS + explicit authority allowlist; signer secrets cấp ngoài source.
+Xem [operator runbook](docs/COMPANY-MEMBERSHIP-RUNBOOK.md#ai-context-sync)
+và [integration contract](../../docs/AI-SERVICE-INTEGRATION.md#companymembership-smart-context).
+Schema vẫn32 tables/278 columns/2 migrations, EF no drift; build0 errors/0 warnings.

@@ -22,6 +22,8 @@ from app.schemas.integration import ConversationBody, ConversationCreateBody
 from app.services.conversations import ConversationService
 from app.schemas.event_planning import EventPlanningBody, EventPlanningResponse
 from app.services.event_planning import EventPlanningService
+from app.schemas.company_membership import CompanyMembershipSnapshot
+from app.services.company_membership import CompanyMembershipProjection
 
 DESCRIPTION = "Internal service-to-service: requires trusted-authority service JWT. Not for browser/frontend. Upstream owning service enforces end-user and tenant authorization."
 router = APIRouter(prefix="/internal/ai", tags=["Internal / service-to-service"], dependencies=[Depends(require_service_call)])
@@ -38,6 +40,14 @@ def command(schema, **values):
 def response(request, call, result):
     from fastapi.responses import JSONResponse
     return JSONResponse(jsonable_encoder(result), headers={"X-Correlation-Id":call.correlation_id})
+
+
+@router.put("/company-memberships", description=DESCRIPTION + " Company-owned, bounded authoritative snapshot; no provider call.")
+async def sync_company_membership(body: CompanyMembershipSnapshot, request: Request, call: Call):
+    if call.subject != "company-membership-service":
+        raise BoundaryError("AI_AUTH_CALLER_FORBIDDEN", 403)
+    result = await CompanyMembershipProjection(request.app.state.database, request.app.state.settings).ingest(body)
+    return response(request, call, result)
 
 
 @router.post("/events/plan", description=DESCRIPTION + " Advisory proposal only; human review required. No Event is created. Replay returns metadata with proposal=null.",

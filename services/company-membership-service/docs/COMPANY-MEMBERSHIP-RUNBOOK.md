@@ -190,3 +190,37 @@ Queue binding cần write queue/read exchange; DLX queue declaration cần read 
 Automated prerequisites: Docker; built current Company Phase7 image và read-only Billing Phase7 image; built read-only migrate/seed Billing probe. Không build/write Billing để làm test pass. Ba broker workflows nằm trong14 Integration: E2E/duplicate/commit barrier; poison/DLQ/retry; AMQPS+least privilege+Docker outage/recovery/volume. AMQPS dùng CA/leaf/CRL/credentials ephemeral, native chain/name/revocation validation không đổi. Fixture thêm đúng public CA một ngày vào current-user trust store và gỡ đúng thumbprint trong finally. Windows có thể yêu cầu xác nhận trust CA bằng hộp thoại hệ điều hành; không sửa certificate policy để bỏ xác nhận. Không có certificate callback/trust-all. Dọn đúng owned containers/temp CA, giữ shared postgres-pgvector.
 
 Manual IAM/Swagger cần external public trust và IAM session thật; thiếu cấu hình503, không bypass. Production broker cần external CA/certificate/hostname/credentials/ACL; controlled local pass không chứng minh production broker hoặc payment provider reachable.
+
+## AI context sync
+
+Operator deployment phải cấp `ConnectionStrings__DefaultConnection` của Company,
+`AiContext__BaseUrl` (HTTPS root), `AiContext__AllowedAuthority` (exact host:port),
+`AiServiceAuthentication__Issuer`, `Audience`, `KeyId`, `PrivateKeyPem` từ secret store.
+AI cấp matching public trust và allowlist `company-membership-service`. Signer dùng
+RSA≥2048/RS256/JWT120s, sub=service, jti/iat/nbf/exp; không sid/sst, không user JWT.
+Không ghi key/token vào Markdown, source hoặc stdout.
+
+Sau khi inject config, chạy từ repository root:
+
+```powershell
+dotnet run --project services/company-membership-service/src/BizConnect.CompanyMembership.API --no-launch-profile -- --sync-ai-context --tenant=<TENANT_UUID> --page=1 --page-size=50 --max-pages=10
+```
+
+Không mở HTTP listener. Output `AI_SYNC_OK Sent=N NextPage=DONE` hoặc page tiếp theo;
+continue với `--page=<NextPage>`. Size1..100, max-pages1..100, page1..100000. Mỗi tenant
+chạy riêng; inactive cũng được gửi để vô hiệu hóa projection cũ. Retry/rebuild bằng
+full pass từ page1; duplicate no-op, stale ignored, conflict cùng version dừng an toàn.
+Snapshot RepeatableRead mỗi page; commit trước HTTP. Schedule reconciliation theo
+freshness deployment; concurrent edits/inserts cần full pass tiếp theo. Đây là sync
+nội bộ explicit, không phải durable event publisher hay endpoint dành cho FE.
+
+Development Docker/loopback HTTP chỉ khi `ASPNETCORE_ENVIRONMENT=Development` và
+`AiContext__AllowLocalHttp=true`, host phải loopback hoặc alias `ai-service`, authority
+vẫn explicit. Production không nhận opt-in này. Certificate validation không bypass.
+Missing config/signing key→AI_SYNC_NOT_CONFIGURED; downstream denial/conflict→
+AI_SYNC_REJECTED; network→AI_SYNC_UNAVAILABLE; timeout→AI_SYNC_TIMEOUT. Nonzero exit
+cần điều tra safe category rồi repeat, không log raw HTTP body/token/exception.
+
+Current full suite21/21 (5 Unit+16 Integration), build0 errors/warnings, no model drift.
+Hai workflow mới kiểm bootstrap/privacy/paging/tenant/lifecycle và signed HTTP/allowlist/
+missing trust. Existing Phase8 Report5 history không thay đổi.

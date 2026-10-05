@@ -4,8 +4,8 @@ Canonical port is unresolved; use an available temporary host port such as 18080
 Start with external ai_db connection and trust configured per runbook:
 `python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18080 --no-access-log --no-server-header`.
 Open http://127.0.0.1:18080/swagger; JSON /swagger/v1/swagger.json.
-Current inventory: **21 paths / 22 operations**, including **19 internal operations**
-(12 business,7 admin), plus3 health/system operations.
+Current inventory: **22 paths / 23 operations**, including **20 internal operations**
+(13 business,7 admin), plus3 health/system operations.
 Production /swagger, /swagger/v1/swagger.json, /redoc, /docs, /openapi.json: **404**.
 
 These are backend-service tests; Swagger is not a frontend authorization path.
@@ -211,7 +211,7 @@ Inspect usage through authorized `GET /internal/ai/admin/tenants/{tenant_id}/tok
 valid actual usage raises used_tokens and clears reserved_tokens. Missing usage charges
 the existing conservative estimate, not fabricated actual tokens. Proposal and input
 are transient. Execution status is not Event status. Review/edit/confirm is mandatory;
-AI cannot create/publish/register/pay. Community & Event apply-to-DRAFT and smart context
+AI cannot create/publish/register/pay. Community & Event apply-to-DRAFT and B2B
 producers are not integrated. Model suggestions are not guarantees of attendance or availability.
 
 The backend supplies a strict DTO-derived JSON schema to the provider; callers do
@@ -220,3 +220,32 @@ verification passed3/3: manufacturing/technology932tokens, online SME874tokens,
 hybrid logistics935tokens. Each made one model call; replay made none, reserved0.
 This used temporary2048 output limits, restored to model512/tenant256 afterwards.
 Do not expect an ordinary256-token allowance to fit every complete proposal.
+
+## Company/Membership projection checks
+
+Bootstrap using the [Company operator command](AI-SERVICE-RUNBOOK.md#companymembership-bootstrap)
+and externally provisioned trust. Swagger tests require a verified Company service
+JWT; do not use a user login token. `PUT /internal/ai/company-memberships` body:
+tenant_id/company_id/membership_id/company_version/membership_version/eligible plus
+optional public display_name/description/industries/capabilities/products. See the
+[exact contract](AI-SERVICE-INTEGRATION.md#companymembership-smart-context).
+
+| Check | Expected |
+| --- | --- |
+| No token / bad signature or account JWT |401 |
+| Other allowlisted service, even X-Role SUPER_ADMIN |403 |
+| Unknown private/bank field, invalid UUID/version, >20 labels, inactive with profile data |422 |
+| Valid current snapshot |200 APPLIED |
+| Exact replay |200 DUPLICATE; no new candidate version |
+| Any stale version component |200 STALE_IGNORED; active state unchanged |
+| Changed content at identical versions |409 AI_MATCH_CANDIDATE_VERSION_CONFLICT |
+| Higher membership version, eligible false, profile null/arrays empty |200 APPLIED; excluded from matching/aggregate |
+| Generic candidate write/deactivate external ID starting cm: |400 AI_MATCH_INVALID_INPUT |
+| Event plan with local members and explicit caller context |Both sources retained, one provider call |
+| Event plan with no local members |Existing behavior, projection not required |
+| Tenant A planning after Tenant B sync |No Tenant B labels/counts |
+| Combined context exceeds bound |400 before provider call (oversized request DTO422) |
+
+Sync/bootstrap/aggregate require **zero model calls and token charges**. Aggregate
+is internal planning context, not a new public read/export endpoint. Real-local
+Ollama verification does not verify live IAM issuance, Internet AI or production deployment.

@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.OpenApi.Models;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args.Where(x => x != "--sync-ai-context").ToArray());
 // APIs accept document metadata, never binary uploads. Bound JSON intake before model binding.
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1024 * 1024);
 
@@ -32,6 +32,25 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
+
+// Operator-only bootstrap/reconciliation mode. No HTTP export endpoint or end-user auth bypass.
+if (args.Contains("--sync-ai-context", StringComparer.Ordinal))
+{
+    try
+    {
+        var tenant = Guid.Parse(app.Configuration["tenant"] ?? "");
+        var page = app.Configuration.GetValue("page", 1);
+        var size = app.Configuration.GetValue("page-size", 50);
+        var maxPages = app.Configuration.GetValue("max-pages", 10);
+        using var scope = app.Services.CreateScope();
+        var result = await scope.ServiceProvider.GetRequiredService<AiContextSync>().RunAsync(tenant, page, size, maxPages, CancellationToken.None);
+        Console.WriteLine($"AI_SYNC_OK Sent={result.Sent} NextPage={result.NextPage?.ToString() ?? "DONE"}");
+    }
+    catch (BusinessException e) { Console.Error.WriteLine(e.Code); Environment.ExitCode = 1; }
+    catch (Exception) { Console.Error.WriteLine("AI_SYNC_FAILED"); Environment.ExitCode = 1; }
+    await app.DisposeAsync();
+    return;
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();

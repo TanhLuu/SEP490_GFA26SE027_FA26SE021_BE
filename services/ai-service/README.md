@@ -55,7 +55,7 @@ without trust exposes health/docs but cannot authorize business calls. No automa
 `GET /health/ready`: PostgreSQL readiness 200/503.
 `GET /api/system/info`: service/version/environment only.
 Development/Test Swagger: `/swagger`, JSON: `/swagger/v1/swagger.json`,
-**21 paths / 22 operations**. Production Swagger/OpenAPI/ReDoc disabled.
+**22 paths / 23 operations**. Production Swagger/OpenAPI/ReDoc disabled.
 
 Seed requires Development plus `DevelopmentSeed__Enabled=true`. It creates one
 disabled provider/model using a non-resolving secret reference; repeated/concurrent
@@ -80,7 +80,8 @@ integration, not model quality. Internet-provider status stays unverified.
 - PostgreSQL **18.6**; **16 business tables / 184 columns / 7 migrations**.
 - **18 RESTRICT internal FKs / 0 external FKs / 72 CHECK / 16 UNIQUE / 16 PK**.
 - **51 indexes / 38 unique / 2 GIN**; schema/model drift: **NONE**.
-- Event Planning stabilization: **25 discovered / 25 passed / 0 failed / 0 skipped**, **88.56s**;
+- Company/Membership smart context: **28 discovered / 28 passed / 0 failed / 0 skipped**, **123.40s**.
+  Added three broad projection/aggregate/planning workflows. Historical Event Planning stabilization: **25/25**, **88.56s**;
   unchanged 23 workflows plus two grouped Event Planning workflows. Historical pre-Event baseline: **23/23**, **79.58s**.
   Isolated PostgreSQL and controlled HTTP provider; Report 5 retains release history.
 - Docker build/Production smoke pass; runtime **app / UID 1654**.
@@ -139,7 +140,7 @@ Image-only PDF returns `AI_DOCUMENT_TEXT_NOT_FOUND`; **OCR NOT IMPLEMENTED**.
 
 Dependencies added: `python-multipart` (verified 0.0.32), `pypdf` (6.19.0),
 `python-docx` (1.2.0). Real `qwen2.5:3b` grounded TXT, PDF, DOCX paragraph and table
-smoke PASS. Current Development OpenAPI **21 paths / 22 operations**, Production docs 404.
+smoke PASS. Current Development OpenAPI **22 paths / 23 operations**, Production docs 404.
 Docker image `bizconnect-ai:event-planning-dev`; runtime remains app/1654/HTTP8080.
 Reproduction commands: [Ollama upload guide](../../docs/AI-SERVICE-OLLAMA-DOCKER-GUIDE.md#document-upload-and-grounded-rag).
 
@@ -278,8 +279,8 @@ model call/charge. Preserve the first proposal in the authorized upstream workfl
 See [Event Planning contract](../../docs/AI-SERVICE-INTEGRATION.md#event-planning-copilot)
 and [Swagger flow](../../docs/AI-SERVICE-SWAGGER-TEST-GUIDE.md#event-planning).
 
-Community & Event apply-to-DRAFT integration, Company/Membership and B2B context
-producers, dedicated IAM permission, subscription entitlement, Notification
+Community & Event apply-to-DRAFT integration, B2B context producers,
+dedicated IAM permission, subscription entitlement, Notification
 invitations and Insights forecasting are **NOT IMPLEMENTED**. Direct end-user
 SUPER_ADMIN authentication in AI is not implemented. Real IAM service issuance
 and Internet providers remain unverified; provider and DB are not globally atomic.
@@ -302,3 +303,53 @@ cap can still truncate a full proposal and correctly yield502. No Event was crea
 This verifies local integration, not factual quality, venue/speaker availability,
 real IAM issuance or Internet-provider operation. Schema remains16tables/184columns/
 7migrations; Alembic comparison has no drift. Report5 history is unchanged.
+
+## Company/Membership smart context
+
+Implemented: Company-owned, paginated operator sync → authenticated
+`PUT /internal/ai/company-memberships` → existing `ai_match_candidates` →
+deterministic local aggregate → Event Planning. No new table, migration or broker.
+Only allowlisted `company-membership-service` may publish this contract. Deployment
+provisions the RS256 issuer/audience/key trust externally; this is not verified IAM issuance.
+
+Company and Membership must both be `ACTIVE` to count. No invented expiry transition:
+Company owns membership lifecycle. Non-active records publish minimal version tombstones.
+Private profiles still contribute to the eligible count but expose no profile fields.
+Public profile descriptions, industry **codes**, and at most20 PUBLIC/ACTIVE capability
+and product names are projected; no contacts, legal/tax, billing, tokens or attachments.
+
+`cm:<CompanyId>` is reserved in generic candidate APIs; matching remains COMPANY,
+PostgreSQL FTS and deterministic lexical ranking. Real Company/Membership versions
+form a vector: stale component ignored, duplicate unchanged state no-op, changed data
+at identical versions409. Latest version markers survive opt-in retention cleanup.
+Industry catalog is read-only in current APIs; out-of-band catalog edits without a
+Company version change conflict safely rather than silently overriding ordered data.
+
+Aggregate: eligible member count, industry/capability/product counts; stable frequency/
+label ordering, at most20 labels per group,6000 UTF-8 bytes, no company-name list.
+Caller context stays intact; aggregate appears separately as `local_company_membership`.
+Combined snapshot ≤24000 UTF-8 bytes and the existing final execution input bound.
+No projection keeps the previous API behavior. Sync/bootstrap/aggregation use zero
+provider calls or token charges. Last-synchronized data is advisory, not guaranteed live.
+
+Production bootstrap/reconciliation is explicit and repeatable; schedule the Company
+operator command at the required freshness interval and repeat from page1 after a
+concurrent source edit or interrupted run. There is no automatic Company event publisher.
+See [contract](../../docs/AI-SERVICE-INTEGRATION.md#companymembership-smart-context)
+and [operator steps](../../docs/AI-SERVICE-RUNBOOK.md#companymembership-bootstrap).
+Development inventory is now **22 paths / 23 operations**; Production docs remain404.
+
+Fresh verification: Company21/21, AI28/28, Platform Critical18/18; failed0/skipped0,
+Company build0 errors/warnings, both new Docker images built. Six-service smoke:
+all live/ready200, running with restartCount0. AI16/184/7 and Company32/278/2 unchanged,
+both drift checks clean. No Full331, Report5/Office or other service source changes.
+
+Real Company operator sync bootstrapped tenant A (two eligible + one suspended) and
+tenant B (one eligible), repeated A without adding candidate versions (four rows).
+Real Ollama `qwen2.5:3b` proposal **Manufacturing-Tech Connect Summit** passed with
+caller member_segments omitted; wire observer confirmed local A aggregate and strict
+schema, one model call, usage **654 input /285 output /939 total**, reserved0.
+Replay made no call/charge; temporary output limits2048 were restored. A prior
+harness connection failure retained an uncertain reservation; the existing timed
+recovery finalized its conservative estimate without resetting counters or retrying
+the provider. This is local controlled deployment evidence, not live IAM/Internet verification.

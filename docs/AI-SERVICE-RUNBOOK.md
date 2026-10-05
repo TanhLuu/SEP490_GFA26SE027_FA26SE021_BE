@@ -479,3 +479,53 @@ Use this image with the existing external environment/public-key mount and Docke
 network prerequisites above. Temporary output2048 was restored to model512/tenant256
 after each test. Requests/proposals were not persisted. Local Development RSA signing
 is not live IAM issuance, and a proposal does not guarantee an Event outcome.
+
+## Company/Membership bootstrap
+
+Company has an outbox table but no Company publisher. Use the explicit operator
+command; no broker topology or public export endpoint was added. It reads only the
+Company database and sends signed HTTP snapshots to AI, which reads only ai_db.
+
+Prerequisites: migrated own databases, Company deployment signing key, matching
+AI trust issuer/audience/kid and allowlisted `company-membership-service`. Set Company
+external configuration (environment/user secrets/secret store; never commit values):
+
+| Key | Meaning |
+| --- | --- |
+| ConnectionStrings__DefaultConnection | Company-owned database/role |
+| AiContext__BaseUrl | AI HTTPS root URL, no path/query/credentials |
+| AiContext__AllowedAuthority | Exact deployment host:port |
+| AiServiceAuthentication__Issuer / Audience / KeyId | Match AI provisioned trust |
+| AiServiceAuthentication__PrivateKeyPem | External RSA private PEM ≥2048 bits |
+
+After those values are injected, from repository root:
+
+```powershell
+dotnet run --project services/company-membership-service/src/BizConnect.CompanyMembership.API --no-launch-profile -- --sync-ai-context --tenant=<TENANT_UUID> --page=1 --page-size=50 --max-pages=10
+```
+
+The command does not start an HTTP listener. `AI_SYNC_OK Sent=N NextPage=DONE`
+completes that tenant; otherwise continue using returned `NextPage`. Page size1..100,
+max-pages1..100, page1..100000. Run separately for each approved tenant. Partial error
+exits nonzero with safe code; repeat from page1 safely. Schedule full reconciliation
+at the chosen freshness interval; concurrent inserts/edits require another full pass.
+No source mutation/deletion, secrets or raw snapshots are logged by the new code.
+
+Production requires verified HTTPS. Only Development with explicit
+`AiContext__AllowLocalHttp=true` allows HTTP to loopback or Docker alias `ai-service`,
+still with exact AllowedAuthority and real service JWT. Never bypass certificate
+validation/auth. No real IAM service-token issuance is implied by operator signing.
+
+Verify aggregate consumption using Event Planning without caller member_segments;
+count provider calls in a transient controlled observer, reconcile existing token-usage
+API, require reserved0, then replay and confirm no extra call/charge. Sync/aggregate
+must create no execution/accounting record. Keep returned plan for authorized human
+review; AI never creates Event state. Current suite28/28; schema16/184/7, no drift.
+
+Verified local flow: tenant A2 eligible/1 suspended, tenant B1 eligible; repeat A
+kept four candidate versions. Real `qwen2.5:3b` request without member_segments:
+Manufacturing-Tech Connect Summit, usage654/285/939, one call, actual-usage finalization,
+reserved0 and replay no additional call. Six-service live/ready200, AI22/23 and
+Company110/145 Development inventory; five Production AI documentation URLs404.
+Temporary test databases, signing keys and diagnostic containers are removed after
+verification; operator reruns require newly provisioned external configuration.

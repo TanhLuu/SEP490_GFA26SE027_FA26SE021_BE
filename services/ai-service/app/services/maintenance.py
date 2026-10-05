@@ -3,7 +3,8 @@ import asyncio
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sqlalchemy import and_, delete, exists, or_, select
+from sqlalchemy import BigInteger, and_, case, cast, delete, exists, func, or_, select
+from sqlalchemy.orm import aliased
 
 from app.db.base import utc_now
 from app.models import AiContextChunk, AiContextDocument, AiMatchCandidate, AiRecommendationResult
@@ -52,7 +53,19 @@ class ProjectionMaintenance:
                 chunks_deleted = (await session.execute(delete(AiContextChunk).where(AiContextChunk.document_id.in_(docs)))).rowcount
                 docs_deleted = (await session.execute(delete(AiContextDocument).where(AiContextDocument.id.in_(docs)))).rowcount
             referenced = exists(select(AiRecommendationResult.id).where(AiRecommendationResult.candidate_id == AiMatchCandidate.id))
-            candidates = (await session.scalars(select(AiMatchCandidate.id).where(obsolete(AiMatchCandidate), ~referenced, self.settings.projection_purge_after_days > 0)
+            newer = aliased(AiMatchCandidate)
+            def source_component(row, position):
+                return case((row.source_version.like("cm:%"), cast(func.split_part(row.source_version, ":", position), BigInteger)), else_=-1)
+            has_newer = exists(select(newer.id).where(newer.tenant_id == AiMatchCandidate.tenant_id,
+                newer.external_candidate_id == AiMatchCandidate.external_candidate_id,
+                newer.candidate_type == AiMatchCandidate.candidate_type,
+                or_(source_component(newer, 3) > source_component(AiMatchCandidate, 3),
+                    and_(source_component(newer, 3) == source_component(AiMatchCandidate, 3),
+                         source_component(newer, 4) > source_component(AiMatchCandidate, 4)))))
+            # Keep the latest Company version marker, including inactive minimal tombstones.
+            # Purging it would let an old replay reactivate a former member after retention.
+            purgeable = or_(~AiMatchCandidate.external_candidate_id.startswith("cm:"), has_newer)
+            candidates = (await session.scalars(select(AiMatchCandidate.id).where(obsolete(AiMatchCandidate), ~referenced, purgeable, self.settings.projection_purge_after_days > 0)
                 .order_by(AiMatchCandidate.updated_at, AiMatchCandidate.id).limit(self.BATCH_SIZE)
                 .with_for_update(skip_locked=True))).all()
             candidates_deleted = 0

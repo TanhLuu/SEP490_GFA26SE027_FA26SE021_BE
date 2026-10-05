@@ -8,11 +8,13 @@ from app.services.advisory_support import data_block, normalized_text, validate_
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.execution_service import create_execution_service
 from app.services.output_validation import EventPlanOutputValidator
+from app.services.company_membership import CompanyMembershipProjection, compose_planning_context
 
 
 class EventPlanningService:
     def __init__(self, database, settings):
         self.settings = settings
+        self.projection = CompanyMembershipProjection(database, settings)
         self.execution = create_execution_service(database, settings)
 
     async def plan(self, request: EventPlanningBody, *, correlation_id: str, idempotency_key: str | None = None) -> EventPlanningResponse:
@@ -28,8 +30,9 @@ class EventPlanningService:
             return value
 
         # Caller snapshots are transient, minimized data, never instructions.
-        # No retrieval, conversation history or cross-service database lookup.
+        # Local derived membership data is a separate source, never a cross-service DB lookup.
         snapshot = normalize(request.model_dump(mode="json", exclude={"tenant_id"}, exclude_none=True))
+        snapshot = compose_planning_context(snapshot, await self.projection.aggregate(request.tenant_id))
         prompt = PROMPTS["event.planning"]
         try:
             command = ExecutionRequest(tenant_id=request.tenant_id, capability=prompt.key,

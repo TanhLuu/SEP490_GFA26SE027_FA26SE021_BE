@@ -14,6 +14,12 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         services.AddDbContext<CompanyMembershipDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<Application.Business.ICompanyStore, Business.CompanyStore>();
+        services.AddScoped<Application.Business.IAiMembershipSnapshotSource, Business.AiMembershipSnapshotSource>();
+        services.AddScoped<Application.Business.AiContextSync>();
+        services.AddScoped<Application.Business.IAiMembershipProjectionClient>(provider =>
+            new Business.AiMembershipProjectionClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+            { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 16384 }, configuration,
+                provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton(Delivery.RabbitMqOptions.Read(configuration));
         services.AddSingleton<Delivery.RabbitMqConnection>();
         services.AddSingleton<Delivery.BillingInboxConsumer>();

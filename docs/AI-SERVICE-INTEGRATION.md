@@ -581,7 +581,74 @@ Callers retain/review the first proposal according to their own authorized reten
 Future boundary: Association user → Community & Event authorizes user/tenant →
 bounded request/snapshots → AI proposal → Community & Event human review/edit/confirm →
 owning service validates business rules and creates Event DRAFT. This caller/apply
-workflow is **NOT INTEGRATED**. Company/Membership member context and B2B NEED/OPPORTUNITY
-producers, dedicated IAM Event-AI permission, subscription entitlement, invitations
+workflow is **NOT INTEGRATED**. B2B NEED/OPPORTUNITY producers,
+dedicated IAM Event-AI permission, subscription entitlement, invitations
 and Insights forecasting/post-event analysis are deferred. No events/routing keys or
-producer payload contracts are invented. No sibling database access or code changes.
+broker producer contracts are invented. No sibling database access.
+
+## Company/Membership smart context
+
+`PUT /internal/ai/company-memberships` requires the existing verified RS256 service
+JWT, general service allowlist, `sub=service=company-membership-service`, correlation
+header and JSON. Other allowed services403; anonymous401; user JWT401. Upstream
+Company operator controls tenant selection; a request tenant ID is not user authorization.
+Deployment supplies issuer/audience/public trust and Company signing key externally.
+No public export/bootstrap endpoint, browser access, identity headers or IAM change.
+
+Example minimized public snapshot (UUIDs are synthetic):
+
+```json
+{
+  "tenant_id":"11111111-1111-4111-8111-111111111111",
+  "company_id":"30000000-0000-4000-8000-000000000001",
+  "membership_id":"50000000-0000-4000-8000-000000000001",
+  "company_version":0,"membership_version":0,"eligible":true,
+  "display_name":"Public business","description":"Public manufacturing profile",
+  "industries":["MANUFACTURING"],"capabilities":["Automation"],"products":[]
+}
+```
+
+Company source mapping: Membership.TenantId/CompanyId/MembershipId/Version and
+Company.Version; eligibility requires both statuses ACTIVE. Membership states
+PENDING_FEE/SUSPENDED/EXPIRED/CANCELLED contribute zero. Applications are not members.
+No separate automatic time-window rule is invented: lifecycle state remains authoritative.
+Profile fields require explicit CompanyVisibilityPolicy PROFILE/PUBLIC; private
+profile active members count but have null display/description and empty labels.
+Industries use active Industry.Code via CompanyIndustry; capability/product names
+require PUBLIC/ACTIVE and parent public profile. No tax/legal/contact/financial data.
+
+Bounds: public display255, description4000, each label160 characters, at most20 labels
+per field. UUIDs nonzero; versions nonnegative signed64-bit. Inactive snapshots must
+contain no profile data. Unknown fields422. Existing obvious-secret/text normalization
+still applies. Internal producer truncates selected labels safely at Unicode boundaries.
+
+AI reuses candidate type COMPANY and external ID `cm:<CompanyId>`; source_version
+is `cm:<MembershipId>:<Membership.Version>:<Company.Version>`. Current Company schema
+uniquely identifies Company/Tenant membership. Identity advisory lock serializes writes.
+Same vector+content200 DUPLICATE; any older component200 STALE_IGNORED; same vector
+different content or different MembershipId409 AI_MATCH_CANDIDATE_VERSION_CONFLICT.
+Otherwise200 APPLIED, historical version inactive, new version active only if eligible.
+Responses contain status/candidate_id/is_active. Generic candidate update/deactivation
+cannot overwrite the reserved `cm:` namespace. Retention keeps the newest minimal
+tombstone/version marker; old replay cannot revive a removed member after purge.
+
+Current Industry catalog has no mutation API/version. Out-of-band catalog edits at
+unchanged Company versions fail with409; do not invent a catalog sequence or force overwrite.
+Repeat from page1 after concurrent source edits. Snapshot pages are RepeatableRead,
+bounded ≤100 memberships; network calls happen after the source transaction commits.
+No durable automatic event publication/retry is claimed. Explicit scheduled reconciliation
+is required for freshness; this contract bootstraps existing data and future state alike.
+
+Aggregate is computed locally in PostgreSQL, scoped by tenant and active Company-owned
+candidates: count + industry/capability/product counts, frequency-descending then label
+ordering, ≤20 labels/group, ≤6000 UTF-8 bytes. No individual company names. Counts
+describe eligible last-synchronized members, not live authoritative totals; private or
+unclassified members remain in total but may be absent from category distributions.
+Sync/bootstrap/aggregate use **0 provider calls / 0 token charge**.
+
+Event Planning retains caller context and adds a separate `local_company_membership`
+structured source. Combined snapshot ≤24000 UTF-8 bytes, plus existing final-message
+bound; over-limit input fails safely before provider execution. Both sources are untrusted
+reference data. No local projection means unchanged behavior. Local facts never authorize
+an Event; strict DTO-derived response schema, schema fingerprint, one call/no retry/no
+fallback, and existing token accounting remain unchanged. Current Dev inventory22/23.
