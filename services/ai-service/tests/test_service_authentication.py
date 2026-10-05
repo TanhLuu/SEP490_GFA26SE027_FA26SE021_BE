@@ -47,6 +47,9 @@ async def test_service_authentication_and_internal_api_contract_workflow(tmp_pat
                     keys.token(changes={"iat":now-180,"nbf":now-180,"exp":now-60}),
                     keys.token(changes={"iat":now+120,"nbf":now+120,"exp":now+240}),keys.token(omit=("sub",)),
                     keys.token(omit=("service",)),keys.token(changes={"service":"different"}),
+                    keys.token(omit=("jti",)),keys.token(changes={"jti":"not-a-uuid"}),
+                    keys.token(changes={"jti":"00000000-0000-0000-0000-000000000000"}),
+                    keys.token(changes={"jti":123}),keys.token(changes={"jti":None}),
                     keys.token(changes={"sid":str(uuid4()),"sst":str(uuid4())}),keys.token(changes={"exp":now+3600}),
                     keys.token(changes={"sub":keys.subject+"-suffix","service":keys.subject+"-suffix"})]
                 for token in failures:

@@ -1,0 +1,264 @@
+# AI Service Runbook
+
+## Scope and prerequisites
+
+Operate only `services/ai-service` and AI-owned PostgreSQL. Python 3.12, pip,
+PostgreSQL 18 and Docker are the verified stack. Windows host Python was unavailable
+during the final audit; Linux Python 3.12 in Docker executed installation/tests.
+AI is advisory; owning services retain identity, authorization and domain truth.
+
+Canonical host port **UNRESOLVED**; gateway **NOT ROUTED YET**. Example host 18080
+is temporary. Container HTTP 8080 requires external ingress/TLS/network controls.
+
+## Install and database
+
+From `services/ai-service`:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -e ".[dev]"
+.\.venv\Scripts\python -m pip check
+```
+
+Use an externally provisioned, least-privilege `ai_user` and AI-owned `ai_db`.
+Supply `ConnectionStrings__DefaultConnection` as an external environment value:
+`postgresql+asyncpg://ai_user:<URL_ENCODED_PASSWORD>@<DB_HOST>:5432/ai_db`.
+Do not copy a real credential into files or Markdown. Startup does not migrate.
+
+```powershell
+.\.venv\Scripts\python -m alembic upgrade head
+.\.venv\Scripts\python -m alembic upgrade head # safe no-op
+.\.venv\Scripts\python -m alembic check
+```
+
+Baseline: 12 business tables, 143 columns, 5 migrations; current head
+`6822b9193ee8`. Never downgrade shared data. Historical Phase 2 downgrade may
+conflict with newer keys reused across capabilities; no data deletion workaround.
+
+## Configuration inventory
+
+Variables are read from environment; `.env.example` is illustrative and is not
+loaded automatically. None of the following represents a configured real secret.
+
+| Key | Default / policy |
+| --- | --- |
+| AI_ENVIRONMENT | Production; Development/Test also accepted |
+| AI_LOG_LEVEL | INFO; controlled safe event logs |
+| ConnectionStrings__DefaultConnection | Unset; PostgreSQL asyncpg URL |
+| DevelopmentSeed__Enabled | false; effective only in Development |
+| AI_PROVIDER_TIMEOUT_SECONDS | 30; 0.05–120 seconds, finite |
+| AI_IAM_ISSUER | Required in Production; Dev/Test default https://localhost:5100 |
+| AI_IAM_AUDIENCE | Required in Production; Dev/Test default bizconnect.local |
+| AI_IAM_EXPECTED_KID | Legacy exact key identity, no wildcard |
+| AI_IAM_PUBLIC_KEY_PATH | Legacy external RSA PUBLIC PEM path |
+| AI_IAM_TRUSTED_KEYS_JSON | Optional 1–16 exact unique kid/public_key_path entries; overrides legacy pair |
+| AI_ALLOWED_SERVICE_SUBJECTS | Required exact comma-separated service subjects, each 1–100 symbolic chars |
+| AI_EXECUTION_STALE_AFTER_SECONDS | 300; 30–86400 |
+| AI_PROVIDER_MAX_CONCURRENCY | 8; 1–128 per process |
+| AI_PROVIDER_QUEUE_TIMEOUT_SECONDS | 2; 0.05–30, finite |
+| AI_INTERNAL_MAX_BODY_BYTES | 262144; 1024–4194304 |
+| AI_CONTEXT_MAX_DOCUMENT_CHARS | 100000; 1–1000000 |
+| AI_CONTEXT_CHUNK_SIZE_CHARS | 1200; 1–16000 |
+| AI_CONTEXT_CHUNK_OVERLAP_CHARS | 150; 0–15999, less than chunk size |
+| AI_RAG_DEFAULT_TOP_K / AI_RAG_MAX_TOP_K | 5 / 10; each 1–100, default <= maximum |
+| AI_RAG_MAX_CONTEXT_CHARS | 8000; 1–24000 including encoded provenance/delimiters |
+| AI_MATCH_MAX_PROFILE_CHARS | 20000; 1–100000 |
+| AI_MATCH_MAX_QUERY_CHARS | 4000; 1–16000 |
+| AI_MATCH_DEFAULT_TOP_K / AI_MATCH_MAX_TOP_K | 5 / 20; each 1–100, default <= maximum |
+| AI_EXPLANATION_MAX_INPUT_CHARS | 12000; 1–24000 combined subject/profile/display name |
+| AI_EXPLANATION_MAX_OUTPUT_CHARS | 3000; 1–8000 |
+| AI_ASSISTANT_MAX_INPUT_CHARS | 8000; 1–16000 |
+| AI_ASSISTANT_MAX_OUTPUT_CHARS | 4000; 1–8000 |
+| AI_ENGAGEMENT_MAX_INPUT_CHARS | 12000; 1–24000 |
+| AI_ENGAGEMENT_MAX_RATIONALE_CHARS | 3000; 1–8000 |
+| AI_MAINTENANCE_ENABLED | false |
+| AI_MAINTENANCE_INTERVAL_SECONDS | 3600; 1–86400 |
+| AI_PROJECTION_PURGE_AFTER_DAYS | 0 disables; 1–3650 only with maintenance enabled |
+
+Raw UTF-8 byte and semantic character limits both apply. Token estimates from
+chunk length are approximate, not provider usage. Chunk count is capped at 4096.
+
+## Development seed and startup
+
+Seed is deterministic, create-missing-only, idempotent and concurrency safe. It
+preserves admin changes and creates only disabled provider/model metadata with
+`secret://development/not-configured`, deliberately unsupported at execution.
+It does not configure tenant execution or insert a real secret.
+
+```powershell
+$env:AI_ENVIRONMENT = "Development"
+$env:DevelopmentSeed__Enabled = "true" # optional
+.venv\Scripts\python -m app.db.seed
+.venv\Scripts\python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18080 --no-access-log --no-server-header
+```
+
+Liveness `/health` 200; readiness `/health/ready` 200 when PostgreSQL answers,
+503 when unavailable. Neither probes an AI provider. `/api/system/info` returns
+service/version/environment only. A DB outage does not prevent Production
+startup with valid trust; startup recovery failure logs a safe event.
+
+Development/Test docs: `/swagger`, `/swagger/v1/swagger.json`, 11 paths/11
+operations. Production docs, OpenAPI and ReDoc return 404.
+
+## Trust and rotation
+
+AI verifies service tokens; it never signs tokens or owns an IAM private key.
+REAL IAM SERVICE-TOKEN ISSUANCE / PROVISIONING: **NOT IMPLEMENTED / NOT VERIFIED
+IN INSPECTED IAM**. Inspected IAM issues account tokens with sid/sst; those are
+rejected here. External provisioning must implement the documented consumer
+contract before live integration.
+
+Set issuer/audience and approved subjects externally, plus either legacy key
+pair or this ring (paths are examples):
+
+```json
+[{"kid":"key-a","public_key_path":"/keys/key-a.pem"},{"kid":"key-b","public_key_path":"/keys/key-b.pem"}]
+```
+
+Set that JSON string in `AI_IAM_TRUSTED_KEYS_JSON`. Keys: RSA PUBLIC PEM >=2048
+bits, <=16 KiB each; kid 1–128 symbolic chars. Malformed/empty/duplicate ring,
+private/weak/non-RSA/missing keys fail closed. Keys load once before startup.
+No watcher/JWKS/download or Development bypass.
+
+Rotation: add the new public key alongside old → deploy/restart → external
+issuer uses new kid → verify new key → wait for old token expiry plus 15-second
+skew → remove old key → restart. Never deploy a private signing key to AI.
+
+JWT: RS256, typ JWT, exact issuer/audience/kid; sub=service=approved backend
+subject; integer iat/nbf/exp, nbf=iat, lifetime >0 and <=300s, 15s skew;
+nonzero UUID jti; no sid/sst. jti is validated identity, not a replay-cache promise.
+
+## Provider configuration
+
+No provider administration HTTP endpoint exists. An authorized operator provisions
+AI-owned tables using database tooling/migrations appropriate to the deployment.
+Caller input cannot set provider/model/URL/key/system instructions.
+
+Persist `AiProvider`: unique code, display_name, provider_kind LOCAL/REMOTE,
+adapter_type OPENAI_COMPATIBLE, approved base_url, optional secret_reference,
+is_enabled. REMOTE requires HTTPS outside Test loopback. LOCAL may use trusted
+internal HTTP. URLs reject userinfo/query/fragment/non-HTTP schemes. This is
+trusted operational configuration, not a generic SSRF-safe URL fetch service.
+
+Persist enabled CHAT `AiModel` linked to provider, code, display_name,
+provider_model_name and optional positive context_window/max_output_tokens.
+Persist one enabled `AiTenantConfiguration` per tenant with default_model_id,
+optional matching default_provider_id and optional max_output_tokens. AI never
+validates tenant ownership by querying another service's DB.
+
+For credentials use `env://AI_PROVIDER_KEY`; provision the external value through
+your secret manager/launcher. The reference is stored, the key is not. Unsupported/
+missing/blank/control-character secret values fail safely. No plaintext cache;
+the next operation resolves the current process environment value. Environment
+replacement on a running process depends on deployment mechanisms/restart.
+
+Selection requires enabled tenant/model/provider and CHAT/OPENAI_COMPATIBLE.
+Effective output cap is the minimum of configured/requested non-null limits.
+HTTP sends /v1/chat/completions with transient messages; whole-call/per-I/O
+timeout defaults 30s, connect <=5s, response <=1 MiB, TLS verification on,
+redirect/proxy inheritance off. No retry or fallback. Public Internet provider
+compatibility/credentials were not verified.
+
+## Recovery, capacity and retention
+
+Execution claim commits RUNNING before network work; no DB transaction is held
+during provider I/O. Success/failure/cancellation finalize separately. Provider
+work and DB finalization are not globally atomic across a crash. Do not blindly
+retry a request with a new key after uncertainty.
+
+Every startup attempts up to 1000 stale RUNNING rows with non-null started_at
+older than the UTC threshold. Concurrent SKIP LOCKED recovery sets FAILED,
+completed/updated times and AI_EXECUTION_STALE_RECOVERED. Fresh/null-started/
+terminal rows remain. Late completion cannot overwrite recovery. Recovery never
+resends provider work. Configure threshold above queue+provider+finalization;
+there is no heartbeat. PENDING is not repaired because claims are inserted RUNNING.
+
+Provider semaphore is shared per process (default 8), queue wait default 2s.
+Saturation: 503 AI_PROVIDER_CAPACITY_EXCEEDED. Permits release after success,
+failure, timeout and cancellation. This is not a global/distributed or tenant
+quota; cancelling a client does not guarantee the external provider stops.
+
+Internal raw body is bounded before JSON/business work even without truthful
+Content-Length. Too large: 413 AI_REQUEST_TOO_LARGE; malformed length: 400.
+All internal responses use Cache-Control: no-store. Ingress slow-client/header/
+connection/global limits remain infrastructure responsibilities.
+
+Maintenance creates one sequential task only if enabled; shutdown cancels/joins
+before DB disposal. Each interval recovers stale rows and optionally purges.
+Purge requires positive days AND enabled maintenance; default does nothing.
+Up to 100 documents and 100 candidates per batch, locked SKIP LOCKED:
+updated_at older than cutoff AND inactive or expiry older than cutoff.
+Chunks delete before documents; sources remain; candidates referenced by
+recommendation results remain. Active/unexpired/recent rows survive. No execution,
+recommendation, explanation, engagement or configuration history is erased.
+No maintenance HTTP endpoint. Retention horizon needs deployment approval;
+purged context cannot be guaranteed reconstructable or indefinitely deduplicated.
+
+## Docker and Production checks
+
+From repository root:
+
+```powershell
+docker build -t bizconnect-ai services/ai-service
+docker run --rm --env-file <EXTERNAL_ENV_FILE> --mount type=bind,source=<PUBLIC_KEY_DIRECTORY>,target=/keys,readonly -p 127.0.0.1:18080:8080 bizconnect-ai
+```
+
+Use Docker-network DB hostname, not host loopback from inside container. External
+env file must remain outside source/image. Mount public keys read-only and
+readable by app (UID 1654). No private key or DB/vector/RabbitMQ server in image.
+Verify health/readiness, docs 404, allowed/forbidden service calls, DB outage and
+recovery. Final audit verified real Production HTTP with controlled local provider
+and two keys; this is not a live production deployment.
+
+## Automated verification
+
+Use disposable PostgreSQL 18 with AI-owned role, never shared data. Tests derive
+these databases from the base URL database name `ai_test`:
+ai_test_migration, readiness, seed, execution, context, rag, candidates,
+recommendations, explanation, assistant, engagement, auth, integration, hardening
+(each suffix prefixed `ai_test_`). Create them owned by ai_user.
+Fixtures may downgrade/rebuild these isolated schemas.
+
+```powershell
+$env:AI_ENVIRONMENT = "Test"
+$env:AI_TEST_ISOLATED_DB = "true"
+# AI_TEST_DB_CONNECTION=postgresql+asyncpg://ai_user:<PASSWORD>@<TEST_HOST>:5432/ai_test
+.venv\Scripts\python -m pytest --collect-only -q -p no:cacheprovider
+.venv\Scripts\python -m pytest -q -p no:cacheprovider --tb=short
+```
+
+Final total is 16 workflows, not 16 plus API/security subsets. No public Internet
+provider required. Ephemeral RSA signing material exists only in test harnesses.
+
+## Troubleshooting and security
+
+| Observation | Check / action |
+| --- | --- |
+| 401 AI_AUTH_REQUIRED / AI_AUTH_INVALID_TOKEN | Token header/signature/claims/kid; never paste token in logs |
+| 403 AI_AUTH_CALLER_FORBIDDEN | Exact approved subject; no wildcard workaround |
+| 400 AI_INVALID_HEADERS; 415 AI_JSON_REQUIRED; 422 AI_INVALID_REQUEST | One valid correlation/idempotency header, JSON, exact DTO fields |
+| 404 AI_CONTEXT_NOT_FOUND | Same tenant, active unexpired matching lexical context; no fallback |
+| 409 *_CONFLICT | Immutable version/content or semantic idempotency mismatch; reconcile source/key |
+| 409 AI_ADVISORY_IN_PROGRESS | Bounded wait ended; no automatic provider resend |
+| 413 AI_REQUEST_TOO_LARGE / *_TOO_LARGE | Raw byte/semantic limit; minimize payload |
+| 502 AI_PROVIDER_REJECTED / *_INVALID_RESPONSE | Controlled category; inspect approved provider contract without logging response |
+| 503 AI_PROVIDER_CAPACITY_EXCEEDED | Process gate saturated; upstream bounded backpressure |
+| 503 configuration/secret/persistence errors | Trusted DB metadata, external secret/trust and readiness |
+| 504 AI_PROVIDER_TIMEOUT | Network or whole-call timeout; outcome may be uncertain, no blind retry |
+| FAILED AI_EXECUTION_STALE_RECOVERED | Recovery repaired old claim, never replayed provider |
+| readiness 503, liveness 200 | DB dependency outage; restore DB and recheck readiness |
+
+Never log auth headers, JWTs, DB URLs, raw context/profile/prompt/output or secrets.
+Do not disable TLS/certificate checks, invent producer schemas or query sibling
+databases. Context/output are untrusted; FE must render plain text safely through
+the owning upstream service. Prompt boundaries are not absolute immunity.
+
+## Current release decision
+
+**READY FOR CURRENT IMPLEMENTED AI SERVICE SCOPE**.
+**NOT VERIFIED FOR END-TO-END LIVE PRODUCTION INTEGRATION**.
+
+External dependencies: IAM service-token issuance/provisioning, approved production
+subjects, real provider endpoint/credentials, authoritative producer contracts,
+routing/ingress, distributed quota and approved retention policy. RabbitMQ,
+vector/semantic search and embeddings remain unimplemented. UAT not executed.
