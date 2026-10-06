@@ -1,0 +1,146 @@
+using System.Text.Json;
+using BizConnect.Gateway.Security;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
+using Xunit;
+
+namespace BizConnect.Gateway.Tests;
+
+[Trait("Category", "Unit")]
+public sealed class RoutingPolicyTests
+{
+    [Fact]
+    public void TrafficPolicy_DefaultsInactive_AndRejectsInvalidEnabledConfiguration()
+    {
+        static GatewayTrafficPolicy Create(Dictionary<string, string?> values) =>
+            GatewayTrafficPolicy.Create(new ConfigurationBuilder().AddInMemoryCollection(values).Build());
+        var defaults = Create([]);
+        Assert.False(defaults.RateLimitingEnabled);
+        Assert.Null(defaults.PermitLimit);
+        Assert.Null(defaults.WindowSeconds);
+        Assert.Null(defaults.DownstreamTimeoutSeconds);
+        Dictionary<string, string?>[] invalid =
+        [
+            new() { ["RateLimiting:Enabled"] = "true" },
+            new() { ["RateLimiting:Enabled"] = "true", ["RateLimiting:PermitLimit"] = "2" },
+            new() { ["RateLimiting:PermitLimit"] = "0" },
+            new() { ["RateLimiting:WindowSeconds"] = "-1" },
+            new() { ["RateLimiting:WindowSeconds"] = int.MaxValue.ToString() },
+            new() { ["DownstreamTimeout:Enabled"] = "true" },
+            new() { ["DownstreamTimeout:Seconds"] = "0" },
+            new() { ["DownstreamTimeout:Seconds"] = int.MaxValue.ToString() }
+        ];
+        foreach (var values in invalid) Assert.Throws<InvalidOperationException>(() => Create(values));
+        // These numbers are test-only, never production defaults.
+        var enabled = Create(new()
+        {
+            ["RateLimiting:Enabled"] = "true", ["RateLimiting:PermitLimit"] = "2",
+            ["RateLimiting:WindowSeconds"] = "60", ["DownstreamTimeout:Enabled"] = "true",
+            ["DownstreamTimeout:Seconds"] = "1", ["Routes:0:UpstreamPathTemplate"] = "/iam/{everything}"
+        });
+        Assert.True(enabled.RateLimitingEnabled);
+        Assert.Equal(1, enabled.DownstreamTimeoutSeconds);
+        Assert.True(enabled.IsProxyRequest(new PathString("/IAM/api/test-only")));
+        Assert.False(enabled.IsProxyRequest(new PathString("/iam-other/api/test-only")));
+        Assert.False(enabled.IsProxyRequest(new PathString("/health")));
+        Assert.Null(Create(new() { ["DownstreamTimeout:Seconds"] = "1" }).DownstreamTimeoutSeconds);
+        using var settings = JsonDocument.Parse(RepositoryFiles.Read("gateway/src/BizConnect.Gateway/appsettings.json"));
+        Assert.False(settings.RootElement.GetProperty("RateLimiting").GetProperty("Enabled").GetBoolean());
+        Assert.False(settings.RootElement.GetProperty("DownstreamTimeout").GetProperty("Enabled").GetBoolean());
+        Assert.False(settings.RootElement.GetProperty("RateLimiting").TryGetProperty("PermitLimit", out _));
+        Assert.False(settings.RootElement.GetProperty("DownstreamTimeout").TryGetProperty("Seconds", out _));
+    }
+
+    [Fact]
+    public void LocalRoutes_MatchServiceEvidence_AndAiRemainsUndefined()
+    {
+        using var json = JsonDocument.Parse(RepositoryFiles.Read("gateway/src/BizConnect.Gateway/ocelot.json"));
+        var routes = json.RootElement.GetProperty("Routes").EnumerateArray().ToArray();
+        string[] prefixes = ["iam", "platform-tenant", "company-membership", "community-event",
+            "b2b-networking", "billing-payment", "notification", "insights-audit"];
+        int[] ports = [5100, 5101, 5102, 5103, 5104, 5105, 5106, 5107];
+        Assert.Equal(prefixes.Length, routes.Length);
+        Assert.Equal(routes.Length, routes.Select(r => r.GetProperty("UpstreamPathTemplate").GetString())
+            .Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        for (var i = 0; i < routes.Length; i++)
+        {
+            Assert.Equal($"/{prefixes[i]}/{{everything}}", routes[i].GetProperty("UpstreamPathTemplate").GetString());
+            Assert.Equal("/{everything}", routes[i].GetProperty("DownstreamPathTemplate").GetString());
+            Assert.Equal("https", routes[i].GetProperty("DownstreamScheme").GetString());
+            var address = routes[i].GetProperty("DownstreamHostAndPorts")[0];
+            Assert.Equal("localhost", address.GetProperty("Host").GetString());
+            Assert.Equal(ports[i], address.GetProperty("Port").GetInt32());
+            // README establishes the base port; HTTPS is the explicitly chosen
+            // development contract, not evidence of an existing HTTPS listener.
+            Assert.Contains($"localhost:{ports[i]}", RepositoryFiles.Read($"services/{prefixes[i]}-service/README.md"));
+        }
+        Assert.Contains("Not initialized yet", RepositoryFiles.Read("services/ai-service/README.md"));
+        var aiFiles = Directory.GetFiles(Path.Combine(RepositoryFiles.Root, "services/ai-service"), "*", SearchOption.AllDirectories)
+            .Where(path => Path.GetFileName(path) != ".gitkeep").ToArray();
+        Assert.Equal("README.md", Path.GetFileName(Assert.Single(aiFiles)));
+        Assert.DoesNotContain("5800", RepositoryFiles.Read("gateway/src/BizConnect.Gateway/ocelot.json"));
+        using var launch = JsonDocument.Parse(RepositoryFiles.Read("gateway/src/BizConnect.Gateway/Properties/launchSettings.json"));
+        Assert.Equal("https://localhost:5000", launch.RootElement.GetProperty("profiles").GetProperty("https")
+            .GetProperty("applicationUrl").GetString());
+    }
+
+    [Fact]
+    public void DockerRoutes_UseExistingServiceDnsHttp8080_AndHostMappings()
+    {
+        var compose = RepositoryFiles.Read("deploy/docker-compose.yml");
+        string[] services = ["iam-service", "platform-tenant-service", "company-membership-service",
+            "community-event-service", "b2b-networking-service", "billing-payment-service", "notification-service", "insights-audit-service"];
+        for (var i = 0; i < services.Length; i++)
+        {
+            Assert.Contains($"  {services[i]}:", compose);
+            Assert.Contains($"Routes__{i}__DownstreamHostAndPorts__0__Host: {services[i]}", compose);
+            Assert.Contains($"Routes__{i}__DownstreamScheme: http", compose);
+            Assert.Contains($"Routes__{i}__DownstreamHostAndPorts__0__Port: \"8080\"", compose);
+            Assert.Contains("ENV ASPNETCORE_HTTP_PORTS=8080", RepositoryFiles.Read($"services/{services[i]}/Dockerfile"));
+        }
+        Assert.Contains("\"5000:8080\"", compose);
+        Assert.Contains("\"5106:8080\"", compose);
+        Assert.DoesNotContain("5800", compose);
+        Assert.DoesNotContain("  ai-service:", compose);
+        Assert.Contains("ENV ASPNETCORE_HTTP_PORTS=8080", RepositoryFiles.Read("gateway/src/BizConnect.Gateway/Dockerfile"));
+    }
+
+    [Fact]
+    public void InternalBoundary_BlocksEquivalentNotificationPaths_WithoutBlockingPublicPaths()
+    {
+        string[] blocked = ["/notification/api/internal", "/NOTIFICATION/API/INTERNAL/email-deliveries",
+            "/notification/api/internal/", "/notification/api%2Finternal/email-deliveries",
+            "/notification//api/internal/email-deliveries", "/notification/api/./internal/email-deliveries",
+            "/notification/api/admin/../internal/email-deliveries", "/notification/api%5Cinternal/email-deliveries"];
+        foreach (var path in blocked) Assert.True(NotificationInternalApiBoundary.IsBlocked(new PathString(path)), path);
+        string[] allowed = ["/notification/api/admin/email-configuration", "/notification/api/internalized",
+            "/notification/health", "/iam/api/auth/login", "/health", "/unknown"];
+        foreach (var path in allowed) Assert.False(NotificationInternalApiBoundary.IsBlocked(new PathString(path)), path);
+    }
+
+    [Fact]
+    public void CorsPolicy_DefaultsDenyOrigins_AndRejectsUnsafeConfiguration()
+    {
+        var empty = GatewayCorsPolicy.Create(new ConfigurationBuilder().Build());
+        Assert.Empty(empty.Origins);
+        Assert.False(empty.AllowAnyOrigin);
+        Assert.False(empty.SupportsCredentials);
+        string[] invalid = ["*", "https://*.example", "null", "https://client.example/",
+            "https://client.example/path", "https://client.example?query=one", "https://client.example#fragment",
+            "https://user:fake@client.example", "ftp://client.example", ""];
+        foreach (var origin in invalid)
+        {
+            var config = new ConfigurationBuilder().AddInMemoryCollection(
+                new Dictionary<string, string?> { ["Cors:AllowedOrigins:0"] = origin }).Build();
+            Assert.Throws<InvalidOperationException>(() => GatewayCorsPolicy.Create(config));
+        }
+        var valid = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Cors:AllowedOrigins:0"] = "https://client.example" }).Build();
+        var policy = GatewayCorsPolicy.Create(valid);
+        Assert.Equal("https://client.example", Assert.Single(policy.Origins));
+        Assert.False(policy.SupportsCredentials);
+        Assert.Equal(new[] { "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS" }, policy.Methods);
+        Assert.Equal(new[] { "Authorization", "Content-Type", "Accept", "X-Correlation-ID" }, policy.Headers);
+        Assert.Empty(policy.ExposedHeaders);
+    }
+}

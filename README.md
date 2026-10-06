@@ -33,7 +33,6 @@ deploy/
   postgres/init/01-create-databases.sql
   .env.example
   docker-compose.yml
-scripts/verify.ps1
 Directory.Build.props
 .dockerignore
 .gitignore
@@ -70,14 +69,25 @@ README.md
 | InsightsAudit | insights_audit_db | insights_audit_user | 5107 | /insights-audit |
 | AI (placeholder) | ai_db | ai_user | - | Not routed yet |
 
-Gateway listens on port 5000. For example, `/iam/api/system/info` forwards to IAM
+Gateway local development uses `https://localhost:5000` (HTTPS launch profile).
+Docker uses HTTP `5000:8080`. For example, `/iam/api/system/info` forwards to IAM
 `/api/system/info`, and `/iam/health` forwards to IAM `/health`.
 Gateway `/health` reports its own process health.
 Direct IAM Development and Swagger use HTTPS `https://localhost:5100`.
 Local Ocelot targets IAM over HTTPS `localhost:5100`; Compose overrides the scheme to HTTP and target to `iam-service:8080`.
 Docker publishes IAM on HTTP `localhost:5100`; local IAM and Docker share the host port and run separately.
 All service health endpoints are liveness checks, not database readiness checks.
-No authentication, authorization policy or rate limiting is implemented in the gateway yet.
+Gateway forwards Authorization and X-Correlation-ID; downstream services authorize requests.
+Public `/notification/api/internal/*` paths return 404 before proxying.
+CORS uses exact configured origins with an empty default; the frontend origin is not defined yet.
+Gateway rate limiting and downstream timeout overrides are opt-in configuration facilities;
+production business numeric values are not defined. Rate limiting defaults disabled.
+Automatic retries, circuit breakers and Swagger aggregation are not implemented.
+Local downstreams use HTTPS on the develop port sequence 5100-5107 by the current user decision.
+Start scaffolds with external `--urls https://localhost:<port>` in Development; no service launch profiles are defined.
+Docker uses HTTP service DNS on port 8080. This branch still
+contains only downstream scaffolds; their source is not imported or updated.
+See [Gateway documentation](gateway/README.md) for evidence and current test results.
 
 ## Service boundaries
 
@@ -129,7 +139,8 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.yml down
 
 Copy the example only if `deploy/.env` does not already exist. The example values are local
 development placeholders. Supply real credentials outside source control for other environments.
-PostgreSQL is exposed only on `127.0.0.1:5432`; Docker publishes gateway on 5000 and APIs on 5100-5107.
+PostgreSQL is exposed only on `127.0.0.1:5432`; Gateway is on 5000;
+API host mappings are 5100-5107 except Notification on 5800.
 AI has a database reserved but no container or gateway route.
 
 PostgreSQL 18 stores data in the named `postgres18-data` volume mounted at
@@ -143,13 +154,15 @@ Install a .NET SDK that can target net8.0, and .NET/ASP.NET Core 8 runtimes.
 NuGet access is required for the initial restore.
 
 ```powershell
-./scripts/verify.ps1
+dotnet restore gateway/BizConnect.Gateway.sln
+dotnet build gateway/BizConnect.Gateway.sln --no-restore
+dotnet test gateway/BizConnect.Gateway.sln --no-build
 ```
 
-This validates service boundaries, restores and builds all nine .NET solutions in Release,
-and runs `dotnet test` for each. The eight services contain 16 tests in total.
-Gateway currently has no test project; its `dotnet test` command only verifies the solution
-can be processed. The script prints a summary and does not create an .artifacts directory.
+These commands target Gateway only: one production project and one xUnit test project,
+with controlled downstreams independent of IAM/Notification implementations.
+The eight scaffold services have their own solutions and tests. `scripts/verify.ps1`
+is not present in this base checkout; it cannot be used as a current verification command.
 
 ## Run APIs and gateway directly
 
@@ -163,8 +176,9 @@ dotnet run --project services/iam-service/src/BizConnect.IAM.API --launch-profil
 In another terminal:
 
 ```powershell
-dotnet run --project gateway/src/BizConnect.Gateway -- --urls http://localhost:5000
-Invoke-RestMethod http://localhost:5000/iam/api/system/info
+dotnet dev-certs https --trust
+dotnet run --project gateway/src/BizConnect.Gateway --launch-profile https
+Invoke-RestMethod https://localhost:5000/health
 ```
 
 IAM requires its [local secrets configuration](services/iam-service/README.md#local-development-secrets).
@@ -178,7 +192,7 @@ Start other APIs on their listed ports as needed. Local `ocelot.json` targets lo
 Compose overrides downstream hosts and ports using environment configuration.
 Service Development settings match the default credentials in .env.example. If you customize
 passwords, also set `ConnectionStrings__DefaultConnection` when running an API directly.
-Swagger is available directly at each API's `/swagger` in Development.
+Swagger is available directly at scaffold APIs' `/swagger` in Development; Gateway has no Swagger UI.
 HTTPS redirection is opt-in through `HttpsRedirection__Enabled=true` after configuring TLS.
 
 References: [Ocelot setup](https://ocelot.readthedocs.io/en/24.0/introduction/gettingstarted.html)
