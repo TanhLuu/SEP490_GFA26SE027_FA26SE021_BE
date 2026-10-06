@@ -41,9 +41,12 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db) : ISubscr
         {
             var tenant = await LockTenantAsync(tenantId, ct);
             if (tenant.Status != TenantStatus.ACTIVE) throw new ConflictException("Subscription changes require an ACTIVE Tenant.");
-            var current = CurrentSubscriptionResolver.Resolve(tenant.Subscriptions, now)
-                ?? throw new ConflictException("A current effective ACTIVE subscription is required.");
-            if (current.CancelAtPeriodEnd) throw new ConflictException("The current subscription is scheduled for cancellation.");
+            var effective = CurrentSubscriptionResolver.Resolve(tenant.Subscriptions, now);
+            var current = effective ?? (operation == SubscriptionOperation.RENEW
+                ? tenant.Subscriptions.Where(s => s.EndsAt <= now && s.Status != TenantSubscriptionStatus.PENDING_PAYMENT)
+                    .OrderByDescending(s => s.EndsAt).FirstOrDefault() : null)
+                ?? throw new ConflictException("A current or completed subscription is required for renewal.");
+            if (effective is not null && current.CancelAtPeriodEnd) throw new ConflictException("The current subscription is scheduled for cancellation.");
             if (tenant.Subscriptions.Any(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT))
                 throw new ConflictException("A pending subscription already exists. Cancel it before requesting another change.");
             IQueryable<PlanVersion> versions = db.PlanVersions;
@@ -57,7 +60,7 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db) : ISubscr
                 throw new ConflictException("Renewal must select a version of the same plan. Use change-plan for a different plan.");
             if (operation == SubscriptionOperation.CHANGE_PLAN && target.PlanVersionId == current.PlanVersionId)
                 throw new ConflictException("Change-plan requires a different PlanVersion.");
-            var next = TenantSubscription.CreateNext(tenantId, target.PlanVersionId, target.BillingPeriod, current.EndsAt, now, operation);
+            var next = TenantSubscription.CreateNext(tenantId, target.PlanVersionId, target.BillingPeriod, current.EndsAt > now ? current.EndsAt : now, now, operation);
             db.TenantSubscriptions.Add(next);
             db.OutboxMessages.Add(SubscriptionInvoiceRequest.Create(next, target, now));
             var warnings = await GetWarningsAsync(tenantId, target, next.StartsAt, ct);

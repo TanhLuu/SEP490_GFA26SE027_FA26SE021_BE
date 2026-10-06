@@ -287,13 +287,13 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
         }
         await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + membership.Invoice.InvoiceId + "/issue"), new { version = 1 }), HttpStatusCode.OK);
         await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + membership.Invoice.InvoiceId + "/issue"), new { version = 2 }), HttpStatusCode.Conflict);
-        await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + platform.Invoice.InvoiceId + "/void"), new { version = 0 }), HttpStatusCode.OK);
+        await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + platform.Invoice.InvoiceId + "/void"), new { version = 0 }), HttpStatusCode.Forbidden);
         await using var inspect = database.OpenContext();
-        Assert.Equal(InvoiceStatus.VOID, (await inspect.Invoices.SingleAsync(x => x.InvoiceId == platform.Invoice.InvoiceId)).Status);
+        Assert.Equal(InvoiceStatus.DRAFT, (await inspect.Invoices.SingleAsync(x => x.InvoiceId == platform.Invoice.InvoiceId)).Status);
         Assert.Equal(InvoiceStatus.ISSUED, (await inspect.Invoices.SingleAsync(x => x.InvoiceId == membership.Invoice.InvoiceId)).Status);
-        Assert.Equal(4, await inspect.InvoiceStatusHistories.CountAsync());
+        Assert.Equal(3, await inspect.InvoiceStatusHistories.CountAsync());
         Assert.Equal(1, await inspect.OutboxMessages.CountAsync(x => x.EventType == InvoiceEvents.MembershipIssued));
-        Assert.Equal(2, await inspect.OutboxMessages.CountAsync(x => x.EventType == InvoiceEvents.StatusChanged));
+        Assert.Equal(1, await inspect.OutboxMessages.CountAsync(x => x.EventType == InvoiceEvents.StatusChanged));
     }
     private sealed class FailAfterSave : SaveChangesInterceptor
     {

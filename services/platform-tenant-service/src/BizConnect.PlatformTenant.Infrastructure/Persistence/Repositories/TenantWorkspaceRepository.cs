@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories;
 
-public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext)
+public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext, ITenantOperationalGate gate, TimeProvider clock)
     : ITenantWorkspaceRepository
 {
     public async Task<TenantProfile?> GetProfileAsync(
@@ -31,6 +31,7 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext)
         DateTimeOffset updatedAt,
         CancellationToken cancellationToken)
     {
+        await using var transaction = await BeginWriteAsync(tenantId, cancellationToken);
         var tenant = await GetTenantAsync(tenantId, tracking: true, requireActive: true, cancellationToken);
         var profile = tenant.Profile
             ?? throw new NotFoundException($"TenantProfile for Tenant '{tenantId}' was not found.");
@@ -44,6 +45,7 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext)
             addressText,
             updatedAt);
         await SaveAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return profile;
     }
 
@@ -64,6 +66,7 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext)
         DateTimeOffset updatedAt,
         CancellationToken cancellationToken)
     {
+        await using var transaction = await BeginWriteAsync(tenantId, cancellationToken);
         var tenant = await GetTenantAsync(tenantId, tracking: true, requireActive: true, cancellationToken);
         var branding = tenant.Branding;
         if (branding is null)
@@ -88,6 +91,7 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext)
         }
 
         await SaveAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return branding;
     }
 
@@ -108,6 +112,7 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext)
         CancellationToken cancellationToken)
     {
         TenantFeaturePreferences.EnsureGenericKeyAllowed(key);
+        await using var transaction = await BeginWriteAsync(tenantId, cancellationToken);
         var tenant = await GetTenantAsync(tenantId, tracking: true, requireActive: true, cancellationToken);
         var setting = tenant.Settings.SingleOrDefault(item => item.SettingKey == key);
         if (setting is null)
@@ -121,6 +126,7 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext)
         }
 
         await SaveAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return setting;
     }
 
@@ -151,6 +157,19 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext)
         }
 
         return tenant;
+    }
+
+    private async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginWriteAsync(Guid id, CancellationToken ct)
+    {
+        var tx = await dbContext.Database.BeginTransactionAsync(ct);
+        try
+        {
+            if (dbContext.Database.IsNpgsql())
+                await dbContext.Database.ExecuteSqlInterpolatedAsync($"SELECT tenant_id FROM tenants WHERE tenant_id = {id} FOR UPDATE", ct);
+            await gate.EnsureAsync(id, clock.GetUtcNow(), ct);
+            return tx;
+        }
+        catch { await tx.DisposeAsync(); throw; }
     }
 
     private async Task SaveAsync(CancellationToken cancellationToken)

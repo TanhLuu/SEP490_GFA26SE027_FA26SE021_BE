@@ -30,13 +30,26 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IMo
             !string.IsNullOrWhiteSpace(config.SecretReference), 422, "PAYMENT_DESTINATION_UNAVAILABLE");
         return await runtime.DestinationAsync(intent.DestinationReferenceSnapshot!, config!.SecretReference!, ct);
     }
-    public async Task<PaymentLaunch> CreateAsync(Guid invoiceId, CreatePaymentIntent request, CancellationToken ct)
+    public Task<PaymentLaunch> CreateAsync(Guid invoiceId, CreatePaymentIntent request, CancellationToken ct) =>
+        CreateCoreAsync(invoiceId, request, null, null, ct);
+    public Task<PaymentLaunch> CreatePlatformAsync(Guid tenant, Guid subscription, Guid invoiceId, CreatePaymentIntent request,
+        BillingServiceActor caller, CancellationToken ct)
+    {
+        caller.PlatformCaller(tenant, "billing.platform-subscription.pay");
+        BillingActor.Require(subscription != Guid.Empty, 400, "INVALID_SOURCE_ID");
+        return CreateCoreAsync(invoiceId, request, tenant, subscription, ct);
+    }
+    private async Task<PaymentLaunch> CreateCoreAsync(Guid invoiceId, CreatePaymentIntent request, Guid? platformTenant, Guid? platformSource, CancellationToken ct)
     {
         BillingActor.Require(invoiceId != Guid.Empty && request.ClientRequestId != Guid.Empty, 400, "INVALID_PAYMENT_REQUEST");
         var prepared = await store.InRequestAsync(request.ClientRequestId, async () =>
         {
             await store.LockInvoiceAsync(invoiceId, ct);
-            var invoice = await Invoice(invoiceId, ct); PaymentRules.Access(actor.Identity, invoice, true);
+            var invoice = await Invoice(invoiceId, ct);
+            if (platformTenant is null) PaymentRules.Access(actor.Identity, invoice, true);
+            else BillingActor.Require(invoice.SourceType == InvoiceSourceType.PLATFORM_SUBSCRIPTION && invoice.SourceId == platformSource
+                && invoice.TenantId == platformTenant && invoice.PayerType == PayerType.TENANT && invoice.PayerId == platformTenant
+                && invoice.PayeeType == PayeeType.PLATFORM && invoice.PayeeId == null, 403, "PLATFORM_PAYMENT_SOURCE_MISMATCH");
             var existing = await store.ByRequestAsync(request.ClientRequestId, ct);
             if (existing is not null)
             {

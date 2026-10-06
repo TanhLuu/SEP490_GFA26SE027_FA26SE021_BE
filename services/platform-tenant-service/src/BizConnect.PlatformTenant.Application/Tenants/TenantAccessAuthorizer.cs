@@ -6,8 +6,6 @@ namespace BizConnect.PlatformTenant.Application.Tenants;
 public sealed class TenantAccessAuthorizer(ICurrentAccount currentAccount)
     : ITenantAccessAuthorizer
 {
-    private const string AssociationAdminRole = "ASSOCIATION_ADMIN";
-
     public void EnsureTenantAccess(Guid tenantId, string permissionCode)
     {
         if (!currentAccount.IsAuthenticated || tenantId == Guid.Empty || !TenantPermissions.IsKnown(permissionCode))
@@ -20,12 +18,8 @@ public sealed class TenantAccessAuthorizer(ICurrentAccount currentAccount)
             return;
         }
 
-        var isAssociationAdmin = currentAccount.Roles.Contains(
-            AssociationAdminRole,
-            StringComparer.OrdinalIgnoreCase);
-        // Transitional role baseline applies only to this consumer's known permissions.
-        if (currentAccount.TenantId != tenantId
-            || (!isAssociationAdmin && !currentAccount.HasPermission(permissionCode)))
+        // IAM supplies the canonical AA baseline; the role alone never substitutes for its live permissions.
+        if (currentAccount.TenantId != tenantId || !currentAccount.HasPermission(permissionCode))
         {
             throw new ForbiddenException(
                 "The authenticated account does not have access to this tenant.");

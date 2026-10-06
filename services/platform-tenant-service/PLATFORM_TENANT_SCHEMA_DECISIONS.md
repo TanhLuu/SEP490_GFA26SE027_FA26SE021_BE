@@ -20,7 +20,7 @@ Statuses remain PENDING, PUBLISHED and FAILED; no PROCESSING status is introduce
 ClaimDue uses parameterized PostgreSQL `FOR UPDATE SKIP LOCKED`, ordered by
 OccurredAt then EventId. The short transaction selects eligible IAM Prepare/Activate
 rows, persists a fresh token and expiry for each, and commits before returning.
-No database transaction or row lock spans IAM gRPC. Billing and unknown event types
+No database transaction or row lock spans IAM HTTPS. Billing and unknown event types
 remain outside this dispatcher. Existing `(status, occurred_at)` index is retained;
 no additional index is justified by correctness, and production-scale tuning is not claimed.
 
@@ -35,7 +35,7 @@ Expiry allows reclaim; replacement of the token revokes the old owner's completi
 Expiry alone does not reject completion if the token has not yet been replaced.
 
 `OutboxProcessor:LeaseSeconds` defaults to 30 and must be strictly greater than
-`IamGrpc:TimeoutSeconds` (default 10) plus a 5-second safety margin; upper bound
+`PlatformIntegration:TimeoutSeconds` (default 10) plus a 5-second safety margin; upper bound
 3600. Each cycle handles at most BatchSize (default 20), but claims only ONE message
 immediately before each call. There is no prefetched sequential batch and no lease renewal.
 The dispatcher also checks remaining lease budget before starting a call. Completion

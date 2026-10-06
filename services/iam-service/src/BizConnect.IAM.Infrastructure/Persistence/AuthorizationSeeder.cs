@@ -41,14 +41,14 @@ public sealed class AuthorizationSeeder(IAMDbContext db, TimeProvider clock) : I
                 if (permission is null)
                 {
                     permission = new Permission { PermissionId = Guid.NewGuid(), Code = definition.Code, Name = definition.Code,
-                        ServiceName = "IAM", IsCustomAssignable = definition.CustomAssignable, Status = PermissionStatus.ACTIVE, CreatedAt = now };
+                        ServiceName = definition.Code.StartsWith("TENANT_", StringComparison.Ordinal) ? "PlatformTenant" : "IAM", IsCustomAssignable = definition.CustomAssignable, Status = PermissionStatus.ACTIVE, CreatedAt = now };
                     db.Permissions.Add(permission); permissions.Add(permission);
                     foreach (var type in definition.Scopes) db.PermissionScopes.Add(new PermissionScope { PermissionId = permission.PermissionId, ScopeType = type });
                 }
                 else
                 {
                     var actual = scopes.Where(s => s.PermissionId == permission.PermissionId).Select(s => s.ScopeType).ToHashSet();
-                    if (permission.ServiceName != "IAM" || permission.IsCustomAssignable != definition.CustomAssignable || permission.Status != PermissionStatus.ACTIVE || !actual.SetEquals(definition.Scopes))
+                    if (permission.ServiceName != (definition.Code.StartsWith("TENANT_", StringComparison.Ordinal) ? "PlatformTenant" : "IAM") || permission.IsCustomAssignable != definition.CustomAssignable || permission.Status != PermissionStatus.ACTIVE || !actual.SetEquals(definition.Scopes))
                         throw new InvalidOperationException("Canonical IAM permission metadata is inconsistent.");
                 }
             }

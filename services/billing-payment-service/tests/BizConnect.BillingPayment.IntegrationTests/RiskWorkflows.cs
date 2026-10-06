@@ -48,6 +48,7 @@ public sealed class RiskWorkflows(PostgreSqlFixture fixture)
     }
     [Fact] public async System.Threading.Tasks.Task I3_InvoiceSourceIdempotency()
     {
+        await new PlatformSourceAssertions(fixture).Trusted_source_is_scoped_immutable_and_uses_separate_key();
         await new InvoiceWorkflowTests(fixture).MembershipContract_ResolvesSnapshotRetriesAndConflictsWithoutDuplicatingFacts();
         await new InvoiceWorkflowTests(fixture).ConcurrentSourceRetries_AcrossIndependentHostsCreateExactlyOneInvoice();
         await new InvoiceWorkflowTests(fixture).MissingAmbiguousPricesAndInjectedAfterSqlFailure_DoNotLeaveFinancialRecords();

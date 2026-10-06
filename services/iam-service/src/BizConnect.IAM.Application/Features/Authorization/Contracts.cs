@@ -61,6 +61,23 @@ public static class IamAuthorizationCatalog
         new PermissionDefinition("iam.access_invitations.manage", true, ScopeType.TENANT, ScopeType.UNIT),
         new PermissionDefinition("iam.accounts.read", false, ScopeType.PLATFORM),
         new PermissionDefinition("iam.accounts.manage", false, ScopeType.PLATFORM),
-        new PermissionDefinition("iam.sessions.force_revoke", false, ScopeType.PLATFORM)
+        new PermissionDefinition("iam.sessions.force_revoke", false, ScopeType.PLATFORM),
+        new PermissionDefinition("TENANT_PROFILE_READ", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_PROFILE_UPDATE", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_BRANDING_READ", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_BRANDING_UPDATE", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_SETTING_READ", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_SETTING_UPDATE", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_FEATURE_READ", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_FEATURE_CONFIGURE", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_QUOTA_READ", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_USAGE_READ", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_SUBSCRIPTION_READ", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_SUBSCRIPTION_MANAGE", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_SUPPORT_READ", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_SUPPORT_CREATE", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_SUPPORT_CANCEL", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_EXPORT_READ", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_EXPORT_REQUEST", true, ScopeType.TENANT)
     });
 }

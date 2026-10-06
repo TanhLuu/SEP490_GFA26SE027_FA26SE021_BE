@@ -13,9 +13,16 @@ public sealed class JwtBillingServiceIdentityVerifier(IConfiguration configurati
     public async Task<BillingServiceIdentity?> VerifyAsync(string bearer, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var issuer = configuration["BillingServiceAuthentication:Issuer"];
-        var pem = configuration["BillingServiceAuthentication:PublicKeyPem"];
-        var kid = configuration["BillingServiceAuthentication:KeyId"];
+        if (string.IsNullOrWhiteSpace(configuration["BillingServiceAuthentication:Issuer"])
+            && string.IsNullOrWhiteSpace(configuration["BillingPlatformServiceAuthentication:Issuer"]))
+            throw new BillingException(503, "TRUSTED_SERVICE_AUTHENTICATION_NOT_CONFIGURED");
+        if (bearer.Length > 8192) return null;
+        string subject;
+        try { subject = new JsonWebToken(bearer).Subject; } catch (ArgumentException) { return null; }
+        var prefix = subject == "platform-tenant-service" ? "BillingPlatformServiceAuthentication" : "BillingServiceAuthentication";
+        var issuer = configuration[$"{prefix}:Issuer"];
+        var pem = configuration[$"{prefix}:PublicKeyPem"];
+        var kid = configuration[$"{prefix}:KeyId"];
         if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(pem) || string.IsNullOrWhiteSpace(kid))
             throw new BillingException(503, "TRUSTED_SERVICE_AUTHENTICATION_NOT_CONFIGURED");
         using var rsa = RSA.Create();
@@ -45,7 +52,8 @@ public sealed class JwtBillingServiceIdentityVerifier(IConfiguration configurati
             begins != issued || issued > DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 15 ||
             !token.TryGetPayloadValue<string>("sub", out var service) ||
             !token.TryGetPayloadValue<string>("service", out var explicitService) || service != explicitService ||
-            string.IsNullOrWhiteSpace(service) || service.Length > 100 ||
+            string.IsNullOrWhiteSpace(service) || service.Length > 100 || service != subject ||
+            token.TryGetPayloadValue<string>("sid", out _) || token.TryGetPayloadValue<string>("sst", out _) ||
             !token.TryGetPayloadValue<string>("jti", out var tokenId) || !Guid.TryParse(tokenId, out var jti) || jti == Guid.Empty ||
             !token.TryGetPayloadValue<string>("scope", out var scope) || scope.Length > 500) return null;
         Guid? tenant = null;

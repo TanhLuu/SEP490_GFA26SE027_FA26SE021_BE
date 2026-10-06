@@ -20,13 +20,12 @@ public static class DependencyInjection
         services.AddDbContext<PlatformTenantDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IPlatformCatalogRepository, PlatformCatalogRepository>();
         services.AddScoped<IAssociationRegistrationRepository, AssociationRegistrationRepository>();
-        services.AddScoped<IIamAccountService, DeferredIamAccountService>();
-        var iamOptions = new IamGrpcOptions
+        var iamOptions = new IamTransportOptions
         {
-            Address = configuration[$"{IamGrpcOptions.SectionName}:Address"] ?? string.Empty,
+            Address = configuration["PlatformIntegration:IamBaseUrl"] ?? string.Empty,
             TimeoutSeconds = ReadInt(
                 configuration,
-                $"{IamGrpcOptions.SectionName}:TimeoutSeconds",
+                $"{IamTransportOptions.SectionName}:TimeoutSeconds",
                 10)
         };
         var outboxOptions = new OutboxProcessorOptions
@@ -69,23 +68,34 @@ public static class DependencyInjection
                 && !Uri.TryCreate(iamOptions.Address, UriKind.Absolute, out _)))
         {
             throw new InvalidOperationException(
-                "IamGrpc and OutboxProcessor configuration is invalid.");
+                "PlatformIntegration and OutboxProcessor configuration is invalid.");
         }
 
-        services.AddSingleton<IOptions<IamGrpcOptions>>(Options.Create(iamOptions));
+        services.AddSingleton<IOptions<IamTransportOptions>>(Options.Create(iamOptions));
         services.AddSingleton<IOptions<OutboxProcessorOptions>>(Options.Create(outboxOptions));
-        services.AddSingleton<IIamTenantAccessService, IamTenantAccessGrpcClient>();
+        services.AddHttpClient<PlatformMachineClient>(client => client.Timeout = TimeSpan.FromSeconds(iamOptions.TimeoutSeconds))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .RedactLoggedHeaders(["Authorization"]);
+        services.AddScoped<IIamTenantAccessService>(provider => provider.GetRequiredService<PlatformMachineClient>());
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddSingleton<ITenantIdentityGenerator, TenantIdentityGenerator>();
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
         services.AddScoped<IPlatformListQueries, PlatformListQueries>();
         services.AddScoped<ITenantActivationRepository, TenantActivationRepository>();
         services.AddScoped<ITenantWorkspaceRepository, TenantWorkspaceRepository>();
-        services.AddScoped<IOutboxMessageRepository, OutboxMessageRepository>();
+        services.AddScoped<ITenantOperationalGate, TenantOperationalGate>();
+        services.AddScoped<OutboxMessageRepository>();
+        services.AddScoped<IOutboxMessageRepository>(p => p.GetRequiredService<OutboxMessageRepository>());
+        services.AddScoped<InvoiceOutboxDispatcher>();
+        services.AddScoped<IInitialSubscriptionPayment, InitialSubscriptionPayment>();
         services.AddScoped<ITenantOperationsRepository, TenantOperationsRepository>();
         services.AddScoped<ISupportRepository, SupportRepository>();
         services.AddScoped<IOutboxDispatcher, IamOutboxDispatcher>();
         services.AddHostedService<IamOutboxBackgroundService>();
+        services.AddHostedService<PlatformIntegrationWorker>();
+        services.AddScoped<Delivery.BillingInvoiceEvents>();
+        services.AddSingleton(Delivery.RabbitMqOptions.Read(configuration));
+        services.AddHostedService<Delivery.BillingInvoiceWorker>();
         services.AddHostedService<SubscriptionTermWorker>();
         var defaultTimezone = configuration["TenantDefaults:Timezone"];
         var defaultLocale = configuration["TenantDefaults:Locale"];

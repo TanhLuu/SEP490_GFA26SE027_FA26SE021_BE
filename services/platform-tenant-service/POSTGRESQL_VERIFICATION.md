@@ -38,7 +38,7 @@ No DB transaction/row lock crosses the IAM call. Each completion is one atomic U
 with `WHERE event_id = @eventId AND claim_token = @claimToken`; true means Completed,
 false means ClaimLost/no write. Published/transient/terminal completion clears both claim fields.
 
-`OutboxProcessor:LeaseSeconds=30`, `IamGrpc:TimeoutSeconds=10`, safety margin=5 seconds.
+`OutboxProcessor:LeaseSeconds=30`, `PlatformIntegration:TimeoutSeconds=10`, safety margin=5 seconds.
 Validation requires lease > deadline + margin and lease <=3600. BatchSize=20 bounds the
 cycle; the dispatcher claims ONE immediately before each call, not 20 leases awaiting
 sequential dispatch. There is no renewal. Insufficient remaining lease budget prevents

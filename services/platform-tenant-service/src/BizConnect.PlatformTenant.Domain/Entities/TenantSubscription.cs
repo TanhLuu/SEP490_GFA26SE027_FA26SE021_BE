@@ -157,9 +157,9 @@ public sealed class TenantSubscription
         DateTimeOffset startsAt, DateTimeOffset createdAt, SubscriptionOperation operation)
     {
         Guard.Defined(operation, nameof(Operation));
-        if (operation == SubscriptionOperation.INITIAL || startsAt <= createdAt)
+        if (operation == SubscriptionOperation.INITIAL || startsAt < createdAt || (operation == SubscriptionOperation.CHANGE_PLAN && startsAt == createdAt))
         {
-            throw new DomainValidationException("A renewal/change must start after its creation time.");
+            throw new DomainValidationException("A renewal cannot start before creation; a plan change must start after creation.");
         }
 
         var term = CreateInitial(tenantId, planVersionId, billingPeriod, startsAt);

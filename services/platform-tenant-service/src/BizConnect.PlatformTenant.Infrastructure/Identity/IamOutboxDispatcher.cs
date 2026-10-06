@@ -12,7 +12,7 @@ public sealed class IamOutboxDispatcher(
     TimeProvider timeProvider,
     IOptions<OutboxProcessorOptions> options,
     ILogger<IamOutboxDispatcher> logger,
-    IOptions<IamGrpcOptions>? iamOptions = null) : IOutboxDispatcher
+    IOptions<IamTransportOptions>? iamOptions = null) : IOutboxDispatcher
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
     private readonly OutboxProcessorOptions _options = options.Value;
@@ -44,12 +44,14 @@ public sealed class IamOutboxDispatcher(
                     ?? throw new InvalidOperationException("Outbox payload is empty.");
                 if (command.CommandId != message.EventId || command.AccountId == Guid.Empty || command.TenantId == Guid.Empty)
                     throw new InvalidOperationException("Outbox IAM command identifiers are invalid.");
-                if (message.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested)
-                    await iamTenantAccessService.PrepareAssociationAdminAccessAsync(command.CommandId, command.AccountId, command.TenantId, cancellationToken);
-                else if (message.EventType == IntegrationEventTypes.AssociationAdminAccessActivationRequested)
-                    await iamTenantAccessService.ActivateAssociationAdminAccessAsync(command.CommandId, command.AccountId, command.TenantId, cancellationToken);
-                else
-                    throw new InvalidOperationException($"Unsupported outbox event type '{message.EventType}'.");
+                var action = message.EventType switch
+                {
+                    IntegrationEventTypes.AssociationAdminAccessPreparationRequested => "PREPARE",
+                    IntegrationEventTypes.AssociationAdminAccessActivationRequested => "ACTIVATE",
+                    IntegrationEventTypes.AssociationAdminAccessRevocationRequested => "REVOKE",
+                    _ => throw new InvalidOperationException("Unsupported IAM command.")
+                };
+                await iamTenantAccessService.ExecuteAsync(command, action, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
             catch (Exception exception) { failure = IamTenantAccessFailureClassifier.Classify(exception); }

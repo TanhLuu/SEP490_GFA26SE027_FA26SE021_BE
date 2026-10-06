@@ -14,6 +14,8 @@ public sealed class PlatformTenantDatabaseHealthCheck(IServiceScopeFactory scope
             await using var scope = scopeFactory.CreateAsyncScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
             var canConnect = await dbContext.Database.CanConnectAsync(cancellationToken);
+            if (canConnect && (await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetPendingMigrationsAsync(dbContext.Database, cancellationToken)).Any())
+                return HealthCheckResult.Unhealthy("platform_tenant_db has unapplied migrations.");
 
             return canConnect
                 ? HealthCheckResult.Healthy("platform_tenant_db is reachable.")

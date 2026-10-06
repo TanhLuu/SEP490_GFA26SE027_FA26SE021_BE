@@ -13,7 +13,6 @@ public sealed class TenantActivationRepository(PlatformTenantDbContext dbContext
     : ITenantActivationRepository
 {
     private const int PayloadVersion = 1;
-    private const string BillingProducer = "BillingPayment";
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<VerifiedPaymentPersistenceResult> ProcessVerifiedPaymentAsync(
@@ -31,7 +30,7 @@ public sealed class TenantActivationRepository(PlatformTenantDbContext dbContext
                 cancellationToken);
             if (inbox is not null)
             {
-                EnsureSameInboxPayload(inbox, serializedPayload);
+                EnsureSameInboxPayload(inbox, serializedPayload, payment);
                 if (inbox.Status == InboxMessageStatus.PROCESSED)
                 {
                     var duplicateState = await LoadPaymentStateAsync(
@@ -58,10 +57,10 @@ public sealed class TenantActivationRepository(PlatformTenantDbContext dbContext
             {
                 inbox = InboxMessage.Receive(
                     payment.EventId,
-                    IntegrationEventTypes.PlatformSubscriptionPaymentVerified,
-                    BillingProducer,
-                    "TenantSubscription",
-                    payment.SubscriptionId,
+                    payment.SourceEventType,
+                    payment.SourceProducer,
+                    payment.SourceAggregateId is null ? "TenantSubscription" : "Invoice",
+                    payment.SourceAggregateId ?? payment.SubscriptionId,
                     PayloadVersion,
                     serializedPayload,
                     payment.OccurredAt,
@@ -257,7 +256,7 @@ public sealed class TenantActivationRepository(PlatformTenantDbContext dbContext
                 IntegrationEventTypes.AssociationAdminAccessActivationRequested,
                 administratorAccountId,
                 tenantId,
-                completedAt);
+                completedAt, tenant.Version);
 
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
@@ -371,17 +370,17 @@ public sealed class TenantActivationRepository(PlatformTenantDbContext dbContext
         string eventType,
         Guid accountId,
         Guid tenantId,
-        DateTimeOffset occurredAt)
+        DateTimeOffset occurredAt, long lifecycleVersion)
     {
-        dbContext.OutboxMessages.Add(AssociationAdminAccessRequest.Create(eventType, accountId, tenantId, occurredAt));
+        dbContext.OutboxMessages.Add(AssociationAdminAccessRequest.Create(eventType, accountId, tenantId, occurredAt, lifecycleVersion));
     }
 
-    private static void EnsureSameInboxPayload(InboxMessage inbox, string serializedPayload)
+    private static void EnsureSameInboxPayload(InboxMessage inbox, string serializedPayload, PlatformSubscriptionPaymentVerified payment)
     {
-        if (inbox.EventType != IntegrationEventTypes.PlatformSubscriptionPaymentVerified
+        if (inbox.EventType != payment.SourceEventType || inbox.ProducerService != payment.SourceProducer
             || inbox.PayloadVersion != PayloadVersion
-            || JsonSerializer.Deserialize<PlatformSubscriptionPaymentVerified>(inbox.Payload, SerializerOptions)
-                != JsonSerializer.Deserialize<PlatformSubscriptionPaymentVerified>(serializedPayload, SerializerOptions))
+            || !System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(inbox.Payload),
+                System.Text.Json.Nodes.JsonNode.Parse(serializedPayload)))
         {
             throw new ConflictException(
                 $"EventId '{inbox.EventId}' was already used with a different payload.");
@@ -402,7 +401,7 @@ public sealed class TenantActivationRepository(PlatformTenantDbContext dbContext
             return null;
         }
 
-        EnsureSameInboxPayload(inbox, serializedPayload);
+        EnsureSameInboxPayload(inbox, serializedPayload, payment);
         var state = await LoadPaymentStateAsync(
             payment.TenantId,
             payment.SubscriptionId,
@@ -433,10 +432,10 @@ public sealed class TenantActivationRepository(PlatformTenantDbContext dbContext
         {
             inbox = InboxMessage.Receive(
                 payment.EventId,
-                IntegrationEventTypes.PlatformSubscriptionPaymentVerified,
-                BillingProducer,
-                "TenantSubscription",
-                payment.SubscriptionId,
+                payment.SourceEventType,
+                payment.SourceProducer,
+                payment.SourceAggregateId is null ? "TenantSubscription" : "Invoice",
+                payment.SourceAggregateId ?? payment.SubscriptionId,
                 PayloadVersion,
                 serializedPayload,
                 payment.OccurredAt,
@@ -445,7 +444,7 @@ public sealed class TenantActivationRepository(PlatformTenantDbContext dbContext
         }
         else
         {
-            EnsureSameInboxPayload(inbox, serializedPayload);
+            EnsureSameInboxPayload(inbox, serializedPayload, payment);
         }
 
         inbox.MarkFailed(error.Length <= 2000 ? error : error[..2000]);

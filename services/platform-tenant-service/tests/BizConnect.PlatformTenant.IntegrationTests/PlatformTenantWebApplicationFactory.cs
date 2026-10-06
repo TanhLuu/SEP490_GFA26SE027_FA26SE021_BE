@@ -1,7 +1,10 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using System.Security.Claims;
-using System.Text;
+using System.Security.Cryptography;
+using System.Net;
+using System.Text.Json;
+using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Infrastructure.Persistence;
@@ -23,12 +26,20 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
 {
     public const string Issuer = "BizConnect.IAM.Tests";
     public const string Audience = "BizConnect.PlatformTenant.Tests";
-    public const string SigningKey = "integration-test-signing-key-with-at-least-32-bytes";
 
+    private readonly RSA TestRsa = RSA.Create(2048);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TestIdentity> _identities = new();
+    private sealed record TestIdentity(Guid Account, string Role, Guid? Tenant, IReadOnlyCollection<string> Permissions);
     private SqliteConnection? _sqliteConnection;
     private PostgreSqlTestDatabase? _postgreSqlDatabase;
     private readonly bool _usePostgreSql = PostgreSqlTestScope.Enabled;
 
+    public bool IamUnavailable { get; set; }
+    public void RevokeClient(HttpClient client)
+    {
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(client.DefaultRequestHeaders.Authorization!.Parameter);
+        _identities.TryRemove(token.Id, out _);
+    }
     public AdjustableTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
 
     public FakeIamTenantAccessService IamTenantAccess { get; } = new();
@@ -40,12 +51,12 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
         Guid? accountId = null,
         Guid? tenantId = null,
         string? role = null,
-        IReadOnlyCollection<string>? permissions = null)
+        IReadOnlyCollection<string>? permissions = null, IReadOnlyCollection<Claim>? extraClaims = null)
     {
         var client = CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
             "Bearer",
-            CreateAccessToken(superAdmin, accountId, tenantId, role, permissions));
+            CreateAccessToken(superAdmin, accountId, tenantId, role, permissions, extraClaims));
         return client;
     }
 
@@ -58,9 +69,12 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
             "Host=127.0.0.1;Port=1;Database=platform_tenant_db;Username=test;Password=test;Timeout=1");
         builder.UseSetting("Jwt:Issuer", Issuer);
         builder.UseSetting("Jwt:Audience", Audience);
-        builder.UseSetting("Jwt:SigningKey", SigningKey);
+        builder.UseSetting("Jwt:KeyId", "iam-tests");
+        builder.UseSetting("Jwt:PublicKeyPem", TestRsa.ExportSubjectPublicKeyInfoPem());
+        builder.UseSetting("Jwt:IamBaseUrl", "https://iam.tests/");
         builder.ConfigureServices(services =>
         {
+            services.AddHttpClient<IamUserClient>().ConfigurePrimaryHttpMessageHandler(() => new TestIamHandler(_identities, () => IamUnavailable));
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
             services.RemoveAll<IIamTenantAccessService>();
@@ -135,35 +149,40 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
         }
     }
 
-    private static string CreateAccessToken(
-        bool superAdmin,
-        Guid? accountId,
-        Guid? tenantId,
-        string? role,
-        IReadOnlyCollection<string>? permissions)
+    private string CreateAccessToken(bool superAdmin, Guid? accountId, Guid? tenantId, string? role, IReadOnlyCollection<string>? permissions, IReadOnlyCollection<Claim>? extraClaims)
     {
-        var claims = new List<Claim>
+        var account = accountId ?? Guid.NewGuid();
+        var jti = Guid.NewGuid().ToString();
+        _identities[jti] = new(account, superAdmin ? "SUPER_ADMIN" : role ?? "APPLICANT", tenantId, permissions ?? (role == "ASSOCIATION_ADMIN" ? typeof(BizConnect.PlatformTenant.Application.Tenants.TenantPermissions).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static).Select(f => (string)f.GetRawConstantValue()!).ToArray() : []));
+        var now = DateTimeOffset.UtcNow;
+        var claims = new List<Claim> { new("sub", account.ToString()), new("sid", Guid.NewGuid().ToString()),
+            new("sst", Guid.NewGuid().ToString()), new("jti", jti), new("iat", now.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64),
+            new("amr", "pwd"), new("mfa", "true", ClaimValueTypes.Boolean) };
+        if (extraClaims is not null) claims.AddRange(extraClaims);
+        var credentials = new SigningCredentials(new RsaSecurityKey(TestRsa) { KeyId = "iam-tests" }, SecurityAlgorithms.RsaSha256);
+        return new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(Issuer, Audience, claims, now.UtcDateTime, now.AddMinutes(5).UtcDateTime, credentials));
+    }
+    private sealed class TestIamHandler(System.Collections.Concurrent.ConcurrentDictionary<string, TestIdentity> identities, Func<bool> unavailable) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            new("sub", (accountId ?? Guid.NewGuid()).ToString()),
-            new("role", superAdmin ? "SUPER_ADMIN" : role ?? "APPLICANT")
-        };
-        if (tenantId.HasValue)
-        {
-            claims.Add(new Claim("tenant_id", tenantId.Value.ToString()));
+            if (unavailable()) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+            var token = new JwtSecurityTokenHandler().ReadJwtToken(request.Headers.Authorization!.Parameter!);
+            if (!identities.TryGetValue(token.Id, out var user)) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
+            object data;
+            if (request.RequestUri!.AbsolutePath == "/api/accounts/me")
+                data = new { accountId = user.Account, status = "ACTIVE", emailVerifiedAt = DateTimeOffset.UtcNow };
+            else
+            {
+                var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(request.RequestUri.Query);
+                var type = query["scopeType"].ToString();
+                Guid? scope = query.TryGetValue("scopeId", out var scopeText) && Guid.TryParse(scopeText.ToString(), out var selected) ? selected : null;
+                var allowed = type == "PLATFORM" ? user.Role == "SUPER_ADMIN" : user.Tenant == scope;
+                var roles = allowed && user.Role != "APPLICANT" ? new[] { new { code = user.Role, type = user.Role is "SUPER_ADMIN" or "ASSOCIATION_ADMIN" ? "SYSTEM" : "CUSTOM" } } : [];
+                data = new { scopeType = type, scopeId = scope, roles, permissions = allowed ? user.Permissions : [], mfaVerified = true };
+            }
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(data), System.Text.Encoding.UTF8, "application/json") });
         }
-        claims.AddRange((permissions ?? []).Select(permission => new Claim("permission", permission)));
-        var credentials = new SigningCredentials(
-            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKey)),
-            SecurityAlgorithms.HmacSha256);
-        var token = new JwtSecurityToken(
-            issuer: Issuer,
-            audience: Audience,
-            claims: claims,
-            notBefore: DateTime.UtcNow.AddMinutes(-1),
-            expires: DateTime.UtcNow.AddMinutes(5),
-            signingCredentials: credentials);
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }
 

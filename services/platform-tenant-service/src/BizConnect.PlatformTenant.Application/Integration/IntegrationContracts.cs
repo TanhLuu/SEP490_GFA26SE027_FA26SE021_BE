@@ -10,6 +10,8 @@ public static class IntegrationEventTypes
 
     public const string AssociationAdminAccessActivationRequested =
         "iam.v1.AssociationAdminAccessActivationRequested";
+    public const string AssociationAdminAccessRevocationRequested =
+        "iam.v1.AssociationAdminAccessRevocationRequested";
 }
 
 public sealed record PlatformSubscriptionPaymentVerified(
@@ -19,12 +21,16 @@ public sealed record PlatformSubscriptionPaymentVerified(
     Guid SubscriptionId,
     DateTimeOffset VerifiedAt,
     DateTimeOffset OccurredAt,
-    string? PaymentReference);
+    string? PaymentReference,
+    string SourceEventType = IntegrationEventTypes.PlatformSubscriptionPaymentVerified,
+    string SourceProducer = "BillingPayment",
+    Guid? SourceAggregateId = null);
 
 public sealed record AssociationAdminAccessCommand(
     Guid CommandId,
     Guid AccountId,
-    Guid TenantId);
+    Guid TenantId,
+    long LifecycleVersion = 1);
 
 public sealed record VerifiedPaymentResult(
     Guid EventId,

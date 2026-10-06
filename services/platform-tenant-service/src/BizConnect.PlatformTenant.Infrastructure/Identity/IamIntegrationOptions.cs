@@ -1,8 +1,8 @@
 namespace BizConnect.PlatformTenant.Infrastructure.Identity;
 
-public sealed class IamGrpcOptions
+public sealed class IamTransportOptions
 {
-    public const string SectionName = "IamGrpc";
+    public const string SectionName = "PlatformIntegration";
 
     public string Address { get; init; } = string.Empty;
 

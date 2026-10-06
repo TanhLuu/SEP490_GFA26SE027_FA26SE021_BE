@@ -347,6 +347,16 @@ public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext
                 throw new ConflictException("Tenant cannot close while an export is REQUESTED or GENERATING.");
             }
             var changed = transition(tenant);
+            if (changed)
+            {
+                var owner = await dbContext.AssociationRegistrations.Where(r => r.ApprovedTenantId == tenantId)
+                    .Select(r => r.SubmittedByAccountId).SingleAsync(cancellationToken);
+                dbContext.OutboxMessages.Add(BizConnect.PlatformTenant.Application.Integration.AssociationAdminAccessRequest.Create(
+                    tenant.Status == TenantStatus.ACTIVE
+                        ? BizConnect.PlatformTenant.Application.Integration.IntegrationEventTypes.AssociationAdminAccessActivationRequested
+                        : BizConnect.PlatformTenant.Application.Integration.IntegrationEventTypes.AssociationAdminAccessRevocationRequested,
+                    owner, tenantId, now, tenant.Version));
+            }
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return MapLifecycle(tenant, !changed);

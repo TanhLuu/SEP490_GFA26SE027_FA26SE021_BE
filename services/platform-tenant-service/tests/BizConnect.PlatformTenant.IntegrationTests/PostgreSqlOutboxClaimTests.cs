@@ -16,7 +16,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Xunit;
-using AssociationAdminAccessResponse = BizConnect.Contracts.Iam.V1.AssociationAdminAccessResponse;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
@@ -163,11 +162,6 @@ public sealed class PostgreSqlOutboxClaimTests
                 if (block) await Release.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
                 var applied = _applied.TryAdd(commandId, 0);
                 if (!applied) Interlocked.Increment(ref _alreadyAppliedCount);
-                IamTenantAccessFailureClassifier.EnsureSuccess(new AssociationAdminAccessResponse
-                {
-                    Succeeded = applied,
-                    AlreadyApplied = !applied
-                });
             }
             finally { Interlocked.Decrement(ref _activeCalls); }
         }

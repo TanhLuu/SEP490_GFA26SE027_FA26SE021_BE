@@ -55,7 +55,7 @@ public sealed class CapturingLogs : ILoggerProvider
     }
 }
 
-public sealed class AccountApiFactory(PostgresFixture fixture, int permitLimit = 10000, int loginLimit = 10000, int refreshLimit = 10000, int mfaLimit = 10000, bool authorizationSeed = false, bool developmentAdminSeed = false, bool developmentDataSeed = false) : WebApplicationFactory<Program>
+public sealed class AccountApiFactory(PostgresFixture fixture, int permitLimit = 10000, int loginLimit = 10000, int refreshLimit = 10000, int mfaLimit = 10000, bool authorizationSeed = false, bool developmentAdminSeed = false, bool developmentDataSeed = false, IReadOnlyDictionary<string, string>? settings = null) : WebApplicationFactory<Program>
 {
     public CapturingSender Sender { get; } = new();
     public CapturingInvitationSender Invitations { get; } = new();
@@ -64,6 +64,7 @@ public sealed class AccountApiFactory(PostgresFixture fixture, int permitLimit =
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        if (settings is not null) foreach (var setting in settings) builder.UseSetting(setting.Key, setting.Value);
         // Tests use Development for existing API fixtures, but never implicitly seed the shared demo identity.
         builder.UseSetting("DevelopmentSuperAdmin:Enabled", developmentAdminSeed.ToString());
         builder.UseSetting("DevelopmentSeed:Enabled", developmentDataSeed.ToString());

@@ -21,6 +21,7 @@ public sealed class IamExceptionMiddleware(RequestDelegate next, ILogger<IamExce
                 ErrorKind.Unauthorized => 401,
                 ErrorKind.Forbidden => 403,
                 ErrorKind.Locked => 423,
+                ErrorKind.Unavailable => 503,
                 _ => 500
             };
             if (error is null)

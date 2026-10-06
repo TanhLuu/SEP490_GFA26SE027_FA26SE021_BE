@@ -61,21 +61,19 @@ The retained workflows cover lifecycle, authorization and concurrency risks:
 | Approval_ConcurrentRequests_ProduceExactlyOneAggregateAndBothOutboxEvents | 1 | Real PostgreSQL concurrent approval and atomic integration facts |
 | TwoActualDispatchers_OneRemoteCall_NoTransactionOrRowLockAcrossIam | 1 | Exclusive claims, one controlled IAM call, network-time lock boundary |
 
-Controlled IAM adapters in these workflows do not certify live IAM integration.
-Cross-service IAM → Platform token compatibility is **NOT VERIFIED / REQUIRES
-SEPARATE AUTH CONTRACT REVIEW**: current IAM emits RS256 while Platform uses HS256.
+Current identity, payment and deployment contract: [Platform / IAM / Billing](../../docs/PLATFORM-IAM-BILLING-CONTRACT.md). The original 15 workflows are retained; the current suite adds three broad operational access workflows (18 cases total). A real local three-service HTTPS/RabbitMQ proof accompanies this implementation; controlled unit fixtures alone are not an E2E claim.
 
 ## Configuration
 
 | Key (environment uses double underscores) | Purpose/default |
 |---|---|
 | ConnectionStrings:DefaultConnection | Required PostgreSQL connection; never committed |
-| Jwt:Issuer / Audience / SigningKey | Required runtime token validation configuration |
-| Jwt:SigningAlgorithm | HS256 by default |
-| Jwt:AccountIdClaim / RoleClaim / TenantIdClaim / PermissionClaim | sub / role / tenant_id / permission |
+| Jwt:Issuer / Audience / KeyId / PublicKeyPem / IamBaseUrl | External IAM RS256 public trust and live HTTPS authority |
+| Algorithm | RS256 only; no shared user signing secret |
+| User authority | Live IAM profile and scoped permissions; signed role/tenant claims ignored |
 | Jwt:SuperAdminRole | SUPER_ADMIN |
 | TenantDefaults:Timezone / Locale | Asia/Ho_Chi_Minh / vi-VN |
-| IamGrpc:Address / TimeoutSeconds | Runtime integration endpoint / 10 seconds |
+| PlatformIntegration:IamBaseUrl / BillingBaseUrl / TimeoutSeconds / Enabled | HTTPS machine endpoints / 10 seconds / false |
 | OutboxProcessor:Enabled | false; controls IAM dispatcher only |
 | OutboxProcessor:BatchSize / PollingDelaySeconds | 20 / 10 |
 | OutboxProcessor:LeaseSeconds | 30; must exceed IAM request timeout + 5 seconds; maximum 3600 |
@@ -156,23 +154,13 @@ backfill, reconciliation API, legacy-data rewrite, or production data changes ar
 
 ### External dependencies
 
-- Registration account eligibility is fail-closed. Production DI currently uses
-  `DeferredIamAccountService`: create draft and submit return ProblemDetails 503
-  until an IAM account-verification adapter is integrated. Authenticated JWTs are
-  not proof of verification. Both operations require a matching account ID and
-  an existing, active, usable, verified account; negative eligibility returns 403.
-  Verified-account fakes are registered only in the test project.
-
-- LOCAL/TEST PostgreSQL physical schema/FK/JSONB/index/concurrency verification is recorded
-  in POSTGRESQL_VERIFICATION.md. This does not certify production data, scale or rollout.
-- IAM skeleton lacks production Account/Role/TenantAssignment/JWT issuance and preparation/
-  activation gRPC server. Resource-server/client boundary and test adapters exist.
-- Billing skeleton lacks invoice request transport/payment consumer. Billing Outbox messages
-  remain PENDING and never enter the IAM dispatcher.
+- Registration create/submit verify the authenticated applicant through IAM `api/accounts/me`; mismatched/inactive/unverified accounts deny and unavailable dependencies fail closed.
+- IAM preparation/activation/revocation and Billing invoice/status event transports are implemented. Enable external trust, workers, normal-role migrations and broker/destination settings according to the canonical contract; defaults do not enable integration.
+- Original physical schema evidence in POSTGRESQL_VERIFICATION.md remains historical; this task adds no migration.
 - Tenant export storage provider: NOT CONFIGURED / integration required. Metadata,
   state machine, storage abstraction and test fake exist.
 - Refund/reconciliation, proration, automatic renewal scheduling, restart-after-expiry
-  purchase flow and cross-service export are not implemented here.
+  automation and cross-service export are not implemented here. Manual paid renewal after expiry is available.
 - Legacy large array endpoints should be retired through an agreed versioning change;
   use paged routes for new frontend work.
 

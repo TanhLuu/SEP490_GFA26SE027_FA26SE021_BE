@@ -2,14 +2,7 @@
 
 ## PT-06 / PT-07 supplement — 2026-10-03
 
-Tenant API policy requires authentication; the application authorizer then checks the
-operation permission and signed tenant scope **before resource lookup**. It does not query IAM.
-Unknown permission identifiers are denied. Request bodies cannot override tenant scope.
-SUPER_ADMIN retains its existing bypass on tenant APIs. ASSOCIATION_ADMIN in the matching
-tenant retains all baseline permissions below even without permission claims (transitional
-compatibility). Other/custom roles require explicit repeated `permission` claims plus the
-matching `tenant_id`. Admin-only catalog, lifecycle and override APIs remain SUPER_ADMIN-only.
-Support changes here concern authorization only, not its workflow or history.
+Current integration contract: [Platform/IAM/Billing](../../docs/PLATFORM-IAM-BILLING-CONTRACT.md). Use a real IAM RS256 session token. Platform performs live IAM profile and scoped permission lookup on every request. Caller token role/permission/tenant claims and identity headers grant nothing. Canonical AA permissions are supplied by IAM; AA role alone is insufficient. Workspace profile/branding/settings also require ACTIVE Tenant and a current ACTIVE subscription. Recovery/history/support/export and SA control routes retain their individual scope and domain rules.
 
 | Tenant operation | Required permission |
 |---|---|
@@ -52,7 +45,7 @@ Feature response rules:
 
 ### GET /api/tenants/{tenantId}/feature-settings
 
-Authorization: TENANT_FEATURE_CONFIGURE + tenant scope, or the transitional/admin rules above.
+Authorization: TENANT_FEATURE_CONFIGURE + tenant scope, or the verified SuperAdmin rule above.
 No request body. Returns 200 with EffectiveEntitlementsResponse, using the same expanded
 feature DTO as GET entitlements. Errors: 401, 403, 404, 409.
 
@@ -79,7 +72,7 @@ feature DTO as GET entitlements. Errors: 401, 403, 404, 409.
 
 ### PUT /api/tenants/{tenantId}/feature-settings/{featureCode}
 
-Authorization: TENANT_FEATURE_CONFIGURE + tenant scope, or the transitional/admin rules above.
+Authorization: TENANT_FEATURE_CONFIGURE + tenant scope, or the verified SuperAdmin rule above.
 Request (enabled is required and must be a JSON boolean):
 
 ```json
@@ -128,7 +121,7 @@ No tables, migrations, IAM records, custom-role APIs or revocation semantics are
 ## 1. Prerequisites
 
 Phase 7 baseline, reviewed 2026-10-01. Start from repository root with .NET 8 SDK, restored packages and reachable PostgreSQL configured through the process environment/secret store.
-Required settings: `ConnectionStrings__DefaultConnection`, `Jwt__Issuer`, `Jwt__Audience`, `Jwt__SigningKey`.
+Required settings: `ConnectionStrings__DefaultConnection`, `Jwt__Issuer`, `Jwt__Audience`, `Jwt__KeyId`, `Jwt__PublicKeyPem`, `Jwt__IamBaseUrl`.
 The documentation intentionally contains no database credential, signing key or actual token.
 
 ```powershell

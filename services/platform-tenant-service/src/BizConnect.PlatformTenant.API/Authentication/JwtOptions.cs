@@ -8,17 +8,17 @@ public sealed class JwtOptions
 
     public string Audience { get; init; } = string.Empty;
 
-    public string SigningKey { get; init; } = string.Empty;
+    public string KeyId { get; init; } = string.Empty;
+    public string PublicKeyPem { get; init; } = string.Empty;
+    public string IamBaseUrl { get; init; } = string.Empty;
 
-    public string SigningAlgorithm { get; init; } = "HS256";
+    public string AccountIdClaim { get; } = "sub";
 
-    public string AccountIdClaim { get; init; } = "sub";
+    public string RoleClaim { get; } = "platform:verified_role";
 
-    public string RoleClaim { get; init; } = "role";
+    public string PermissionClaim { get; } = "platform:verified_permission";
 
-    public string PermissionClaim { get; init; } = "permission";
+    public string TenantIdClaim { get; } = "platform:verified_tenant";
 
-    public string TenantIdClaim { get; init; } = "tenant_id";
-
-    public string SuperAdminRole { get; init; } = "SUPER_ADMIN";
+    public string SuperAdminRole { get; } = "SUPER_ADMIN";
 }

@@ -10,12 +10,20 @@ public sealed class OutboxMessageRepository(PlatformTenantDbContext dbContext) :
 {
     public async Task<IReadOnlyList<OutboxMessage>> ClaimDueAsync(DateTimeOffset now, int batchSize,
         int maxRetryCount, TimeSpan leaseDuration, CancellationToken cancellationToken)
+        => await ClaimCoreAsync(now, batchSize, maxRetryCount, leaseDuration, false, cancellationToken);
+
+    public Task<IReadOnlyList<OutboxMessage>> ClaimInvoiceDueAsync(DateTimeOffset now, int batchSize, int maxRetryCount,
+        TimeSpan leaseDuration, CancellationToken ct) => ClaimCoreAsync(now, batchSize, maxRetryCount, leaseDuration, true, ct);
+
+    private async Task<IReadOnlyList<OutboxMessage>> ClaimCoreAsync(DateTimeOffset now, int batchSize, int maxRetryCount,
+        TimeSpan leaseDuration, bool invoice, CancellationToken cancellationToken)
     {
         if (batchSize is < 1 or > 200 || maxRetryCount < 1 || leaseDuration <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(batchSize), "Claim bounds and lease duration must be positive; batch size must not exceed 200.");
         var at = now.ToUniversalTime();
-        var prepare = IntegrationEventTypes.AssociationAdminAccessPreparationRequested;
-        var activate = IntegrationEventTypes.AssociationAdminAccessActivationRequested;
+        var prepare = invoice ? SubscriptionInvoiceRequest.EventType : IntegrationEventTypes.AssociationAdminAccessPreparationRequested;
+        var activate = invoice ? SubscriptionInvoiceRequest.EventType : IntegrationEventTypes.AssociationAdminAccessActivationRequested;
+        var revoke = invoice ? SubscriptionInvoiceRequest.EventType : IntegrationEventTypes.AssociationAdminAccessRevocationRequested;
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         OutboxMessage[] messages;
         if (dbContext.Database.IsNpgsql())
@@ -23,7 +31,7 @@ public sealed class OutboxMessageRepository(PlatformTenantDbContext dbContext) :
             // Eligibility, locking and bounded selection are one parameterized PostgreSQL statement.
             messages = await dbContext.OutboxMessages.FromSqlInterpolated($"""
                 SELECT * FROM outbox_messages
-                WHERE event_type IN ({prepare}, {activate})
+                WHERE event_type IN ({prepare}, {activate}, {revoke})
                   AND (status = 'PENDING' OR (status = 'FAILED' AND next_attempt_at IS NOT NULL))
                   AND retry_count < {maxRetryCount}
                   AND (next_attempt_at IS NULL OR next_attempt_at <= {at})
@@ -37,7 +45,7 @@ public sealed class OutboxMessageRepository(PlatformTenantDbContext dbContext) :
         {
             // SQLite characterization only; production multi-instance guarantees use Npgsql above.
             var candidates = await dbContext.OutboxMessages.AsNoTracking()
-                .Where(m => m.EventType == prepare || m.EventType == activate).ToArrayAsync(cancellationToken);
+                .Where(m => m.EventType == prepare || m.EventType == activate || m.EventType == revoke).ToArrayAsync(cancellationToken);
             messages = candidates.Where(m => m.RetryCount < maxRetryCount
                     && (m.Status == OutboxMessageStatus.PENDING || (m.Status == OutboxMessageStatus.FAILED && m.NextAttemptAt.HasValue))
                     && (!m.NextAttemptAt.HasValue || m.NextAttemptAt <= at)

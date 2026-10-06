@@ -187,7 +187,7 @@ public sealed partial class AuthorizationWorkflowTests : IAsyncLifetime
         using var staffClient = await Login(staff);
         var query = $"?scopeType={target.Type}&scopeId={target.Id}";
         var catalog = await client.GetFromJsonAsync<PermissionView[]>("/api/permissions" + query, Json);
-        Assert.Equal(6, catalog!.Length);
+        Assert.Equal(code == "ASSOCIATION_ADMIN" ? 23 : 6, catalog!.Length);
         Assert.All(catalog, p => Assert.True(p.IsCustomAssignable));
         Assert.DoesNotContain(catalog, p => ScopeRules.RoleDefinitionPermission(p.Code));
         var owner = code == "ASSOCIATION_ADMIN" ? "TENANT" : "COMPANY";

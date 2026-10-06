@@ -44,6 +44,8 @@ builder.Services.AddAuthentication(Microsoft.AspNetCore.Authentication.JwtBearer
 builder.Services.AddSingleton<Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions>, ConfigureBearer>();
 builder.Services.AddScoped<SessionBearerEvents>();
 builder.Services.AddAuthorization();
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, PlatformServiceAuthentication>(PlatformServiceAuthentication.SchemeName, _ => { });
+builder.Services.AddScoped<BizConnect.IAM.Infrastructure.Integration.PlatformTenantAccessProcessor>();
 builder.Services.AddOptions<AuthRateLimitOptions>().Bind(builder.Configuration.GetSection("AuthRateLimit"))
     .Validate(x => x.PermitLimit > 0 && x.PermitLimit <= 10000 && x.WindowSeconds > 0 && x.WindowSeconds <= 3600,
         "Auth rate limit configuration is invalid.").ValidateOnStart();

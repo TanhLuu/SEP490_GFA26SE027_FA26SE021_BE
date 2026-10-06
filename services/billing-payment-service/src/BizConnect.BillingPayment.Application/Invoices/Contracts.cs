@@ -17,6 +17,9 @@ public sealed record InvoiceResultV1(Guid InvoiceId, string InvoiceNumber, Guid 
     PayerType PayerType, Guid PayerId, PayeeType PayeeType, Guid? PayeeId, string Currency, decimal Subtotal, decimal TotalAmount,
     decimal PaidAmount, InvoiceStatus Status, DateTimeOffset? IssuedAt, DateTimeOffset? DueAt, long Version);
 public sealed record MembershipFeeInvoiceOutcome(bool Created, InvoiceResultV1 Invoice);
+// Immutable Platform price snapshot, accepted only from its independently authenticated service.
+public sealed record PlatformSubscriptionInvoiceRequestV1(Guid SubscriptionId, Guid TenantId, Guid PlanVersionId,
+    decimal Amount, string Currency, string BillingPeriod, string Operation, DateTimeOffset DueAt);
 public sealed record InvoiceLineView(Guid InvoiceLineId, string DescriptionSnapshot, decimal Quantity, decimal UnitPrice, decimal Amount, string SourceType, Guid? SourceId);
 public sealed record InvoiceHistoryView(Guid InvoiceStatusHistoryId, InvoiceStatus? FromStatus, InvoiceStatus ToStatus, string? Reason,
     ActorType ChangedByType, Guid? ChangedById, DateTimeOffset ChangedAt);
@@ -45,6 +48,13 @@ public sealed class BillingServiceActor
 {
     public BillingServiceIdentity? Identity { get; private set; }
     public void SetVerifiedIdentity(BillingServiceIdentity identity) => Identity = identity;
+    public void PlatformCaller(Guid tenant, string permission)
+    {
+        BillingActor.Require(tenant != Guid.Empty, 400, "INVALID_TENANT_ID");
+        BillingActor.Require(Identity is not null, 401, "UNAUTHENTICATED_SERVICE");
+        BillingActor.Require(Identity!.ServiceName == "platform-tenant-service" && Identity.TenantId == tenant
+            && Identity.Permissions?.Contains(permission, StringComparer.Ordinal) == true, 403, "PLATFORM_SUBSCRIPTION_CALLER_FORBIDDEN");
+    }
     public void MembershipCaller(Guid tenant, string permission = "billing.membership-fee.create")
     {
         BillingActor.Require(tenant != Guid.Empty, 400, "INVALID_TENANT_ID");

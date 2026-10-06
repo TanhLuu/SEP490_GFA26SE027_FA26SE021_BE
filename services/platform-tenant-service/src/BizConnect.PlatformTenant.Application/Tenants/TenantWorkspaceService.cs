@@ -7,13 +7,15 @@ namespace BizConnect.PlatformTenant.Application.Tenants;
 public sealed class TenantWorkspaceService(
     ITenantWorkspaceRepository repository,
     ITenantAccessAuthorizer accessAuthorizer,
-    TimeProvider timeProvider) : ITenantWorkspaceService
+    TimeProvider timeProvider,
+    ITenantOperationalGate operationalGate) : ITenantWorkspaceService
 {
     public async Task<TenantProfileResponse> GetProfileAsync(
         Guid tenantId,
         CancellationToken cancellationToken)
     {
         accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.ProfileRead);
+        await operationalGate.EnsureAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
         var profile = await repository.GetProfileAsync(tenantId, cancellationToken)
             ?? throw new NotFoundException($"TenantProfile for Tenant '{tenantId}' was not found.");
         return MapProfile(profile);
@@ -25,6 +27,7 @@ public sealed class TenantWorkspaceService(
         CancellationToken cancellationToken)
     {
         accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.ProfileUpdate);
+        await operationalGate.EnsureAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
         var profile = await repository.UpdateProfileAsync(
             tenantId,
             request.DisplayName,
@@ -44,6 +47,7 @@ public sealed class TenantWorkspaceService(
         CancellationToken cancellationToken)
     {
         accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.BrandingRead);
+        await operationalGate.EnsureAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
         var branding = await repository.GetBrandingAsync(tenantId, cancellationToken)
             ?? throw new NotFoundException($"TenantBranding for Tenant '{tenantId}' was not found.");
         return MapBranding(branding);
@@ -55,6 +59,7 @@ public sealed class TenantWorkspaceService(
         CancellationToken cancellationToken)
     {
         accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.BrandingUpdate);
+        await operationalGate.EnsureAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
         var branding = await repository.UpsertBrandingAsync(
             tenantId,
             request.LogoObjectKey,
@@ -71,6 +76,7 @@ public sealed class TenantWorkspaceService(
         CancellationToken cancellationToken)
     {
         accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.SettingRead);
+        await operationalGate.EnsureAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
         var settings = await repository.GetSettingsAsync(tenantId, cancellationToken);
         return settings.Select(MapSetting).ToArray();
     }
@@ -82,6 +88,7 @@ public sealed class TenantWorkspaceService(
         CancellationToken cancellationToken)
     {
         accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.SettingUpdate);
+        await operationalGate.EnsureAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
         TenantFeaturePreferences.EnsureGenericKeyAllowed(key);
         var setting = await repository.UpsertSettingAsync(
             tenantId,

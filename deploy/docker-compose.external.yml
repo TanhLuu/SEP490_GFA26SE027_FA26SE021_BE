@@ -10,9 +10,11 @@ services:
     depends_on: !reset {}
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres-pgvector;Port=5432;Database=platform_tenant_db;Username=platform_tenant_user;Password=${PLATFORM_TENANT_DB_PASSWORD:-platform_tenant_dev_password}"
-      Jwt__Issuer: "${JWT_ISSUER:-BizConnect.IAM}"
-      Jwt__Audience: "${JWT_PLATFORM_TENANT_AUDIENCE:-BizConnect.PlatformTenant}"
-      Jwt__SigningKey: "${JWT_SIGNING_KEY:-local-development-only-signing-key-change-me}"
+      Jwt__Issuer: "${IAM_JWT_ISSUER:-}"
+      Jwt__Audience: "${IAM_JWT_AUDIENCE:-}"
+      Jwt__KeyId: "${IAM_JWT_KEY_ID:-}"
+      Jwt__PublicKeyPem: "${IAM_JWT_PUBLIC_KEY_PEM:-}"
+      Jwt__IamBaseUrl: "${IAM_HTTPS_BASE_URL:-}"
   company-membership-service:
     depends_on: !override
       rabbitmq:
