@@ -82,11 +82,8 @@ services:
       - iam-service
       - platform-tenant-service
       - company-membership-service
-      - community-event-service
-      - b2b-networking-service
       - billing-payment-service
       - notification-service
-      - insights-audit-service
 
   iam-service:
     build:

@@ -1,172 +1,160 @@
-# BizConnect Gateway
+# BizConnect Gateway ? completed-services integration
 
-Gateway là reverse proxy HTTP/REST dùng .NET 8 và Ocelot 24.0.1. Một solution gồm
-`src/BizConnect.Gateway` và một project xUnit `tests/BizConnect.Gateway.Tests`.
-Không có database, DbContext, migration, EF hay gRPC; không tham chiếu project của service khác.
+ASP.NET Core 8, Ocelot **24.0.1**, independent solution `BizConnect.Gateway.sln`
+and one xUnit project. No business database, EF, migrations or cross-service
+ProjectReference. Gateway is a transparent HTTP proxy; downstream services remain
+authoritative for authentication, live sessions, permissions and business rules.
 
-## Địa chỉ và routing
+## Routes and addresses
 
-Local/browser canonical: **https://localhost:5000**, launch profile `https`.
-Chứng chỉ ASP.NET Core Development ở user store; chạy `dotnet dev-certs https --trust`
-nếu cần. Không lưu certificate/password vào repo, không tắt kiểm tra TLS.
-Docker listener HTTP 8080, host mapping `5000:8080`; Docker không cung cấp HTTPS trong phase này.
-`GlobalConfiguration.BaseUrl` mô tả URL local, không tự tạo listener; launch profile/Docker quyết định listener.
+Local: **https://localhost:5000**, launch profile `https`. Docker:
+**http://localhost:5000**, host/container **5000:8080**. TLS ingress is a deployment
+responsibility. There is no configured trusted upstream proxy or forwarded-header
+identity. Caller Host cannot choose a downstream; Ocelot uses configured addresses.
 
-| Service | Prefix | Local downstream | Docker downstream | Bằng chứng port / HTTPS runtime |
-|---|---|---|---|---|
-| IAM | `/iam` | `https://localhost:5100` | `http://iam-service:8080` | `services/iam-service/src/BizConnect.IAM.API/Program.cs` + `appsettings*.json` + external --urls; runtime YES |
-| Platform & Tenant | `/platform-tenant` | `https://localhost:5101` | `http://platform-tenant-service:8080` | `services/platform-tenant-service/src/BizConnect.PlatformTenant.API/Program.cs` + `appsettings*.json` + external --urls; runtime YES |
-| Company & Membership | `/company-membership` | `https://localhost:5102` | `http://company-membership-service:8080` | `services/company-membership-service/src/BizConnect.CompanyMembership.API/Program.cs` + `appsettings*.json` + external --urls; runtime YES |
-| Community & Event | `/community-event` | `https://localhost:5103` | `http://community-event-service:8080` | `services/community-event-service/src/BizConnect.CommunityEvent.API/Program.cs` + `appsettings*.json` + external --urls; runtime YES |
-| B2B Networking | `/b2b-networking` | `https://localhost:5104` | `http://b2b-networking-service:8080` | `services/b2b-networking-service/src/BizConnect.B2BNetworking.API/Program.cs` + `appsettings*.json` + external --urls; runtime YES |
-| Billing & Payment | `/billing-payment` | `https://localhost:5105` | `http://billing-payment-service:8080` | `services/billing-payment-service/src/BizConnect.BillingPayment.API/Program.cs` + `appsettings*.json` + external --urls; runtime YES |
-| Notification | `/notification` | `https://localhost:5106` | `http://notification-service:8080` | develop Compose port 5106; Program/appsettings + external HTTPS launch đã kiểm chứng |
-| Insights & Audit | `/insights-audit` | `https://localhost:5107` | `http://insights-audit-service:8080` | `services/insights-audit-service/src/BizConnect.InsightsAudit.API/Program.cs` + `appsettings*.json` + external --urls; runtime YES |
+| Public prefix | Docker destination | Local HTTPS port | Destination path | Caller / authorization | Status |
+|---|---|---:|---|---|---|
+| `/iam/*` | `iam-service:8080` | 5100 | `/*` | Browser/mobile login/MFA/recovery; protected APIs use IAM session | Completed |
+| `/platform-tenant/*` | `platform-tenant-service:8080` | 5101 | `/*` | Verified applicant, SUPER_ADMIN or scoped operator; live IAM and subscription gate | Completed |
+| `/company-membership/*` | `company-membership-service:8080` | 5102 | `/*` | Applicant/company/tenant operator or SUPER_ADMIN; live IAM | Completed |
+| `/billing-payment/*` | `billing-payment-service:8080` | 5105 | `/*` | Authorized payer/financial operator; signed MoMo IPN verified by Billing | Completed |
+| `/notification/*` | `notification-service:8080` | **5800** | `/*` | SUPER_ADMIN administration; live IAM | Completed |
+| `/community-event/*` | `community-event-service:8080` | 5103 | `/*` | Downstream decides | CONFIGURED ? BACKEND NOT PART OF CURRENT COMPLETED-SERVICE SMOKE |
+| `/b2b-networking/*` | `b2b-networking-service:8080` | 5104 | `/*` | Downstream decides | CONFIGURED ? BACKEND NOT PART OF CURRENT COMPLETED-SERVICE SMOKE |
+| `/insights-audit/*` | `insights-audit-service:8080` | 5107 | `/*` | Downstream decides | Optional, outside completed-service smoke |
+| No `/ai/*` route | `ai-service:8080` in private network | None | `/internal/ai/**` | Existing service JWT contract | Internal only |
 
-Docker DNS/mapping được khai báo tại `deploy/docker-compose.yml`; mỗi service Dockerfile
-có `ASPNETCORE_HTTP_PORTS=8080`. Các prefix giữ nguyên, template `/{everything}` bỏ prefix
-khi proxy; query, method, body được kiểm chứng bằng controlled downstream.
-Tất cả local downstream dùng HTTPS trên port develop theo lựa chọn correction của người dùng;
-scaffold Notification trong branch này giữ nguyên; HTTPS health/Swagger đã kiểm chứng bằng external launch.
-Mapping Notification Compose là `5106:8080` HTTP, khác local HTTPS 5106.
+The eight Ocelot catchalls strip exactly one family prefix. Query, method, body,
+Authorization and response status/body are preserved. Health routes are proxied.
+Gateway has **no OpenAPI or Swagger aggregation**. Downstream Development Swagger
+is available through its family. Production Gateway additionally blocks family
+`swagger`, `redoc`, `docs`, `openapi.json`; downstream Production docs stay disabled.
 
-Audit kỹ thuật từng API: `Program.cs` dùng `WebApplication.CreateBuilder(args)`, Swagger trong
-Development, không gán listener; `appsettings.json` có `HttpsRedirection.Enabled=false`, không có
-Kestrel/Urls/HTTP_PORTS/HTTPS_PORTS; không có `Properties/launchSettings.json` hoặc listener override
-trong `appsettings.Development.json`. Redirection không tạo HTTPS listener. HTTPS ở bảng trên là
-contract người dùng chọn, đã kiểm chứng **8/8 scaffold** với `--urls https://localhost:<port>`
-và certificate Development trusted: direct health/Swagger UI/JSON và Gateway proxy health đều 200.
-Không chỉnh downstream source. Cột README chỉ chứng minh port; technical evidence là
-`services/<service>-service/src/BizConnect.<Project>.API/Program.cs`, `appsettings*.json`
-và runtime arguments/results trong `.artifacts/gateway-https-alignment/https-runtime.json`.
+## Security, correlation and payment authority
 
-**Branch mismatch / HISTORY:** branch Notification riêng ở commit `9e8dd33` cấu hình HTTPS 5800.
-Quyết định Phase 0–1 trước đã lấy port đó; develop không có convention 5800.
-Correction chọn HTTPS 5106 cho Gateway theo develop; branch riêng chưa được sửa/import ở đây.
+`Authorization: Bearer <real IAM RS256 token>` is forwarded unchanged. Gateway
+neither validates nor mints tokens, changes algorithms, fabricates roles or bypasses
+live IAM authorization. Platform ordinary workspace still requires valid IAM
+identity/permission/scope **AND Tenant ACTIVE AND current ACTIVE Subscription**.
+Support/export/subscription recovery rules remain downstream-owned.
 
-AI: **CASE B — scaffold thư mục rỗng** (`README.md`, `app/.gitkeep`, `tests/.gitkeep`).
-**AI LOCAL PORT: NOT DEFINED**. Không có application, Docker service hoặc Gateway route;
-route BLOCKED đến khi có downstream được xác định. `ai_db` được dự trù không phải bằng chứng có app.
+All `/{family}/api/internal/**` and `/{family}/internal/**` return **404 before
+CORS/proxy**, including IAM Platform-access, Billing source/invoice APIs,
+Notification delivery and future Company/Platform machine APIs. Separators,
+backslashes and dot segments are normalized before the boundary check.
+AI `/internal/ai/**` has no public route. RabbitMQ payment intake is not a client
+payment-success endpoint. No alternative activation route was added.
 
-## Security và vận hành
+Gateway removes `X-Role`, `X-Tenant`, `X-Permission`, `X-Forwarded-Authorization`,
+`Forwarded`, `X-Forwarded-For/Proto/Host`, Notification producer credentials and
+hop-by-hop headers. It never derives caller privileges from these headers.
+`X-Correlation-ID` and `Idempotency-Key` are forwarded unchanged. Missing correlation
+IDs are not generated by Gateway; services keep their existing behavior. Keys are
+not regenerated on retry because Gateway has **no application retry**. There is
+no circuit breaker. POST/PUT/PATCH/DELETE are sent once. Explicit downstream
+400/401/403/404/409/422/500/503/504 bodies, including ProblemDetails, remain intact;
+transport unavailability returns 502 and Ocelot transport timeout returns 503.
 
-- `/notification/api/internal` và các path con trả **404** trước Ocelot, mọi HTTP method;
-  xử lý case, encoded separators và dot segments. Public/admin Notification vẫn proxy được.
-- Đây là bảo vệ namespace Notification đã biết; không tuyên bố chặn mọi internal API tương lai.
-  Internal service-to-service API chỉ được public proxy khi có phê duyệt rõ ràng.
-- `Authorization: Bearer <accessToken>` và `X-Correlation-ID` được Ocelot chuyển nguyên giá trị;
-  tests chỉ dùng `gateway-test-token`. Gateway không decode JWT, không tự xác thực, không log header/body.
-  Downstream vẫn có trách nhiệm xác thực/phân quyền; forwarding không chứng minh business authorization.
-- CORS dùng `Cors:AllowedOrigins`, mặc định `[]`: không approve origin nào. **FRONTEND DEVELOPMENT
-  ORIGIN: NOT DEFINED IN CURRENT REPOSITORY**; không có frontend package/dev-server config.
-  Development và Production đều cấp origin thật từ configuration ngoài trước khi khởi động.
-- Origin phải là HTTP(S) authority chính xác, không wildcard, dấu `/` cuối, path, query, fragment
-  hoặc user-info. Cấu hình không hợp lệ bị từ chối khi startup. Không hard-code domain production.
-- CORS methods: GET/POST/PUT/PATCH/DELETE/OPTIONS; headers: Authorization, Content-Type,
-  Accept, X-Correlation-ID. Credentials disabled vì contract hiện dùng Bearer, không có bằng chứng
-  cần cross-origin cookie auth. Không expose response headers nhạy cảm.
-- Preflight bình thường được trả 204 tại Gateway, không gọi downstream; origin không được phép
-  không nhận ACAO. Actual request vẫn có thể proxy từ non-browser: CORS không phải authorization.
-  Response CORS từ downstream bị loại trước khi Gateway ghi policy riêng.
-- Correlation chỉ pass-through: có thì giữ nguyên, không có thì không tự tạo.
-- Public requests loại hai header credential đã xác minh từ contract Notification riêng:
-  `X-IAM-Delivery-KeyId`, `X-IAM-Delivery-Credential`. Không synthesize service credentials.
-  Không tìm thấy semantics trusted X-Role/User/Account/Tenant/Company/Permissions trong base,
-  nên không tạo hoặc suy diễn identity headers.
-- Chưa có trusted upstream proxy: loại `Forwarded`, `X-Forwarded-For/Proto/Host`, không cấu hình
-  trust-all hoặc invent proxy IP. Ordinary headers vẫn đi qua, không log Authorization/Cookie/body.
-- Request/response loại hop-by-hop headers và headers được `Connection` chỉ định: controlled test
-  đã phát hiện Ocelot chuyển Keep-Alive/Connection-nominated headers. Framework tự quản lý framing.
-- Default log category `Ocelot=None`: runtime audit thấy Ocelot Information ghi full downstream URI/query.
-  Không bật lại protocol/URI/header/body logs trên security traffic; query có thể mang action token.
-  Không có custom request logging; ASP.NET Core log level vẫn Warning, exception handler vẫn hoạt động.
-- Ordering: exception handler → routing → internal guard → CORS → header sanitation → health → rate limiter (nếu bật, public prefixes) → Ocelot.
-  Internal guard phải trước CORS để OPTIONS không bypass. Internal variants vẫn 404/0 downstream sends.
-- Rate limiting cấu hình opt-in, mặc định tắt; timeout opt-in không có business default. Không retry/circuit breaker/Swagger aggregation; policy của downstream vẫn do service.
-- `/health` báo process liveness, trả 200 ngay cả khi downstream không chạy. Không aggregate readiness.
-- Gateway không có Swagger UI/aggregation. Unknown prefix trả 404; downstream không kết nối được trả 502.
+CORS defaults to no approved origins, no credentials. Configure exact HTTP(S)
+origins in `Cors:AllowedOrigins`; wildcard/path/query/credential origins are rejected.
+Allowed headers: Authorization, Content-Type, Accept, X-Correlation-ID,
+Idempotency-Key. Downstream CORS cannot widen Gateway policy.
+Rate limiting and timeout overrides are opt-in and disabled by default. Enabled
+rate limiting uses a process-wide bucket with externally supplied positive
+`RateLimiting:PermitLimit` and `WindowSeconds`; assess login/MFA traffic before
+turning it on. The exact signed callback `/billing-payment/api/billing/momo/ipn`
+is excluded from the browser bucket. No new business quota was introduced.
 
-## Chạy và kiểm chứng
+MoMo ? `/billing-payment/api/billing/momo/ipn` ? Billing verified/committed
+financial state ? RabbitMQ ? Platform. Raw callback content is not reshaped.
+Client return does not activate Tenant or Subscription. Billing source remains
+`PLATFORM_SUBSCRIPTION` + SubscriptionId, with immutable financial snapshot and
+idempotency. Applicants use Platform initial-billing APIs before AA ACTIVE;
+Billing machine invoice creation stays private.
 
-Từ repo root:
+No WebSocket route is configured; Upgrade is removed. Gateway uses the default
+Kestrel request body limit (30,000,000 bytes); downstream may enforce lower limits.
+Ocelot logging remains disabled to avoid logging sensitive forwarded URI queries.
+
+## Docker deployment
+
+Base Compose retains container HTTP 8080, Gateway host 5000 and Notification host
+5800. Gateway does not depend on unfinished Community/Event, B2B or Insights.
+`deploy/docker-compose.completed-services.yml` adds private AI and external
+completed-service runtime configuration. Compose 2.24+ is required for `!reset`.
 
 ```powershell
-dotnet dev-certs https --trust
-dotnet restore gateway/BizConnect.Gateway.sln
-dotnet build gateway/BizConnect.Gateway.sln --no-restore
-dotnet test gateway/BizConnect.Gateway.sln --no-build
-dotnet run --project gateway/src/BizConnect.Gateway --launch-profile https
-Invoke-RestMethod https://localhost:5000/health
+docker compose --env-file <private-deployment.env> `
+  -f deploy/docker-compose.yml `
+  -f deploy/docker-compose.completed-services.yml config --quiet
+docker compose --env-file <private-deployment.env> `
+  -f deploy/docker-compose.yml `
+  -f deploy/docker-compose.completed-services.yml up -d --build
 ```
 
-Kết quả fresh final audit Phase 0–3: **19 passed / 0 failed / 0 skipped**, 5 Unit + 14 Integration/System;
-build **0 errors / 0 warnings**. Controlled Production: rate429, timeout503/body rỗng,
-downstream400/401/403/404/422/500/503/504 giữ status/content-type/body, POST đúng1 attempt,
-caller cancellation tới downstream. Không phải xác nhận production deployment/business API.
-HTTPS profile thật5000 + trusted TLS target PASS; bật rate với số test-only cũng429/Retry-After.
-Docker image mới + container riêng PASS (health200/internal+unknown404, user app); đã cleanup.
-HTTPS final probe còn verify unknown/internal404, unavailable502/body0, timeout503/body0,
-explicit504/body, slowPOST1attempt và downstream abort. Suite timeout1s; HTTPS helper5s cho cold TLS;
-cả hai là TEST-ONLY, không thay production config. Không thay production/test source khi final audit.
-Final evidence ignored: `.artifacts/gateway-finalization/`.
-Probe 8 scaffold HTTPS là **HISTORY**, không rerun8services trong final audit.
-Không import/xác minh feature implementations ở branch riêng.
+Inject `GATEWAY_RUNTIME_ENV_FILE` (exact origins/settings), `GATEWAY_ENVIRONMENT`,
+`IAM_RUNTIME_ENV_FILE`, `PLATFORM_RUNTIME_ENV_FILE`, `COMPANY_RUNTIME_ENV_FILE`,
+`NOTIFICATION_RUNTIME_ENV_FILE`, `BILLING_RUNTIME_ENV_FILE`, `AI_RUNTIME_ENV_FILE`.
+Each backend also requires `<SERVICE>_RUNTIME_SECRETS_DIR`, mounted read-only at
+`/run/secrets`. Keep credentials/private keys/certs outside Git. Never mount the
+IAM private signing key into another service. AI needs only public trust material.
+Backend env files replace baseline placeholder environment so blank JWT values do
+not override the selected settings. Provide owned DB connections, environment,
+HTTP 8080 and HTTPS 8081 where cross-service adapters require TLS. Trust certificates
+with matching DNS SANs; do not disable verification. IAM HTTPS destination is
+`iam-service:8081`, Billing `billing-payment-service:8081`. Preserve baseline
+RSA trust, live IAM URLs, independent Platform machine credentials, RabbitMQ
+producer/consumer ACLs, bindings and worker options. See each service README for
+its exact option contract. Development plain AMQP is not a Production AMQPS policy.
 
-Cấp origin đã được operator xác nhận trước khi chạy (không lưu giá trị thật vào docs):
+Company's existing IAM identity adapter allowlists `https://localhost:5100/`.
+`company-iam-relay` shares Company's private network namespace and forwards
+localhost:5100 TCP bytes to IAM:8081. IAM terminates TLS; the relay cannot read JWTs
+or modify headers. IAM cert must include localhost and Company must trust its CA.
+No relay host port is published. This preserves the existing adapter without
+changing business or role lifecycle. Company user trust uses
+`CompanyUserAuthentication` plus `IamApi:BaseUrl`; Notification uses
+`IamIdentity:BaseUrl`. Relay requires the private IAM HTTPS listener on 8081.
+
+Run the existing Platform normal-role migration operator before business traffic
+on a fresh, explicitly selected owned database:
 
 ```powershell
-# FRONTEND_ORIGIN phải là exact origin thật được cung cấp ngoài repo.
-$env:Cors__AllowedOrigins__0 = $env:FRONTEND_ORIGIN
-dotnet run --project gateway/src/BizConnect.Gateway --launch-profile https
+& services/platform-tenant-service/ops/Initialize-OwnedDatabase.ps1 `
+  -EnvironmentName <selected-environment> -EfToolPath <dotnet-ef>
 ```
 
-Nếu chưa xác định origin, bỏ override và giữ default `[]`. Policy được đọc khi startup, đổi origin
-cần restart. Domain `browser.example` chỉ là controlled test input, không phải origin FE được phê duyệt.
+Inject `PLATFORM_TENANT_DATABASE_CONNECTION` externally. Never silently migrate
+shared PostgreSQL. Other services retain their own migration workflows.
+AI stays private; retain existing AI/Ollama provider/model/seed configuration and
+Company?AI `AiContext` / `AiServiceAuthentication` operator contract. Gateway does
+not sync entitlements or expose AI APIs. Unfinished services require profile
+`unfinished`; Insights requires `optional-insights`. Teammate sources are untouched.
 
-Tài liệu canonical:
-[route guide](docs/GATEWAY-ROUTE-TEST-GUIDE.md), [runbook](docs/GATEWAY-RUNBOOK.md),
-[FE guide](docs/GATEWAY-FE-INTEGRATION.md), [test source](docs/testing/GATEWAY-TEST-REPORT-SOURCE.md).
+## Verification and smoke
 
-Tham khảo contract routing: [Ocelot 24.0 Routing](https://ocelot.readthedocs.io/en/24.0/features/routing.html).
+Gateway `/health`, `/health/live`, `/health/ready` all indicate process health;
+readiness deliberately does not aggregate optional/backend health. Verify each
+completed backend separately. Billing uses `/health` for liveness (no `/health/live`
+alias); AI uses `/health` and `/health/ready` in the private network.
 
-Tham khảo CORS: [ASP.NET Core 8](https://learn.microsoft.com/en-us/aspnet/core/security/cors?view=aspnetcore-8.0).
+Smoke requires Gateway, IAM, Platform, Company, Notification, Billing and AI running,
+owned DB readiness, stable restart count, no port conflicts and working public
+family routing. Optional Community/Event and B2B are not PASS dependencies.
+Obtain a real IAM login/MFA token through `/iam`; call Platform applicant/protected
+routes; verify invalid/tampered token 401, forged headers do not grant rights,
+expired subscription workspace 403, recovery routes retained, internal route 404,
+validation/409 body preservation and unchanged correlation/idempotency downstream.
+A no-money onboarding fixture may use a signed local MoMo provider plus RabbitMQ.
+Keep all private fixture state, JWTs, keys and certificates out of Git/public logs.
 
-## Phase 3: rate limit, timeout và retry
+```powershell
+dotnet build gateway/BizConnect.Gateway.sln
+dotnet test gateway/BizConnect.Gateway.sln
+```
 
-Prompt finalization là authoritative product policy; không giả định SRS/BA ngoài repo.
-Repo/prompt chưa định nghĩa numeric production policy:
+Gateway source suite: 19 cases; integrated suite: 20 cases, one additional broad
+completed-contract case. Full downstream regressions remain mandatory, with
+explicit disposable PostgreSQL connections and fixture tools required by their suites.
 
-| Policy | Current status |
-|---|---|
-| GATEWAY RATE-LIMIT BUSINESS THRESHOLD | **NOT DEFINED** |
-| Rate limit implementation | **CONFIGURATION-ONLY**, native .NET8, default `Enabled=false` |
-| GATEWAY DOWNSTREAM TIMEOUT BUSINESS VALUE | **NOT DEFINED** |
-| Timeout implementation | Config-driven opt-in, default không override transport Ocelot |
-| Gateway automatic retry (GET/mutation) | **NOT IMPLEMENTED** |
-| CIRCUIT BREAKER | **NOT IMPLEMENTED — THRESHOLDS NOT DEFINED** |
-
-Khi bật rate, bắt buộc `RateLimiting:PermitLimit` và `RateLimiting:WindowSeconds` positive,
-timer trong range .NET. Không có numeric fallback. Một fixed-window bucket chung mỗi process,
-queue0, chỉ8public prefixes; không decode JWT, không dùng X-Role/User/Forwarded-For làm key.
-Đây không phải per-user/distributed quota; restart reset, nhiều instance có bucket riêng.
-Internal404, preflight và health chạy trước limiter. Hết quota:429 và Retry-After lấy từ lease,
-làm tròn lên số giây. CORS không thay đổi, hiện không expose Retry-After cho cross-origin JS.
-
-Khi bật `DownstreamTimeout:Enabled`, bắt buộc `DownstreamTimeout:Seconds` positive trong timer range.
-Dùng public `MessageInvokerPool.RequestTimeoutSeconds` của Ocelot24.0.1 trước first send,
-không thêm middleware/retry/QoS. Mặc định không override: dependency vẫn dùng **90s**,
-đây là existing library fallback, **không phải business value đã phê duyệt** và không phải unlimited.
-Scope: transport send tới response headers, không cam kết deadline toàn bộ streamed response body.
-Timeout Gateway được test là503/body rỗng; explicit downstream504 được giữ nguyên.
-Caller cancellation truyền RequestAborted; test thấy canceled task và downstream abort,
-không tuyên bố client nhận wire499.
-
-**TEST-ONLY**: PermitLimit2/WindowSeconds60, timeout1s; chỉ suite/helper kiểm thử,
-không phải cấu hình production/default. Xem [runbook](docs/GATEWAY-RUNBOOK.md) về config keys.
-
-Payment/mutation timeout hoặc502 không chứng minh downstream đã thất bại: mutation có thể đã hoàn tất
-nhưng mất response. Gateway không claim exactly-once, không replay POST/PUT/PATCH/DELETE,
-không retry GET, không durable body buffering. FE dùng service contract để reconcile trạng thái.
-
-Nguồn kỹ thuật: [native .NET8 rate limiting](https://learn.microsoft.com/en-us/aspnet/core/performance/rate-limit?view=aspnetcore-8.0),
-[Ocelot source đúng package commit](https://github.com/ThreeMammals/Ocelot/blob/6d4cc632ec141c37db6d47a7da3a2d9585885c8b/src/Ocelot/Requester/MessageInvokerPool.cs).
+**AI subscription entitlement Phase 3: NOT IMPLEMENTED IN THIS TASK.**

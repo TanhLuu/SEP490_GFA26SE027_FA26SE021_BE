@@ -1,3 +1,8 @@
+> Historical source-branch audit at Gateway `60b116c`, before completed-services
+> integration. Its scaffold/port/AI-runtime conclusions are not the current baseline.
+> For current routes, authority, tests and runtime procedure, see [Gateway README](../../README.md)
+> and [runbook](../GATEWAY-RUNBOOK.md). Integrated Gateway has 20 tests; AI runs privately.
+
 # Gateway Test Report — Master Source
 
 ## 0. Source status

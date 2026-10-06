@@ -23,7 +23,7 @@ public static class GatewayCorsPolicy
         // Empty configuration approves no origin. Bearer auth needs no cookies.
         return new CorsPolicyBuilder().WithOrigins(normalized.Distinct().ToArray())
             .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
-            .WithHeaders("Authorization", "Content-Type", "Accept", "X-Correlation-ID")
+            .WithHeaders("Authorization", "Content-Type", "Accept", "X-Correlation-ID", "Idempotency-Key")
             .Build();
     }
 }

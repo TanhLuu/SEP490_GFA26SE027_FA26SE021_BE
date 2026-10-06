@@ -48,8 +48,10 @@ public sealed class GatewayTrafficPolicy
             throw new InvalidOperationException($"{setting} must be a positive supported timer duration and supplied when enabled.");
     }
 
-    public bool IsProxyRequest(PathString path) => proxyPrefixes.Any(prefix =>
-        path.StartsWithSegments(prefix, StringComparison.OrdinalIgnoreCase));
+    public bool IsProxyRequest(PathString path) =>
+        // The signed provider callback must not share the opt-in browser bucket.
+        !path.Equals(new PathString("/billing-payment/api/billing/momo/ipn"))
+        && proxyPrefixes.Any(prefix => path.StartsWithSegments(prefix, StringComparison.OrdinalIgnoreCase));
 
     public void ConfigureRateLimiter(RateLimiterOptions options)
     {

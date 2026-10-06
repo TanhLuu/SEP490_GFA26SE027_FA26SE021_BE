@@ -9,6 +9,10 @@ public static class PublicProxyHeaderPolicy
         // public user traffic must never carry or synthesize producer credentials.
         headers.Remove("X-IAM-Delivery-KeyId");
         headers.Remove("X-IAM-Delivery-Credential");
+        headers.Remove("X-Role");
+        headers.Remove("X-Tenant");
+        headers.Remove("X-Permission");
+        headers.Remove("X-Forwarded-Authorization");
 
         // No trusted upstream proxy is configured. Caller-supplied infrastructure
         // claims must not cross this boundary; no proxy IPs/identities are invented.

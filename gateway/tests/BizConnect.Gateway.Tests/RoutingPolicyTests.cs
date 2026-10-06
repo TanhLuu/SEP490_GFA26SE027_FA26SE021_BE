@@ -52,13 +52,13 @@ public sealed class RoutingPolicyTests
     }
 
     [Fact]
-    public void LocalRoutes_MatchServiceEvidence_AndAiRemainsUndefined()
+    public void LocalRoutes_MatchServiceEvidence_AndAiRemainsInternal()
     {
         using var json = JsonDocument.Parse(RepositoryFiles.Read("gateway/src/BizConnect.Gateway/ocelot.json"));
         var routes = json.RootElement.GetProperty("Routes").EnumerateArray().ToArray();
         string[] prefixes = ["iam", "platform-tenant", "company-membership", "community-event",
             "b2b-networking", "billing-payment", "notification", "insights-audit"];
-        int[] ports = [5100, 5101, 5102, 5103, 5104, 5105, 5106, 5107];
+        int[] ports = [5100, 5101, 5102, 5103, 5104, 5105, 5800, 5107];
         Assert.Equal(prefixes.Length, routes.Length);
         Assert.Equal(routes.Length, routes.Select(r => r.GetProperty("UpstreamPathTemplate").GetString())
             .Distinct(StringComparer.OrdinalIgnoreCase).Count());
@@ -74,11 +74,8 @@ public sealed class RoutingPolicyTests
             // development contract, not evidence of an existing HTTPS listener.
             Assert.Contains($"localhost:{ports[i]}", RepositoryFiles.Read($"services/{prefixes[i]}-service/README.md"));
         }
-        Assert.Contains("Not initialized yet", RepositoryFiles.Read("services/ai-service/README.md"));
-        var aiFiles = Directory.GetFiles(Path.Combine(RepositoryFiles.Root, "services/ai-service"), "*", SearchOption.AllDirectories)
-            .Where(path => Path.GetFileName(path) != ".gitkeep").ToArray();
-        Assert.Equal("README.md", Path.GetFileName(Assert.Single(aiFiles)));
-        Assert.DoesNotContain("5800", RepositoryFiles.Read("gateway/src/BizConnect.Gateway/ocelot.json"));
+        Assert.Contains("/internal/ai", RepositoryFiles.Read("services/ai-service/app/api/routes/integration.py"));
+        Assert.DoesNotContain(routes, r => r.GetProperty("UpstreamPathTemplate").GetString()!.StartsWith("/ai/"));
         using var launch = JsonDocument.Parse(RepositoryFiles.Read("gateway/src/BizConnect.Gateway/Properties/launchSettings.json"));
         Assert.Equal("https://localhost:5000", launch.RootElement.GetProperty("profiles").GetProperty("https")
             .GetProperty("applicationUrl").GetString());
@@ -99,8 +96,7 @@ public sealed class RoutingPolicyTests
             Assert.Contains("ENV ASPNETCORE_HTTP_PORTS=8080", RepositoryFiles.Read($"services/{services[i]}/Dockerfile"));
         }
         Assert.Contains("\"5000:8080\"", compose);
-        Assert.Contains("\"5106:8080\"", compose);
-        Assert.DoesNotContain("5800", compose);
+        Assert.Contains("\"5800:8080\"", compose);
         Assert.DoesNotContain("  ai-service:", compose);
         Assert.Contains("ENV ASPNETCORE_HTTP_PORTS=8080", RepositoryFiles.Read("gateway/src/BizConnect.Gateway/Dockerfile"));
     }
@@ -108,14 +104,14 @@ public sealed class RoutingPolicyTests
     [Fact]
     public void InternalBoundary_BlocksEquivalentNotificationPaths_WithoutBlockingPublicPaths()
     {
-        string[] blocked = ["/notification/api/internal", "/NOTIFICATION/API/INTERNAL/email-deliveries",
+        string[] blocked = ["/iam/api/internal/platform-tenant/access", "/billing-payment/api/internal/billing/platform-subscription-invoices", "/platform-tenant/api/internal/test", "/company-membership/api/internal/test", "/ai/internal/ai/test", "/notification/api/internal", "/NOTIFICATION/API/INTERNAL/email-deliveries",
             "/notification/api/internal/", "/notification/api%2Finternal/email-deliveries",
             "/notification//api/internal/email-deliveries", "/notification/api/./internal/email-deliveries",
             "/notification/api/admin/../internal/email-deliveries", "/notification/api%5Cinternal/email-deliveries"];
-        foreach (var path in blocked) Assert.True(NotificationInternalApiBoundary.IsBlocked(new PathString(path)), path);
+        foreach (var path in blocked) Assert.True(PublicInternalApiBoundary.IsBlocked(new PathString(path)), path);
         string[] allowed = ["/notification/api/admin/email-configuration", "/notification/api/internalized",
             "/notification/health", "/iam/api/auth/login", "/health", "/unknown"];
-        foreach (var path in allowed) Assert.False(NotificationInternalApiBoundary.IsBlocked(new PathString(path)), path);
+        foreach (var path in allowed) Assert.False(PublicInternalApiBoundary.IsBlocked(new PathString(path)), path);
     }
 
     [Fact]
@@ -140,7 +136,7 @@ public sealed class RoutingPolicyTests
         Assert.Equal("https://client.example", Assert.Single(policy.Origins));
         Assert.False(policy.SupportsCredentials);
         Assert.Equal(new[] { "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS" }, policy.Methods);
-        Assert.Equal(new[] { "Authorization", "Content-Type", "Accept", "X-Correlation-ID" }, policy.Headers);
+        Assert.Equal(new[] { "Authorization", "Content-Type", "Accept", "X-Correlation-ID", "Idempotency-Key" }, policy.Headers);
         Assert.Empty(policy.ExposedHeaders);
     }
 }

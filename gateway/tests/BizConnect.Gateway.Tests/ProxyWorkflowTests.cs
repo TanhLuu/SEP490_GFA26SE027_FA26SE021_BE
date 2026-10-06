@@ -13,6 +13,63 @@ namespace BizConnect.Gateway.Tests;
 public sealed class ProxyWorkflowTests(ITestOutputHelper output)
 {
     [Fact]
+    public async Task CompletedServiceContracts_PreserveCredentialsIdentityAndFinancialBody_AndBlockMachineRoutes()
+    {
+        const string financialBody = "{\"sourceType\":\"PLATFORM_SUBSCRIPTION\",\"sourceId\":\"immutable-test-id\"}";
+        const string key = "stable-request-key";
+        await using var downstream = await ControlledDownstream.StartAsync(handleRequest: async context =>
+        {
+            Assert.Equal(key, context.Request.Headers["Idempotency-Key"].ToString());
+            context.Response.StatusCode = 409;
+            context.Response.ContentType = "application/problem+json";
+            await context.Response.WriteAsync("{\"status\":409,\"code\":\"CONFLICT\"}");
+        });
+        await using var factory = new GatewayFactory(downstream.Address, environment: "Production");
+        using var client = factory.CreateClient();
+        foreach (var prefix in new[] { "iam", "platform-tenant", "company-membership", "billing-payment", "notification", "ai" })
+        {
+            foreach (var method in new[] { HttpMethod.Get, HttpMethod.Post, HttpMethod.Options })
+            {
+                using var request = new HttpRequestMessage(method, $"/{prefix}/api%2Finternal/test");
+                using var response = await client.SendAsync(request);
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            }
+        }
+        using (var response = await client.GetAsync("/ai/internal/ai/test"))
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        foreach (var path in new[] { "/iam/swagger/v1/swagger.json", "/platform-tenant/swagger/index.html", "/billing-payment/swagger%2Fv1/swagger.json" })
+        {
+            using var response = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+        Assert.Empty(downstream.Requests);
+        foreach (var path in new[] { "/iam/api/auth/login", "/platform-tenant/api/association-registrations/test/initial-billing/payment-intents",
+            "/billing-payment/api/billing/invoices/test/payment-intents" })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, path);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "unchanged-test-token");
+            request.Headers.Add("X-Correlation-ID", "same-request-chain");
+            request.Headers.Add("Idempotency-Key", key);
+            foreach (var name in new[] { "X-Role", "X-Tenant", "X-Permission", "X-Forwarded-Authorization", "X-Forwarded-Host" })
+                request.Headers.Add(name, "untrusted-test-value");
+            request.Content = new StringContent(financialBody, System.Text.Encoding.UTF8, "application/json");
+            using var response = await client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Equal("{\"status\":409,\"code\":\"CONFLICT\"}", await response.Content.ReadAsStringAsync());
+            Assert.Equal("application/problem+json", response.Content.Headers.ContentType!.MediaType);
+        }
+        Assert.Equal(3, downstream.Requests.Count);
+        Assert.All(downstream.Requests, receipt =>
+        {
+            Assert.Equal("Bearer unchanged-test-token", receipt.Authorization);
+            Assert.Equal("same-request-chain", receipt.CorrelationId);
+            Assert.Equal(financialBody, receipt.Body);
+            Assert.DoesNotContain(receipt.HeaderNames, name => new[] { "X-Role", "X-Tenant", "X-Permission", "X-Forwarded-Authorization", "X-Forwarded-Host" }
+                .Contains(name, StringComparer.OrdinalIgnoreCase));
+        });
+    }
+
+    [Fact]
     public async Task RateLimit_OptInRejectsWithoutProxy_AndPreservesSecurityCorsAndHealth()
     {
         const string origin = "https://browser.example";
@@ -82,13 +139,17 @@ public sealed class ProxyWorkflowTests(ITestOutputHelper output)
             Assert.Equal(status, response.StatusCode);
         }
         Assert.Equal(2, downstream.Requests.Count);
+        using var callback = await client.PostAsync("/billing-payment/api/billing/momo/ipn",
+            new StringContent("{\"signedFixture\":true}"));
+        Assert.Equal(HttpStatusCode.OK, callback.StatusCode);
+        Assert.Equal(3, downstream.Requests.Count);
     }
 
     [Fact]
     public async Task Production_DownstreamErrorsRemainTransparent_AndPostIsNeverReplayed()
     {
         const string body = "{\"code\":\"controlled_error\"}";
-        foreach (var status in new[] { 400, 401, 403, 404, 422, 500, 503, 504 })
+        foreach (var status in new[] { 400, 401, 403, 404, 409, 422, 500, 503, 504 })
         {
             await using var downstream = await ControlledDownstream.StartAsync(status, body, "application/json");
             await using var factory = new GatewayFactory(downstream.Address, environment: "Production");

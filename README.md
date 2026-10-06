@@ -67,7 +67,7 @@ README.md
 | BillingPayment | billing_payment_db | billing_payment_user | 5105 | /billing-payment |
 | Notification | notification_db | notification_user | 5800 | /notification |
 | InsightsAudit | insights_audit_db | insights_audit_user | 5107 | /insights-audit |
-| AI (placeholder) | ai_db | ai_user | - | Not routed yet |
+| AI (private service) | ai_db | ai_user | - | Internal only; no public Gateway route |
 
 Gateway local development uses `https://localhost:5000` (HTTPS launch profile).
 Docker uses HTTP `5000:8080`. For example, `/iam/api/system/info` forwards to IAM
@@ -76,17 +76,16 @@ Gateway `/health` reports its own process health.
 Direct IAM Development and Swagger use HTTPS `https://localhost:5100`.
 Local Ocelot targets IAM over HTTPS `localhost:5100`; Compose overrides the scheme to HTTP and target to `iam-service:8080`.
 Docker publishes IAM on HTTP `localhost:5100`; local IAM and Docker share the host port and run separately.
-All service health endpoints are liveness checks, not database readiness checks.
+Gateway health reports process state; completed services expose separate database readiness checks.
 Gateway forwards Authorization and X-Correlation-ID; downstream services authorize requests.
-Public `/notification/api/internal/*` paths return 404 before proxying.
+Public internal paths for all service families return 404 before proxying.
 CORS uses exact configured origins with an empty default; the frontend origin is not defined yet.
 Gateway rate limiting and downstream timeout overrides are opt-in configuration facilities;
 production business numeric values are not defined. Rate limiting defaults disabled.
 Automatic retries, circuit breakers and Swagger aggregation are not implemented.
-Local downstreams use HTTPS on the develop port sequence 5100-5107 by the current user decision.
-Start scaffolds with external `--urls https://localhost:<port>` in Development; no service launch profiles are defined.
-Docker uses HTTP service DNS on port 8080. This branch still
-contains only downstream scaffolds; their source is not imported or updated.
+Local downstreams use HTTPS on ports 5100-5107, except Notification on 5800.
+Docker uses HTTP service DNS on port 8080. Completed IAM/Platform/Company/Notification/Billing/AI
+integration settings are supplied through `deploy/docker-compose.completed-services.yml`.
 See [Gateway documentation](gateway/README.md) for evidence and current test results.
 
 ## Service boundaries
@@ -141,7 +140,7 @@ Copy the example only if `deploy/.env` does not already exist. The example value
 development placeholders. Supply real credentials outside source control for other environments.
 PostgreSQL is exposed only on `127.0.0.1:5432`; Gateway is on 5000;
 API host mappings are 5100-5107 except Notification on 5800.
-AI has a database reserved but no container or gateway route.
+AI runs privately via the completed-services Compose overlay; no public Gateway route.
 
 PostgreSQL 18 stores data in the named `postgres18-data` volume mounted at
 `/var/lib/postgresql`. Init SQL runs only when the volume is empty.

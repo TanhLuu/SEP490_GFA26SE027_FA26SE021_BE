@@ -23,10 +23,18 @@ var trafficPolicy = app.Services.GetRequiredService<GatewayTrafficPolicy>();
 trafficPolicy.ConfigureTimeout(app.Services);
 app.UseExceptionHandler();
 app.UseRouting();
-// Notification internal APIs are a service-to-service boundary, not public routes.
+// Service-to-service APIs are never public client routes.
 app.Use(async (context, next) =>
 {
-    if (NotificationInternalApiBoundary.IsBlocked(context.Request.Path))
+    if (PublicInternalApiBoundary.IsBlocked(context.Request.Path))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    // A Production entry point must not publish Development backend docs.
+    var segments = PublicInternalApiBoundary.Segments(context.Request.Path);
+    if (app.Environment.IsProduction() && segments.Count >= 2
+        && new[] { "swagger", "redoc", "docs", "openapi.json" }.Contains(segments[1], StringComparer.OrdinalIgnoreCase))
     {
         context.Response.StatusCode = StatusCodes.Status404NotFound;
         return;
@@ -47,6 +55,8 @@ app.Use(async (context, next) =>
     await next(context);
 });
 app.UseHealthChecks("/health");
+app.UseHealthChecks("/health/live");
+app.UseHealthChecks("/health/ready");
 // Internal 404 and CORS preflight run first; health/unknown routes keep their
 // semantics even when the shared public-proxy quota is exhausted.
 if (trafficPolicy.RateLimitingEnabled)
