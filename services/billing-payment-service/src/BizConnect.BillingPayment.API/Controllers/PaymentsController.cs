@@ -1,3 +1,5 @@
+using MediatR;
+using CQRS = BizConnect.BillingPayment.Application.Features;
 using System.Text.Json;
 using BizConnect.BillingPayment.Application.Configuration;
 using BizConnect.BillingPayment.Application.Payments;
@@ -8,19 +10,19 @@ namespace BizConnect.BillingPayment.API.Controllers;
 
 [ApiController, Authorize, Route("api/billing"), RequestSizeLimit(65536)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class PaymentsController(PaymentService service) : ControllerBase
+public sealed class PaymentsController(IMediator mediator) : ControllerBase
 {
     [HttpPost("invoices/{invoiceId:guid}/payment-intents")]
-    public Task<PaymentLaunch> Create(Guid invoiceId, CreatePaymentIntent request, CancellationToken ct) => service.CreateAsync(invoiceId, request, ct);
+    public Task<PaymentLaunch> Create(Guid invoiceId, CreatePaymentIntent request, CancellationToken ct) => mediator.Send(new CQRS.Payments.Commands.Create.CreateCommand(invoiceId, request), ct);
     [HttpGet("payment-intents/{id:guid}")]
-    public Task<PaymentStatusView> Get(Guid id, CancellationToken ct) => service.GetAsync(id, ct);
+    public Task<PaymentStatusView> Get(Guid id, CancellationToken ct) => mediator.Send(new CQRS.Payments.Queries.Get.GetQuery(id), ct);
     [HttpPost("payment-intents/{id:guid}/refresh")]
-    public Task<PaymentIntentView> Refresh(Guid id, CancellationToken ct) => service.RefreshAsync(id, ct);
+    public Task<PaymentIntentView> Refresh(Guid id, CancellationToken ct) => mediator.Send(new CQRS.Payments.Commands.Refresh.RefreshCommand(id), ct);
 }
 
 [ApiController, Route("api/billing/momo/ipn"), RequestSizeLimit(16384)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class MoMoIpnController(PaymentService service) : ControllerBase
+public sealed class MoMoIpnController(IMediator mediator) : ControllerBase
 {
     [AllowAnonymous, HttpPost]
     public async Task<IActionResult> Ipn(JsonElement payload, CancellationToken ct)
@@ -35,6 +37,6 @@ public sealed class MoMoIpnController(PaymentService service) : ControllerBase
         MoMoIpn request;
         try { request = payload.Deserialize<MoMoIpn>(new JsonSerializerOptions(JsonSerializerDefaults.Web))!; }
         catch (JsonException) { throw new BillingException(400, "INVALID_MOMO_IPN"); }
-        await service.IpnAsync(request, ct); return NoContent();
+        await mediator.Send(new CQRS.MoMoIpn.Commands.Ipn.IpnCommand(request), ct); return NoContent();
     }
 }

@@ -1,3 +1,5 @@
+using MediatR;
+using CQRS = BizConnect.PlatformTenant.Application.Features;
 using System.Text.Json;
 using BizConnect.PlatformTenant.Application.Abstractions;
 using Microsoft.AspNetCore.Authorization;
@@ -7,13 +9,13 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 
 [ApiController, Authorize, RequestSizeLimit(8192), Route("api/association-registrations/{registrationId:guid}/initial-billing")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class InitialSubscriptionPaymentsController(IInitialSubscriptionPayment payments) : ControllerBase
+public sealed class InitialSubscriptionPaymentsController(IMediator mediator) : ControllerBase
 {
     [HttpGet("invoice")]
-    public Task<JsonElement> Invoice(Guid registrationId, CancellationToken ct) => payments.GetInvoiceAsync(registrationId, ct);
+    public Task<JsonElement> Invoice(Guid registrationId, CancellationToken ct) => mediator.Send(new CQRS.InitialSubscriptionPayments.Queries.Invoice.InvoiceQuery(registrationId), ct);
     [HttpPost("payment-intents")]
     public Task<JsonElement> Pay(Guid registrationId, InitialPaymentRequest request, CancellationToken ct) =>
-        payments.CreateIntentAsync(registrationId, request.ClientRequestId, ct);
+        mediator.Send(new CQRS.InitialSubscriptionPayments.Commands.Pay.PayCommand(registrationId, request.ClientRequestId), ct);
 }
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record InitialPaymentRequest(Guid ClientRequestId);

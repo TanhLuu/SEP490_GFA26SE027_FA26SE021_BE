@@ -37,7 +37,7 @@ public sealed class RiskWorkflowTests
         new BusinessRulesTests().RegistrationLifecycle_IsClosed_AndTerminalStatesCannotReopen();
         new BusinessRulesTests().Visibility_RequiresActiveAndExplicitPublic_AndDefaultsArePrivate();
         new BusinessRulesTests().VersionsAndOwnerDto_ProtectLegalAndSystemFields();
-        new DependencyInjectionTests().AddApplication_PreservesExistingRegistrations();
+        await new DependencyInjectionTests().AddApplication_PreservesExistingRegistrations();
         new Phase5RulesTests().RequestContracts_RequireVersionReasonContactNameAndBoundedTagName();
         await Task.CompletedTask;
     }

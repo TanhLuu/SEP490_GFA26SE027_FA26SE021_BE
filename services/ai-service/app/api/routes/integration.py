@@ -1,3 +1,35 @@
+from app.application.features.integration.commands import (
+    SyncEntitlementCommand,
+    SyncCompanyMembershipCommand,
+    PlanEventCommand,
+    IngestContextCommand,
+    IngestFileCommand,
+    DeactivateContextCommand,
+    IngestCandidateCommand,
+    DeactivateCandidateCommand,
+    RecommendCommand,
+    ExplainCommand,
+    AnswerCommand,
+    CreateConversationCommand,
+    DeactivateConversationCommand,
+    AnalyzeCommand,
+)
+from app.application.features.integration.handlers import (
+    SyncEntitlementCommandHandler,
+    SyncCompanyMembershipCommandHandler,
+    PlanEventCommandHandler,
+    IngestContextCommandHandler,
+    IngestFileCommandHandler,
+    DeactivateContextCommandHandler,
+    IngestCandidateCommandHandler,
+    DeactivateCandidateCommandHandler,
+    RecommendCommandHandler,
+    ExplainCommandHandler,
+    AnswerCommandHandler,
+    CreateConversationCommandHandler,
+    DeactivateConversationCommandHandler,
+    AnalyzeCommandHandler,
+)
 from typing import Annotated
 from uuid import UUID
 
@@ -11,21 +43,11 @@ from app.schemas.advisory import AssistantRequest, EngagementRequest, Explanatio
 from app.schemas.context import ContextIngestionRequest
 from app.schemas.integration import AssistantBody, CandidateBody, CandidateDeactivationBody, ContextDeactivationBody, EngagementBody, ExplanationBody, RecommendationBody
 from app.schemas.matching import CandidateProjectionRequest, MatchRequest
-from app.services.candidate_projection import CandidateProjectionService
-from app.services.context_ingestion import ContextIngestionService
-from app.services.engagement_analysis import create_engagement_analysis_service
-from app.services.grounded_assistant import create_grounded_assistant_service
-from app.services.recommendation_explanation import create_recommendation_explanation_service
-from app.services.recommendation_service import RecommendationService
-from app.documents.upload import ingest_uploaded_document, UPLOAD_OPENAPI
+from app.documents.upload import UPLOAD_OPENAPI
 from app.schemas.integration import ConversationBody, ConversationCreateBody
-from app.services.conversations import ConversationService
 from app.schemas.event_planning import EventPlanningBody, EventPlanningResponse
-from app.services.event_planning import EventPlanningService
 from app.schemas.company_membership import CompanyMembershipSnapshot
-from app.services.company_membership import CompanyMembershipProjection
 from app.schemas.entitlement import EntitlementSnapshot
-from app.services.entitlement import EntitlementProjection
 
 DESCRIPTION = "Internal service-to-service: requires trusted-authority service JWT. Not for browser/frontend. Upstream owning service enforces end-user and tenant authorization."
 router = APIRouter(prefix="/internal/ai", tags=["Internal / service-to-service"], dependencies=[Depends(require_service_call)])
@@ -36,7 +58,7 @@ Call = Annotated[ServiceCall, Depends(require_service_call)]
 async def sync_entitlement(body: EntitlementSnapshot, request: Request, call: Call):
     if call.subject != "platform-tenant-service":
         raise BoundaryError("AI_AUTH_CALLER_FORBIDDEN", 403)
-    result = await EntitlementProjection(request.app.state.database).ingest(body)
+    result = await SyncEntitlementCommandHandler(request.app.state.database, request.app.state.settings).handle(SyncEntitlementCommand(body))
     return response(request, call, result)
 
 
@@ -56,28 +78,27 @@ def response(request, call, result):
 async def sync_company_membership(body: CompanyMembershipSnapshot, request: Request, call: Call):
     if call.subject != "company-membership-service":
         raise BoundaryError("AI_AUTH_CALLER_FORBIDDEN", 403)
-    result = await CompanyMembershipProjection(request.app.state.database, request.app.state.settings).ingest(body)
+    result = await SyncCompanyMembershipCommandHandler(request.app.state.database, request.app.state.settings).handle(SyncCompanyMembershipCommand(body))
     return response(request, call, result)
 
 
 @router.post("/events/plan", description=DESCRIPTION + " Advisory proposal only; human review required. No Event is created. Replay returns metadata with proposal=null.",
              response_model=EventPlanningResponse)
 async def plan_event(body: EventPlanningBody, request: Request, call: Call):
-    result = await EventPlanningService(request.app.state.database, request.app.state.settings).plan(
-        body, correlation_id=call.correlation_id, idempotency_key=call.idempotency_key)
+    result = await PlanEventCommandHandler(request.app.state.database, request.app.state.settings).handle(PlanEventCommand(body, call.correlation_id, call.idempotency_key))
     return response(request, call, result)
 
 
 @router.put("/context/documents", description=DESCRIPTION)
 async def ingest_context(body: ContextIngestionRequest, request: Request, call: Call):
-    result = await ContextIngestionService(request.app.state.database, request.app.state.settings).ingest(body)
+    result = await IngestContextCommandHandler(request.app.state.database, request.app.state.settings).handle(IngestContextCommand(body))
     return response(request, call, {**jsonable_encoder(result), "source_version":body.source_version})
 
 
 @router.post("/context/files", description=DESCRIPTION + " TXT/text-PDF/DOCX only; no OCR. Original files are not retained.",
              openapi_extra=UPLOAD_OPENAPI)
 async def ingest_file(request: Request, call: Call):
-    result, extracted, version = await ingest_uploaded_document(request)
+    result, extracted, version = await IngestFileCommandHandler().handle(IngestFileCommand(request))
     return response(request, call, {**jsonable_encoder(result), "source_version": version,
         "original_filename": extracted.original_filename, "detected_file_type": extracted.detected_file_type,
         "extracted_character_count": extracted.extracted_character_count, "page_count": extracted.page_count})
@@ -85,13 +106,13 @@ async def ingest_file(request: Request, call: Call):
 
 @router.post("/context/sources/deactivate", description=DESCRIPTION)
 async def deactivate_context(body: ContextDeactivationBody, request: Request, call: Call):
-    await ContextIngestionService(request.app.state.database, request.app.state.settings).deactivate_source(body.tenant_id, body.source_type, body.external_source_id)
+    await DeactivateContextCommandHandler(request.app.state.database, request.app.state.settings).handle(DeactivateContextCommand(body))
     return response(request, call, {"is_active":False})
 
 
 @router.put("/match-candidates", description=DESCRIPTION)
 async def ingest_candidate(body: CandidateBody, request: Request, call: Call):
-    result = await CandidateProjectionService(request.app.state.database, request.app.state.settings).ingest(command(CandidateProjectionRequest, **body.model_dump(), candidate_type="COMPANY"))
+    result = await IngestCandidateCommandHandler(request.app.state.database, request.app.state.settings).handle(IngestCandidateCommand(command(CandidateProjectionRequest, **body.model_dump(), candidate_type="COMPANY")))
     # The application reports actual persisted activation state; replay must
     # not pretend that a historical projection has been reactivated.
     return response(request, call, {**jsonable_encoder(result), "external_candidate_id":body.external_candidate_id, "source_version":body.source_version})
@@ -99,26 +120,26 @@ async def ingest_candidate(body: CandidateBody, request: Request, call: Call):
 
 @router.post("/match-candidates/deactivate", description=DESCRIPTION)
 async def deactivate_candidate(body: CandidateDeactivationBody, request: Request, call: Call):
-    await CandidateProjectionService(request.app.state.database, request.app.state.settings).deactivate_candidate(body.tenant_id, body.external_candidate_id)
+    await DeactivateCandidateCommandHandler(request.app.state.database, request.app.state.settings).handle(DeactivateCandidateCommand(body))
     return response(request, call, {"is_active":False})
 
 
 @router.post("/recommendations", description=DESCRIPTION)
 async def recommend(body: RecommendationBody, request: Request, call: Call):
-    result = await RecommendationService(request.app.state.database, request.app.state.settings).recommend(command(MatchRequest, **body.model_dump(), idempotency_key=call.idempotency_key))
+    result = await RecommendCommandHandler(request.app.state.database, request.app.state.settings).handle(RecommendCommand(command(MatchRequest, **body.model_dump(), idempotency_key=call.idempotency_key)))
     return response(request, call, result)
 
 
 @router.post("/recommendations/explain", description=DESCRIPTION)
 async def explain(body: ExplanationBody, request: Request, call: Call):
-    result = await create_recommendation_explanation_service(request.app.state.database, request.app.state.settings).explain(command(ExplanationRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key))
+    result = await ExplainCommandHandler(request.app.state.database, request.app.state.settings).handle(ExplainCommand(command(ExplanationRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key)))
     prompt = PROMPTS["recommendation.explanation"]
     return response(request, call, {**jsonable_encoder(result), "recommendation_result_id":body.recommendation_result_id, "prompt_key":prompt.key, "prompt_version":prompt.version})
 
 
 @router.post("/assistant/answer", description=DESCRIPTION)
 async def answer(body: AssistantBody, request: Request, call: Call):
-    result = await create_grounded_assistant_service(request.app.state.database, request.app.state.settings).answer(command(AssistantRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key), service_subject=call.subject)
+    result = await AnswerCommandHandler(request.app.state.database, request.app.state.settings).handle(AnswerCommand(command(AssistantRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key), call.subject))
     # Response DTO deliberately excludes provider/model routing metadata.
     prompt = PROMPTS["assistant.grounded.v2" if body.conversation_id else "assistant.grounded"]
     return response(request, call, {"execution_id":result.execution_id, "duplicate":result.duplicate,
@@ -129,21 +150,19 @@ async def answer(body: AssistantBody, request: Request, call: Call):
 
 @router.post("/conversations", description=DESCRIPTION)
 async def create_conversation(body: ConversationCreateBody, request: Request, call: Call):
-    result = await ConversationService(request.app.state.database, request.app.state.settings).create(
-        body.tenant_id, call.subject, body.external_actor_id, body.expires_at)
+    result = await CreateConversationCommandHandler(request.app.state.database, request.app.state.settings).handle(CreateConversationCommand(body, call.subject))
     return response(request, call, result)
 
 
 @router.post("/conversations/{conversation_id}/deactivate", description=DESCRIPTION)
 async def deactivate_conversation(conversation_id: UUID, body: ConversationBody, request: Request, call: Call):
-    await ConversationService(request.app.state.database, request.app.state.settings).deactivate(
-        conversation_id, body.tenant_id, call.subject, body.external_actor_id)
+    await DeactivateConversationCommandHandler(request.app.state.database, request.app.state.settings).handle(DeactivateConversationCommand(conversation_id, body, call.subject))
     return response(request, call, {"conversation_id": conversation_id, "is_active": False})
 
 
 @router.post("/engagement/analyze", description=DESCRIPTION)
 async def analyze(body: EngagementBody, request: Request, call: Call):
-    result = await create_engagement_analysis_service(request.app.state.database, request.app.state.settings).analyze(command(EngagementRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key))
+    result = await AnalyzeCommandHandler(request.app.state.database, request.app.state.settings).handle(AnalyzeCommand(command(EngagementRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key)))
     prompt = PROMPTS["engagement.analysis"]
     return response(request, call, {**jsonable_encoder(result), "subject_type":body.subject_type,
         "external_subject_id":body.external_subject_id, "subject_version":body.subject_version,

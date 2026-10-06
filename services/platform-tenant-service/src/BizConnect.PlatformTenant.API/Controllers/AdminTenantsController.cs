@@ -1,3 +1,5 @@
+using MediatR;
+using CQRS = BizConnect.PlatformTenant.Application.Features;
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.AssociationRegistrations;
 using BizConnect.PlatformTenant.Application.Tenants;
@@ -11,9 +13,7 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [ApiController]
 [Route("api/admin/tenants")]
 [Authorize(Policy = AuthorizationPolicies.SuperAdminOnly)]
-public sealed class AdminTenantsController(
-    ITenantOnboardingService tenantOnboardingService,
-    ITenantProvisioningService tenantProvisioningService)
+public sealed class AdminTenantsController(IMediator mediator)
     : ControllerBase
 {
     [HttpGet]
@@ -26,11 +26,7 @@ public sealed class AdminTenantsController(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Ok(await tenantOnboardingService.GetTenantsAsync(
-            status,
-            page,
-            pageSize,
-            cancellationToken));
+        Ok(await mediator.Send(new CQRS.AdminTenants.Queries.GetPage.GetPageQuery(status, page, pageSize), cancellationToken));
 
     [HttpGet("{tenantId:guid}")]
     [ProducesResponseType<TenantDetailResponse>(StatusCodes.Status200OK)]
@@ -38,7 +34,7 @@ public sealed class AdminTenantsController(
     public async Task<ActionResult<TenantDetailResponse>> GetById(
         Guid tenantId,
         CancellationToken cancellationToken) =>
-        Ok(await tenantOnboardingService.GetTenantAsync(tenantId, cancellationToken));
+        Ok(await mediator.Send(new CQRS.AdminTenants.Queries.GetById.GetByIdQuery(tenantId), cancellationToken));
 
     [HttpPost("{tenantId:guid}/complete-provisioning")]
     [ProducesResponseType<TenantActivationResult>(StatusCodes.Status200OK)]
@@ -47,5 +43,5 @@ public sealed class AdminTenantsController(
     public async Task<ActionResult<TenantActivationResult>> CompleteProvisioning(
         Guid tenantId,
         CancellationToken cancellationToken) =>
-        Ok(await tenantProvisioningService.CompleteAsync(tenantId, cancellationToken));
+        Ok(await mediator.Send(new CQRS.AdminTenants.Commands.CompleteProvisioning.CompleteProvisioningCommand(tenantId), cancellationToken));
 }

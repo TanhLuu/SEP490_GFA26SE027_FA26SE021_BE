@@ -1,4 +1,10 @@
 using BizConnect.IAM.Application.Features.Accounts;
+using BizConnect.IAM.Application.Features.Accounts.Commands.ForgotPassword;
+using BizConnect.IAM.Application.Features.Accounts.Commands.RegisterAccount;
+using BizConnect.IAM.Application.Features.Accounts.Commands.ResendVerification;
+using BizConnect.IAM.Application.Features.Accounts.Commands.ResetPassword;
+using BizConnect.IAM.Application.Features.Accounts.Commands.VerifyEmail;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -8,18 +14,18 @@ namespace BizConnect.IAM.API.Controllers;
 [Route("api/auth")]
 [EnableRateLimiting("iam-public")]
 [RequestSizeLimit(16_384)]
-public sealed class AuthController(AccountLifecycleService accounts) : ControllerBase
+public sealed class AuthController(IMediator mediator) : ControllerBase
 {
     [HttpPost("register")]
     [ProducesResponseType<RegisteredAccount>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken ct)
-        => StatusCode(StatusCodes.Status201Created, await accounts.RegisterAsync(request, ct));
+        => StatusCode(StatusCodes.Status201Created, await mediator.Send(new RegisterAccountCommand(request), ct));
 
     [HttpPost("verify-email")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Verify(VerifyEmailRequest request, CancellationToken ct)
     {
-        await accounts.VerifyEmailAsync(request.Token, ct);
+        await mediator.Send(new VerifyEmailCommand(request), ct);
         return NoContent();
     }
 
@@ -27,7 +33,7 @@ public sealed class AuthController(AccountLifecycleService accounts) : Controlle
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> Resend(EmailRequest request, CancellationToken ct)
     {
-        await accounts.ResendVerificationAsync(request.Email, ct);
+        await mediator.Send(new ResendVerificationCommand(request), ct);
         return Accepted(new { message = "If the account is eligible, verification instructions will be sent." });
     }
 
@@ -35,7 +41,7 @@ public sealed class AuthController(AccountLifecycleService accounts) : Controlle
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> Forgot(EmailRequest request, CancellationToken ct)
     {
-        await accounts.ForgotPasswordAsync(request.Email, ct);
+        await mediator.Send(new ForgotPasswordCommand(request), ct);
         return Accepted(new { message = "If the account is eligible, password reset instructions will be sent." });
     }
 
@@ -43,8 +49,7 @@ public sealed class AuthController(AccountLifecycleService accounts) : Controlle
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Reset(ResetPasswordRequest request, CancellationToken ct)
     {
-        await accounts.ResetPasswordAsync(request, ct);
+        await mediator.Send(new ResetPasswordCommand(request), ct);
         return NoContent();
     }
 }
-

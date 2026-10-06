@@ -1,3 +1,5 @@
+using MediatR;
+using CQRS = BizConnect.PlatformTenant.Application.Features;
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.AssociationRegistrations;
 using BizConnect.PlatformTenant.Application.Tenants;
@@ -10,23 +12,23 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [ApiController]
 [Route("api/tenants/{tenantId:guid}/subscriptions")]
 [Authorize(Policy = AuthorizationPolicies.TenantScopedOperator)]
-public sealed class TenantSubscriptionsController(SubscriptionService service) : ControllerBase
+public sealed class TenantSubscriptionsController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PagedResponse<SubscriptionResponse>>> GetAll(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20) =>
-        Ok(await service.GetPageAsync(tenantId, page, pageSize, ct));
+        Ok(await mediator.Send(new CQRS.TenantSubscriptions.Queries.GetAll.GetAllQuery(tenantId, page, pageSize), ct));
 
     [HttpGet("current")]
-    public async Task<ActionResult<SubscriptionResponse>> GetCurrent(Guid tenantId, CancellationToken ct) => Ok(await service.GetCurrentAsync(tenantId, ct));
+    public async Task<ActionResult<SubscriptionResponse>> GetCurrent(Guid tenantId, CancellationToken ct) => Ok(await mediator.Send(new CQRS.TenantSubscriptions.Queries.GetCurrent.GetCurrentQuery(tenantId), ct));
 
     [HttpGet("{subscriptionId:guid}")]
-    public async Task<ActionResult<SubscriptionResponse>> GetById(Guid tenantId, Guid subscriptionId, CancellationToken ct) => Ok(await service.GetAsync(tenantId, subscriptionId, ct));
+    public async Task<ActionResult<SubscriptionResponse>> GetById(Guid tenantId, Guid subscriptionId, CancellationToken ct) => Ok(await mediator.Send(new CQRS.TenantSubscriptions.Queries.GetById.GetByIdQuery(tenantId, subscriptionId), ct));
 
     [HttpPost("renew")]
     [ProducesResponseType(typeof(SubscriptionChangeResponse), StatusCodes.Status201Created)]
     public async Task<ActionResult<SubscriptionChangeResponse>> Renew(Guid tenantId, RenewSubscriptionRequest request, CancellationToken ct)
     {
-        var result = await service.CreateNextAsync(tenantId, request.TargetPlanVersionId, SubscriptionOperation.RENEW, ct);
+        var result = await mediator.Send(new CQRS.TenantSubscriptions.Commands.Renew.RenewCommand(tenantId, request.TargetPlanVersionId, SubscriptionOperation.RENEW), ct);
         return CreatedAtAction(nameof(GetById), new { tenantId, subscriptionId = result.Subscription.SubscriptionId }, result);
     }
 
@@ -34,21 +36,21 @@ public sealed class TenantSubscriptionsController(SubscriptionService service) :
     [ProducesResponseType(typeof(SubscriptionChangeResponse), StatusCodes.Status201Created)]
     public async Task<ActionResult<SubscriptionChangeResponse>> ChangePlan(Guid tenantId, ChangeSubscriptionPlanRequest request, CancellationToken ct)
     {
-        var result = await service.CreateNextAsync(tenantId, request.TargetPlanVersionId, SubscriptionOperation.CHANGE_PLAN, ct);
+        var result = await mediator.Send(new CQRS.TenantSubscriptions.Commands.ChangePlan.ChangePlanCommand(tenantId, request.TargetPlanVersionId, SubscriptionOperation.CHANGE_PLAN), ct);
         return CreatedAtAction(nameof(GetById), new { tenantId, subscriptionId = result.Subscription.SubscriptionId }, result);
     }
 
     [HttpPost("{subscriptionId:guid}/cancel")]
     public async Task<ActionResult<SubscriptionResponse>> Cancel(Guid tenantId, Guid subscriptionId, CancelSubscriptionRequest request, CancellationToken ct) =>
-        Ok(await service.CancelAsync(tenantId, subscriptionId, request, ct));
+        Ok(await mediator.Send(new CQRS.TenantSubscriptions.Commands.Cancel.CancelCommand(tenantId, subscriptionId, request), ct));
 }
 
 [ApiController]
 [Route("api/admin/tenants/{tenantId:guid}/subscriptions")]
 [Authorize(Policy = AuthorizationPolicies.SuperAdminOnly)]
-public sealed class AdminSubscriptionsController(SubscriptionService service) : ControllerBase
+public sealed class AdminSubscriptionsController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PagedResponse<SubscriptionResponse>>> GetAll(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20) =>
-        Ok(await service.GetPageAsync(tenantId, page, pageSize, ct));
+        Ok(await mediator.Send(new CQRS.AdminSubscriptions.Queries.GetAll.GetAllQuery(tenantId, page, pageSize), ct));
 }

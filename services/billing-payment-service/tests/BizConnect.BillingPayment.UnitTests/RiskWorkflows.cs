@@ -11,11 +11,11 @@ public sealed class RiskWorkflows
         new PaymentPolicyTests().Collection_UsesRemainingVndAndRejectsClosedFractionalAndUnsupportedAmounts();
         new PaymentPolicyTests().PaymentAuthority_IsVerifiedPayerOrScopedReaderNeverCustomOrSpoofedTenant();
     }
-    [Fact] public void U2_ChargeRulePolicy()
+    [Fact] public async System.Threading.Tasks.Task U2_ChargeRulePolicy()
     {
         new ConfigurationRulesTests().EffectivePeriodsAndMetadata_EnforceControlledFinancialContract();
         new ConfigurationRulesTests().ActorScope_RequiresVerifiedSystemAssociationContext();
-        new DependencyInjectionTests().AddApplication_PreservesExistingRegistrations();
+        await new DependencyInjectionTests().AddApplication_PreservesExistingRegistrations();
     }
     [Fact] public async System.Threading.Tasks.Task U3_CryptographyAndTransport()
     {

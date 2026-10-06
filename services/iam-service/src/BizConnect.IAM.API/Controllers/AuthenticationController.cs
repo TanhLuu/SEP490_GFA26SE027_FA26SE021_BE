@@ -1,5 +1,10 @@
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Features.Authentication;
+using BizConnect.IAM.Application.Features.Authentication.Commands.Login;
+using BizConnect.IAM.Application.Features.Authentication.Commands.Logout;
+using BizConnect.IAM.Application.Features.Authentication.Commands.LogoutAll;
+using BizConnect.IAM.Application.Features.Authentication.Commands.RefreshSession;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -8,25 +13,25 @@ namespace BizConnect.IAM.API.Controllers;
 
 [ApiController, Route("api/auth"), RequestSizeLimit(16_384)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AuthenticationController(AuthenticationService authentication, ICurrentAccount current) : ControllerBase
+public sealed class AuthenticationController(IMediator mediator, ICurrentAccount current) : ControllerBase
 {
     [HttpPost("login"), AllowAnonymous, EnableRateLimiting("iam-login")]
     [ProducesResponseType<TokenPair>(200)]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
-        => Ok(await authentication.LoginAsync(request, HttpContext.Connection.RemoteIpAddress, ct));
+        => Ok(await mediator.Send(new LoginCommand(request, HttpContext.Connection.RemoteIpAddress), ct));
     [HttpPost("refresh"), AllowAnonymous, EnableRateLimiting("iam-refresh")]
     public Task<TokenPair> Refresh(RefreshRequest request, CancellationToken ct)
-        => authentication.RefreshAsync(request.RefreshToken, ct);
+        => mediator.Send(new RefreshSessionCommand(request), ct);
     [HttpPost("logout"), Authorize]
     public async Task<IActionResult> Logout(CancellationToken ct)
     {
-        await authentication.LogoutAsync(current.AccountId, current.SessionId, ct);
+        await mediator.Send(new LogoutCommand(current.AccountId, current.SessionId), ct);
         return NoContent();
     }
     [HttpPost("logout-all"), Authorize]
     public async Task<IActionResult> LogoutAll(CancellationToken ct)
     {
-        await authentication.LogoutAllAsync(current.AccountId, ct);
+        await mediator.Send(new LogoutAllCommand(current.AccountId), ct);
         return NoContent();
     }
 }

@@ -2,6 +2,8 @@ using System.Text.Json.Serialization;
 using BizConnect.Notification.API.Security;
 using BizConnect.Notification.Application.Administration;
 using BizConnect.Notification.Application.EmailDelivery;
+using BizConnect.Notification.Application.Features.EmailDeliveries.Commands.DeliverEmail;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -23,7 +25,7 @@ public sealed class InternalEmailDelivery
 
 [ApiController, Route("api/internal/email-deliveries"), ApiExplorerSettings(IgnoreApi = true)]
 [Authorize(Policy = InternalDeliveryAuthentication.Policy), RequestSizeLimit(32768)]
-public sealed class InternalEmailDeliveriesController(IEmailDeliveryService delivery, ILogger<InternalEmailDeliveriesController> logger)
+public sealed class InternalEmailDeliveriesController(IMediator mediator, ILogger<InternalEmailDeliveriesController> logger)
     : ControllerBase
 {
     [HttpPost]
@@ -34,9 +36,9 @@ public sealed class InternalEmailDeliveriesController(IEmailDeliveryService deli
             Request.Headers.TryGetValue("X-Correlation-ID", out var header) && (header.Count != 1 || header[0] != request.CorrelationId))
             throw new AdminFault(400, "EMAIL_DELIVERY_INVALID");
         Response.Headers["X-Correlation-ID"] = request.CorrelationId;
-        var result = await delivery.DeliverEmailAsync(new(request.RequestId, request.TemplateCode, request.Locale, request.RecipientAccountId,
+        var result = await mediator.Send(new DeliverEmailCommand(new(request.RequestId, request.TemplateCode, request.Locale, request.RecipientAccountId,
             request.RecipientEmail, request.RecipientDisplayName, request.TemplateVariables,
-            Guid.TryParse(request.CorrelationId, out var correlation) ? correlation : null), ct);
+            Guid.TryParse(request.CorrelationId, out var correlation) ? correlation : null)), ct);
         logger.LogInformation("IAM email result. RequestId={RequestId}, AttemptId={AttemptId}, Code={Code}, CorrelationId={CorrelationId}",
             result.RequestId, result.DeliveryAttemptId, result.Code, request.CorrelationId);
         // Safe metadata only: never echo request, variables, recipient address, URL or provider body.

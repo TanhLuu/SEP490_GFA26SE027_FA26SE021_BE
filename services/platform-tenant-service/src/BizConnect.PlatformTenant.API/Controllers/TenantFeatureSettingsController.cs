@@ -1,3 +1,5 @@
+using MediatR;
+using CQRS = BizConnect.PlatformTenant.Application.Features;
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.Tenants;
 using Microsoft.AspNetCore.Authorization;
@@ -11,15 +13,15 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-public sealed class TenantFeatureSettingsController(ITenantOperationsService service) : ControllerBase
+public sealed class TenantFeatureSettingsController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<EffectiveEntitlementsResponse>> Get(Guid tenantId, CancellationToken cancellationToken) =>
-        Ok(await service.GetFeatureSettingsAsync(tenantId, cancellationToken));
+        Ok(await mediator.Send(new CQRS.TenantFeatureSettings.Queries.Get.GetQuery(tenantId), cancellationToken));
 
     [HttpPut("{featureCode}")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<EffectiveFeatureResponse>> Set(Guid tenantId, string featureCode,
         UpdateTenantFeaturePreferenceRequest request, CancellationToken cancellationToken) =>
-        Ok(await service.SetFeaturePreferenceAsync(tenantId, featureCode, request, cancellationToken));
+        Ok(await mediator.Send(new CQRS.TenantFeatureSettings.Commands.Set.SetCommand(tenantId, featureCode, request), cancellationToken));
 }

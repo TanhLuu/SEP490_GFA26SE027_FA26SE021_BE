@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<SupportService>();
         services.AddScoped<ISupportService>(provider => provider.GetRequiredService<SupportService>());
         services.AddScoped<ISupportAccessService>(provider => provider.GetRequiredService<SupportService>());
+        services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
         return services;
     }
 }

@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<BizConnect.BillingPayment.Application.Finance.RefundService>();
         services.AddScoped<BizConnect.BillingPayment.Application.Finance.ReconciliationService>();
         services.AddScoped<BizConnect.BillingPayment.Application.Finance.FinancialHistoryService>();
+        services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
         return services;
     }
 }

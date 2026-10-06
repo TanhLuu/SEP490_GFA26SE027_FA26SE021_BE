@@ -1,3 +1,5 @@
+using MediatR;
+using CQRS = BizConnect.BillingPayment.Application.Features;
 using BizConnect.BillingPayment.API.Security;
 using BizConnect.BillingPayment.Application.Configuration;
 using BizConnect.BillingPayment.Application.Invoices;
@@ -9,7 +11,7 @@ namespace BizConnect.BillingPayment.API.Controllers;
 [ApiController, Authorize(AuthenticationSchemes = BillingServiceAuthentication.SchemeName)]
 [Route("api/internal/billing/membership-fee-policy")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class MembershipFeePolicyController(MembershipFeePolicyService service) : ControllerBase
+public sealed class MembershipFeePolicyController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
     public Task<MembershipFeePolicyResult> Resolve([FromQuery] Guid tenantId, [FromQuery] Guid membershipTierId, CancellationToken ct)
@@ -18,6 +20,6 @@ public sealed class MembershipFeePolicyController(MembershipFeePolicyService ser
         BillingActor.Require(Request.Query.Keys.All(key => key.Equals("tenantId", StringComparison.OrdinalIgnoreCase) ||
             key.Equals("membershipTierId", StringComparison.OrdinalIgnoreCase)) && Request.Query.All(entry => entry.Value.Count == 1),
             400, "INVALID_MEMBERSHIP_FEE_POLICY_QUERY");
-        return service.ResolveAsync(tenantId, membershipTierId, ct);
+        return mediator.Send(new CQRS.MembershipFeePolicy.Queries.Resolve.ResolveQuery(tenantId, membershipTierId), ct);
     }
 }

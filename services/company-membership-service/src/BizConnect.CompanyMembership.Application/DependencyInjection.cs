@@ -18,6 +18,9 @@ public static class DependencyInjection
         services.AddScoped<Business.MembershipMetadataService>();
         services.AddScoped<Business.OrganizationUnitService>();
         services.AddScoped<Business.MemberOfferService>();
+        services.AddMediatR(cfg =>
+            cfg.RegisterServicesFromAssembly(
+                typeof(DependencyInjection).Assembly));
         return services;
     }
 }

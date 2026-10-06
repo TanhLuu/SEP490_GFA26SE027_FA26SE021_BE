@@ -22,6 +22,9 @@ public static class DependencyInjection
         services.AddScoped<Features.Invitations.AccessInvitationService>();
         services.AddScoped<Features.Administration.AccountAdministrationService>();
         services.AddScoped<Features.Administration.SuperAdminBootstrapService>();
+        services.AddMediatR(cfg =>
+            cfg.RegisterServicesFromAssembly(
+                typeof(DependencyInjection).Assembly));
         return services;
     }
 }

@@ -1,3 +1,5 @@
+using MediatR;
+using CQRS = BizConnect.PlatformTenant.Application.Features;
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.Tenants;
 using Microsoft.AspNetCore.Authorization;
@@ -8,7 +10,7 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [ApiController]
 [Route("api/tenants/{tenantId:guid}")]
 [Authorize(Policy = AuthorizationPolicies.TenantScopedOperator)]
-public sealed class TenantWorkspaceController(ITenantWorkspaceService workspaceService)
+public sealed class TenantWorkspaceController(IMediator mediator)
     : ControllerBase
 {
     [HttpGet("profile")]
@@ -18,7 +20,7 @@ public sealed class TenantWorkspaceController(ITenantWorkspaceService workspaceS
     public async Task<ActionResult<TenantProfileResponse>> GetProfile(
         Guid tenantId,
         CancellationToken cancellationToken) =>
-        Ok(await workspaceService.GetProfileAsync(tenantId, cancellationToken));
+        Ok(await mediator.Send(new CQRS.TenantWorkspace.Queries.GetProfile.GetProfileQuery(tenantId), cancellationToken));
 
     [HttpPut("profile")]
     [ProducesResponseType<TenantProfileResponse>(StatusCodes.Status200OK)]
@@ -29,7 +31,7 @@ public sealed class TenantWorkspaceController(ITenantWorkspaceService workspaceS
         Guid tenantId,
         UpdateTenantProfileRequest request,
         CancellationToken cancellationToken) =>
-        Ok(await workspaceService.UpdateProfileAsync(tenantId, request, cancellationToken));
+        Ok(await mediator.Send(new CQRS.TenantWorkspace.Commands.UpdateProfile.UpdateProfileCommand(tenantId, request), cancellationToken));
 
     [HttpGet("branding")]
     [ProducesResponseType<TenantBrandingResponse>(StatusCodes.Status200OK)]
@@ -38,7 +40,7 @@ public sealed class TenantWorkspaceController(ITenantWorkspaceService workspaceS
     public async Task<ActionResult<TenantBrandingResponse>> GetBranding(
         Guid tenantId,
         CancellationToken cancellationToken) =>
-        Ok(await workspaceService.GetBrandingAsync(tenantId, cancellationToken));
+        Ok(await mediator.Send(new CQRS.TenantWorkspace.Queries.GetBranding.GetBrandingQuery(tenantId), cancellationToken));
 
     [HttpPut("branding")]
     [ProducesResponseType<TenantBrandingResponse>(StatusCodes.Status200OK)]
@@ -49,7 +51,7 @@ public sealed class TenantWorkspaceController(ITenantWorkspaceService workspaceS
         Guid tenantId,
         UpdateTenantBrandingRequest request,
         CancellationToken cancellationToken) =>
-        Ok(await workspaceService.UpdateBrandingAsync(tenantId, request, cancellationToken));
+        Ok(await mediator.Send(new CQRS.TenantWorkspace.Commands.UpdateBranding.UpdateBrandingCommand(tenantId, request), cancellationToken));
 
     [HttpGet("settings")]
     [ProducesResponseType<IReadOnlyList<TenantSettingResponse>>(StatusCodes.Status200OK)]
@@ -58,7 +60,7 @@ public sealed class TenantWorkspaceController(ITenantWorkspaceService workspaceS
     public async Task<ActionResult<IReadOnlyList<TenantSettingResponse>>> GetSettings(
         Guid tenantId,
         CancellationToken cancellationToken) =>
-        Ok(await workspaceService.GetSettingsAsync(tenantId, cancellationToken));
+        Ok(await mediator.Send(new CQRS.TenantWorkspace.Queries.GetSettings.GetSettingsQuery(tenantId), cancellationToken));
 
     [HttpPut("settings/{key}")]
     [ProducesResponseType<TenantSettingResponse>(StatusCodes.Status200OK)]
@@ -70,9 +72,5 @@ public sealed class TenantWorkspaceController(ITenantWorkspaceService workspaceS
         string key,
         UpsertTenantSettingRequest request,
         CancellationToken cancellationToken) =>
-        Ok(await workspaceService.UpsertSettingAsync(
-            tenantId,
-            key,
-            request,
-            cancellationToken));
+        Ok(await mediator.Send(new CQRS.TenantWorkspace.Commands.UpsertSetting.UpsertSettingCommand(tenantId, key, request), cancellationToken));
 }

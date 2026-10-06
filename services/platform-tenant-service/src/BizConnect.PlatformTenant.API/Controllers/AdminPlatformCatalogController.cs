@@ -1,3 +1,5 @@
+using MediatR;
+using CQRS = BizConnect.PlatformTenant.Application.Features;
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.PlatformCatalog;
 using BizConnect.PlatformTenant.Domain.Enums;
@@ -9,7 +11,7 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [ApiController]
 [Route("api/admin/platform")]
 [Authorize(Policy = AuthorizationPolicies.SuperAdminOnly)]
-public sealed class AdminPlatformCatalogController(IPlatformCatalogService catalogService)
+public sealed class AdminPlatformCatalogController(IMediator mediator)
     : ControllerBase
 {
     [HttpGet("plans")]
@@ -17,7 +19,7 @@ public sealed class AdminPlatformCatalogController(IPlatformCatalogService catal
     public async Task<ActionResult<IReadOnlyList<PlatformPlanResponse>>> GetPlans(
         [FromQuery] CatalogStatus? status,
         CancellationToken cancellationToken) =>
-        Ok(await catalogService.GetPlansAsync(status, cancellationToken));
+        Ok(await mediator.Send(new CQRS.AdminPlatformCatalog.Queries.GetPlans.GetPlansQuery(status), cancellationToken));
 
     [HttpPost("plans")]
     [ProducesResponseType<PlatformPlanResponse>(StatusCodes.Status201Created)]
@@ -25,7 +27,7 @@ public sealed class AdminPlatformCatalogController(IPlatformCatalogService catal
         CreatePlatformPlanRequest request,
         CancellationToken cancellationToken)
     {
-        var response = await catalogService.CreatePlanAsync(request, cancellationToken);
+        var response = await mediator.Send(new CQRS.AdminPlatformCatalog.Commands.CreatePlan.CreatePlanCommand(request), cancellationToken);
         return StatusCode(StatusCodes.Status201Created, response);
     }
 
@@ -35,7 +37,7 @@ public sealed class AdminPlatformCatalogController(IPlatformCatalogService catal
         Guid planId,
         UpdatePlatformPlanRequest request,
         CancellationToken cancellationToken) =>
-        Ok(await catalogService.UpdatePlanAsync(planId, request, cancellationToken));
+        Ok(await mediator.Send(new CQRS.AdminPlatformCatalog.Commands.UpdatePlan.UpdatePlanCommand(planId, request), cancellationToken));
 
     [HttpPost("plans/{planId:guid}/versions")]
     [ProducesResponseType<PlanVersionResponse>(StatusCodes.Status201Created)]
@@ -44,10 +46,7 @@ public sealed class AdminPlatformCatalogController(IPlatformCatalogService catal
         CreatePlanVersionRequest request,
         CancellationToken cancellationToken)
     {
-        var response = await catalogService.CreatePlanVersionAsync(
-            planId,
-            request,
-            cancellationToken);
+        var response = await mediator.Send(new CQRS.AdminPlatformCatalog.Commands.CreatePlanVersion.CreatePlanVersionCommand(planId, request), cancellationToken);
         return StatusCode(StatusCodes.Status201Created, response);
     }
 
@@ -56,7 +55,7 @@ public sealed class AdminPlatformCatalogController(IPlatformCatalogService catal
     public async Task<ActionResult<IReadOnlyList<FeatureDefinitionResponse>>> GetFeatures(
         [FromQuery] CatalogStatus? status,
         CancellationToken cancellationToken) =>
-        Ok(await catalogService.GetFeaturesAsync(status, cancellationToken));
+        Ok(await mediator.Send(new CQRS.AdminPlatformCatalog.Queries.GetFeatures.GetFeaturesQuery(status), cancellationToken));
 
     [HttpPost("features")]
     [ProducesResponseType<FeatureDefinitionResponse>(StatusCodes.Status201Created)]
@@ -64,7 +63,7 @@ public sealed class AdminPlatformCatalogController(IPlatformCatalogService catal
         CreateFeatureDefinitionRequest request,
         CancellationToken cancellationToken)
     {
-        var response = await catalogService.CreateFeatureAsync(request, cancellationToken);
+        var response = await mediator.Send(new CQRS.AdminPlatformCatalog.Commands.CreateFeature.CreateFeatureCommand(request), cancellationToken);
         return StatusCode(StatusCodes.Status201Created, response);
     }
 
@@ -74,13 +73,13 @@ public sealed class AdminPlatformCatalogController(IPlatformCatalogService catal
         Guid featureId,
         UpdateFeatureDefinitionRequest request,
         CancellationToken cancellationToken) =>
-        Ok(await catalogService.UpdateFeatureAsync(featureId, request, cancellationToken));
+        Ok(await mediator.Send(new CQRS.AdminPlatformCatalog.Commands.UpdateFeature.UpdateFeatureCommand(featureId, request), cancellationToken));
 
     [HttpGet("quotas")]
     [ProducesResponseType<IReadOnlyList<QuotaDefinitionResponse>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<QuotaDefinitionResponse>>> GetQuotas(
         CancellationToken cancellationToken) =>
-        Ok(await catalogService.GetQuotasAsync(cancellationToken));
+        Ok(await mediator.Send(new CQRS.AdminPlatformCatalog.Queries.GetQuotas.GetQuotasQuery(), cancellationToken));
 
     [HttpPost("quotas")]
     [ProducesResponseType<QuotaDefinitionResponse>(StatusCodes.Status201Created)]
@@ -88,7 +87,7 @@ public sealed class AdminPlatformCatalogController(IPlatformCatalogService catal
         CreateQuotaDefinitionRequest request,
         CancellationToken cancellationToken)
     {
-        var response = await catalogService.CreateQuotaAsync(request, cancellationToken);
+        var response = await mediator.Send(new CQRS.AdminPlatformCatalog.Commands.CreateQuota.CreateQuotaCommand(request), cancellationToken);
         return StatusCode(StatusCodes.Status201Created, response);
     }
 
@@ -98,5 +97,5 @@ public sealed class AdminPlatformCatalogController(IPlatformCatalogService catal
         Guid quotaId,
         UpdateQuotaDefinitionRequest request,
         CancellationToken cancellationToken) =>
-        Ok(await catalogService.UpdateQuotaAsync(quotaId, request, cancellationToken));
+        Ok(await mediator.Send(new CQRS.AdminPlatformCatalog.Commands.UpdateQuota.UpdateQuotaCommand(quotaId, request), cancellationToken));
 }

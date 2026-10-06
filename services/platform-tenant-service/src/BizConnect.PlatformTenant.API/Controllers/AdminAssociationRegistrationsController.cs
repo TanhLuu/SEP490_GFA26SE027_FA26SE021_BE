@@ -1,3 +1,5 @@
+using MediatR;
+using CQRS = BizConnect.PlatformTenant.Application.Features;
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.AssociationRegistrations;
 using BizConnect.PlatformTenant.Domain.Enums;
@@ -10,9 +12,7 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [ApiController]
 [Route("api/admin/association-registrations")]
 [Authorize(Policy = AuthorizationPolicies.SuperAdminOnly)]
-public sealed class AdminAssociationRegistrationsController(
-    IAssociationRegistrationService registrationService,
-    ITenantOnboardingService tenantOnboardingService) : ControllerBase
+public sealed class AdminAssociationRegistrationsController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<PagedResponse<AssociationRegistrationListItemResponse>>(
@@ -27,13 +27,7 @@ public sealed class AdminAssociationRegistrationsController(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Ok(await registrationService.GetAdminPageAsync(
-            status,
-            submittedFrom,
-            submittedTo,
-            page,
-            pageSize,
-            cancellationToken));
+        Ok(await mediator.Send(new CQRS.AdminAssociationRegistrations.Queries.GetPage.GetPageQuery(status, submittedFrom, submittedTo, page, pageSize), cancellationToken));
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<AssociationRegistrationResponse>(StatusCodes.Status200OK)]
@@ -41,7 +35,7 @@ public sealed class AdminAssociationRegistrationsController(
     public async Task<ActionResult<AssociationRegistrationResponse>> GetById(
         Guid id,
         CancellationToken cancellationToken) =>
-        Ok(await registrationService.GetAdminByIdAsync(id, cancellationToken));
+        Ok(await mediator.Send(new CQRS.AdminAssociationRegistrations.Queries.GetById.GetByIdQuery(id), cancellationToken));
 
     [HttpPost("{id:guid}/start-review")]
     [ProducesResponseType<AssociationRegistrationResponse>(StatusCodes.Status200OK)]
@@ -50,7 +44,7 @@ public sealed class AdminAssociationRegistrationsController(
     public async Task<ActionResult<AssociationRegistrationResponse>> StartReview(
         Guid id,
         CancellationToken cancellationToken) =>
-        Ok(await registrationService.StartReviewAsync(id, cancellationToken));
+        Ok(await mediator.Send(new CQRS.AdminAssociationRegistrations.Commands.StartReview.StartReviewCommand(id), cancellationToken));
 
     [HttpPost("{id:guid}/request-information")]
     [ProducesResponseType<AssociationRegistrationResponse>(StatusCodes.Status200OK)]
@@ -61,7 +55,7 @@ public sealed class AdminAssociationRegistrationsController(
         Guid id,
         RequestRegistrationInformationRequest request,
         CancellationToken cancellationToken) =>
-        Ok(await registrationService.RequestInformationAsync(id, request, cancellationToken));
+        Ok(await mediator.Send(new CQRS.AdminAssociationRegistrations.Commands.RequestInformation.RequestInformationCommand(id, request), cancellationToken));
 
     [HttpPost("{id:guid}/reject")]
     [ProducesResponseType<AssociationRegistrationResponse>(StatusCodes.Status200OK)]
@@ -72,7 +66,7 @@ public sealed class AdminAssociationRegistrationsController(
         Guid id,
         RejectAssociationRegistrationRequest request,
         CancellationToken cancellationToken) =>
-        Ok(await registrationService.RejectAsync(id, request, cancellationToken));
+        Ok(await mediator.Send(new CQRS.AdminAssociationRegistrations.Commands.Reject.RejectCommand(id, request), cancellationToken));
 
     [HttpPost("{id:guid}/approve")]
     [ProducesResponseType<AssociationRegistrationApprovalResponse>(StatusCodes.Status200OK)]
@@ -81,5 +75,5 @@ public sealed class AdminAssociationRegistrationsController(
     public async Task<ActionResult<AssociationRegistrationApprovalResponse>> Approve(
         Guid id,
         CancellationToken cancellationToken) =>
-        Ok(await tenantOnboardingService.ApproveRegistrationAsync(id, cancellationToken));
+        Ok(await mediator.Send(new CQRS.AdminAssociationRegistrations.Commands.Approve.ApproveCommand(id), cancellationToken));
 }

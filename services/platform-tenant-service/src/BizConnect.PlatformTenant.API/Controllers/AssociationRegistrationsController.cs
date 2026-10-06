@@ -1,3 +1,5 @@
+using MediatR;
+using CQRS = BizConnect.PlatformTenant.Application.Features;
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.AssociationRegistrations;
 using Microsoft.AspNetCore.Authorization;
@@ -8,8 +10,7 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [ApiController]
 [Route("api/association-registrations")]
 [Authorize(Policy = AuthorizationPolicies.Authenticated)]
-public sealed class AssociationRegistrationsController(
-    IAssociationRegistrationService registrationService) : ControllerBase
+public sealed class AssociationRegistrationsController(IMediator mediator) : ControllerBase
 {
     [HttpPost]
     [ProducesResponseType<AssociationRegistrationResponse>(StatusCodes.Status201Created)]
@@ -22,7 +23,7 @@ public sealed class AssociationRegistrationsController(
         CreateAssociationRegistrationRequest request,
         CancellationToken cancellationToken)
     {
-        var response = await registrationService.CreateDraftAsync(request, cancellationToken);
+        var response = await mediator.Send(new CQRS.AssociationRegistrations.Commands.CreateDraft.CreateDraftCommand(request), cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = response.AssociationRegistrationId }, response);
     }
 
@@ -32,7 +33,7 @@ public sealed class AssociationRegistrationsController(
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<IReadOnlyList<AssociationRegistrationListItemResponse>>> GetMine(
         CancellationToken cancellationToken) =>
-        Ok(await registrationService.GetMineAsync(cancellationToken));
+        Ok(await mediator.Send(new CQRS.AssociationRegistrations.Queries.GetMine.GetMineQuery(), cancellationToken));
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<AssociationRegistrationResponse>(StatusCodes.Status200OK)]
@@ -41,7 +42,7 @@ public sealed class AssociationRegistrationsController(
     public async Task<ActionResult<AssociationRegistrationResponse>> GetById(
         Guid id,
         CancellationToken cancellationToken) =>
-        Ok(await registrationService.GetMineByIdAsync(id, cancellationToken));
+        Ok(await mediator.Send(new CQRS.AssociationRegistrations.Queries.GetById.GetByIdQuery(id), cancellationToken));
 
     [HttpPut("{id:guid}")]
     [ProducesResponseType<AssociationRegistrationResponse>(StatusCodes.Status200OK)]
@@ -52,7 +53,7 @@ public sealed class AssociationRegistrationsController(
         Guid id,
         UpdateAssociationRegistrationRequest request,
         CancellationToken cancellationToken) =>
-        Ok(await registrationService.UpdateAsync(id, request, cancellationToken));
+        Ok(await mediator.Send(new CQRS.AssociationRegistrations.Commands.Update.UpdateCommand(id, request), cancellationToken));
 
     [HttpPost("{id:guid}/submit")]
     [ProducesResponseType<AssociationRegistrationResponse>(StatusCodes.Status200OK)]
@@ -63,7 +64,7 @@ public sealed class AssociationRegistrationsController(
     public async Task<ActionResult<AssociationRegistrationResponse>> Submit(
         Guid id,
         CancellationToken cancellationToken) =>
-        Ok(await registrationService.SubmitAsync(id, cancellationToken));
+        Ok(await mediator.Send(new CQRS.AssociationRegistrations.Commands.Submit.SubmitCommand(id), cancellationToken));
 
     [HttpPost("{id:guid}/withdraw")]
     [ProducesResponseType<AssociationRegistrationResponse>(StatusCodes.Status200OK)]
@@ -73,7 +74,7 @@ public sealed class AssociationRegistrationsController(
         Guid id,
         WithdrawAssociationRegistrationRequest request,
         CancellationToken cancellationToken) =>
-        Ok(await registrationService.WithdrawAsync(id, request, cancellationToken));
+        Ok(await mediator.Send(new CQRS.AssociationRegistrations.Commands.Withdraw.WithdrawCommand(id, request), cancellationToken));
 
     [HttpPost("{id:guid}/documents")]
     [ProducesResponseType<AssociationRegistrationDocumentResponse>(StatusCodes.Status201Created)]
@@ -85,7 +86,7 @@ public sealed class AssociationRegistrationsController(
         AddAssociationRegistrationDocumentRequest request,
         CancellationToken cancellationToken)
     {
-        var response = await registrationService.AddDocumentAsync(id, request, cancellationToken);
+        var response = await mediator.Send(new CQRS.AssociationRegistrations.Commands.AddDocument.AddDocumentCommand(id, request), cancellationToken);
         return StatusCode(StatusCodes.Status201Created, response);
     }
 
@@ -98,7 +99,7 @@ public sealed class AssociationRegistrationsController(
         Guid documentId,
         CancellationToken cancellationToken)
     {
-        await registrationService.DeleteDocumentAsync(id, documentId, cancellationToken);
+        await mediator.Send(new CQRS.AssociationRegistrations.Commands.DeleteDocument.DeleteDocumentCommand(id, documentId), cancellationToken);
         return NoContent();
     }
 
@@ -112,9 +113,5 @@ public sealed class AssociationRegistrationsController(
         Guid requestId,
         RespondRegistrationInformationRequest request,
         CancellationToken cancellationToken) =>
-        Ok(await registrationService.RespondToInformationRequestAsync(
-            registrationId,
-            requestId,
-            request,
-            cancellationToken));
+        Ok(await mediator.Send(new CQRS.AssociationRegistrations.Commands.Respond.RespondCommand(registrationId, requestId, request), cancellationToken));
 }

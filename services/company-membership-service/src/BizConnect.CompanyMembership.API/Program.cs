@@ -2,6 +2,8 @@ using BizConnect.CompanyMembership.Application;
 using BizConnect.CompanyMembership.Infrastructure;
 using BizConnect.CompanyMembership.API.Security;
 using BizConnect.CompanyMembership.Application.Business;
+using BizConnect.CompanyMembership.Application.Features.AiContext.Commands.SyncAiContext;
+using MediatR;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.OpenApi.Models;
@@ -43,7 +45,7 @@ if (args.Contains("--sync-ai-context", StringComparer.Ordinal))
         var size = app.Configuration.GetValue("page-size", 50);
         var maxPages = app.Configuration.GetValue("max-pages", 10);
         using var scope = app.Services.CreateScope();
-        var result = await scope.ServiceProvider.GetRequiredService<AiContextSync>().RunAsync(tenant, page, size, maxPages, CancellationToken.None);
+        var result = await scope.ServiceProvider.GetRequiredService<IMediator>().Send(new SyncAiContextCommand(tenant, page, size, maxPages), CancellationToken.None);
         Console.WriteLine($"AI_SYNC_OK Sent={result.Sent} NextPage={result.NextPage?.ToString() ?? "DONE"}");
     }
     catch (BusinessException e) { Console.Error.WriteLine(e.Code); Environment.ExitCode = 1; }

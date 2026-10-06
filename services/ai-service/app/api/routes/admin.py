@@ -1,3 +1,9 @@
+from app.application.features.admin.commands import ConfigureTenantCommand, PutModelCommand, PutProviderCommand
+from app.application.features.admin.queries import GetTenantConfigurationQuery, GetTokenUsageQuery, ListModelsQuery, ListProvidersQuery
+from app.application.features.admin.handlers import (
+    ConfigureTenantCommandHandler, GetTenantConfigurationQueryHandler, GetTokenUsageQueryHandler,
+    ListModelsQueryHandler, ListProvidersQueryHandler, PutModelCommandHandler, PutProviderCommandHandler,
+)
 from typing import Annotated
 from uuid import UUID
 
@@ -6,11 +12,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies.service_auth import ServiceCall, require_admin_subject, require_service_call
-from app.models import AiModel, AiProvider
 from app.schemas.admin import ModelBody, ProviderBody, TenantConfigurationBody
-from app.services.admin_configuration import AdminConfiguration
-from app.services.token_budget import TokenBudget
-from app.services.errors import ErrorCode, ExecutionError
 
 
 async def require_admin_call(request: Request, call: ServiceCall = Depends(require_service_call)):
@@ -23,47 +25,40 @@ Call = Annotated[ServiceCall, Depends(require_admin_call)]
 CodePath = Annotated[str, Path(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")]
 
 
-def service(request):
-    if request.app.state.database.sessions is None:
-        raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)
-    return AdminConfiguration(request.app.state.database, request.app.state.settings)
-
-
 def response(call, value):
     return JSONResponse(jsonable_encoder(value), headers={"X-Correlation-Id": call.correlation_id, "Cache-Control": "no-store"})
 
 
 @router.get("/providers")
 async def providers(request: Request, call: Call):
-    return response(call, await service(request).list_metadata(AiProvider))
+    return response(call, await ListProvidersQueryHandler(request.app.state.database, request.app.state.settings).handle(ListProvidersQuery()))
 
 
 @router.put("/providers/{provider_code}")
 async def provider(provider_code: CodePath, body: ProviderBody, request: Request, call: Call):
-    return response(call, await service(request).put_provider(provider_code, body))
+    return response(call, await PutProviderCommandHandler(request.app.state.database, request.app.state.settings).handle(PutProviderCommand(provider_code, body)))
 
 
 @router.get("/models")
 async def models(request: Request, call: Call):
-    return response(call, await service(request).list_metadata(AiModel))
+    return response(call, await ListModelsQueryHandler(request.app.state.database, request.app.state.settings).handle(ListModelsQuery()))
 
 
 @router.put("/models/{model_code}")
 async def model(model_code: CodePath, body: ModelBody, request: Request, call: Call):
-    return response(call, await service(request).put_model(model_code, body))
+    return response(call, await PutModelCommandHandler(request.app.state.database, request.app.state.settings).handle(PutModelCommand(model_code, body)))
 
 
 @router.get("/tenants/{tenant_id}/configuration")
 async def tenant_configuration(tenant_id: UUID, request: Request, call: Call):
-    return response(call, await service(request).tenant(tenant_id))
+    return response(call, await GetTenantConfigurationQueryHandler(request.app.state.database, request.app.state.settings).handle(GetTenantConfigurationQuery(tenant_id)))
 
 
 @router.put("/tenants/{tenant_id}/configuration")
 async def configure_tenant(tenant_id: UUID, body: TenantConfigurationBody, request: Request, call: Call):
-    return response(call, await service(request).tenant(tenant_id, body))
+    return response(call, await ConfigureTenantCommandHandler(request.app.state.database, request.app.state.settings).handle(ConfigureTenantCommand(tenant_id, body)))
 
 
 @router.get("/tenants/{tenant_id}/token-usage")
 async def token_usage(tenant_id: UUID, request: Request, call: Call):
-    service(request)  # Same safe missing-database boundary as configuration APIs.
-    return response(call, await TokenBudget(request.app.state.database, request.app.state.settings).usage(tenant_id))
+    return response(call, await GetTokenUsageQueryHandler(request.app.state.database, request.app.state.settings).handle(GetTokenUsageQuery(tenant_id)))
