@@ -46,3 +46,46 @@ This mode starts no HTTP listener or hosted workers. Normal externally injected 
 Schedule externally using the existing operator/deployment-job convention. With the default120-second lease, aim to revisit **every tenant** within30–60 seconds; size/partition jobs and follow continuation cursors accordingly. An individual HTTP request times out after15 seconds. On failure the job exits nonzero without advancing its returned cursor; resume from the last completed cursor or repeat the batch. Re-evaluation produces a newer ordered snapshot. Re-sending the same immutable snapshot is safe. Alert on failures and on cycles exceeding the configured lease; downtime causes safe denial, not unlimited access.
 
 The payload includes only tenant/capability, resolved boolean, effective interval, diagnostic subscription/plan-version UUIDs, revision and evaluation time. Transport is private `PUT /internal/ai/entitlements`. There is no Gateway AI route, financial payload, cross-service SQL/FK, LLM call or token charge in reconciliation.
+
+## Deployment configuration and explicit migrations
+
+The standalone [targeted Compose stack](../../../deploy/docker-compose.ai-entitlements.yml) starts only the owned PostgreSQL, Platform, AI and a reconciliation sidecar. It publishes no ports. Use a unique project name for disposable verification; never point the Development database initializer at an existing cluster. Production provisions databases/normal roles externally and retains normal TLS, IAM and other integration configuration.
+
+Copy the selector and runtime examples in [deploy/ai-entitlements](../../../deploy/ai-entitlements/) **outside Git**. The selector file contains absolute external paths only. Complete `platform.env` and `platform-settings.json` with the current Platform configuration, including real IAM public trust/live authority and existing workers. The JSON mounts as `/app/appsettings.json`; environment values take precedence. Mount the dedicated private key at `/run/secrets/platform-ai-private.pem`, readable only by the container app UID1654. AI's directory must contain public keys only. Do not dump resolved Compose configuration or runtime environments into logs.
+
+Development explicitly selects `ASPNETCORE_ENVIRONMENT=Development`, `AI_ENVIRONMENT=Development`, `http://ai-service:8080/` and `AllowLocalHttp=true`. Production uses the separate Production example, HTTPS private authority with normal certificate validation, `AllowLocalHttp=false`, externally managed database credentials and public trust. Preserve other trusted service keys/subjects; do not replace the existing key ring with the example.
+
+From repository root (replace `/external/deployment.env` with the external selector file):
+
+```sh
+docker compose -p ai-entitlements --env-file /external/deployment.env -f deploy/docker-compose.ai-entitlements.yml build
+docker compose -p ai-entitlements --env-file /external/deployment.env -f deploy/docker-compose.ai-entitlements.yml build platform-migrate
+docker compose -p ai-entitlements --env-file /external/deployment.env -f deploy/docker-compose.ai-entitlements.yml up -d postgres
+docker compose -p ai-entitlements --env-file /external/deployment.env -f deploy/docker-compose.ai-entitlements.yml run --rm platform-migrate
+docker compose -p ai-entitlements --env-file /external/deployment.env -f deploy/docker-compose.ai-entitlements.yml run --rm ai-migrate
+docker compose -p ai-entitlements --env-file /external/deployment.env -f deploy/docker-compose.ai-entitlements.yml up -d platform-tenant-service ai-service ai-entitlement-reconciler
+```
+
+Platform's Docker `migrate` target packages an EF8.0.8 migration bundle. It receives the normal-role connection through `ConnectionStrings__DefaultConnection`; it is an explicit operator image, never the API entrypoint. All eight migrations apply to a fresh Platform database, including the sequence. The default image remains the API. AI's explicit job runs `alembic upgrade head`. Neither health endpoint nor API startup applies migrations. Existing EF design-time drift checks and AI Alembic metadata comparison remain the verification procedures.
+
+## Scheduler, coverage and operational checks
+
+[reconcile.sh](../../../deploy/ai-entitlements/reconcile.sh) invokes the existing bounded operator serially, follows `NextTenant` until `DONE`, then starts the next full keyset scan. Default start-to-start interval is30 seconds (`RECONCILE_INTERVAL_SECONDS`); page size50, max pages10 per invocation. Configure for **every tenant** to be revisited within30–60 seconds, not merely the first batch. Cycle duration includes every continuation. Development proof can shorten interval and lease; deployment default lease remains120 seconds. Large fleets need measured sizing; these settings do not guarantee coverage independently of HTTP latency.
+
+Run exactly one sidecar replica per Platform database. A process-held `flock` prevents overlap within a shared state directory and releases after a crash. The shell waits for each operator invocation; no background overlapping scans or mutation retries. `RECONCILE_INVOCATION_TIMEOUT_SECONDS` defaults60; timeout/failure stops the scan and next cycle starts from the beginning, producing safely newer revisions for partial sends. Shutdown terminates the running invocation. Multi-replica deployment is unsupported by this wrapper; source advisory locks still preserve ordering but duplicated scans waste coverage.
+
+JSON stdout events expose cycle start/completion, duration, completed tenant/batch counts, cumulative success/failure counts, exit code and coverage age. Raw operator output is discarded; tokens, prompts, tenant profiles and exception details are not emitted. Inspect:
+
+```sh
+docker compose -p ai-entitlements --env-file /external/deployment.env -f deploy/docker-compose.ai-entitlements.yml logs --tail 30 ai-entitlement-reconciler
+docker compose -p ai-entitlements --env-file /external/deployment.env -f deploy/docker-compose.ai-entitlements.yml ps
+docker compose -p ai-entitlements --env-file /external/deployment.env -f deploy/docker-compose.ai-entitlements.yml exec ai-entitlement-reconciler sh /opt/entitlements/reconcile.sh --health
+```
+
+`coverage_lag` warns when conservative full-cycle coverage exceeds60 seconds or lease. Scheduler health requires the latest attempt to succeed and the **start of the last fully completed cycle** to be younger than the configured lease; it includes time spent processing pages. Unfinished/failed scans never refresh this timestamp. Docker health does not automatically restart an unhealthy process: alert on health failure, `reconciliation_failed`, `coverage_lag`, and missing completions. Counters/state are ephemeral and restart resets them; forward JSON logs to the deployment's existing collector. This is scheduler health only; individual denied tenants do not make AI globally unhealthy.
+
+Troubleshooting: no completion means inspect sanitized exit code, DB connectivity, exact destination authority/TLS, key mount/read permission, issuer/audience, subject allowlist and AI kid pin. Exit124 is invocation timeout. AI401 indicates signature/lifetime/trust failure;403 indicates subject/key policy. Inspect private responses only with an authorized diagnostic client, without logging JWTs. Empty scans legitimately complete with zero tenants. A finite lease expiring during interruption yields `AI_ENTITLEMENT_DENIED` before reservation/provider; restarting restores access only after a fresh authoritative entitled snapshot. Reconciliation never extends an old snapshot locally or changes Tenant/Subscription versions.
+
+Verification should measure two tenants across automatic cycles, revisions and revisit intervals; pause/stop the scheduler past a finite lease and verify403 with zero provider/reservation/usage delta; restart and verify newer projection; run one entitled strict Ollama proposal. Check Platform `/health/live` and `/health/ready`, and AI `/health` and `/health/ready`, privately after explicit migrations. No Gateway change is needed.
+
+For key rotation, provision a new dedicated RSA pair externally, add its public key to AI's existing ring, then coordinate the AI pin and Platform signing kid/private reference. There is one exact active writer pin, so a mismatched rollout temporarily denies sync; deploy within the lease or accept safe temporary AI denial. Retire the old public/private key after old120-second tokens expire and new cycles cover every tenant. Never relax the pin or permit a second subject to avoid downtime.

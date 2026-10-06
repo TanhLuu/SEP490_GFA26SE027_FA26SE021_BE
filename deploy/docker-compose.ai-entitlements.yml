@@ -1,0 +1,87 @@
+# Standalone targeted Development/deployment stack; no Gateway or unrelated services.
+# All runtime configuration/keys are external; select with --env-file outside Git.
+x-platform: &platform
+  image: ${PLATFORM_ENTITLEMENT_IMAGE:-bizconnect-platform:entitlement-deploy}
+  build:
+    context: ..
+    dockerfile: services/platform-tenant-service/Dockerfile
+    target: final
+  env_file: ${PLATFORM_RUNTIME_ENV_FILE:?Select external Platform runtime env}
+  volumes:
+    - ${PLATFORM_RUNTIME_SETTINGS_FILE:?Select complete external Platform JSON settings}:/app/appsettings.json:ro
+    - ${PLATFORM_AI_PRIVATE_KEY_FILE:?Select external dedicated signing key}:/run/secrets/platform-ai-private.pem:ro
+
+x-ai: &ai
+  image: ${AI_ENTITLEMENT_IMAGE:-bizconnect-ai:entitlement-deploy}
+  build:
+    context: ../services/ai-service
+    dockerfile: Dockerfile
+  env_file: ${AI_RUNTIME_ENV_FILE:?Select external AI runtime env}
+  volumes:
+    - ${AI_RUNTIME_SECRETS_DIR:?Select public verification keys only}:/run/secrets:ro
+
+services:
+  postgres:
+    image: postgres:18
+    env_file: ${ENTITLEMENT_POSTGRES_ENV_FILE:?Select disposable or operator-selected database configuration}
+    volumes:
+      - entitlement-postgres-data:/var/lib/postgresql
+      - ./ai-entitlements/init-databases.sh:/docker-entrypoint-initdb.d/10-entitlements.sh:ro
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  platform-migrate:
+    image: ${PLATFORM_MIGRATION_IMAGE:-bizconnect-platform:entitlement-migrate}
+    build:
+      context: ..
+      dockerfile: services/platform-tenant-service/Dockerfile
+      target: migrate
+    env_file: ${PLATFORM_RUNTIME_ENV_FILE:?Select external Platform runtime env}
+    depends_on:
+      postgres: {condition: service_healthy}
+    profiles: [operators]
+  ai-migrate:
+    <<: *ai
+    command: [alembic, upgrade, head]
+    depends_on:
+      postgres: {condition: service_healthy}
+    profiles: [operators]
+  platform-tenant-service:
+    <<: *platform
+    depends_on:
+      postgres: {condition: service_healthy}
+  ai-service:
+    <<: *ai
+    depends_on:
+      postgres: {condition: service_healthy}
+  ai-entitlement-reconciler:
+    <<: *platform
+    entrypoint: [sh, /opt/entitlements/reconcile.sh]
+    volumes:
+      - ${PLATFORM_RUNTIME_SETTINGS_FILE:?Select complete external Platform JSON settings}:/app/appsettings.json:ro
+      - ${PLATFORM_AI_PRIVATE_KEY_FILE:?Select external dedicated signing key}:/run/secrets/platform-ai-private.pem:ro
+      - ./ai-entitlements/reconcile.sh:/opt/entitlements/reconcile.sh:ro
+    environment:
+      RECONCILE_INTERVAL_SECONDS: ${RECONCILE_INTERVAL_SECONDS:-30}
+      RECONCILE_PAGE_SIZE: ${RECONCILE_PAGE_SIZE:-50}
+      RECONCILE_MAX_PAGES: ${RECONCILE_MAX_PAGES:-10}
+      RECONCILE_INVOCATION_TIMEOUT_SECONDS: ${RECONCILE_INVOCATION_TIMEOUT_SECONDS:-60}
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run/entitlement-state:uid=1654,gid=1654,mode=0700
+    restart: unless-stopped
+    stop_grace_period: 10s
+    depends_on: [ai-service, platform-tenant-service]
+    healthcheck:
+      test: [CMD, sh, /opt/entitlements/reconcile.sh, --health]
+      interval: 10s
+      timeout: 5s
+      retries: 1
+      start_period: 20s
+
+# No host ports, Gateway route, AI database sharing, or automatic API migration.
+volumes:
+  entitlement-postgres-data:
