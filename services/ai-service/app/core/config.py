@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     iam_public_key_path: str | None = Field(default=None, max_length=4096, repr=False, validation_alias="AI_IAM_PUBLIC_KEY_PATH")
     allowed_service_subjects: str = Field(default="", max_length=10000, repr=False, validation_alias="AI_ALLOWED_SERVICE_SUBJECTS")
     admin_service_subjects: str = Field(default="", max_length=10000, repr=False, validation_alias="AI_ADMIN_SERVICE_SUBJECTS")
+    platform_entitlement_key_id: str | None = Field(default=None, max_length=128, validation_alias="AI_PLATFORM_ENTITLEMENT_KEY_ID")
     token_reservation_stale_after_seconds: int = Field(default=600, ge=300, le=86400, validation_alias="AI_TOKEN_RESERVATION_STALE_AFTER_SECONDS")
     token_reservation_default_output_tokens: int = Field(default=4096, ge=1, le=32768, validation_alias="AI_TOKEN_RESERVATION_DEFAULT_OUTPUT_TOKENS")
     iam_trusted_keys_json: str | None = Field(default=None, max_length=65536, repr=False, validation_alias="AI_IAM_TRUSTED_KEYS_JSON")

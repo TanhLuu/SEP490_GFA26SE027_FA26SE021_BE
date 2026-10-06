@@ -23,6 +23,7 @@ from app.services.model_selector import ModelSelector, PostgresModelRepository, 
 from app.services.secret_resolver import EnvironmentSecretResolver, SecretResolver
 from app.services.output_validation import OutputValidator
 from app.services.token_budget import TokenBudget, lock_tenant
+from app.services.entitlement import require_entitlement
 
 SuccessWriter = Callable[[AsyncSession, UUID, str], Awaitable[None]]
 
@@ -63,6 +64,8 @@ class ExecutionService:
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)
         try:
+            async with self.database.sessions() as session:
+                await require_entitlement(session, request.tenant_id)
             selection = await self.selector.select(request)
             # Internal conversation orchestration supplies a stable caller-input
             # hash so replay does not depend on history grown by the original turn.
@@ -123,6 +126,8 @@ class ExecutionService:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)
         identity = uuid4()
         async with self.database.sessions.begin() as session:
+            await lock_tenant(session, request.tenant_id)
+            await require_entitlement(session, request.tenant_id)
             statement = insert(AiExecution).values(
                 id=identity, tenant_id=request.tenant_id, capability=request.capability,
                 provider_id=selection.provider_id, model_id=selection.model_id,

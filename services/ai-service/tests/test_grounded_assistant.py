@@ -58,7 +58,7 @@ async def test_grounded_assistant_context_boundary_and_idempotency_workflow(capl
                 assert execution.context_fingerprint and execution.retrieved_chunk_count >= 1
             persisted = await rows_json(database)
             assert message not in persisted and answer not in persisted
-            assert len(Base.metadata.tables) == 16
+            assert len(Base.metadata.tables) == 17
             from app.models import AiConversation, AiConversationMessage
             from sqlalchemy import func
             async with database.sessions() as session:

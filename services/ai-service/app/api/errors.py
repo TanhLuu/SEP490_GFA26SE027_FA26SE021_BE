@@ -19,6 +19,8 @@ def safe_error(request: Request, code: str, status: int):
 
 
 def domain_status(code: ErrorCode):
+    if code == ErrorCode.ENTITLEMENT_DENIED:
+        return 403
     if code == ErrorCode.TOKEN_BUDGET_EXCEEDED:
         return 429
     if code == ErrorCode.CONVERSATION_NOT_FOUND:

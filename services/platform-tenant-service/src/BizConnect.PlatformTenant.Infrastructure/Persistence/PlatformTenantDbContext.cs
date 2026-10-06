@@ -60,6 +60,7 @@ public sealed class PlatformTenantDbContext(DbContextOptions<PlatformTenantDbCon
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        if (Database.IsNpgsql()) modelBuilder.HasSequence<long>("platform_ai_entitlement_revision_seq");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(PlatformTenantDbContext).Assembly);
     }
 }

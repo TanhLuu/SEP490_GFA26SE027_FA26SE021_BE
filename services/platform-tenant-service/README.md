@@ -166,3 +166,6 @@ backfill, reconciliation API, legacy-data rewrite, or production data changes ar
 
 Do not label the service production-ready until real dependency/database verification is complete.
 
+# AI access projection
+
+Provider-backed AI access uses the explicit Platform `AI_ACCESS` feature, ordered private snapshots and an operator reconciliation job. See [AI entitlement sync](docs/AI-ENTITLEMENT-SYNC.md) for credentials, migrations, validity and cadence. No Billing-derived rights or token quota mapping is introduced.

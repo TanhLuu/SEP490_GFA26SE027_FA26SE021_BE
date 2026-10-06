@@ -47,6 +47,17 @@ async def require_service_call(request: Request, credentials: HTTPAuthorizationC
     if credentials is None or len(request.headers.getlist("Authorization")) != 1:
         raise AuthError("AI_AUTH_INVALID_TOKEN", 401)
     subject = request.app.state.service_verifier.verify(credentials.credentials)
+    if request.url.path == "/internal/ai/entitlements":
+        if subject != "platform-tenant-service":
+            raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403)
+        # Bind this writer to its dedicated trusted key, not merely to a claimed
+        # subject that another trusted service signing key could impersonate.
+        import jwt
+        kid = request.app.state.settings.platform_entitlement_key_id
+        if not kid or kid not in request.app.state.service_verifier.keys:
+            raise AuthError("AI_AUTH_CONFIGURATION_INVALID", 503)
+        if jwt.get_unverified_header(credentials.credentials).get("kid") != kid:
+            raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403)
     if request.url.path.startswith("/internal/ai/admin/"):
         require_admin_subject(request, subject)
     correlation = single_header(request, "X-Correlation-Id", True)

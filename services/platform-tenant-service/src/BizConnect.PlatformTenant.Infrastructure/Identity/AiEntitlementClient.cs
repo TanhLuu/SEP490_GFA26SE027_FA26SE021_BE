@@ -1,0 +1,62 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text.Json;
+using BizConnect.PlatformTenant.Application.Tenants;
+using Microsoft.Extensions.Configuration;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+
+namespace BizConnect.PlatformTenant.Infrastructure.Identity;
+
+public sealed class AiEntitlementClient(HttpClient client, IConfiguration config, TimeProvider clock) : IAiEntitlementClient
+{
+    public const string Subject = "platform-tenant-service";
+    public async Task SendAsync(AiEntitlementSnapshot snapshot, CancellationToken ct)
+    {
+        // Exact outbound authority, no redirect, caller cannot supply URL/identity.
+        var local = config.GetValue("AiEntitlement:AllowLocalHttp", false) && config["ASPNETCORE_ENVIRONMENT"] == "Development";
+        if (!Uri.TryCreate(config["AiEntitlement:BaseUrl"], UriKind.Absolute, out var uri)
+            || !string.Equals(uri.Authority, config["AiEntitlement:AllowedAuthority"], StringComparison.OrdinalIgnoreCase)
+            || uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0
+            || (uri.Scheme != "https" && !(uri.Scheme == "http" && local && (uri.IsLoopback || uri.Host == "ai-service"))))
+            throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED");
+        var issuer = config["AiServiceAuthentication:Issuer"];
+        var audience = config["AiServiceAuthentication:Audience"];
+        var kid = config["AiServiceAuthentication:KeyId"];
+        var path = config["AiServiceAuthentication:PrivateKeyPath"];
+        if (string.IsNullOrWhiteSpace(issuer) || issuer.Length > 500 || issuer.Any(char.IsControl)
+            || string.IsNullOrWhiteSpace(audience) || audience.Length > 256 || audience.Any(char.IsControl)
+            || string.IsNullOrWhiteSpace(kid) || !System.Text.RegularExpressions.Regex.IsMatch(kid, "^[A-Za-z0-9._:-]{1,128}$")
+            || string.IsNullOrWhiteSpace(path)) throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED");
+        try
+        {
+            using var rsa = RSA.Create();
+            var pem = await File.ReadAllTextAsync(path, ct);
+            if (!pem.StartsWith("-----BEGIN PRIVATE KEY-----", StringComparison.Ordinal)
+                && !pem.StartsWith("-----BEGIN RSA PRIVATE KEY-----", StringComparison.Ordinal))
+                throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED");
+            rsa.ImportFromPem(pem);
+            if (rsa.KeySize < 2048) throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED");
+            var now = clock.GetUtcNow().ToUnixTimeSeconds();
+            var token = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
+            {
+                Issuer = issuer, Audience = audience, TokenType = "JWT",
+                Claims = new Dictionary<string, object> { ["sub"] = Subject, ["service"] = Subject,
+                    ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") },
+                SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid,
+                    CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256)
+            });
+            using var request = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, "/internal/ai/entitlements"));
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            request.Headers.Add("X-Correlation-Id", Guid.NewGuid().ToString("D"));
+            request.Content = JsonContent.Create(snapshot, options: new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower });
+            using var response = await client.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode) throw new InvalidOperationException("AI_SYNC_REJECTED");
+        }
+        catch (Exception e) when (e is CryptographicException or ArgumentException or SecurityTokenException or IOException)
+        { throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED"); }
+        catch (HttpRequestException) { throw new InvalidOperationException("AI_SYNC_UNAVAILABLE"); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new InvalidOperationException("AI_SYNC_TIMEOUT"); }
+    }
+}

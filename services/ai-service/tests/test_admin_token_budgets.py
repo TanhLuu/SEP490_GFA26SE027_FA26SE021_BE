@@ -105,6 +105,9 @@ async def test_admin_ai_configuration_authorization_and_validation_workflow(tmp_
                 assert usage["daily"]["unlimited"] and usage["daily"]["remaining_tokens"] is None
                 assert p["id"] and m["provider_id"] == p["id"]
                 # Operational changes are allowed; historical model identity is stable.
+                from advisory_helpers import entitled_projection
+                async with app.state.database.sessions.begin() as session:
+                    session.add(entitled_projection(tenant))
                 await create_execution_service(app.state.database, settings).execute(command(tenant))
                 await put("/models/chat", {**model, "provider_model_name":"renamed"},409)
                 await put("/providers/local", {**provider, "provider_kind":"REMOTE", "base_url":"https://host.invalid"},409)

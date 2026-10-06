@@ -6,5 +6,6 @@ from app.models.matching import AiMatchCandidate, AiRecommendationRun, AiRecomme
 from app.models.advisory import AiRecommendationExplanation, AiEngagementAnalysis
 from app.models.conversation import AiConversation, AiConversationMessage
 from app.models.token_budget import AiTokenUsagePeriod, AiTokenBudgetReservation
+from app.models.entitlement import AiEntitlementProjection
 
-__all__ = ["AiProvider", "AiModel", "AiExecution", "AiTenantConfiguration", "AiContextSource", "AiContextDocument", "AiContextChunk", "AiMatchCandidate", "AiRecommendationRun", "AiRecommendationResult", "AiRecommendationExplanation", "AiEngagementAnalysis", "AiConversation", "AiConversationMessage", "AiTokenUsagePeriod", "AiTokenBudgetReservation"]
+__all__ = ["AiProvider", "AiModel", "AiExecution", "AiTenantConfiguration", "AiContextSource", "AiContextDocument", "AiContextChunk", "AiMatchCandidate", "AiRecommendationRun", "AiRecommendationResult", "AiRecommendationExplanation", "AiEngagementAnalysis", "AiConversation", "AiConversationMessage", "AiTokenUsagePeriod", "AiTokenBudgetReservation", "AiEntitlementProjection"]

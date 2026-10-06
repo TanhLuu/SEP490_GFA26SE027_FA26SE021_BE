@@ -22,6 +22,8 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("platform_ai_entitlement_revision_seq");
+
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.AssociationRegistration", b =>
                 {
                     b.Property<Guid>("AssociationRegistrationId")

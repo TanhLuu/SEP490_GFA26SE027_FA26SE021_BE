@@ -353,3 +353,7 @@ Replay made no call/charge; temporary output limits2048 were restored. A prior
 harness connection failure retained an uncertain reservation; the existing timed
 recovery finalized its conservative estimate without resetting counters or retrying
 the provider. This is local controlled deployment evidence, not live IAM/Internet verification.
+
+# Platform subscription entitlement
+
+Provider execution now fails closed unless a current authoritative `AI_ACCESS` snapshot permits it. Operational configuration and budgets remain independent. See [Platform entitlement contract](docs/PLATFORM-ENTITLEMENTS.md) for private service authentication, migration, ordering, replay and expiry behavior.

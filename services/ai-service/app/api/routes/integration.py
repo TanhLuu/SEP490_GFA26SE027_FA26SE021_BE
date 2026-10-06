@@ -24,10 +24,20 @@ from app.schemas.event_planning import EventPlanningBody, EventPlanningResponse
 from app.services.event_planning import EventPlanningService
 from app.schemas.company_membership import CompanyMembershipSnapshot
 from app.services.company_membership import CompanyMembershipProjection
+from app.schemas.entitlement import EntitlementSnapshot
+from app.services.entitlement import EntitlementProjection
 
 DESCRIPTION = "Internal service-to-service: requires trusted-authority service JWT. Not for browser/frontend. Upstream owning service enforces end-user and tenant authorization."
 router = APIRouter(prefix="/internal/ai", tags=["Internal / service-to-service"], dependencies=[Depends(require_service_call)])
 Call = Annotated[ServiceCall, Depends(require_service_call)]
+
+
+@router.put("/entitlements", description=DESCRIPTION + " Platform-only resolved boolean access; no provider or token charge.")
+async def sync_entitlement(body: EntitlementSnapshot, request: Request, call: Call):
+    if call.subject != "platform-tenant-service":
+        raise BoundaryError("AI_AUTH_CALLER_FORBIDDEN", 403)
+    result = await EntitlementProjection(request.app.state.database).ingest(body)
+    return response(request, call, result)
 
 
 def command(schema, **values):

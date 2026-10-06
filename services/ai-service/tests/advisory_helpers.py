@@ -4,6 +4,17 @@ from sqlalchemy import text
 
 from app.models import AiModel, AiProvider, AiTenantConfiguration
 from app.db.base import Base
+from datetime import timedelta
+from app.db.base import utc_now
+from app.models.entitlement import AiEntitlementProjection
+
+
+def entitled_projection(tenant, revision=1):
+    """Explicit trusted Platform fixture; operational config is never authority."""
+    at = utc_now()
+    return AiEntitlementProjection(tenant_id=tenant, capability_code="AI_ACCESS", is_entitled=True,
+        effective_from=at, effective_until=at+timedelta(minutes=30), source_subscription_id=uuid4(),
+        source_plan_version_id=uuid4(), source_revision=revision, source_evaluated_at=at, synced_at=at)
 
 
 async def configure_provider(database, server, *tenants, secret_reference=None):
@@ -17,6 +28,7 @@ async def configure_provider(database, server, *tenants, secret_reference=None):
         session.add(model)
         await session.flush()
         session.add_all(AiTenantConfiguration(tenant_id=tenant, default_model_id=model.id, default_provider_id=provider.id) for tenant in tenants)
+        session.add_all(entitled_projection(tenant) for tenant in tenants)
 
 
 async def rows_json(database, tables=None):

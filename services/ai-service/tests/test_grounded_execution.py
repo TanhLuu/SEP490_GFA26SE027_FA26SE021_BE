@@ -77,6 +77,8 @@ async def test_context_retrieval_and_grounded_execution_workflow(caplog):
                 session.add(model)
                 await session.flush()
                 session.add(AiTenantConfiguration(tenant_id=tenant,default_model_id=model.id,default_provider_id=provider.id))
+                from advisory_helpers import entitled_projection
+                session.add(entitled_projection(tenant))
             service = create_grounded_execution_service(database,settings)
             request = GroundedExecutionRequest(tenant_id=tenant,capability="test.grounded",correlation_id="grounded-test",
                 idempotency_key="grounded-key",messages=(Message(role="user",content=input_marker),),

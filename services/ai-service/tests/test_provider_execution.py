@@ -33,6 +33,8 @@ async def test_provider_execution_idempotency_and_failure_workflow(monkeypatch, 
                 session.add(model)
                 await session.flush()
                 session.add(AiTenantConfiguration(tenant_id=tenant, default_provider_id=provider.id, default_model_id=model.id, max_output_tokens=40))
+                from advisory_helpers import entitled_projection
+                session.add(entitled_projection(tenant))
             service = create_execution_service(database, Settings(AI_ENVIRONMENT="Test", AI_PROVIDER_TIMEOUT_SECONDS=.4))
             request = ExecutionRequest(tenant_id=tenant, capability="test.execution", messages=[Message(role="user", content=input_marker)], correlation_id="controlled-test", idempotency_key="successful", requested_max_output_tokens=100)
             result = await service.execute(request)

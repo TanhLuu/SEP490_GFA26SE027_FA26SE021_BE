@@ -64,12 +64,12 @@ async def test_persistence_migration_workflow():
                 inspector = inspect(sync)
                 tables = set(inspector.get_table_names()) - {"alembic_version"}
                 assert tables == set(Base.metadata.tables)
-                assert len(tables) == 16
-                assert sum(len(inspector.get_columns(table)) for table in tables) == 184
+                assert len(tables) == 17
+                assert sum(len(inspector.get_columns(table)) for table in tables) == 194
                 foreign_keys = [fk for table in tables for fk in inspector.get_foreign_keys(table)]
                 assert len(foreign_keys) == 18
                 assert all(fk["referred_table"] in tables and fk["options"]["ondelete"] == "RESTRICT" for fk in foreign_keys)
-                assert sum(len(inspector.get_check_constraints(table)) for table in tables) == 72
+                assert sum(len(inspector.get_check_constraints(table)) for table in tables) == 76
                 assert sum(len(inspector.get_unique_constraints(table)) for table in tables) == 16
                 for table, columns in (("ai_recommendation_explanations", ["tenant_id", "recommendation_result_id", "idempotency_key"]),
                                        ("ai_engagement_analyses", ["tenant_id", "subject_type", "external_subject_id", "idempotency_key"])):
@@ -90,7 +90,7 @@ async def test_persistence_migration_workflow():
                 assert "idempotency_key IS NOT NULL" in str(partial["dialect_options"]["postgresql_where"])
                 assert compare_metadata(MigrationContext.configure(sync, opts={"compare_server_default": True}), Base.metadata) == []
             await connection.run_sync(inventory)
-            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "b7d402ce18a9"
+            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "c83a420f1901"
 
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         async with sessions.begin() as session:

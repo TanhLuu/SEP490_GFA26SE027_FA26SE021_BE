@@ -4,7 +4,7 @@ using BizConnect.PlatformTenant.Application;
 using BizConnect.PlatformTenant.API.Extensions;
 using BizConnect.PlatformTenant.Infrastructure;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args.Where(x => x != "--sync-ai-entitlements").ToArray());
 
 builder.Services
     .AddControllers()
@@ -19,6 +19,23 @@ builder.Services.AddPlatformTenantSwagger();
 builder.Services.AddPlatformTenantHealthChecks();
 
 var app = builder.Build();
+
+// Operator mode only: no listener, no caller-supplied claims, no hosted workers.
+if (args.Contains("--sync-ai-entitlements", StringComparer.Ordinal))
+{
+    try
+    {
+        var cursor = app.Configuration["after-tenant"];
+        Guid? after = string.IsNullOrEmpty(cursor) ? null : Guid.Parse(cursor);
+        using var scope = app.Services.CreateScope();
+        var result = await scope.ServiceProvider.GetRequiredService<BizConnect.PlatformTenant.Application.Tenants.AiEntitlementSync>()
+            .RunAsync(after, app.Configuration.GetValue("page-size", 50), app.Configuration.GetValue("max-pages", 10), CancellationToken.None);
+        Console.WriteLine($"AI_ENTITLEMENT_SYNC_OK Sent={result.Sent} NextTenant={result.NextTenant?.ToString() ?? "DONE"}");
+    }
+    catch (Exception) { Console.Error.WriteLine("AI_ENTITLEMENT_SYNC_FAILED"); Environment.ExitCode = 1; }
+    await app.DisposeAsync();
+    return;
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();

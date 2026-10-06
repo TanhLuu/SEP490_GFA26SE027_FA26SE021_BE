@@ -89,6 +89,11 @@ public static class DependencyInjection
         services.AddScoped<InvoiceOutboxDispatcher>();
         services.AddScoped<IInitialSubscriptionPayment, InitialSubscriptionPayment>();
         services.AddScoped<ITenantOperationsRepository, TenantOperationsRepository>();
+        services.AddScoped<IAiEntitlementSource, AiEntitlementSource>();
+        services.AddScoped<AiEntitlementSync>();
+        services.AddHttpClient<IAiEntitlementClient, AiEntitlementClient>(client => client.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .RedactLoggedHeaders(["Authorization"]);
         services.AddScoped<ISupportRepository, SupportRepository>();
         services.AddScoped<IOutboxDispatcher, IamOutboxDispatcher>();
         services.AddHostedService<IamOutboxBackgroundService>();
@@ -118,4 +123,3 @@ public static class DependencyInjection
     private static bool ReadBool(IConfiguration configuration, string key, bool defaultValue) =>
         bool.TryParse(configuration[key], out var value) ? value : defaultValue;
 }
-
