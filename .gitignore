@@ -8,3 +8,9 @@ TestResults/
 .env
 .artifacts/
 
+# AI local/runtime artifacts
+services/ai-service/.local/
+
+# Python generated files
+__pycache__/
+*.py[cod]
