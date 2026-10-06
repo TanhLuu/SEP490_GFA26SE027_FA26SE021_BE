@@ -1,0 +1,129 @@
+name: Billing & Payment CI/CD
+
+# Test fixtures own disposable PostgreSQL (pgvector/pg18) and RabbitMQ through Docker/Testcontainers; normal
+# provider tests use controlled MoMo/IAM HTTP responses, never real credentials. Per the Billing runbook,
+# R3 (AMQPS least-privilege + Billing->Company E2E) additionally requires the current Billing image, an existing
+# Phase6 alias tag (inspected then restored by the test) and read-only built Company binaries/image.
+# Missing prerequisites make R3 FAIL (never skip), so CI builds them from tracked sources first.
+on:
+  push:
+    branches: [main, develop, "integration/**"]
+    paths:
+      - "services/billing-payment-service/**"
+      - "services/company-membership-service/**"
+      - "deploy/docker-compose.yml"
+      - "deploy/postgres/init/**"
+      - "Directory.Build.props"
+      - ".dockerignore"
+      - ".github/workflows/billing-payment-ci.yml"
+  pull_request:
+    paths:
+      - "services/billing-payment-service/**"
+      - "services/company-membership-service/**"
+      - "deploy/docker-compose.yml"
+      - "deploy/postgres/init/**"
+      - "Directory.Build.props"
+      - ".dockerignore"
+      - ".github/workflows/billing-payment-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: billing-payment-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  SOLUTION: services/billing-payment-service/BizConnect.BillingPayment.sln
+  COMPANY_SOLUTION: services/company-membership-service/BizConnect.CompanyMembership.sln
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+
+      - name: Build
+        run: dotnet build "$SOLUTION" --no-restore
+
+      - name: Build read-only Company binaries for R3
+        # R3 copies Company's built Debug integration-test runtime; it never references Company code.
+        run: |
+          dotnet restore "$COMPANY_SOLUTION"
+          dotnet build "$COMPANY_SOLUTION" --no-restore
+
+      - name: Build runtime images for R3
+        run: |
+          set -euo pipefail
+          docker build --file services/billing-payment-service/Dockerfile --tag bizconnect-billing-phase7:20261004 .
+          docker build --file services/company-membership-service/Dockerfile --tag bizconnect-company-phase7:20261004 .
+          # R3 inspects the existing Phase6 alias and restores it in finally.
+          docker tag bizconnect-billing-phase7:20261004 bizconnect-billing-phase6-rabbitmq:20261004
+
+      - name: Test
+        env:
+          BILLING_COMPANY_READONLY_ROOT: ${{ github.workspace }}
+        run: dotnet test "$SOLUTION" --no-build
+
+  image:
+    # CD: runs only after build-test succeeds. Pull requests and other branches validate that the canonical
+    # production image builds (no push, no registry login); only a push to main publishes to GHCR.
+    name: Docker image
+    needs: build-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve image name
+        id: image
+        # GHCR repository names must be lowercase; the owner is derived from the repository.
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bizconnect-billing-payment" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=long
+
+      - name: Build production image (push only on main)
+        # Build context: repository root (same as deploy/docker-compose*.yml).
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/billing-payment-service/Dockerfile
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=bizconnect-billing-payment
+          cache-to: type=gha,mode=max,scope=bizconnect-billing-payment

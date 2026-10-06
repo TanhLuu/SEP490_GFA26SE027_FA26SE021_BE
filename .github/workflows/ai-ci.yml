@@ -1,0 +1,136 @@
+name: AI CI/CD
+
+# Python 3.12 / FastAPI. Tests use a controlled HTTP provider (no live LLM or Ollama) and require
+# disposable ai_test_<workflow> PostgreSQL databases owned by the non-superuser ai_user.
+on:
+  push:
+    branches: [main, develop, "integration/**"]
+    paths:
+      - "services/ai-service/**"
+      - "deploy/postgres/init/**"
+      - ".github/workflows/ai-ci.yml"
+  pull_request:
+    paths:
+      - "services/ai-service/**"
+      - "deploy/postgres/init/**"
+      - ".github/workflows/ai-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: services/ai-service
+
+jobs:
+  test:
+    name: Install and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install locked dependencies
+        run: uv sync --locked --extra dev --python 3.12
+
+      - name: Check installed dependencies
+        run: uv pip check
+
+      - name: Start disposable PostgreSQL 18
+        # Repository init script creates ai_user; ephemeral passwords are masked in logs.
+        # Database names are derived from the test sources so new workflows are provisioned automatically.
+        run: |
+          set -euo pipefail
+          env_file="$RUNNER_TEMP/postgres.env"
+          install -m 600 /dev/null "$env_file"
+          for name in POSTGRES_PASSWORD IAM_DB_PASSWORD PLATFORM_TENANT_DB_PASSWORD COMPANY_MEMBERSHIP_DB_PASSWORD \
+                      COMMUNITY_EVENT_DB_PASSWORD B2B_NETWORKING_DB_PASSWORD BILLING_PAYMENT_DB_PASSWORD \
+                      NOTIFICATION_DB_PASSWORD INSIGHTS_AUDIT_DB_PASSWORD AI_DB_PASSWORD; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$env_file"
+          done
+          docker run --detach --name ci-postgres --publish 127.0.0.1:5432:5432 --env-file "$env_file" \
+            --volume "$GITHUB_WORKSPACE/deploy/postgres/init:/docker-entrypoint-initdb.d:ro" postgres:18
+          for _ in $(seq 1 60); do
+            docker exec ci-postgres pg_isready --host 127.0.0.1 --username postgres --quiet && break
+            sleep 2
+          done
+          workflows="$(grep -rhoE "(database_url\(|setup\(tmp_path, *)[\"'][a-z0-9_]+[\"']" tests \
+            | sed -E "s/.*[\"']([a-z0-9_]+)[\"']$/\1/" | sort -u)"
+          test -n "$workflows"
+          for workflow in $workflows; do
+            docker exec ci-postgres psql --username postgres -v ON_ERROR_STOP=1 --quiet \
+              --command "CREATE DATABASE ai_test_${workflow} OWNER ai_user"
+          done
+          echo "Provisioned $(echo "$workflows" | wc -l) ai_test_* databases"
+          password="$(grep '^AI_DB_PASSWORD=' "$env_file" | cut -d= -f2-)"
+          echo "AI_TEST_DB_CONNECTION=postgresql+asyncpg://ai_user:${password}@127.0.0.1:5432/ai_test" >> "$GITHUB_ENV"
+
+      - name: Test
+        env:
+          AI_ENVIRONMENT: Test
+          AI_TEST_ISOLATED_DB: "true"
+        run: uv run --no-sync python -m pytest -q -p no:cacheprovider --tb=short
+
+  image:
+    # CD: runs only after the test job succeeds. Pull requests and other branches validate that the canonical
+    # production image builds (no push, no registry login); only a push to main publishes to GHCR.
+    name: Docker image
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve image name
+        id: image
+        # GHCR repository names must be lowercase; the owner is derived from the repository.
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bizconnect-ai" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=long
+
+      - name: Build production image (push only on main)
+        # Build context: services/ai-service (same as deploy/docker-compose*.yml).
+        uses: docker/build-push-action@v6
+        with:
+          context: services/ai-service
+          file: services/ai-service/Dockerfile
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=bizconnect-ai
+          cache-to: type=gha,mode=max,scope=bizconnect-ai

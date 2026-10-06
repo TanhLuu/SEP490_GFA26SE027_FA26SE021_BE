@@ -1,0 +1,128 @@
+name: IAM CI/CD
+
+# Persistence tests require IAM_TEST_DB_CONNECTION (iam_db) and are never skipped, so a disposable
+# PostgreSQL 18 is provisioned with the repository's own init script (non-superuser iam_user owner).
+on:
+  push:
+    branches: [main, develop, "integration/**"]
+    paths:
+      - "services/iam-service/**"
+      - "deploy/postgres/init/**"
+      - "Directory.Build.props"
+      - ".dockerignore"
+      - ".github/workflows/iam-ci.yml"
+  pull_request:
+    paths:
+      - "services/iam-service/**"
+      - "deploy/postgres/init/**"
+      - "Directory.Build.props"
+      - ".dockerignore"
+      - ".github/workflows/iam-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iam-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  SOLUTION: services/iam-service/BizConnect.IAM.sln
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+
+      - name: Build
+        run: dotnet build "$SOLUTION" --no-restore
+
+      - name: Start disposable PostgreSQL 18
+        # Ephemeral per-run passwords, masked in logs; nothing is stored in the repository or secrets.
+        run: |
+          set -euo pipefail
+          env_file="$RUNNER_TEMP/postgres.env"
+          install -m 600 /dev/null "$env_file"
+          for name in POSTGRES_PASSWORD IAM_DB_PASSWORD PLATFORM_TENANT_DB_PASSWORD COMPANY_MEMBERSHIP_DB_PASSWORD \
+                      COMMUNITY_EVENT_DB_PASSWORD B2B_NETWORKING_DB_PASSWORD BILLING_PAYMENT_DB_PASSWORD \
+                      NOTIFICATION_DB_PASSWORD INSIGHTS_AUDIT_DB_PASSWORD AI_DB_PASSWORD; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$env_file"
+          done
+          docker run --detach --name ci-postgres --publish 127.0.0.1:5432:5432 --env-file "$env_file" \
+            --volume "$GITHUB_WORKSPACE/deploy/postgres/init:/docker-entrypoint-initdb.d:ro" postgres:18
+          for _ in $(seq 1 60); do
+            docker exec ci-postgres pg_isready --host 127.0.0.1 --username postgres --quiet && break
+            sleep 2
+          done
+          docker exec ci-postgres psql --username postgres --dbname iam_db -v ON_ERROR_STOP=1 --quiet --command "SELECT 1" > /dev/null
+          password="$(grep '^IAM_DB_PASSWORD=' "$env_file" | cut -d= -f2-)"
+          echo "IAM_TEST_DB_CONNECTION=Host=127.0.0.1;Port=5432;Database=iam_db;Username=iam_user;Password=$password" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: dotnet test "$SOLUTION" --no-build
+
+  image:
+    # CD: runs only after build-test succeeds. Pull requests and other branches validate that the canonical
+    # production image builds (no push, no registry login); only a push to main publishes to GHCR.
+    name: Docker image
+    needs: build-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve image name
+        id: image
+        # GHCR repository names must be lowercase; the owner is derived from the repository.
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bizconnect-iam" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=long
+
+      - name: Build production image (push only on main)
+        # Build context: repository root (same as deploy/docker-compose*.yml).
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/iam-service/Dockerfile
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=bizconnect-iam
+          cache-to: type=gha,mode=max,scope=bizconnect-iam
