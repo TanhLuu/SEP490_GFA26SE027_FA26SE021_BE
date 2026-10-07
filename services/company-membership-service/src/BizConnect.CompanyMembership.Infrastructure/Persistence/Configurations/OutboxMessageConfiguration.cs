@@ -24,6 +24,9 @@ public sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outbox
         builder.Property(entity => entity.Status).HasColumnName("status").HasColumnType("varchar(20)").HasConversion<string>().IsRequired().HasMaxLength(20);
         builder.Property(entity => entity.RetryCount).HasColumnName("retry_count").HasColumnType("integer").IsRequired();
         builder.Property(entity => entity.LastError).HasColumnName("last_error").HasColumnType("text");
+        builder.Property(entity => entity.NextAttemptAt).HasColumnName("next_attempt_at").HasColumnType("timestamptz");
+        builder.Property(entity => entity.ClaimToken).HasColumnName("claim_token").HasColumnType("uuid");
+        builder.Property(entity => entity.LeaseUntil).HasColumnName("lease_until").HasColumnType("timestamptz");
         builder.HasIndex(entity => new { entity.Status, entity.OccurredAt });
     }
 }

@@ -1,4 +1,6 @@
 using BizConnect.IAM.Application.Abstractions;
+using BizConnect.IAM.Application.Features.Authorization;
+using BizConnect.IAM.Application.Features.Authorization.Queries.GetMyCompanyAccess;
 using BizConnect.IAM.Application.Features.Accounts;
 using BizConnect.IAM.Application.Features.Accounts.Commands.ChangePassword;
 using BizConnect.IAM.Application.Features.Accounts.Commands.UpdateMyProfile;
@@ -20,6 +22,12 @@ public sealed class MeController(ICurrentAccount current, IMediator mediator) : 
 {
     [HttpGet]
     public Task<AccountProfile> Profile(CancellationToken ct) => mediator.Send(new GetMyProfileQuery(current.AccountId), ct);
+    [HttpGet("company-access")]
+    public async Task<ActionResult<EffectivePermissions>> CompanyAccess(CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetMyCompanyAccessQuery(), ct);
+        return result is null ? NoContent() : Ok(result);
+    }
     [HttpPatch]
     public Task<AccountProfile> Update(UpdateProfileRequest request, CancellationToken ct) => mediator.Send(new UpdateMyProfileCommand(current.AccountId, request), ct);
     [HttpPost("change-password")]

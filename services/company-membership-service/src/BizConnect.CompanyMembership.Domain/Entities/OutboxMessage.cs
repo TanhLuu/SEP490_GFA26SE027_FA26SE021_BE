@@ -15,4 +15,7 @@ public sealed class OutboxMessage
     public OutboxStatus Status { get; set; }
     public int RetryCount { get; set; }
     public string? LastError { get; set; }
+    public DateTimeOffset? NextAttemptAt { get; set; }
+    public Guid? ClaimToken { get; set; }
+    public DateTimeOffset? LeaseUntil { get; set; }
 }

@@ -81,7 +81,8 @@ public sealed class RegistrationWorkflowTests(PostgreSqlFixture fixture)
         var evt = Assert.Single(await db.OutboxMessages.ToArrayAsync());
         Assert.Equal("BusinessRegistrationApproved", evt.EventType); Assert.Equal(OutboxStatus.PENDING, evt.Status);
         using var payload = JsonDocument.Parse(evt.Payload);
-        Assert.Equal(4, payload.RootElement.EnumerateObject().Count());
+        Assert.Equal(5, payload.RootElement.EnumerateObject().Count());
+        Assert.Equal(view.Company.Version, payload.RootElement.GetProperty("lifecycleVersion").GetInt64());
         Assert.Equal(id, payload.RootElement.GetProperty("registrationId").GetGuid());
         Assert.Equal(account, payload.RootElement.GetProperty("applicantAccountId").GetGuid());
         Assert.Equal(view.Company.CompanyId, payload.RootElement.GetProperty("companyId").GetGuid());
