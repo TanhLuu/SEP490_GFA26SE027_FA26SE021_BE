@@ -113,7 +113,44 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
                 SourceRefId = (Guid?)null
             });
         // CONCAT/UNION ALL, filtering, ordering, count and pagination stay in the database.
-        var query = introductions.Concat(requests).Concat(contexts).Concat(history)
+        var meetings = db.Meetings.AsNoTracking().Where(x => own.Any(c => c.ConnectionId == x.ConnectionId));
+        var milestones = db.MeetingHistories.AsNoTracking().Where(x => meetings.Any(m => m.MeetingId == x.MeetingId))
+            .Select(x => new
+            {
+                EntryId = x.MeetingHistoryId,
+                Kind = "MEETING_EVENT",
+                ResourceId = x.MeetingId,
+                x.OccurredAt,
+                Status = (string?)x.EventType,
+                TenantId = (Guid?)null,
+                SourceType = (string?)null,
+                SourceRefId = (Guid?)null
+            });
+        var outcomes = db.ConnectionOutcomes.AsNoTracking().Where(x => own.Any(c => c.ConnectionId == x.ConnectionId));
+        var reports = outcomes.Select(x => new
+        {
+            EntryId = x.ConnectionOutcomeId,
+            Kind = "CONNECTION_OUTCOME",
+            ResourceId = x.ConnectionOutcomeId,
+            OccurredAt = x.ReportedAt,
+            Status = (string?)x.OutcomeType,
+            TenantId = (Guid?)null,
+            SourceType = (string?)null,
+            SourceRefId = (Guid?)null
+        });
+        var confirmations = db.OutcomeConfirmations.AsNoTracking().Where(x => outcomes.Any(o => o.ConnectionOutcomeId == x.ConnectionOutcomeId))
+            .Select(x => new
+            {
+                EntryId = x.OutcomeConfirmationId,
+                Kind = "OUTCOME_CONFIRMATION",
+                ResourceId = x.ConnectionOutcomeId,
+                OccurredAt = x.ConfirmedAt,
+                Status = (string?)x.Status,
+                TenantId = (Guid?)null,
+                SourceType = (string?)null,
+                SourceRefId = (Guid?)null
+            });
+        var query = introductions.Concat(requests).Concat(contexts).Concat(history).Concat(milestones).Concat(reports).Concat(confirmations)
             .OrderByDescending(x => x.OccurredAt).ThenBy(x => x.Kind).ThenBy(x => x.EntryId);
         return PageAsync(query.Select(x => new InteractionView(x.EntryId, x.Kind, x.ResourceId, x.OccurredAt,
             x.Status, x.TenantId, x.SourceType, x.SourceRefId)), page, size, ct);

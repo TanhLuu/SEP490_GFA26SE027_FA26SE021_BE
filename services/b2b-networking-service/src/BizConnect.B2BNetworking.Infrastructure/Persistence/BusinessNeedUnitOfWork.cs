@@ -35,19 +35,19 @@ public sealed class BusinessNeedUnitOfWork(B2BNetworkingDbContext db) : IBusines
         }
         catch (DbUpdateConcurrencyException)
         {
-            await transaction.RollbackAsync(ct);
+            await PostgresFailure.RollbackIfActiveAsync(transaction, ct);
             db.ChangeTracker.Clear();
             throw new RequestFailure(409, "NEED_VERSION_CONFLICT");
         }
         catch (Exception exception) when (IsConcurrencyConflict(exception))
         {
-            await transaction.RollbackAsync(ct);
+            await PostgresFailure.RollbackIfActiveAsync(transaction, ct);
             db.ChangeTracker.Clear();
             throw new RequestFailure(409, "NEED_VERSION_CONFLICT");
         }
         catch
         {
-            await transaction.RollbackAsync(ct);
+            await PostgresFailure.RollbackIfActiveAsync(transaction, ct);
             db.ChangeTracker.Clear();
             throw;
         }
@@ -55,7 +55,7 @@ public sealed class BusinessNeedUnitOfWork(B2BNetworkingDbContext db) : IBusines
     }
     private static bool IsConcurrencyConflict(Exception exception)
     {
-        var postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+        var postgres = PostgresFailure.Find(exception);
         return postgres?.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected;
     }
 }

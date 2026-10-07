@@ -14,8 +14,13 @@ builder.Services.AddSwaggerGen(options =>
     options.SchemaFilter<BizConnect.B2BNetworking.API.BusinessNeedSchemaFilter>();
     options.SchemaFilter<BizConnect.B2BNetworking.API.OpportunitySchemaFilter>();
     options.SchemaFilter<BizConnect.B2BNetworking.API.NetworkingSchemaFilter>();
+    options.SchemaFilter<BizConnect.B2BNetworking.API.MessagingSchemaFilter>();
+    options.SchemaFilter<BizConnect.B2BNetworking.API.MeetingSchemaFilter>();
+    options.SchemaFilter<BizConnect.B2BNetworking.API.OutcomeAndCardSchemaFilter>();
+    options.SchemaFilter<BizConnect.B2BNetworking.API.MatchingSchemaFilter>();
+    options.OperationFilter<BizConnect.B2BNetworking.API.MatchingOperationFilter>();
     options.OperationFilter<BizConnect.B2BNetworking.API.PaginationOperationFilter>();
-    options.SwaggerDoc("v1", new OpenApiInfo { Title = "BizConnect B2B Networking Phases 1–4", Version = "v1" });
+    options.SwaggerDoc("v1", new OpenApiInfo { Title = "BizConnect B2B Networking Phases 1–8", Version = "v1" });
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Type = SecuritySchemeType.Http,
@@ -54,6 +59,8 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<BizConnect.B2BNetworking.Infrastructure.Realtime.B2BMessagesHub>("/hubs/b2b-messages",
+    options => options.CloseOnAuthenticationExpiration = true);
 app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 app.Run();

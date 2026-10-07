@@ -10,6 +10,7 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.8" />
   </ItemGroup>
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../BizConnect.B2BNetworking.Application/BizConnect.B2BNetworking.Application.csproj" />
     <ProjectReference Include="../BizConnect.B2BNetworking.Domain/BizConnect.B2BNetworking.Domain.csproj" />
   </ItemGroup>

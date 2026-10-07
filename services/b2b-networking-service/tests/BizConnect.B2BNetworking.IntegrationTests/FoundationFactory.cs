@@ -13,6 +13,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 
 namespace BizConnect.B2BNetworking.IntegrationTests;
@@ -23,21 +24,36 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
     public const string Key = "test-only-signing-key-at-least-32-bytes-long";
     private readonly SqliteConnection connection = new("Data Source=:memory:");
     public SqlCapture Sql { get; } = new();
+    public MessagingTestState Messaging { get; } = new();
+    public MeetingTestState Meetings { get; } = new();
+    public MatchingTestState Matching { get; } = new();
+    private readonly bool verifiedMatching;
+    private readonly bool verifiedMeetingAccounts;
     private readonly IClock? clock;
     private readonly bool associationTestBoundary;
     private readonly bool memberReferralEnabled;
     private readonly bool eventVerificationEnabled;
+    private readonly bool verifiedStorage;
+    private readonly string? postgresConnectionString;
+    private readonly IInterceptor[] postgresInterceptors;
     public FoundationFactory(IClock? clock = null, bool associationTestBoundary = false,
-        bool memberReferralEnabled = false, bool eventVerificationEnabled = false)
+        bool memberReferralEnabled = false, bool eventVerificationEnabled = false, bool verifiedStorage = false, bool verifiedMeetingAccounts = false,
+        bool verifiedMatching = false, string? postgresConnectionString = null, IInterceptor[]? postgresInterceptors = null)
     {
         this.clock = clock; this.associationTestBoundary = associationTestBoundary;
         this.memberReferralEnabled = memberReferralEnabled; this.eventVerificationEnabled = eventVerificationEnabled;
-        connection.Open();
+        this.verifiedStorage = verifiedStorage;
+        this.verifiedMeetingAccounts = verifiedMeetingAccounts;
+        this.verifiedMatching = verifiedMatching;
+        this.postgresConnectionString = postgresConnectionString;
+        this.postgresInterceptors = postgresInterceptors ?? [];
+        if (postgresConnectionString is null) connection.Open();
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        if (postgresConnectionString is not null) builder.ConfigureLogging(logging => logging.ClearProviders());
         foreach (var pair in new Dictionary<string, string>
         {
             ["ConnectionStrings:DefaultConnection"] = "Host=localhost;Database=b2b_networking_db",
@@ -54,12 +70,16 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
             ["ActorContract:PermissionClaim"] = "test.permission",
             ["Logging:LogLevel:Default"] = "Warning"
         }) builder.UseSetting(pair.Key, pair.Value);
+        if (verifiedMatching) builder.UseSetting("Matching:TimeoutSeconds", "1");
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<B2BNetworkingDbContext>>();
             services.RemoveAll<B2BNetworkingDbContext>();
-            services.AddDbContext<B2BNetworkingDbContext>(options => options.UseSqlite(connection).AddInterceptors(Sql)
-                .ReplaceService<IModelCustomizer, SqliteNeedModelCustomizer>());
+            if (postgresConnectionString is null)
+                services.AddDbContext<B2BNetworkingDbContext>(options => options.UseSqlite(connection).AddInterceptors(Sql)
+                    .ReplaceService<IModelCustomizer, SqliteNeedModelCustomizer>());
+            else
+                services.AddDbContext<B2BNetworkingDbContext>(options => options.UseNpgsql(postgresConnectionString).AddInterceptors(postgresInterceptors));
             if (clock is not null) { services.RemoveAll<IClock>(); services.AddSingleton(clock); }
             if (associationTestBoundary)
             {
@@ -77,6 +97,26 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
             {
                 services.RemoveAll<Application.Networking.IEventConnectionVerifier>();
                 services.AddScoped<Application.Networking.IEventConnectionVerifier, TestEventConnectionVerifier>();
+            }
+            services.AddSingleton(Messaging);
+            if (verifiedMatching)
+            {
+                services.AddSingleton(Matching);
+                services.RemoveAll<Application.Matching.IB2BMatchingAiClient>();
+                services.AddScoped<Application.Matching.IB2BMatchingAiClient, TestMatchingAiClient>();
+            }
+            if (verifiedMeetingAccounts)
+            {
+                services.AddSingleton(Meetings);
+                services.RemoveAll<Application.Meetings.IMeetingParticipantVerifier>();
+                services.AddScoped<Application.Meetings.IMeetingParticipantVerifier, TestMeetingParticipantVerifier>();
+            }
+            services.RemoveAll<Application.Messaging.IRealtimeMessagePublisher>();
+            services.AddScoped<Application.Messaging.IRealtimeMessagePublisher, TestRealtimePublisher>();
+            if (verifiedStorage)
+            {
+                services.RemoveAll<Application.Messaging.IPrivateMessageAttachmentStore>();
+                services.AddScoped<Application.Messaging.IPrivateMessageAttachmentStore, TestPrivateAttachmentStore>();
             }
         });
     }
@@ -101,14 +141,14 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
 
     public static string Token(Guid companyId, string issuer = "test-issuer", string audience = "test-b2b",
         string key = Key, bool expired = false, string role = "BUSINESS_OWNER", bool includeAccount = true,
-        Guid? tenantId = null, bool staffPermission = false)
+        Guid? tenantId = null, bool staffPermission = false, Guid? accountId = null)
     {
         var claims = new List<Claim>
         {
             new("test.company", companyId.ToString()), new("test.role", role),
             new("test.scope", role == "BUSINESS_OWNER" ? "COMPANY" : "TENANT")
         };
-        if (includeAccount) claims.Add(new Claim("test.account", Guid.NewGuid().ToString()));
+        if (includeAccount) claims.Add(new Claim("test.account", (accountId ?? Guid.NewGuid()).ToString()));
         if (tenantId.HasValue) claims.Add(new Claim("test.tenant", tenantId.Value.ToString()));
         if (staffPermission) claims.Add(new Claim("test.permission", "test.opportunity.manage"));
         var token = new JwtSecurityToken(issuer, audience, claims,
@@ -174,10 +214,13 @@ public sealed class SqlCapture : DbCommandInterceptor
 {
     public List<string> Commands { get; } = [];
     public bool FailOutboxWrites { get; set; }
+    public bool FailAttachmentWrites { get; set; }
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
         CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
     {
         Commands.Add(command.CommandText);
+        if (FailAttachmentWrites && command.CommandText.Contains("INSERT INTO \"MessageAttachment\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Test-injected attachment metadata persistence failure");
         if (FailOutboxWrites && command.CommandText.Contains("INSERT INTO \"OutboxMessage\"", StringComparison.Ordinal))
             throw new InvalidOperationException("Test-injected outbox persistence failure");
         return ValueTask.FromResult(result);
@@ -196,7 +239,11 @@ public sealed class SqliteNeedModelCustomizer(ModelCustomizerDependencies depend
             x.ClrType == typeof(Domain.TradeOpportunity) || x.ClrType == typeof(Domain.OpportunityInvitation) ||
             x.ClrType == typeof(Domain.SavedOpportunity) || x.ClrType == typeof(Domain.BusinessIntroduction) ||
             x.ClrType == typeof(Domain.Connection) || x.ClrType == typeof(Domain.ConnectionContext) ||
-            x.ClrType == typeof(Domain.ConnectionHistory)))
+            x.ClrType == typeof(Domain.ConnectionHistory) || x.ClrType == typeof(Domain.Conversation) ||
+            x.ClrType == typeof(Domain.Message) || x.ClrType == typeof(Domain.MessageReceipt) ||
+            x.ClrType == typeof(Domain.Meeting) || x.ClrType == typeof(Domain.MeetingParticipant) ||
+            x.ClrType == typeof(Domain.MeetingHistory) || x.ClrType == typeof(Domain.ConnectionOutcome) ||
+            x.ClrType == typeof(Domain.OutcomeConfirmation) || x.ClrType == typeof(Domain.BusinessCard)))
             foreach (var property in entity.GetProperties().Where(x =>
                 (Nullable.GetUnderlyingType(x.ClrType) ?? x.ClrType) == typeof(DateTimeOffset)))
                 property.SetValueConverter(new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTimeOffset, long>(

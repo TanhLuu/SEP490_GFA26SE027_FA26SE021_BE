@@ -28,6 +28,25 @@ public static class DependencyInjection
         services.AddScoped<Application.Opportunities.IOpportunityUnitOfWork, OpportunityUnitOfWork>();
         services.AddScoped<Application.Networking.INetworkingRepository, NetworkingRepository>();
         services.AddScoped<Application.Networking.INetworkingUnitOfWork, NetworkingUnitOfWork>();
+        services.AddScoped<Application.Messaging.IMessagingRepository, MessagingRepository>();
+        services.AddScoped<Application.Messaging.IMessagingUnitOfWork, MessagingUnitOfWork>();
+        services.AddScoped<Application.Meetings.IMeetingRepository, MeetingRepository>();
+        services.AddScoped<Application.Meetings.IMeetingUnitOfWork, MeetingUnitOfWork>();
+        services.AddScoped<Application.Outcomes.IOutcomeRepository, OutcomeRepository>();
+        services.AddScoped<Application.Outcomes.IOutcomeUnitOfWork, OutcomeAndCardUnitOfWork>();
+        services.AddScoped<Application.BusinessCards.IBusinessCardRepository, BusinessCardRepository>();
+        services.AddScoped<Application.BusinessCards.IBusinessCardUnitOfWork, OutcomeAndCardUnitOfWork>();
+        services.AddScoped<Application.Matching.IMatchingContextRepository, MatchingContextRepository>();
+        services.AddScoped<Application.Matching.IB2BMatchingAiClient, Matching.DeferredB2BMatchingAiClient>();
+        var matchingLimits = configuration.GetSection("Matching").Get<Application.Matching.MatchingLimits>() ?? new();
+        matchingLimits.Validate();
+        services.AddSingleton(matchingLimits);
+        var messagingLimits = configuration.GetSection("Messaging").Get<Application.Messaging.MessagingLimits>() ?? new();
+        messagingLimits.Validate();
+        services.AddSingleton(messagingLimits);
+        services.AddSignalR(options => { options.EnableDetailedErrors = false; options.MaximumReceiveMessageSize = 4096; });
+        services.AddScoped<Application.Messaging.IRealtimeMessagePublisher, Realtime.SignalRMessagePublisher>();
+        services.AddScoped<Application.Messaging.IRealtimeDeliveryDiagnostics, Realtime.RealtimeDeliveryDiagnostics>();
         services.AddHealthChecks().AddCheck<DatabaseReadinessCheck>("b2b_database", tags: ["ready"]);
         return services;
     }

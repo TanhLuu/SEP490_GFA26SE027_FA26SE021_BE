@@ -22,7 +22,8 @@ public sealed record BlockConnectionCommand(Guid CompanyId, Guid ConnectionId, l
 public sealed class NetworkingMutations(ICurrentActor actor, IAssociationIntroductionAccess association,
     IMemberReferralFeatureGate feature, IEventConnectionVerifier events, IOpportunityRepository opportunities,
     IBusinessNeedRepository needs, INetworkingRepository repository, ConnectionContextValidator contexts,
-    INetworkingUnitOfWork unitOfWork, IOutboxRepository outbox, IClock clock)
+    INetworkingUnitOfWork unitOfWork, IOutboxRepository outbox, IClock clock,
+    Messaging.IMessagingRepository messaging)
 {
     public Task<IntroductionView> AssociationAsync(SendAssociationIntroductionCommand r, CancellationToken ct)
     {
@@ -111,6 +112,7 @@ public sealed class NetworkingMutations(ICurrentActor actor, IAssociationIntrodu
             var cleaned = NetworkingPolicy.OptionalText(reason);
             var before = connection.Status;
             connection.Transition(company, next, expected, clock.UtcNow);
+            if (next is "CLOSED" or "BLOCKED") await messaging.CloseByConnectionAsync(id, token);
             repository.Add(ConnectionHistory.Create(id, before, next, account, cleaned, clock.UtcNow));
             await ConnectionEventAsync(connection, next switch { "CONNECTED" => "Connected", "DECLINED" => "Declined", "BLOCKED" => "Blocked", _ => "Closed" }, token);
             return ConnectionView.From(connection);

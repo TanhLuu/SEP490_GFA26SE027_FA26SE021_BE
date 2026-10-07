@@ -21,6 +21,16 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
     public DbSet<Connection> Connections => Set<Connection>();
     public DbSet<ConnectionContext> ConnectionContexts => Set<ConnectionContext>();
     public DbSet<ConnectionHistory> ConnectionHistories => Set<ConnectionHistory>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<Message> Messages => Set<Message>();
+    public DbSet<MessageAttachment> MessageAttachments => Set<MessageAttachment>();
+    public DbSet<MessageReceipt> MessageReceipts => Set<MessageReceipt>();
+    public DbSet<Meeting> Meetings => Set<Meeting>();
+    public DbSet<MeetingParticipant> MeetingParticipants => Set<MeetingParticipant>();
+    public DbSet<MeetingHistory> MeetingHistories => Set<MeetingHistory>();
+    public DbSet<ConnectionOutcome> ConnectionOutcomes => Set<ConnectionOutcome>();
+    public DbSet<OutcomeConfirmation> OutcomeConfirmations => Set<OutcomeConfirmation>();
+    public DbSet<BusinessCard> BusinessCards => Set<BusinessCard>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -28,6 +38,9 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
         BusinessNeedModel.Configure(modelBuilder);
         TradeOpportunityModel.Configure(modelBuilder);
         NetworkingModel.Configure(modelBuilder);
+        MessagingModel.Configure(modelBuilder);
+        MeetingModel.Configure(modelBuilder);
+        OutcomeAndCardModel.Configure(modelBuilder);
     }
 }
 

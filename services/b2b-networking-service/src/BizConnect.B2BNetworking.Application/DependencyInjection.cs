@@ -15,6 +15,14 @@ public static class DependencyInjection
         services.AddScoped<Networking.IAssociationIntroductionAccess, Networking.DeferredAssociationIntroductionAccess>();
         services.AddScoped<Networking.IMemberReferralFeatureGate, Networking.DeferredMemberReferralFeatureGate>();
         services.AddScoped<Networking.IEventConnectionVerifier, Networking.DeferredEventConnectionVerifier>();
+        services.AddScoped<Messaging.MessagingMutations>();
+        services.AddScoped<Meetings.MeetingMutations>();
+        services.AddScoped<BusinessCards.BusinessCardResolver>();
+        services.AddScoped<Matching.MatchingContextBuilder>();
+        services.AddScoped<Matching.MatchingWorkflow>();
+        services.AddScoped<Meetings.IMeetingParticipantVerifier, Meetings.DeferredMeetingParticipantVerifier>();
+        services.AddScoped<Messaging.RealtimeConversationAccess>();
+        services.AddScoped<Messaging.IPrivateMessageAttachmentStore, Messaging.DeferredPrivateMessageAttachmentStore>();
         return services;
     }
 }

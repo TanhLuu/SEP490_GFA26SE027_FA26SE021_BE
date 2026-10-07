@@ -1,4 +1,5 @@
 using System.Text;
+using System.Security.Claims;
 using BizConnect.B2BNetworking.Application;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -36,6 +37,8 @@ public static class AuthenticationSetup
         services.AddSingleton(contract);
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentActor, HttpCurrentActor>();
+        services.AddSingleton<MessagingActorMapper>();
+        services.AddSingleton<BizConnect.B2BNetworking.Application.Messaging.IRealtimeActorMapper>(s => s.GetRequiredService<MessagingActorMapper>());
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
         {
             options.MapInboundClaims = false;
@@ -60,6 +63,9 @@ public static class AuthenticationSetup
                 OnMessageReceived = context =>
                 {
                     if (!enabled) context.Fail("IAM_JWT_CONTRACT_DEPENDENCY");
+                    else if (context.HttpContext.Request.Path.StartsWithSegments("/hubs/b2b-messages") &&
+                        context.Request.Query.TryGetValue("access_token", out var tokens) && tokens.Count == 1)
+                        context.Token = tokens[0];
                     return Task.CompletedTask;
                 }
             };
@@ -69,11 +75,18 @@ public static class AuthenticationSetup
     }
 }
 
-public sealed class HttpCurrentActor(IHttpContextAccessor accessor, ActorContractOptions contract) : ICurrentActor
+public sealed class HttpCurrentActor(IHttpContextAccessor accessor, ActorContractOptions contract)
+    : PrincipalCurrentActor(accessor.HttpContext?.User, contract);
+
+public sealed class MessagingActorMapper(ActorContractOptions contract) : BizConnect.B2BNetworking.Application.Messaging.IRealtimeActorMapper
+{
+    public ICurrentActor Map(ClaimsPrincipal? principal) => new PrincipalCurrentActor(principal, contract);
+}
+
+public class PrincipalCurrentActor(ClaimsPrincipal? user, ActorContractOptions contract) : ICurrentActor
 {
     private string? Read(string name)
     {
-        var user = accessor.HttpContext?.User;
         if (!contract.Verified || user?.Identity?.IsAuthenticated != true || string.IsNullOrWhiteSpace(name))
             return null;
         var values = user.FindAll(name).Select(x => x.Value).ToArray();
@@ -85,7 +98,6 @@ public sealed class HttpCurrentActor(IHttpContextAccessor accessor, ActorContrac
     public string? ScopeType => Read(contract.ScopeTypeClaim);
     public Guid? TenantId => Id(contract.TenantIdClaim);
     public Guid? CompanyId => Id(contract.CompanyIdClaim);
-    public IReadOnlySet<string> Permissions => !contract.Verified || accessor.HttpContext?.User.Identity?.IsAuthenticated != true
-        ? new HashSet<string>() : accessor.HttpContext.User.FindAll(contract.PermissionClaim).Select(x => x.Value).ToHashSet(StringComparer.Ordinal);
+    public IReadOnlySet<string> Permissions => !contract.Verified || user?.Identity?.IsAuthenticated != true
+        ? new HashSet<string>() : user.FindAll(contract.PermissionClaim).Select(x => x.Value).ToHashSet(StringComparer.Ordinal);
 }
-

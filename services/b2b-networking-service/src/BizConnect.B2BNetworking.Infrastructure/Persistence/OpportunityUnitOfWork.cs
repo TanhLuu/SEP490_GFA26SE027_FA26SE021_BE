@@ -39,9 +39,9 @@ public sealed class OpportunityUnitOfWork(B2BNetworkingDbContext db) : IOpportun
         }
         catch (Exception exception) when (Conflict(exception))
         {
-            await transaction.RollbackAsync(ct);
+            await PostgresFailure.RollbackIfActiveAsync(transaction, ct);
             db.ChangeTracker.Clear();
-            var postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+            var postgres = PostgresFailure.Find(exception);
             var code = postgres?.ConstraintName switch
             {
                 "IX_OpportunityInvitation_TradeOpportunityId_CompanyId" => "DUPLICATE_OPPORTUNITY_INVITATION",
@@ -52,7 +52,7 @@ public sealed class OpportunityUnitOfWork(B2BNetworkingDbContext db) : IOpportun
         }
         catch
         {
-            await transaction.RollbackAsync(ct);
+            await PostgresFailure.RollbackIfActiveAsync(transaction, ct);
             db.ChangeTracker.Clear();
             throw;
         }
@@ -65,7 +65,7 @@ public sealed class OpportunityUnitOfWork(B2BNetworkingDbContext db) : IOpportun
     private static bool Conflict(Exception exception)
     {
         if (exception is DbUpdateConcurrencyException) return true;
-        var postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+        var postgres = PostgresFailure.Find(exception);
         return postgres?.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.UniqueViolation;
     }
 }

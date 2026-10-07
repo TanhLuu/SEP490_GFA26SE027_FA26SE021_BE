@@ -46,7 +46,7 @@ public sealed class IntegrationEventProcessor(B2BNetworkingDbContext db, IClock 
             }
             catch (Exception exception) when (Retryable(exception))
             {
-                await transaction.RollbackAsync(cancellationToken);
+                await PostgresFailure.RollbackIfActiveAsync(transaction, cancellationToken);
                 await transaction.DisposeAsync();
                 db.ChangeTracker.Clear();
                 if (await db.Inbox.AsNoTracking().AnyAsync(x => x.EventId == envelope.EventId, cancellationToken))
@@ -56,7 +56,7 @@ public sealed class IntegrationEventProcessor(B2BNetworkingDbContext db, IClock 
             }
             catch
             {
-                await transaction.RollbackAsync(cancellationToken);
+                await PostgresFailure.RollbackIfActiveAsync(transaction, cancellationToken);
                 db.ChangeTracker.Clear();
                 throw;
             }
@@ -65,7 +65,7 @@ public sealed class IntegrationEventProcessor(B2BNetworkingDbContext db, IClock 
     }
     private static bool Retryable(Exception exception)
     {
-        var postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+        var postgres = PostgresFailure.Find(exception);
         return postgres?.SqlState is PostgresErrorCodes.SerializationFailure
             or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.UniqueViolation;
     }

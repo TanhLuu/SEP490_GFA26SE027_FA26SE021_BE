@@ -21,18 +21,17 @@ public sealed class NetworkingUnitOfWork(B2BNetworkingDbContext db) : INetworkin
         }
         catch (Exception e) when (IsConflict(e))
         {
-            await tx.RollbackAsync(ct); db.ChangeTracker.Clear();
-            var pg = e as PostgresException ?? e.InnerException as PostgresException;
+            await PostgresFailure.RollbackIfActiveAsync(tx, ct); db.ChangeTracker.Clear();
+            var pg = PostgresFailure.Find(e);
             throw new RequestFailure(409, pg?.ConstraintName == "IX_Connection_CompanyAId_CompanyBId" ?
                 "CONNECTION_PAIR_CONFLICT" : e is DbUpdateConcurrencyException ? "CONNECTION_VERSION_CONFLICT" : "NETWORKING_STATE_CONFLICT");
         }
-        catch { await tx.RollbackAsync(ct); db.ChangeTracker.Clear(); throw; }
+        catch { await PostgresFailure.RollbackIfActiveAsync(tx, ct); db.ChangeTracker.Clear(); throw; }
     }
     private static bool IsConflict(Exception e)
     {
         if (e is DbUpdateConcurrencyException) return true;
-        var pg = e as PostgresException ?? e.InnerException as PostgresException;
+        var pg = PostgresFailure.Find(e);
         return pg?.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.UniqueViolation;
     }
 }
-
