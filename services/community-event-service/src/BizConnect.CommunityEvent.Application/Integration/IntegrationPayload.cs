@@ -1,0 +1,16 @@
+using System.Text.Json;
+
+namespace BizConnect.CommunityEvent.Application.Integration;
+
+public static class IntegrationPayload
+{
+    // Callers construct explicit versioned event documents; ORM entities/object graphs are not accepted.
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = false };
+
+    public static string Serialize(JsonElement payload)
+    {
+        if (payload.ValueKind != JsonValueKind.Object)
+            throw new ArgumentException("An integration payload must be a JSON object.");
+        return JsonSerializer.Serialize(payload, Options);
+    }
+}

@@ -12,6 +12,9 @@ public static class PublicProxyHeaderPolicy
         headers.Remove("X-Role");
         headers.Remove("X-Tenant");
         headers.Remove("X-Permission");
+        headers.Remove("X-Permissions");
+        headers.Remove("X-Tenant-Id");
+        headers.Remove("X-Account-Id");
         headers.Remove("X-Forwarded-Authorization");
 
         // No trusted upstream proxy is configured. Caller-supplied infrastructure

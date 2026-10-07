@@ -59,7 +59,10 @@ services:
         condition: service_healthy
     # Private Docker DNS only. No host port and no public Gateway route.
   community-event-service:
-    profiles: [unfinished]
+    environment: !reset {}
+    env_file: ${COMMUNITY_RUNTIME_ENV_FILE:?Select the Community IAM and private lookup/AI signer environment file}
+    volumes:
+      - ${COMMUNITY_RUNTIME_SECRETS_DIR:?Select the Community TLS/trust directory}:/run/secrets:ro
   b2b-networking-service:
     profiles: [unfinished]
   insights-audit-service:

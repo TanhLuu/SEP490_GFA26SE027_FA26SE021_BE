@@ -78,6 +78,20 @@ public static class IamAuthorizationCatalog
         new PermissionDefinition("TENANT_SUPPORT_CREATE", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_SUPPORT_CANCEL", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_EXPORT_READ", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_EXPORT_REQUEST", true, ScopeType.TENANT)
+        new PermissionDefinition("TENANT_EXPORT_REQUEST", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_CONTENT_READ", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_CONTENT_MANAGE", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_SURVEY_READ", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_SURVEY_MANAGE", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_SURVEY_RESPOND", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_VOTING_READ", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_VOTING_MANAGE", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_VOTING_CAST", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_EVENT_READ", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_EVENT_MANAGE", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_EVENT_REGISTER", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_EVENT_CHECKIN", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_EVENT_ATTENDANCE_READ", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_EVENT_AI_PLAN", true, ScopeType.TENANT)
     });
 }
