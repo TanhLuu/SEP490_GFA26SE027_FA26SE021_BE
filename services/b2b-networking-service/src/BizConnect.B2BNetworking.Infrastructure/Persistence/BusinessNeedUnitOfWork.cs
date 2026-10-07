@@ -1,0 +1,61 @@
+using System.Data;
+using BizConnect.B2BNetworking.Application;
+using BizConnect.B2BNetworking.Application.BusinessNeeds;
+using BizConnect.B2BNetworking.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Npgsql;
+
+namespace BizConnect.B2BNetworking.Infrastructure.Persistence;
+
+public sealed class BusinessNeedUnitOfWork(B2BNetworkingDbContext db) : IBusinessNeedUnitOfWork
+{
+    public async Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken ct)
+    {
+        if (db.ChangeTracker.HasChanges() || db.Database.CurrentTransaction is not null)
+            throw new RequestFailure(409, "NEED_UNIT_OF_WORK_REQUIRED");
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        db.ChangeTracker.DeleteOrphansTiming = CascadeTiming.Never;
+        try
+        {
+            var result = await operation(ct);
+            // Restrict parent deletion, explicitly delete only scopes removed from the aggregate.
+            var trackedNeeds = db.ChangeTracker.Entries<BusinessNeed>().Select(x => x.Entity).ToArray();
+            var previousAutoDetect = db.ChangeTracker.AutoDetectChangesEnabled;
+            db.ChangeTracker.AutoDetectChangesEnabled = false;
+            foreach (var entry in db.ChangeTracker.Entries<BusinessNeedScope>())
+            {
+                var parent = trackedNeeds.SingleOrDefault(x => x.BusinessNeedId == entry.Entity.BusinessNeedId);
+                if (parent is not null && !parent.Scopes.Contains(entry.Entity)) entry.State = EntityState.Deleted;
+            }
+            db.ChangeTracker.AutoDetectChangesEnabled = previousAutoDetect;
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return result;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
+            throw new RequestFailure(409, "NEED_VERSION_CONFLICT");
+        }
+        catch (Exception exception) when (IsConcurrencyConflict(exception))
+        {
+            await transaction.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
+            throw new RequestFailure(409, "NEED_VERSION_CONFLICT");
+        }
+        catch
+        {
+            await transaction.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
+            throw;
+        }
+        finally { db.ChangeTracker.DeleteOrphansTiming = CascadeTiming.Immediate; }
+    }
+    private static bool IsConcurrencyConflict(Exception exception)
+    {
+        var postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+        return postgres?.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected;
+    }
+}
