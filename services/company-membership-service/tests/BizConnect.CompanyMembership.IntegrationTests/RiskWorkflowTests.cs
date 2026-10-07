@@ -121,4 +121,8 @@ public sealed class RiskWorkflowTests(PostgreSqlFixture fixture)
         await new TrustedBillingApprovalTests(fixture).CompanyApproval_UsesProductionJwtAcrossHttp_FreeAndPaidPathsAndStableRecoverySource();
         await Task.CompletedTask;
     }
+
+    [Fact]
+    public async Task SelfRegistrationDiscoveryAndAssociationCompanyLookup()
+        => await new DiscoveryQueryTests(fixture).SelfRegistrations_AndAssociationCompanyLookup_AreScopedAndFiltered();
 }

@@ -267,13 +267,14 @@ public sealed class TenantActivationApiTests
 
     internal static async Task<AssociationRegistrationApprovalResponse> CreateApprovedTenantAsync(
         HttpClient applicant,
-        HttpClient admin)
+        HttpClient admin,
+        string suffix = "")
     {
         var plan = await PostAndReadCreatedAsync<PlatformPlanResponse>(
             admin,
             "/api/admin/platform/plans",
             new CreatePlatformPlanRequest(
-                "ACTIVATION_FLOW",
+                "ACTIVATION_FLOW" + suffix,
                 "Activation Flow",
                 null,
                 CatalogStatus.ACTIVE));
@@ -294,8 +295,8 @@ public sealed class TenantActivationApiTests
             applicant,
             "/api/association-registrations",
             new CreateAssociationRegistrationRequest(
-                "Activation Association",
-                "ACTIVATION",
+                "Activation Association" + suffix,
+                "ACTIVATION" + suffix,
                 "contact@example.com",
                 "+84 900 000 000",
                 "Ho Chi Minh City",

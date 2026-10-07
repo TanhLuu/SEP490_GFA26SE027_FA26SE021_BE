@@ -7,6 +7,7 @@ using BizConnect.CompanyMembership.Application.Features.Registrations.Queries.Ge
 using BizConnect.CompanyMembership.Application.Features.Registrations.Queries.GetRegistrationDocuments;
 using BizConnect.CompanyMembership.Application.Features.Registrations.Queries.GetRegistrationHistory;
 using BizConnect.CompanyMembership.Application.Features.Registrations.Queries.ListRegistrations;
+using BizConnect.CompanyMembership.Application.Features.Registrations.Queries.ListMyRegistrations;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
@@ -21,6 +22,9 @@ public sealed class BusinessRegistrationsController(IMediator mediator) : Contro
     [HttpPost]
     public async Task<ActionResult<RegistrationView>> Create(RegistrationInput input, CancellationToken ct)
     { var view = await mediator.Send(new CreateRegistrationCommand(input), ct); return CreatedAtAction(nameof(Get), new { registrationId = view.Registration.RegistrationId }, view); }
+    // Self-only: lists the authenticated applicant's registrations; no account selector.
+    [HttpGet("mine")] public Task<MyRegistrationPage> Mine(CancellationToken ct, [FromQuery] BusinessRegistrationStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
+        => mediator.Send(new ListMyRegistrationsQuery(status, page, pageSize), ct);
     [HttpGet("{registrationId:guid}")] public Task<RegistrationView> Get(Guid registrationId, CancellationToken ct) => mediator.Send(new GetRegistrationQuery(registrationId, false), ct);
     [HttpPut("{registrationId:guid}")] public Task<RegistrationView> Edit(Guid registrationId, RegistrationInput input, CancellationToken ct) => mediator.Send(new EditRegistrationCommand(registrationId, input), ct);
     [HttpPost("{registrationId:guid}/submit")] public Task<RegistrationView> Submit(Guid registrationId, VersionCommand input, CancellationToken ct)

@@ -18,6 +18,12 @@ public sealed class PagedListsController(IMediator mediator, ICurrentAccount acc
     public async Task<ActionResult<PagedResponse<AssociationRegistrationListItemResponse>>> Mine(CancellationToken ct, int page = 1, int pageSize = 20) =>
         Ok(await mediator.Send(new CQRS.PagedLists.Queries.Mine.MineQuery(account.AccountId ?? throw new ForbiddenException("Account ID is required."), page, pageSize), ct));
 
+    /// <summary>ACTIVE associations open to membership discovery (any signed-in account; public display data only).</summary>
+    [HttpGet("api/associations")]
+    [Authorize(Policy = AuthorizationPolicies.Authenticated)]
+    public async Task<ActionResult<PagedResponse<AssociationDirectoryItemResponse>>> Associations(CancellationToken ct, string? search = null, int page = 1, int pageSize = 20) =>
+        Ok(await mediator.Send(new CQRS.PagedLists.Queries.AssociationDirectory.AssociationDirectoryQuery(search, page, pageSize), ct));
+
     [HttpGet("api/tenants/{tenantId:guid}/support-requests/page")]
     [Authorize(Policy = AuthorizationPolicies.TenantScopedOperator)]
     public async Task<ActionResult<PagedResponse<SupportRequestListItemResponse>>> TenantSupport(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20)

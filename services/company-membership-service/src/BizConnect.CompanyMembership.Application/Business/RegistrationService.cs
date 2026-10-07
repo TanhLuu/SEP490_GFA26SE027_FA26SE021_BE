@@ -38,6 +38,12 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
         var registration = await LoadAsync(id, admin, ct);
         return new(registration, await CompanyAsync(registration, ct));
     }
+    /// <summary>The caller's own registrations only: the applicant is the authenticated account, never a parameter.</summary>
+    public async Task<MyRegistrationPage> MineAsync(BusinessRegistrationStatus? status, int page, int pageSize, CancellationToken ct)
+    {
+        await actor.ApplicantAsync(ct); Rules.Page(page, pageSize);
+        return await store.MyRegistrationsAsync(actor.AccountId, status, page, pageSize, ct);
+    }
     public async Task<RegistrationPage> ListAsync(BusinessRegistrationStatus? status, string? search, int page, int pageSize, CancellationToken ct)
     {
         await actor.SuperAdminAsync(ct); Rules.Page(page, pageSize);

@@ -115,6 +115,32 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
         return new(await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.RegistrationId)
             .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct), page, pageSize, total);
     }
+    public async Task<MyRegistrationPage> MyRegistrationsAsync(Guid applicantAccountId, BusinessRegistrationStatus? status, int page, int pageSize, CancellationToken ct)
+    {
+        Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
+        var query = from r in db.BusinessRegistrations.AsNoTracking()
+                    join c in db.Companies.AsNoTracking() on r.CompanyId equals c.CompanyId
+                    where r.ApplicantAccountId == applicantAccountId
+                    select new { r, c };
+        if (status is not null) query = query.Where(x => x.r.Status == status);
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderByDescending(x => x.r.CreatedAt).ThenBy(x => x.r.RegistrationId)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(x => new MyRegistrationItem(x.r.RegistrationId, x.r.CompanyId, x.r.Status, x.c.TaxId, x.c.LegalName, x.c.DisplayName,
+                x.r.DecisionReason, x.r.SubmittedAt, x.r.ReviewedAt, x.r.CreatedAt, x.r.UpdatedAt, x.r.Version)).ToArrayAsync(ct);
+        return new(items, page, pageSize, total);
+    }
+    // Exact tax identifier or display/legal name fragment; returns only the public display identity of ACTIVE companies.
+    public async Task<MembershipPage<CompanyLookupItem>> ActiveCompaniesAsync(string search, int page, int pageSize, CancellationToken ct)
+    {
+        var lowered = search.ToLowerInvariant();
+        var query = db.Companies.AsNoTracking().Where(c => c.Status == CompanyStatus.ACTIVE &&
+            (c.TaxId == search || c.DisplayName.ToLower().Contains(lowered) || c.LegalName.ToLower().Contains(lowered)));
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderBy(c => c.DisplayName).ThenBy(c => c.CompanyId).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(c => new CompanyLookupItem(c.CompanyId, c.DisplayName)).ToArrayAsync(ct);
+        return new(items, page, pageSize, total);
+    }
     public async Task<IReadOnlyList<Industry>> IndustriesAsync(string? search, int page, int pageSize, CancellationToken ct)
     {
         var query = db.Industries.AsNoTracking().AsQueryable();
