@@ -160,7 +160,7 @@ public sealed class RabbitMqWorkflows(PostgreSqlFixture fixture)
         await stack.ProductionSwaggerAsync();
         await using var db = stack.CompanyContext();
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(2, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(3, (await db.Database.GetAppliedMigrationsAsync()).Count());
     }
 }
 
@@ -260,7 +260,7 @@ internal sealed class BrokerStack : IAsyncDisposable
         var evidence = (string)(await schema.ExecuteScalarAsync())!;
         using var parsed = JsonDocument.Parse(evidence);
         Assert.Equal(32, parsed.RootElement.GetProperty("tables").GetInt32());
-        Assert.Equal(278, parsed.RootElement.GetProperty("columns").GetInt32());
+        Assert.Equal(281, parsed.RootElement.GetProperty("columns").GetInt32());
         Assert.Equal(39, parsed.RootElement.GetProperty("restrictForeignKeys").GetInt32());
         Assert.Equal(35, parsed.RootElement.GetProperty("checks").GetInt32());
         Assert.Equal(0, parsed.RootElement.GetProperty("externalForeignKeys").GetInt32());

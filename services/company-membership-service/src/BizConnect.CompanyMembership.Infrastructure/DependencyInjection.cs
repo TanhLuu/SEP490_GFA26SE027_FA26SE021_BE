@@ -24,6 +24,13 @@ public static class DependencyInjection
         services.AddSingleton<Delivery.RabbitMqConnection>();
         services.AddSingleton<Delivery.BillingInboxConsumer>();
         services.AddHostedService<Delivery.BillingInboxWorker>();
+        services.AddSingleton<Business.JwtIamCompanyOwnerCredentials>();
+        services.AddScoped<Application.Business.IIamCompanyOwnerClient>(provider =>
+            new Business.IamCompanyOwnerClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+            { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 16384 },
+            provider.GetRequiredService<Business.JwtIamCompanyOwnerCredentials>(), configuration));
+        services.AddScoped<Delivery.CompanyOwnerOutboxDispatcher>();
+        services.AddHostedService<Delivery.CompanyOwnerOutboxWorker>();
         services.AddHealthChecks().AddCheck<Delivery.CompanyReadiness>("company_readiness", tags: ["ready"]);
         services.AddSingleton<Application.Business.IBillingCallCredentials, Business.JwtBillingCallCredentials>();
         services.AddScoped<Application.Business.IBillingMembershipFeeClient>(provider =>

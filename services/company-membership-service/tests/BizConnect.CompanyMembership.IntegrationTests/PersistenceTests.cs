@@ -25,10 +25,10 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
             ORDER BY table_name
             """);
         Assert.Equal(expected, actual);
-        Assert.Equal(2, (await db.Database.GetAppliedMigrationsAsync()).Count());
-        Assert.Equal(2, db.Database.GetMigrations().Count());
+        Assert.Equal(3, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(3, db.Database.GetMigrations().Count());
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(278L, await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name<>'__EFMigrationsHistory'"));
+        Assert.Equal(281L, await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name<>'__EFMigrationsHistory'"));
         Assert.Equal(39L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_constraint WHERE contype='f' AND connamespace='public'::regnamespace"));
         Assert.Equal(35L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_constraint WHERE contype='c' AND connamespace='public'::regnamespace"));
         Assert.Equal(39L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_constraint WHERE contype='f' AND confdeltype='r' AND connamespace='public'::regnamespace"));

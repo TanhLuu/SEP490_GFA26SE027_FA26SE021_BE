@@ -27,9 +27,9 @@ public sealed class InvitationMigrationTests(PostgreSqlFixture fixture)
         await db.Database.ExecuteSqlInterpolatedAsync($@"INSERT INTO ""MembershipApplication"" (application_id,tenant_id,company_id,status,submitted_by_account_id,created_at,updated_at,version)
             VALUES ({appId},{tier.TenantId},{companyId},'DRAFT',{actor},{now},{now},0)");
         await db.Database.MigrateAsync(); db.ChangeTracker.Clear();
-        Assert.Equal(2, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(3, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(278L, await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name<>'__EFMigrationsHistory'"));
+        Assert.Equal(281L, await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name<>'__EFMigrationsHistory'"));
         Assert.Null((await db.MembershipApplications.SingleAsync()).InvitationId);
         Assert.Equal("Preserved", (await db.Companies.SingleAsync()).DisplayName);
         Assert.Equal("YES", await database.ScalarAsync<string>("SELECT is_nullable FROM information_schema.columns WHERE table_name='MembershipApplication' AND column_name='invitation_id'"));

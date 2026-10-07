@@ -86,11 +86,12 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
         {
             Rules.Require(company.Status == CompanyStatus.PENDING_VERIFICATION, 409, "INVALID_COMPANY_STATE");
             company.Status = CompanyStatus.ACTIVE; company.VerifiedAt = company.UpdatedAt = now;
-            // This is a durable business fact. IAM owns global role conflicts and later provisioning.
+            // Commit approval and its authoritative owner evidence together. Delivery runs after commit.
             store.Add(new OutboxMessage { EventId = Guid.NewGuid(), EventType = "BusinessRegistrationApproved",
                 AggregateType = "BusinessRegistration", AggregateId = id, PayloadVersion = 1,
                 Payload = JsonSerializer.Serialize(new { registrationId = id, companyId = company.CompanyId,
-                    applicantAccountId = registration.ApplicantAccountId, approvedAt = now }),
+                    applicantAccountId = registration.ApplicantAccountId, approvedAt = now,
+                    lifecycleVersion = checked(company.Version + 1) }),
                 OccurredAt = now, Status = OutboxStatus.PENDING });
         }
         await store.SaveAsync(ct);
