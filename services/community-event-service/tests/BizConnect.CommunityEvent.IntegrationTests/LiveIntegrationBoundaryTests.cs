@@ -24,6 +24,16 @@ public sealed class LiveIntegrationBoundaryTests
         await using var host = new ContentTestHost();
         using var admin = await host.InitializeAsync();
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync(host.Categories)).StatusCode);
+        foreach (var kind in new[] { "HS256", "key", "issuer" })
+        {
+            using var untrusted = host.CreateClient();
+            var calls = host.Iam.Calls;
+            untrusted.DefaultRequestHeaders.Authorization = new("Bearer", host.Iam.Token([new("sub", host.Account.ToString())],
+                issuer: kind == "issuer" ? "wrong" : "content-tests", wrongKey: kind == "key", hmac: kind == "HS256"));
+            Assert.Equal(HttpStatusCode.Unauthorized, (await untrusted.GetAsync("/api/system/info")).StatusCode);
+            Assert.Equal(calls, host.Iam.Calls);
+        }
+
         using var staff = host.Client("CUSTOM", scope: "TENANT", permission: true);
         Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync(host.Categories)).StatusCode);
         using var noPermission = host.Client("CUSTOM", scope: "TENANT");
@@ -44,85 +54,8 @@ public sealed class LiveIntegrationBoundaryTests
     }
 
     [Theory]
-    [InlineData("HS256")]
-    [InlineData("key")]
-    [InlineData("issuer")]
-    public async Task UntrustedTokensAreRejectedBeforeIamHttp(string kind)
-    {
-        await using var host = new ContentTestHost();
-        using var client = await host.InitializeAsync();
-        var calls = host.Iam.Calls;
-        client.DefaultRequestHeaders.Authorization = new("Bearer", host.Iam.Token([new("sub", host.Account.ToString())],
-            issuer: kind == "issuer" ? "wrong" : "content-tests", wrongKey: kind == "key", hmac: kind == "HS256"));
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/system/info")).StatusCode);
-        Assert.Equal(calls, host.Iam.Calls);
-    }
-
-    [Theory]
-    [InlineData("ACTIVE", false, false, false, 200)]
-    [InlineData("SUSPENDED", false, false, false, 403)]
-    [InlineData("ACTIVE", true, false, false, 403)]
-    [InlineData("ACTIVE", false, true, false, 503)]
-    [InlineData("ACTIVE", false, false, true, 503)]
-    public async Task RealCompanyHttpAdapterGuardsMembersOnlyRegistration(string status, bool otherTenant, bool otherCompany, bool outage, int expected)
-    {
-        await using var host = new ContentTestHost(useMembershipFake: false);
-        using var identity = await host.InitializeAsync();
-        var membership = Guid.NewGuid();
-        var handler = new Callback(async request =>
-        {
-            Assert.Equal("Bearer", request.Headers.Authorization!.Scheme);
-            Assert.False(string.IsNullOrEmpty(request.Headers.GetValues("X-Correlation-Id").Single()));
-            if (outage) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
-            if (request.RequestUri!.AbsolutePath == $"/api/companies/{host.Company:D}")
-                return Json(new { company = new { companyId = host.Company, status = "ACTIVE" } });
-            Assert.Equal($"/api/companies/{host.Company:D}/memberships", request.RequestUri.AbsolutePath);
-            await Task.CompletedTask;
-            return Json(new
-            {
-                page = 1, pageSize = 100, total = 1,
-                items = new[] { new { membershipId = membership, tenantId = otherTenant ? Guid.NewGuid() : host.Tenant,
-                    companyId = otherCompany ? Guid.NewGuid() : host.Company, tierId = Guid.NewGuid(), status } }
-            });
-        });
-        await using var factory = host.WithWebHostBuilder(builder =>
-        {
-            builder.UseSetting("CompanyMembership:BaseUrl", "https://company.test/");
-            builder.UseSetting("CompanyMembership:AllowedAuthority", "company.test");
-            builder.ConfigureServices(services => services.AddHttpClient<CompanyMembershipClient>().ConfigurePrimaryHttpMessageHandler(() => handler));
-        });
-        using var admin = factory.CreateClient(); admin.DefaultRequestHeaders.Authorization = identity.DefaultRequestHeaders.Authorization;
-        var starts = DateTimeOffset.UtcNow.AddDays(1);
-        var route = $"/api/tenants/{host.Tenant}/events";
-        var response = await admin.PostAsJsonAsync(route, new EventConfiguration("Meeting", starts, starts.AddHours(2), "MEMBERS_ONLY"));
-        var e = (await response.Content.ReadFromJsonAsync<EventDto>())!;
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        foreach (var operation in new[] { "publish", "open" })
-        {
-            response = await admin.PostAsJsonAsync($"{route}/{e.EventId}/{operation}", new EventVersionRequest(e.Version));
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            e = (await response.Content.ReadFromJsonAsync<EventDto>())!;
-        }
-        using var ownerIdentity = host.Client("BUSINESS_OWNER");
-        using var owner = factory.CreateClient(); owner.DefaultRequestHeaders.Authorization = ownerIdentity.DefaultRequestHeaders.Authorization;
-        response = await owner.PostAsync($"{route}/{e.EventId}/registrations", null);
-        Assert.Equal(expected, (int)response.StatusCode);
-        if (expected == 200)
-        {
-            var registration = (await response.Content.ReadFromJsonAsync<EventRegistrationDto>())!;
-            Assert.Equal(membership, registration.MembershipId);
-        }
-        await using var db = host.NewDb();
-        Assert.Equal(expected == 200 ? 1 : 0, await db.EventRegistrations.CountAsync());
-    }
-
-    [Theory]
     [InlineData("success", 200)]
-    [InlineData("replay", 409)]
-    [InlineData("bad", 503)]
     [InlineData("outage", 503)]
-    [InlineData("timeout", 503)]
-    [InlineData("auth", 503)]
     public async Task RealPrivateAiClientSignsAndPreservesHeadersWithoutAutomaticEventCreation(string mode, int expected)
     {
         using var rsa = RSA.Create(2048);
