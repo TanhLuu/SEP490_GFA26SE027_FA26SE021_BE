@@ -60,6 +60,8 @@ public interface ICompanyStore
     Task<IReadOnlyList<T>> ListAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class;
     Task<MembershipPage<T>> PageAsync<T>(Expression<Func<T, bool>> predicate, Expression<Func<T, Guid>> order, int page, int size, CancellationToken ct) where T : class;
     Task<RegistrationPage> RegistrationsAsync(BusinessRegistrationStatus? status, string? search, int page, int pageSize, CancellationToken ct);
+    Task<MyRegistrationPage> MyRegistrationsAsync(Guid applicantAccountId, BusinessRegistrationStatus? status, int page, int pageSize, CancellationToken ct);
+    Task<MembershipPage<CompanyLookupItem>> ActiveCompaniesAsync(string search, int page, int pageSize, CancellationToken ct);
     Task<IReadOnlyList<Industry>> IndustriesAsync(string? search, int page, int pageSize, CancellationToken ct);
     Task<MembershipPage<MembershipTier>> TiersAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct);
     Task<MembershipPage<MembershipRequirement>> RequirementsAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct);
@@ -137,6 +139,13 @@ public sealed class MarketInput : VersionCommand
 public sealed class VisibilityInput : VersionCommand { [Required] public VisibilityLevel? VisibilityLevel { get; init; } }
 public sealed record RegistrationView(BusinessRegistration Registration, Company Company);
 public sealed record RegistrationPage(IReadOnlyList<BusinessRegistration> Items, int Page, int PageSize, int Total);
+/// <summary>Applicant-facing summary of the caller's own registration (self-only list).</summary>
+public sealed record MyRegistrationItem(Guid RegistrationId, Guid CompanyId, BusinessRegistrationStatus Status, string TaxId,
+    string LegalName, string DisplayName, string? DecisionReason, DateTimeOffset? SubmittedAt, DateTimeOffset? ReviewedAt,
+    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, long Version);
+public sealed record MyRegistrationPage(IReadOnlyList<MyRegistrationItem> Items, int Page, int PageSize, int Total);
+/// <summary>Minimal identification of an ACTIVE company for Association membership invitation (public display name only).</summary>
+public sealed record CompanyLookupItem(Guid CompanyId, string DisplayName);
 public sealed record IndustryView(Guid IndustryId, string Code, string Name, bool IsPrimary);
 public sealed record OwnerProfile(Company Company, IReadOnlyList<CompanyContact> Contacts,
     IReadOnlyList<CompanyRepresentative> Representatives, IReadOnlyList<IndustryView> Industries,

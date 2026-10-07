@@ -207,3 +207,8 @@ Child writes dùng latest Membership.version (contacts/assignment/participation/
 Billing event transport đã có: persisted Billing Outbox→RabbitMQ→Company transactional Inbox. Invoice provisioned vẫn PENDING_FEE; UI reload/poll scoped Membership GET theo cadence hợp lý và dùng status thực. Chỉ trusted PAID cùng correlation mới ACTIVE; event duplicate không đổi activatedAt hoặc tạo thêm History/Company Outbox. Non-PAID giữ pending, REFUNDED không tự cancel. FE không gọi internal handler, không truy cập broker và không gửi payment status/identity headers để activate.
 
 Health readiness503 khi enabled broker unavailable là dependency outage; liveness vẫn200 và process tự reconnect. Đừng diễn giải APPROVED/Invoice PROVISIONED/redirect từ MoMo là ACTIVE. Không expose broker password/service JWT/exception. RabbitMQ integration verified với actual isolated runtimes; real MoMo transaction/live IAM/external Production broker deployment chưa verified. Company32 tables/278 columns/2 migrations unchanged; renewal/recalculation/refund policy còn deferred. Report 5 đã được tổng hợp trong canonical test source; human sign-off vẫn `<TBD>`.
+
+
+## P1 discovery APIs
+
+See [Discovery API contract](../../../docs/DISCOVERY-API-CONTRACT.md) for the self-only registration list, Association directory and AA-scoped Company lookup. Normal selectors use server pagination and IDs from responses; existing mutations and IAM role authority are unchanged.

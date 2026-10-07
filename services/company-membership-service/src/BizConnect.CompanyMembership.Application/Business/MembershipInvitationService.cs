@@ -32,6 +32,19 @@ public sealed class MembershipInvitationService(ICompanyStore store, IBusinessAc
     { Rules.Page(page, size); Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS"); }
     private MembershipPage<MembershipInvitationView> Views(MembershipPage<MembershipInvitation> page) =>
         new(page.Items.Select(View).ToArray(), page.Page, page.PageSize, page.Total);
+    /// <summary>
+    /// Identifies invitable companies for the tenant's Association administrator. A search term is mandatory
+    /// (exact tax identifier or a name fragment of at least 2 characters) and pages are small, so this is a
+    /// lookup, not an enumeration. Only ACTIVE companies are returned, matching the invitation rule.
+    /// </summary>
+    public async Task<MembershipPage<CompanyLookupItem>> LookupCompaniesAsync(Guid tenantId, string? search, int page, int pageSize, CancellationToken ct)
+    {
+        await actor.AssociationAsync(tenantId, ct);
+        Rules.Require(page is >= 1 and <= 1000 && pageSize is >= 1 and <= 20, 400, "INVALID_PAGINATION");
+        var term = search?.Trim() ?? "";
+        Rules.Require(term.Length is >= 2 and <= 255 && !term.Any(char.IsControl), 400, "INVALID_SEARCH");
+        return await store.ActiveCompaniesAsync(term, page, pageSize, ct);
+    }
     public Task<MembershipInvitationView> CreateAsync(Guid tenantId, InvitationCreateInput input, CancellationToken ct) => store.TransactionAsync(async () =>
     {
         await actor.AssociationAsync(tenantId, ct);

@@ -7,6 +7,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Qu
 using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Queries.GetTenantInvitation;
 using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Queries.ListCompanyInvitations;
 using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Queries.ListTenantInvitations;
+using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Queries.LookupCompanies;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -45,4 +46,12 @@ public sealed class BusinessMembershipInvitationsController(IMediator mediator) 
     [HttpPost("{invitationId:guid}/decline")] public Task<MembershipInvitationView> Decline(Guid companyId, Guid invitationId,
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] InvitationCommand? input, CancellationToken ct) =>
         mediator.Send(new DeclineInvitationCommand(companyId, invitationId), ct);
+}
+// Association administrator lookup of invitable (ACTIVE) companies for the tenant: search required, public display identity only.
+[ApiController, Authorize, Route("api/association/tenants/{tenantId:guid}/company-lookup")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class AssociationCompanyLookupController(IMediator mediator) : ControllerBase
+{
+    [HttpGet] public Task<MembershipPage<CompanyLookupItem>> Lookup(Guid tenantId, CancellationToken ct, [FromQuery] string? search = null,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 10) => mediator.Send(new LookupCompaniesQuery(tenantId, search, page, pageSize), ct);
 }

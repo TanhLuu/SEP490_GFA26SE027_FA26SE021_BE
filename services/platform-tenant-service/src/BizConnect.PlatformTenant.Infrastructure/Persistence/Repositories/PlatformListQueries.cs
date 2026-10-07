@@ -1,6 +1,7 @@
 using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Application.AssociationRegistrations;
 using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories;
@@ -31,6 +32,29 @@ public sealed class PlatformListQueries(PlatformTenantDbContext db) : IPlatformL
         var total = await query.CountAsync(ct);
         var items = await query.OrderBy(r => r.SupportRequestId).Skip((page - 1) * pageSize).Take(pageSize)
             .Select(r => new SupportRequestListItemResponse(r.SupportRequestId, r.TenantId, r.Category, r.Subject, r.Status, r.CreatedAt, r.ResolvedAt)).ToArrayAsync(ct);
+        return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
+    }
+
+    // Only ACTIVE tenants are operational associations; pending/provisioning/suspended/closing/closed stay hidden.
+    // Exposes the public display identity only (no contacts, registration or subscription data).
+    public async Task<PagedResponse<AssociationDirectoryItemResponse>> GetAssociationDirectoryAsync(string? search, int page, int pageSize, CancellationToken ct)
+    {
+        Validate(page, pageSize);
+        var term = search?.Trim();
+        if (term is { Length: > 200 }) throw new ApplicationValidationException("Search must be at most 200 characters.");
+        var query = from t in db.Tenants.AsNoTracking()
+                    join p in db.TenantProfiles.AsNoTracking() on t.TenantId equals p.TenantId
+                    where t.Status == TenantStatus.ACTIVE
+                    select new { t.TenantId, p.DisplayName, p.ShortName };
+        if (!string.IsNullOrEmpty(term))
+        {
+            var lowered = term.ToLowerInvariant();
+            query = query.Where(x => x.DisplayName.ToLower().Contains(lowered) ||
+                (x.ShortName != null && x.ShortName.ToLower().Contains(lowered)));
+        }
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderBy(x => x.DisplayName).ThenBy(x => x.TenantId).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(x => new AssociationDirectoryItemResponse(x.TenantId, x.DisplayName, x.ShortName)).ToArrayAsync(ct);
         return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 
