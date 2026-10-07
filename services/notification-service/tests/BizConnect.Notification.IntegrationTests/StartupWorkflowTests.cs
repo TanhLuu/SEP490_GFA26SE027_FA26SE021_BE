@@ -50,7 +50,7 @@ public sealed class StartupWorkflowTests
             var problem = JsonDocument.Parse(await missing.Content.ReadAsStringAsync()); Assert.Equal(404, problem.RootElement.GetProperty("status").GetInt32());
             await using var db = fixture.Context();
             Assert.Equal(4, await db.NotificationTopics.CountAsync()); Assert.Equal(4, await db.NotificationTemplates.CountAsync());
-            Assert.Equal(5, await db.NotificationTemplateVersions.CountAsync()); Assert.Equal(2, await db.NotificationProviders.CountAsync());
+            Assert.Equal(6, await db.NotificationTemplateVersions.CountAsync()); Assert.Equal(2, await db.NotificationProviders.CountAsync());
             Assert.Empty(await db.EmailConfigurations.ToListAsync()); Assert.Empty(await db.DeliveryAttempts.ToListAsync());
             Assert.All(await db.NotificationProviders.ToListAsync(), p => Assert.Equal(CatalogStatus.INACTIVE, p.Status));
             var version = await db.NotificationTemplateVersions.FirstAsync();

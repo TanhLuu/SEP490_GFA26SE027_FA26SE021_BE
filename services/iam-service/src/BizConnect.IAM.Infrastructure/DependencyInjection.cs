@@ -11,6 +11,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using BizConnect.IAM.Application.Features.Mfa;
 using BizConnect.IAM.Infrastructure.Integration;
+using BizConnect.IAM.Infrastructure.Notification;
+using Microsoft.Extensions.Hosting;
 
 namespace BizConnect.IAM.Infrastructure;
 
@@ -43,7 +45,18 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, AccountPasswordHasher>();
         services.AddSingleton<ISecureTokenService, SecureTokenService>();
         services.AddScoped<IAccountLifecycleStore, AccountLifecycleStore>();
-        services.TryAddSingleton<IAccountActionMessageSender, UnconfiguredAccountActionMessageSender>();
+        services.AddOptions<NotificationEmailOptions>().Bind(configuration.GetSection("NotificationEmail"))
+            .Validate<IHostEnvironment>((x, env) => x.IsValid(env.IsDevelopment()), "IAM Notification email configuration is invalid.").ValidateOnStart();
+        services.AddHttpClient<NotificationEmailSender>(client =>
+        {
+            // Notification allows 30s for SMTP, 2s for disconnect and 5s to finalize its durable attempt.
+            client.Timeout = TimeSpan.FromSeconds(45);
+            client.MaxResponseContentBufferSize = 32768;
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false, UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(3)
+        }).RemoveAllLoggers();
+        services.AddTransient<IAccountActionMessageSender>(sp => sp.GetRequiredService<NotificationEmailSender>());
         services.AddOptions<LoginSecurityOptions>().Bind(configuration.GetSection("LoginSecurity"))
             .Validate(x => x.MaxFailedAttempts > 0 && x.MaxFailedAttempts <= 100 && x.LockoutDuration > TimeSpan.Zero
                 && x.LockoutDuration <= TimeSpan.FromDays(1), "Login security configuration is invalid.").ValidateOnStart();
@@ -91,7 +104,7 @@ public static class DependencyInjection
         services.AddScoped<IAccessInvitationStore, AccessInvitationStore>();
         services.AddScoped<IAccountAdministrationStore, AccountAdministrationStore>();
         services.AddScoped<ILastSuperAdminGuard, AccountAdministrationStore>();
-        services.TryAddSingleton<IAccessInvitationMessageSender, UnconfiguredAccessInvitationMessageSender>();
+        services.AddTransient<IAccessInvitationMessageSender>(sp => sp.GetRequiredService<NotificationEmailSender>());
         services.AddOptions<Application.Features.Invitations.AccessInvitationOptions>().Bind(configuration.GetSection("AccessInvitation"))
             .Validate(x => x.IsValid(), "Access invitation lifetime/cooldown configuration is invalid.").ValidateOnStart();
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<Application.Features.Invitations.AccessInvitationOptions>>().Value);

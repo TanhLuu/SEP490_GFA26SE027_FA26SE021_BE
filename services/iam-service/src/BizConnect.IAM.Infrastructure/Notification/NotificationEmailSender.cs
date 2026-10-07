@@ -1,0 +1,116 @@
+using System.Globalization;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+using BizConnect.IAM.Application.Abstractions;
+using BizConnect.IAM.Domain.Enums;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace BizConnect.IAM.Infrastructure.Notification;
+
+public sealed class NotificationEmailOptions
+{
+    public bool Enabled { get; set; }
+    public string BaseUrl { get; set; } = "";
+    public string KeyId { get; set; } = "";
+    public string Credential { get; set; } = "";
+    public string WebBaseUrl { get; set; } = "";
+    public string Locale { get; set; } = "vi-VN";
+    public bool AllowDevelopmentHttp { get; set; }
+    // This property is a credential container. Never log options or bind them to an API response.
+    public override string ToString() => "[REDACTED]";
+    public bool IsValid(bool development)
+        => !Enabled || IsEndpoint(BaseUrl, development, false) && IsEndpoint(WebBaseUrl, development, true)
+            && KeyId is not null && Credential is not null && Locale is not null && Regex.IsMatch(KeyId, "^[A-Za-z0-9_-]{1,50}$") && Credential.Length is >= 32 and <= 512
+            && !Credential.Any(char.IsWhiteSpace) && Regex.IsMatch(Locale, "^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$") && Locale.Length <= 20;
+    private bool IsEndpoint(string value, bool development, bool browser)
+        => Uri.TryCreate(value, UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host)
+            && string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment)
+            && uri.AbsolutePath == "/"
+            && (uri.Scheme == Uri.UriSchemeHttps || development && AllowDevelopmentHttp && uri.Scheme == Uri.UriSchemeHttp && (!browser || uri.IsLoopback));
+}
+
+/// <summary>Only transient post-commit content leaves IAM; no token HTML, DB access, durable secret queue or automatic resend.</summary>
+public sealed class NotificationEmailSender(HttpClient http, IOptions<NotificationEmailOptions> options,
+    IHostEnvironment environment, ILogger<NotificationEmailSender> logger)
+    : IAccountActionMessageSender, IAccessInvitationMessageSender
+{
+    public Task SendAsync(Guid accountId, string email, string displayName, AccountActionTokenPurpose purpose,
+        string rawToken, DateTimeOffset expiresAt, CancellationToken cancellationToken)
+    {
+        var code = purpose switch
+        {
+            AccountActionTokenPurpose.EMAIL_VERIFICATION => "EMAIL_VERIFICATION",
+            AccountActionTokenPurpose.PASSWORD_RESET => "PASSWORD_RESET",
+            _ => throw new InvalidOperationException("Unsupported IAM email purpose.")
+        };
+        var path = purpose == AccountActionTokenPurpose.EMAIL_VERIFICATION ? "verify-email" : "reset-password";
+        // Stable for transport replays of this token, different for an IAM-authorized user resend.
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(code + ":" + rawToken));
+        var id = new Guid(bytes.AsSpan(0, 16));
+        CryptographicOperations.ZeroMemory(bytes);
+        return SendCoreAsync(id, accountId, email, displayName, code, path, rawToken, expiresAt,
+            [new("displayName", displayName)], cancellationToken);
+    }
+
+    public Task SendInvitationAsync(Guid invitationId, string email, string inviterDisplayName, string roleName,
+        ScopeType type, Guid scopeId, string rawToken, DateTimeOffset expiresAt, CancellationToken ct)
+        => SendCoreAsync(invitationId, null, email, null, "ASSOCIATION_STAFF_INVITATION", "accept-invitation",
+            // IAM has a scope identifier, not an authoritative Association display name.
+            rawToken, expiresAt, [new("roleName", roleName), new("inviterDisplayName", inviterDisplayName)], ct);
+
+    private async Task SendCoreAsync(Guid id, Guid? accountId, string email, string? displayName, string code,
+        string path, string token, DateTimeOffset expiresAt, Variable[] variables, CancellationToken ct)
+    {
+        var config = options.Value;
+        if (!config.Enabled || !config.IsValid(environment.IsDevelopment()))
+        {
+            logger.LogWarning("IAM email delivery unavailable. RequestId={RequestId}, Outcome={Outcome}", id, "NOT_CONFIGURED");
+            return;
+        }
+        var correlation = Guid.NewGuid().ToString("D");
+        var action = new Uri(new Uri(config.WebBaseUrl), path).AbsoluteUri + "?token=" + Uri.EscapeDataString(token);
+        var values = variables.Concat(new[] { new Variable("actionUrl", action),
+            new Variable("expiresAt", expiresAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture)) }).ToArray();
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(config.BaseUrl), "api/internal/email-deliveries"));
+        request.Headers.Add("X-IAM-Delivery-KeyId", config.KeyId);
+        request.Headers.Add("X-IAM-Delivery-Credential", config.Credential);
+        request.Headers.Add("X-Correlation-ID", correlation);
+        request.Content = JsonContent.Create(new DeliveryRequest(id, code, config.Locale, accountId, email, displayName, values, correlation));
+        try
+        {
+            // Exactly one bounded HTTP attempt. Default HttpClient loggers are removed in DI.
+            using var response = await http.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning("IAM email delivery declined. RequestId={RequestId}, HttpStatus={HttpStatus}", id, (int)response.StatusCode);
+                return;
+            }
+            var result = await response.Content.ReadFromJsonAsync<DeliveryResult>(cancellationToken: ct);
+            var outcome = result?.RequestId == id && result.DeliveryAttemptId is not null
+                ? result.Status switch { "SENT" => "SMTP_ACCEPTED", "FAILED" => "FAILED", "PENDING" => "IN_PROGRESS", _ => "INVALID_RESPONSE" }
+                : "INVALID_RESPONSE";
+            logger.LogInformation("IAM email delivery result. RequestId={RequestId}, Outcome={Outcome}, CorrelationId={CorrelationId}",
+                id, outcome, correlation);
+        }
+        catch (Exception)
+        {
+            // Includes cancelled/timeout/invalid responses. Never log the exception or any response/body/header.
+            logger.LogWarning("IAM email delivery unconfirmed. RequestId={RequestId}, Outcome={Outcome}", id, "UNCONFIRMED");
+        }
+    }
+    private sealed record Variable(string Name, string Value)
+    {
+        public override string ToString() => "[REDACTED]";
+    }
+    private sealed record DeliveryRequest(Guid RequestId, string TemplateCode, string Locale, Guid? RecipientAccountId,
+        string RecipientEmail, string? RecipientDisplayName, Variable[] TemplateVariables, string CorrelationId)
+    {
+        public override string ToString() => "[REDACTED]";
+    }
+    private sealed record DeliveryResult(Guid RequestId, Guid? DeliveryAttemptId, string? Status, string? Code);
+}

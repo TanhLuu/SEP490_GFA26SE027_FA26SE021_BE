@@ -10,7 +10,7 @@ namespace BizConnect.IAM.Infrastructure.Services;
 
 public sealed class UnconfiguredAccessInvitationMessageSender(ILogger<UnconfiguredAccessInvitationMessageSender> logger) : IAccessInvitationMessageSender
 {
-    public Task SendInvitationAsync(string email, string inviterDisplayName, string roleName, ScopeType type, Guid scopeId,
+    public Task SendInvitationAsync(Guid invitationId, string email, string inviterDisplayName, string roleName, ScopeType type, Guid scopeId,
         string rawToken, DateTimeOffset expiresAt, CancellationToken ct)
     {
         logger.LogWarning("Access invitation delivery is not configured; connect the Notification Service adapter.");

@@ -4,14 +4,15 @@ using BizConnect.Notification.Application.Administration;
 
 namespace BizConnect.Notification.Application.EmailDelivery;
 
-public sealed class SafeTemplateRenderer
+public sealed class SafeTemplateRenderer(bool allowDevelopmentLoopbackHttp = false)
 {
+    public void ValidateRequest(EmailDeliveryRequest request) => DeliveryPolicy.ValidateRequest(request, allowDevelopmentLoopbackHttp);
     private static readonly Regex Placeholder = new("\\{\\{([a-zA-Z][a-zA-Z0-9]*)\\}\\}", RegexOptions.CultureInvariant);
 
     public TransientEmail Render(ActiveEmailTemplate template, EmailDeliveryRequest request)
     {
         TemplatePolicy.Validate(template.Code, new(template.Locale, template.Subject, template.Body));
-        var variables = ValidateVariables(template.Code, request.TemplateVariables);
+        var variables = ValidateVariables(template.Code, request.TemplateVariables, allowDevelopmentLoopbackHttp);
         var referenced = Placeholder.Matches(template.Subject + "\n" + template.Body).Select(m => m.Groups[1].Value);
         if (referenced.Any(name => !variables.ContainsKey(name))) Invalid();
         var subject = ReplaceBounded(template.Subject, variables, 300);
@@ -21,26 +22,26 @@ public sealed class SafeTemplateRenderer
         var body = ReplaceBounded(template.Body, encoded, 200000);
         return new(request.RecipientEmail, request.RecipientDisplayName, subject, body);
     }
-    internal static IReadOnlyDictionary<string, string> ValidateVariables(string templateCode, IReadOnlyList<EmailVariable> supplied)
+    internal static IReadOnlyDictionary<string, string> ValidateVariables(string templateCode, IReadOnlyList<EmailVariable> supplied, bool allowDevelopmentLoopbackHttp = false)
     {
         var policy = TemplatePolicy.Variables(templateCode);
         var variables = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var variable in supplied)
         {
             if (variable is null || !policy.Allowed.Contains(variable.Name, StringComparer.Ordinal) || variable.Value is null ||
-                !variables.TryAdd(variable.Name, ValidateValue(variable.Name, variable.Value))) Invalid();
+                !variables.TryAdd(variable.Name, ValidateValue(variable.Name, variable.Value, allowDevelopmentLoopbackHttp))) Invalid();
         }
         if (policy.Required.Any(name => !variables.ContainsKey(name))) Invalid();
         return variables;
     }
-    private static string ValidateValue(string name, string value)
+    private static string ValidateValue(string name, string value, bool allowDevelopmentLoopbackHttp)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Any(char.IsControl) || value.Contains("{{", StringComparison.Ordinal) || value.Contains("}}", StringComparison.Ordinal)) Invalid();
         if (name == "actionUrl")
         {
             if (value.Length > 4096 || value.Any(char.IsWhiteSpace) || value.Contains("%0d", StringComparison.OrdinalIgnoreCase) ||
                 value.Contains("%0a", StringComparison.OrdinalIgnoreCase) || !Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
-                uri.Scheme != Uri.UriSchemeHttps || string.IsNullOrEmpty(uri.Host) || !string.IsNullOrEmpty(uri.UserInfo)) Invalid();
+                !(uri.Scheme == Uri.UriSchemeHttps || allowDevelopmentLoopbackHttp && uri.IsLoopback && uri.Scheme == Uri.UriSchemeHttp) || string.IsNullOrEmpty(uri.Host) || !string.IsNullOrEmpty(uri.UserInfo)) Invalid();
             return value;
         }
         if (value.Length > (name == "expiresAt" ? 120 : 256)) Invalid();

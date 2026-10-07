@@ -47,7 +47,7 @@ public sealed class AccountLifecycleService(
             Event("AccountRegistered", account.AccountId, now);
             return new RegisteredAccount(account.AccountId, account.Email, account.DisplayName, account.Status.ToString());
         }, ct);
-        await DeliverAsync(account, AccountActionTokenPurpose.EMAIL_VERIFICATION, token.RawToken, ct);
+        await DeliverAsync(account, AccountActionTokenPurpose.EMAIL_VERIFICATION, token.RawToken, now + options.EmailVerificationLifetime, ct);
         return result;
     }
 
@@ -96,15 +96,15 @@ public sealed class AccountLifecycleService(
                 ? account.Status == AccountStatus.PENDING_VERIFICATION && account.EmailVerifiedAt is null
                 : CanChangeCredential(account) && account.EmailVerifiedAt is not null);
             if (!eligible || await store.RecentlyIssuedAsync(found.AccountId, purpose, now - options.RequestCooldown, cancel))
-                return ((Account Account, GeneratedToken Token)?)null;
+                return ((Account Account, GeneratedToken Token, DateTimeOffset ExpiresAt)?)null;
             await store.InvalidateAsync(found.AccountId, purpose, now, cancel);
             var token = tokens.Generate();
             AddToken(found.AccountId, purpose, token.Hash, now);
             if (purpose == AccountActionTokenPurpose.PASSWORD_RESET) Event("PasswordResetRequested", found.AccountId, now);
-            return (account!, token);
+            return (account!, token, now + (purpose == AccountActionTokenPurpose.EMAIL_VERIFICATION ? options.EmailVerificationLifetime : options.PasswordResetLifetime));
         }, ct);
         if (delivery is { } message)
-            await DeliverAsync(message.Account, purpose, message.Token.RawToken, ct);
+            await DeliverAsync(message.Account, purpose, message.Token.RawToken, message.ExpiresAt, ct);
     }
 
     public Task ResetPasswordAsync(ResetPasswordRequest request, CancellationToken ct = default)
@@ -205,9 +205,9 @@ public sealed class AccountLifecycleService(
         });
     }
 
-    private async Task DeliverAsync(Account account, AccountActionTokenPurpose purpose, string token, CancellationToken ct)
+    private async Task DeliverAsync(Account account, AccountActionTokenPurpose purpose, string token, DateTimeOffset expiresAt, CancellationToken ct)
     {
-        try { await sender.SendAsync(account.Email, account.DisplayName, purpose, token, ct); }
+        try { await sender.SendAsync(account.AccountId, account.Email, account.DisplayName, purpose, token, expiresAt, ct); }
         catch (Exception)
         {
             // Best effort, after commit. Never log provider exceptions: they can contain token URLs.

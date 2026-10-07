@@ -13,7 +13,7 @@ public static class DeliveryPolicy
         "ASSOCIATION_STAFF_INVITATION" => "ASSOCIATION_STAFF_INVITATION_EMAIL",
         _ => throw new AdminFault(400, "EMAIL_TEMPLATE_NOT_SUPPORTED")
     };
-    public static void ValidateRequest(EmailDeliveryRequest request)
+    public static void ValidateRequest(EmailDeliveryRequest request, bool allowDevelopmentLoopbackHttp = false)
     {
         PersistedCode(request.TemplateCode);
         if (request.RequestId == Guid.Empty || request.RecipientAccountId == Guid.Empty ||
@@ -23,7 +23,7 @@ public static class DeliveryPolicy
             request.RecipientDisplayName is not null && (request.RecipientDisplayName.Length > 256 || request.RecipientDisplayName.Any(char.IsControl)) ||
             request.TemplateVariables is null || request.TemplateVariables.Count > 8)
             throw new AdminFault(400, "EMAIL_DELIVERY_INVALID");
-        SafeTemplateRenderer.ValidateVariables(PersistedCode(request.TemplateCode), request.TemplateVariables);
+        SafeTemplateRenderer.ValidateVariables(PersistedCode(request.TemplateCode), request.TemplateVariables, allowDevelopmentLoopbackHttp);
     }
     public static bool ValidAddress(string? value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 320 &&
         !value.Any(char.IsControl) && MailAddress.TryCreate(value, out var parsed) && parsed.Address == value;

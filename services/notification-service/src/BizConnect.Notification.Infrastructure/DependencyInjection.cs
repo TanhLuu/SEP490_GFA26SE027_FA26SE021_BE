@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Microsoft.Extensions.Hosting;
 using BizConnect.Notification.Application.Administration;
 using BizConnect.Notification.Infrastructure.Administration;
 using BizConnect.Notification.Application.EmailDelivery;
@@ -22,6 +23,8 @@ public static class DependencyInjection
             throw new InvalidOperationException("Notification requires its own notification_db/notification_user connection.");
         services.AddDbContext<NotificationDbContext>(options => options.UseNpgsql(connectionString));
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(sp => new SafeTemplateRenderer(sp.GetRequiredService<IHostEnvironment>().IsDevelopment()
+            && configuration.GetValue<bool>("InternalEmail:AllowDevelopmentLoopbackActionUrls")));
         services.AddSingleton<ICredentialKeySource, ExternalCredentialKeys>();
         services.AddSingleton<ICredentialCipher, CredentialCipher>();
         services.AddScoped<INotificationAdministration, NotificationAdministration>();
