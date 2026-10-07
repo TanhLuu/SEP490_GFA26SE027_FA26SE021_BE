@@ -73,6 +73,6 @@ public sealed class AdministrationPersistenceTests
         exception=await Assert.ThrowsAsync<PostgresException>(()=>fixture.SqlAsync("UPDATE notification_template_version SET is_active=true WHERE template_version_id=$1",first.TemplateVersionId)); Assert.Equal("23505",exception.SqlState);
         await Seed(fixture); var after=await Run(fixture,cipher,s=>s.GetTemplate(template.NotificationTemplateId,default));
         Assert.Equal(all.Versions,after.Versions); Assert.Equal(original.BodyTemplate,historical.BodyTemplate);
-        Assert.Equal(7,await inspect.NotificationTemplateVersions.CountAsync()); Assert.Empty(await inspect.DeliveryAttempts.ToListAsync());
+        Assert.Equal(8,await inspect.NotificationTemplateVersions.CountAsync()); Assert.Empty(await inspect.DeliveryAttempts.ToListAsync());
     }
 }

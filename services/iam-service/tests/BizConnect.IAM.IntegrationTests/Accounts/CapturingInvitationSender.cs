@@ -17,7 +17,7 @@ public sealed class CapturingInvitationSender : IAccessInvitationMessageSender
     public ConcurrentQueue<InvitationMessage> Messages { get; } = new();
     public bool Fail { get; set; }
     public Func<Task>? BeforeSend { get; set; }
-    public async Task SendInvitationAsync(string email, string inviter, string roleName, ScopeType type, Guid id, string token, DateTimeOffset expires, CancellationToken ct)
+    public async Task SendInvitationAsync(Guid invitationId, string email, string inviter, string roleName, ScopeType type, Guid id, string token, DateTimeOffset expires, CancellationToken ct)
     {
         if (BeforeSend is not null) await BeforeSend();
         Messages.Enqueue(new() { Email = email, Token = token, RoleName = roleName, ScopeType = type, ScopeId = id });

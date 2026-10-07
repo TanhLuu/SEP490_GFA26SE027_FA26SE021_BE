@@ -181,7 +181,7 @@ public sealed class AccessInvitationService(IAuthorizationStore transactions, IA
     }
     private async Task DeliverAsync(Delivery delivery, CancellationToken ct)
     {
-        try { await sender.SendInvitationAsync(delivery.Invitation.InviteeEmail, delivery.Inviter, delivery.Role, Scope(delivery.Invitation).Type,
+        try { await sender.SendInvitationAsync(delivery.Invitation.InvitationId, delivery.Invitation.InviteeEmail, delivery.Inviter, delivery.Role, Scope(delivery.Invitation).Type,
             delivery.Invitation.TargetScopeId, delivery.Token, delivery.Invitation.ExpiresAt, ct); }
         catch (Exception) { /* Committed invitation survives delivery failure; resend after cooldown. Provider exceptions may contain the token. */ }
     }

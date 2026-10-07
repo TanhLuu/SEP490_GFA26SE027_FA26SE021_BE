@@ -14,7 +14,10 @@
     {
       "topicId": "62000000-0000-4000-8000-000000000003", "topicCode": "ASSOCIATION_STAFF_INVITATION", "topicName": "Association Staff invitation", "mandatory": true,
       "id": "63000000-0000-4000-8000-000000000003", "code": "ASSOCIATION_STAFF_INVITATION_EMAIL", "name": "Association Staff onboarding",
-      "versions": [ { "id": "64000000-0000-4000-8000-000000000003", "number": 1, "channel": "EMAIL", "locale": "vi-VN", "subject": "Lời mời tham gia hiệp hội BizConnect", "body": "Bạn được mời tham gia {{associationName}}. Hãy mở {{actionUrl}} trước {{expiresAt}}. IAM xác thực người nhận và xử lý lời mời." } ]
+      "versions": [
+        { "id": "64000000-0000-4000-8000-000000000003", "number": 1, "channel": "EMAIL", "locale": "vi-VN", "subject": "Lời mời tham gia hiệp hội BizConnect", "body": "Bạn được mời tham gia {{associationName}}. Hãy mở {{actionUrl}} trước {{expiresAt}}. IAM xác thực người nhận và xử lý lời mời." },
+        { "id": "64000000-0000-4000-8000-000000000004", "number": 2, "channel": "EMAIL", "locale": "vi-VN", "subject": "Lời mời nhân viên BizConnect", "body": "<p>{{inviterDisplayName}} mời bạn tham gia với vai trò {{roleName}}.</p><p><a href=\"{{actionUrl}}\">Kiểm tra và nhận lời mời</a> trước {{expiresAt}}. IAM xác thực người nhận và xử lý lời mời.</p>" }
+      ]
     }
   ]
 }

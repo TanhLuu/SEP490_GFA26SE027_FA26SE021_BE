@@ -9,7 +9,7 @@ namespace BizConnect.IAM.Application.Abstractions;
 /// <summary>Confidential post-commit invitation delivery. Transport failures must not log the token or persist it in events.</summary>
 public interface IAccessInvitationMessageSender
 {
-    Task SendInvitationAsync(string email, string inviterDisplayName, string roleName, ScopeType type, Guid scopeId,
+    Task SendInvitationAsync(Guid invitationId, string email, string inviterDisplayName, string roleName, ScopeType type, Guid scopeId,
         string rawToken, DateTimeOffset expiresAt, CancellationToken ct);
 }
 /// <summary>Email-bound invitation persistence; acceptance/cancellation are conditional single-winner transitions.</summary>

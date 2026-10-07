@@ -63,4 +63,16 @@ public sealed class DeliveryPolicyTests
         Assert.Equal("SMTP_PROVIDER_ERROR",new EmailTransportResult((TransportCategory)999).Code);
         Assert.False(new EmailTransportResult(TransportCategory.AuthenticationFailed).Success);
     }
+    [Fact]
+    public void Development_loopback_urls_require_explicit_renderer_opt_in_and_never_allow_remote_http()
+    {
+        var request = Request();
+        EmailDeliveryRequest WithUrl(string url) => request with { TemplateVariables = request.TemplateVariables.Select(v => v.Name == "actionUrl" ? v with { Value = url } : v).ToArray() };
+        var local = WithUrl("http://localhost:5173/accept-invitation?token=transient");
+        Assert.Throws<AdminFault>(() => Renderer.Render(Template(), local));
+        var development = new SafeTemplateRenderer(true);
+        development.ValidateRequest(local);
+        Assert.Contains("http://localhost:5173/", development.Render(Template(), local).HtmlBody);
+        Assert.Throws<AdminFault>(() => development.ValidateRequest(WithUrl("http://web.example.test/action?token=x")));
+    }
 }

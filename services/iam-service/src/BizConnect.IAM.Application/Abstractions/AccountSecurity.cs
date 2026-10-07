@@ -30,6 +30,6 @@ public interface ISecureTokenService
 /// <summary>Confidential post-commit delivery port. Raw tokens must never enter logs, Inbox or Outbox payloads.</summary>
 public interface IAccountActionMessageSender
 {
-    Task SendAsync(string email, string displayName, AccountActionTokenPurpose purpose,
-        string rawToken, CancellationToken cancellationToken);
+    Task SendAsync(Guid accountId, string email, string displayName, AccountActionTokenPurpose purpose,
+        string rawToken, DateTimeOffset expiresAt, CancellationToken cancellationToken);
 }

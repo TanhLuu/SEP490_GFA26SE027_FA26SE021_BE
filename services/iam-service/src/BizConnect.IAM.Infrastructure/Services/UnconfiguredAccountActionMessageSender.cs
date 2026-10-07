@@ -8,8 +8,8 @@ namespace BizConnect.IAM.Infrastructure.Services;
 public sealed class UnconfiguredAccountActionMessageSender(ILogger<UnconfiguredAccountActionMessageSender> logger)
     : IAccountActionMessageSender
 {
-    public Task SendAsync(string email, string displayName, AccountActionTokenPurpose purpose,
-        string rawToken, CancellationToken cancellationToken)
+    public Task SendAsync(Guid accountId, string email, string displayName, AccountActionTokenPurpose purpose,
+        string rawToken, DateTimeOffset expiresAt, CancellationToken cancellationToken)
     {
         logger.LogWarning("Account action delivery is not configured; connect the Notification Service adapter.");
         return Task.CompletedTask;

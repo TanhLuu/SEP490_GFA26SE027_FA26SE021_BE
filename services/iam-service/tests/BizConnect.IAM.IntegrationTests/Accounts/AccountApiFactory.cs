@@ -31,7 +31,7 @@ public sealed class CapturingSender : IAccountActionMessageSender
 {
     public ConcurrentQueue<CapturedMessage> Messages { get; } = new();
     public bool Fail { get; set; }
-    public Task SendAsync(string email, string displayName, AccountActionTokenPurpose purpose, string rawToken, CancellationToken ct)
+    public Task SendAsync(Guid accountId, string email, string displayName, AccountActionTokenPurpose purpose, string rawToken, DateTimeOffset expiresAt, CancellationToken ct)
     {
         if (Fail) throw new InvalidOperationException("Test provider exception with secret " + rawToken);
         Messages.Enqueue(new() { Email = email, Token = rawToken, Purpose = purpose });

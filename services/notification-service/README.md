@@ -6,7 +6,7 @@ Email core đã triển khai cho EMAIL_VERIFICATION, PASSWORD_RESET và ASSOCIAT
 
 ## Cấu trúc và database
 
-.NET8; solution độc lập gồm Domain, Application, Infrastructure, API, UnitTests và IntegrationTests. Application phụ thuộc IEmailTransport; Infrastructure triển khai MailKit4.18.1, EF Core8.0.11/Npgsql8.0.8 và PostgreSQL. Tests độc lập dùng controlled IAM HTTP responses và producer requests; không tham chiếu implementation/test project IAM. IAM caller/sender adapter là EXTERNAL DEPENDENCY / NOT PART OF THIS NOTIFICATION BRANCH; scaffold IAM của monorepo được giữ nguyên từ merge-base.
+.NET8; solution độc lập gồm Domain, Application, Infrastructure, API, UnitTests và IntegrationTests. Application phụ thuộc IEmailTransport; Infrastructure triển khai MailKit4.18.1, EF Core8.0.11/Npgsql8.0.8 và PostgreSQL. Tests độc lập dùng controlled IAM HTTP responses và producer requests; không tham chiếu implementation/test project IAM. IAM caller adapter được triển khai riêng trong IAM Infrastructure, giao tiếp private REST không ProjectReference/DB access. [IAM→Notification runbook](../../docs/IAM-NOTIFICATION-EMAIL-INTEGRATION.md) ghi deployment keys, active-version prerequisites, Web action contract và local SMTP evidence.
 
 Database `notification_db`, application user `notification_user`, **13 business tables /3 migrations /8 internal FKs /53 CHECKs**. Không cross-service FK. __EFMigrationsHistory là metadata.
 

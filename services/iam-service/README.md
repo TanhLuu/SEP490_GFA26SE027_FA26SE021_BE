@@ -166,15 +166,15 @@ Tách reference/system seed khỏi demo seed; Development-only + explicit flag; 
 
 ## Reset-password delivery ownership and current status
 
-Real email delivery: **NOT CONFIGURED / chưa implement provider**. IAM `AccountLifecycleService` xử lý forgot-password: normalize email, eligibility/cooldown; tạo 32 random bytes qua `SecureTokenService`, lưu SHA-256 `token_hash` trong AccountActionToken/PASSWORD_RESET, expiry mặc định 30 phút, invalidate token cũ. Sau commit đưa raw token tạm trong memory tới `IAccountActionMessageSender.SendAsync(email, displayName, purpose, rawToken, ct)`. Response 202 không trả token; Outbox `PasswordResetRequested` chỉ có event/account metadata, không chứa token/reset link.
+Email adapter **IMPLEMENTED, disabled until operator configuration**. IAM `AccountLifecycleService` xử lý forgot-password: normalize email, eligibility/cooldown; tạo 32 random bytes qua `SecureTokenService`, lưu SHA-256 `token_hash` trong AccountActionToken/PASSWORD_RESET, expiry mặc định 30 phút, invalidate token cũ. Sau commit đưa raw token tạm trong memory, account ID và expiry tới `NotificationEmailSender`. Response 202 không trả token; Outbox `PasswordResetRequested` chỉ có event/account metadata, không chứa token/reset link.
 
-Runtime Development dùng `UnconfiguredAccountActionMessageSender`, đăng ký trong IAM `Infrastructure/DependencyInjection.cs`: chỉ warning không chứa email/token, không gửi/capture token. `CapturingSender` chỉ dùng memory trong test `Accounts/AccountApiFactory.cs`; Swagger local không có captured reset link. Delivery failure sau commit được sanitize/swallow; không raw-token retry queue; cần request lại sau cooldown khi adapter hoạt động.
+Runtime DI dùng `NotificationEmailSender` cho cả account và staff invitation, qua authenticated private Notification HTTP. `NotificationEmail:Enabled=false` mặc định chỉ warning NOT_CONFIGURED không chứa email/token. `CapturingSender` chỉ dùng memory trong test; Swagger không có captured reset link. Delivery failure sau commit được sanitize/swallow; không raw-token retry queue; request lại sau cooldown khi adapter hoạt động.
 
 IAM reset-password validate policy, consume single-use atomically với expiry/invalidation checks, đổi adaptive credential, rotate stamp, invalidate reset tokens và revoke sessions/refresh tokens trong transaction. Notification không đổi password/security state.
 
-Notification chỉ có scaffold: `services/notification-service/src/BizConnect.Notification.API/Program.cs`, `appsettings.json`, `appsettings.Development.json`; Infrastructure `DependencyInjection.cs` chỉ đăng ký DbContext. **Chưa có SMTP/Gmail/provider, email options hay IAM delivery adapter**. Chưa có email config keys thực tế hoặc frontend reset URL/base URL; không giả định URL FE.
+Notification triển khai runtime SMTP administration, encrypted credentials, template versions, private producer authentication và durable attempts. [Integration/config/action URL runbook](../../docs/IAM-NOTIFICATION-EMAIL-INTEGRATION.md) liệt kê config keys, template mapping, replay và failure semantics.
 
-Provider, templates, attempts/retry/status sau này thuộc `services/notification-service`; thêm confidential IAM sender adapter và cấu hình client reset URL ở delivery boundary. Secrets thuộc Notification API user-secrets, environment hoặc deployment secret store, không appsettings/Git. Nếu chọn Gmail SMTP, không dùng mật khẩu Gmail thường; App Password/OAuth secret cũng ở secret store. Task này không gửi email, không thêm SMTP keys, không claim Gmail hoạt động.
+Provider, templates và attempt status thuộc Notification. Secrets thuộc environment/deployment secret store, không appsettings/Git. Local MailKit→TCP SMTP acceptance đã kiểm chứng; external SMTP/mailbox NOT VERIFIED. Web verify/reset dùng query `token`; invitation cần separate Web recipient-route fix trong runbook. Không tự tạo Mobile deep links.
 
 ## Local Development Secrets
 
@@ -399,10 +399,9 @@ occurredAt, eventVersion. The dispatcher is described below.
 
 ### Delivery boundary
 
-IAccountActionMessageSender receives raw tokens in memory after commit. The default
-UnconfiguredAccountActionMessageSender deliberately does not deliver email or retain
-tokens; it emits only a generic transport-not-configured warning. Connect a real
-Notification Service adapter later. Provider failure does not undo committed data,
+IAccountActionMessageSender receives raw tokens in memory after commit. The registered
+NotificationEmailSender sends one authenticated private request when externally configured;
+otherwise it emits a safe transport-not-configured warning. Provider failure does not undo committed data,
 and provider exception text is not logged because it might contain secret URLs.
 After cooldown, resend/forgot-password can replace an undelivered token.
 There is no durable raw-token retry queue, debug token endpoint or token response.
@@ -925,8 +924,8 @@ scoped authorization rules. Production Unit relationships remain fail-closed bec
 Tokens reuse the existing CSPRNG: 32 random bytes, Base64Url (43 characters), SHA-256
 of the encoded raw token stored in token_hash. Raw tokens are never persisted, queued
 in Outbox or logged. They are sent only after commit through
-IAccessInvitationMessageSender. The default adapter reports only that delivery is
-unconfigured; Notification has no compatible delivery contract or consumer yet. Delivery failure leaves
+IAccessInvitationMessageSender. The registered NotificationEmailSender uses the authenticated
+private delivery contract; disabled/missing configuration logs NOT_CONFIGURED. Delivery failure leaves
 the committed invitation intact; recover using resend after cooldown. No raw token
 is returned by the management API. Tests capture delivery through a fake sender.
 
@@ -1052,8 +1051,9 @@ Atomic Outbox events include AccessInvitationCreated/Resent/Cancelled/Accepted,
 InvitedAccountCreated, RoleAssignmentGranted, AccountSuspended/Reactivated/Locked/
 Unlocked/Deactivated, AccountSessionsForceRevoked and SuperAdminBootstrapped. Payloads
 contain IDs, scope, action, time, source or bounded reason; no token/password/hash,
-security stamp or MFA secret. Transport-neutral dispatch is implemented; actual broker and confidential notification adapters
-require a deployment transport decision. IAM never accesses another service database.
+security stamp or MFA secret. Transport-neutral dispatch is implemented; the actual broker publisher
+still requires a deployment transport decision. The separate confidential Notification HTTP adapter is implemented.
+IAM never accesses another service database.
 
 Safe errors include INVITATION_INVALID, INVITATION_ALREADY_PENDING,
 INVITATION_NO_LONGER_AUTHORIZED, INVITATION_EMAIL_MISMATCH, INVITATION_ROLE_INVALID,

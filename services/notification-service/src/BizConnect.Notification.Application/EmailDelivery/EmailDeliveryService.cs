@@ -9,7 +9,7 @@ public sealed class EmailDeliveryService(IEmailDeliveryStore store, SafeTemplate
     {
         try
         {
-            DeliveryPolicy.ValidateRequest(request);
+            renderer.ValidateRequest(request);
             var identity = new DeliveryIdentity(request.RequestId, request.RecipientAccountId, request.TemplateCode, request.Locale);
             var existing = await store.FindAsync(identity, ct);
             if (existing is not null) return existing;

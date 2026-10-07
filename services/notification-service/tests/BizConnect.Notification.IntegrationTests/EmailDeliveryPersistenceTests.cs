@@ -83,7 +83,7 @@ public sealed class EmailDeliveryPersistenceTests
         {
             var persistedCode=DeliveryPolicy.PersistedCode(logicalCode);
             var securityTemplate=await inspect.NotificationTemplates.SingleAsync(t=>t.Code==persistedCode);
-            var securityVersion=await inspect.NotificationTemplateVersions.SingleAsync(v=>v.NotificationTemplateId==securityTemplate.NotificationTemplateId);
+            var securityVersion=await inspect.NotificationTemplateVersions.SingleAsync(v=>v.NotificationTemplateId==securityTemplate.NotificationTemplateId && v.VersionNo==1);
             await Run(fixture,cipher,s=>s.SetTemplateVersionActive(securityTemplate.NotificationTemplateId,securityVersion.TemplateVersionId,new(null),default));
             var securityRequest=Request("other-action-"+Guid.NewGuid().ToString("N")) with{TemplateCode=logicalCode};
             if(logicalCode=="ASSOCIATION_STAFF_INVITATION")securityRequest=securityRequest with{TemplateVariables=securityRequest.TemplateVariables.Append(new EmailVariable("associationName","<img src=x onerror=alert(1)>")).ToArray()};
