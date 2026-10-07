@@ -9,8 +9,7 @@ public sealed class SurveyAudienceValidation(IContentMembershipBoundary membersh
 {
     public async Task ValidateAsync(Survey survey, CancellationToken ct)
     {
-        foreach (var target in survey.Audiences.Where(a => a.AudienceType != "ALL_MEMBERS"))
-            if (!await membership.ValidateAudienceAsync(survey.TenantId, new AudienceTarget(target.AudienceType, target.AudienceId!.Value), ct))
-                throw new ArgumentException("Invalid survey audience.");
+        var targets = survey.Audiences.Where(a => a.AudienceType != "ALL_MEMBERS").Select(a => new AudienceTarget(a.AudienceType, a.AudienceId!.Value)).ToArray();
+        if (!await membership.ValidateAudiencesAsync(survey.TenantId, targets, ct)) throw new ArgumentException("Audience is not valid for this tenant.");
     }
 }

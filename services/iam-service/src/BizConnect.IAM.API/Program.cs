@@ -69,6 +69,8 @@ builder.Services.AddOptions<InvitationRateLimitOptions>().Bind(builder.Configura
     .Validate(x => x.PermitLimit > 0 && x.PermitLimit <= 10000 && x.WindowSeconds > 0 && x.WindowSeconds <= 3600,
         "Invitation rate limit configuration is invalid.").ValidateOnStart();
 
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.IAM.API.Extensions.CommunityLookupAuthentication>(BizConnect.IAM.API.Extensions.CommunityLookupAuthentication.SchemeName, _ => { });
+
 var app = builder.Build();
 
 app.UseForwardedHeaders();

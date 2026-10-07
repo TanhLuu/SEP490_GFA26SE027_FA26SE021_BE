@@ -19,6 +19,11 @@ public interface IContentMembershipBoundary
     // MEMBERSHIP_TIER / ORGANIZATION_UNIT: target exists within this tenant.
     // False means invalid. Transport failures/timeouts must become ExternalDependencyUnavailableException.
     Task<bool> ValidateAudienceAsync(Guid tenantId, AudienceTarget target, CancellationToken ct);
+    async Task<bool> ValidateAudiencesAsync(Guid tenantId, IReadOnlyList<AudienceTarget> targets, CancellationToken ct)
+    {
+        foreach (var target in targets) if (!await ValidateAudienceAsync(tenantId, target, ct)) return false;
+        return true;
+    }
     Task<ContentReaderContext> ResolveReaderAsync(Guid tenantId, Guid accountId, Guid? companyId, CancellationToken ct);
 }
 

@@ -83,13 +83,14 @@ public sealed class BusinessApi : IAsyncDisposable
     public ControlledIam Iam { get; } = new();
     public HttpClient Client { get; }
     public IServiceProvider Services => factory.Services;
-    public BusinessApi(TestDatabase database, ITargetTenantValidation? tenantValidation = null, IBillingMembershipFeeClient? billing = null)
+    public BusinessApi(TestDatabase database, ITargetTenantValidation? tenantValidation = null, IBillingMembershipFeeClient? billing = null, IReadOnlyDictionary<string,string>? settings = null)
     {
         using var context = database.OpenContext();
         var connection = context.Database.GetConnectionString()!;
         factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Development");
+            if (settings is not null) foreach (var x in settings) builder.UseSetting(x.Key,x.Value);
             builder.UseSetting("ConnectionStrings:DefaultConnection", connection);
             builder.ConfigureLogging(logs => logs.ClearProviders());
             builder.ConfigureServices(services =>

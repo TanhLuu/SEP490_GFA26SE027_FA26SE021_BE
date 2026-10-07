@@ -25,6 +25,7 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         services.AddDbContext<IAMDbContext>(options => options.UseNpgsql(connectionString));
         services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<BizConnect.IAM.Application.Features.Community.Queries.ICommunityAccountReader, CommunityAccountReader>();
         services.AddOptions<PasswordPolicyOptions>().Bind(configuration.GetSection("PasswordPolicy"))
             .Validate(x => x.MinimumLength >= 8 && x.MaximumLength >= x.MinimumLength && x.MaximumLength <= 128
                 && x.RequireUppercase && x.RequireLowercase && x.RequireDigit && x.RequireNonAlphanumeric,

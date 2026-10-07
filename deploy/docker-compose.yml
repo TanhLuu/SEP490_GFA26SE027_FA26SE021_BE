@@ -92,6 +92,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=iam_db;Username=iam_user;Password=${IAM_DB_PASSWORD:-iam_dev_password}"
+      CommunityLookupAuthentication__Issuer: "${COMMUNITY_LOOKUP_ISSUER:-}"
+      CommunityLookupAuthentication__KeyId: "${COMMUNITY_LOOKUP_KEY_ID:-}"
+      CommunityLookupAuthentication__PublicKeyPem: "${COMMUNITY_LOOKUP_PUBLIC_KEY_PEM:-}"
     ports:
       - "5100:8080"
     depends_on:
@@ -105,6 +108,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=platform_tenant_db;Username=platform_tenant_user;Password=${PLATFORM_TENANT_DB_PASSWORD:-platform_tenant_dev_password}"
+      CommunityLookupAuthentication__Issuer: "${COMMUNITY_LOOKUP_ISSUER:-}"
+      CommunityLookupAuthentication__KeyId: "${COMMUNITY_LOOKUP_KEY_ID:-}"
+      CommunityLookupAuthentication__PublicKeyPem: "${COMMUNITY_LOOKUP_PUBLIC_KEY_PEM:-}"
       Jwt__Issuer: "${IAM_JWT_ISSUER:-}"
       Jwt__Audience: "${IAM_JWT_AUDIENCE:-}"
       Jwt__KeyId: "${IAM_JWT_KEY_ID:-}"
@@ -123,6 +129,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=company_membership_db;Username=company_membership_user;Password=${COMPANY_MEMBERSHIP_DB_PASSWORD:-company_membership_dev_password}"
+      CommunityLookupAuthentication__Issuer: "${COMMUNITY_LOOKUP_ISSUER:-}"
+      CommunityLookupAuthentication__KeyId: "${COMMUNITY_LOOKUP_KEY_ID:-}"
+      CommunityLookupAuthentication__PublicKeyPem: "${COMMUNITY_LOOKUP_PUBLIC_KEY_PEM:-}"
       RabbitMQ__Enabled: ${COMPANY_RABBITMQ_ENABLED:-false}
       RabbitMQ__HostName: rabbitmq
       RabbitMQ__Port: "5672"
@@ -151,6 +160,12 @@ services:
       Jwt__KeyId: "${IAM_JWT_KEY_ID:-}"
       Jwt__PublicKeyPem: "${IAM_JWT_PUBLIC_KEY_PEM:-}"
       Jwt__IamBaseUrl: "${IAM_HTTPS_BASE_URL:-}"
+      PlatformCapabilities__BaseUrl: "${COMMUNITY_PLATFORM_BASE_URL:-http://platform-tenant-service:8080/}"
+      PlatformCapabilities__AllowedAuthority: "${COMMUNITY_PLATFORM_AUTHORITY:-platform-tenant-service:8080}"
+      PlatformCapabilities__AllowLocalHttp: "${COMMUNITY_ALLOW_LOCAL_HTTP:-false}"
+      CommunityLookupServiceAuthentication__Issuer: "${COMMUNITY_LOOKUP_ISSUER:-}"
+      CommunityLookupServiceAuthentication__KeyId: "${COMMUNITY_LOOKUP_KEY_ID:-}"
+      CommunityLookupServiceAuthentication__PrivateKeyPem: "${COMMUNITY_LOOKUP_PRIVATE_KEY_PEM:-}"
       CompanyMembership__BaseUrl: "${COMMUNITY_COMPANY_BASE_URL:-http://company-membership-service:8080/}"
       CompanyMembership__AllowedAuthority: "${COMMUNITY_COMPANY_AUTHORITY:-company-membership-service:8080}"
       CompanyMembership__AllowLocalHttp: "${COMMUNITY_ALLOW_LOCAL_HTTP:-false}"

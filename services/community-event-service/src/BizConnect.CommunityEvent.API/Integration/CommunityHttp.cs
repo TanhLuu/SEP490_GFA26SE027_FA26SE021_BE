@@ -14,7 +14,7 @@ public static class CommunityHttp
             || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0
             || uri.Authority != config[section + ":AllowedAuthority"] || (uri.Scheme != "https" &&
                 !(environment.IsDevelopment() && config.GetValue<bool>(section + ":AllowLocalHttp") && uri.Scheme == "http"
-                  && (uri.IsLoopback || uri.Host is "ai-service" or "company-membership-service"))))
+                  && (uri.IsLoopback || uri.Host is "ai-service" or "company-membership-service" or "platform-tenant-service"))))
             throw new ExternalDependencyUnavailableException();
         return uri;
     }
@@ -35,7 +35,7 @@ public static class CommunityHttp
             throw new ArgumentException("Invalid integration header.");
         return values.Value[0];
     }
-    public static async Task<JsonDocument?> JsonAsync(HttpClient http, HttpRequestMessage request, CancellationToken ct, bool missing = false)
+    public static async Task<JsonDocument?> JsonAsync(HttpClient http, HttpRequestMessage request, CancellationToken ct, bool missing = false, int maxBytes = 131072)
     {
         try
         {
@@ -44,13 +44,13 @@ public static class CommunityHttp
             if (response.StatusCode == HttpStatusCode.Forbidden) throw new ForbiddenException();
             if (response.StatusCode == HttpStatusCode.Conflict) throw new ConflictException();
             if (missing && response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.NoContent) return null;
-            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > 131072
+            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > maxBytes
                 || response.Content.Headers.ContentType?.MediaType != "application/json") throw new ExternalDependencyUnavailableException();
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
             using var buffer = new MemoryStream(); var bytes = new byte[8192]; int count;
             while ((count = await stream.ReadAsync(bytes, ct)) > 0)
             {
-                if (buffer.Length + count > 131072) throw new ExternalDependencyUnavailableException();
+                if (buffer.Length + count > maxBytes) throw new ExternalDependencyUnavailableException();
                 buffer.Write(bytes, 0, count);
             }
             return JsonDocument.Parse(buffer.ToArray(), new JsonDocumentOptions { MaxDepth = 32 });

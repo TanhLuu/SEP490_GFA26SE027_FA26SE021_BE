@@ -89,6 +89,7 @@ public static class DependencyInjection
         services.AddScoped<InvoiceOutboxDispatcher>();
         services.AddScoped<IInitialSubscriptionPayment, InitialSubscriptionPayment>();
         services.AddScoped<ITenantOperationsRepository, TenantOperationsRepository>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.Features.Community.Queries.IVotingCapabilityReader, VotingCapabilityReader>();
         services.AddScoped<IAiEntitlementSource, AiEntitlementSource>();
         services.AddScoped<AiEntitlementSync>();
         services.AddHttpClient<IAiEntitlementClient, AiEntitlementClient>(client => client.Timeout = TimeSpan.FromSeconds(15))

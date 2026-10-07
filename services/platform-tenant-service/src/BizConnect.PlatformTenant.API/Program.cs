@@ -18,6 +18,8 @@ builder.Services.AddPlatformTenantAuthentication(builder.Configuration);
 builder.Services.AddPlatformTenantSwagger();
 builder.Services.AddPlatformTenantHealthChecks();
 
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.PlatformTenant.API.Authentication.CommunityLookupAuthentication>(BizConnect.PlatformTenant.API.Authentication.CommunityLookupAuthentication.SchemeName, _ => { });
+
 var app = builder.Build();
 
 // Operator mode only: no listener, no caller-supplied claims, no hosted workers.

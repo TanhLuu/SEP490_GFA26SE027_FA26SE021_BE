@@ -29,6 +29,7 @@ namespace BizConnect.CommunityEvent.IntegrationTests;
 internal sealed class ContentTestHost : WebApplicationFactory<Program>
 {
     public IamFixture Iam { get; } = new();
+    public Action<IWebHostBuilder>? IntegrationConfigure { get; set; }
     private readonly SqliteConnection _connection = new("Data Source=:memory:");
     private readonly bool _useMembershipFake;
     private readonly bool _useVotingFake;
@@ -108,6 +109,7 @@ internal sealed class ContentTestHost : WebApplicationFactory<Program>
                 services.AddSingleton<IContentMembershipBoundary>(Membership);
             }
         });
+        IntegrationConfigure?.Invoke(builder);
     }
 
     public async Task<HttpClient> InitializeAsync()

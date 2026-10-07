@@ -18,9 +18,8 @@ public sealed class ContentPreparation(IContentRepository repository, ICurrentAc
 
     public async Task VerifyAudiences(Article article, CancellationToken ct)
     {
-        foreach (var audience in article.Audiences)
-            if (!await membership.ValidateAudienceAsync(article.TenantId, new(audience.AudienceType, audience.AudienceId), ct))
-                throw new ArgumentException("Audience is not valid for this tenant.");
+        if (!await membership.ValidateAudiencesAsync(article.TenantId, article.Audiences.Select(a => new AudienceTarget(a.AudienceType, a.AudienceId)).ToArray(), ct))
+            throw new ArgumentException("Audience is not valid for this tenant.");
     }
 
     public async Task<ContentReaderContext> Reader(Guid tenantId, Guid accountId, CancellationToken ct)
