@@ -82,7 +82,7 @@ public sealed class EventPlanningTests
         foreach (var proposal in new[] { null!, Proposal with { Title = "" }, Proposal with { Title = new string('x', 251) },
             Proposal with { Description = new string('x', 10001) }, Proposal with { Topics = null! },
             Proposal with { Topics = Enumerable.Repeat("topic", 21).ToArray() },
-            Proposal with { Checklist = [new string('x', 501)] }, Proposal with { Risks = [null!] },
+            Proposal with { Checklist = [new string('x', 1001)] }, Proposal with { Risks = [null!] },
             Proposal with { Agenda = [null!] }, Proposal with { Agenda = [new("Agenda", StartsAt: Start)] },
             Proposal with { Agenda = [new("Agenda", StartsAt: Start, EndsAt: Start)] } })
             Assert.Throws<ExternalDependencyUnavailableException>(() => EventPlanningValidation.ValidateProposal(proposal));

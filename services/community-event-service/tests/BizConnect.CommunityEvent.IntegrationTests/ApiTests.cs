@@ -20,13 +20,12 @@ namespace BizConnect.CommunityEvent.IntegrationTests;
 public sealed class ApiTests
 {
     private const string Key = "test-only-signing-key-at-least-32-bytes-long";
+    private static readonly IamFixture Iam = new();
     private static WebApplicationFactory<Program> Factory() => new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:DefaultConnection", "Host=127.0.0.1;Port=1;Database=community_event_db;Username=test;Password=test;Timeout=1");
-        builder.UseSetting("Jwt:Issuer", "test-issuer");
-        builder.UseSetting("Jwt:Audience", "test-audience");
-        builder.UseSetting("Jwt:SigningKey", Key);
+        Iam.Configure(builder);
         builder.ConfigureLogging(logging => logging.ClearProviders());
         builder.ConfigureServices(services =>
         {
@@ -38,11 +37,8 @@ public sealed class ApiTests
     private static string Token(Guid tenant, string issuer = "test-issuer", string audience = "test-audience",
         string key = Key, bool expired = false)
     {
-        var now = DateTime.UtcNow;
-        return new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(issuer, audience,
-            [new("sub", Guid.NewGuid().ToString()), new("role", "ASSOCIATION_ADMIN"), new("tenant_id", tenant.ToString())],
-            now.AddHours(-2), expired ? now.AddHours(-1) : now.AddMinutes(5),
-            new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)), SecurityAlgorithms.HmacSha256)));
+        return Iam.Token([new("sub", Guid.NewGuid().ToString()), new("role", "ASSOCIATION_ADMIN"), new("tenant_id", tenant.ToString())],
+            issuer == "test-issuer" ? "content-tests" : issuer, audience == "test-audience" ? "content-tests" : audience, key != Key, expired);
     }
 
     [Fact]
@@ -62,7 +58,7 @@ public sealed class ApiTests
         using var client = factory.CreateClient();
         var tenant = Guid.NewGuid();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(tenant));
-        var response = await client.GetAsync($"/test/authorization/{(ownTenant ? tenant : Guid.NewGuid())}");
+        var response = await client.GetAsync($"/test/tenants/{(ownTenant ? tenant : Guid.NewGuid())}");
         Assert.Equal(expected, response.StatusCode);
         if (!ownTenant) Assert.Contains("traceId", await response.Content.ReadAsStringAsync());
     }
@@ -126,7 +122,7 @@ public sealed class ApiTests
 [ApiController]
 public sealed class AuthorizationFixtureController(ICommunityAccessAuthorizer authorizer) : ControllerBase
 {
-    [HttpGet("/test/authorization/{tenantId:guid}")]
+    [HttpGet("/test/tenants/{tenantId:guid}")]
     public IActionResult Check(Guid tenantId)
     {
         authorizer.EnsureTenantPermission(tenantId, CommunityPermissions.CONTENT_MANAGE);

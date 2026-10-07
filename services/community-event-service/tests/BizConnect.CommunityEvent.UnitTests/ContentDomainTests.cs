@@ -207,6 +207,16 @@ public sealed class ContentDomainTests
     }
 
     [Fact]
+    public void UnknownUnitContextIsUnavailableRatherThanKnownNonmembership()
+    {
+        var article = Draft("TARGETED", [new("ORGANIZATION_UNIT", Guid.NewGuid())]);
+        article.Publish(Now);
+        var reader = ContentReaderContext.AccountOnly(Tenant, Account) with { ActiveMembership = true, OrganizationUnitsVerified = false };
+        Assert.Throws<ExternalDependencyUnavailableException>(() => ContentReadPolicy.CanRead(article, reader));
+        Assert.False(ContentReadPolicy.CanRead(article, reader with { OrganizationUnitsVerified = true }));
+    }
+
+    [Fact]
     public async Task MissingProductionConnectorFailsClosed()
     {
         var boundary = new UnavailableContentMembershipBoundary();

@@ -377,7 +377,8 @@ public sealed class ContentApiTests
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.PostAsJsonAsync(host.Articles,
             Write("TARGETED", [new("ACCOUNT", host.Account)]))).StatusCode);
         var members = await Publish(client, host, await Create(client, host, Write("MEMBERS_ONLY")));
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync($"{host.Feed}/{members.ArticleId}")).StatusCode);
+        // A verified AA has no Company context: known non-member, so hidden resource rather than dependency outage.
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{host.Feed}/{members.ArticleId}")).StatusCode);
         var publicArticle = await Publish(client, host, await Create(client, host));
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"{host.Feed}/{publicArticle.ArticleId}")).StatusCode);
     }

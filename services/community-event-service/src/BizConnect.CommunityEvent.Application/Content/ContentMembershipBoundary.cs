@@ -7,7 +7,7 @@ namespace BizConnect.CommunityEvent.Application.Content;
 // A connector must verify account-to-company association and active membership in this tenant.
 public sealed record ContentReaderContext(Guid TenantId, Guid AccountId, Guid? CompanyId,
     bool CompanyUsable, bool ActiveMembership, IReadOnlyList<Guid> MembershipTierIds,
-    IReadOnlyList<Guid> OrganizationUnitIds)
+    IReadOnlyList<Guid> OrganizationUnitIds, bool OrganizationUnitsVerified = true)
 {
     public static ContentReaderContext AccountOnly(Guid tenantId, Guid accountId) =>
         new(tenantId, accountId, null, false, false, [], []);
@@ -41,6 +41,9 @@ public static class ContentReadPolicy
     public static bool CanRead(Article article, ContentReaderContext reader)
     {
         if (article.TenantId != reader.TenantId || article.Status != "PUBLISHED") return false;
+        if (reader.ActiveMembership && !reader.OrganizationUnitsVerified && article.Visibility == "TARGETED"
+            && article.Audiences.Any(a => a.AudienceType == "ORGANIZATION_UNIT"))
+            throw new ExternalDependencyUnavailableException();
         return article.Visibility switch
         {
             "PUBLIC" => true,

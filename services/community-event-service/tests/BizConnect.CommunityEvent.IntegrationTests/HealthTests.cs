@@ -19,9 +19,7 @@ public sealed class HealthTests
                 builder.UseEnvironment("Testing");
                 builder.ConfigureLogging(logging => logging.ClearProviders());
                 builder.ConfigureServices(services => services.AddDataProtection().UseEphemeralDataProtectionProvider());
-                builder.UseSetting("Jwt:Issuer", "test-issuer");
-                builder.UseSetting("Jwt:Audience", "test-audience");
-                builder.UseSetting("Jwt:SigningKey", "test-key-only-at-least-thirty-two-bytes-long");
+                new IamFixture().Configure(builder);
                 builder.UseSetting("ConnectionStrings:DefaultConnection",
                     "Host=127.0.0.1;Port=1;Database=community_event_db;Username=test;Password=test;Timeout=1");
             });

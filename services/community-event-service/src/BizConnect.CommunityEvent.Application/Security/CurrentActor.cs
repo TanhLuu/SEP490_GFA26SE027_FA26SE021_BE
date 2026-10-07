@@ -14,7 +14,7 @@ public interface ICurrentActor
     string? Scope { get; }
 }
 
-// Raw JWT claim names are explicit because no IAM token contract exists in this skeleton.
+// Claims are request-local authority projected from live IAM after pinned RS256 validation.
 public sealed class ClaimsCurrentActor(ClaimsPrincipal principal) : ICurrentActor
 {
     public bool IsAuthenticated => principal.Identity?.IsAuthenticated == true;

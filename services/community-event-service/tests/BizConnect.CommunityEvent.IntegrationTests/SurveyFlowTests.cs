@@ -160,7 +160,8 @@ public sealed class SurveyFlowTests
             Assert.Single((await Read<PageResult<SurveySummary>>(await owner.GetAsync(Route(host) + "/available?pageSize=1"))).Items);
             Assert.Contains(host.Sql.Commands, sql => sql.Contains("LIMIT") && sql.Contains("EXISTS") && sql.Contains("OPEN"));
             using var wrongTenant = host.Client("BUSINESS_OWNER", tenant: Guid.NewGuid());
-            Assert.Equal(HttpStatusCode.Forbidden, (await wrongTenant.GetAsync(participation)).StatusCode);
+            // BO authority is COMPANY-scoped, not a mutable JWT tenant claim. The membership boundary supplies eligibility.
+            Assert.Equal(HttpStatusCode.OK, (await wrongTenant.GetAsync(participation)).StatusCode);
             host.Membership.Unavailable = true;
             Assert.Equal(HttpStatusCode.ServiceUnavailable, (await owner.GetAsync(participation)).StatusCode);
         }

@@ -50,7 +50,7 @@ public sealed class ProxyWorkflowTests(ITestOutputHelper output)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "unchanged-test-token");
             request.Headers.Add("X-Correlation-ID", "same-request-chain");
             request.Headers.Add("Idempotency-Key", key);
-            foreach (var name in new[] { "X-Role", "X-Tenant", "X-Permission", "X-Forwarded-Authorization", "X-Forwarded-Host" })
+            foreach (var name in new[] { "X-Role", "X-Tenant", "X-Permission", "X-Permissions", "X-Tenant-Id", "X-Account-Id", "X-Forwarded-Authorization", "X-Forwarded-Host" })
                 request.Headers.Add(name, "untrusted-test-value");
             request.Content = new StringContent(financialBody, System.Text.Encoding.UTF8, "application/json");
             using var response = await client.SendAsync(request);
@@ -64,7 +64,7 @@ public sealed class ProxyWorkflowTests(ITestOutputHelper output)
             Assert.Equal("Bearer unchanged-test-token", receipt.Authorization);
             Assert.Equal("same-request-chain", receipt.CorrelationId);
             Assert.Equal(financialBody, receipt.Body);
-            Assert.DoesNotContain(receipt.HeaderNames, name => new[] { "X-Role", "X-Tenant", "X-Permission", "X-Forwarded-Authorization", "X-Forwarded-Host" }
+            Assert.DoesNotContain(receipt.HeaderNames, name => new[] { "X-Role", "X-Tenant", "X-Permission", "X-Permissions", "X-Tenant-Id", "X-Account-Id", "X-Forwarded-Authorization", "X-Forwarded-Host" }
                 .Contains(name, StringComparer.OrdinalIgnoreCase));
         });
     }

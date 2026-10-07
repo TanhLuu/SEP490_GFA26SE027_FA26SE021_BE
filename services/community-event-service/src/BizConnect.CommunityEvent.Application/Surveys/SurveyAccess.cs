@@ -35,7 +35,8 @@ public sealed class SurveyAccess(ICurrentActor actor, IContentMembershipBoundary
             "ALL_MEMBERS" => true,
             "COMPANY" => a.AudienceId == reader.CompanyId,
             "MEMBERSHIP_TIER" => reader.MembershipTierIds.Contains(a.AudienceId!.Value),
-            "ORGANIZATION_UNIT" => reader.OrganizationUnitIds.Contains(a.AudienceId!.Value),
+            "ORGANIZATION_UNIT" => reader.OrganizationUnitsVerified
+                ? reader.OrganizationUnitIds.Contains(a.AudienceId!.Value) : throw new ExternalDependencyUnavailableException(),
             _ => false
         });
 }

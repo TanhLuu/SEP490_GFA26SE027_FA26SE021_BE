@@ -31,7 +31,7 @@ public static class EventPlanningValidation
             Text(proposal.Description, 10000);
             Strings(proposal.Topics, 20, 500);
             Strings(proposal.TargetAudience, 20, 500);
-            Strings(proposal.Checklist, 50, 500);
+            Strings(proposal.Checklist, 50, 1000);
             Strings(proposal.Risks, 20, 1000);
             if (proposal.Agenda is null || proposal.Agenda.Count > 50) throw new ArgumentException("Invalid agenda.");
             foreach (var item in proposal.Agenda)

@@ -160,6 +160,14 @@ public sealed class SurveyTests
         await Assert.ThrowsAsync<ExternalDependencyUnavailableException>(() => access.ResolveAsync(Tenant, default));
     }
 
+    [Fact]
+    public void UnknownUnitEligibilityFailsClosedWithoutChangingAllMemberAudience()
+    {
+        var reader = new ContentReaderContext(Tenant, Account, Company, true, true, [], [], OrganizationUnitsVerified: false);
+        Assert.True(SurveyAccess.Matches(Draft(), reader));
+        Assert.Throws<ExternalDependencyUnavailableException>(() => SurveyAccess.Matches(Draft(audiences: [new("ORGANIZATION_UNIT", Guid.NewGuid())]), reader));
+    }
+
     private sealed class MembershipStub : IContentMembershipBoundary
     {
         public bool Active { get; set; } = true;

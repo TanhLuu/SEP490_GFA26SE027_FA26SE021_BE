@@ -54,6 +54,10 @@ public sealed class SurveyRepository(CommunityEventDbContext db) : ISurveyReposi
         if (status is not null) query = query.Where(s => s.Status == status);
         if (reader is not null)
         {
+            if (reader.ActiveMembership && reader.CompanyUsable && !reader.OrganizationUnitsVerified && await query.AnyAsync(s =>
+                s.Status == "OPEN" && (s.OpensAt == null || s.OpensAt <= now) && (s.ClosesAt == null || now < s.ClosesAt) &&
+                s.Audiences.Any(a => a.AudienceType == "ORGANIZATION_UNIT"), ct))
+                throw new ExternalDependencyUnavailableException();
             var tiers = reader.MembershipTierIds.ToArray();
             var units = reader.OrganizationUnitIds.ToArray();
             query = query.Where(s => s.Status == "OPEN" && (s.OpensAt == null || s.OpensAt <= now) &&

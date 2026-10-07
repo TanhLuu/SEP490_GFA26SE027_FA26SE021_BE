@@ -59,6 +59,10 @@ public sealed class ContentRepository(CommunityEventDbContext db) : IContentRepo
         var query = Filter(tenantId, filter);
         if (reader is not null)
         {
+            if (reader.ActiveMembership && !reader.OrganizationUnitsVerified && await query.AnyAsync(x =>
+                x.Status == "PUBLISHED" && x.Visibility == "TARGETED" &&
+                x.Audiences.Any(a => a.AudienceType == "ORGANIZATION_UNIT"), ct))
+                throw new ExternalDependencyUnavailableException();
             var tierIds = reader.MembershipTierIds.ToArray();
             var unitIds = reader.OrganizationUnitIds.ToArray();
             query = query.Where(x => x.Status == "PUBLISHED" && x.TenantId == reader.TenantId &&

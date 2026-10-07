@@ -82,7 +82,7 @@ public sealed class EventPlanningIntegrationTests
         await using var unavailable = new ContentTestHost();
         using var client = await unavailable.InitializeAsync();
         using var scope = unavailable.Services.CreateScope();
-        Assert.IsType<UnavailableAiEventPlanningClient>(scope.ServiceProvider.GetRequiredService<IAiEventPlanningClient>());
+        Assert.IsType<BizConnect.CommunityEvent.API.Integration.AiEventPlanningClient>(scope.ServiceProvider.GetRequiredService<IAiEventPlanningClient>());
         using var response = await client.PostAsJsonAsync(Route(unavailable, "proposals"), new EventPlanningRequest("Private goal"));
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         await EmptyDatabase(unavailable);

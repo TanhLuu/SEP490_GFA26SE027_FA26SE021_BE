@@ -28,7 +28,7 @@ namespace BizConnect.CommunityEvent.IntegrationTests;
 
 internal sealed class ContentTestHost : WebApplicationFactory<Program>
 {
-    private const string Key = "content-test-key-only-at-least-thirty-two-bytes-long";
+    public IamFixture Iam { get; } = new();
     private readonly SqliteConnection _connection = new("Data Source=:memory:");
     private readonly bool _useMembershipFake;
     private readonly bool _useVotingFake;
@@ -73,9 +73,7 @@ internal sealed class ContentTestHost : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:DefaultConnection", "Host=127.0.0.1;Port=1;Database=unused;Username=test;Password=test");
-        builder.UseSetting("Jwt:Issuer", "content-tests");
-        builder.UseSetting("Jwt:Audience", "content-tests");
-        builder.UseSetting("Jwt:SigningKey", Key);
+        Iam.Configure(builder);
         builder.ConfigureLogging(logging => logging.ClearProviders());
         builder.ConfigureServices(services =>
         {
@@ -161,9 +159,7 @@ internal sealed class ContentTestHost : WebApplicationFactory<Program>
             claims.Add(new("permission", "COMMUNITY_EVENT_ATTENDANCE_READ"));
         }
         if (planningPermissions) claims.Add(new("permission", "COMMUNITY_EVENT_AI_PLAN"));
-        var token = new JwtSecurityToken("content-tests", "content-tests", claims, DateTime.UtcNow.AddMinutes(-1),
-            DateTime.UtcNow.AddMinutes(10), new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Key)), SecurityAlgorithms.HmacSha256));
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(token));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Iam.Token(claims));
         return client;
     }
 

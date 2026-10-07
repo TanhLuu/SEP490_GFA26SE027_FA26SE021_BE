@@ -3,8 +3,10 @@
 - Responsibility: Communities and event lifecycle.
 - Database: `community_event_db` (exclusive ownership).
 - Technology: .NET 8, ASP.NET Core controllers, EF Core 8, PostgreSQL 18.
-- Status: Phases 1–7 Community-side implemented, including CQRS, QR check-in, Attendance, offline sync and human-reviewed Event Planning. Production AI transport remains deferred.
+- Status: Phases 1–7 Community-side implemented, including CQRS, QR check-in, Attendance, offline sync and human-reviewed Event Planning. Real private AI planning transport and live IAM/Company adapters are implemented; unresolved contracts remain fail-closed. See [INTEGRATION.md](INTEGRATION.md).
 - Current schema: **24 business tables, 23 internal foreign keys**, excluding `__EFMigrationsHistory`.
+
+The paragraphs below record historical phases. Current integration behavior supersedes their identity/transport deferrals: see [INTEGRATION.md](INTEGRATION.md).
 
 Phase 8 final PostgreSQL verification is complete on **PostgreSQL 18.1 (Windows x64)**.
 **253/253 tests PASS**: 120 unit + 117 regular integration + 16 PostgreSQL integration.
@@ -77,53 +79,27 @@ No credentials are committed, including in Development.
 No startup database creation or migrations run. HTTPS redirection is opt-in via
 `HttpsRedirection__Enabled=true` when TLS is configured.
 
-## Phase 1 configuration and identity
+## Current configuration and identity
 
-Required environment variables:
+Required: owned `ConnectionStrings__DefaultConnection`, exact `Jwt__Issuer`, `Jwt__Audience`,
+`Jwt__KeyId`, IAM RSA `Jwt__PublicKeyPem` and HTTPS-root `Jwt__IamBaseUrl`.
+No HS256 signing key is accepted. IAM issues identity/session-only tokens; Community verifies
+RS256 and resolves account/session/RBAC/MFA live using the original bearer. Token/header
+role, tenant, company and permission claims are discarded. Projected `ICurrentActor` authority
+comes only from current IAM responses.
 
-- `ConnectionStrings__DefaultConnection`: PostgreSQL connection for this service's own
-  `community_event_db`. Use a dedicated database role with no access to other service databases.
-- `Jwt__Issuer`, `Jwt__Audience`: exact trusted issuer and resource audience.
-- `Jwt__SigningKey`: externally supplied HS256 key with at least 32 UTF-8 bytes.
-  Use secret storage and coordinate rotation with IAM. This service never issues tokens.
+AA administrative baseline requires live MFA, a matching TENANT assignment and all baseline
+Community grants. CUSTOM staff require live exact Community permission and matching TENANT;
+UNIT assignments cannot authorize resources with no unit owner. BO uses live COMPANY ownership,
+then Company validates membership in the requested tenant. SUPER_ADMIN is not an AA bypass.
 
-Startup fails closed when required JWT settings are missing. Issuer, audience,
-signature, HS256 algorithm, expiration and lifetime are validated (30-second clock skew).
-All controller endpoints require authentication by fallback policy.
+The fourteen existing `COMMUNITY_*` identifiers are registered in the IAM canonical catalog
+with TENANT scope and custom assignability. No role or local permission table is added.
+Apply the existing IAM authorization seeder on deployment before expecting AA/staff access.
+Tenant identity does not prove subscription or feature rights. Voting remains unavailable
+until Platform supplies an authoritative usable capability contract.
 
-Inspection found no implemented IAM token convention in the repository. The explicit
-consumer claim contract below must be agreed with IAM before production integration;
-it is not a claim that IAM already issues these fields. Inbound claim mapping is disabled.
-
-| Raw claim | Meaning |
-| --- | --- |
-| `sub` | AccountId UUID |
-| `role` | Single role, e.g. ASSOCIATION_ADMIN, CUSTOM, BUSINESS_OWNER |
-| `tenant_id` | TenantId UUID |
-| `unit_id` | Optional UnitId UUID |
-| `company_id` | Optional CompanyId UUID |
-| `permission` | Repeated exact permission codes |
-| `scope_type` | TENANT or UNIT for CUSTOM staff |
-
-`ICurrentActor` reads authenticated claims only. Invalid, empty, missing or duplicate
-scalar claims produce absent values; request bodies never supply trusted identity.
-`ICommunityAccessAuthorizer.EnsureTenantPermission` requires a valid account and matching
-tenant. ASSOCIATION_ADMIN receives an explicit administrative baseline for its tenant.
-CUSTOM staff need an explicit known permission and matching TENANT/UNIT scope. UNIT
-staff must receive a non-null matching resource unit. Unknown permissions are denied.
-BUSINESS_OWNER and SUPER_ADMIN never implicitly receive association administrative access.
-
-Consumer identifiers (no local Permission table or IAM seed edits):
-`COMMUNITY_CONTENT_READ`, `COMMUNITY_CONTENT_MANAGE`,
-`COMMUNITY_SURVEY_READ`, `COMMUNITY_SURVEY_MANAGE`, `COMMUNITY_SURVEY_RESPOND`,
-`COMMUNITY_VOTING_READ`, `COMMUNITY_VOTING_MANAGE`, `COMMUNITY_VOTING_CAST`,
-`COMMUNITY_EVENT_READ`, `COMMUNITY_EVENT_MANAGE`, `COMMUNITY_EVENT_REGISTER`,
-`COMMUNITY_EVENT_CHECKIN`, `COMMUNITY_EVENT_ATTENDANCE_READ`, `COMMUNITY_EVENT_AI_PLAN`.
-The transitional admin baseline excludes RESPOND, CAST and REGISTER: those need future
-company/eligibility checks. Tenant claims do not establish tenant activity or entitlement.
-Future resource handlers must load authoritative resource ownership and pass its tenant/unit;
-the authorizer cannot establish resource ownership from a caller-supplied ID alone.
-Business-owner interactions will additionally require validated company/membership context.
+Full configuration, header, audience and AI mapping limits: [INTEGRATION.md](INTEGRATION.md).
 
 ## Integration persistence
 

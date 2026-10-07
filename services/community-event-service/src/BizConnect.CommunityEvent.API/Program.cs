@@ -1,6 +1,7 @@
 using BizConnect.CommunityEvent.Application;
 using BizConnect.CommunityEvent.Infrastructure;
 using BizConnect.CommunityEvent.API;
+using BizConnect.CommunityEvent.API.Integration;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.OpenApi.Models;
 
@@ -32,6 +33,7 @@ builder.Services.AddApplication();
 builder.Services.AddMediatR(configuration =>
     configuration.RegisterServicesFromAssembly(typeof(BizConnect.CommunityEvent.Application.DependencyInjection).Assembly));
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddCommunityIntegrations();
 
 var app = builder.Build();
 
