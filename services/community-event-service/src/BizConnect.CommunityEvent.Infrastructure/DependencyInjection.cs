@@ -13,6 +13,15 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         services.AddDbContext<CommunityEventDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddScoped<IntegrationRepository>();
+        services.AddScoped<Application.Content.IContentRepository, ContentRepository>();
+        services.AddScoped<Application.Surveys.ISurveyRepository, SurveyRepository>();
+        services.AddScoped<Application.Voting.IVotingRepository, VotingRepository>();
+        services.AddScoped<Application.Events.IEventRepository, EventRepository>();
+        services.AddScoped<Application.CheckIn.ICheckInRepository, CheckInRepository>();
+        services.AddScoped<Application.Integration.IInboxRepository>(sp => sp.GetRequiredService<IntegrationRepository>());
+        services.AddScoped<Application.Integration.IOutboxRepository>(sp => sp.GetRequiredService<IntegrationRepository>());
+        services.AddScoped<Application.Integration.ICommunityUnitOfWork>(sp => sp.GetRequiredService<CommunityEventDbContext>());
         return services;
     }
 }
