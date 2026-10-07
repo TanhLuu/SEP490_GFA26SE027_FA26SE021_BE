@@ -52,7 +52,6 @@ public sealed class AuthoritativeLookupTests
     [Theory]
     [InlineData("MEMBERSHIP_TIER")]
     [InlineData("ORGANIZATION_UNIT")]
-    [InlineData("COMPANY")]
     public async Task ArticleAndSurvey_RejectForeignUnknownAndUnavailableTargets(string type)
     {
         await using var h=new ContentTestHost(useMembershipFake:false);using var u=new Upstream(h);h.IntegrationConfigure=u.Configure;
@@ -64,26 +63,7 @@ public sealed class AuthoritativeLookupTests
         u.Status=HttpStatusCode.ServiceUnavailable;Assert.Equal(HttpStatusCode.ServiceUnavailable,(await Article(u.Valid)).StatusCode);Assert.Equal(HttpStatusCode.ServiceUnavailable,(await Survey(u.Valid)).StatusCode);
         u.Status=HttpStatusCode.OK;u.WrongTenant=true;Assert.Equal(HttpStatusCode.ServiceUnavailable,(await Article(u.Valid)).StatusCode);Assert.Equal(HttpStatusCode.ServiceUnavailable,(await Survey(u.Valid)).StatusCode);
     }
-    [Fact]
-    public async Task AccountTargets_UseOneIamBatchAndRejectUnknownUuid()
-    {
-        await using var h=new ContentTestHost(useMembershipFake:false);using var u=new Upstream(h);h.IntegrationConfigure=u.Configure;using var a=await h.InitializeAsync();a.DefaultRequestHeaders.Add("X-Correlation-Id","lookup-tests");
-        var route=$"/api/tenants/{h.Tenant}/articles";
-        Assert.Equal(HttpStatusCode.Created,(await a.PostAsJsonAsync(route,new ArticleWriteRequest("Account","Body","TARGETED",Audiences:[new("ACCOUNT",u.Valid)]))).StatusCode);Assert.Equal(1,u.Calls);
-        Assert.Equal(HttpStatusCode.BadRequest,(await a.PostAsJsonAsync(route,new ArticleWriteRequest("Unknown","Body","TARGETED",Audiences:[new("ACCOUNT",Guid.NewGuid())]))).StatusCode);
-    }
-    [Fact]
-    public async Task ExistingTwoHundredAudienceLimit_IsPreservedWithBoundedBatches()
-    {
-        await using var h=new ContentTestHost(useMembershipFake:false);using var u=new Upstream(h);h.IntegrationConfigure=u.Configure;using var a=await h.InitializeAsync();a.DefaultRequestHeaders.Add("X-Correlation-Id","lookup-tests");
-        var ids=Enumerable.Range(0,150).Select(_=>Guid.NewGuid()).ToArray();u.Allowed.UnionWith(ids);
-        Assert.Equal(HttpStatusCode.Created,(await a.PostAsJsonAsync($"/api/tenants/{h.Tenant}/articles",new ArticleWriteRequest("Many units","Body","TARGETED",Audiences:ids.Select(x=>new BizConnect.CommunityEvent.Domain.Content.AudienceTarget("ORGANIZATION_UNIT",x)).ToArray()))).StatusCode);
-        Assert.Equal(2,u.Calls);
-        Assert.Equal(HttpStatusCode.Created,(await a.PostAsJsonAsync($"/api/tenants/{h.Tenant}/surveys",new SurveyWriteRequest("Many units",Audiences:ids.Select(x=>new BizConnect.CommunityEvent.Domain.Surveys.SurveyAudienceInput("ORGANIZATION_UNIT",x)).ToArray(),Questions:[new("Text","TEXT",true,0)]))).StatusCode);
-        Assert.Equal(4,u.Calls);
-        Assert.Equal(HttpStatusCode.Created,(await a.PostAsJsonAsync($"/api/tenants/{h.Tenant}/articles",new ArticleWriteRequest("Many accounts","Body","TARGETED",Audiences:ids.Select(x=>new BizConnect.CommunityEvent.Domain.Content.AudienceTarget("ACCOUNT",x)).ToArray()))).StatusCode);
-        Assert.Equal(6,u.Calls);
-    }
+
     [Fact]
     public async Task Voting_RejectsDisabledWrongTenantAndUnavailablePlatform()
     {

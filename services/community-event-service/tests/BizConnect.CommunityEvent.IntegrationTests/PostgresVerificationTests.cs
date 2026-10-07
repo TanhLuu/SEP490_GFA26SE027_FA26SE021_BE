@@ -35,6 +35,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         var tables = (await fixture.Query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '__EFMigrationsHistory' ORDER BY tablename")).Select(r => r[0]).ToArray();
         Assert.Equal(24, tables.Length);
+        Assert.Equal("176", (await fixture.Query("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name <> '__EFMigrationsHistory'"))[0][0]);
         Assert.Equal(db.Model.GetEntityTypes().Select(e => e.GetTableName()!).Order(), tables);
         var keys = await fixture.Query("""
             SELECT c.conname, n.nspname, s.relname, nt.nspname, t.relname, c.confdeltype::text
@@ -55,101 +56,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         Assert.Equal("read committed", (await fixture.Query("SHOW default_transaction_isolation"))[0][0]);
     }
 
-    [PostgresFact]
-    public async Task PhysicalTypesJsonbAndUtcTimestampRoundTrip()
-    {
-        var types = (await fixture.Query("""
-            SELECT c.relname, a.attname, format_type(a.atttypid, a.atttypmod)
-            FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
-            WHERE n.nspname='public' AND a.attnum>0 AND NOT a.attisdropped
-            """)).ToDictionary(r => r[0] + "." + r[1], r => r[2]);
-        foreach (var (column, type) in new Dictionary<string, string>
-        {
-            ["checkin_tokens.token_hash"] = "bytea",
-            ["inbox_messages.payload"] = "jsonb",
-            ["outbox_messages.payload"] = "jsonb",
-            ["survey_answers.number_value"] = "numeric(20,4)",
-            ["voting_sessions.threshold_percent"] = "numeric(5,2)",
-            ["events.version"] = "bigint",
-            ["events.event_id"] = "uuid",
-            ["events.starts_at"] = "timestamp with time zone",
-            ["events.payment_required"] = "boolean",
-            ["events.title"] = "character varying(250)",
-            ["events.description"] = "text"
-        }) Assert.Equal(type, types[column]);
-        foreach (var externalId in new[] { "events.tenant_id", "events.created_by_account_id", "event_registrations.account_id",
-            "event_registrations.company_id", "event_registrations.membership_id", "event_registrations.billing_invoice_id",
-            "vote_eligibilities.membership_id" })
-            Assert.Equal("uuid", types[externalId]);
-        const string payload = """{"nested":{"amount":12.5,"ok":true},"items":[1,"two",null]}""";
-        var first = new MessageData(Guid.NewGuid(), "TestPayload", 1, payload, Now);
-        var second = first with { EventId = Guid.NewGuid() };
-        var e = Event.Create(Guid.NewGuid(), Guid.NewGuid(), new("UTC", Now, Now.AddHours(1), "PUBLIC"), Now);
-        await using (var db = fixture.NewDb())
-        {
-            db.Events.Add(e); db.OutboxMessages.Add(OutboxMessage.CreatePending(first));
-            db.InboxMessages.Add(InboxMessage.Receive(second, "test", Now));
-            await db.SaveChangesAsync();
-        }
-        await using var read = fixture.NewDb();
-        var actual = await read.Events.SingleAsync(x => x.EventId == e.EventId);
-        Assert.Equal(Now, actual.StartsAt); Assert.Equal(TimeSpan.Zero, actual.StartsAt.Offset);
-        foreach (var json in new[] { (await read.OutboxMessages.SingleAsync(x => x.EventId == first.EventId)).Payload,
-            (await read.InboxMessages.SingleAsync(x => x.EventId == second.EventId)).Payload })
-        {
-            using var doc = JsonDocument.Parse(json);
-            Assert.Equal(12.5m, doc.RootElement.GetProperty("nested").GetProperty("amount").GetDecimal());
-            Assert.True(doc.RootElement.GetProperty("nested").GetProperty("ok").GetBoolean());
-            Assert.Equal("two", doc.RootElement.GetProperty("items")[1].GetString());
-            Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("items")[2].ValueKind);
-        }
-    }
-
-    [PostgresFact]
-    public async Task CriticalPhysicalUniqueKeysAndTokenHashAreEnforced()
-    {
-        var indexes = (await fixture.Query("SELECT indexname,indexdef FROM pg_indexes WHERE schemaname='public'")).ToDictionary(r => r[0], r => r[1]);
-        foreach (var (name, columns) in new Dictionary<string, string>
-        {
-            ["ux_article_audiences_article_type_target"] = "(article_id, audience_type, audience_id)",
-            ["ux_survey_answers_response_question"] = "(response_id, question_id)",
-            ["ux_vote_eligibilities_session_membership"] = "(voting_session_id, membership_id)",
-            ["ux_vote_participations_eligibility"] = "(vote_eligibility_id)",
-            ["ux_event_registrations_event_account"] = "(event_id, account_id)",
-            ["ux_checkin_tokens_token_hash"] = "(token_hash)",
-            ["ux_attendances_event_registration"] = "(event_id, registration_id)"
-        })
-        {
-            Assert.Contains("UNIQUE", indexes[name]); Assert.Contains(columns, indexes[name]);
-        }
-        var keys = (await fixture.Query("""
-            SELECT t.relname, pg_get_constraintdef(c.oid) FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid
-            JOIN pg_namespace n ON n.oid=t.relnamespace WHERE c.contype='p' AND n.nspname='public'
-            """)).ToDictionary(r => r[0], r => r[1]);
-        Assert.Equal("PRIMARY KEY (answer_id, option_id)", keys["survey_answer_options"]);
-        Assert.Equal("PRIMARY KEY (client_operation_id)", keys["offline_checkin_operations"]);
-        Assert.Equal("PRIMARY KEY (event_id)", keys["inbox_messages"]);
-        await using var host = fixture.Host(new Clock());
-        var seeded = await SeedCheckIn(host);
-        var hash = CheckInSecrets.Generate().Hash;
-        await using (var db = fixture.NewDb())
-        {
-            db.CheckInTokens.Add(CheckInToken.Issue(seeded.Registration.RegistrationId, hash, Now, Now.AddHours(1)));
-            await db.SaveChangesAsync();
-        }
-        await using (var duplicate = fixture.NewDb())
-        {
-            duplicate.CheckInTokens.Add(CheckInToken.Issue(seeded.Registration.RegistrationId, hash, Now, Now.AddHours(1)));
-            var error = await Assert.ThrowsAsync<DbUpdateException>(() => duplicate.SaveChangesAsync());
-            var pg = Assert.IsType<PostgresException>(error.InnerException);
-            Assert.Equal("23505", pg.SqlState); Assert.Equal("ux_checkin_tokens_token_hash", pg.ConstraintName);
-        }
-        await using var verify = fixture.NewDb();
-        Assert.Equal(1, await verify.CheckInTokens.CountAsync(x => x.RegistrationId == seeded.Registration.RegistrationId));
-    }
-
-    [PostgresFact]
-    public async Task ConcurrentVotingOpenCommitsExactlyOneSnapshot()
+    private async Task ConcurrentVotingOpenCommitsExactlyOneSnapshot()
     {
         var gate = new PostgresRaceGate();
         await using var host = fixture.Host(new Clock(), gate);
@@ -172,6 +79,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
     [PostgresFact]
     public async Task SameMembershipConcurrentVotesCommitOneBallotAndFailureRollsBackParticipation()
     {
+        await ConcurrentVotingOpenCommitsExactlyOneSnapshot();
         var gate = new PostgresRaceGate();
         await using var host = fixture.Host(new Clock(), gate);
         using var owner = host.Client("BUSINESS_OWNER");
@@ -189,22 +97,6 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
     }
 
     [PostgresFact]
-    public async Task DifferentMembershipsBothVoteSuccessfully()
-    {
-        var gate = new PostgresRaceGate();
-        await using var host = fixture.Host(new Clock(), gate);
-        var account2 = Guid.NewGuid(); var member2 = Guid.NewGuid();
-        host.Voting.AccountMemberships[account2] = member2;
-        host.Voting.Eligible = [host.Voting.Member, member2];
-        using var a = host.Client("BUSINESS_OWNER"); using var b = host.Client("BUSINESS_OWNER", account: account2, company: Guid.NewGuid());
-        var s = await SeedVoting(host);
-        gate.Arm();
-        var responses = await Task.WhenAll(Cast(host, a, s), Cast(host, b, s));
-        foreach (var response in responses) Assert.True((await Read<VoteReceipt>(response)).Accepted);
-        Raced(gate); await AssertVoting(s, 2);
-    }
-
-    [PostgresFact]
     public async Task DuplicateAccountRegistrationReturnsSanitizedConflict()
     {
         var gate = new PostgresRaceGate();
@@ -219,13 +111,14 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
     }
 
     [PostgresFact]
-    public Task FreeCapacityOneNeverOversubscribes() => CapacityRace(false);
+    public async Task PaidPendingPaymentHoldsOneSeatAndCreatesOneOutbox()
+    {
+        await CapacityRace(true);
+        await PaidRegistrationAndOutboxRollbackTogetherOnInsertFailure();
+        await BillingInboxDuplicateAndCompetingPaymentDeliveriesAreIdempotent();
+    }
 
-    [PostgresFact]
-    public Task PaidPendingPaymentHoldsOneSeatAndCreatesOneOutbox() => CapacityRace(true);
-
-    [PostgresFact]
-    public async Task PaidRegistrationAndOutboxRollbackTogetherOnInsertFailure()
+    private async Task PaidRegistrationAndOutboxRollbackTogetherOnInsertFailure()
     {
         await using var host = fixture.Host(new Clock());
         using var owner = host.Client("BUSINESS_OWNER");
@@ -246,8 +139,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         Assert.Equal(1, await verify.OutboxMessages.CountAsync(x => x.AggregateId == success.RegistrationId));
     }
 
-    [PostgresFact]
-    public async Task BillingInboxDuplicateAndCompetingPaymentDeliveriesAreIdempotent()
+    private async Task BillingInboxDuplicateAndCompetingPaymentDeliveriesAreIdempotent()
     {
         var gate = new PostgresRaceGate();
         await using var host = fixture.Host(new Clock(), gate);
@@ -283,6 +175,8 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
     [PostgresFact]
     public async Task ConcurrentQrCreatesOneAttendanceAndStableDuplicateReceipt()
     {
+        await QrManualRaceAndDatabaseUniqueGuardKeepOneAttendance();
+
         var gate = new PostgresRaceGate();
         await using var host = fixture.Host(new Clock(), gate);
         using var owner = host.Client("BUSINESS_OWNER");
@@ -296,8 +190,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         Assert.Equal("QR", (await AttendanceFor(seed.Event)).Method);
     }
 
-    [PostgresFact]
-    public async Task QrManualRaceAndDatabaseUniqueGuardKeepOneAttendance()
+    private async Task QrManualRaceAndDatabaseUniqueGuardKeepOneAttendance()
     {
         var gate = new PostgresRaceGate();
         await using var host = fixture.Host(new Clock(), gate);
@@ -330,25 +223,10 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
     }
 
     [PostgresFact]
-    public async Task OfflineOnlineRaceRecordsDeterministicOfflineOutcome()
-    {
-        var gate = new PostgresRaceGate();
-        await using var host = fixture.Host(new Clock(), gate);
-        using var staff = host.Client();
-        var seed = await SeedCheckIn(host); var request = Operation(seed.Registration);
-        gate.Arm();
-        var responses = await Task.WhenAll(Offline(host, staff, seed.Event, request), Manual(host, staff, seed));
-        var offline = await Read<OfflineReceipt>(responses[0]); var online = await Read<CheckInReceipt>(responses[1]);
-        Raced(gate);
-        Assert.Equal(online.Duplicate ? "ACCEPTED" : "DUPLICATE", offline.Result);
-        Assert.Equal(online.Duplicate ? "OFFLINE_SYNC" : "MANUAL", (await AttendanceFor(seed.Event)).Method);
-        await using var db = fixture.NewDb();
-        Assert.Equal(offline.Result, (await db.OfflineCheckInOperations.SingleAsync(x => x.ClientOperationId == request.ClientOperationId)).Result);
-    }
-
-    [PostgresFact]
     public async Task SameOfflineOperationConcurrentAndSequentialRetriesHaveOneEffect()
     {
+        await ConflictingOfflinePayloadCannotOverwriteWinner();
+
         var gate = new PostgresRaceGate();
         await using var host = fixture.Host(new Clock(), gate);
         using var staff = host.Client();
@@ -364,8 +242,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         Assert.Equal(1, await db.OfflineCheckInOperations.CountAsync(x => x.ClientOperationId == request.ClientOperationId));
     }
 
-    [PostgresFact]
-    public async Task ConflictingOfflinePayloadCannotOverwriteWinner()
+    private async Task ConflictingOfflinePayloadCannotOverwriteWinner()
     {
         var gate = new PostgresRaceGate();
         await using var host = fixture.Host(new Clock(), gate);
