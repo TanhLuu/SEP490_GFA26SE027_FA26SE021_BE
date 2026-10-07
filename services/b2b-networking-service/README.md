@@ -1,9 +1,13 @@
-# B2B Networking Service — Phases 1–2
+# B2B Networking Service — Phases 1–4
 
 Phase 1 provides CQRS discovery, local projections and reliable persistence foundations.
 The original .NET 8 solution, four layers and two test projects are retained.
 Phase 2 adds BusinessNeed, BusinessNeedScope, owner lifecycle and controlled discovery.
-No Phase 3 workflows or Company/Membership master data are implemented.
+Phase 3 adds Association-owned TradeOpportunity, normalized Requirements, Company
+invitations and personal SavedOpportunity bookmarks. Company/Membership master data
+remain outside this service's implemented scope. Phase 4 adds referrals and
+explicit Company connections with provenance and history; Messaging and later
+phases remain unimplemented.
 
 ## Architecture
 
@@ -23,7 +27,7 @@ external UUID references.
 
 The initial migration, `InitialB2BNetworkingFoundation`, creates the six foundation
 tables. `AddBusinessNeeds` adds only BusinessNeed and BusinessNeedScope. Current
-inventory is **8 / 26 business tables**:
+inventory is **16 / 26 business tables** after `AddIntroductionsAndConnections`:
 
 | Table | Key | Purpose |
 | --- | --- | --- |
@@ -35,9 +39,20 @@ inventory is **8 / 26 business tables**:
 | OutboxMessage | EventId | Pending outbound persistence |
 | BusinessNeed | BusinessNeedId | Business-owned need and lifecycle |
 | BusinessNeedScope | BusinessNeedId + TenantId | Explicit association scopes |
+| TradeOpportunity | TradeOpportunityId | Association-owned opportunity |
+| TradeOpportunityRequirement | RequirementId | Normalized human-review criteria |
+| OpportunityInvitation | OpportunityInvitationId | Association invitation and Company response |
+| SavedOpportunity | SavedOpportunityId | Account/Company bookmark |
+| BusinessIntroduction | IntroductionId | Human referral and recipient response |
+| Connection | ConnectionId | Unique canonical Company relationship |
+| ConnectionContext | ConnectionContextId | Multiple authorized provenance contexts |
+| ConnectionHistory | ConnectionHistoryId | Append-only lifecycle business history |
 
-There is one internal FK, BusinessNeedScope.BusinessNeedId → BusinessNeed.BusinessNeedId,
-with restrictive deletion, and zero external FKs. PostgreSQL mappings include uuid,
+There are seven internal FKs: BusinessNeedScope → BusinessNeed,
+TradeOpportunityRequirement → TradeOpportunity, and OpportunityInvitation →
+TradeOpportunity, BusinessIntroduction → BusinessNeed/TradeOpportunity, and
+ConnectionContext/ConnectionHistory → Connection. All use restrictive deletion. There are zero external FKs;
+SavedOpportunity.ObjectId has no FK because it is polymorphic. PostgreSQL mappings include uuid,
 bigint, timestamptz, jsonb, canonical lengths, defaults and indexes. No region,
 industry version, lease or speculative business columns are added. EF's migration
 history is tooling metadata, not an additional business table.
@@ -145,7 +160,8 @@ semantics are agreed.
 `/health/ready` checks connectivity to this service's database only and returns 503
 when unavailable. It does not prove migrations or integrations are deployed.
 Swagger/OpenAPI is available in Development, includes JWT Bearer, and exposes only
-company discovery, Business Need owner mutations/reads and tenant discovery, alongside
+company discovery, Business Need owner mutations/reads, Opportunity management/discovery,
+invitation response, bookmarks, referrals, connections and own interaction history, alongside
 the original system information endpoint. Canonical need values, ExpectedVersion and
 bounded pagination are documented in OpenAPI; integration operations remain hidden.
 
@@ -169,8 +185,8 @@ dotnet format BizConnect.B2BNetworking.sln --verify-no-changes --no-restore
 dotnet ef migrations has-pending-model-changes --no-build --project src/BizConnect.B2BNetworking.Infrastructure --startup-project src/BizConnect.B2BNetworking.Infrastructure
 ~~~
 
-Phase 2 adds 8 unit and 10 integration tests to the retained 20-test baseline:
-17 unit + 21 integration = **38 total**. Tests use isolated SQLite, signed synthetic
+Phase 4 adds 8 unit and 10 integration tests to the retained 56-test baseline:
+33 unit + 41 integration = **74 total**, all passing. Tests use isolated SQLite, signed synthetic
 JWTs and Application commands; schema/drift/migration SQL audit uses the real Npgsql model without opening
 a PostgreSQL connection. Liveness/readiness also cover an unavailable database.
 On Windows the test host may require normal user access to ASP.NET Data Protection
@@ -178,10 +194,15 @@ and the Windows Event Log; the sandbox run required an approved unrestricted rer
 
 `POSTGRESQL_REAL_APPLY = NOT_VERIFIED`.
 `POSTGRESQL_PROJECTION_IDEMPOTENCY = NOT_VERIFIED`.
+`POSTGRESQL_TRADE_OPPORTUNITY_CONCURRENCY = NOT_VERIFIED`.
+`POSTGRESQL_INVITATION_CONCURRENCY = NOT_VERIFIED`.
+`POSTGRESQL_CONNECTION_PAIR_CONCURRENCY = NOT_VERIFIED`.
+`POSTGRESQL_CONNECTION_VERSION_CONCURRENCY = NOT_VERIFIED`.
 
-See [PHASE2-REPORT.md](PHASE2-REPORT.md) for current results, transaction details and
-the Phase-2 file manifest. [PHASE1-REPORT.md](PHASE1-REPORT.md) preserves historical
-Phase-1 results.
+See [PHASE4-REPORT.md](PHASE4-REPORT.md) for current results and the file manifest.
+[PHASE3-REPORT.md](PHASE3-REPORT.md) preserves Phase-3 results.
+[PHASE2-REPORT.md](PHASE2-REPORT.md) and [PHASE1-REPORT.md](PHASE1-REPORT.md)
+preserve historical results.
 
 ## Business Needs — Phase 2
 
@@ -280,5 +301,192 @@ or fake Published state is introduced. Outbox dispatch remains deferred.
 - BUSINESS_NEED_EXPIRY_MATERIALIZATION_DECISION_REQUIRED
 - ASSOCIATION_BUSINESS_NEED_MANAGEMENT_DECISION_REQUIRED
 
-No Phase 3 implementation is included.
+- OPPORTUNITY_INTEREST_REPRESENTATION_DECISION_REQUIRED
+- SAVED_COMPANY_REPRESENTATION_DECISION_REQUIRED
+- TRADE_OPPORTUNITY_CONCURRENCY_DECISION_REQUIRED
+- TRADE_OPPORTUNITY_EXPIRY_MATERIALIZATION_DECISION_REQUIRED
+- OPPORTUNITY_INVITATION_EXPIRY_DECISION_REQUIRED
+- MEMBER_REFERRAL_FEATURE_GATE_DEPENDENCY
+- INTRODUCTION_MUTUAL_CONSENT_DECISION_REQUIRED
+- INTRODUCTION_EXPIRY_POLICY_DECISION_REQUIRED
+- EVENT_CONNECTION_CONTEXT_VERIFICATION_DEFERRED
+- AI_CONNECTION_SOURCE_REPRESENTATION_DECISION_REQUIRED
+- QR_CONNECTION_SOURCE_REPRESENTATION_DECISION_REQUIRED
+- CROSS_ASSOCIATION_CONNECTION_POLICY_DEFERRED
+- CONNECTION_BLOCK_OWNERSHIP_AND_UNBLOCK_DECISION_REQUIRED
+- CONNECTION_REOPEN_POLICY_DECISION_REQUIRED
+- CONNECTION_CONTEXT_DUPLICATE_RACE_DECISION_REQUIRED
+- CONNECTED_CONTACT_DISCLOSURE_CONTRACT_REQUIRED
+- CONNECTION_ANTI_SPAM_POLICY_DECISION_REQUIRED
+- B2B_INTERACTION_HISTORY = PARTIAL_PHASE4
 
+## Trade Opportunities — Phase 3
+
+An Association owns each opportunity by TenantId. CreatedByAccountId and invitation
+InvitedByAccountId come from the trusted current Association actor. SourceType is
+EXTERNAL_BUYER, TRADE_FAIR, PARTNER_ORG or OTHER; the external party is context,
+not an authenticated actor. ExternalPartyName is an optional public name, max 255.
+Do not submit private contact details, bank information, credentials, negotiated
+prices or contract dossiers. Title is trimmed/required/max 250; Description is
+trimmed/required/max 20,000; control characters other than ordinary whitespace are
+rejected. Text remains plain descriptive data and is never evaluated as executable rules.
+
+Create produces DRAFT. DRAFT → OPEN requires valid fields and a future ValidUntil
+when present. OPEN → CLOSED ends an opened opportunity; DRAFT/OPEN → CANCELLED
+abandons it. Only DRAFT/OPEN can update fields and atomically replace requirements.
+CLOSED, CANCELLED and EXPIRED are terminal. There is no hard-delete endpoint.
+There is no Version, ValidFrom or optimistic concurrency field on TradeOpportunity.
+SERIALIZABLE transactions recheck state; PostgreSQL serialization/deadlock conflicts
+return sanitized 409 without automatic retry. Real concurrent races remain unverified.
+
+Requirements are separate rows: INDUSTRY, CAPABILITY, MARKET, CERTIFICATION or OTHER,
+required trimmed text up to 10,000, and IsMandatory (default false). Lists are bounded
+to 100; exact duplicates after trimming normalize. No minimum requirement count is
+invented. Replacement retains unchanged row IDs and explicitly deletes deselected
+children, in the same transaction as the parent and Outbox.
+
+Business discovery requires an ACTIVE local Company and ACTIVE membership in the
+opportunity Tenant. MEMBERS_ONLY includes eligible members. INVITED_ONLY additionally
+requires that Company's PENDING or ACCEPTED invitation; DECLINED/CANCELLED/EXPIRED
+does not grant discovery. Both require OPEN and absent ValidUntil or now < ValidUntil.
+Missing/invisible detail returns the same 404. Tenant routes do not widen access.
+At expiry, reads hide the opportunity without changing persisted OPEN/PENDING
+statuses. There is no expiry worker or invitation expiry column.
+
+Only an authorized manager of the owner Tenant can invite an ACTIVE Company with
+ACTIVE membership there, while the opportunity is effectively OPEN. Invitations
+start PENDING. The unique opportunity/company pair and sanitized duplicate 409
+prevent a second invitation, including after a historical response. Only the invited
+Company's BUSINESS_OWNER can accept/decline PENDING while still eligible and the
+opportunity remains available; RespondedAt records that response. A manager may
+cancel only PENDING. Own invitation history returns bounded invitation metadata;
+it does not reveal hidden opportunity contents. Accepting creates no Connection.
+
+Management conceptually requires an Association Admin or appropriately permitted
+Staff at the exact Tenant. Production `DeferredAssociationOpportunityAccess` denies
+wrong scope/Tenant/Business Owner and returns `B2B_PERMISSION_CATALOG_DEPENDENCY`
+for an otherwise scoped actor until IAM supplies its real catalog. It never guesses
+staff roles or permission strings. The accepting manager adapter exists only in tests.
+Production JWT remains disabled/unverified by default; projection transport and
+Outbox publishing remain deferred.
+
+Tenant routes under `/api/tenants/{tenantId}/b2b/opportunities`:
+
+- POST base; PUT /{id}; POST /{id}/open, /close, /cancel.
+- POST /{id}/invitations; POST /{id}/invitations/{invitationId}/cancel.
+- GET /management and /management/{id}: own Tenant history; status/sourceType/visibility/keyword filters.
+- GET base and /{id}: eligible business discovery; keyword/sourceType filters.
+
+Company routes:
+
+- GET `/api/companies/{companyId}/b2b/opportunity-invitations`: own Company history.
+- POST the same base /{invitationId}/accept or /decline.
+- POST/GET `/api/companies/{companyId}/b2b/saved-opportunities`; DELETE /{savedOpportunityId}.
+
+SavedOpportunity is a bookmark owned by both trusted AccountId and CompanyId, unique
+on AccountId/CompanyId/ObjectType/ObjectId. Only BUSINESS_NEED and TRADE_OPPORTUNITY
+are supported. Saving checks current normal discovery visibility; private, missing,
+expired or otherwise invisible objects fail with the same 404. Business Needs use
+the existing explicit-scope policy with an eligible scope, never anonymous/global
+PUBLIC discovery. Listing rechecks that policy in SQL, omits no-longer-visible
+bookmarks and exposes only the visible count/page/title. Another account in the
+same Company cannot list/remove the bookmark. Unsave deletes only the bookmark.
+GET filtering/count/order/Skip/Take execute in the database; page size defaults to
+20, max 100, with stable ID ordering after timestamps.
+
+Bookmarks and accepted invitations do not implement unsolicited expression of
+interest or capability submissions. No OpportunityInterest table is invented;
+**FR-128 is not fully implemented**. COMPANY ObjectType and SavedCompany are absent,
+so the saved-company requirement also awaits a schema decision.
+
+Phase 3 stages locally owned `BizConnect.B2BNetworking.TradeOpportunity{Created,
+Updated,Opened,Closed,Cancelled}.v1` and `OpportunityInvitation{Created,Responded,
+Cancelled}.v1` events. PayloadVersion is 1. Opportunity payload contains ID, TenantId,
+Status, UpdatedAt; invitation payload contains invitation/opportunity/company IDs,
+Status, RespondedAt. Descriptions/private contact data are excluded. Parent,
+requirements/invitation and PENDING Outbox commit together or roll back together.
+Bookmark changes have no invented integration event. No broker/publisher is registered.
+
+## Introductions and Connections — Phase 4
+
+Association send requires the trusted manager of the route Tenant and two distinct
+ACTIVE Companies with ACTIVE membership there. The Introduction stores ASSOCIATION
+and IntroducerId=TenantId. Business send additionally resolves the authoritative
+member-referral feature gate before opening a transaction and requires the trusted
+BUSINESS_OWNER's introducing Company and both parties to be eligible in that Tenant.
+It stores BUSINESS and IntroducerId=current Company. The real gate/catalog contracts
+are absent, so production fails closed; accepting adapters exist only in tests.
+SYSTEM_SUGGESTION remains an enum without a public AI send/proposal workflow.
+
+Send creates SENT. Only ToCompany's BUSINESS_OWNER can change SENT to ACCEPTED or
+DECLINED. Neither action creates a Connection. There is no per-party consent,
+expiry timestamp, TenantId, creator account, Version or response timestamp in the
+Introduction schema; mutual-consent/expiry policies remain deferred.
+Related Need/Opportunity IDs are optional; if supplied, both parties and the Business
+introducer must have current discovery visibility in the selected Tenant. A related
+Need must belong to one party. Private context never grants access.
+Message and History Reason are optional, trimmed/max 4,000, reject non-whitespace
+control characters and are not logged. They must not contain contact/bank/payment/
+contract dossiers.
+
+Connection requests require the trusted BUSINESS_OWNER and a distinct ACTIVE target.
+CompanyPair orders UUID "N" strings using ordinal comparison, so A→B and B→A produce
+one physical UNIQUE(CompanyAId,CompanyBId) pair. Request persists PENDING/Version=0,
+one Context, initial History (null → PENDING with account and optional request
+Reason), and PENDING Outbox in one SERIALIZABLE transaction. No external call occurs
+inside it. Reason is stored in History, never a Connection column.
+
+Only the non-requesting participant can accept/decline PENDING. Accept sets
+CONNECTED/ConnectedAt; decline sets DECLINED. Either participant can close CONNECTED
+(CLOSED/ClosedAt) or block PENDING/CONNECTED. Each requires ExpectedVersion, increments
+the EF optimistic Version and atomically appends History/Outbox. Stale writes and
+database conflicts return safe 409 without automatic retry. BLOCKED/DECLINED/CLOSED
+are terminal; no reopen, unblock, parent DELETE, Conversation or Meeting is introduced.
+
+| Context | Validation |
+| --- | --- |
+| DIRECT | SourceRefId null; both ACTIVE members in selected Tenant |
+| BUSINESS_NEED | Required reference, effective Phase-2 discoverable Need in Tenant; target owns Need |
+| TRADE_OPPORTUNITY | Required reference, same Tenant, OPEN/effective, requester visibility; target eligible |
+| INTRODUCTION | Required ACCEPTED referral, exact pair; Association Tenant matches; related objects rechecked |
+| EVENT | Required reference; authoritative verifier before transaction; proof binds Event/Tenant/pair; explicit cross-association proof to waive shared membership |
+
+Production EVENT returns 503 until a real verifier contract exists. Other contexts
+never grant cross-association access merely because a Need is PUBLIC. Business
+referrals have no stored Tenant; introduction provenance rechecks the selected Tenant
+rather than reconstructing an unstored original Tenant. No AI/QR/BUSINESS_CARD source.
+
+Existing PENDING pair returns 409 CONNECTION_PAIR_ALREADY_PENDING with no context,
+requester/state/version/history reset. Existing CONNECTED pair receives a new valid
+Context and returns the same relationship. Exact Connection/Tenant/SourceType/
+SourceRefId duplicates are omitted sequentially. Context-only additions change
+neither Version nor lifecycle History/Outbox. No speculative unique context index;
+parallel duplicate characterization remains deferred.
+
+Company routes under `/api/companies/{companyId}/b2b`:
+
+- POST/GET /introductions; GET /introductions/{id}; POST /introductions/{id}/accept or /decline.
+- POST/GET /connections; GET /connections/{id} with contextPage/contextPageSize.
+- POST /connections/{id}/accept, /decline, /close, /block with ExpectedVersion and optional Reason.
+- GET /connections/{id}/history; GET /interactions.
+
+Association send: POST `/api/tenants/{tenantId}/b2b/introductions`.
+Introduction/Connection lists support status; all list/history routes are bounded.
+Introduction reads require From/To or the introducing Business Company; Connection
+detail/context/history require a Company participant. Context DTOs carry provenance
+metadata without fetching hidden source bodies.
+
+Interaction history combines existing Introduction, Connection request, Context
+and History rows using SQL UNION ALL/filter/count/order/pagination. No new table.
+Introduction entry shows current status at CreatedAt because no response timestamp
+exists. Meetings/outcomes remain absent: FR-139 is PARTIAL_PHASE4.
+No contact columns are cloned; FR-138 awaits Company contact-disclosure contract.
+No anti-spam quota/cooldown thresholds are invented; FR-136 remains incomplete,
+with self/pair/scope guards enforced.
+
+Local v1 events: BusinessIntroductionSent/Responded and
+ConnectionRequested/Connected/Declined/Closed/Blocked, prefixed
+`BizConnect.B2BNetworking.` and suffixed `.v1`.
+Introduction payload contains IntroductionId/Status; Connection payload contains
+ConnectionId/Status/Version. No full Message/Reason/private Company data.
+Outbox dispatch and production IAM/projection integration remain deferred.

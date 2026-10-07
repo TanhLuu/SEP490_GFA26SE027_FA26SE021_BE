@@ -331,7 +331,10 @@ public sealed class BusinessNeedTests
     {
         using var db = new DesignTimeDbContextFactory().CreateDbContext([]);
         var model = db.GetService<Microsoft.EntityFrameworkCore.Metadata.IDesignTimeModel>().Model;
-        var entities = model.GetEntityTypes().ToArray();
+        var entities = model.GetEntityTypes().Where(x => x.ClrType != typeof(TradeOpportunity) &&
+            x.ClrType != typeof(TradeOpportunityRequirement) && x.ClrType != typeof(OpportunityInvitation) && x.ClrType != typeof(SavedOpportunity) &&
+            x.ClrType != typeof(BusinessIntroduction) && x.ClrType != typeof(Connection) && x.ClrType != typeof(ConnectionContext) &&
+            x.ClrType != typeof(ConnectionHistory)).ToArray();
         Assert.Equal(new[] { "BusinessNeed", "BusinessNeedScope", "CompanyCapabilityProjection", "CompanyIndustryProjection",
             "CompanyMembershipProjection", "CompanySearchProjection", "InboxMessage", "OutboxMessage" },
             entities.Select(x => x.GetTableName()!).Order());
@@ -361,7 +364,8 @@ public sealed class BusinessNeedTests
         Assert.Equal(new[] { "BusinessNeedId", "TenantId" }, scope.FindPrimaryKey()!.Properties.Select(x => x.Name));
         Assert.Equal(new[] { "AddedAt", "BusinessNeedId", "TenantId" }, scope.GetProperties().Select(x => x.Name).Order());
         var migrations = db.GetService<IMigrationsAssembly>();
-        Assert.Equal(2, migrations.Migrations.Count);
+        Assert.Equal(2, migrations.Migrations.Count(x => x.Key.EndsWith("_InitialB2BNetworkingFoundation", StringComparison.Ordinal) ||
+            x.Key.EndsWith("_AddBusinessNeeds", StringComparison.Ordinal)));
         var typeInfo = Assert.Single(migrations.Migrations, x => x.Key.EndsWith("_AddBusinessNeeds", StringComparison.Ordinal)).Value;
         var migration = migrations.CreateMigration(typeInfo, db.Database.ProviderName!);
         Assert.Equal(2, migration.UpOperations.OfType<CreateTableOperation>().Count());

@@ -13,11 +13,21 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
     public DbSet<BusinessNeed> BusinessNeeds => Set<BusinessNeed>();
     public DbSet<BusinessNeedScope> BusinessNeedScopes => Set<BusinessNeedScope>();
+    public DbSet<TradeOpportunity> TradeOpportunities => Set<TradeOpportunity>();
+    public DbSet<TradeOpportunityRequirement> TradeOpportunityRequirements => Set<TradeOpportunityRequirement>();
+    public DbSet<OpportunityInvitation> OpportunityInvitations => Set<OpportunityInvitation>();
+    public DbSet<SavedOpportunity> SavedOpportunities => Set<SavedOpportunity>();
+    public DbSet<BusinessIntroduction> BusinessIntroductions => Set<BusinessIntroduction>();
+    public DbSet<Connection> Connections => Set<Connection>();
+    public DbSet<ConnectionContext> ConnectionContexts => Set<ConnectionContext>();
+    public DbSet<ConnectionHistory> ConnectionHistories => Set<ConnectionHistory>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         ProjectionModel.Configure(modelBuilder);
         BusinessNeedModel.Configure(modelBuilder);
+        TradeOpportunityModel.Configure(modelBuilder);
+        NetworkingModel.Configure(modelBuilder);
     }
 }
 

@@ -24,6 +24,10 @@ public static class DependencyInjection
         services.AddScoped<IOutboxRepository, OutboxRepository>();
         services.AddScoped<Application.BusinessNeeds.IBusinessNeedRepository, BusinessNeedRepository>();
         services.AddScoped<Application.BusinessNeeds.IBusinessNeedUnitOfWork, BusinessNeedUnitOfWork>();
+        services.AddScoped<Application.Opportunities.IOpportunityRepository, OpportunityRepository>();
+        services.AddScoped<Application.Opportunities.IOpportunityUnitOfWork, OpportunityUnitOfWork>();
+        services.AddScoped<Application.Networking.INetworkingRepository, NetworkingRepository>();
+        services.AddScoped<Application.Networking.INetworkingUnitOfWork, NetworkingUnitOfWork>();
         services.AddHealthChecks().AddCheck<DatabaseReadinessCheck>("b2b_database", tags: ["ready"]);
         return services;
     }

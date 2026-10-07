@@ -24,7 +24,16 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
     private readonly SqliteConnection connection = new("Data Source=:memory:");
     public SqlCapture Sql { get; } = new();
     private readonly IClock? clock;
-    public FoundationFactory(IClock? clock = null) { this.clock = clock; connection.Open(); }
+    private readonly bool associationTestBoundary;
+    private readonly bool memberReferralEnabled;
+    private readonly bool eventVerificationEnabled;
+    public FoundationFactory(IClock? clock = null, bool associationTestBoundary = false,
+        bool memberReferralEnabled = false, bool eventVerificationEnabled = false)
+    {
+        this.clock = clock; this.associationTestBoundary = associationTestBoundary;
+        this.memberReferralEnabled = memberReferralEnabled; this.eventVerificationEnabled = eventVerificationEnabled;
+        connection.Open();
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -52,6 +61,23 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
             services.AddDbContext<B2BNetworkingDbContext>(options => options.UseSqlite(connection).AddInterceptors(Sql)
                 .ReplaceService<IModelCustomizer, SqliteNeedModelCustomizer>());
             if (clock is not null) { services.RemoveAll<IClock>(); services.AddSingleton(clock); }
+            if (associationTestBoundary)
+            {
+                services.RemoveAll<Application.Opportunities.IAssociationOpportunityAccess>();
+                services.AddScoped<Application.Opportunities.IAssociationOpportunityAccess, TestAssociationOpportunityAccess>();
+                services.RemoveAll<Application.Networking.IAssociationIntroductionAccess>();
+                services.AddScoped<Application.Networking.IAssociationIntroductionAccess, TestAssociationIntroductionAccess>();
+            }
+            if (memberReferralEnabled)
+            {
+                services.RemoveAll<Application.Networking.IMemberReferralFeatureGate>();
+                services.AddScoped<Application.Networking.IMemberReferralFeatureGate, TestMemberReferralFeatureGate>();
+            }
+            if (eventVerificationEnabled)
+            {
+                services.RemoveAll<Application.Networking.IEventConnectionVerifier>();
+                services.AddScoped<Application.Networking.IEventConnectionVerifier, TestEventConnectionVerifier>();
+            }
         });
     }
 
@@ -74,13 +100,17 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
     }
 
     public static string Token(Guid companyId, string issuer = "test-issuer", string audience = "test-b2b",
-        string key = Key, bool expired = false, string role = "BUSINESS_OWNER", bool includeAccount = true)
+        string key = Key, bool expired = false, string role = "BUSINESS_OWNER", bool includeAccount = true,
+        Guid? tenantId = null, bool staffPermission = false)
     {
         var claims = new List<Claim>
         {
-            new("test.company", companyId.ToString()), new("test.role", role), new("test.scope", "COMPANY")
+            new("test.company", companyId.ToString()), new("test.role", role),
+            new("test.scope", role == "BUSINESS_OWNER" ? "COMPANY" : "TENANT")
         };
         if (includeAccount) claims.Add(new Claim("test.account", Guid.NewGuid().ToString()));
+        if (tenantId.HasValue) claims.Add(new Claim("test.tenant", tenantId.Value.ToString()));
+        if (staffPermission) claims.Add(new Claim("test.permission", "test.opportunity.manage"));
         var token = new JwtSecurityToken(issuer, audience, claims,
             notBefore: DateTime.UtcNow.AddHours(-2), expires: expired ? DateTime.UtcNow.AddHours(-1) : DateTime.UtcNow.AddHours(1),
             signingCredentials: new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)), SecurityAlgorithms.HmacSha256));
@@ -110,6 +140,36 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
     }
 }
 
+// Synthetic Phase-4 contracts only; none is a production role/catalog/entitlement.
+public sealed class TestAssociationIntroductionAccess(ICurrentActor actor) : Application.Networking.IAssociationIntroductionAccess
+{
+    public Guid RequireManager(Guid tenant)
+    {
+        if (actor.AccountId is null) throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
+        if (tenant == Guid.Empty || actor.ScopeType != "TENANT" || actor.TenantId != tenant ||
+            !(actor.Role == "ASSOCIATION_ADMIN" || actor.Role == "TEST_ASSOCIATION_STAFF" && actor.Permissions.Contains("test.opportunity.manage")))
+            throw new RequestFailure(403, "ASSOCIATION_TENANT_ACTOR_REQUIRED");
+        return actor.AccountId.Value;
+    }
+}
+public sealed class TestMemberReferralFeatureGate(B2BNetworkingDbContext db) : Application.Networking.IMemberReferralFeatureGate
+{
+    public Task RequireEnabledAsync(Guid tenant, Guid company, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is not null) throw new InvalidOperationException("Feature gate called inside transaction");
+        return Task.CompletedTask;
+    }
+}
+public sealed class TestEventConnectionVerifier(B2BNetworkingDbContext db) : Application.Networking.IEventConnectionVerifier
+{
+    public Task<Application.Networking.EventContextProof> VerifyAsync(Guid eventId, Guid tenant, Guid requester, Guid target, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is not null) throw new InvalidOperationException("Event verification called inside transaction");
+        return Task.FromResult(new Application.Networking.EventContextProof(eventId, tenant, Domain.CompanyPair.Create(requester, target), true));
+    }
+}
+
+
 public sealed class SqlCapture : DbCommandInterceptor
 {
     public List<string> Commands { get; } = [];
@@ -132,10 +192,28 @@ public sealed class SqliteNeedModelCustomizer(ModelCustomizerDependencies depend
     {
         base.Customize(modelBuilder, context);
         foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(x =>
-            x.ClrType == typeof(Domain.BusinessNeed) || x.ClrType == typeof(Domain.BusinessNeedScope)))
+            x.ClrType == typeof(Domain.BusinessNeed) || x.ClrType == typeof(Domain.BusinessNeedScope) ||
+            x.ClrType == typeof(Domain.TradeOpportunity) || x.ClrType == typeof(Domain.OpportunityInvitation) ||
+            x.ClrType == typeof(Domain.SavedOpportunity) || x.ClrType == typeof(Domain.BusinessIntroduction) ||
+            x.ClrType == typeof(Domain.Connection) || x.ClrType == typeof(Domain.ConnectionContext) ||
+            x.ClrType == typeof(Domain.ConnectionHistory)))
             foreach (var property in entity.GetProperties().Where(x =>
                 (Nullable.GetUnderlyingType(x.ClrType) ?? x.ClrType) == typeof(DateTimeOffset)))
                 property.SetValueConverter(new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTimeOffset, long>(
                     value => value.UtcTicks, value => new DateTimeOffset(value, TimeSpan.Zero)));
+    }
+}
+
+// Synthetic test authorization only. No production IAM permission or staff role is invented.
+public sealed class TestAssociationOpportunityAccess(ICurrentActor actor) : Application.Opportunities.IAssociationOpportunityAccess
+{
+    public Guid RequireManager(Guid tenantId)
+    {
+        if (actor.AccountId is null || actor.AccountId == Guid.Empty) throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
+        if (actor.ScopeType != "TENANT" || actor.TenantId != tenantId ||
+            !(actor.Role == "ASSOCIATION_ADMIN" ||
+              actor.Role == "TEST_ASSOCIATION_STAFF" && actor.Permissions.Contains("test.opportunity.manage")))
+            throw new RequestFailure(403, "ASSOCIATION_TENANT_ACTOR_REQUIRED");
+        return actor.AccountId.Value;
     }
 }

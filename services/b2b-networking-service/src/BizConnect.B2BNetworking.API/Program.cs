@@ -12,8 +12,10 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
     options.SchemaFilter<BizConnect.B2BNetworking.API.BusinessNeedSchemaFilter>();
+    options.SchemaFilter<BizConnect.B2BNetworking.API.OpportunitySchemaFilter>();
+    options.SchemaFilter<BizConnect.B2BNetworking.API.NetworkingSchemaFilter>();
     options.OperationFilter<BizConnect.B2BNetworking.API.PaginationOperationFilter>();
-    options.SwaggerDoc("v1", new OpenApiInfo { Title = "BizConnect B2B Networking Phases 1–2", Version = "v1" });
+    options.SwaggerDoc("v1", new OpenApiInfo { Title = "BizConnect B2B Networking Phases 1–4", Version = "v1" });
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Type = SecuritySchemeType.Http,

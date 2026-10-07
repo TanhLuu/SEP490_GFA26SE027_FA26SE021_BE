@@ -261,7 +261,9 @@ public sealed class FoundationTests
     {
         using var db = new DesignTimeDbContextFactory().CreateDbContext([]);
         var model = db.GetService<Microsoft.EntityFrameworkCore.Metadata.IDesignTimeModel>().Model;
-        var entities = model.GetEntityTypes().Where(x => x.GetTableName() is not ("BusinessNeed" or "BusinessNeedScope")).ToArray();
+        var entities = model.GetEntityTypes().Where(x => x.ClrType == typeof(CompanySearchProjection) ||
+            x.ClrType == typeof(CompanyIndustryProjection) || x.ClrType == typeof(CompanyCapabilityProjection) ||
+            x.ClrType == typeof(CompanyMembershipProjection) || x.ClrType == typeof(InboxMessage) || x.ClrType == typeof(OutboxMessage)).ToArray();
         Assert.Equal(new[] { "CompanyCapabilityProjection", "CompanyIndustryProjection", "CompanyMembershipProjection",
             "CompanySearchProjection", "InboxMessage", "OutboxMessage" }, entities.Select(x => x.GetTableName()!).Order().ToArray());
         Assert.All(entities, entity => Assert.Empty(entity.GetForeignKeys()));
