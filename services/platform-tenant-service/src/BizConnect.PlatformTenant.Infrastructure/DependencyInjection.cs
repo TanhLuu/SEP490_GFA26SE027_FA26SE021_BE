@@ -115,6 +115,7 @@ public static class DependencyInjection
         }
 
         services.AddSingleton(new TenantDefaults(defaultTimezone, defaultLocale));
+        services.AddScoped<BizConnect.PlatformTenant.Application.Features.B2B.IReferralCapabilityReader, BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories.ReferralCapabilityReader>();
         return services;
     }
 

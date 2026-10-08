@@ -53,6 +53,12 @@ jobs:
             database: communityevent_test_random
             role: community_ci
             connection_variable: COMMUNITYEVENT_POSTGRES_TEST_CONNECTION
+          - name: B2B
+            solution: services/b2b-networking-service/BizConnect.B2BNetworking.sln
+            test: true
+            database: b2b_generated
+            role: b2b_ci
+            connection_variable: B2B_POSTGRES_TEST_ADMIN
           - name: Company
             solution: services/company-membership-service/BizConnect.CompanyMembership.sln
             test: false
@@ -95,10 +101,18 @@ jobs:
             sleep 1
           done
           test "$ready" = true
-          docker exec ci-stable-postgres psql -U postgres -v ON_ERROR_STOP=1 --quiet \
-            --command "CREATE ROLE $TEST_ROLE LOGIN PASSWORD 'ci-disposable-role' NOSUPERUSER NOCREATEDB NOCREATEROLE" \
-            --command "CREATE DATABASE $TEST_DATABASE OWNER $TEST_ROLE" \
-            --command "REVOKE ALL ON DATABASE $TEST_DATABASE FROM PUBLIC"
+          if [ "$CONNECTION_VARIABLE" = B2B_POSTGRES_TEST_ADMIN ]; then
+            # The B2B fixture creates/drops only generated databases it owns.
+            # This disposable role has CREATEDB, never SUPERUSER or CREATEROLE.
+            docker exec ci-stable-postgres psql -U postgres -v ON_ERROR_STOP=1 --quiet \
+              --command "CREATE ROLE $TEST_ROLE LOGIN PASSWORD 'ci-disposable-role' NOSUPERUSER CREATEDB NOCREATEROLE"
+            TEST_DATABASE=postgres
+          else
+            docker exec ci-stable-postgres psql -U postgres -v ON_ERROR_STOP=1 --quiet \
+              --command "CREATE ROLE $TEST_ROLE LOGIN PASSWORD 'ci-disposable-role' NOSUPERUSER NOCREATEDB NOCREATEROLE" \
+              --command "CREATE DATABASE $TEST_DATABASE OWNER $TEST_ROLE" \
+              --command "REVOKE ALL ON DATABASE $TEST_DATABASE FROM PUBLIC"
+          fi
           echo "$CONNECTION_VARIABLE=Host=127.0.0.1;Port=5432;Database=$TEST_DATABASE;Username=$TEST_ROLE;Password=ci-disposable-role" >> "$GITHUB_ENV"
       - name: Run complete stable regression scope
         if: matrix.test == true

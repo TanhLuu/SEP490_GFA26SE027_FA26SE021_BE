@@ -71,6 +71,8 @@ builder.Services.AddOptions<InvitationRateLimitOptions>().Bind(builder.Configura
 
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.IAM.API.Extensions.CommunityLookupAuthentication>(BizConnect.IAM.API.Extensions.CommunityLookupAuthentication.SchemeName, _ => { });
 
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.IAM.API.Extensions.B2BLookupAuthentication>(BizConnect.IAM.API.Extensions.B2BLookupAuthentication.SchemeName, _ => { });
+
 var app = builder.Build();
 
 app.UseForwardedHeaders();

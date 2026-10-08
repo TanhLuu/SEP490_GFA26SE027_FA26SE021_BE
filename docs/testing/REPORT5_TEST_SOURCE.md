@@ -18,18 +18,18 @@ Current Test Baseline
 | Platform & Tenant Service | Backend final | 24 | 24 | 0 | 0 | VERIFIED |
 | Company & Membership Service | Backend final; RabbitMQ tests removed | 25 | 25 | 0 | 0 | VERIFIED (2026-10-08) |
 | Community & Event Service | Backend final | 18 | 18 | 0 | 0 | VERIFIED |
-| B2B Networking Service | Backend final + separate B2B branch | 76 | 2 | 0 | 0 | PARTIALLY_VERIFIED (74 Pending) |
+| B2B Networking Service | Current integrated remediation | 18 | 18 | 0 | 0 | VERIFIED (2026-10-08); 6 PostgreSQL |
 | Billing & Payment Service | Backend final; RabbitMQ tests removed | 16 | 16 | 0 | 0 | VERIFIED (2026-10-08) |
 | AI Service | Backend final | 32 | 31 | 1 | 0 | EXECUTED_WITH_FAILURES |
 | Notification Service | Backend final | 27 | 27 | 0 | 0 | VERIFIED |
 | Insights & Audit Service | Backend final | 2 | 2 | 0 | 0 | VERIFIED; scaffold only |
 | API Gateway | Backend final | 20 | 20 | 0 | 0 | VERIFIED |
 
-Base: `feature/integration_BackendCoreExperiences-final` at `6e07ce759653a6a2b3b1506dc5e8c36992b605b7`; local/origin matched at entry. Work branch: `chore/report5-test-curation`. Community production stays at the base; curated test source belongs to the same local commit as this catalog, not the unmodified backend-final ref. B2B preserved source: `origin/feature/iplementation_B2BNetworkingService` at `aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a`, inspected read-only. Backend-final B2B has only two scaffold cases; branch implementation has 74 unexecuted cases. Insights has two scaffold cases and no business implementation.
+Base: `feature/integration_BackendCoreExperiences-final` at `6e07ce759653a6a2b3b1506dc5e8c36992b605b7`; local/origin matched at entry. Work branch: `chore/report5-test-curation`. Community production stays at the base; curated test source belongs to the same local commit as this catalog, not the unmodified backend-final ref. Historical B2B inventory was two scaffold cases plus 74 separate-branch pending cases. Current source merges audited `d89c991` into Backend final baseline `ebb0d896` and remediates the compact 18-case suite on `feature/integration_B2BNetworkingService`. Source/test commit means the commit containing this catalog; no self-referential commit hash is fabricated. Insights has two scaffold cases and no business implementation.
 
-Overall: **291 reportable cases = 216 Passed + 1 Failed + 74 Pending; 0 Skipped, 0 N/A**. Primary levels: **73 Unit / 218 Integration / 0 System / 0 Acceptance**. Main-source scope executed 217 cases. Execution coverage **74.570447%**; successful execution **99.539171%**; measured code coverage unavailable.
+Overall: **233 reportable cases = 232 Passed + 1 Failed + 0 Pending; 0 Skipped, 0 N/A**. Primary levels: **43 Unit / 190 Integration / 0 System / 0 Acceptance**. Execution coverage **100%**; successful execution **99.570815%**; measured code coverage unavailable. Existing unrelated AI failure remains unchanged.
 
-2026-10-08: removed six RabbitMQ workflow runner cases (Company 28 ? 25; Billing 19 ? 16), dedicated helpers/fixtures and three RabbitMQ-specific Unit assertion steps. Both remaining Release suites pass. Main service CI/image workflows remain; obsolete broker test preparation is removed. Production RabbitMQ behavior is unchanged. No current System case remains in this catalog. The existing AI Windows loopback failure and 74 Pending B2B cases are preserved; those suites were not rerun.
+2026-10-08: removed six RabbitMQ workflow runner cases (Company 28 ? 25; Billing 19 ? 16), dedicated helpers/fixtures and three RabbitMQ-specific Unit assertion steps. Both remaining Release suites pass. Main service CI/image workflows remain; obsolete broker test preparation is removed. Production RabbitMQ behavior is unchanged. No current System case remains in this catalog. The existing AI Windows loopback failure is preserved; AI was not rerun. B2B is now replaced by the actually executed 18-case current suite, not relabeled old Pending cases.
 
 Report 5 Readiness
 
@@ -99,6 +99,9 @@ Reasons and exact representative coverage are recorded per group in YAML. Postgr
 Release build: **0 errors / 0 warnings**. Native startup: live 200, ready 200, anonymous system endpoint 401. Isolated physical schema: **24 business tables / 176 columns / 6 migrations**, PostgreSQL 18.6 with a normal role. Production source and migrations are unchanged.
 
 ## 4. Machine-Readable Report Data
+
+
+2026-10-08 B2B delta: 18/18, 6 PostgreSQL; actual IAM login/MFA ? Gateway ? Company snapshots ? B2B Meeting/Card/referral/discovery/chat/state gates verified. IAM 51/51, Company 25/25 and Platform 24/24 reran successfully. Their historical catalog entries remain unchanged. Independent runtime requests are supporting evidence, not fabricated SYSTEM runner cases. P2 missing AI/storage/Notification/Event contracts remain explicit in the integration documentation.
 
 ```yaml
 schema_version: '1.0'
@@ -931,13 +934,13 @@ testing_documentation:
       end_date: null
   test_report_summary:
     overall_totals:
-      passed: 216
+      passed: 232
       failed: 1
-      pending: 74
+      pending: 0
       na: 0
       skipped: 0
-      not_verified: 74
-      total_reportable_cases: 291
+      not_verified: 0
+      total_reportable_cases: 233
     per_service_totals:
       IAM:
         passed: 51
@@ -972,13 +975,13 @@ testing_documentation:
         not_verified: 0
         total_reportable_cases: 18
       B2B:
-        passed: 2
+        passed: 18
         failed: 0
-        pending: 74
+        pending: 0
         na: 0
         skipped: 0
-        not_verified: 74
-        total_reportable_cases: 76
+        not_verified: 0
+        total_reportable_cases: 18
       BILL:
         passed: 16
         failed: 0
@@ -1019,22 +1022,28 @@ testing_documentation:
         skipped: 0
         not_verified: 0
         total_reportable_cases: 20
-    analysis: 'Remaining Company Release suite: 25/25 Passed; Billing: 16/16 Passed on 2026-10-08. Six RabbitMQ-specific runner cases removed (three Company System, two Billing Integration, one Billing System); three RabbitMQ-only U5 helper assertions removed without deleting generic delivery/reminder coverage. Historical removed-case results no longer contribute to statistics. AI historical failure and 74 Pending B2B cases remain unchanged.'
+    analysis: 'Remaining Company Release suite: 25/25 Passed; Billing: 16/16 Passed on 2026-10-08. Six RabbitMQ-specific runner
+      cases removed (three Company System, two Billing Integration, one Billing System); three RabbitMQ-only U5 helper assertions
+      removed without deleting generic delivery/reminder coverage. Historical removed-case results no longer contribute to statistics.
+      AI historical failure remains unchanged. B2B inventory is replaced by 18 actually executed Passed cases, including six
+      PostgreSQL cases, plus separately recorded real IAM/Gateway/Company/Platform runtime evidence.'
     known_failures:
     - test_case_id: AI-IT-025
       runner_result: Failed
       verification_status: VERIFIED
-      reason: test_provider_execution.py:108 expects AI_PROVIDER_UNAVAILABLE for loopback port 1; Windows yielded AI_PROVIDER_TIMEOUT. No source
-        repair; 31 other AI cases passed.
+      reason: test_provider_execution.py:108 expects AI_PROVIDER_UNAVAILABLE for loopback port 1; Windows yielded AI_PROVIDER_TIMEOUT.
+        No source repair; 31 other AI cases passed.
     known_exclusions:
     - No external payment provider/refund/email/LLM acceptance
     - No UI acceptance, load/performance or code coverage measurement
     residual_risks:
     - Triage AI Windows loopback error classification before claiming all AI tests pass.
-    - Separate-branch B2B remains unmerged/unverified; Insights is scaffold-only.
+    - B2B P2 private storage, AI matching, Notification/Event transport, status executors and Gateway WebSocket deployment remain
+      explicit limitations; Insights is scaffold-only.
     - Compact Community coverage intentionally reduces lower-risk permutations.
-    - RabbitMQ real-broker, AMQPS, broker outage and Billing-to-Company system regression coverage intentionally removed. Production messaging is unchanged; this catalog no longer certifies those integrations.
-    unverified_cases: 74
+    - RabbitMQ real-broker, AMQPS, broker outage and Billing-to-Company system regression coverage intentionally removed. Production
+      messaging is unchanged; this catalog no longer certifies those integrations.
+    unverified_cases: 0
     not_applicable_cases: 0
 services:
 - service_code: IAM
@@ -18678,7437 +18687,955 @@ services:
 - service_code: B2B
   service_name: B2B Networking Service
   component_type: MICROSERVICE
-  integration_status: SCAFFOLD_IN_BACKEND_FINAL_IMPLEMENTATION_SEPARATE_BRANCH
+  integration_status: IN_BACKEND_FINAL
   source_branch: feature/integration_BackendCoreExperiences-final
-  source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
+  source_commit: null
   source_variants:
-  - source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    integration_status: SCAFFOLD_IN_BACKEND_FINAL
-    runner_cases: 2
-    execution: 2 Passed
-  - source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    integration_status: SEPARATE_BRANCH
-    runner_cases: 74
-    execution: NOT_VERIFIED
-    test_command: dotnet test services/b2b-networking-service/BizConnect.B2BNetworking.sln --configuration Release
-    test_projects:
-    - services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BizConnect.B2BNetworking.IntegrationTests.csproj
-    - services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BizConnect.B2BNetworking.UnitTests.csproj
-    caution: Read-only source inventory; SQLite/synthetic token factories. No merge and no current IAM RS256 proof.
-  test_status: PARTIALLY_VERIFIED
-  business_test_status: SEPARATE_BRANCH_NOT_VERIFIED
+  - source_branch: feature/integration_B2BNetworkingService
+    source_commit: e309be567baef3ca2ea12f2b6457e380d0c341d4
+    source_revision: Verified remediation source in the same commit as this catalog; merge base pinned here.
+  test_status: VERIFIED
+  business_test_status: VERIFIED_CURRENT_INTEGRATION
   test_projects:
   - services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BizConnect.B2BNetworking.IntegrationTests.csproj
   - services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BizConnect.B2BNetworking.UnitTests.csproj
   test_command: dotnet test services/b2b-networking-service/BizConnect.B2BNetworking.sln --configuration Release
   environment_prerequisites:
-  - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-    mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-  - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-    in this task.
+  - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
+  - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
+    skips.
+  - Independent actual-service IAM/MFA/Gateway/Company/Platform/B2B proof executed 2026-10-08; not counted as additional runner
+    cases.
   summary:
-    passed: 2
+    passed: 18
     failed: 0
-    pending: 74
+    pending: 0
     na: 0
     skipped: 0
-    not_verified: 74
-    total_reportable_cases: 76
+    not_verified: 0
+    total_reportable_cases: 18
   unit_tests:
   - test_case_id: B2B-UT-001
     service_code: B2B
-    feature: Dependency Injection
-    requirement_area: Dependency Injection
-    test_requirement: 'Verify add Application Preserves Existing Registrations. Required observable result: Required predicate: Assert.Same(services,
-      result).'
-    description: 'Verify add Application Preserves Existing Registrations. Required observable result: Required predicate: Assert.Same(services,
-      result).'
+    feature: Need policies
+    requirement_area: Need policies
+    test_requirement: Business Need type, visibility, scope and transition guards preserve canonical valid states.
+    description: Business Need type, visibility, scope and transition guards preserve canonical valid states.
     preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
+    - Isolated in-memory entities and controlled ports; no DB/network/service process.
     test_level: UNIT
     test_types:
     - FUNCTIONAL
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
+    - VALIDATION
+    - AUTHORIZATION
+    - PRIVACY
     result: Passed
     verification_status: VERIFIED
     failure_or_unverified_reason: null
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BizConnect.B2BNetworking.UnitTests.DependencyInjectionTests.AddApplication_PreservesExistingRegistrations
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/DependencyInjectionTests.cs
-    source_test_line: 9
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
+    notes: One actual runner case containing grouped representative checks. Controlled test authority is not live runtime
+      proof; actual-service proof is separately recorded.
+    source_test_name: BizConnect.B2BNetworking.UnitTests.BusinessNeedTests.BusinessNeed_Policies_And_Lifecycle_AreEnforced
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BusinessNeedTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/B2B/B2B-scaffold_net8.0_20261007204246.trx
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/DependencyInjection.cs
-    scenario_source: |-
-      [Fact]
-          public void AddApplication_PreservesExistingRegistrations()
-          {
-              IServiceCollection services = new ServiceCollection();
-              var existing = ServiceDescriptor.Singleton(typeof(object), new object());
-              services.Add(existing);
-
-              var result = services.AddApplication();
-
-              Assert.Same(services, result);
-              Assert.Contains(existing, services);
-          }
-    composed_assertion_steps: []
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
+    procedure: &id001
+    - Create Needs using canonical types, duplicate scope IDs and invalid schedule/empty ownership variants.
+    - Activate, pause, close and update the in-memory Need using valid and invalid versions/actor contexts.
+    expected_results: &id002
+    - Valid creation starts DRAFT with normalized scopes; invalid inputs or transitions are rejected; version and timestamps
+      advance only on valid mutation.
     rounds:
     - round: 1
       result: Passed
-      test_date: '2026-10-07'
+      test_date: '2026-10-08'
       tester: Automated Test Runner
-      note: null
-    class_name: DependencyInjection
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/DependencyInjection.cs
-    function_code: B2B-FN-3B13E109
-    function_name: AddApplication
-    function_source: |-
-      public static IServiceCollection AddApplication(this IServiceCollection services)
-          {
-              return services;
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
+      note: Current remediation verification; historical source suite not reused.
+    round_2: null
+    round_3: null
+    function_name: Create
+    sheet_name_hint: B2B - Need policies
+    class_name: BusinessNeed
+    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
+    function_code: B2B-FN-07554325
+    function_source: BusinessNeed.Create
+    test_case_type: NORMAL
     inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - IServiceCollection services = new ServiceCollection();
-      - var existing = ServiceDescriptor.Singleton(typeof(object), new object());
-      - var result = services.AddApplication();
-    expected_result:
-    - 'Required predicate: Assert.Same(services, result).'
-    - 'Required predicate: Assert.Contains(existing, services).'
-    test_case_type: ABNORMAL
-    executed_date: '2026-10-07'
+    - name: scenario variants
+      value: *id001
+    expected_result: *id002
+    executed_date: '2026-10-08'
     executed_by: Automated Test Runner
     lines_of_code: null
     normal_test_cases_per_kloc: null
     lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-04f1ae5cf8f6528c
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    function_mapping_note: Primary function for grouped policy checks; description/procedure includes related functions.
+    function_context_snapshot_id: null
+    source_context_policy: Readable behavior and expected outcomes embedded in this entry.
   - test_case_id: B2B-UT-002
     service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify creation Validates Canonical Values Window And Normalizes Scopes. Required observable result: Observed equality:
-      "DRAFT", need.Status.'
-    description: 'Verify creation Validates Canonical Values Window And Normalizes Scopes. Required observable result: Observed equality: "DRAFT",
-      need.Status.'
+    feature: Connection policies
+    requirement_area: Connection policies
+    test_requirement: Canonical unordered Company pairs, explicit consent and manager permissions prevent duplicate or unauthorized
+      networking.
+    description: Canonical unordered Company pairs, explicit consent and manager permissions prevent duplicate or unauthorized
+      networking.
     preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
+    - Isolated in-memory entities and controlled ports; no DB/network/service process.
     test_level: UNIT
     test_types:
     - FUNCTIONAL
     - VALIDATION
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.Creation_ValidatesCanonicalValuesWindowAndNormalizesScopes
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BusinessNeedTests.cs
-    source_test_line: 13
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
+    - AUTHORIZATION
+    - PRIVACY
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
+    notes: One actual runner case containing grouped representative checks. Controlled test authority is not live runtime
+      proof; actual-service proof is separately recorded.
+    source_test_name: BizConnect.B2BNetworking.UnitTests.NetworkingTests.Connection_Pair_Lifecycle_And_ContextPolicies_AreEnforced
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/NetworkingTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-    scenario_source: |-
-      [Fact]
-          public void Creation_ValidatesCanonicalValuesWindowAndNormalizesScopes()
-          {
-              foreach (var type in BusinessNeedPolicy.NeedTypes)
-              {
-                  var need = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(), Details() with { NeedType = type }, [], Now);
-                  Assert.Equal("DRAFT", need.Status);
-                  Assert.Equal(0, need.Version);
-                  Assert.Equal("Need title", need.Title);
-              }
-              var scope = Guid.NewGuid();
-              var scoped = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(), Details("ASSOCIATION_SCOPED"), [scope, scope], Now);
-              Assert.Single(scoped.Scopes);
-              foreach (var invalid in new[] { Details() with { Title = " " }, Details() with { Title = new string('a', 251) },
-                  Details() with { Description = "" }, Details() with { NeedType = "SELL" }, Details("CONNECTED_ONLY"),
-                  Details() with { ValidFrom = Now, ValidUntil = Now } })
-                  Assert.Throws<BusinessNeedRuleViolation>(() => BusinessNeedPolicy.Validate(invalid, []));
-              Assert.Throws<BusinessNeedRuleViolation>(() => BusinessNeedPolicy.Validate(Details(), [Guid.Empty]));
-              var offset = Details() with { ValidFrom = Now.ToOffset(TimeSpan.FromHours(7)) };
-              Assert.Equal(TimeSpan.Zero, BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(), offset, [], Now).ValidFrom!.Value.Offset);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeedPolicy
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-    function_code: B2B-FN-B824678C
-    function_name: Validate
-    function_source: |-
-      public static Guid[] Validate(BusinessNeedDetails details, IReadOnlyCollection<Guid> scopes)
-          {
-              if (string.IsNullOrWhiteSpace(details.Title) || details.Title.Trim().Length > 250 ||
-                  string.IsNullOrWhiteSpace(details.Description) || !NeedTypes.Contains(details.NeedType) ||
-                  !Visibilities.Contains(details.Visibility))
-                  throw new BusinessNeedRuleViolation("INVALID_BUSINESS_NEED");
-              if (details.ValidFrom.HasValue && details.ValidUntil.HasValue && details.ValidFrom >= details.ValidUntil)
-                  throw new BusinessNeedRuleViolation("INVALID_NEED_VALIDITY_WINDOW");
-              var normalized = scopes.Distinct().Order().ToArray();
-              if (normalized.Contains(Guid.Empty) || scopes.Count > 100 ||
-                  (details.Visibility is "ASSOCIATION_SCOPED" or "CROSS_ASSOCIATION_OPT_IN" && normalized.Length == 0))
-                  throw new BusinessNeedRuleViolation("INVALID_NEED_SCOPES");
-              return normalized;
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
+    procedure: &id003
+    - Normalize reversed Company UUID pairs and reject self/empty pairs.
+    - Exercise request/accept/decline/close/block transitions and source context validation.
+    - Attempt Tenant manager access without required B2B permission, then grant the explicit permission.
+    expected_results: &id004
+    - Both pair directions normalize identically; invalid transitions/context reject; missing permission denies and exact
+      authorized Tenant manager succeeds.
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Current remediation verification; historical source suite not reused.
+    round_2: null
+    round_3: null
+    function_name: Request
+    sheet_name_hint: B2B - Connection policies
+    class_name: Connection
+    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
+    function_code: B2B-FN-8CE863ED
+    function_source: Connection.Request
+    test_case_type: NORMAL
     inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - foreach (var type in BusinessNeedPolicy.NeedTypes)
-      - var need = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(), Details() with { NeedType = type }, [], Now);
-      - var scope = Guid.NewGuid();
-      - var scoped = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(), Details("ASSOCIATION_SCOPED"), [scope, scope], Now);
-      - foreach (var invalid in new[] { Details() with { Title = " " }, Details() with { Title = new string('a', 251) },
-      - var offset = Details() with { ValidFrom = Now.ToOffset(TimeSpan.FromHours(7)) };
-    expected_result:
-    - 'Observed equality: "DRAFT", need.Status.'
-    - 'Observed equality: 0, need.Version.'
-    - 'Observed equality: "Need title", need.Title.'
-    - 'Exactly one matching record/value: scoped.Scopes.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<BusinessNeedRuleViolation>(() => BusinessNeedPolicy.Validate(invalid, [])).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<BusinessNeedRuleViolation>(() => BusinessNeedPolicy.Validate(Details(), [Guid.Empty])).'
-    - 'Observed equality: TimeSpan.Zero, BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(), offset, [], Now).ValidFrom!.Value.Offset.'
-    test_case_type: BOUNDARY
-    executed_date: null
-    executed_by: null
+    - name: scenario variants
+      value: *id003
+    expected_result: *id004
+    executed_date: '2026-10-08'
+    executed_by: Automated Test Runner
     lines_of_code: null
     normal_test_cases_per_kloc: null
     lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-d6703c1b7268030e
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    function_mapping_note: Primary function for grouped policy checks; description/procedure includes related functions.
+    function_context_snapshot_id: null
+    source_context_policy: Readable behavior and expected outcomes embedded in this entry.
   - test_case_id: B2B-UT-003
     service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify cross Association And Public Never Bypass Explicit Scopes. Required observable result: Required predicate: Assert.True(Visible(visibility)).'
-    description: 'Verify cross Association And Public Never Bypass Explicit Scopes. Required observable result: Required predicate: Assert.True(Visible(visibility)).'
+    feature: Messaging privacy
+    requirement_area: Messaging privacy
+    test_requirement: Private messages and receipts remain bounded to a connected pair and valid message/receipt policy.
+    description: Private messages and receipts remain bounded to a connected pair and valid message/receipt policy.
     preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
+    - Isolated in-memory entities and controlled ports; no DB/network/service process.
     test_level: UNIT
     test_types:
     - FUNCTIONAL
     - VALIDATION
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.CrossAssociationAndPublic_NeverBypassExplicitScopes
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BusinessNeedTests.cs
-    source_test_line: 80
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
+    - AUTHORIZATION
+    - PRIVACY
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
+    notes: One actual runner case containing grouped representative checks. Controlled test authority is not live runtime
+      proof; actual-service proof is separately recorded.
+    source_test_name: BizConnect.B2BNetworking.UnitTests.MessagingTests.Messaging_Privacy_And_ReceiptPolicies_AreEnforced
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/MessagingTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-    scenario_source: |-
-      [Fact]
-          public void CrossAssociationAndPublic_NeverBypassExplicitScopes()
-          {
-              foreach (var visibility in new[] { "CROSS_ASSOCIATION_OPT_IN", "PUBLIC" })
-              {
-                  Assert.True(Visible(visibility));
-                  Assert.False(BusinessNeedPolicy.CanDiscover("ACTIVE", visibility, true, false, true, true, null, null, Now));
-              }
-              Assert.False(Visible("UNKNOWN"));
-              Assert.Throws<BusinessNeedRuleViolation>(() => BusinessNeedPolicy.Validate(Details("CROSS_ASSOCIATION_OPT_IN"), []));
-              Assert.Empty(BusinessNeedPolicy.Validate(Details("PUBLIC"), []));
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeedPolicy
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-    function_code: B2B-FN-1D9FE0F0
-    function_name: CanDiscover
-    function_source: |-
-      // Normal discovery never includes PRIVATE, including the owner's private need.
-          public static bool CanDiscover(string status, string visibility, bool companyActive, bool matchingScope,
-              bool callerMember, bool ownerMember, DateTimeOffset? from, DateTimeOffset? until, DateTimeOffset now) =>
-              status == "ACTIVE" && companyActive && matchingScope && callerMember && ownerMember &&
-              visibility is "ASSOCIATION_SCOPED" or "CROSS_ASSOCIATION_OPT_IN" or "PUBLIC" &&
-              IsEffective(from, until, now);
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Messaging.cs
+    procedure: &id005
+    - Create a pair and test conversation opening before and after connection acceptance.
+    - Validate text/reply/attachment/receipt/unread state and outsider/admin authorization using isolated objects.
+    expected_results: &id006
+    - Unconnected or nonparticipant access rejects; valid messages and receipt transitions preserve canonical sender and privacy
+      guards.
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Current remediation verification; historical source suite not reused.
+    round_2: null
+    round_3: null
+    function_name: Open
+    sheet_name_hint: B2B - Messaging privacy
+    class_name: Conversation
+    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Messaging.cs
+    function_code: B2B-FN-3C91F4A5
+    function_source: Conversation.Open
+    test_case_type: NORMAL
     inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - foreach (var visibility in new[] { "CROSS_ASSOCIATION_OPT_IN", "PUBLIC" })
-    expected_result:
-    - 'Required predicate: Assert.True(Visible(visibility)).'
-    - 'Required predicate: Assert.False(BusinessNeedPolicy.CanDiscover("ACTIVE", visibility, true, false, true, true, null, null, Now)).'
-    - 'Required predicate: Assert.False(Visible("UNKNOWN")).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<BusinessNeedRuleViolation>(() => BusinessNeedPolicy.Validate(Details("CROSS_ASSOCIATION_OPT_IN"),
-      [])).'
-    - 'No matching records/values: BusinessNeedPolicy.Validate(Details("PUBLIC"), []).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
+    - name: scenario variants
+      value: *id005
+    expected_result: *id006
+    executed_date: '2026-10-08'
+    executed_by: Automated Test Runner
     lines_of_code: null
     normal_test_cases_per_kloc: null
     lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-d6703c1b7268030e
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    function_mapping_note: Primary function for grouped policy checks; description/procedure includes related functions.
+    function_context_snapshot_id: null
+    source_context_policy: Readable behavior and expected outcomes embedded in this entry.
   - test_case_id: B2B-UT-004
     service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify effective Window Start Is Inclusive And End Exclusive Without Status Worker. Required observable result: Required
-      predicate: Assert.True(BusinessNeedPolicy.IsEffective(Now, Now.AddMinutes(1), Now)).'
-    description: 'Verify effective Window Start Is Inclusive And End Exclusive Without Status Worker. Required observable result: Required predicate:
-      Assert.True(BusinessNeedPolicy.IsEffective(Now, Now.AddMinutes(1), Now)).'
+    feature: Meeting card and AI safety
+    requirement_area: Meeting card and AI safety
+    test_requirement: Meeting scheduling, bilateral outcomes, QR hash/visibility and AI recommendation validation never imply
+      automatic business actions.
+    description: Meeting scheduling, bilateral outcomes, QR hash/visibility and AI recommendation validation never imply automatic
+      business actions.
     preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - LIFECYCLE
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.EffectiveWindow_StartIsInclusiveAndEndExclusiveWithoutStatusWorker
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BusinessNeedTests.cs
-    source_test_line: 128
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-    scenario_source: |-
-      [Fact]
-          public void EffectiveWindow_StartIsInclusiveAndEndExclusiveWithoutStatusWorker()
-          {
-              Assert.True(BusinessNeedPolicy.IsEffective(Now, Now.AddMinutes(1), Now));
-              Assert.False(BusinessNeedPolicy.IsEffective(null, Now, Now));
-              Assert.False(BusinessNeedPolicy.IsEffective(Now.AddMinutes(1), null, Now));
-              Assert.False(BusinessNeedPolicy.CanDiscover("ACTIVE", "PUBLIC", true, true, true, true, null, Now, Now));
-              var need = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(), Details() with { ValidUntil = Now }, [], Now);
-              Assert.Throws<BusinessNeedRuleViolation>(() => need.Activate(0, Now));
-              Assert.Equal("DRAFT", need.Status);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeedPolicy
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-    function_code: B2B-FN-B6CEB8C1
-    function_name: IsEffective
-    function_source: |-
-      public static bool IsEffective(DateTimeOffset? from, DateTimeOffset? until, DateTimeOffset now) =>
-              (!from.HasValue || from <= now) && (!until.HasValue || now < until);
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var need = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(), Details() with { ValidUntil = Now }, [], Now);
-    expected_result:
-    - 'Required predicate: Assert.True(BusinessNeedPolicy.IsEffective(Now, Now.AddMinutes(1), Now)).'
-    - 'Required predicate: Assert.False(BusinessNeedPolicy.IsEffective(null, Now, Now)).'
-    - 'Required predicate: Assert.False(BusinessNeedPolicy.IsEffective(Now.AddMinutes(1), null, Now)).'
-    - 'Required predicate: Assert.False(BusinessNeedPolicy.CanDiscover("ACTIVE", "PUBLIC", true, true, true, true, null, Now, Now)).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<BusinessNeedRuleViolation>(() => need.Activate(0, Now)).'
-    - 'Observed equality: "DRAFT", need.Status.'
-    test_case_type: BOUNDARY
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-d6703c1b7268030e
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-005
-    service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify lifecycle Explicit Transitions And Terminal States Are Enforced. Required observable result: Controlled invalid-input/state
-      exception: Assert.Throws<BusinessNeedRuleViolation>(() => need.Pause(0, Now)).'
-    description: 'Verify lifecycle Explicit Transitions And Terminal States Are Enforced. Required observable result: Controlled invalid-input/state
-      exception: Assert.Throws<BusinessNeedRuleViolation>(() => need.Pause(0, Now)).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - LIFECYCLE
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.Lifecycle_ExplicitTransitionsAndTerminalStatesAreEnforced
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BusinessNeedTests.cs
-    source_test_line: 93
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-    scenario_source: |-
-      [Fact]
-          public void Lifecycle_ExplicitTransitionsAndTerminalStatesAreEnforced()
-          {
-              var need = Need();
-              Assert.Throws<BusinessNeedRuleViolation>(() => need.Pause(0, Now));
-              need.Activate(0, Now); need.Pause(1, Now); need.Activate(2, Now);
-              need.Update(Details(), [], 3, Now);
-              need.Close(4, Now);
-              Assert.Equal("CLOSED", need.Status);
-              Assert.Equal(5, need.Version);
-              Assert.Throws<BusinessNeedRuleViolation>(() => need.Activate(5, Now));
-              Assert.Throws<BusinessNeedRuleViolation>(() => need.Close(5, Now));
-              Assert.Throws<BusinessNeedRuleViolation>(() => need.Update(Details(), [], 5, Now));
-              var draft = Need(); draft.Close(0, Now);
-              var paused = Need(); paused.Activate(0, Now); paused.Pause(1, Now); paused.Close(2, Now);
-              // Models a persisted terminal EXPIRED row without introducing a scheduler.
-              typeof(BusinessNeed).GetProperty(nameof(BusinessNeed.Status))!.SetValue(draft, "EXPIRED");
-              Assert.Throws<BusinessNeedRuleViolation>(() => draft.Activate(1, Now));
-              Assert.Throws<BusinessNeedRuleViolation>(() => draft.Update(Details(), [], 1, Now));
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeed
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-    function_code: B2B-FN-AE769194
-    function_name: Activate
-    function_source: |-
-      public void Activate(long expectedVersion, DateTimeOffset now)
-          {
-              CheckVersion(expectedVersion);
-              if (Status is not ("DRAFT" or "PAUSED")) throw new BusinessNeedRuleViolation("INVALID_NEED_TRANSITION");
-              BusinessNeedPolicy.Validate(Details, Scopes.Select(x => x.TenantId).ToArray());
-              if (ValidUntil.HasValue && ValidUntil <= now) throw new BusinessNeedRuleViolation("NEED_VALIDITY_ELAPSED");
-              Status = "ACTIVE";
-              Touch(now);
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var need = Need();
-      - var draft = Need(); draft.Close(0, Now);
-      - var paused = Need(); paused.Activate(0, Now); paused.Pause(1, Now); paused.Close(2, Now);
-    expected_result:
-    - 'Controlled invalid-input/state exception: Assert.Throws<BusinessNeedRuleViolation>(() => need.Pause(0, Now)).'
-    - 'Observed equality: "CLOSED", need.Status.'
-    - 'Observed equality: 5, need.Version.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<BusinessNeedRuleViolation>(() => need.Activate(5, Now)).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<BusinessNeedRuleViolation>(() => need.Close(5, Now)).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<BusinessNeedRuleViolation>(() => need.Update(Details(), [], 5, Now)).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<BusinessNeedRuleViolation>(() => draft.Activate(1, Now)).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<BusinessNeedRuleViolation>(() => draft.Update(Details(), [], 1, Now)).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-d6703c1b7268030e
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-006
-    service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify ownership Requires Trusted Business Owner Of Exact Company. Required observable result: Observed equality: actor.AccountId,
-      BusinessNeedAuthorization.RequireCompanyOwner(actor, company).'
-    description: 'Verify ownership Requires Trusted Business Owner Of Exact Company. Required observable result: Observed equality: actor.AccountId,
-      BusinessNeedAuthorization.RequireCompanyOwner(actor, company).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - TENANT_ISOLATION
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.Ownership_RequiresTrustedBusinessOwnerOfExactCompany
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BusinessNeedTests.cs
-    source_test_line: 35
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/BusinessNeeds/Abstractions.cs
-    scenario_source: |-
-      [Fact]
-          public void Ownership_RequiresTrustedBusinessOwnerOfExactCompany()
-          {
-              var company = Guid.NewGuid();
-              var actor = new Actor { AccountId = Guid.NewGuid(), CompanyId = company };
-              Assert.Equal(actor.AccountId, BusinessNeedAuthorization.RequireCompanyOwner(actor, company));
-              Assert.Equal(403, Assert.Throws<RequestFailure>(() => BusinessNeedAuthorization.RequireCompanyOwner(actor, Guid.NewGuid())).Status);
-              actor.Role = "ASSOCIATION_ADMIN";
-              Assert.Equal(403, Assert.Throws<RequestFailure>(() => BusinessNeedAuthorization.RequireCompanyOwner(actor, company)).Status);
-              actor.AccountId = null;
-              Assert.Equal(401, Assert.Throws<RequestFailure>(() => BusinessNeedAuthorization.RequireCompanyOwner(actor, company)).Status);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeedAuthorization
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/BusinessNeeds/Abstractions.cs
-    function_code: B2B-FN-8A462958
-    function_name: RequireCompanyOwner
-    function_source: |-
-      public static Guid RequireCompanyOwner(ICurrentActor actor, Guid companyId)
-          {
-              if (actor.AccountId is null || actor.AccountId == Guid.Empty) throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
-              if (companyId == Guid.Empty) throw new RequestFailure(400, "INVALID_COMPANY");
-              if (actor.Role != "BUSINESS_OWNER" || actor.ScopeType != "COMPANY" || actor.CompanyId != companyId)
-                  throw new RequestFailure(403, "BUSINESS_NEED_OWNER_REQUIRED");
-              return actor.AccountId.Value;
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var company = Guid.NewGuid();
-      - var actor = new Actor { AccountId = Guid.NewGuid(), CompanyId = company };
-    expected_result:
-    - 'Observed equality: actor.AccountId, BusinessNeedAuthorization.RequireCompanyOwner(actor, company).'
-    - 'Observed equality: 403, Assert.Throws<RequestFailure>(() => BusinessNeedAuthorization.RequireCompanyOwner(actor, Guid.NewGuid())).Status.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<RequestFailure>(() => BusinessNeedAuthorization.RequireCompanyOwner(actor, Guid.NewGuid())).'
-    - 'Observed equality: 403, Assert.Throws<RequestFailure>(() => BusinessNeedAuthorization.RequireCompanyOwner(actor, company)).Status.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<RequestFailure>(() => BusinessNeedAuthorization.RequireCompanyOwner(actor, company)).'
-    - 'Observed equality: 401, Assert.Throws<RequestFailure>(() => BusinessNeedAuthorization.RequireCompanyOwner(actor, company)).Status.'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-f49c7e33a66fdc4f
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-007
-    service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify private And Association Visibility Require Effective Active And Eligible Scope. Required observable result: Required
-      predicate: Assert.False(Visible("PRIVATE")).'
-    description: 'Verify private And Association Visibility Require Effective Active And Eligible Scope. Required observable result: Required
-      predicate: Assert.False(Visible("PRIVATE")).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.PrivateAndAssociationVisibility_RequireEffectiveActiveAndEligibleScope
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BusinessNeedTests.cs
-    source_test_line: 69
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-    scenario_source: |-
-      [Fact]
-          public void PrivateAndAssociationVisibility_RequireEffectiveActiveAndEligibleScope()
-          {
-              Assert.False(Visible("PRIVATE"));
-              Assert.True(Visible("ASSOCIATION_SCOPED"));
-              Assert.False(BusinessNeedPolicy.CanDiscover("ACTIVE", "ASSOCIATION_SCOPED", true, true, false, true, null, null, Now));
-              Assert.False(BusinessNeedPolicy.CanDiscover("ACTIVE", "ASSOCIATION_SCOPED", true, true, true, false, null, null, Now));
-              Assert.False(BusinessNeedPolicy.CanDiscover("PAUSED", "ASSOCIATION_SCOPED", true, true, true, true, null, null, Now));
-              Assert.False(BusinessNeedPolicy.CanDiscover("ACTIVE", "ASSOCIATION_SCOPED", false, true, true, true, null, null, Now));
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeedPolicy
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-    function_code: B2B-FN-1D9FE0F0
-    function_name: CanDiscover
-    function_source: |-
-      // Normal discovery never includes PRIVATE, including the owner's private need.
-          public static bool CanDiscover(string status, string visibility, bool companyActive, bool matchingScope,
-              bool callerMember, bool ownerMember, DateTimeOffset? from, DateTimeOffset? until, DateTimeOffset now) =>
-              status == "ACTIVE" && companyActive && matchingScope && callerMember && ownerMember &&
-              visibility is "ASSOCIATION_SCOPED" or "CROSS_ASSOCIATION_OPT_IN" or "PUBLIC" &&
-              IsEffective(from, until, now);
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value: []
-    expected_result:
-    - 'Required predicate: Assert.False(Visible("PRIVATE")).'
-    - 'Required predicate: Assert.True(Visible("ASSOCIATION_SCOPED")).'
-    - 'Required predicate: Assert.False(BusinessNeedPolicy.CanDiscover("ACTIVE", "ASSOCIATION_SCOPED", true, true, false, true, null, null, Now)).'
-    - 'Required predicate: Assert.False(BusinessNeedPolicy.CanDiscover("ACTIVE", "ASSOCIATION_SCOPED", true, true, true, false, null, null, Now)).'
-    - 'Required predicate: Assert.False(BusinessNeedPolicy.CanDiscover("PAUSED", "ASSOCIATION_SCOPED", true, true, true, true, null, null, Now)).'
-    - 'Required predicate: Assert.False(BusinessNeedPolicy.CanDiscover("ACTIVE", "ASSOCIATION_SCOPED", false, true, true, true, null, null, Now)).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-d6703c1b7268030e
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-008
-    service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify scope Eligibility Requires Every Active Membership And Active Company. Required observable result: Controlled invalid-input/state
-      exception: Assert.Throws<BusinessNeedRuleViolation>(() => BusinessNeedPolicy.Validate(Details("ASSOCIATION_SCOPED"), [])).'
-    description: 'Verify scope Eligibility Requires Every Active Membership And Active Company. Required observable result: Controlled invalid-input/state
-      exception: Assert.Throws<BusinessNeedRuleViolation>(() => BusinessNeedPolicy.Validate(Details("ASSOCIATION_SCOPED"), [])).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - TENANT_ISOLATION
-    - VALIDATION
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.ScopeEligibility_RequiresEveryActiveMembershipAndActiveCompany
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BusinessNeedTests.cs
-    source_test_line: 48
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/BusinessNeeds/Commands.cs
-    scenario_source: |-
-      [Fact]
-          public async Task ScopeEligibility_RequiresEveryActiveMembershipAndActiveCompany()
-          {
-              var company = Guid.NewGuid();
-              var tenant = Guid.NewGuid();
-              var repository = new Repository { Active = true };
-              var mutations = new BusinessNeedMutations(new Actor { AccountId = Guid.NewGuid(), CompanyId = company },
-                  repository, new UnitOfWork(), new Outbox(), new Clock());
-              Assert.Throws<BusinessNeedRuleViolation>(() => BusinessNeedPolicy.Validate(Details("ASSOCIATION_SCOPED"), []));
-              repository.Eligible.Add(tenant);
-              var command = new CreateBusinessNeedCommand(company, Details("ASSOCIATION_SCOPED"), [tenant, Guid.NewGuid()]);
-              Assert.Equal(403, (await Assert.ThrowsAsync<RequestFailure>(() => mutations.CreateAsync(command, default))).Status);
-              Assert.Equal(0, repository.Adds);
-              var created = await mutations.CreateAsync(command with { AssociationScopeTenantIds = [tenant] }, default);
-              Assert.Equal("DRAFT", created.Status);
-              Assert.Single(created.AssociationScopeTenantIds);
-              repository.Active = false;
-              Assert.Equal("ACTIVE_COMPANY_PROJECTION_REQUIRED", (await Assert.ThrowsAsync<RequestFailure>(() =>
-                  mutations.CreateAsync(command with { AssociationScopeTenantIds = [tenant] }, default))).Code);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeedMutations
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/BusinessNeeds/Commands.cs
-    function_code: B2B-FN-6D466207
-    function_name: CreateAsync
-    function_source: |-
-      public Task<BusinessNeedView> CreateAsync(CreateBusinessNeedCommand request, CancellationToken ct)
-          {
-              var account = BusinessNeedAuthorization.RequireCompanyOwner(actor, request.CompanyId);
-              return BusinessNeedExecution.RunAsync(() => unitOfWork.ExecuteAsync(async token =>
-              {
-                  await BusinessNeedAuthorization.RequireActiveCompanyAsync(repository, request.CompanyId, token);
-                  var scopes = BusinessNeedPolicy.Validate(request.Details, request.AssociationScopeTenantIds);
-                  await BusinessNeedAuthorization.RequireScopesAsync(repository, request.CompanyId, scopes, token);
-                  var need = BusinessNeed.Create(request.CompanyId, account, request.Details, scopes, clock.UtcNow);
-                  repository.Add(need);
-                  await AppendEventAsync(need, "Created", token);
-                  return BusinessNeedView.From(need);
-              }, ct));
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var company = Guid.NewGuid();
-      - var tenant = Guid.NewGuid();
-      - var repository = new Repository { Active = true };
-      - var mutations = new BusinessNeedMutations(new Actor { AccountId = Guid.NewGuid(), CompanyId = company },
-      - repository, new UnitOfWork(), new Outbox(), new Clock());
-      - var command = new CreateBusinessNeedCommand(company, Details("ASSOCIATION_SCOPED"), [tenant, Guid.NewGuid()]);
-      - var created = await mutations.CreateAsync(command with { AssociationScopeTenantIds = [tenant] }, default);
-    expected_result:
-    - 'Controlled invalid-input/state exception: Assert.Throws<BusinessNeedRuleViolation>(() => BusinessNeedPolicy.Validate(Details("ASSOCIATION_SCOPED"),
-      [])).'
-    - 'Observed equality: 403, (await Assert.ThrowsAsync<RequestFailure>(() => mutations.CreateAsync(command, default))).Status.'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<RequestFailure>(() => mutations.CreateAsync(command, default)).'
-    - 'Observed equality: 0, repository.Adds.'
-    - 'Observed equality: "DRAFT", created.Status.'
-    - 'Exactly one matching record/value: created.AssociationScopeTenantIds.'
-    - 'Observed equality: "ACTIVE_COMPANY_PROJECTION_REQUIRED", (await Assert.ThrowsAsync<RequestFailure>(() => mutations.CreateAsync(command
-      with { AssociationScopeTenantIds = [tenant] }, default))).Code.'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<RequestFailure>(() => mutations.CreateAsync(command with { AssociationScopeTenantIds
-      = [tenant] }, default)).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-472c768f4ea90c0a
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-009
-    service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify stale Expected Version Conflicts Before Changing Fields Or Scopes. Required observable result: Controlled invalid-input/state
-      exception: Assert.Throws<BusinessNeedRuleViolation>(() => need.Update(Details() with { Title = "Stale" }, [Guid.NewGuid()], 0, Now)).'
-    description: 'Verify stale Expected Version Conflicts Before Changing Fields Or Scopes. Required observable result: Controlled invalid-input/state
-      exception: Assert.Throws<BusinessNeedRuleViolation>(() => need.Update(Details() with { Title = "Stale" }, [Guid.NewGuid()], 0, Now)).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.StaleExpectedVersion_ConflictsBeforeChangingFieldsOrScopes
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BusinessNeedTests.cs
-    source_test_line: 114
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-    scenario_source: |-
-      [Fact]
-          public void StaleExpectedVersion_ConflictsBeforeChangingFieldsOrScopes()
-          {
-              var need = Need();
-              need.Update(Details() with { Title = "Latest" }, [], 0, Now);
-              var failure = Assert.Throws<BusinessNeedRuleViolation>(() =>
-                  need.Update(Details() with { Title = "Stale" }, [Guid.NewGuid()], 0, Now));
-              Assert.True(failure.Conflict);
-              Assert.Equal("Latest", need.Title);
-              Assert.Empty(need.Scopes);
-              Assert.Equal(1, need.Version);
-              Assert.False(Assert.Throws<BusinessNeedRuleViolation>(() => need.CheckVersion(-1)).Conflict);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeed
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-    function_code: B2B-FN-F586821B
-    function_name: CheckVersion
-    function_source: |-
-      public void CheckVersion(long expectedVersion)
-          {
-              if (expectedVersion < 0) throw new BusinessNeedRuleViolation("INVALID_EXPECTED_VERSION");
-              if (expectedVersion != Version) throw new BusinessNeedRuleViolation("NEED_VERSION_CONFLICT", true);
-              if (Version == long.MaxValue) throw new BusinessNeedRuleViolation("NEED_VERSION_EXHAUSTED", true);
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var need = Need();
-      - var failure = Assert.Throws<BusinessNeedRuleViolation>(() =>
-    expected_result:
-    - 'Controlled invalid-input/state exception: Assert.Throws<BusinessNeedRuleViolation>(() => need.Update(Details() with { Title = "Stale" },
-      [Guid.NewGuid()], 0, Now)).'
-    - 'Required predicate: Assert.True(failure.Conflict).'
-    - 'Observed equality: "Latest", need.Title.'
-    - 'No matching records/values: need.Scopes.'
-    - 'Observed equality: 1, need.Version.'
-    - 'Controlled invalid-input/state exception: Assert.False(Assert.Throws<BusinessNeedRuleViolation>(() => need.CheckVersion(-1)).Conflict).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<BusinessNeedRuleViolation>(() => need.CheckVersion(-1)).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-d6703c1b7268030e
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-010
-    service_code: B2B
-    feature: Dependency Injection
-    requirement_area: Dependency Injection
-    test_requirement: 'Verify add Application Preserves Existing Registrations. Required observable result: Required predicate: Assert.Same(services,
-      result).'
-    description: 'Verify add Application Preserves Existing Registrations. Required observable result: Required predicate: Assert.Same(services,
-      result).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: DependencyInjectionTests.AddApplication_PreservesExistingRegistrations
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/DependencyInjectionTests.cs
-    source_test_line: 9
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/DependencyInjection.cs
-    scenario_source: |-
-      [Fact]
-          public void AddApplication_PreservesExistingRegistrations()
-          {
-              IServiceCollection services = new ServiceCollection();
-              var existing = ServiceDescriptor.Singleton(typeof(object), new object());
-              services.Add(existing);
-
-              var result = services.AddApplication();
-
-              Assert.Same(services, result);
-              Assert.Contains(existing, services);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: DependencyInjection
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/DependencyInjection.cs
-    function_code: B2B-FN-6AD893C6
-    function_name: AddApplication
-    function_source: |-
-      public static IServiceCollection AddApplication(this IServiceCollection services)
-          {
-              services.AddMediatR(options => options.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
-              services.AddScoped<BusinessNeeds.BusinessNeedMutations>();
-              services.AddScoped<Opportunities.OpportunityMutations>();
-              services.AddScoped<Opportunities.IAssociationOpportunityAccess, Opportunities.DeferredAssociationOpportunityAccess>();
-              services.AddScoped<Networking.NetworkingMutations>();
-              services.AddScoped<Networking.ConnectionContextValidator>();
-              services.AddScoped<Networking.IAssociationIntroductionAccess, Networking.DeferredAssociationIntroductionAccess>();
-              services.AddScoped<Networking.IMemberReferralFeatureGate, Networking.DeferredMemberReferralFeatureGate>();
-              services.AddScoped<Networking.IEventConnectionVerifier, Networking.DeferredEventConnectionVerifier>();
-              return services;
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - IServiceCollection services = new ServiceCollection();
-      - var existing = ServiceDescriptor.Singleton(typeof(object), new object());
-      - var result = services.AddApplication();
-    expected_result:
-    - 'Required predicate: Assert.Same(services, result).'
-    - 'Required predicate: Assert.Contains(existing, services).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-cf8c57e58574914d
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-011
-    service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify capability Stale And Equal Versions Cannot Resurrect Archived Data. Required observable result: Required predicate:
-      Assert.False(stored.Apply(new CompanyCapabilityProjection { CapabilityId = stored.CapabilityId, Status = "ACTIVE", SourceVersion = version
-      })).'
-    description: 'Verify capability Stale And Equal Versions Cannot Resurrect Archived Data. Required observable result: Required predicate: Assert.False(stored.Apply(new
-      CompanyCapabilityProjection { CapabilityId = stored.CapabilityId, Status = "ACTIVE", SourceVersion = version })).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.Capability_StaleAndEqualVersionsCannotResurrectArchivedData
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/FoundationTests.cs
-    source_test_line: 51
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Projections.cs
-    scenario_source: |-
-      [Fact]
-          public void Capability_StaleAndEqualVersionsCannotResurrectArchivedData()
-          {
-              var stored = new CompanyCapabilityProjection { CapabilityId = Guid.NewGuid(), Status = "ARCHIVED", SourceVersion = 5 };
-              foreach (var version in new long[] { 4, 5 })
-                  Assert.False(stored.Apply(new CompanyCapabilityProjection { CapabilityId = stored.CapabilityId, Status = "ACTIVE", SourceVersion = version }));
-              Assert.Equal("ARCHIVED", stored.Status);
-              Assert.True(stored.Apply(new CompanyCapabilityProjection { CapabilityId = stored.CapabilityId, Status = "ACTIVE", SourceVersion = 6 }));
-              Assert.Equal("ACTIVE", stored.Status);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: CompanyCapabilityProjection
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Projections.cs
-    function_code: B2B-FN-DC244D03
-    function_name: Apply
-    function_source: |-
-      public bool Apply(CompanyCapabilityProjection incoming)
-          {
-              if (incoming.CapabilityId != CapabilityId) throw new ArgumentException("Projection identity mismatch.");
-              if (!SourceVersionPolicy.ShouldApply(incoming.SourceVersion, SourceVersion)) return false;
-              CompanyId = incoming.CompanyId;
-              Name = incoming.Name;
-              Description = incoming.Description;
-              VisibilityLevel = incoming.VisibilityLevel;
-              Status = incoming.Status;
-              SourceVersion = incoming.SourceVersion;
-              UpdatedAt = incoming.UpdatedAt;
-              return true;
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var stored = new CompanyCapabilityProjection { CapabilityId = Guid.NewGuid(), Status = "ARCHIVED", SourceVersion = 5 };
-      - foreach (var version in new long[] { 4, 5 })
-    expected_result:
-    - 'Required predicate: Assert.False(stored.Apply(new CompanyCapabilityProjection { CapabilityId = stored.CapabilityId, Status = "ACTIVE",
-      SourceVersion = version })).'
-    - 'Observed equality: "ARCHIVED", stored.Status.'
-    - 'Required predicate: Assert.True(stored.Apply(new CompanyCapabilityProjection { CapabilityId = stored.CapabilityId, Status = "ACTIVE", SourceVersion
-      = 6 })).'
-    - 'Observed equality: "ACTIVE", stored.Status.'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-b4307d06656bc641
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-012
-    service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify company Higher Version Applies Authoritative Values. Required observable result: Observed equality: "New", stored.DisplayName.'
-    description: 'Verify company Higher Version Applies Authoritative Values. Required observable result: Observed equality: "New", stored.DisplayName.'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - LIFECYCLE
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.Company_HigherVersionAppliesAuthoritativeValues
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/FoundationTests.cs
-    source_test_line: 18
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Projections.cs
-    scenario_source: |-
-      [Fact]
-          public void Company_HigherVersionAppliesAuthoritativeValues()
-          {
-              var id = Guid.NewGuid();
-              var stored = new CompanySearchProjection { CompanyId = id, DisplayName = "Old", SourceVersion = 1 };
-              Assert.True(stored.Apply(new CompanySearchProjection
-              {
-                  CompanyId = id,
-                  DisplayName = "New",
-                  Description = "Updated",
-                  Status = "SUSPENDED",
-                  ProfileVisibility = "PRIVATE",
-                  SourceVersion = 2,
-                  UpdatedAt = DateTimeOffset.UtcNow
-              }));
-              Assert.Equal("New", stored.DisplayName);
-              Assert.Equal("SUSPENDED", stored.Status);
-              Assert.Equal("PRIVATE", stored.ProfileVisibility);
-              Assert.Equal(2, stored.SourceVersion);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: CompanySearchProjection
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Projections.cs
-    function_code: B2B-FN-47D76D81
-    function_name: Apply
-    function_source: |-
-      public bool Apply(CompanySearchProjection incoming)
-          {
-              if (incoming.CompanyId != CompanyId) throw new ArgumentException("Projection identity mismatch.");
-              if (!SourceVersionPolicy.ShouldApply(incoming.SourceVersion, SourceVersion)) return false;
-              DisplayName = incoming.DisplayName;
-              Description = incoming.Description;
-              LogoObjectKey = incoming.LogoObjectKey;
-              ProfileVisibility = incoming.ProfileVisibility;
-              Status = incoming.Status;
-              SourceVersion = incoming.SourceVersion;
-              UpdatedAt = incoming.UpdatedAt;
-              return true;
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var id = Guid.NewGuid();
-      - var stored = new CompanySearchProjection { CompanyId = id, DisplayName = "Old", SourceVersion = 1 };
-    expected_result:
-    - 'Required predicate: Assert.True(stored.Apply(new CompanySearchProjection { CompanyId = id, DisplayName = "New", Description = "Updated",
-      Status = "SUSPENDED", ProfileVisibility = "PRIVATE", SourceVersion = 2, UpdatedAt = DateTimeOffset.UtcNow })).'
-    - 'Observed equality: "New", stored.DisplayName.'
-    - 'Observed equality: "SUSPENDED", stored.Status.'
-    - 'Observed equality: "PRIVATE", stored.ProfileVisibility.'
-    - 'Observed equality: 2, stored.SourceVersion.'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-b4307d06656bc641
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-013
-    service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify company Stale And Equal Versions Cannot Downgrade. Required observable result: Required predicate: Assert.False(stored.Apply(new
-      CompanySearchProjection { CompanyId = stored.CompanyId, DisplayName = "Wrong", SourceVersion = version })).'
-    description: 'Verify company Stale And Equal Versions Cannot Downgrade. Required observable result: Required predicate: Assert.False(stored.Apply(new
-      CompanySearchProjection { CompanyId = stored.CompanyId, DisplayName = "Wrong", SourceVersion = version })).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.Company_StaleAndEqualVersionsCannotDowngrade
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/FoundationTests.cs
-    source_test_line: 39
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Projections.cs
-    scenario_source: |-
-      [Fact]
-          public void Company_StaleAndEqualVersionsCannotDowngrade()
-          {
-              var stored = new CompanySearchProjection { CompanyId = Guid.NewGuid(), DisplayName = "Latest", SourceVersion = 7 };
-              foreach (var version in new long[] { 6, 7 })
-              {
-                  Assert.False(stored.Apply(new CompanySearchProjection { CompanyId = stored.CompanyId, DisplayName = "Wrong", SourceVersion = version }));
-                  Assert.Equal("Latest", stored.DisplayName);
-                  Assert.Equal(7, stored.SourceVersion);
-              }
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: CompanySearchProjection
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Projections.cs
-    function_code: B2B-FN-47D76D81
-    function_name: Apply
-    function_source: |-
-      public bool Apply(CompanySearchProjection incoming)
-          {
-              if (incoming.CompanyId != CompanyId) throw new ArgumentException("Projection identity mismatch.");
-              if (!SourceVersionPolicy.ShouldApply(incoming.SourceVersion, SourceVersion)) return false;
-              DisplayName = incoming.DisplayName;
-              Description = incoming.Description;
-              LogoObjectKey = incoming.LogoObjectKey;
-              ProfileVisibility = incoming.ProfileVisibility;
-              Status = incoming.Status;
-              SourceVersion = incoming.SourceVersion;
-              UpdatedAt = incoming.UpdatedAt;
-              return true;
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var stored = new CompanySearchProjection { CompanyId = Guid.NewGuid(), DisplayName = "Latest", SourceVersion = 7 };
-      - foreach (var version in new long[] { 6, 7 })
-    expected_result:
-    - 'Required predicate: Assert.False(stored.Apply(new CompanySearchProjection { CompanyId = stored.CompanyId, DisplayName = "Wrong", SourceVersion
-      = version })).'
-    - 'Observed equality: "Latest", stored.DisplayName.'
-    - 'Observed equality: 7, stored.SourceVersion.'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-b4307d06656bc641
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-014
-    service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify membership Preserves Source Scope And Authorization Requires Eligibility. Required observable result: Required predicate:
-      Assert.True(membership.Apply(new CompanyMembershipProjection { MembershipId = membership.MembershipId, TenantId = tenant, CompanyId = company,
-      Status = "ACTIVE", SourceVersion = 2 })).'
-    description: 'Verify membership Preserves Source Scope And Authorization Requires Eligibility. Required observable result: Required predicate:
-      Assert.True(membership.Apply(new CompanyMembershipProjection { MembershipId = membership.MembershipId, TenantId = tenant, CompanyId = company,
-      Status = "ACTIVE", SourceVersion = 2 })).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - TENANT_ISOLATION
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.Membership_PreservesSourceScopeAndAuthorizationRequiresEligibility
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/FoundationTests.cs
-    source_test_line: 62
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Discovery.cs
-    scenario_source: |-
-      [Fact]
-          public async Task Membership_PreservesSourceScopeAndAuthorizationRequiresEligibility()
-          {
-              var tenant = Guid.NewGuid();
-              var company = Guid.NewGuid();
-              var membership = new CompanyMembershipProjection { MembershipId = Guid.NewGuid(), SourceVersion = 1 };
-              Assert.True(membership.Apply(new CompanyMembershipProjection
-              {
-                  MembershipId = membership.MembershipId,
-                  TenantId = tenant,
-                  CompanyId = company,
-                  Status = "ACTIVE",
-                  SourceVersion = 2
-              }));
-              Assert.Equal(tenant, membership.TenantId);
-              Assert.Equal(company, membership.CompanyId);
-              Assert.False(membership.Apply(new CompanyMembershipProjection { MembershipId = membership.MembershipId, Status = "EXPIRED", SourceVersion = 1 }));
-              var actor = new ActorStub { AccountId = Guid.NewGuid(), CompanyId = company, Role = "BUSINESS_OWNER", ScopeType = "COMPANY" };
-              var repository = new DirectoryStub { Eligible = true };
-              Assert.True((await new DirectoryAuthorization(actor, repository).AuthorizeAsync(tenant, default)).EligibleMember);
-              repository.Eligible = false;
-              Assert.Equal(403, (await Assert.ThrowsAsync<RequestFailure>(() => new DirectoryAuthorization(actor, repository).AuthorizeAsync(tenant, default))).Status);
-              actor.Role = "ASSOCIATION_ADMIN";
-              Assert.Equal("B2B_PERMISSION_CATALOG_DEPENDENCY", (await Assert.ThrowsAsync<RequestFailure>(() =>
-                  new DirectoryAuthorization(actor, repository).AuthorizeAsync(tenant, default))).Code);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: DirectoryAuthorization
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Discovery.cs
-    function_code: B2B-FN-6A2297C8
-    function_name: AuthorizeAsync
-    function_source: |-
-      public async Task<DirectoryAccess> AuthorizeAsync(Guid tenantId, CancellationToken cancellationToken)
-          {
-              if (actor.AccountId is null || actor.AccountId == Guid.Empty)
-                  throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
-              if (tenantId == Guid.Empty)
-                  throw new RequestFailure(400, "INVALID_TENANT");
-              if (actor.Role == "BUSINESS_OWNER" && actor.ScopeType == "COMPANY" &&
-                  actor.CompanyId is { } companyId && companyId != Guid.Empty)
-              {
-                  if (await repository.HasEligibleMembershipAsync(tenantId, companyId, cancellationToken))
-                      return new DirectoryAccess(tenantId, companyId, true);
-                  throw new RequestFailure(403, "ELIGIBLE_TENANT_MEMBERSHIP_REQUIRED");
-              }
-              // IAM has no B2B permission catalog or scoped role contract yet.
-              // Association admin/custom tenant staff must not receive implicit access.
-              throw new RequestFailure(403, "B2B_PERMISSION_CATALOG_DEPENDENCY");
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var tenant = Guid.NewGuid();
-      - var company = Guid.NewGuid();
-      - var membership = new CompanyMembershipProjection { MembershipId = Guid.NewGuid(), SourceVersion = 1 };
-      - var actor = new ActorStub { AccountId = Guid.NewGuid(), CompanyId = company, Role = "BUSINESS_OWNER", ScopeType = "COMPANY" };
-      - var repository = new DirectoryStub { Eligible = true };
-      - new DirectoryAuthorization(actor, repository).AuthorizeAsync(tenant, default))).Code);
-    expected_result:
-    - 'Required predicate: Assert.True(membership.Apply(new CompanyMembershipProjection { MembershipId = membership.MembershipId, TenantId = tenant,
-      CompanyId = company, Status = "ACTIVE", SourceVersion = 2 })).'
-    - 'Observed equality: tenant, membership.TenantId.'
-    - 'Observed equality: company, membership.CompanyId.'
-    - 'Required predicate: Assert.False(membership.Apply(new CompanyMembershipProjection { MembershipId = membership.MembershipId, Status = "EXPIRED",
-      SourceVersion = 1 })).'
-    - 'Required predicate: Assert.True((await new DirectoryAuthorization(actor, repository).AuthorizeAsync(tenant, default)).EligibleMember).'
-    - 'Observed equality: 403, (await Assert.ThrowsAsync<RequestFailure>(() => new DirectoryAuthorization(actor, repository).AuthorizeAsync(tenant,
-      default))).Status.'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<RequestFailure>(() => new DirectoryAuthorization(actor, repository).AuthorizeAsync(tenant,
-      default)).'
-    - 'Observed equality: "B2B_PERMISSION_CATALOG_DEPENDENCY", (await Assert.ThrowsAsync<RequestFailure>(() => new DirectoryAuthorization(actor,
-      repository).AuthorizeAsync(tenant, default))).Code.'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-55dac5bd335d7987
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-015
-    service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify missing Trusted Identity Fails Before Repository Access. Required observable result: Controlled invalid-input/state
-      exception: Assert.ThrowsAsync<RequestFailure>(() => new DirectoryAuthorization(new ActorStub(), repository).AuthorizeAsync(Guid.NewGuid(),
-      default)).'
-    description: 'Verify missing Trusted Identity Fails Before Repository Access. Required observable result: Controlled invalid-input/state exception:
-      Assert.ThrowsAsync<RequestFailure>(() => new DirectoryAuthorization(new ActorStub(), repository).AuthorizeAsync(Guid.NewGuid(), default)).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.MissingTrustedIdentity_FailsBeforeRepositoryAccess
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/FoundationTests.cs
-    source_test_line: 9
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Discovery.cs
-    scenario_source: |-
-      [Fact]
-          public async Task MissingTrustedIdentity_FailsBeforeRepositoryAccess()
-          {
-              var repository = new DirectoryStub();
-              var failure = await Assert.ThrowsAsync<RequestFailure>(() =>
-                  new DirectoryAuthorization(new ActorStub(), repository).AuthorizeAsync(Guid.NewGuid(), default));
-              Assert.Equal(401, failure.Status);
-              Assert.Equal(0, repository.MembershipReads);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: DirectoryAuthorization
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Discovery.cs
-    function_code: B2B-FN-6A2297C8
-    function_name: AuthorizeAsync
-    function_source: |-
-      public async Task<DirectoryAccess> AuthorizeAsync(Guid tenantId, CancellationToken cancellationToken)
-          {
-              if (actor.AccountId is null || actor.AccountId == Guid.Empty)
-                  throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
-              if (tenantId == Guid.Empty)
-                  throw new RequestFailure(400, "INVALID_TENANT");
-              if (actor.Role == "BUSINESS_OWNER" && actor.ScopeType == "COMPANY" &&
-                  actor.CompanyId is { } companyId && companyId != Guid.Empty)
-              {
-                  if (await repository.HasEligibleMembershipAsync(tenantId, companyId, cancellationToken))
-                      return new DirectoryAccess(tenantId, companyId, true);
-                  throw new RequestFailure(403, "ELIGIBLE_TENANT_MEMBERSHIP_REQUIRED");
-              }
-              // IAM has no B2B permission catalog or scoped role contract yet.
-              // Association admin/custom tenant staff must not receive implicit access.
-              throw new RequestFailure(403, "B2B_PERMISSION_CATALOG_DEPENDENCY");
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var repository = new DirectoryStub();
-      - var failure = await Assert.ThrowsAsync<RequestFailure>(() =>
-      - new DirectoryAuthorization(new ActorStub(), repository).AuthorizeAsync(Guid.NewGuid(), default));
-    expected_result:
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<RequestFailure>(() => new DirectoryAuthorization(new ActorStub(), repository).AuthorizeAsync(Guid.NewGuid(),
-      default)).'
-    - 'Observed equality: 401, failure.Status.'
-    - 'Observed equality: 0, repository.MembershipReads.'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-55dac5bd335d7987
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-016
-    service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify pagination Rejects Invalid Sizes And Overflow. Required observable result: Observed equality: 400, Assert.Throws<RequestFailure>(()
-      => pagination.Offset).Status.'
-    description: 'Verify pagination Rejects Invalid Sizes And Overflow. Required observable result: Observed equality: 400, Assert.Throws<RequestFailure>(()
-      => pagination.Offset).Status.'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
+    - Isolated in-memory entities and controlled ports; no DB/network/service process.
     test_level: UNIT
     test_types:
     - FUNCTIONAL
     - VALIDATION
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.Pagination_RejectsInvalidSizesAndOverflow
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/FoundationTests.cs
-    source_test_line: 104
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
+    notes: One actual runner case containing grouped representative checks. Controlled test authority is not live runtime
+      proof; actual-service proof is separately recorded.
+    source_test_name: BizConnect.B2BNetworking.UnitTests.MeetingOutcomeQrAiPolicyTests.Meeting_Outcome_Qr_AndAiSafetyPolicies_AreEnforced
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/MeetingOutcomeQrAiPolicyTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Discovery.cs
-    scenario_source: |-
-      [Fact]
-          public void Pagination_RejectsInvalidSizesAndOverflow()
-          {
-              foreach (var pagination in new[] { new Pagination(0), new Pagination(1, 0), new Pagination(1, 101), new Pagination(int.MaxValue, 100) })
-                  Assert.Equal(400, Assert.Throws<RequestFailure>(() => pagination.Offset).Status);
-              Assert.Equal(100, new Pagination(2, 100).Offset);
-              Assert.Equal(0, new Pagination().Offset);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: Pagination
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Discovery.cs
-    function_code: B2B-FN-D0690218
-    function_name: Pagination
-    function_source: |
-      using BizConnect.B2BNetworking.Domain;
-      using MediatR;
-
-      namespace BizConnect.B2BNetworking.Application;
-
-      public sealed record Pagination(int Page = 1, int PageSize = 20)
-      {
-          public int Offset
-          {
-              get
-              {
-                  if (Page < 1 || PageSize < 1 || PageSize > 100 || (long)(Page - 1) * PageSize > int.MaxValue)
-                      throw new RequestFailure(400, "INVALID_PAGINATION");
-                  return (Page - 1) * PageSize;
-              }
-          }
-      }
-
-      public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
-      public sealed record IndustryView(Guid IndustryId, string IndustryName, bool IsPrimary);
-      public sealed record CapabilityView(Guid CapabilityId, string Name, string Description);
-      public sealed record CompanyView(Guid CompanyId, string DisplayName, string? Description,
-          string? LogoObjectKey, IReadOnlyList<IndustryView> Industries, IReadOnlyList<CapabilityView> Capabilities);
-      public sealed record DirectoryAccess(Guid TenantId, Guid? CompanyId, bool EligibleMember);
-
-      public static class DiscoveryVisibility
-      {
-          // Unknown source values are denied. MEMBERS_ONLY is a local policy input,
-          // not an assertion that the currently absent producer uses this literal.
-          public static bool CanSee(string status, string visibility, bool ownCompany, bool eligibleMember) =>
-              status == "ACTIVE" && (visibility == "PUBLIC" ||
-                  visibility == "MEMBERS_ONLY" && eligibleMember ||
-                  ownCompany && visibility is "PRIVATE" or "CONNECTED_ONLY");
-      }
-
-      public interface ICompanyDirectoryRepository
-      {
-          Task<bool> HasEligibleMembershipAsync(Guid tenantId, Guid companyId, CancellationToken cancellationToken);
-          Task<PagedResult<CompanyView>> SearchAsync(SearchCompaniesQuery query, DirectoryAccess access,
-              CancellationToken cancellationToken);
-          Task<CompanyView?> GetAsync(Guid companyId, DirectoryAccess access, CancellationToken cancellationToken);
-      }
-
-      public sealed class DirectoryAuthorization(ICurrentActor actor, ICompanyDirectoryRepository repository)
-      {
-          public async Task<DirectoryAccess> AuthorizeAsync(Guid tenantId, CancellationToken cancellationToken)
-          {
-              if (actor.AccountId is null || actor.AccountId == Guid.Empty)
-                  throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
-              if (tenantId == Guid.Empty)
-                  throw new RequestFailure(400, "INVALID_TENANT");
-              if (actor.Role == "BUSINESS_OWNER" && actor.ScopeType == "COMPANY" &&
-                  actor.CompanyId is { } companyId && companyId != Guid.Empty)
-              {
-                  if (await repository.HasEligibleMembershipAsync(tenantId, companyId, cancellationToken))
-                      return new DirectoryAccess(tenantId, companyId, true);
-                  throw new RequestFailure(403, "ELIGIBLE_TENANT_MEMBERSHIP_REQUIRED");
-              }
-              // IAM has no B2B permission catalog or scoped role contract yet.
-              // Association admin/custom tenant staff must not receive implicit access.
-              throw new RequestFailure(403, "B2B_PERMISSION_CATALOG_DEPENDENCY");
-          }
-      }
-
-      public sealed record SearchCompaniesQuery(Guid TenantId, string? Keyword = null, Guid? IndustryId = null,
-          Guid? CapabilityId = null, string? CapabilityKeyword = null, int Page = 1, int PageSize = 20)
-          : IRequest<PagedResult<CompanyView>>;
-
-      public sealed record GetCompanyDirectoryProfileQuery(Guid TenantId, Guid CompanyId) : IRequest<CompanyView>;
-
-      public sealed class SearchCompaniesHandler(ICurrentActor actor, ICompanyDirectoryRepository repository)
-          : IRequestHandler<SearchCompaniesQuery, PagedResult<CompanyView>>
-      {
-          public async Task<PagedResult<CompanyView>> Handle(SearchCompaniesQuery request, CancellationToken cancellationToken)
-          {
-              _ = new Pagination(request.Page, request.PageSize).Offset;
-              if (request.Keyword?.Length > 200 || request.CapabilityKeyword?.Length > 200 ||
-                  request.IndustryId == Guid.Empty || request.CapabilityId == Guid.Empty)
-                  throw new RequestFailure(400, "INVALID_SEARCH_FILTER");
-              var access = await new DirectoryAuthorization(actor, repository).AuthorizeAsync(request.TenantId, cancellationToken);
-              return await repository.SearchAsync(request, access, cancellationToken);
-          }
-      }
-
-      public sealed class GetCompanyDirectoryProfileHandler(ICurrentActor actor, ICompanyDirectoryRepository repository)
-          : IRequestHandler<GetCompanyDirectoryProfileQuery, CompanyView>
-      {
-          public async Task<CompanyView> Handle(GetCompanyDirectoryProfileQuery request, CancellationToken cancellationToken)
-          {
-              var access = await new DirectoryAuthorization(actor, repository).AuthorizeAsync(request.TenantId, cancellationToken);
-              return await repository.GetAsync(request.CompanyId, access, cancellationToken)
-                  ?? throw new RequestFailure(404, "COMPANY_NOT_FOUND");
-          }
-      }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - foreach (var pagination in new[] { new Pagination(0), new Pagination(1, 0), new Pagination(1, 101), new Pagination(int.MaxValue, 100)
-        })
-    expected_result:
-    - 'Observed equality: 400, Assert.Throws<RequestFailure>(() => pagination.Offset).Status.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<RequestFailure>(() => pagination.Offset).'
-    - 'Observed equality: 100, new Pagination(2, 100).Offset.'
-    - 'Observed equality: 0, new Pagination().Offset.'
-    test_case_type: BOUNDARY
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Meetings.cs
+    procedure: &id007
+    - Exercise meeting identity, schedule and lifecycle variants with isolated entities.
+    - Verify outcome confirmation rules and QR token hashing, expiry/revoke and public projection privacy.
+    - Invoke matching with bounded permitted candidates and malformed/upstream error results.
+    expected_results: &id008
+    - Invalid schedules/identities/results reject; usable QR resolves only permitted fields; expired/revoked cards reject;
+      AI has no autonomous business side effect.
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Current remediation verification; historical source suite not reused.
     round_2: null
     round_3: null
-    function_context_snapshot_id: SRC-55dac5bd335d7987
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-017
-    service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify projection Handler Uses Inbox Boundary For Duplicate Event Id. Required observable result: Observed equality: ProjectionResult.Processed,
-      await handler.Handle(command, default).'
-    description: 'Verify projection Handler Uses Inbox Boundary For Duplicate Event Id. Required observable result: Observed equality: ProjectionResult.Processed,
-      await handler.Handle(command, default).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - VALIDATION
-    - DATA_INTEGRITY
-    - IDEMPOTENCY
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.ProjectionHandler_UsesInboxBoundaryForDuplicateEventId
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/FoundationTests.cs
-    source_test_line: 113
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/ProjectionCommands.cs
-    scenario_source: |-
-      [Fact]
-          public async Task ProjectionHandler_UsesInboxBoundaryForDuplicateEventId()
-          {
-              var processor = new InboxStub();
-              var repository = new ProjectionStub();
-              var handler = new UpsertCompanySearchProjectionHandler(repository, processor);
-              var now = DateTimeOffset.UtcNow;
-              var envelope = new IntegrationEnvelope(Guid.NewGuid(), "test.company", "test.producer", null, null, 1, "{}", now);
-              var command = new UpsertCompanySearchProjectionCommand(envelope, Guid.NewGuid(), "Company", null, null, "PUBLIC", "ACTIVE", 1, now);
-              Assert.Equal(ProjectionResult.Processed, await handler.Handle(command, default));
-              Assert.Equal(ProjectionResult.Duplicate, await handler.Handle(command with { SourceVersion = 10 }, default));
-              Assert.Equal(1, repository.Writes);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: UpsertCompanySearchProjectionHandler
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/ProjectionCommands.cs
-    function_code: B2B-FN-128C2F40
-    function_name: Handle
-    function_source: |-
-      public Task<ProjectionResult> Handle(UpsertCompanySearchProjectionCommand request, CancellationToken cancellationToken)
-          {
-              ProjectionValidation.Envelope(request.Event);
-              ProjectionValidation.Require(request.CompanyId != Guid.Empty &&
-                  request.Status is "ACTIVE" or "SUSPENDED" or "DEACTIVATED" &&
-                  (request.LogoObjectKey is null || request.LogoObjectKey.Length <= 500));
-              ProjectionValidation.Text(request.DisplayName, 255);
-              ProjectionValidation.Text(request.ProfileVisibility, 40);
-              ProjectionValidation.Version(request.SourceVersion, request.UpdatedAt);
-              return processor.ProcessAsync(request.Event, ct => repository.UpsertAsync(new CompanySearchProjection
-              {
-                  CompanyId = request.CompanyId,
-                  DisplayName = request.DisplayName,
-                  Description = request.Description,
-                  LogoObjectKey = request.LogoObjectKey,
-                  ProfileVisibility = request.ProfileVisibility,
-                  Status = request.Status,
-                  SourceVersion = request.SourceVersion,
-                  UpdatedAt = request.UpdatedAt
-              }, ct), cancellationToken);
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var processor = new InboxStub();
-      - var repository = new ProjectionStub();
-      - var handler = new UpsertCompanySearchProjectionHandler(repository, processor);
-      - var now = DateTimeOffset.UtcNow;
-      - var envelope = new IntegrationEnvelope(Guid.NewGuid(), "test.company", "test.producer", null, null, 1, "{}", now);
-      - var command = new UpsertCompanySearchProjectionCommand(envelope, Guid.NewGuid(), "Company", null, null, "PUBLIC", "ACTIVE", 1, now);
-    expected_result:
-    - 'Observed equality: ProjectionResult.Processed, await handler.Handle(command, default).'
-    - 'Observed equality: ProjectionResult.Duplicate, await handler.Handle(command with { SourceVersion = 10 }, default).'
-    - 'Observed equality: 1, repository.Writes.'
-    test_case_type: BOUNDARY
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-7170c8acb821dc4f
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-018
-    service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify visibility Denies Unknown Inactive Private And Unproven Connections. Required observable result: Required predicate:
-      Assert.True(DiscoveryVisibility.CanSee("ACTIVE", "PUBLIC", false, false)).'
-    description: 'Verify visibility Denies Unknown Inactive Private And Unproven Connections. Required observable result: Required predicate:
-      Assert.True(DiscoveryVisibility.CanSee("ACTIVE", "PUBLIC", false, false)).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.Visibility_DeniesUnknownInactivePrivateAndUnprovenConnections
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/FoundationTests.cs
-    source_test_line: 89
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Discovery.cs
-    scenario_source: |-
-      [Fact]
-          public void Visibility_DeniesUnknownInactivePrivateAndUnprovenConnections()
-          {
-              Assert.True(DiscoveryVisibility.CanSee("ACTIVE", "PUBLIC", false, false));
-              Assert.True(DiscoveryVisibility.CanSee("ACTIVE", "MEMBERS_ONLY", false, true));
-              Assert.False(DiscoveryVisibility.CanSee("ACTIVE", "MEMBERS_ONLY", false, false));
-              foreach (var visibility in new[] { "PRIVATE", "CONNECTED_ONLY", "UNKNOWN" })
-                  Assert.False(DiscoveryVisibility.CanSee("ACTIVE", visibility, false, true));
-              foreach (var status in new[] { "SUSPENDED", "DEACTIVATED", "UNKNOWN" })
-                  Assert.False(DiscoveryVisibility.CanSee(status, "PUBLIC", true, true));
-              Assert.True(DiscoveryVisibility.CanSee("ACTIVE", "PRIVATE", true, true));
-              Assert.True(DiscoveryVisibility.CanSee("ACTIVE", "CONNECTED_ONLY", true, true));
-              Assert.False(DiscoveryVisibility.CanSee("ACTIVE", "UNKNOWN", true, true));
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: DiscoveryVisibility
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Discovery.cs
-    function_code: B2B-FN-36BADE46
-    function_name: CanSee
-    function_source: |-
-      // Unknown source values are denied. MEMBERS_ONLY is a local policy input,
-          // not an assertion that the currently absent producer uses this literal.
-          public static bool CanSee(string status, string visibility, bool ownCompany, bool eligibleMember) =>
-              status == "ACTIVE" && (visibility == "PUBLIC" ||
-                  visibility == "MEMBERS_ONLY" && eligibleMember ||
-                  ownCompany && visibility is "PRIVATE" or "CONNECTED_ONLY");
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - foreach (var visibility in new[] { "PRIVATE", "CONNECTED_ONLY", "UNKNOWN" })
-      - foreach (var status in new[] { "SUSPENDED", "DEACTIVATED", "UNKNOWN" })
-    expected_result:
-    - 'Required predicate: Assert.True(DiscoveryVisibility.CanSee("ACTIVE", "PUBLIC", false, false)).'
-    - 'Required predicate: Assert.True(DiscoveryVisibility.CanSee("ACTIVE", "MEMBERS_ONLY", false, true)).'
-    - 'Required predicate: Assert.False(DiscoveryVisibility.CanSee("ACTIVE", "MEMBERS_ONLY", false, false)).'
-    - 'Required predicate: Assert.False(DiscoveryVisibility.CanSee("ACTIVE", visibility, false, true)).'
-    - 'Required predicate: Assert.False(DiscoveryVisibility.CanSee(status, "PUBLIC", true, true)).'
-    - 'Required predicate: Assert.True(DiscoveryVisibility.CanSee("ACTIVE", "PRIVATE", true, true)).'
-    - 'Required predicate: Assert.True(DiscoveryVisibility.CanSee("ACTIVE", "CONNECTED_ONLY", true, true)).'
-    - 'Required predicate: Assert.False(DiscoveryVisibility.CanSee("ACTIVE", "UNKNOWN", true, true)).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-55dac5bd335d7987
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-019
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify context Shape Only Canonical Sources And Correct Reference Shape. Required observable result: Controlled invalid-input/state
-      exception: Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.Context(tenant, source, null)).'
-    description: 'Verify context Shape Only Canonical Sources And Correct Reference Shape. Required observable result: Controlled invalid-input/state
-      exception: Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.Context(tenant, source, null)).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.ContextShape_OnlyCanonicalSourcesAndCorrectReferenceShape
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/NetworkingTests.cs
-    source_test_line: 46
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-    scenario_source: |-
-      [Fact]
-          public void ContextShape_OnlyCanonicalSourcesAndCorrectReferenceShape()
-          {
-              var tenant = Guid.NewGuid();
-              NetworkingPolicy.Context(tenant, "DIRECT", null);
-              foreach (var source in NetworkingPolicy.SourceTypes.Where(x => x != "DIRECT"))
-              {
-                  NetworkingPolicy.Context(tenant, source, Guid.NewGuid());
-                  Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.Context(tenant, source, null));
-              }
-              foreach (var source in new[] { "AI", "QR", "BUSINESS_CARD", "UNKNOWN" })
-                  Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.Context(tenant, source, Guid.NewGuid()));
-              Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.Context(tenant, "DIRECT", Guid.NewGuid()));
-              Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.Context(Guid.Empty, "DIRECT", null));
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: NetworkingPolicy
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-    function_code: B2B-FN-22FEEE61
-    function_name: Context
-    function_source: |-
-      public static void Context(Guid tenant, string source, Guid? reference)
-          {
-              if (tenant == Guid.Empty || !SourceTypes.Contains(source) ||
-                  (source == "DIRECT" ? reference.HasValue : !reference.HasValue || reference == Guid.Empty))
-                  throw new NetworkingRuleViolation("INVALID_CONNECTION_CONTEXT");
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var tenant = Guid.NewGuid();
-      - foreach (var source in NetworkingPolicy.SourceTypes.Where(x => x != "DIRECT"))
-      - foreach (var source in new[] { "AI", "QR", "BUSINESS_CARD", "UNKNOWN" })
-    expected_result:
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.Context(tenant, source, null)).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.Context(tenant, source, Guid.NewGuid())).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.Context(tenant, "DIRECT", Guid.NewGuid())).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.Context(Guid.Empty, "DIRECT", null)).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-a9cc9fdba150cc7e
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-020
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify introduction Authorization Production Catalog And Feature Fail Closed. Required observable result: Observed equality:
-      503, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status.'
-    description: 'Verify introduction Authorization Production Catalog And Feature Fail Closed. Required observable result: Observed equality:
-      503, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status.'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.IntroductionAuthorization_ProductionCatalogAndFeatureFailClosed
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/NetworkingTests.cs
-    source_test_line: 19
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Networking/Abstractions.cs
-    scenario_source: |-
-      [Fact]
-          public async Task IntroductionAuthorization_ProductionCatalogAndFeatureFailClosed()
-          {
-              var tenant = Guid.NewGuid(); var actor = new Actor { TenantId = tenant };
-              var access = new DeferredAssociationIntroductionAccess(actor);
-              Assert.Equal(503, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status);
-              Assert.Equal(403, Assert.Throws<RequestFailure>(() => access.RequireManager(Guid.NewGuid())).Status);
-              actor.Role = "BUSINESS_OWNER";
-              Assert.Equal(403, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status);
-              var error = await Assert.ThrowsAsync<RequestFailure>(() => new DeferredMemberReferralFeatureGate().RequireEnabledAsync(tenant, Guid.NewGuid(), default));
-              Assert.Equal(503, error.Status);
-              Assert.Equal(503, (await Assert.ThrowsAsync<RequestFailure>(() => new DeferredEventConnectionVerifier().VerifyAsync(
-                  Guid.NewGuid(), tenant, Guid.NewGuid(), Guid.NewGuid(), default))).Status);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: DeferredAssociationIntroductionAccess
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Networking/Abstractions.cs
-    function_code: B2B-FN-29C27DDA
-    function_name: RequireManager
-    function_source: |-
-      public Guid RequireManager(Guid tenant)
-          {
-              if (actor.AccountId is null || actor.AccountId == Guid.Empty) throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
-              if (tenant == Guid.Empty) throw new RequestFailure(400, "INVALID_TENANT");
-              if (actor.ScopeType != "TENANT" || actor.TenantId != tenant || actor.Role == "BUSINESS_OWNER")
-                  throw new RequestFailure(403, "ASSOCIATION_TENANT_ACTOR_REQUIRED");
-              throw new RequestFailure(503, "B2B_PERMISSION_CATALOG_DEPENDENCY");
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var tenant = Guid.NewGuid(); var actor = new Actor { TenantId = tenant };
-      - var access = new DeferredAssociationIntroductionAccess(actor);
-      - var error = await Assert.ThrowsAsync<RequestFailure>(() => new DeferredMemberReferralFeatureGate().RequireEnabledAsync(tenant, Guid.NewGuid(),
-        default));
-    expected_result:
-    - 'Observed equality: 503, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).'
-    - 'Observed equality: 403, Assert.Throws<RequestFailure>(() => access.RequireManager(Guid.NewGuid())).Status.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<RequestFailure>(() => access.RequireManager(Guid.NewGuid())).'
-    - 'Observed equality: 403, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status.'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<RequestFailure>(() => new DeferredMemberReferralFeatureGate().RequireEnabledAsync(tenant,
-      Guid.NewGuid(), default)).'
-    - 'Observed equality: 503, error.Status.'
-    - 'Observed equality: 503, (await Assert.ThrowsAsync<RequestFailure>(() => new DeferredEventConnectionVerifier().VerifyAsync( Guid.NewGuid(),
-      tenant, Guid.NewGuid(), Guid.NewGuid(), default))).Status.'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<RequestFailure>(() => new DeferredEventConnectionVerifier().VerifyAsync( Guid.NewGuid(),
-      tenant, Guid.NewGuid(), Guid.NewGuid(), default)).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-3e881188135bda1c
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-021
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify introduction Only Recipient Responds And System Does Not Send. Required observable result: Observed equality: "SENT",
-      introduction.Status.'
-    description: 'Verify introduction Only Recipient Responds And System Does Not Send. Required observable result: Observed equality: "SENT",
-      introduction.Status.'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.Introduction_OnlyRecipientRespondsAndSystemDoesNotSend
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/NetworkingTests.cs
-    source_test_line: 33
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-    scenario_source: |-
-      [Fact]
-          public void Introduction_OnlyRecipientRespondsAndSystemDoesNotSend()
-          {
-              var from = Guid.NewGuid(); var to = Guid.NewGuid();
-              var introduction = BusinessIntroduction.Send("ASSOCIATION", Guid.NewGuid(), from, to, null, null, "  Public message ", Now);
-              Assert.Equal("SENT", introduction.Status); Assert.Equal("Public message", introduction.Message);
-              Assert.Throws<NetworkingRuleViolation>(() => introduction.Respond(from, true));
-              introduction.Respond(to, true); Assert.Equal("ACCEPTED", introduction.Status);
-              Assert.True(Assert.Throws<NetworkingRuleViolation>(() => introduction.Respond(to, false)).Conflict);
-              var declined = BusinessIntroduction.Send("BUSINESS", from, from, to, null, null, null, Now);
-              declined.Respond(to, false); Assert.Equal("DECLINED", declined.Status);
-              Assert.Throws<NetworkingRuleViolation>(() => BusinessIntroduction.Send("SYSTEM_SUGGESTION", from, from, to, null, null, null, Now));
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessIntroduction
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-    function_code: B2B-FN-57180E66
-    function_name: Respond
-    function_source: |-
-      public void Respond(Guid company, bool accept)
-          {
-              if (company != ToCompanyId) throw new NetworkingRuleViolation("INTRODUCTION_RECIPIENT_REQUIRED");
-              if (Status != "SENT") throw new NetworkingRuleViolation("INTRODUCTION_STATE_CONFLICT", true);
-              Status = accept ? "ACCEPTED" : "DECLINED";
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var from = Guid.NewGuid(); var to = Guid.NewGuid();
-      - var introduction = BusinessIntroduction.Send("ASSOCIATION", Guid.NewGuid(), from, to, null, null, "  Public message ", Now);
-      - var declined = BusinessIntroduction.Send("BUSINESS", from, from, to, null, null, null, Now);
-    expected_result:
-    - 'Observed equality: "SENT", introduction.Status.'
-    - 'Observed equality: "Public message", introduction.Message.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(() => introduction.Respond(from, true)).'
-    - 'Observed equality: "ACCEPTED", introduction.Status.'
-    - 'Controlled invalid-input/state exception: Assert.True(Assert.Throws<NetworkingRuleViolation>(() => introduction.Respond(to, false)).Conflict).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(() => introduction.Respond(to, false)).'
-    - 'Observed equality: "DECLINED", declined.Status.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(() => BusinessIntroduction.Send("SYSTEM_SUGGESTION", from,
-      from, to, null, null, null, Now)).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Invoke production operation with arranged inputs: var introduction = BusinessIntroduction.Send("ASSOCIATION", Guid.NewGuid(), from, to,
-      null, null, "  Public message ", Now);'
-    - 'Invoke production operation with arranged inputs: var declined = BusinessIntroduction.Send("BUSINESS", from, from, to, null, null, null,
-      Now);'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-a9cc9fdba150cc7e
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-022
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify lifecycle Connect Close And Decline Or Block Remain Terminal. Required observable result: Observed equality: 0,
-      c.Version.'
-    description: 'Verify lifecycle Connect Close And Decline Or Block Remain Terminal. Required observable result: Observed equality: 0, c.Version.'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - LIFECYCLE
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.Lifecycle_ConnectCloseAndDeclineOrBlockRemainTerminal
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/NetworkingTests.cs
-    source_test_line: 61
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-    scenario_source: |-
-      [Fact]
-          public void Lifecycle_ConnectCloseAndDeclineOrBlockRemainTerminal()
-          {
-              var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Connection.Request(a, b, Now);
-              Assert.Equal(0, c.Version); c.Transition(b, "CONNECTED", 0, Now.AddMinutes(1));
-              Assert.Equal(Now.AddMinutes(1), c.ConnectedAt); c.Transition(a, "CLOSED", 1, Now.AddMinutes(2));
-              Assert.Equal(2, c.Version); Assert.Equal(Now.AddMinutes(2), c.ClosedAt);
-              Assert.Throws<NetworkingRuleViolation>(c.RequireReusable);
-              var declined = Connection.Request(a, b, Now); declined.Transition(b, "DECLINED", 0, Now);
-              Assert.Throws<NetworkingRuleViolation>(declined.RequireReusable);
-              foreach (var connected in new[] { false, true })
-              {
-                  var blocked = Connection.Request(a, b, Now);
-                  if (connected) blocked.Transition(b, "CONNECTED", 0, Now);
-                  blocked.Transition(a, "BLOCKED", blocked.Version, Now);
-                  Assert.Throws<NetworkingRuleViolation>(blocked.RequireReusable);
-                  Assert.Throws<NetworkingRuleViolation>(() => blocked.Transition(b, "CONNECTED", blocked.Version, Now));
-              }
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: Connection
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-    function_code: B2B-FN-40B7FC4F
-    function_name: Transition
-    function_source: |-
-      public void Transition(Guid company, string next, long expectedVersion, DateTimeOffset now)
-          {
-              if (!Pair.Contains(company)) throw new NetworkingRuleViolation("CONNECTION_PARTICIPANT_REQUIRED");
-              if (expectedVersion < 0 || expectedVersion != Version) throw new NetworkingRuleViolation("CONNECTION_VERSION_CONFLICT", true);
-              if (next is "CONNECTED" or "DECLINED")
-              {
-                  if (company == RequestedByCompanyId) throw new NetworkingRuleViolation("CONNECTION_RECIPIENT_REQUIRED");
-                  if (Status != "PENDING") throw new NetworkingRuleViolation("CONNECTION_STATE_CONFLICT", true);
-              }
-              else if (next == "CLOSED")
-              {
-                  if (Status != "CONNECTED") throw new NetworkingRuleViolation("CONNECTION_STATE_CONFLICT", true);
-              }
-              else if (next == "BLOCKED")
-              {
-                  if (Status is not ("PENDING" or "CONNECTED")) throw new NetworkingRuleViolation("CONNECTION_STATE_CONFLICT", true);
-              }
-              else throw new NetworkingRuleViolation("INVALID_CONNECTION_TRANSITION");
-              Status = next;
-              if (next == "CONNECTED") ConnectedAt = now.ToUniversalTime();
-              if (next == "CLOSED") ClosedAt = now.ToUniversalTime();
-              Version = checked(Version + 1);
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Connection.Request(a, b, Now);
-      - var declined = Connection.Request(a, b, Now); declined.Transition(b, "DECLINED", 0, Now);
-      - foreach (var connected in new[] { false, true })
-      - var blocked = Connection.Request(a, b, Now);
-    expected_result:
-    - 'Observed equality: 0, c.Version.'
-    - 'Observed equality: Now.AddMinutes(1), c.ConnectedAt.'
-    - 'Observed equality: 2, c.Version.'
-    - 'Observed equality: Now.AddMinutes(2), c.ClosedAt.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(c.RequireReusable).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(declined.RequireReusable).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(blocked.RequireReusable).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(() => blocked.Transition(b, "CONNECTED", blocked.Version,
-      Now)).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Invoke production operation with arranged inputs: var declined = Connection.Request(a, b, Now); declined.Transition(b, "DECLINED", 0, Now);'
-    - 'Invoke production operation with arranged inputs: if (connected) blocked.Transition(b, "CONNECTED", 0, Now);'
-    - 'Invoke production operation with arranged inputs: blocked.Transition(a, "BLOCKED", blocked.Version, Now);'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-a9cc9fdba150cc7e
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-023
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify pair Normalizes Both Directions And Rejects Self Empty. Required observable result: Observed equality: CompanyPair.Create(a,
-      b), CompanyPair.Create(b, a).'
-    description: 'Verify pair Normalizes Both Directions And Rejects Self Empty. Required observable result: Observed equality: CompanyPair.Create(a,
-      b), CompanyPair.Create(b, a).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - VALIDATION
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.Pair_NormalizesBothDirectionsAndRejectsSelfEmpty
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/NetworkingTests.cs
-    source_test_line: 10
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-    scenario_source: |-
-      [Fact]
-          public void Pair_NormalizesBothDirectionsAndRejectsSelfEmpty()
-          {
-              var a = Guid.Parse("00000001-0000-0000-0000-000000000000"); var b = Guid.Parse("00000002-0000-0000-0000-000000000000");
-              Assert.Equal(CompanyPair.Create(a, b), CompanyPair.Create(b, a));
-              Assert.Equal(a, CompanyPair.Create(b, a).CompanyAId);
-              Assert.Throws<NetworkingRuleViolation>(() => CompanyPair.Create(a, a));
-              Assert.Throws<NetworkingRuleViolation>(() => CompanyPair.Create(a, Guid.Empty));
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: CompanyPair
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-    function_code: B2B-FN-C5732B8E
     function_name: Create
-    function_source: |-
-      // Ordinal UUID text order is independent of direction and culture.
-          public static CompanyPair Create(Guid from, Guid to)
-          {
-              if (from == Guid.Empty || to == Guid.Empty || from == to) throw new NetworkingRuleViolation("INVALID_CONNECTION_PAIR");
-              return string.CompareOrdinal(from.ToString("N"), to.ToString("N")) < 0 ? new(from, to) : new(to, from);
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
+    sheet_name_hint: B2B - Meeting card and AI safety
+    class_name: Meeting
+    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Meetings.cs
+    function_code: B2B-FN-3863D5A9
+    function_source: Meeting.Create
+    test_case_type: NORMAL
     inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var a = Guid.Parse("00000001-0000-0000-0000-000000000000"); var b = Guid.Parse("00000002-0000-0000-0000-000000000000");
-    expected_result:
-    - 'Observed equality: CompanyPair.Create(a, b), CompanyPair.Create(b, a).'
-    - 'Observed equality: a, CompanyPair.Create(b, a).CompanyAId.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(() => CompanyPair.Create(a, a)).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(() => CompanyPair.Create(a, Guid.Empty)).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
+    - name: scenario variants
+      value: *id007
+    expected_result: *id008
+    executed_date: '2026-10-08'
+    executed_by: Automated Test Runner
     lines_of_code: null
     normal_test_cases_per_kloc: null
     lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-a9cc9fdba150cc7e
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-024
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify participant Requester Cannot Accept And Other Company Cannot Mutate. Required observable result: Controlled invalid-input/state
-      exception: Assert.Throws<NetworkingRuleViolation>(() => c.Transition(a, "CONNECTED", 0, Now)).'
-    description: 'Verify participant Requester Cannot Accept And Other Company Cannot Mutate. Required observable result: Controlled invalid-input/state
-      exception: Assert.Throws<NetworkingRuleViolation>(() => c.Transition(a, "CONNECTED", 0, Now)).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - LIFECYCLE
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.Participant_RequesterCannotAcceptAndOtherCompanyCannotMutate
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/NetworkingTests.cs
-    source_test_line: 80
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-    scenario_source: |-
-      [Fact]
-          public void Participant_RequesterCannotAcceptAndOtherCompanyCannotMutate()
-          {
-              var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Connection.Request(a, b, Now);
-              Assert.Throws<NetworkingRuleViolation>(() => c.Transition(a, "CONNECTED", 0, Now));
-              Assert.Throws<NetworkingRuleViolation>(() => c.Transition(a, "DECLINED", 0, Now));
-              Assert.Throws<NetworkingRuleViolation>(() => c.Transition(Guid.NewGuid(), "BLOCKED", 0, Now));
-              Assert.Equal("PENDING", c.Status); Assert.Equal(0, c.Version);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: Connection
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-    function_code: B2B-FN-40B7FC4F
-    function_name: Transition
-    function_source: |-
-      public void Transition(Guid company, string next, long expectedVersion, DateTimeOffset now)
-          {
-              if (!Pair.Contains(company)) throw new NetworkingRuleViolation("CONNECTION_PARTICIPANT_REQUIRED");
-              if (expectedVersion < 0 || expectedVersion != Version) throw new NetworkingRuleViolation("CONNECTION_VERSION_CONFLICT", true);
-              if (next is "CONNECTED" or "DECLINED")
-              {
-                  if (company == RequestedByCompanyId) throw new NetworkingRuleViolation("CONNECTION_RECIPIENT_REQUIRED");
-                  if (Status != "PENDING") throw new NetworkingRuleViolation("CONNECTION_STATE_CONFLICT", true);
-              }
-              else if (next == "CLOSED")
-              {
-                  if (Status != "CONNECTED") throw new NetworkingRuleViolation("CONNECTION_STATE_CONFLICT", true);
-              }
-              else if (next == "BLOCKED")
-              {
-                  if (Status is not ("PENDING" or "CONNECTED")) throw new NetworkingRuleViolation("CONNECTION_STATE_CONFLICT", true);
-              }
-              else throw new NetworkingRuleViolation("INVALID_CONNECTION_TRANSITION");
-              Status = next;
-              if (next == "CONNECTED") ConnectedAt = now.ToUniversalTime();
-              if (next == "CLOSED") ClosedAt = now.ToUniversalTime();
-              Version = checked(Version + 1);
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Connection.Request(a, b, Now);
-    expected_result:
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(() => c.Transition(a, "CONNECTED", 0, Now)).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(() => c.Transition(a, "DECLINED", 0, Now)).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(() => c.Transition(Guid.NewGuid(), "BLOCKED", 0, Now)).'
-    - 'Observed equality: "PENDING", c.Status.'
-    - 'Observed equality: 0, c.Version.'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-a9cc9fdba150cc7e
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-025
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify reusable Connected Pair New Context Does Not Reset State Or Version. Required observable result: Observed equality:
-      direct.ConnectionId, need.ConnectionId.'
-    description: 'Verify reusable Connected Pair New Context Does Not Reset State Or Version. Required observable result: Observed equality: direct.ConnectionId,
-      need.ConnectionId.'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.ReusableConnectedPair_NewContextDoesNotResetStateOrVersion
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/NetworkingTests.cs
-    source_test_line: 101
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-    scenario_source: |-
-      [Fact]
-          public void ReusableConnectedPair_NewContextDoesNotResetStateOrVersion()
-          {
-              var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Connection.Request(a, b, Now);
-              c.Transition(b, "CONNECTED", 0, Now); c.RequireReusable();
-              var tenant = Guid.NewGuid();
-              var direct = ConnectionContext.Create(c.ConnectionId, tenant, "DIRECT", null, Now);
-              var need = ConnectionContext.Create(c.ConnectionId, tenant, "BUSINESS_NEED", Guid.NewGuid(), Now);
-              Assert.Equal(direct.ConnectionId, need.ConnectionId); Assert.NotEqual(direct.SourceType, need.SourceType);
-              Assert.Equal("CONNECTED", c.Status); Assert.Equal(1, c.Version); Assert.Equal(a, c.RequestedByCompanyId);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: ConnectionContext
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-    function_code: B2B-FN-2F8E7422
-    function_name: Create
-    function_source: |-
-      public static ConnectionContext Create(Guid connection, Guid tenant, string source, Guid? reference, DateTimeOffset now)
-          {
-              NetworkingPolicy.Context(tenant, source, reference);
-              if (connection == Guid.Empty) throw new NetworkingRuleViolation("INVALID_CONNECTION_CONTEXT");
-              return new()
-              {
-                  ConnectionContextId = Guid.NewGuid(),
-                  ConnectionId = connection,
-                  TenantId = tenant,
-                  SourceType = source,
-                  SourceRefId = reference,
-                  CreatedAt = now.ToUniversalTime()
-              };
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Connection.Request(a, b, Now);
-      - var tenant = Guid.NewGuid();
-      - var direct = ConnectionContext.Create(c.ConnectionId, tenant, "DIRECT", null, Now);
-      - var need = ConnectionContext.Create(c.ConnectionId, tenant, "BUSINESS_NEED", Guid.NewGuid(), Now);
-    expected_result:
-    - 'Observed equality: direct.ConnectionId, need.ConnectionId.'
-    - 'Required predicate: Assert.NotEqual(direct.SourceType, need.SourceType).'
-    - 'Observed equality: "CONNECTED", c.Status.'
-    - 'Observed equality: 1, c.Version.'
-    - 'Observed equality: a, c.RequestedByCompanyId.'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Invoke production operation with arranged inputs: c.Transition(b, "CONNECTED", 0, Now); c.RequireReusable();'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-a9cc9fdba150cc7e
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-026
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify stale Version Cannot Mutate State And History Keeps Sanitized Reason. Required observable result: Controlled invalid-input/state
-      exception: Assert.True(Assert.Throws<NetworkingRuleViolation>(() => c.Transition(a, "CLOSED", 0, Now)).Conflict).'
-    description: 'Verify stale Version Cannot Mutate State And History Keeps Sanitized Reason. Required observable result: Controlled invalid-input/state
-      exception: Assert.True(Assert.Throws<NetworkingRuleViolation>(() => c.Transition(a, "CLOSED", 0, Now)).Conflict).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - LIFECYCLE
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.StaleVersion_CannotMutateStateAndHistoryKeepsSanitizedReason
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/NetworkingTests.cs
-    source_test_line: 89
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-    scenario_source: |-
-      [Fact]
-          public void StaleVersion_CannotMutateStateAndHistoryKeepsSanitizedReason()
-          {
-              var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Connection.Request(a, b, Now);
-              c.Transition(b, "CONNECTED", 0, Now);
-              Assert.True(Assert.Throws<NetworkingRuleViolation>(() => c.Transition(a, "CLOSED", 0, Now)).Conflict);
-              Assert.Equal("CONNECTED", c.Status); Assert.Equal(1, c.Version);
-              var history = ConnectionHistory.Create(c.ConnectionId, null, "PENDING", Guid.NewGuid(), " Request reason ", Now);
-              Assert.Null(history.FromStatus); Assert.Equal("Request reason", history.Reason);
-              Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.OptionalText(new string('x', 4001)));
-              Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.OptionalText("text\0hidden"));
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: Connection
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-    function_code: B2B-FN-40B7FC4F
-    function_name: Transition
-    function_source: |-
-      public void Transition(Guid company, string next, long expectedVersion, DateTimeOffset now)
-          {
-              if (!Pair.Contains(company)) throw new NetworkingRuleViolation("CONNECTION_PARTICIPANT_REQUIRED");
-              if (expectedVersion < 0 || expectedVersion != Version) throw new NetworkingRuleViolation("CONNECTION_VERSION_CONFLICT", true);
-              if (next is "CONNECTED" or "DECLINED")
-              {
-                  if (company == RequestedByCompanyId) throw new NetworkingRuleViolation("CONNECTION_RECIPIENT_REQUIRED");
-                  if (Status != "PENDING") throw new NetworkingRuleViolation("CONNECTION_STATE_CONFLICT", true);
-              }
-              else if (next == "CLOSED")
-              {
-                  if (Status != "CONNECTED") throw new NetworkingRuleViolation("CONNECTION_STATE_CONFLICT", true);
-              }
-              else if (next == "BLOCKED")
-              {
-                  if (Status is not ("PENDING" or "CONNECTED")) throw new NetworkingRuleViolation("CONNECTION_STATE_CONFLICT", true);
-              }
-              else throw new NetworkingRuleViolation("INVALID_CONNECTION_TRANSITION");
-              Status = next;
-              if (next == "CONNECTED") ConnectedAt = now.ToUniversalTime();
-              if (next == "CLOSED") ClosedAt = now.ToUniversalTime();
-              Version = checked(Version + 1);
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Connection.Request(a, b, Now);
-      - var history = ConnectionHistory.Create(c.ConnectionId, null, "PENDING", Guid.NewGuid(), " Request reason ", Now);
-    expected_result:
-    - 'Controlled invalid-input/state exception: Assert.True(Assert.Throws<NetworkingRuleViolation>(() => c.Transition(a, "CLOSED", 0, Now)).Conflict).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(() => c.Transition(a, "CLOSED", 0, Now)).'
-    - 'Observed equality: "CONNECTED", c.Status.'
-    - 'Observed equality: 1, c.Version.'
-    - 'Required predicate: Assert.Null(history.FromStatus).'
-    - 'Observed equality: "Request reason", history.Reason.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.OptionalText(new string(''x'',
-      4001))).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.OptionalText("text\0hidden")).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Invoke production operation with arranged inputs: c.Transition(b, "CONNECTED", 0, Now);'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-a9cc9fdba150cc7e
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-027
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify association Authorization Denies Wrong Tenant Owner And Missing Production Catalog. Required observable result:
-      Observed equality: 503, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status.'
-    description: 'Verify association Authorization Denies Wrong Tenant Owner And Missing Production Catalog. Required observable result: Observed
-      equality: 503, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status.'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - TENANT_ISOLATION
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.AssociationAuthorization_DeniesWrongTenantOwnerAndMissingProductionCatalog
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/OpportunityTests.cs
-    source_test_line: 32
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Opportunities/Abstractions.cs
-    scenario_source: |-
-      [Fact]
-          public void AssociationAuthorization_DeniesWrongTenantOwnerAndMissingProductionCatalog()
-          {
-              var tenant = Guid.NewGuid();
-              var actor = new Actor { AccountId = Guid.NewGuid(), TenantId = tenant };
-              var access = new DeferredAssociationOpportunityAccess(actor);
-              Assert.Equal(503, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status);
-              Assert.Equal(403, Assert.Throws<RequestFailure>(() => access.RequireManager(Guid.NewGuid())).Status);
-              actor.Role = "BUSINESS_OWNER";
-              Assert.Equal(403, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status);
-              actor.AccountId = null;
-              Assert.Equal(401, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: DeferredAssociationOpportunityAccess
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Opportunities/Abstractions.cs
-    function_code: B2B-FN-4D147F8E
-    function_name: RequireManager
-    function_source: |-
-      public Guid RequireManager(Guid tenantId)
-          {
-              if (actor.AccountId is null || actor.AccountId == Guid.Empty) throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
-              if (tenantId == Guid.Empty) throw new RequestFailure(400, "INVALID_TENANT");
-              if (actor.ScopeType != "TENANT" || actor.TenantId != tenantId || actor.Role == "BUSINESS_OWNER")
-                  throw new RequestFailure(403, "ASSOCIATION_TENANT_ACTOR_REQUIRED");
-              throw new RequestFailure(503, "B2B_PERMISSION_CATALOG_DEPENDENCY");
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var tenant = Guid.NewGuid();
-      - var actor = new Actor { AccountId = Guid.NewGuid(), TenantId = tenant };
-      - var access = new DeferredAssociationOpportunityAccess(actor);
-    expected_result:
-    - 'Observed equality: 503, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).'
-    - 'Observed equality: 403, Assert.Throws<RequestFailure>(() => access.RequireManager(Guid.NewGuid())).Status.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<RequestFailure>(() => access.RequireManager(Guid.NewGuid())).'
-    - 'Observed equality: 403, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status.'
-    - 'Observed equality: 401, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status.'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-a679b6c30d6afa80
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-028
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify bookmark Has Only Canonical Objects And Cannot Grant Visibility Or Interest. Required observable result: Observed
-      equality: "TRADE_OPPORTUNITY", bookmark.ObjectType.'
-    description: 'Verify bookmark Has Only Canonical Objects And Cannot Grant Visibility Or Interest. Required observable result: Observed equality:
-      "TRADE_OPPORTUNITY", bookmark.ObjectType.'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.Bookmark_HasOnlyCanonicalObjectsAndCannotGrantVisibilityOrInterest
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/OpportunityTests.cs
-    source_test_line: 122
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-    scenario_source: |-
-      [Fact]
-          public void Bookmark_HasOnlyCanonicalObjectsAndCannotGrantVisibilityOrInterest()
-          {
-              var bookmark = SavedOpportunity.Create(Guid.NewGuid(), Guid.NewGuid(), "TRADE_OPPORTUNITY", Guid.NewGuid(), Now);
-              Assert.Equal("TRADE_OPPORTUNITY", bookmark.ObjectType);
-              Assert.False(Visible("INVITED_ONLY", "DECLINED"));
-              Assert.False(BusinessNeedPolicy.CanDiscover("ACTIVE", "PRIVATE", true, true, true, true, null, null, Now));
-              Assert.Throws<OpportunityRuleViolation>(() => SavedOpportunity.Create(Guid.NewGuid(), Guid.NewGuid(), "COMPANY", Guid.NewGuid(), Now));
-              Assert.Throws<OpportunityRuleViolation>(() => SavedOpportunity.Create(Guid.NewGuid(), Guid.NewGuid(), "BUSINESS_NEED", Guid.Empty, Now));
-              Assert.Null(typeof(SavedOpportunity).GetProperty("Interest"));
-              Assert.Equal(new[] { "BUSINESS_NEED", "TRADE_OPPORTUNITY" }, TradeOpportunityPolicy.SavedObjectTypes.Order());
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: SavedOpportunity
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-    function_code: B2B-FN-00DA04C5
-    function_name: Create
-    function_source: |-
-      public static SavedOpportunity Create(Guid accountId, Guid companyId, string objectType, Guid objectId, DateTimeOffset now)
-          {
-              if (accountId == Guid.Empty || companyId == Guid.Empty || objectId == Guid.Empty ||
-                  !TradeOpportunityPolicy.SavedObjectTypes.Contains(objectType))
-                  throw new OpportunityRuleViolation("INVALID_SAVED_OBJECT");
-              return new SavedOpportunity
-              {
-                  SavedOpportunityId = Guid.NewGuid(),
-                  AccountId = accountId,
-                  CompanyId = companyId,
-                  ObjectType = objectType,
-                  ObjectId = objectId,
-                  SavedAt = now.ToUniversalTime()
-              };
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var bookmark = SavedOpportunity.Create(Guid.NewGuid(), Guid.NewGuid(), "TRADE_OPPORTUNITY", Guid.NewGuid(), Now);
-    expected_result:
-    - 'Observed equality: "TRADE_OPPORTUNITY", bookmark.ObjectType.'
-    - 'Required predicate: Assert.False(Visible("INVITED_ONLY", "DECLINED")).'
-    - 'Required predicate: Assert.False(BusinessNeedPolicy.CanDiscover("ACTIVE", "PRIVATE", true, true, true, true, null, null, Now)).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<OpportunityRuleViolation>(() => SavedOpportunity.Create(Guid.NewGuid(), Guid.NewGuid(),
-      "COMPANY", Guid.NewGuid(), Now)).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<OpportunityRuleViolation>(() => SavedOpportunity.Create(Guid.NewGuid(), Guid.NewGuid(),
-      "BUSINESS_NEED", Guid.Empty, Now)).'
-    - 'Required predicate: Assert.Null(typeof(SavedOpportunity).GetProperty("Interest")).'
-    - 'Observed equality: new[] { "BUSINESS_NEED", "TRADE_OPPORTUNITY" }, TradeOpportunityPolicy.SavedObjectTypes.Order().'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-24603f6d138a74e9
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-029
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify create Validates Canonical Types Bounds And Future Expiry. Required observable result: Observed equality: "DRAFT",
-      opportunity.Status.'
-    description: 'Verify create Validates Canonical Types Bounds And Future Expiry. Required observable result: Observed equality: "DRAFT", opportunity.Status.'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - VALIDATION
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.Create_ValidatesCanonicalTypesBoundsAndFutureExpiry
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/OpportunityTests.cs
-    source_test_line: 14
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-    scenario_source: |-
-      [Fact]
-          public void Create_ValidatesCanonicalTypesBoundsAndFutureExpiry()
-          {
-              foreach (var source in TradeOpportunityPolicy.SourceTypes)
-              {
-                  var opportunity = TradeOpportunity.Create(Guid.NewGuid(), Guid.NewGuid(), Details() with { SourceType = source }, [], Now);
-                  Assert.Equal("DRAFT", opportunity.Status); Assert.Equal("Title", opportunity.Title);
-                  Assert.Equal("Description", opportunity.Description); Assert.Empty(opportunity.Requirements);
-              }
-              foreach (var details in new[] { Details() with { SourceType = "UNKNOWN" }, Details("PUBLIC"),
-                  Details() with { ValidUntil = Now }, Details() with { Title = new string('x', 251) },
-                  Details() with { Description = new string('x', 20_001) },
-                  Details() with { ExternalPartyName = new string('x', 256) }, Details() with { Description = "text\0hidden" } })
-                  Assert.Throws<OpportunityRuleViolation>(() => TradeOpportunityPolicy.Validate(details, Now));
-              Assert.Null(typeof(TradeOpportunity).GetProperty("Version"));
-              Assert.Null(typeof(TradeOpportunity).GetProperty("ValidFrom"));
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: TradeOpportunityPolicy
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-    function_code: B2B-FN-3E6C2DDC
-    function_name: Validate
-    function_source: |-
-      public static TradeOpportunityDetails Validate(TradeOpportunityDetails details, DateTimeOffset now)
-          {
-              if (!SourceTypes.Contains(details.SourceType) || !Visibilities.Contains(details.Visibility))
-                  throw new OpportunityRuleViolation("INVALID_TRADE_OPPORTUNITY");
-              if (details.ValidUntil.HasValue && details.ValidUntil <= now)
-                  throw new OpportunityRuleViolation("INVALID_OPPORTUNITY_VALIDITY");
-              return details with
-              {
-                  Title = Text(details.Title, 250),
-                  Description = Text(details.Description, 20_000),
-                  ExternalPartyName = string.IsNullOrWhiteSpace(details.ExternalPartyName) ? null : Text(details.ExternalPartyName, 255),
-                  ValidUntil = details.ValidUntil?.ToUniversalTime()
-              };
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - foreach (var source in TradeOpportunityPolicy.SourceTypes)
-      - var opportunity = TradeOpportunity.Create(Guid.NewGuid(), Guid.NewGuid(), Details() with { SourceType = source }, [], Now);
-      - foreach (var details in new[] { Details() with { SourceType = "UNKNOWN" }, Details("PUBLIC"),
-      - Details() with { ValidUntil = Now }, Details() with { Title = new string('x', 251) },
-      - Details() with { Description = new string('x', 20_001) },
-      - Details() with { ExternalPartyName = new string('x', 256) }, Details() with { Description = "text\0hidden" } })
-    expected_result:
-    - 'Observed equality: "DRAFT", opportunity.Status.'
-    - 'Observed equality: "Title", opportunity.Title.'
-    - 'Observed equality: "Description", opportunity.Description.'
-    - 'No matching records/values: opportunity.Requirements.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<OpportunityRuleViolation>(() => TradeOpportunityPolicy.Validate(details, Now)).'
-    - 'Required predicate: Assert.Null(typeof(TradeOpportunity).GetProperty("Version")).'
-    - 'Required predicate: Assert.Null(typeof(TradeOpportunity).GetProperty("ValidFrom")).'
-    test_case_type: BOUNDARY
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-24603f6d138a74e9
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-030
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify invitation Only Invited Company Can Respond And Pending State Is Required. Required observable result: Controlled
-      invalid-input/state exception: Assert.Throws<OpportunityRuleViolation>(() => invitation.Respond(Guid.NewGuid(), accept, Now)).'
-    description: 'Verify invitation Only Invited Company Can Respond And Pending State Is Required. Required observable result: Controlled invalid-input/state
-      exception: Assert.Throws<OpportunityRuleViolation>(() => invitation.Respond(Guid.NewGuid(), accept, Now)).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - LIFECYCLE
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.Invitation_OnlyInvitedCompanyCanRespondAndPendingStateIsRequired
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/OpportunityTests.cs
-    source_test_line: 104
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-    scenario_source: |-
-      [Fact]
-          public void Invitation_OnlyInvitedCompanyCanRespondAndPendingStateIsRequired()
-          {
-              var company = Guid.NewGuid();
-              foreach (var accept in new[] { true, false })
-              {
-                  var invitation = OpportunityInvitation.Create(Guid.NewGuid(), company, Guid.NewGuid(), Now);
-                  Assert.Throws<OpportunityRuleViolation>(() => invitation.Respond(Guid.NewGuid(), accept, Now));
-                  invitation.Respond(company, accept, Now);
-                  Assert.Equal(accept ? "ACCEPTED" : "DECLINED", invitation.Status);
-                  Assert.Equal(Now, invitation.RespondedAt);
-                  Assert.True(Assert.Throws<OpportunityRuleViolation>(() => invitation.Cancel()).Conflict);
-                  Assert.True(Assert.Throws<OpportunityRuleViolation>(() => invitation.Respond(company, accept, Now)).Conflict);
-              }
-              var cancelled = OpportunityInvitation.Create(Guid.NewGuid(), company, Guid.NewGuid(), Now);
-              cancelled.Cancel(); Assert.Equal("CANCELLED", cancelled.Status); Assert.Null(cancelled.RespondedAt);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: OpportunityInvitation
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-    function_code: B2B-FN-985A83DD
-    function_name: Respond
-    function_source: |-
-      public void Respond(Guid actorCompanyId, bool accept, DateTimeOffset now)
-          {
-              if (actorCompanyId != CompanyId) throw new OpportunityRuleViolation("INVITED_COMPANY_REQUIRED");
-              if (Status != "PENDING") throw new OpportunityRuleViolation("INVITATION_STATE_CONFLICT", true);
-              Status = accept ? "ACCEPTED" : "DECLINED"; RespondedAt = now.ToUniversalTime();
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var company = Guid.NewGuid();
-      - foreach (var accept in new[] { true, false })
-      - var invitation = OpportunityInvitation.Create(Guid.NewGuid(), company, Guid.NewGuid(), Now);
-      - var cancelled = OpportunityInvitation.Create(Guid.NewGuid(), company, Guid.NewGuid(), Now);
-    expected_result:
-    - 'Controlled invalid-input/state exception: Assert.Throws<OpportunityRuleViolation>(() => invitation.Respond(Guid.NewGuid(), accept, Now)).'
-    - 'Observed equality: accept ? "ACCEPTED" : "DECLINED", invitation.Status.'
-    - 'Observed equality: Now, invitation.RespondedAt.'
-    - 'Controlled invalid-input/state exception: Assert.True(Assert.Throws<OpportunityRuleViolation>(() => invitation.Cancel()).Conflict).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<OpportunityRuleViolation>(() => invitation.Cancel()).'
-    - 'Controlled invalid-input/state exception: Assert.True(Assert.Throws<OpportunityRuleViolation>(() => invitation.Respond(company, accept,
-      Now)).Conflict).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<OpportunityRuleViolation>(() => invitation.Respond(company, accept, Now)).'
-    - 'Observed equality: "CANCELLED", cancelled.Status.'
-    - 'Required predicate: Assert.Null(cancelled.RespondedAt).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-24603f6d138a74e9
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-031
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify invited Only Requires Pending Or Accepted Invitation. Required observable result: Required predicate: Assert.True(Visible("INVITED_ONLY",
-      status)).'
-    description: 'Verify invited Only Requires Pending Or Accepted Invitation. Required observable result: Required predicate: Assert.True(Visible("INVITED_ONLY",
-      status)).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.InvitedOnly_RequiresPendingOrAcceptedInvitation
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/OpportunityTests.cs
-    source_test_line: 95
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-    scenario_source: |-
-      [Fact]
-          public void InvitedOnly_RequiresPendingOrAcceptedInvitation()
-          {
-              foreach (var status in new[] { "PENDING", "ACCEPTED" }) Assert.True(Visible("INVITED_ONLY", status));
-              foreach (var status in new string?[] { null, "DECLINED", "CANCELLED", "EXPIRED", "UNKNOWN" })
-                  Assert.False(Visible("INVITED_ONLY", status));
-              Assert.False(TradeOpportunityPolicy.CanDiscover("OPEN", "INVITED_ONLY", Now, Now, true, true, true, "PENDING"));
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: TradeOpportunityPolicy
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-    function_code: B2B-FN-B8379BD7
-    function_name: CanDiscover
-    function_source: |-
-      public static bool CanDiscover(string status, string visibility, DateTimeOffset? until, DateTimeOffset now,
-              bool sameTenant, bool activeCompany, bool activeMembership, string? invitationStatus) =>
-              IsAvailable(status, until, now) && sameTenant && activeCompany && activeMembership &&
-              (visibility == "MEMBERS_ONLY" || visibility == "INVITED_ONLY" && invitationStatus is "PENDING" or "ACCEPTED");
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - foreach (var status in new[] { "PENDING", "ACCEPTED" }) Assert.True(Visible("INVITED_ONLY", status));
-      - foreach (var status in new string?[] { null, "DECLINED", "CANCELLED", "EXPIRED", "UNKNOWN" })
-    expected_result:
-    - 'Required predicate: Assert.True(Visible("INVITED_ONLY", status)).'
-    - 'Required predicate: Assert.False(Visible("INVITED_ONLY", status)).'
-    - 'Required predicate: Assert.False(TradeOpportunityPolicy.CanDiscover("OPEN", "INVITED_ONLY", Now, Now, true, true, true, "PENDING")).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-24603f6d138a74e9
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-032
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify lifecycle Open Close And Cancellation Are Explicit And Terminal. Required observable result: Controlled invalid-input/state
-      exception: Assert.Throws<OpportunityRuleViolation>(() => opportunity.Close(Now)).'
-    description: 'Verify lifecycle Open Close And Cancellation Are Explicit And Terminal. Required observable result: Controlled invalid-input/state
-      exception: Assert.Throws<OpportunityRuleViolation>(() => opportunity.Close(Now)).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - LIFECYCLE
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.Lifecycle_OpenCloseAndCancellationAreExplicitAndTerminal
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/OpportunityTests.cs
-    source_test_line: 46
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-    scenario_source: |-
-      [Fact]
-          public void Lifecycle_OpenCloseAndCancellationAreExplicitAndTerminal()
-          {
-              var opportunity = Opportunity();
-              Assert.Throws<OpportunityRuleViolation>(() => opportunity.Close(Now));
-              opportunity.Open(Now); opportunity.Close(Now);
-              Assert.Equal("CLOSED", opportunity.Status);
-              Assert.Throws<OpportunityRuleViolation>(() => opportunity.Open(Now));
-              Assert.Throws<OpportunityRuleViolation>(() => opportunity.Update(Details(), [], Now));
-              foreach (var opened in new[] { false, true })
-              {
-                  var cancelled = Opportunity(); if (opened) cancelled.Open(Now);
-                  cancelled.Cancel(Now);
-                  Assert.Equal("CANCELLED", cancelled.Status);
-                  Assert.Throws<OpportunityRuleViolation>(() => cancelled.Cancel(Now));
-              }
-              var expired = Opportunity();
-              typeof(TradeOpportunity).GetProperty(nameof(TradeOpportunity.Status))!.SetValue(expired, "EXPIRED");
-              Assert.Throws<OpportunityRuleViolation>(() => expired.Open(Now));
-              Assert.Throws<OpportunityRuleViolation>(() => expired.Update(Details(), [], Now));
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: TradeOpportunity
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-    function_code: B2B-FN-CC44F65D
-    function_name: Open
-    function_source: |-
-      public void Open(DateTimeOffset now)
-          {
-              if (Status != "DRAFT") throw new OpportunityRuleViolation("INVALID_OPPORTUNITY_TRANSITION");
-              TradeOpportunityPolicy.Validate(Details, now);
-              TradeOpportunityPolicy.Requirements(Requirements.Select(x => x.Details).ToArray());
-              Status = "OPEN"; UpdatedAt = now.ToUniversalTime();
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var opportunity = Opportunity();
-      - foreach (var opened in new[] { false, true })
-      - var cancelled = Opportunity(); if (opened) cancelled.Open(Now);
-      - var expired = Opportunity();
-    expected_result:
-    - 'Controlled invalid-input/state exception: Assert.Throws<OpportunityRuleViolation>(() => opportunity.Close(Now)).'
-    - 'Observed equality: "CLOSED", opportunity.Status.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<OpportunityRuleViolation>(() => opportunity.Open(Now)).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<OpportunityRuleViolation>(() => opportunity.Update(Details(), [], Now)).'
-    - 'Observed equality: "CANCELLED", cancelled.Status.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<OpportunityRuleViolation>(() => cancelled.Cancel(Now)).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<OpportunityRuleViolation>(() => expired.Open(Now)).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<OpportunityRuleViolation>(() => expired.Update(Details(), [], Now)).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-24603f6d138a74e9
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-033
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify members Only Requires Active Company Membership And Same Tenant. Required observable result: Required predicate:
-      Assert.True(Visible("MEMBERS_ONLY")).'
-    description: 'Verify members Only Requires Active Company Membership And Same Tenant. Required observable result: Required predicate: Assert.True(Visible("MEMBERS_ONLY")).'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.MembersOnly_RequiresActiveCompanyMembershipAndSameTenant
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/OpportunityTests.cs
-    source_test_line: 84
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-    scenario_source: |-
-      [Fact]
-          public void MembersOnly_RequiresActiveCompanyMembershipAndSameTenant()
-          {
-              Assert.True(Visible("MEMBERS_ONLY"));
-              Assert.False(TradeOpportunityPolicy.CanDiscover("OPEN", "MEMBERS_ONLY", null, Now, false, true, true, null));
-              Assert.False(TradeOpportunityPolicy.CanDiscover("OPEN", "MEMBERS_ONLY", null, Now, true, true, false, null));
-              Assert.False(TradeOpportunityPolicy.CanDiscover("OPEN", "MEMBERS_ONLY", null, Now, true, false, true, null));
-              Assert.False(TradeOpportunityPolicy.CanDiscover("DRAFT", "MEMBERS_ONLY", null, Now, true, true, true, null));
-              Assert.False(TradeOpportunityPolicy.IsAvailable("OPEN", Now, Now));
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: TradeOpportunityPolicy
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-    function_code: B2B-FN-B8379BD7
-    function_name: CanDiscover
-    function_source: |-
-      public static bool CanDiscover(string status, string visibility, DateTimeOffset? until, DateTimeOffset now,
-              bool sameTenant, bool activeCompany, bool activeMembership, string? invitationStatus) =>
-              IsAvailable(status, until, now) && sameTenant && activeCompany && activeMembership &&
-              (visibility == "MEMBERS_ONLY" || visibility == "INVITED_ONLY" && invitationStatus is "PENDING" or "ACCEPTED");
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value: []
-    expected_result:
-    - 'Required predicate: Assert.True(Visible("MEMBERS_ONLY")).'
-    - 'Required predicate: Assert.False(TradeOpportunityPolicy.CanDiscover("OPEN", "MEMBERS_ONLY", null, Now, false, true, true, null)).'
-    - 'Required predicate: Assert.False(TradeOpportunityPolicy.CanDiscover("OPEN", "MEMBERS_ONLY", null, Now, true, true, false, null)).'
-    - 'Required predicate: Assert.False(TradeOpportunityPolicy.CanDiscover("OPEN", "MEMBERS_ONLY", null, Now, true, false, true, null)).'
-    - 'Required predicate: Assert.False(TradeOpportunityPolicy.CanDiscover("DRAFT", "MEMBERS_ONLY", null, Now, true, true, true, null)).'
-    - 'Required predicate: Assert.False(TradeOpportunityPolicy.IsAvailable("OPEN", Now, Now)).'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-24603f6d138a74e9
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-UT-034
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify requirements Normalize Exact Duplicates Preserve Unchanged Ids And Validate Before Mutation. Required observable
-      result: Exactly one matching record/value: opportunity.Requirements.'
-    description: 'Verify requirements Normalize Exact Duplicates Preserve Unchanged Ids And Validate Before Mutation. Required observable result:
-      Exactly one matching record/value: opportunity.Requirements.'
-    preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: UNIT
-    test_types:
-    - FUNCTIONAL
-    - VALIDATION
-    - DATA_INTEGRITY
-    - IDEMPOTENCY
-    - FAILURE_HANDLING
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.Requirements_NormalizeExactDuplicatesPreserveUnchangedIdsAndValidateBeforeMutation
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/OpportunityTests.cs
-    source_test_line: 68
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-    scenario_source: |-
-      [Fact]
-          public void Requirements_NormalizeExactDuplicatesPreserveUnchangedIdsAndValidateBeforeMutation()
-          {
-              var first = new RequirementDetails("CAPABILITY", " CNC ", true);
-              var opportunity = TradeOpportunity.Create(Guid.NewGuid(), Guid.NewGuid(), Details(), [first, first], Now);
-              var id = Assert.Single(opportunity.Requirements).RequirementId;
-              opportunity.Update(Details(), [first, new("INDUSTRY", "Engineering")], Now);
-              Assert.Equal(id, opportunity.Requirements.Single(x => x.RequirementType == "CAPABILITY").RequirementId);
-              var snapshot = opportunity.Requirements.Select(x => x.RequirementId).ToArray();
-              Assert.Throws<OpportunityRuleViolation>(() => opportunity.Update(Details() with { Title = "Wrong" },
-                  [new("UNKNOWN", "Invalid")], Now));
-              Assert.Equal("Title", opportunity.Title); Assert.Equal(snapshot, opportunity.Requirements.Select(x => x.RequirementId));
-              Assert.Throws<OpportunityRuleViolation>(() => TradeOpportunityPolicy.Requirements([new("OTHER", " ")]));
-              Assert.Equal(5, TradeOpportunityPolicy.RequirementTypes.Count);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: TradeOpportunityPolicy
-    class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-    function_code: B2B-FN-2BCC067A
-    function_name: Requirements
-    function_source: |-
-      public static RequirementDetails[] Requirements(IReadOnlyCollection<RequirementDetails> requirements)
-          {
-              if (requirements.Count > 100) throw new OpportunityRuleViolation("INVALID_OPPORTUNITY_REQUIREMENTS");
-              return requirements.Select(x =>
-              {
-                  if (!RequirementTypes.Contains(x.RequirementType)) throw new OpportunityRuleViolation("INVALID_REQUIREMENT_TYPE");
-                  return x with { RequirementText = Text(x.RequirementText, 10_000) };
-              }).Distinct().ToArray();
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
-    inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - var first = new RequirementDetails("CAPABILITY", " CNC ", true);
-      - var opportunity = TradeOpportunity.Create(Guid.NewGuid(), Guid.NewGuid(), Details(), [first, first], Now);
-      - var id = Assert.Single(opportunity.Requirements).RequirementId;
-      - var snapshot = opportunity.Requirements.Select(x => x.RequirementId).ToArray();
-    expected_result:
-    - 'Exactly one matching record/value: opportunity.Requirements.'
-    - 'Observed equality: id, opportunity.Requirements.Single(x => x.RequirementType == "CAPABILITY").RequirementId.'
-    - 'Controlled invalid-input/state exception: Assert.Throws<OpportunityRuleViolation>(() => opportunity.Update(Details() with { Title = "Wrong"
-      }, [new("UNKNOWN", "Invalid")], Now)).'
-    - 'Observed equality: "Title", opportunity.Title.'
-    - 'Observed equality: snapshot, opportunity.Requirements.Select(x => x.RequirementId).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<OpportunityRuleViolation>(() => TradeOpportunityPolicy.Requirements([new("OTHER",
-      " ")])).'
-    - 'Observed equality: 5, TradeOpportunityPolicy.RequirementTypes.Count.'
-    test_case_type: ABNORMAL
-    executed_date: null
-    executed_by: null
-    lines_of_code: null
-    normal_test_cases_per_kloc: null
-    lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-24603f6d138a74e9
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    function_mapping_note: Primary function for grouped policy checks; description/procedure includes related functions.
+    function_context_snapshot_id: null
+    source_context_policy: Readable behavior and expected outcomes embedded in this entry.
   other_tests:
   - test_case_id: B2B-IT-001
     service_code: B2B
-    feature: Health
-    requirement_area: Health
-    test_requirement: Start the scaffold/test host without a database connection and request /health. HTTP 200 proves this liveness route responds;
-      it does not certify database readiness or business implementation.
-    description: Start the scaffold/test host without a database connection and request /health. HTTP 200 proves this liveness route responds;
-      it does not certify database readiness or business implementation.
+    feature: Needs and discovery
+    requirement_area: Needs and discovery
+    test_requirement: Authentic-shaped RS256/live IAM boundary, ownership, atomic Need lifecycle and visibility are enforced
+      together.
+    description: Authentic-shaped RS256/live IAM boundary, ownership, atomic Need lifecycle and visibility are enforced together.
     preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
+    - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
+      skips.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
-    - FAILURE_HANDLING
+    - INTEGRATION
+    - AUTHORIZATION
+    - PRIVACY
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
+    notes: One actual runner case containing grouped representative checks. Controlled test authority is not live runtime
+      proof; actual-service proof is separately recorded.
+    source_test_name: BizConnect.B2BNetworking.IntegrationTests.BusinessNeedTests.BusinessNeed_FullFlow_CreateActivateDiscoverUpdateClose
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BusinessNeedTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
+    runner_data_row: null
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/BusinessNeeds/Commands.cs
+    procedure:
+    - Seed controlled source projections and live-IAM HTTP fixture for distinct owner/viewer contexts.
+    - Create, activate, discover, update scopes and close a Need through HTTP CQRS endpoints.
+    - Attempt invalid RSA/expired tokens, unavailable IAM, foreign owner mutation, private discovery and outsider public/cross-association
+      reads.
+    - Inject an Outbox write failure and inspect persisted Need/scope/version state.
+    expected_results:
+    - Invalid identity returns 401, wrong owner 403 and IAM outage 503; allowed requests succeed.
+    - PUBLIC/opt-in allow external active Companies while PRIVATE and unattached association scope remain hidden.
+    - Failed business plus Outbox write rolls back; normal lifecycle/version history remains consistent.
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Current remediation verification; historical source suite not reused.
+    round_2: null
+    round_3: null
+    function_name: CreateAsync
+    sheet_name_hint: B2B - Needs and discovery
+  - test_case_id: B2B-IT-002
+    service_code: B2B
+    feature: Opportunities
+    requirement_area: Opportunities
+    test_requirement: Scoped opportunity management, invitations and bookmarks protect ownership, visibility and atomic persistence.
+    description: Scoped opportunity management, invitations and bookmarks protect ownership, visibility and atomic persistence.
+    preconditions:
+    - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
+      skips.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
+    - INTEGRATION
+    - AUTHORIZATION
+    - PRIVACY
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
+    notes: One actual runner case containing grouped representative checks. Controlled test authority is not live runtime
+      proof; actual-service proof is separately recorded.
+    source_test_name: BizConnect.B2BNetworking.IntegrationTests.OpportunityTests.TradeOpportunity_FullFlow_InvitationBookmarkAndVisibility
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/OpportunityTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
+    runner_data_row: null
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Opportunities/Commands.cs
+    procedure:
+    - Authenticate current controlled AA/CUSTOM/business identities with exact Tenant permissions.
+    - Create/open an opportunity, invite an eligible company and respond/bookmark through HTTP.
+    - Attempt foreign scope/role/resource mutations, duplicate invitations and injected write failures.
+    expected_results:
+    - Only the exact permitted Tenant manager administers; business visibility/invitations/bookmarks follow eligible context;
+      duplicates and failed writes preserve integrity.
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Current remediation verification; historical source suite not reused.
+    round_2: null
+    round_3: null
+    function_name: CreateAsync
+    sheet_name_hint: B2B - Opportunities
+  - test_case_id: B2B-IT-003
+    service_code: B2B
+    feature: Introductions and connections
+    requirement_area: Introductions and connections
+    test_requirement: Explicit introductions and canonical connections preserve feature/tenant/reference guards and consent.
+    description: Explicit introductions and canonical connections preserve feature/tenant/reference guards and consent.
+    preconditions:
+    - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
+      skips.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
     - INTEGRATION
     result: Passed
     verification_status: VERIFIED
     failure_or_unverified_reason: null
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BizConnect.B2BNetworking.IntegrationTests.HealthTests.Health_ReturnsOk_WithoutDatabaseConnection
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/HealthTests.cs
-    source_test_line: 10
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
+    notes: One actual runner case containing grouped representative checks. Controlled test authority is not live runtime
+      proof; actual-service proof is separately recorded.
+    source_test_name: BizConnect.B2BNetworking.IntegrationTests.NetworkingTests.Introduction_AndConnection_FullFlow
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/NetworkingTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/B2B/B2B-scaffold_net8.0_20261007204248.trx
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task Health_ReturnsOk_WithoutDatabaseConnection()
-          {
-              await using var factory = new WebApplicationFactory<Program>()
-                  .WithWebHostBuilder(builder =>
-                  {
-                      builder.UseEnvironment("Testing");
-                      builder.UseSetting("ConnectionStrings:DefaultConnection",
-                          "Host=127.0.0.1;Port=1;Database=b2b_networking_db;Username=test;Password=test;Timeout=1");
-                  });
-              using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
-              {
-                  AllowAutoRedirect = false
-              });
-
-              using var response = await client.GetAsync("/health");
-
-              Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-              Assert.Equal("Healthy", await response.Content.ReadAsStringAsync());
-          }
-    composed_assertion_steps: []
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Networking/Commands.cs
+    procedure:
+    - Seed eligible Companies and controlled referral/association/event authority ports.
+    - Send/respond to introductions and request/accept a connection from both pair directions.
+    - Attempt wrong actor, permission, source/reference, version and terminal-state operations.
+    - Read histories and verify retained connection contexts and atomic Outbox intents.
+    expected_results:
+    - Only actual owner/scoped manager acts; disabled/unavailable authority rejects; reverse requests reuse the same pair;
+      valid consent transitions retain history and deny outsider operations.
     rounds:
     - round: 1
       result: Passed
-      test_date: '2026-10-07'
+      test_date: '2026-10-08'
       tester: Automated Test Runner
-      note: null
-    class_name: HealthTests
-    function_name: Health Returns Ok Without Database Connection
-    sheet_name_hint: B2B - Health
-    procedure:
-    - Create the service test host using its test factory without a database connection.
-    - Send GET /health.
-    - Inspect status and assert HTTP 200.
-    expected_results:
-    - GET /health returns HTTP 200; no DB/business capability is inferred.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+      note: Current remediation verification; historical source suite not reused.
     round_2: null
     round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-002
-    service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify activate Rechecks Membership Increments Version And Atomically Appends Outbox. Required observable result: Observed
-      equality: HttpStatusCode.Forbidden, (await ChangeAsync(client, company, need, "activate")).StatusCode.'
-    description: 'Verify activate Rechecks Membership Increments Version And Atomically Appends Outbox. Required observable result: Observed equality:
-      HttpStatusCode.Forbidden, (await ChangeAsync(client, company, need, "activate")).StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - LIFECYCLE
-    - DATA_INTEGRITY
-    - API_CONTRACT
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.Activate_RechecksMembershipIncrementsVersionAndAtomicallyAppendsOutbox
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BusinessNeedTests.cs
-    source_test_line: 100
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task Activate_RechecksMembershipIncrementsVersionAndAtomicallyAppendsOutbox()
-          {
-              await using var factory = new FoundationFactory(new TestClock());
-              await factory.InitializeAsync();
-              var company = Guid.NewGuid(); var tenant = Guid.NewGuid();
-              await factory.SendAsync(FoundationFactory.Company(company));
-              var membership = FoundationFactory.Membership(tenant, company);
-              await factory.SendAsync(membership);
-              using var client = Client(factory, company);
-              var need = await CreateAsync(client, company, Input("ASSOCIATION_SCOPED", [tenant]));
-              await factory.SendAsync(membership with { Event = FoundationFactory.Event(), SourceVersion = 2, Status = "EXPIRED" });
-              Assert.Equal(HttpStatusCode.Forbidden, (await ChangeAsync(client, company, need, "activate")).StatusCode);
-              await factory.SendAsync(membership with { Event = FoundationFactory.Event(), SourceVersion = 3 });
-              var active = await ReadSuccessAsync(await ChangeAsync(client, company, need, "activate"));
-              Assert.Equal("ACTIVE", active.Status); Assert.Equal(1, active.Version);
-              Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(OwnerRoute(company) + "/" + need.BusinessNeedId + "/pause", new { })).StatusCode);
-              Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(OwnerRoute(company) + "/" + need.BusinessNeedId + "/pause", new { ExpectedVersion = -1 })).StatusCode);
-              await factory.InspectAsync(async db =>
-              {
-                  Assert.Equal(2, await db.Outbox.CountAsync());
-                  var message = await db.Outbox.SingleAsync(x => x.EventType.EndsWith("Activated.v1"));
-                  Assert.Equal("PENDING", message.Status);
-                  var payload = JsonSerializer.Deserialize<BusinessNeedChangedV1>(message.Payload)!;
-                  Assert.Equal(1, payload.Version); Assert.Equal("ACTIVE", payload.Status);
-              });
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeedTests
-    function_name: Activate Rechecks Membership Increments Version And Atomically Appends Outbox
-    sheet_name_hint: B2B - Business Need
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Company(company));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(membership);'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(membership with { Event = FoundationFactory.Event(), SourceVersion
-      = 2, Status = "EXPIRED" });'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(membership with { Event = FoundationFactory.Event(), SourceVersion
-      = 3 });'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.Forbidden, (await ChangeAsync(client, company, need, "activate")).StatusCode.'
-    - 'Observed equality: "ACTIVE", active.Status.'
-    - 'Observed equality: 1, active.Version.'
-    - 'Observed equality: HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(OwnerRoute(company) + "/" + need.BusinessNeedId + "/pause",
-      new { })).StatusCode.'
-    - 'Observed equality: HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(OwnerRoute(company) + "/" + need.BusinessNeedId + "/pause",
-      new { ExpectedVersion = -1 })).StatusCode.'
-    - 'Observed equality: 2, await db.Outbox.CountAsync().'
-    - 'Observed equality: "PENDING", message.Status.'
-    - 'Observed equality: 1, payload.Version.'
-    - 'Observed equality: "ACTIVE", payload.Status.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-003
-    service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify create Persists Trusted Draft And Multiple Deduplicated Scopes With Pending Outbox. Required observable result:
-      Observed equality: HttpStatusCode.Created, response.StatusCode.'
-    description: 'Verify create Persists Trusted Draft And Multiple Deduplicated Scopes With Pending Outbox. Required observable result: Observed
-      equality: HttpStatusCode.Created, response.StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - DATA_INTEGRITY
-    - IDEMPOTENCY
-    - API_CONTRACT
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.Create_PersistsTrustedDraftAndMultipleDeduplicatedScopesWithPendingOutbox
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BusinessNeedTests.cs
-    source_test_line: 22
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task Create_PersistsTrustedDraftAndMultipleDeduplicatedScopesWithPendingOutbox()
-          {
-              await using var factory = new FoundationFactory(new TestClock());
-              await factory.InitializeAsync();
-              var company = Guid.NewGuid(); var first = Guid.NewGuid(); var second = Guid.NewGuid();
-              await SeedAsync(factory, company, first, second);
-              using var client = Client(factory, company);
-              var response = await client.PostAsJsonAsync(OwnerRoute(company), new
-              {
-                  Title = "  Partner search  ",
-                  Description = "Business need description",
-                  NeedType = "FIND_PARTNER",
-                  Visibility = "ASSOCIATION_SCOPED",
-                  AssociationScopeTenantIds = new[] { first, first, second },
-                  CreatedByAccountId = Guid.Empty,
-                  Status = "ACTIVE",
-                  Version = 99
-              });
-              Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-              var need = (await response.Content.ReadFromJsonAsync<BusinessNeedView>())!;
-              var account = new JwtSecurityTokenHandler().ReadJwtToken(client.DefaultRequestHeaders.Authorization!.Parameter).Claims.Single(x => x.Type == "test.account").Value;
-              Assert.Equal(Guid.Parse(account), need.CreatedByAccountId);
-              Assert.Equal("DRAFT", need.Status); Assert.Equal(0, need.Version);
-              Assert.Equal("Partner search", need.Title);
-              Assert.Equal(2, need.AssociationScopeTenantIds.Count);
-              Assert.NotNull(response.Headers.Location);
-              await factory.InspectAsync(async db =>
-              {
-                  Assert.Equal(1, await db.BusinessNeeds.CountAsync());
-                  Assert.Equal(2, await db.BusinessNeedScopes.CountAsync());
-                  var message = await db.Outbox.SingleAsync();
-                  Assert.Equal("PENDING", message.Status); Assert.Null(message.PublishedAt);
-                  Assert.Equal("BizConnect.B2BNetworking.BusinessNeedCreated.v1", message.EventType);
-                  Assert.Equal(need.BusinessNeedId, message.AggregateId);
-                  Assert.DoesNotContain("Business need description", message.Payload);
-              });
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeedTests
-    function_name: Create Persists Trusted Draft And Multiple Deduplicated Scopes With Pending Outbox
-    sheet_name_hint: B2B - Business Need
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: var response = await client.PostAsJsonAsync(OwnerRoute(company), new'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.Created, response.StatusCode.'
-    - 'Observed equality: Guid.Parse(account), need.CreatedByAccountId.'
-    - 'Observed equality: "DRAFT", need.Status.'
-    - 'Observed equality: 0, need.Version.'
-    - 'Observed equality: "Partner search", need.Title.'
-    - 'Observed equality: 2, need.AssociationScopeTenantIds.Count.'
-    - 'Required predicate: Assert.NotNull(response.Headers.Location).'
-    - 'Observed equality: 1, await db.BusinessNeeds.CountAsync().'
-    - 'Observed equality: 2, await db.BusinessNeedScopes.CountAsync().'
-    - 'Observed equality: "PENDING", message.Status.'
-    - 'Required predicate: Assert.Null(message.PublishedAt).'
-    - 'Observed equality: "BizConnect.B2BNetworking.BusinessNeedCreated.v1", message.EventType.'
-    - 'Observed equality: need.BusinessNeedId, message.AggregateId.'
-    - 'Excluded from output/state: "Business need description", message.Payload.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    function_name: RequestAsync
+    sheet_name_hint: B2B - Introductions and connections
   - test_case_id: B2B-IT-004
     service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify discovery Requires Active Effective Scoped Need And Active Owner Membership And Company. Required observable result:
-      Observed equality: active.BusinessNeedId, Assert.Single(result!.Items).BusinessNeedId.'
-    description: 'Verify discovery Requires Active Effective Scoped Need And Active Owner Membership And Company. Required observable result:
-      Observed equality: active.BusinessNeedId, Assert.Single(result!.Items).BusinessNeedId.'
+    feature: Private chat
+    requirement_area: Private chat
+    test_requirement: Connected owners exchange messages while outsiders/admins, stale relationships and suspended senders
+      remain denied.
+    description: Connected owners exchange messages while outsiders/admins, stale relationships and suspended senders remain
+      denied.
     preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
+    - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
+      skips.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
-    - API_CONTRACT
-    - FAILURE_HANDLING
     - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.Discovery_RequiresActiveEffectiveScopedNeedAndActiveOwnerMembershipAndCompany
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BusinessNeedTests.cs
-    source_test_line: 235
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
+    - AUTHORIZATION
+    - PRIVACY
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
+    notes: One actual runner case containing grouped representative checks. Controlled test authority is not live runtime
+      proof; actual-service proof is separately recorded.
+    source_test_name: BizConnect.B2BNetworking.IntegrationTests.MessagingTests.Messaging_FullFlow_PrivateChatReplyReceiptUnreadAndRealtime
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/MessagingTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task Discovery_RequiresActiveEffectiveScopedNeedAndActiveOwnerMembershipAndCompany()
-          {
-              var clock = new TestClock();
-              await using var factory = new FoundationFactory(clock);
-              await factory.InitializeAsync();
-              var owner = Guid.NewGuid(); var caller = Guid.NewGuid(); var tenant = Guid.NewGuid();
-              await SeedAsync(factory, owner, tenant); await SeedAsync(factory, caller, tenant);
-              using var ownerClient = Client(factory, owner); using var viewer = Client(factory, caller);
-              var active = await CreateActiveAsync(ownerClient, owner, Input("ASSOCIATION_SCOPED", [tenant]));
-              var future = await CreateActiveAsync(ownerClient, owner, Input("PUBLIC", [tenant]) with { ValidFrom = clock.Now.AddDays(1) });
-              var elapsed = await CreateActiveAsync(ownerClient, owner, Input("PUBLIC", [tenant]) with { ValidUntil = clock.Now.AddHours(1) });
-              await CreateAsync(ownerClient, owner, Input("PUBLIC", [tenant]));
-              clock.Now = clock.Now.AddHours(2);
-              var result = await viewer.GetFromJsonAsync<PagedResult<BusinessNeedView>>(TenantRoute(tenant));
-              Assert.Equal(active.BusinessNeedId, Assert.Single(result!.Items).BusinessNeedId);
-              foreach (var hidden in new[] { future, elapsed })
-              {
-                  var response = await viewer.GetAsync(TenantRoute(tenant) + "/" + hidden.BusinessNeedId);
-                  Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-                  Assert.Contains("BUSINESS_NEED_NOT_FOUND", await response.Content.ReadAsStringAsync());
-              }
-              await factory.InspectAsync(async db => Assert.Equal("ACTIVE", (await db.BusinessNeeds.SingleAsync(x => x.BusinessNeedId == elapsed.BusinessNeedId)).Status));
-              await factory.SendAsync(FoundationFactory.Company(owner, version: 2, status: "SUSPENDED"));
-              Assert.Equal(0, (await viewer.GetFromJsonAsync<PagedResult<BusinessNeedView>>(TenantRoute(tenant)))!.TotalCount);
-              await factory.SendAsync(FoundationFactory.Company(owner, version: 3));
-              await factory.InspectAsync(async db =>
-              {
-                  var membership = await db.Memberships.SingleAsync(x => x.CompanyId == owner);
-                  membership.Status = "EXPIRED"; await db.SaveChangesAsync();
-              });
-              Assert.Equal(0, (await viewer.GetFromJsonAsync<PagedResult<BusinessNeedView>>(TenantRoute(tenant)))!.TotalCount);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeedTests
-    function_name: Discovery Requires Active Effective Scoped Need And Active Owner Membership And Company
-    sheet_name_hint: B2B - Business Need
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Messaging/Commands.cs
     procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Read backend result: var response = await viewer.GetAsync(TenantRoute(tenant) + "/" + hidden.BusinessNeedId);'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Company(owner, version: 2, status: "SUSPENDED"));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Company(owner, version: 3));'
-    - 'Persist the arranged aggregate and inspect transaction effects: membership.Status = "EXPIRED"; await db.SaveChangesAsync();'
-    - Read response and, for writes, persisted rows; check expected observations below.
+    - Open a connected conversation; authenticate participant SignalR clients and HTTP owners.
+    - Send text, replies and verified attachment metadata; mark delivered/read and check unread values.
+    - Receive MessageSent and verify ID metadata without message content/attachment.
+    - Suspend the existing sender Company projection and attempt another send; inspect retained messages.
     expected_results:
-    - 'Observed equality: active.BusinessNeedId, Assert.Single(result!.Items).BusinessNeedId.'
-    - 'Exactly one matching record/value: result!.Items.'
-    - 'Observed equality: HttpStatusCode.NotFound, response.StatusCode.'
-    - 'Required predicate: Assert.Contains("BUSINESS_NEED_NOT_FOUND", await response.Content.ReadAsStringAsync()).'
-    - 'Observed equality: "ACTIVE", (await db.BusinessNeeds.SingleAsync(x => x.BusinessNeedId == elapsed.BusinessNeedId)).Status.'
-    - 'Observed equality: 0, (await viewer.GetFromJsonAsync<PagedResult<BusinessNeedView>>(TenantRoute(tenant)))!.TotalCount.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+    - Correct sender identities are derived from authority; outsider/admin cannot read private content.
+    - Realtime notification contains no message body; suspended sender returns 403 without new message while history remains.
+    - Receipt/unread and atomic message/Outbox behavior remain consistent.
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Current remediation verification; historical source suite not reused.
     round_2: null
     round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    function_name: SendAsync
+    sheet_name_hint: B2B - Private chat
   - test_case_id: B2B-IT-005
     service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify invalid Scope Inactive Company Wrong Owner And Outbox Failure Leave No Partial State. Required observable result:
-      Observed equality: HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(OwnerRoute(company), input)).StatusCode.'
-    description: 'Verify invalid Scope Inactive Company Wrong Owner And Outbox Failure Leave No Partial State. Required observable result: Observed
-      equality: HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(OwnerRoute(company), input)).StatusCode.'
+    feature: Meetings
+    requirement_area: Meetings
+    test_requirement: A connected pair can coordinate a verified participant meeting with versioned schedule/history and controlled
+      errors.
+    description: A connected pair can coordinate a verified participant meeting with versioned schedule/history and controlled
+      errors.
     preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
+    - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
+      skips.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
-    - AUTHORIZATION
-    - VALIDATION
-    - API_CONTRACT
-    - FAILURE_HANDLING
     - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.InvalidScopeInactiveCompanyWrongOwnerAndOutboxFailure_LeaveNoPartialState
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BusinessNeedTests.cs
-    source_test_line: 60
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
+    notes: One actual runner case containing grouped representative checks. Controlled test authority is not live runtime
+      proof; actual-service proof is separately recorded.
+    source_test_name: BizConnect.B2BNetworking.IntegrationTests.MeetingTests.Meeting_FullLifecycle_CreateAcceptRescheduleComplete
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/MeetingTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task InvalidScopeInactiveCompanyWrongOwnerAndOutboxFailure_LeaveNoPartialState()
-          {
-              await using var factory = new FoundationFactory(new TestClock());
-              await factory.InitializeAsync();
-              var company = Guid.NewGuid(); var tenant = Guid.NewGuid();
-              await SeedAsync(factory, company, tenant);
-              using var client = Client(factory, company);
-              foreach (var input in new[]
-              {
-                  Input("ASSOCIATION_SCOPED", []), Input("ASSOCIATION_SCOPED", [Guid.Empty]),
-                  Input("PRIVATE") with { NeedType = "SELL" }, Input("CONNECTED_ONLY"),
-                  Input("PRIVATE") with { Title = " " }
-              }) Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(OwnerRoute(company), input)).StatusCode);
-              Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(OwnerRoute(company), Input("ASSOCIATION_SCOPED", [tenant, Guid.NewGuid()]))).StatusCode);
-              using var other = Client(factory, Guid.NewGuid());
-              Assert.Equal(HttpStatusCode.Forbidden, (await other.PostAsJsonAsync(OwnerRoute(company), Input())).StatusCode);
-              using var staff = Client(factory, company, "ASSOCIATION_ADMIN");
-              Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync(OwnerRoute(company), Input())).StatusCode);
-              var missing = Guid.NewGuid();
-              using var missingClient = Client(factory, missing);
-              Assert.Equal(HttpStatusCode.Forbidden, (await missingClient.PostAsJsonAsync(OwnerRoute(missing), Input())).StatusCode);
-              foreach (var status in new[] { "SUSPENDED", "DEACTIVATED" })
-              {
-                  await factory.SendAsync(FoundationFactory.Company(company, version: status == "SUSPENDED" ? 2 : 3, status: status));
-                  Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(OwnerRoute(company), Input())).StatusCode);
-              }
-              await factory.SendAsync(FoundationFactory.Company(company, version: 4));
-              factory.Sql.FailOutboxWrites = true;
-              var failed = await client.PostAsJsonAsync(OwnerRoute(company), Input("ASSOCIATION_SCOPED", [tenant]));
-              factory.Sql.FailOutboxWrites = false;
-              Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
-              Assert.Contains("UNEXPECTED_ERROR", await failed.Content.ReadAsStringAsync());
-              await factory.InspectAsync(async db =>
-              {
-                  Assert.Empty(await db.BusinessNeeds.ToListAsync()); Assert.Empty(await db.BusinessNeedScopes.ToListAsync());
-                  Assert.Empty(await db.Outbox.ToListAsync());
-              });
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeedTests
-    function_name: Invalid Scope Inactive Company Wrong Owner And Outbox Failure Leave No Partial State
-    sheet_name_hint: B2B - Business Need
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Meetings/Commands.cs
     procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: }) Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(OwnerRoute(company),
-      input)).StatusCode);'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Company(company, version: status == "SUSPENDED"
-      ? 2 : 3, status: status));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Company(company, version: 4));'
-    - 'Send backend request with stated route/payload: var failed = await client.PostAsJsonAsync(OwnerRoute(company), Input("ASSOCIATION_SCOPED",
-      [tenant]));'
-    - Read response and, for writes, persisted rows; check expected observations below.
+    - Seed connected companies and controlled representation proof for real participant UUIDs.
+    - Create a meeting through HTTP, accept/decline participants, reschedule/cancel/complete as permitted.
+    - Attempt outsider, duplicate/version, schedule and dependency-failure variants.
     expected_results:
-    - 'Observed equality: HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(OwnerRoute(company), input)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(OwnerRoute(company), Input("ASSOCIATION_SCOPED", [tenant, Guid.NewGuid()]))).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await other.PostAsJsonAsync(OwnerRoute(company), Input())).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync(OwnerRoute(company), Input())).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await missingClient.PostAsJsonAsync(OwnerRoute(missing), Input())).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(OwnerRoute(company), Input())).StatusCode.'
-    - 'Observed equality: HttpStatusCode.InternalServerError, failed.StatusCode.'
-    - 'Required predicate: Assert.Contains("UNEXPECTED_ERROR", await failed.Content.ReadAsStringAsync()).'
-    - 'No matching records/values: await db.BusinessNeeds.ToListAsync().'
-    - 'No matching records/values: await db.BusinessNeedScopes.ToListAsync().'
-    - 'No matching records/values: await db.Outbox.ToListAsync().'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+    - Valid meeting lifecycle succeeds with retained participant/history/Outbox rows; unauthorized or invalid schedule rejects
+      and failed verification does not persist a meeting.
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Current remediation verification; historical source suite not reused.
     round_2: null
     round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    function_name: CreateAsync
+    sheet_name_hint: B2B - Meetings
   - test_case_id: B2B-IT-006
     service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify owner Queries Include Draft Paused Closed Expired And Deny Other Company. Required observable result: Observed equality:
-      4, result!.TotalCount.'
-    description: 'Verify owner Queries Include Draft Paused Closed Expired And Deny Other Company. Required observable result: Observed equality:
-      4, result!.TotalCount.'
+    feature: Outcomes and interactions
+    requirement_area: Outcomes and interactions
+    test_requirement: Recorded outcomes require explicit bilateral responses and interaction reads must not reveal private
+      payloads.
+    description: Recorded outcomes require explicit bilateral responses and interaction reads must not reveal private payloads.
     preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
+    - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
+      skips.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
-    - SECURITY
-    - AUTHORIZATION
-    - API_CONTRACT
-    - FAILURE_HANDLING
     - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.OwnerQueries_IncludeDraftPausedClosedExpiredAndDenyOtherCompany
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BusinessNeedTests.cs
-    source_test_line: 203
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
+    - AUTHORIZATION
+    - PRIVACY
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
+    notes: One actual runner case containing grouped representative checks. Controlled test authority is not live runtime
+      proof; actual-service proof is separately recorded.
+    source_test_name: BizConnect.B2BNetworking.IntegrationTests.OutcomeCardTests.Outcome_Confirmation_AndInteractionHistory_FullFlow
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/OutcomeCardTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task OwnerQueries_IncludeDraftPausedClosedExpiredAndDenyOtherCompany()
-          {
-              await using var factory = new FoundationFactory(new TestClock());
-              await factory.InitializeAsync();
-              var company = Guid.NewGuid();
-              await SeedAsync(factory, company);
-              using var client = Client(factory, company);
-              var draft = await CreateAsync(client, company, Input());
-              var paused = await CreateAsync(client, company, Input());
-              paused = await ReadSuccessAsync(await ChangeAsync(client, company, paused, "activate"));
-              paused = await ReadSuccessAsync(await ChangeAsync(client, company, paused, "pause"));
-              var closed = await CreateAsync(client, company, Input());
-              closed = await ReadSuccessAsync(await ChangeAsync(client, company, closed, "close"));
-              var expired = await CreateAsync(client, company, Input());
-              await factory.InspectAsync(async db =>
-              {
-                  var tracked = await db.BusinessNeeds.SingleAsync(x => x.BusinessNeedId == expired.BusinessNeedId);
-                  db.Entry(tracked).Property(x => x.Status).CurrentValue = "EXPIRED";
-                  await db.SaveChangesAsync();
-              });
-              var result = await client.GetFromJsonAsync<PagedResult<BusinessNeedView>>(OwnerRoute(company));
-              Assert.Equal(4, result!.TotalCount);
-              Assert.Equal(new[] { "CLOSED", "DRAFT", "EXPIRED", "PAUSED" }, result.Items.Select(x => x.Status).Order());
-              foreach (var need in new[] { draft, paused, closed, expired })
-                  Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(OwnerRoute(company) + "/" + need.BusinessNeedId)).StatusCode);
-              Assert.Equal(1, (await client.GetFromJsonAsync<PagedResult<BusinessNeedView>>(OwnerRoute(company) + "?status=EXPIRED"))!.TotalCount);
-              using var other = Client(factory, Guid.NewGuid());
-              Assert.Equal(HttpStatusCode.Forbidden, (await other.GetAsync(OwnerRoute(company))).StatusCode);
-              Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(OwnerRoute(Guid.Parse(new JwtSecurityTokenHandler().ReadJwtToken(other.DefaultRequestHeaders.Authorization!.Parameter).Claims.Single(x => x.Type == "test.company").Value)) + "/" + draft.BusinessNeedId)).StatusCode);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeedTests
-    function_name: Owner Queries Include Draft Paused Closed Expired And Deny Other Company
-    sheet_name_hint: B2B - Business Need
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Outcomes/Commands.cs
     procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Persist the arranged aggregate and inspect transaction effects: await db.SaveChangesAsync();'
-    - Read response and, for writes, persisted rows; check expected observations below.
+    - Report outcomes for a connected pair and respond as counterparty with CONFIRMED, ACKNOWLEDGED and DISPUTED states.
+    - Attempt outsider/admin and invalid duplicate responses; inject an Outbox failure.
+    - Read combined interaction history with existing meeting/introduction/chat data.
     expected_results:
-    - 'Observed equality: 4, result!.TotalCount.'
-    - 'Observed equality: new[] { "CLOSED", "DRAFT", "EXPIRED", "PAUSED" }, result.Items.Select(x => x.Status).Order().'
-    - 'Observed equality: HttpStatusCode.OK, (await client.GetAsync(OwnerRoute(company) + "/" + need.BusinessNeedId)).StatusCode.'
-    - 'Observed equality: 1, (await client.GetFromJsonAsync<PagedResult<BusinessNeedView>>(OwnerRoute(company) + "?status=EXPIRED"))!.TotalCount.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await other.GetAsync(OwnerRoute(company))).StatusCode.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await other.GetAsync(OwnerRoute(Guid.Parse(new JwtSecurityTokenHandler().ReadJwtToken(other.DefaultRequestHeaders.Authorization!.Parameter).Claims.Single(x
-      => x.Type == "test.company").Value)) + "/" + draft.BusinessNeedId)).StatusCode.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+    - Bilateral confirmation derives from explicit matching responses; duplicates reject and failed response rolls back.
+    - Interaction history exposes metadata and excludes private chat/comment/meeting payloads.
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Current remediation verification; historical source suite not reused.
     round_2: null
     round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    function_name: ReportAsync
+    sheet_name_hint: B2B - Outcomes and interactions
   - test_case_id: B2B-IT-007
     service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify pause Close Persist Lifecycle And History Without Hard Delete Or Reopen. Required observable result: Observed equality:
-      "PAUSED", need.Status.'
-    description: 'Verify pause Close Persist Lifecycle And History Without Hard Delete Or Reopen. Required observable result: Observed equality:
-      "PAUSED", need.Status.'
+    feature: Business cards
+    requirement_area: Business cards
+    test_requirement: Business Card issue/resolve/revoke is owner-controlled and QR scanning has no automatic networking side
+      effect.
+    description: Business Card issue/resolve/revoke is owner-controlled and QR scanning has no automatic networking side effect.
     preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
+    - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
+      skips.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
-    - LIFECYCLE
-    - DATA_INTEGRITY
-    - API_CONTRACT
-    - FAILURE_HANDLING
     - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.PauseClose_PersistLifecycleAndHistoryWithoutHardDeleteOrReopen
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BusinessNeedTests.cs
-    source_test_line: 178
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
+    - AUTHORIZATION
+    - PRIVACY
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
+    notes: One actual runner case containing grouped representative checks. Controlled test authority is not live runtime
+      proof; actual-service proof is separately recorded.
+    source_test_name: BizConnect.B2BNetworking.IntegrationTests.OutcomeCardTests.BusinessCard_Qr_FullFlow_IssueResolveRevoke_NoSideEffects
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/OutcomeCardTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task PauseClose_PersistLifecycleAndHistoryWithoutHardDeleteOrReopen()
-          {
-              await using var factory = new FoundationFactory(new TestClock());
-              await factory.InitializeAsync();
-              var company = Guid.NewGuid(); var tenant = Guid.NewGuid();
-              await SeedAsync(factory, company, tenant);
-              using var client = Client(factory, company);
-              var need = await CreateAsync(client, company, Input("ASSOCIATION_SCOPED", [tenant]));
-              need = await ReadSuccessAsync(await ChangeAsync(client, company, need, "activate"));
-              need = await ReadSuccessAsync(await ChangeAsync(client, company, need, "pause"));
-              Assert.Equal("PAUSED", need.Status);
-              Assert.Equal(0, (await client.GetFromJsonAsync<PagedResult<BusinessNeedView>>(TenantRoute(tenant)))!.TotalCount);
-              need = await ReadSuccessAsync(await ChangeAsync(client, company, need, "close"));
-              Assert.Equal("CLOSED", need.Status); Assert.Equal(3, need.Version);
-              Assert.Equal(HttpStatusCode.BadRequest, (await ChangeAsync(client, company, need, "activate")).StatusCode);
-              Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(OwnerRoute(company) + "/" + need.BusinessNeedId, Update(need, [tenant]))).StatusCode);
-              await factory.InspectAsync(async db =>
-              {
-                  Assert.Equal(1, await db.BusinessNeeds.CountAsync()); Assert.Equal(1, await db.BusinessNeedScopes.CountAsync());
-                  Assert.Equal(4, await db.Outbox.CountAsync()); Assert.All(await db.Outbox.ToListAsync(), x => Assert.Equal("PENDING", x.Status));
-              });
-              Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.DeleteAsync(OwnerRoute(company) + "/" + need.BusinessNeedId)).StatusCode);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeedTests
-    function_name: Pause Close Persist Lifecycle And History Without Hard Delete Or Reopen
-    sheet_name_hint: B2B - Business Need
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/BusinessCards/Queries.cs
     procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
+    - Seed Company profile visibility and controlled verified owner account.
+    - Issue cards, resolve permitted public/member/own contexts and attempt wrong Company management.
+    - Revoke/expire tokens and resolve invalid tokens; inspect persisted hashes and entity counts.
+    - Request a connection only through the explicit connection-request endpoint.
     expected_results:
-    - 'Observed equality: "PAUSED", need.Status.'
-    - 'Observed equality: 0, (await client.GetFromJsonAsync<PagedResult<BusinessNeedView>>(TenantRoute(tenant)))!.TotalCount.'
-    - 'Observed equality: "CLOSED", need.Status.'
-    - 'Observed equality: 3, need.Version.'
-    - 'Observed equality: HttpStatusCode.BadRequest, (await ChangeAsync(client, company, need, "activate")).StatusCode.'
-    - 'Observed equality: HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(OwnerRoute(company) + "/" + need.BusinessNeedId, Update(need,
-      [tenant]))).StatusCode.'
-    - 'Observed equality: 1, await db.BusinessNeeds.CountAsync().'
-    - 'Observed equality: 1, await db.BusinessNeedScopes.CountAsync().'
-    - 'Observed equality: 4, await db.Outbox.CountAsync().'
-    - 'Required predicate: Assert.All(await db.Outbox.ToListAsync(), x => Assert.Equal("PENDING", x.Status)).'
-    - 'Observed equality: "PENDING", x.Status.'
-    - 'Observed equality: HttpStatusCode.MethodNotAllowed, (await client.DeleteAsync(OwnerRoute(company) + "/" + need.BusinessNeedId)).StatusCode.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+    - Owner-only management succeeds; QR resolution returns only permitted fields and revoked/expired/invalid tokens reject.
+    - Plaintext QR is not persisted and resolve does not create a connection, meeting or attendance.
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Current remediation verification; historical source suite not reused.
     round_2: null
     round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    function_name: ResolveAsync
+    sheet_name_hint: B2B - Business cards
   - test_case_id: B2B-IT-008
     service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify schema Has Eight Tables One Restricted Internal Fk Canonical Columns And Version Concurrency. Required observable
-      result: Exactly one matching record/value: entities.SelectMany(x => x.GetForeignKeys()).'
-    description: 'Verify schema Has Eight Tables One Restricted Internal Fk Canonical Columns And Version Concurrency. Required observable result:
-      Exactly one matching record/value: entities.SelectMany(x => x.GetForeignKeys()).'
+    feature: AI boundary
+    requirement_area: AI boundary
+    test_requirement: Permitted matching context and fresh result revalidation prevent private candidate leakage and autonomous
+      actions.
+    description: Permitted matching context and fresh result revalidation prevent private candidate leakage and autonomous
+      actions.
     preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
+    - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
+      skips.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
-    - TENANT_ISOLATION
-    - DATA_INTEGRITY
-    - API_CONTRACT
-    - FAILURE_HANDLING
     - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.Schema_HasEightTablesOneRestrictedInternalFkCanonicalColumnsAndVersionConcurrency
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BusinessNeedTests.cs
-    source_test_line: 328
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
+    - AUTHORIZATION
+    - PRIVACY
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
+    notes: One actual runner case containing grouped representative checks. Controlled test authority is not live runtime
+      proof; actual-service proof is separately recorded.
+    source_test_name: BizConnect.B2BNetworking.IntegrationTests.MatchingTests.AiMatchingBoundary_AuthorizationPrivacyRevalidationAndFailClosed
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/MatchingTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public void Schema_HasEightTablesOneRestrictedInternalFkCanonicalColumnsAndVersionConcurrency()
-          {
-              using var db = new DesignTimeDbContextFactory().CreateDbContext([]);
-              var model = db.GetService<Microsoft.EntityFrameworkCore.Metadata.IDesignTimeModel>().Model;
-              var entities = model.GetEntityTypes().Where(x => x.ClrType != typeof(TradeOpportunity) &&
-                  x.ClrType != typeof(TradeOpportunityRequirement) && x.ClrType != typeof(OpportunityInvitation) && x.ClrType != typeof(SavedOpportunity) &&
-                  x.ClrType != typeof(BusinessIntroduction) && x.ClrType != typeof(Connection) && x.ClrType != typeof(ConnectionContext) &&
-                  x.ClrType != typeof(ConnectionHistory)).ToArray();
-              Assert.Equal(new[] { "BusinessNeed", "BusinessNeedScope", "CompanyCapabilityProjection", "CompanyIndustryProjection",
-                  "CompanyMembershipProjection", "CompanySearchProjection", "InboxMessage", "OutboxMessage" },
-                  entities.Select(x => x.GetTableName()!).Order());
-              var fk = Assert.Single(entities.SelectMany(x => x.GetForeignKeys()));
-              Assert.Equal(typeof(BusinessNeedScope), fk.DeclaringEntityType.ClrType);
-              Assert.Equal(typeof(BusinessNeed), fk.PrincipalEntityType.ClrType);
-              Assert.Equal(DeleteBehavior.Restrict, fk.DeleteBehavior);
-              var need = model.FindEntityType(typeof(BusinessNeed))!;
-              Assert.Equal(new[] { "BusinessNeedId", "CompanyId", "CreatedAt", "CreatedByAccountId", "Description", "NeedType",
-                  "Status", "Title", "UpdatedAt", "ValidFrom", "ValidUntil", "Version", "Visibility" }, need.GetProperties().Select(x => x.Name).Order());
-              Assert.Equal(250, need.FindProperty("Title")!.GetMaxLength());
-              Assert.Equal(40, need.FindProperty("NeedType")!.GetMaxLength());
-              Assert.Equal(40, need.FindProperty("Visibility")!.GetMaxLength());
-              Assert.Equal(20, need.FindProperty("Status")!.GetMaxLength());
-              Assert.True(need.FindProperty("Version")!.IsConcurrencyToken);
-              Assert.Equal(0L, need.FindProperty("Version")!.GetDefaultValue());
-              Assert.Null(need.FindProperty("TenantId"));
-              foreach (var entity in entities.Where(x => x.ClrType == typeof(BusinessNeed) || x.ClrType == typeof(BusinessNeedScope)))
-                  foreach (var property in entity.GetProperties())
-                  {
-                      var type = Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType;
-                      if (type == typeof(Guid)) Assert.Equal("uuid", property.GetColumnType());
-                      if (type == typeof(DateTimeOffset)) Assert.Equal("timestamp with time zone", property.GetColumnType());
-                      if (type == typeof(long)) Assert.Equal("bigint", property.GetColumnType());
-                  }
-              var scope = model.FindEntityType(typeof(BusinessNeedScope))!;
-              Assert.Equal(new[] { "BusinessNeedId", "TenantId" }, scope.FindPrimaryKey()!.Properties.Select(x => x.Name));
-              Assert.Equal(new[] { "AddedAt", "BusinessNeedId", "TenantId" }, scope.GetProperties().Select(x => x.Name).Order());
-              var migrations = db.GetService<IMigrationsAssembly>();
-              Assert.Equal(2, migrations.Migrations.Count(x => x.Key.EndsWith("_InitialB2BNetworkingFoundation", StringComparison.Ordinal) ||
-                  x.Key.EndsWith("_AddBusinessNeeds", StringComparison.Ordinal)));
-              var typeInfo = Assert.Single(migrations.Migrations, x => x.Key.EndsWith("_AddBusinessNeeds", StringComparison.Ordinal)).Value;
-              var migration = migrations.CreateMigration(typeInfo, db.Database.ProviderName!);
-              Assert.Equal(2, migration.UpOperations.OfType<CreateTableOperation>().Count());
-              Assert.Equal(1, migration.UpOperations.OfType<CreateTableOperation>().Sum(x => x.ForeignKeys.Count));
-              Assert.All(migration.UpOperations, x => Assert.IsType<CreateTableOperation>(x));
-              Assert.False(db.Database.HasPendingModelChanges());
-              Assert.Contains("BusinessNeedScope", db.GetService<IMigrator>().GenerateScript());
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeedTests
-    function_name: Schema Has Eight Tables One Restricted Internal Fk Canonical Columns And Version Concurrency
-    sheet_name_hint: B2B - Business Need
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Matching/Commands.cs
     procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
+    - Prepare Need/Opportunity and public/private candidate projections under controlled identity.
+    - Invoke recommendation endpoints against controlled successful/malformed/unavailable AI responses.
+    - Change candidate eligibility before result revalidation and inspect result/entity counts.
     expected_results:
-    - 'Observed equality: new[] { "BusinessNeed", "BusinessNeedScope", "CompanyCapabilityProjection", "CompanyIndustryProjection", "CompanyMembershipProjection",
-      "CompanySearchProjection", "InboxMessage", "OutboxMessage" }, entities.Select(x => x.GetTableName()!).Order().'
-    - 'Exactly one matching record/value: entities.SelectMany(x => x.GetForeignKeys()).'
-    - 'Observed equality: typeof(BusinessNeedScope), fk.DeclaringEntityType.ClrType.'
-    - 'Observed equality: typeof(BusinessNeed), fk.PrincipalEntityType.ClrType.'
-    - 'Observed equality: DeleteBehavior.Restrict, fk.DeleteBehavior.'
-    - 'Observed equality: new[] { "BusinessNeedId", "CompanyId", "CreatedAt", "CreatedByAccountId", "Description", "NeedType", "Status", "Title",
-      "UpdatedAt", "ValidFrom", "ValidUntil", "Version", "Visibility" }, need.GetProperties().Select(x => x.Name).Order().'
-    - 'Observed equality: 250, need.FindProperty("Title")!.GetMaxLength().'
-    - 'Observed equality: 40, need.FindProperty("NeedType")!.GetMaxLength().'
-    - 'Observed equality: 40, need.FindProperty("Visibility")!.GetMaxLength().'
-    - 'Observed equality: 20, need.FindProperty("Status")!.GetMaxLength().'
-    - 'Required predicate: Assert.True(need.FindProperty("Version")!.IsConcurrencyToken).'
-    - 'Observed equality: 0L, need.FindProperty("Version")!.GetDefaultValue().'
-    - 'Required predicate: Assert.Null(need.FindProperty("TenantId")).'
-    - 'Observed equality: "uuid", property.GetColumnType().'
-    - 'Observed equality: "timestamp with time zone", property.GetColumnType().'
-    - 'Observed equality: "bigint", property.GetColumnType().'
-    - 'Observed equality: new[] { "BusinessNeedId", "TenantId" }, scope.FindPrimaryKey()!.Properties.Select(x => x.Name).'
-    - 'Observed equality: new[] { "AddedAt", "BusinessNeedId", "TenantId" }, scope.GetProperties().Select(x => x.Name).Order().'
-    - 'Observed equality: 2, migrations.Migrations.Count(x => x.Key.EndsWith("_InitialB2BNetworkingFoundation", StringComparison.Ordinal) || x.Key.EndsWith("_AddBusinessNeeds",
-      StringComparison.Ordinal)).'
-    - 'Exactly one matching record/value: migrations.Migrations, x => x.Key.EndsWith("_AddBusinessNeeds", StringComparison.Ordinal).'
-    - 'Observed equality: 2, migration.UpOperations.OfType<CreateTableOperation>().Count().'
-    - 'Observed equality: 1, migration.UpOperations.OfType<CreateTableOperation>().Sum(x => x.ForeignKeys.Count).'
-    - 'Required predicate: Assert.All(migration.UpOperations, x => Assert.IsType<CreateTableOperation>(x)).'
-    - 'Required predicate: Assert.IsType<CreateTableOperation>(x).'
-    - 'Required predicate: Assert.False(db.Database.HasPendingModelChanges()).'
-    - 'Required predicate: Assert.Contains("BusinessNeedScope", db.GetService<IMigrator>().GenerateScript()).'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+    - Only permitted active candidates survive ranking; unavailable/malformed AI fails safely; no automatic invitation, connection,
+      message, meeting or outcome is created.
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Current remediation verification; historical source suite not reused.
     round_2: null
     round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    function_name: RecommendAsync
+    sheet_name_hint: B2B - AI boundary
   - test_case_id: B2B-IT-009
     service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify search Paginates And Filters At Database With Stable Order And Swagger Contracts. Required observable result: Observed
-      equality: 3, result!.TotalCount.'
-    description: 'Verify search Paginates And Filters At Database With Stable Order And Swagger Contracts. Required observable result: Observed
-      equality: 3, result!.TotalCount.'
+    feature: PostgreSQL schema
+    requirement_area: PostgreSQL schema
+    test_requirement: The actual migrated PostgreSQL catalog matches the stable owned schema and migration chain.
+    description: The actual migrated PostgreSQL catalog matches the stable owned schema and migration chain.
     preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
+    - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
+      skips.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
-    - DATA_INTEGRITY
-    - API_CONTRACT
-    - FAILURE_HANDLING
     - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.Search_PaginatesAndFiltersAtDatabaseWithStableOrderAndSwaggerContracts
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BusinessNeedTests.cs
-    source_test_line: 295
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
+    - DATA_INTEGRITY
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
+    notes: Actual PostgreSQL18; isolated generated DB applied from zero. No broker test.
+    source_test_name: BizConnect.B2BNetworking.IntegrationTests.PostgreSql.PostgresCatalogTests.Postgres_MigrationsAndCatalog_AreCanonical
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/PostgreSql/PostgresCatalogTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task Search_PaginatesAndFiltersAtDatabaseWithStableOrderAndSwaggerContracts()
-          {
-              var clock = new TestClock();
-              await using var factory = new FoundationFactory(clock);
-              await factory.InitializeAsync();
-              var company = Guid.NewGuid(); var tenant = Guid.NewGuid();
-              await SeedAsync(factory, company, tenant);
-              using var client = Client(factory, company);
-              foreach (var title in new[] { "Alpha machinery", "Beta machinery", "Gamma machinery" })
-              {
-                  await CreateActiveAsync(client, company, Input("ASSOCIATION_SCOPED", [tenant]) with { Title = title, NeedType = "FIND_SUPPLIER" });
-                  clock.Now = clock.Now.AddMinutes(1);
-              }
-              await CreateActiveAsync(client, company, Input("PUBLIC", [tenant]) with { Title = "Other machinery", NeedType = "SERVICE" });
-              factory.Sql.Commands.Clear();
-              var route = TenantRoute(tenant) + $"?keyword=MACHINERY&needType=FIND_SUPPLIER&companyId={company}&page=2&pageSize=1";
-              var result = await client.GetFromJsonAsync<PagedResult<BusinessNeedView>>(route);
-              Assert.Equal(3, result!.TotalCount); Assert.Equal(2, result.Page); Assert.Equal(1, result.PageSize);
-              Assert.Equal("Beta machinery", Assert.Single(result.Items).Title);
-              Assert.Contains(factory.Sql.Commands, sql => sql.Contains("LIMIT") && sql.Contains("OFFSET") && sql.Contains("WHERE"));
-              Assert.Contains(factory.Sql.Commands, sql => sql.Contains("COUNT(*)", StringComparison.OrdinalIgnoreCase) && sql.Contains("EXISTS"));
-              var mine = await client.GetFromJsonAsync<PagedResult<BusinessNeedView>>(OwnerRoute(company) + "?status=ACTIVE&needType=FIND_SUPPLIER&keyword=Beta");
-              Assert.Equal(1, mine!.TotalCount);
-              Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(TenantRoute(tenant) + "?pageSize=101")).StatusCode);
-              Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(TenantRoute(tenant) + "?needType=SELL")).StatusCode);
-              var swagger = await client.GetStringAsync("/swagger/v1/swagger.json");
-              Assert.Contains("/api/companies/{companyId}/b2b/needs", swagger);
-              Assert.Contains("ExpectedVersion", swagger, StringComparison.OrdinalIgnoreCase);
-              Assert.Contains("FIND_SUPPLIER", swagger);
-              Assert.DoesNotContain("/inbox", swagger); Assert.DoesNotContain("/outbox", swagger);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeedTests
-    function_name: Search Paginates And Filters At Database With Stable Order And Swagger Contracts
-    sheet_name_hint: B2B - Business Need
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Infrastructure/Persistence/B2BNetworkingDbContext.cs
     procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
+    - Create a fresh generated database on the explicitly disposable PostgreSQL18 server.
+    - Apply all existing migrations and reapply the migration operation.
+    - Measure tables/columns/types/keys/indexes/FKs and pending model changes from PostgreSQL/EF.
     expected_results:
-    - 'Observed equality: 3, result!.TotalCount.'
-    - 'Observed equality: 2, result.Page.'
-    - 'Observed equality: 1, result.PageSize.'
-    - 'Observed equality: "Beta machinery", Assert.Single(result.Items).Title.'
-    - 'Exactly one matching record/value: result.Items.'
-    - 'Required predicate: Assert.Contains(factory.Sql.Commands, sql => sql.Contains("LIMIT") && sql.Contains("OFFSET") && sql.Contains("WHERE")).'
-    - 'Required predicate: Assert.Contains(factory.Sql.Commands, sql => sql.Contains("COUNT(*)", StringComparison.OrdinalIgnoreCase) && sql.Contains("EXISTS")).'
-    - 'Observed equality: 1, mine!.TotalCount.'
-    - 'Observed equality: HttpStatusCode.BadRequest, (await client.GetAsync(TenantRoute(tenant) + "?pageSize=101")).StatusCode.'
-    - 'Observed equality: HttpStatusCode.BadRequest, (await client.GetAsync(TenantRoute(tenant) + "?needType=SELL")).StatusCode.'
-    - 'Required predicate: Assert.Contains("/api/companies/{companyId}/b2b/needs", swagger).'
-    - 'Required predicate: Assert.Contains("ExpectedVersion", swagger, StringComparison.OrdinalIgnoreCase).'
-    - 'Required predicate: Assert.Contains("FIND_SUPPLIER", swagger).'
-    - 'Excluded from output/state: "/inbox", swagger.'
-    - 'Excluded from output/state: "/outbox", swagger.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+    - 26 business tables, 202 columns, seven migrations and no model drift; expected constraints remain and no cross-database
+      FK exists.
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Current remediation verification; historical source suite not reused.
     round_2: null
     round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    function_name: OnModelCreating
+    sheet_name_hint: B2B - PostgreSQL schema
   - test_case_id: B2B-IT-010
     service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify update Scopes Keeps Unchanged Added At Rolls Back Failure And Rejects Stale Writes. Required observable result:
-      Observed equality: HttpStatusCode.InternalServerError, (await client.PutAsJsonAsync(OwnerRoute(company) + "/" + need.BusinessNeedId, update)).StatusCode.'
-    description: 'Verify update Scopes Keeps Unchanged Added At Rolls Back Failure And Rejects Stale Writes. Required observable result: Observed
-      equality: HttpStatusCode.InternalServerError, (await client.PutAsJsonAsync(OwnerRoute(company) + "/" + need.BusinessNeedId, update)).StatusCode.'
+    feature: PostgreSQL projection and Need
+    requirement_area: PostgreSQL projection and Need
+    test_requirement: Concurrent inbox delivery, full Company/Industry ordering and optimistic Need writes remain atomic and
+      replay-safe.
+    description: Concurrent inbox delivery, full Company/Industry ordering and optimistic Need writes remain atomic and replay-safe.
     preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
+    - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
+      skips.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
-    - VALIDATION
-    - DATA_INTEGRITY
-    - API_CONTRACT
-    - FAILURE_HANDLING
     - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.UpdateScopes_KeepsUnchangedAddedAtRollsBackFailureAndRejectsStaleWrites
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BusinessNeedTests.cs
-    source_test_line: 128
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
+    - DATA_INTEGRITY
+    - CONCURRENCY
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
+    notes: Actual PostgreSQL18; isolated generated DB applied from zero. No broker test.
+    source_test_name: BizConnect.B2BNetworking.IntegrationTests.PostgreSql.PostgresPersistenceTests.Postgres_ProjectionInboxAndBusinessNeedConcurrency_AreSafe
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/PostgreSql/PostgresPersistenceTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task UpdateScopes_KeepsUnchangedAddedAtRollsBackFailureAndRejectsStaleWrites()
-          {
-              var clock = new TestClock();
-              await using var factory = new FoundationFactory(clock);
-              await factory.InitializeAsync();
-              var company = Guid.NewGuid(); var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid();
-              await SeedAsync(factory, company, a, b, c);
-              using var client = Client(factory, company);
-              var need = await CreateAsync(client, company, Input("ASSOCIATION_SCOPED", [a, b]));
-              DateTimeOffset originalAddedAt = default;
-              await factory.InspectAsync(async db => originalAddedAt = (await db.BusinessNeedScopes.SingleAsync(x => x.TenantId == b)).AddedAt);
-              clock.Now = clock.Now.AddHours(1);
-              var update = Update(need, [b, c]);
-              factory.Sql.FailOutboxWrites = true;
-              Assert.Equal(HttpStatusCode.InternalServerError, (await client.PutAsJsonAsync(OwnerRoute(company) + "/" + need.BusinessNeedId, update)).StatusCode);
-              factory.Sql.FailOutboxWrites = false;
-              await factory.InspectAsync(async db =>
-              {
-                  Assert.Equal(0, (await db.BusinessNeeds.SingleAsync()).Version);
-                  Assert.Equal(new[] { a, b }.Order(), (await db.BusinessNeedScopes.ToListAsync()).Select(x => x.TenantId).Order());
-                  Assert.Equal(1, await db.Outbox.CountAsync());
-              });
-              var updated = await ReadSuccessAsync(await client.PutAsJsonAsync(OwnerRoute(company) + "/" + need.BusinessNeedId, update));
-              Assert.Equal(1, updated.Version);
-              Assert.Equal(new[] { b, c }.Order(), updated.AssociationScopeTenantIds.Order());
-              var stale = await client.PutAsJsonAsync(OwnerRoute(company) + "/" + need.BusinessNeedId, update with { Title = "Stale" });
-              Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
-              Assert.Contains("NEED_VERSION_CONFLICT", await stale.Content.ReadAsStringAsync());
-              await factory.InspectAsync(async db =>
-              {
-                  Assert.Equal(originalAddedAt, (await db.BusinessNeedScopes.SingleAsync(x => x.TenantId == b)).AddedAt);
-                  Assert.Equal(clock.Now, (await db.BusinessNeedScopes.SingleAsync(x => x.TenantId == c)).AddedAt);
-                  Assert.Equal("Updated title", (await db.BusinessNeeds.SingleAsync()).Title);
-                  Assert.Equal(2, await db.Outbox.CountAsync());
-              });
-              // Two separately tracked snapshots verify the EF concurrency token with SQLite,
-              // without claiming real PostgreSQL concurrent transaction verification.
-              using var firstScope = factory.Services.CreateScope();
-              using var secondScope = factory.Services.CreateScope();
-              var first = firstScope.ServiceProvider.GetRequiredService<B2BNetworkingDbContext>();
-              var second = secondScope.ServiceProvider.GetRequiredService<B2BNetworkingDbContext>();
-              var firstNeed = await first.BusinessNeeds.Include(x => x.Scopes).SingleAsync();
-              var secondNeed = await second.BusinessNeeds.Include(x => x.Scopes).SingleAsync();
-              firstNeed.Update(firstNeed.Details, [b, c], 1, clock.Now);
-              secondNeed.Update(secondNeed.Details, [b, c], 1, clock.Now);
-              await first.SaveChangesAsync();
-              await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync());
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeedTests
-    function_name: Update Scopes Keeps Unchanged Added At Rolls Back Failure And Rejects Stale Writes
-    sheet_name_hint: B2B - Business Need
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Infrastructure/Persistence/IntegrationEventProcessor.cs
     procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: var updated = await ReadSuccessAsync(await client.PutAsJsonAsync(OwnerRoute(company) +
-      "/" + need.BusinessNeedId, update));'
-    - 'Send backend request with stated route/payload: var stale = await client.PutAsJsonAsync(OwnerRoute(company) + "/" + need.BusinessNeedId,
-      update with { Title = "Stale" });'
-    - 'Persist the arranged aggregate and inspect transaction effects: await first.SaveChangesAsync();'
-    - 'Persist the arranged aggregate and inspect transaction effects: await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync());'
-    - Read response and, for writes, persisted rows; check expected observations below.
+    - Use separate DbContexts to concurrently apply the same event and synchronize save timing.
+    - Replay equal/stale Company/capability/membership versions and inject a failure after an actual write.
+    - Apply versioned full owner snapshots including Industry and redacted capability; replay older active snapshot after
+      newer suspension.
+    - Reuse EventId with conflicting payload and race Need updates.
     expected_results:
-    - 'Observed equality: HttpStatusCode.InternalServerError, (await client.PutAsJsonAsync(OwnerRoute(company) + "/" + need.BusinessNeedId, update)).StatusCode.'
-    - 'Observed equality: 0, (await db.BusinessNeeds.SingleAsync()).Version.'
-    - 'Observed equality: new[] { a, b }.Order(), (await db.BusinessNeedScopes.ToListAsync()).Select(x => x.TenantId).Order().'
-    - 'Observed equality: 1, await db.Outbox.CountAsync().'
-    - 'Observed equality: 1, updated.Version.'
-    - 'Observed equality: new[] { b, c }.Order(), updated.AssociationScopeTenantIds.Order().'
-    - 'Observed equality: HttpStatusCode.Conflict, stale.StatusCode.'
-    - 'Required predicate: Assert.Contains("NEED_VERSION_CONFLICT", await stale.Content.ReadAsStringAsync()).'
-    - 'Observed equality: originalAddedAt, (await db.BusinessNeedScopes.SingleAsync(x => x.TenantId == b)).AddedAt.'
-    - 'Observed equality: clock.Now, (await db.BusinessNeedScopes.SingleAsync(x => x.TenantId == c)).AddedAt.'
-    - 'Observed equality: "Updated title", (await db.BusinessNeeds.SingleAsync()).Title.'
-    - 'Observed equality: 2, await db.Outbox.CountAsync().'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync()).'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+    - One receipt/effect per event; conflicting payload returns 409; failed writes leave no partial graph.
+    - Older snapshots cannot replace Industry or reactivate newer suspended state; private capability text stays redacted;
+      Need version race has one winner.
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Current remediation verification; historical source suite not reused.
     round_2: null
     round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    function_name: ProcessAsync
+    sheet_name_hint: B2B - PostgreSQL projection and Need
   - test_case_id: B2B-IT-011
     service_code: B2B
-    feature: Business Need
-    requirement_area: Business Need
-    test_requirement: 'Verify visibility Private Hidden Public And Cross Opt In Remain Explicitly Scoped. Required observable result: Observed
-      equality: new[] { cross.BusinessNeedId, publiclyScoped.BusinessNeedId }.Order(), result!.Items.Select(x => x.BusinessNeedId).Order().'
-    description: 'Verify visibility Private Hidden Public And Cross Opt In Remain Explicitly Scoped. Required observable result: Observed equality:
-      new[] { cross.BusinessNeedId, publiclyScoped.BusinessNeedId }.Order(), result!.Items.Select(x => x.BusinessNeedId).Order().'
+    feature: PostgreSQL connection integrity
+    requirement_area: PostgreSQL connection integrity
+    test_requirement: Durable opportunity invitation/bookmark and canonical Company-pair uniqueness survive concurrent writes.
+    description: Durable opportunity invitation/bookmark and canonical Company-pair uniqueness survive concurrent writes.
     preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
+    - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
+      skips.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
-    - AUTHORIZATION
-    - API_CONTRACT
-    - FAILURE_HANDLING
     - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BusinessNeedTests.Visibility_PrivateHiddenPublicAndCrossOptInRemainExplicitlyScoped
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BusinessNeedTests.cs
-    source_test_line: 269
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
+    - DATA_INTEGRITY
+    - CONCURRENCY
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
+    notes: Actual PostgreSQL18; isolated generated DB applied from zero. No broker test.
+    source_test_name: BizConnect.B2BNetworking.IntegrationTests.PostgreSql.PostgresPersistenceTests.Postgres_OpportunityAndConnectionUniqueness_AreSafe
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/PostgreSql/PostgresPersistenceTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task Visibility_PrivateHiddenPublicAndCrossOptInRemainExplicitlyScoped()
-          {
-              await using var factory = new FoundationFactory(new TestClock());
-              await factory.InitializeAsync();
-              var owner = Guid.NewGuid(); var caller = Guid.NewGuid(); var tenant = Guid.NewGuid(); var outside = Guid.NewGuid();
-              await SeedAsync(factory, owner, tenant); await SeedAsync(factory, caller, tenant, outside);
-              using var ownerClient = Client(factory, owner); using var viewer = Client(factory, caller);
-              var hidden = await CreateActiveAsync(ownerClient, owner, Input("PRIVATE", [tenant]));
-              var unscopedPublic = await CreateActiveAsync(ownerClient, owner, Input("PUBLIC"));
-              var cross = await CreateActiveAsync(ownerClient, owner, Input("CROSS_ASSOCIATION_OPT_IN", [tenant]));
-              var publiclyScoped = await CreateActiveAsync(ownerClient, owner, Input("PUBLIC", [tenant]));
-              var result = await viewer.GetFromJsonAsync<PagedResult<BusinessNeedView>>(TenantRoute(tenant));
-              Assert.Equal(new[] { cross.BusinessNeedId, publiclyScoped.BusinessNeedId }.Order(), result!.Items.Select(x => x.BusinessNeedId).Order());
-              foreach (var need in new[] { hidden, unscopedPublic })
-                  Assert.Equal(HttpStatusCode.NotFound, (await viewer.GetAsync(TenantRoute(tenant) + "/" + need.BusinessNeedId)).StatusCode);
-              Assert.Equal(HttpStatusCode.NotFound, (await ownerClient.GetAsync(TenantRoute(tenant) + "/" + hidden.BusinessNeedId)).StatusCode);
-              Assert.Equal(HttpStatusCode.OK, (await ownerClient.GetAsync(OwnerRoute(owner) + "/" + unscopedPublic.BusinessNeedId)).StatusCode);
-              Assert.Equal(0, (await viewer.GetFromJsonAsync<PagedResult<BusinessNeedView>>(TenantRoute(outside)))!.TotalCount);
-              Assert.Equal(HttpStatusCode.NotFound, (await viewer.GetAsync(TenantRoute(outside) + "/" + cross.BusinessNeedId)).StatusCode);
-              using var unrelated = Client(factory, Guid.NewGuid());
-              Assert.Equal(HttpStatusCode.Forbidden, (await unrelated.GetAsync(TenantRoute(tenant))).StatusCode);
-              using var staff = Client(factory, caller, "ASSOCIATION_ADMIN");
-              Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync(TenantRoute(tenant))).StatusCode);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: BusinessNeedTests
-    function_name: Visibility Private Hidden Public And Cross Opt In Remain Explicitly Scoped
-    sheet_name_hint: B2B - Business Need
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
     procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
+    - Apply migrations to a fresh generated DB and seed required source projections.
+    - Execute concurrent duplicate invitation/bookmark and reversed pair request operations with separate connections.
+    - Read committed canonical rows/history/context after conflicts.
     expected_results:
-    - 'Observed equality: new[] { cross.BusinessNeedId, publiclyScoped.BusinessNeedId }.Order(), result!.Items.Select(x => x.BusinessNeedId).Order().'
-    - 'Observed equality: HttpStatusCode.NotFound, (await viewer.GetAsync(TenantRoute(tenant) + "/" + need.BusinessNeedId)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await ownerClient.GetAsync(TenantRoute(tenant) + "/" + hidden.BusinessNeedId)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.OK, (await ownerClient.GetAsync(OwnerRoute(owner) + "/" + unscopedPublic.BusinessNeedId)).StatusCode.'
-    - 'Observed equality: 0, (await viewer.GetFromJsonAsync<PagedResult<BusinessNeedView>>(TenantRoute(outside)))!.TotalCount.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await viewer.GetAsync(TenantRoute(outside) + "/" + cross.BusinessNeedId)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await unrelated.GetAsync(TenantRoute(tenant))).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await staff.GetAsync(TenantRoute(tenant))).StatusCode.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+    - Database uniqueness and application retry/guards prevent second valid duplicate; canonical pair has one connection and
+      preserved atomic context/history.
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Current remediation verification; historical source suite not reused.
     round_2: null
     round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    function_name: Request
+    sheet_name_hint: B2B - PostgreSQL connection integrity
   - test_case_id: B2B-IT-012
     service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify directory Requires Validated Jwt And Trusted Actor. Required observable result: Observed equality: HttpStatusCode.Unauthorized,
-      (await client.GetAsync(route)).StatusCode.'
-    description: 'Verify directory Requires Validated Jwt And Trusted Actor. Required observable result: Observed equality: HttpStatusCode.Unauthorized,
-      (await client.GetAsync(route)).StatusCode.'
+    feature: PostgreSQL messaging
+    requirement_area: PostgreSQL messaging
+    test_requirement: Concurrent receipts/conversation/message persistence preserves private relationship and atomic Outbox
+      invariants.
+    description: Concurrent receipts/conversation/message persistence preserves private relationship and atomic Outbox invariants.
     preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
+    - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
+      skips.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
-    - AUTHORIZATION
-    - VALIDATION
-    - API_CONTRACT
-    - FAILURE_HANDLING
     - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.Directory_RequiresValidatedJwtAndTrustedActor
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/FoundationTests.cs
-    source_test_line: 34
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
+    - AUTHORIZATION
+    - PRIVACY
+    - DATA_INTEGRITY
+    - CONCURRENCY
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
+    notes: Actual PostgreSQL18; isolated generated DB applied from zero. No broker test.
+    source_test_name: BizConnect.B2BNetworking.IntegrationTests.PostgreSql.PostgresPersistenceTests.Postgres_MessagingConcurrencyAndPrivacy_AreSafe
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/PostgreSql/PostgresPersistenceTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task Directory_RequiresValidatedJwtAndTrustedActor()
-          {
-              await using var factory = new FoundationFactory();
-              await factory.InitializeAsync();
-              using var client = factory.CreateClient();
-              var route = Route(Guid.NewGuid());
-              client.DefaultRequestHeaders.Add("X-Company-Id", Guid.NewGuid().ToString());
-              Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(route)).StatusCode);
-              foreach (var token in new[]
-              {
-                  FoundationFactory.Token(Guid.NewGuid(), issuer: "wrong"),
-                  FoundationFactory.Token(Guid.NewGuid(), audience: "wrong"),
-                  FoundationFactory.Token(Guid.NewGuid(), expired: true),
-                  FoundationFactory.Token(Guid.NewGuid(), key: "another-test-signing-key-at-least-32-bytes"),
-                  FoundationFactory.Token(Guid.NewGuid(), includeAccount: false)
-              })
-              {
-                  client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                  var response = await client.GetAsync(route);
-                  Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-                  Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-              }
-              var context = new DefaultHttpContext
-              {
-                  User = new System.Security.Claims.ClaimsPrincipal(
-                  new System.Security.Claims.ClaimsIdentity([new("test.account", Guid.NewGuid().ToString())], "test"))
-              };
-              Assert.Null(new HttpCurrentActor(new HttpContextAccessor { HttpContext = context },
-                  new ActorContractOptions { AccountIdClaim = "test.account", Verified = false }).AccountId);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: FoundationTests
-    function_name: Directory Requires Validated Jwt And Trusted Actor
-    sheet_name_hint: B2B - Foundation
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Messages.cs
     procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Read backend result: var response = await client.GetAsync(route);'
-    - Read response and, for writes, persisted rows; check expected observations below.
+    - Seed a real connected pair and open conversations using independent DbContexts.
+    - Race repeated receipt/conversation operations; create private messages and inject transactional write failures.
+    - Query message, receipt and Outbox rows for duplicate/privacy checks.
     expected_results:
-    - 'Observed equality: HttpStatusCode.Unauthorized, (await client.GetAsync(route)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Unauthorized, response.StatusCode.'
-    - 'Observed equality: "application/problem+json", response.Content.Headers.ContentType?.MediaType.'
-    - 'Required predicate: Assert.Null(new HttpCurrentActor(new HttpContextAccessor { HttpContext = context }, new ActorContractOptions { AccountIdClaim
-      = "test.account", Verified = false }).AccountId).'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+    - No duplicate valid conversation/receipt; failed mutation rolls back; Outbox and interaction metadata exclude message
+      contents.
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Current remediation verification; historical source suite not reused.
     round_2: null
     round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    function_name: Send
+    sheet_name_hint: B2B - PostgreSQL messaging
   - test_case_id: B2B-IT-013
     service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify duplicate Event Id Does Not Apply Second Projection Effect. Required observable result: Observed equality: ProjectionResult.Duplicate,
-      await factory.SendAsync(command with { DisplayName = "Duplicate", SourceVersion = 20 }).'
-    description: 'Verify duplicate Event Id Does Not Apply Second Projection Effect. Required observable result: Observed equality: ProjectionResult.Duplicate,
-      await factory.SendAsync(command with { DisplayName = "Duplicate", SourceVersion = 20 }).'
+    feature: PostgreSQL meeting/outcome
+    requirement_area: PostgreSQL meeting/outcome
+    test_requirement: Meeting schedule/participant and bilateral outcome races retain durable uniqueness and atomic history.
+    description: Meeting schedule/participant and bilateral outcome races retain durable uniqueness and atomic history.
     preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
+    - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
+      skips.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
-    - DATA_INTEGRITY
-    - IDEMPOTENCY
-    - FAILURE_HANDLING
     - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.DuplicateEventId_DoesNotApplySecondProjectionEffect
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/FoundationTests.cs
-    source_test_line: 85
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
+    - DATA_INTEGRITY
+    - CONCURRENCY
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
+    notes: Actual PostgreSQL18; isolated generated DB applied from zero. No broker test.
+    source_test_name: BizConnect.B2BNetworking.IntegrationTests.PostgreSql.PostgresPersistenceTests.Postgres_MeetingAndOutcomeConcurrency_AreSafe
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/PostgreSql/PostgresPersistenceTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task DuplicateEventId_DoesNotApplySecondProjectionEffect()
-          {
-              await using var factory = new FoundationFactory();
-              await factory.InitializeAsync();
-              var command = FoundationFactory.Company(Guid.NewGuid(), "Original");
-              await factory.SendAsync(command);
-              Assert.Equal(ProjectionResult.Duplicate, await factory.SendAsync(command with { DisplayName = "Duplicate", SourceVersion = 20 }));
-              await factory.InspectAsync(async db =>
-              {
-                  Assert.Equal("Original", (await db.Companies.SingleAsync()).DisplayName);
-                  Assert.Equal(1, await db.Inbox.CountAsync());
-              });
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: FoundationTests
-    function_name: Duplicate Event Id Does Not Apply Second Projection Effect
-    sheet_name_hint: B2B - Foundation
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Meetings.cs
     procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: await factory.SendAsync(command);'
-    - Read response and, for writes, persisted rows; check expected observations below.
+    - Create real DB connection/meeting/outcome fixtures.
+    - Race participant insertion, versioned meeting changes and repeated counterparty confirmation with separate DbContexts.
+    - Inject write failures and query committed histories/confirmations/Outbox.
     expected_results:
-    - 'Observed equality: ProjectionResult.Duplicate, await factory.SendAsync(command with { DisplayName = "Duplicate", SourceVersion = 20 }).'
-    - 'Observed equality: "Original", (await db.Companies.SingleAsync()).DisplayName.'
-    - 'Observed equality: 1, await db.Inbox.CountAsync().'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+    - Only valid unique participant/response and version winner commits; failed aggregate plus history/Outbox operations roll
+      back together.
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Current remediation verification; historical source suite not reused.
     round_2: null
     round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    function_name: Create
+    sheet_name_hint: B2B - PostgreSQL meeting/outcome
   - test_case_id: B2B-IT-014
     service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify newer Then Stale Or Equal Company Event Retains Newer Projection. Required observable result: Observed equality:
-      "Newest", (await db.Companies.SingleAsync()).DisplayName.'
-    description: 'Verify newer Then Stale Or Equal Company Event Retains Newer Projection. Required observable result: Observed equality: "Newest",
-      (await db.Companies.SingleAsync()).DisplayName.'
+    feature: PostgreSQL QR and JSONB
+    requirement_area: PostgreSQL QR and JSONB
+    test_requirement: QR hash uniqueness, JSONB storage and rollback remain durable without persisting plaintext token.
+    description: QR hash uniqueness, JSONB storage and rollback remain durable without persisting plaintext token.
     preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
+    - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
+      skips.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
+    - INTEGRATION
     - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.NewerThenStaleOrEqualCompanyEvent_RetainsNewerProjection
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/FoundationTests.cs
-    source_test_line: 100
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
+    notes: Actual PostgreSQL18; isolated generated DB applied from zero. No broker test.
+    source_test_name: BizConnect.B2BNetworking.IntegrationTests.PostgreSql.PostgresPersistenceTests.Postgres_QrHashJsonbAndTransactionalRollback_AreSafe
+    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/PostgreSql/PostgresPersistenceTests.cs
+    source_test_line: null
+    source_branch: feature/integration_B2BNetworkingService
+    source_commit: null
+    source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task NewerThenStaleOrEqualCompanyEvent_RetainsNewerProjection()
-          {
-              await using var factory = new FoundationFactory();
-              await factory.InitializeAsync();
-              var company = Guid.NewGuid();
-              await factory.SendAsync(FoundationFactory.Company(company, "Newest", 5));
-              await factory.SendAsync(FoundationFactory.Company(company, "Stale", 4));
-              await factory.SendAsync(FoundationFactory.Company(company, "Equal", 5));
-              await factory.InspectAsync(async db =>
-              {
-                  Assert.Equal("Newest", (await db.Companies.SingleAsync()).DisplayName);
-                  Assert.Equal(5, (await db.Companies.SingleAsync()).SourceVersion);
-                  Assert.Equal(3, await db.Inbox.CountAsync());
-              });
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: FoundationTests
-    function_name: Newer Then Stale Or Equal Company Event Retains Newer Projection
-    sheet_name_hint: B2B - Foundation
+    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessCard.cs
     procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Company(company, "Newest", 5));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Company(company, "Stale", 4));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Company(company, "Equal", 5));'
-    - Read response and, for writes, persisted rows; check expected observations below.
+    - Create real PostgreSQL card and integration records with generated QR token hashes.
+    - Attempt duplicate/hash or malformed constrained persistence and inject a business write failure.
+    - Read card token representation, JSONB fields and committed aggregate/Outbox state.
     expected_results:
-    - 'Observed equality: "Newest", (await db.Companies.SingleAsync()).DisplayName.'
-    - 'Observed equality: 5, (await db.Companies.SingleAsync()).SourceVersion.'
-    - 'Observed equality: 3, await db.Inbox.CountAsync().'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+    - Hashes remain unique and plaintext token absent; JSONB representation is valid; transactional failures leave no partial
+      business graph.
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Current remediation verification; historical source suite not reused.
     round_2: null
     round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-015
-    service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify postgre Sql Model And Migration Contain Exactly Six Tables Without Foreign Keys Or Drift. Required observable result:
-      Required predicate: Assert.All(entities, entity => Assert.Empty(entity.GetForeignKeys())).'
-    description: 'Verify postgre Sql Model And Migration Contain Exactly Six Tables Without Foreign Keys Or Drift. Required observable result:
-      Required predicate: Assert.All(entities, entity => Assert.Empty(entity.GetForeignKeys())).'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - TENANT_ISOLATION
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.PostgreSqlModelAndMigration_ContainExactlySixTablesWithoutForeignKeysOrDrift
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/FoundationTests.cs
-    source_test_line: 258
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public void PostgreSqlModelAndMigration_ContainExactlySixTablesWithoutForeignKeysOrDrift()
-          {
-              using var db = new DesignTimeDbContextFactory().CreateDbContext([]);
-              var model = db.GetService<Microsoft.EntityFrameworkCore.Metadata.IDesignTimeModel>().Model;
-              var entities = model.GetEntityTypes().Where(x => x.ClrType == typeof(CompanySearchProjection) ||
-                  x.ClrType == typeof(CompanyIndustryProjection) || x.ClrType == typeof(CompanyCapabilityProjection) ||
-                  x.ClrType == typeof(CompanyMembershipProjection) || x.ClrType == typeof(InboxMessage) || x.ClrType == typeof(OutboxMessage)).ToArray();
-              Assert.Equal(new[] { "CompanyCapabilityProjection", "CompanyIndustryProjection", "CompanyMembershipProjection",
-                  "CompanySearchProjection", "InboxMessage", "OutboxMessage" }, entities.Select(x => x.GetTableName()!).Order().ToArray());
-              Assert.All(entities, entity => Assert.Empty(entity.GetForeignKeys()));
-              var industry = model.FindEntityType(typeof(CompanyIndustryProjection))!;
-              Assert.Equal(new[] { "CompanyId", "IndustryId" }, industry.FindPrimaryKey()!.Properties.Select(x => x.Name));
-              Assert.Null(industry.FindProperty("SourceVersion"));
-              Assert.Null(model.FindEntityType(typeof(CompanySearchProjection))!.FindProperty("Region"));
-              foreach (var entity in entities)
-                  foreach (var property in entity.GetProperties())
-                  {
-                      var type = Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType;
-                      if (type == typeof(Guid)) Assert.Equal("uuid", property.GetColumnType());
-                      if (type == typeof(DateTimeOffset)) Assert.Equal("timestamp with time zone", property.GetColumnType());
-                      if (type == typeof(long)) Assert.Equal("bigint", property.GetColumnType());
-                      if (property.Name == "Payload") Assert.Equal("jsonb", property.GetColumnType());
-                      if (property.Name == "RetryCount") Assert.Equal(0, property.GetDefaultValue());
-                  }
-              Assert.Equal(255, model.FindEntityType(typeof(CompanySearchProjection))!.FindProperty("DisplayName")!.GetMaxLength());
-              Assert.Equal(500, model.FindEntityType(typeof(CompanySearchProjection))!.FindProperty("LogoObjectKey")!.GetMaxLength());
-              Assert.Contains(model.FindEntityType(typeof(CompanyCapabilityProjection))!.GetIndexes(), x => x.Properties.Single().Name == "CompanyId");
-              Assert.Contains(model.FindEntityType(typeof(InboxMessage))!.GetIndexes(), x => x.Properties.Single().Name == "ReceivedAt");
-              Assert.Contains(model.FindEntityType(typeof(OutboxMessage))!.GetIndexes(), x => x.Properties.Single().Name == "OccurredAt");
-              var migrations = db.GetService<IMigrationsAssembly>();
-              var migrationType = Assert.Single(migrations.Migrations, x => x.Key.EndsWith("_InitialB2BNetworkingFoundation", StringComparison.Ordinal)).Value;
-              var migration = migrations.CreateMigration(migrationType, db.Database.ProviderName!);
-              Assert.Equal(6, migration.UpOperations.OfType<CreateTableOperation>().Count());
-              Assert.All(migration.UpOperations.OfType<CreateTableOperation>(), x => Assert.Empty(x.ForeignKeys));
-              Assert.False(db.Database.HasPendingModelChanges());
-              Assert.Contains("CREATE TABLE", db.GetService<IMigrator>().GenerateScript());
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: FoundationTests
-    function_name: Postgre Sql Model And Migration Contain Exactly Six Tables Without Foreign Keys Or Drift
-    sheet_name_hint: B2B - Foundation
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: new[] { "CompanyCapabilityProjection", "CompanyIndustryProjection", "CompanyMembershipProjection", "CompanySearchProjection",
-      "InboxMessage", "OutboxMessage" }, entities.Select(x => x.GetTableName()!).Order().ToArray().'
-    - 'Required predicate: Assert.All(entities, entity => Assert.Empty(entity.GetForeignKeys())).'
-    - 'No matching records/values: entity.GetForeignKeys().'
-    - 'Observed equality: new[] { "CompanyId", "IndustryId" }, industry.FindPrimaryKey()!.Properties.Select(x => x.Name).'
-    - 'Required predicate: Assert.Null(industry.FindProperty("SourceVersion")).'
-    - 'Required predicate: Assert.Null(model.FindEntityType(typeof(CompanySearchProjection))!.FindProperty("Region")).'
-    - 'Observed equality: "uuid", property.GetColumnType().'
-    - 'Observed equality: "timestamp with time zone", property.GetColumnType().'
-    - 'Observed equality: "bigint", property.GetColumnType().'
-    - 'Observed equality: "jsonb", property.GetColumnType().'
-    - 'Observed equality: 0, property.GetDefaultValue().'
-    - 'Observed equality: 255, model.FindEntityType(typeof(CompanySearchProjection))!.FindProperty("DisplayName")!.GetMaxLength().'
-    - 'Observed equality: 500, model.FindEntityType(typeof(CompanySearchProjection))!.FindProperty("LogoObjectKey")!.GetMaxLength().'
-    - 'Required predicate: Assert.Contains(model.FindEntityType(typeof(CompanyCapabilityProjection))!.GetIndexes(), x => x.Properties.Single().Name
-      == "CompanyId").'
-    - 'Required predicate: Assert.Contains(model.FindEntityType(typeof(InboxMessage))!.GetIndexes(), x => x.Properties.Single().Name == "ReceivedAt").'
-    - 'Required predicate: Assert.Contains(model.FindEntityType(typeof(OutboxMessage))!.GetIndexes(), x => x.Properties.Single().Name == "OccurredAt").'
-    - 'Exactly one matching record/value: migrations.Migrations, x => x.Key.EndsWith("_InitialB2BNetworkingFoundation", StringComparison.Ordinal).'
-    - 'Observed equality: 6, migration.UpOperations.OfType<CreateTableOperation>().Count().'
-    - 'Required predicate: Assert.All(migration.UpOperations.OfType<CreateTableOperation>(), x => Assert.Empty(x.ForeignKeys)).'
-    - 'No matching records/values: x.ForeignKeys.'
-    - 'Required predicate: Assert.False(db.Database.HasPendingModelChanges()).'
-    - 'Required predicate: Assert.Contains("CREATE TABLE", db.GetService<IMigrator>().GenerateScript()).'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-016
-    service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify related Projections Replace Version Guard Redact And Outbox Persists Without Transport. Required observable result:
-      Observed equality: tenant, storedMembership.TenantId.'
-    description: 'Verify related Projections Replace Version Guard Redact And Outbox Persists Without Transport. Required observable result: Observed
-      equality: tenant, storedMembership.TenantId.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - DATA_INTEGRITY
-    - RELIABILITY
-    - FAILURE_HANDLING
-    - PRIVACY
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.RelatedProjections_ReplaceVersionGuardRedactAndOutboxPersistsWithoutTransport
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/FoundationTests.cs
-    source_test_line: 117
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task RelatedProjections_ReplaceVersionGuardRedactAndOutboxPersistsWithoutTransport()
-          {
-              await using var factory = new FoundationFactory();
-              await factory.InitializeAsync();
-              var company = Guid.NewGuid();
-              var tenant = Guid.NewGuid();
-              var membership = FoundationFactory.Membership(tenant, company, version: 3);
-              await factory.SendAsync(membership);
-              await factory.SendAsync(membership with { Event = FoundationFactory.Event(), SourceVersion = 2, Status = "EXPIRED", TenantId = Guid.NewGuid() });
-              await factory.SendAsync(new ReplaceCompanyIndustryProjectionCommand(FoundationFactory.Event(), company, [new(Guid.NewGuid(), "Old", true)]));
-              var industry = Guid.NewGuid();
-              await factory.SendAsync(new ReplaceCompanyIndustryProjectionCommand(FoundationFactory.Event(), company, [new(industry, "Technology", true)]));
-              var capability = new UpsertCompanyCapabilityProjectionCommand(FoundationFactory.Event(), Guid.NewGuid(), company,
-                  "Public capability", "Allowed", "PUBLIC", "ACTIVE", 3, DateTimeOffset.UtcNow);
-              await factory.SendAsync(capability);
-              await factory.SendAsync(capability with { Event = FoundationFactory.Event(), SourceVersion = 2, Name = "Stale" });
-              await factory.SendAsync(capability with
-              {
-                  Event = FoundationFactory.Event(),
-                  SourceVersion = 4,
-                  Name = "Private secret",
-                  Description = "Must not persist",
-                  VisibilityLevel = "PRIVATE"
-              });
-              await factory.SendAsync(capability with { Event = FoundationFactory.Event(), SourceVersion = 3 });
-              await factory.InspectAsync(async db =>
-              {
-                  var storedMembership = await db.Memberships.SingleAsync();
-                  Assert.Equal(tenant, storedMembership.TenantId);
-                  Assert.Equal("ACTIVE", storedMembership.Status);
-                  Assert.Equal(3, storedMembership.SourceVersion);
-                  Assert.Equal(industry, (await db.Industries.SingleAsync()).IndustryId);
-                  var storedCapability = await db.Capabilities.SingleAsync();
-                  Assert.Equal("[redacted]", storedCapability.Name);
-                  Assert.Equal("", storedCapability.Description);
-                  Assert.Equal("ARCHIVED", storedCapability.Status);
-                  Assert.Equal(4, storedCapability.SourceVersion);
-                  // A synthetic outbox event exists only in this test.
-                  var message = new OutboxMessage { EventId = Guid.NewGuid(), EventType = "test.outbox", PayloadVersion = 1, OccurredAt = DateTimeOffset.UtcNow };
-                  var outbox = new OutboxRepository(db, new SystemClock());
-                  await outbox.AddAsync(message, default);
-                  await db.SaveChangesAsync();
-                  await outbox.MarkFailedAsync(message.EventId, default);
-                  Assert.Equal(1, message.RetryCount);
-                  Assert.Equal("OUTBOX_PUBLISH_FAILED", message.LastError);
-                  await outbox.MarkPublishedAsync(message.EventId, default);
-                  var published = message.PublishedAt;
-                  await outbox.MarkFailedAsync(message.EventId, default);
-                  await outbox.MarkPublishedAsync(message.EventId, default);
-                  Assert.Equal("PUBLISHED", message.Status);
-                  Assert.Equal(published, message.PublishedAt);
-              });
-              using var scope = factory.Services.CreateScope();
-              Assert.Null(scope.ServiceProvider.GetService<IOutboxPublisher>());
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: FoundationTests
-    function_name: Related Projections Replace Version Guard Redact And Outbox Persists Without Transport
-    sheet_name_hint: B2B - Foundation
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: await factory.SendAsync(membership);'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(membership with { Event = FoundationFactory.Event(), SourceVersion
-      = 2, Status = "EXPIRED", TenantId = Guid.NewGuid() });'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(new ReplaceCompanyIndustryProjectionCommand(FoundationFactory.Event(),
-      company, [new(Guid.NewGuid(), "Old", true)]));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(new ReplaceCompanyIndustryProjectionCommand(FoundationFactory.Event(),
-      company, [new(industry, "Technology", true)]));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(capability);'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(capability with { Event = FoundationFactory.Event(), SourceVersion
-      = 2, Name = "Stale" });'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(capability with'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(capability with { Event = FoundationFactory.Event(), SourceVersion
-      = 3 });'
-    - 'Persist the arranged aggregate and inspect transaction effects: await db.SaveChangesAsync();'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: tenant, storedMembership.TenantId.'
-    - 'Observed equality: "ACTIVE", storedMembership.Status.'
-    - 'Observed equality: 3, storedMembership.SourceVersion.'
-    - 'Observed equality: industry, (await db.Industries.SingleAsync()).IndustryId.'
-    - 'Observed equality: "[redacted]", storedCapability.Name.'
-    - 'Observed equality: "", storedCapability.Description.'
-    - 'Observed equality: "ARCHIVED", storedCapability.Status.'
-    - 'Observed equality: 4, storedCapability.SourceVersion.'
-    - 'Observed equality: 1, message.RetryCount.'
-    - 'Observed equality: "OUTBOX_PUBLISH_FAILED", message.LastError.'
-    - 'Observed equality: "PUBLISHED", message.Status.'
-    - 'Observed equality: published, message.PublishedAt.'
-    - 'Required predicate: Assert.Null(scope.ServiceProvider.GetService<IOutboxPublisher>()).'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-017
-    service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify search Filters And Paginates In Database With Stable Metadata. Required observable result: Observed equality: 3,
-      result.TotalCount.'
-    description: 'Verify search Filters And Paginates In Database With Stable Metadata. Required observable result: Observed equality: 3, result.TotalCount.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.Search_FiltersAndPaginatesInDatabaseWithStableMetadata
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/FoundationTests.cs
-    source_test_line: 174
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task Search_FiltersAndPaginatesInDatabaseWithStableMetadata()
-          {
-              await using var factory = new FoundationFactory();
-              await factory.InitializeAsync();
-              var tenant = Guid.NewGuid();
-              var caller = Guid.NewGuid();
-              await factory.SendAsync(FoundationFactory.Membership(tenant, caller));
-              var industry = Guid.NewGuid();
-              var capabilityIds = new List<Guid>();
-              foreach (var name in new[] { "Alpha tools", "Beta tools", "Gamma tools" })
-              {
-                  var company = Guid.NewGuid();
-                  await factory.SendAsync(FoundationFactory.Company(company, name));
-                  await factory.SendAsync(FoundationFactory.Membership(tenant, company));
-                  await factory.SendAsync(new ReplaceCompanyIndustryProjectionCommand(FoundationFactory.Event(), company, [new(industry, "Engineering", true)]));
-                  var capability = Guid.NewGuid();
-                  capabilityIds.Add(capability);
-                  await factory.SendAsync(new UpsertCompanyCapabilityProjectionCommand(FoundationFactory.Event(), capability, company,
-                      "Precision machining", "Allowed", "PUBLIC", "ACTIVE", 1, DateTimeOffset.UtcNow));
-              }
-              using var client = AuthorizedClient(factory, caller);
-              factory.Sql.Commands.Clear();
-              var result = await client.GetFromJsonAsync<PagedResult<CompanyView>>(Route(tenant) +
-                  $"?keyword=TOOLS&industryId={industry}&capabilityKeyword=machining&page=2&pageSize=1");
-              Assert.NotNull(result);
-              Assert.Equal(3, result.TotalCount);
-              Assert.Equal(2, result.Page);
-              Assert.Equal(1, result.PageSize);
-              Assert.Equal("Beta tools", Assert.Single(result.Items).DisplayName);
-              Assert.Single(result.Items[0].Capabilities);
-              Assert.Single(result.Items[0].Industries);
-              Assert.Contains(factory.Sql.Commands, sql => sql.Contains("WHERE") && sql.Contains("LIMIT") && sql.Contains("OFFSET"));
-              Assert.Contains(factory.Sql.Commands, sql => sql.Contains("COUNT(*)", StringComparison.OrdinalIgnoreCase) && sql.Contains("EXISTS"));
-              var filtered = await client.GetFromJsonAsync<PagedResult<CompanyView>>(Route(tenant) + $"?capabilityId={capabilityIds[0]}");
-              Assert.Equal(1, filtered!.TotalCount);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: FoundationTests
-    function_name: Search Filters And Paginates In Database With Stable Metadata
-    sheet_name_hint: B2B - Foundation
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Membership(tenant, caller));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Company(company, name));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Membership(tenant, company));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(new ReplaceCompanyIndustryProjectionCommand(FoundationFactory.Event(),
-      company, [new(industry, "Engineering", true)]));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(new UpsertCompanyCapabilityProjectionCommand(FoundationFactory.Event(),
-      capability, company,'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Required predicate: Assert.NotNull(result).'
-    - 'Observed equality: 3, result.TotalCount.'
-    - 'Observed equality: 2, result.Page.'
-    - 'Observed equality: 1, result.PageSize.'
-    - 'Observed equality: "Beta tools", Assert.Single(result.Items).DisplayName.'
-    - 'Exactly one matching record/value: result.Items.'
-    - 'Exactly one matching record/value: result.Items[0].Capabilities.'
-    - 'Exactly one matching record/value: result.Items[0].Industries.'
-    - 'Required predicate: Assert.Contains(factory.Sql.Commands, sql => sql.Contains("WHERE") && sql.Contains("LIMIT") && sql.Contains("OFFSET")).'
-    - 'Required predicate: Assert.Contains(factory.Sql.Commands, sql => sql.Contains("COUNT(*)", StringComparison.OrdinalIgnoreCase) && sql.Contains("EXISTS")).'
-    - 'Observed equality: 1, filtered!.TotalCount.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-018
-    service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify service Boots With Liveness Readiness And Read Only Swagger. Required observable result: Observed equality: HttpStatusCode.OK,
-      (await client.GetAsync("/health")).StatusCode.'
-    description: 'Verify service Boots With Liveness Readiness And Read Only Swagger. Required observable result: Observed equality: HttpStatusCode.OK,
-      (await client.GetAsync("/health")).StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - API_CONTRACT
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.Service_BootsWithLivenessReadinessAndReadOnlySwagger
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/FoundationTests.cs
-    source_test_line: 20
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task Service_BootsWithLivenessReadinessAndReadOnlySwagger()
-          {
-              await using var factory = new FoundationFactory();
-              await factory.InitializeAsync();
-              using var client = factory.CreateClient();
-              Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health")).StatusCode);
-              Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/ready")).StatusCode);
-              var swagger = await client.GetStringAsync("/swagger/v1/swagger.json");
-              Assert.Contains("/api/tenants/{tenantId}/b2b/companies", swagger);
-              Assert.Contains("Bearer", swagger);
-              Assert.DoesNotContain("UpsertCompany", swagger);
-              Assert.DoesNotContain("/projections", swagger);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: FoundationTests
-    function_name: Service Boots With Liveness Readiness And Read Only Swagger
-    sheet_name_hint: B2B - Foundation
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.OK, (await client.GetAsync("/health")).StatusCode.'
-    - 'Observed equality: HttpStatusCode.OK, (await client.GetAsync("/health/ready")).StatusCode.'
-    - 'Required predicate: Assert.Contains("/api/tenants/{tenantId}/b2b/companies", swagger).'
-    - 'Required predicate: Assert.Contains("Bearer", swagger).'
-    - 'Excluded from output/state: "UpsertCompany", swagger.'
-    - 'Excluded from output/state: "/projections", swagger.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-019
-    service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify tenant And Visibility Restrict List Detail Filters And Caller Membership. Required observable result: Observed equality:
-      2, result!.TotalCount.'
-    description: 'Verify tenant And Visibility Restrict List Detail Filters And Caller Membership. Required observable result: Observed equality:
-      2, result!.TotalCount.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - API_CONTRACT
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.TenantAndVisibility_RestrictListDetailFiltersAndCallerMembership
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/FoundationTests.cs
-    source_test_line: 212
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task TenantAndVisibility_RestrictListDetailFiltersAndCallerMembership()
-          {
-              await using var factory = new FoundationFactory();
-              await factory.InitializeAsync();
-              var tenant = Guid.NewGuid();
-              var otherTenant = Guid.NewGuid();
-              var caller = Guid.NewGuid();
-              await factory.SendAsync(FoundationFactory.Membership(tenant, caller));
-              await factory.SendAsync(FoundationFactory.Company(caller, "Own private", visibility: "PRIVATE"));
-              var denied = new List<Guid>();
-              foreach (var rule in new[] { ("PRIVATE", "ACTIVE"), ("CONNECTED_ONLY", "ACTIVE"), ("PUBLIC", "SUSPENDED"), ("UNKNOWN", "ACTIVE") })
-              {
-                  var company = Guid.NewGuid();
-                  denied.Add(company);
-                  await factory.SendAsync(FoundationFactory.Company(company, visibility: rule.Item1, status: rule.Item2));
-                  await factory.SendAsync(FoundationFactory.Membership(tenant, company));
-              }
-              var outside = Guid.NewGuid();
-              denied.Add(outside);
-              await factory.SendAsync(FoundationFactory.Company(outside));
-              await factory.SendAsync(FoundationFactory.Membership(otherTenant, outside));
-              var visible = Guid.NewGuid();
-              await factory.SendAsync(FoundationFactory.Company(visible, "Member profile", visibility: "MEMBERS_ONLY"));
-              await factory.SendAsync(FoundationFactory.Membership(tenant, visible));
-              var hiddenCapability = Guid.NewGuid();
-              await factory.SendAsync(new UpsertCompanyCapabilityProjectionCommand(FoundationFactory.Event(), hiddenCapability, visible,
-                  "Private keyword", "Secret", "PRIVATE", "ACTIVE", 1, DateTimeOffset.UtcNow));
-              using var client = AuthorizedClient(factory, caller);
-              var result = await client.GetFromJsonAsync<PagedResult<CompanyView>>(Route(tenant));
-              Assert.Equal(2, result!.TotalCount);
-              Assert.All(result.Items, item => Assert.Empty(item.Capabilities));
-              foreach (var company in denied)
-                  Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(Route(tenant) + "/" + company)).StatusCode);
-              Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Route(tenant) + "/" + caller)).StatusCode);
-              var hiddenFilter = await client.GetFromJsonAsync<PagedResult<CompanyView>>(Route(tenant) + $"?capabilityId={hiddenCapability}");
-              Assert.Equal(0, hiddenFilter!.TotalCount);
-              Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(Route(otherTenant))).StatusCode);
-              using var association = AuthorizedClient(factory, caller, "ASSOCIATION_ADMIN");
-              var forbidden = await association.GetAsync(Route(tenant));
-              Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
-              Assert.Contains("B2B_PERMISSION_CATALOG_DEPENDENCY", await forbidden.Content.ReadAsStringAsync());
-              using var unrelated = AuthorizedClient(factory, Guid.NewGuid());
-              Assert.Equal(HttpStatusCode.Forbidden, (await unrelated.GetAsync(Route(tenant))).StatusCode);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: FoundationTests
-    function_name: Tenant And Visibility Restrict List Detail Filters And Caller Membership
-    sheet_name_hint: B2B - Foundation
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Membership(tenant, caller));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Company(caller, "Own private", visibility: "PRIVATE"));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Company(company, visibility: rule.Item1, status:
-      rule.Item2));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Membership(tenant, company));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Company(outside));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Membership(otherTenant, outside));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Company(visible, "Member profile", visibility:
-      "MEMBERS_ONLY"));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Membership(tenant, visible));'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(new UpsertCompanyCapabilityProjectionCommand(FoundationFactory.Event(),
-      hiddenCapability, visible,'
-    - 'Read backend result: var forbidden = await association.GetAsync(Route(tenant));'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: 2, result!.TotalCount.'
-    - 'Required predicate: Assert.All(result.Items, item => Assert.Empty(item.Capabilities)).'
-    - 'No matching records/values: item.Capabilities.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await client.GetAsync(Route(tenant) + "/" + company)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.OK, (await client.GetAsync(Route(tenant) + "/" + caller)).StatusCode.'
-    - 'Observed equality: 0, hiddenFilter!.TotalCount.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await client.GetAsync(Route(otherTenant))).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, forbidden.StatusCode.'
-    - 'Required predicate: Assert.Contains("B2B_PERMISSION_CATALOG_DEPENDENCY", await forbidden.Content.ReadAsStringAsync()).'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await unrelated.GetAsync(Route(tenant))).StatusCode.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-020
-    service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify transaction Rollback And Problem Details Do Not Leak Sensitive Data. Required observable result: No matching records/values:
-      await db.Companies.ToListAsync().'
-    description: 'Verify transaction Rollback And Problem Details Do Not Leak Sensitive Data. Required observable result: No matching records/values:
-      await db.Companies.ToListAsync().'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - VALIDATION
-    - DATA_INTEGRITY
-    - API_CONTRACT
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.TransactionRollbackAndProblemDetails_DoNotLeakSensitiveData
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/FoundationTests.cs
-    source_test_line: 297
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task TransactionRollbackAndProblemDetails_DoNotLeakSensitiveData()
-          {
-              await using var factory = new FoundationFactory();
-              await factory.InitializeAsync();
-              var envelope = FoundationFactory.Event();
-              using (var scope = factory.Services.CreateScope())
-              {
-                  var db = scope.ServiceProvider.GetRequiredService<B2BNetworkingDbContext>();
-                  var processor = scope.ServiceProvider.GetRequiredService<IIntegrationEventProcessor>();
-                  await Assert.ThrowsAsync<InvalidOperationException>(() => processor.ProcessAsync(envelope, async ct =>
-                  {
-                      db.Companies.Add(new CompanySearchProjection
-                      {
-                          CompanyId = Guid.NewGuid(),
-                          DisplayName = "Rolled back",
-                          ProfileVisibility = "PUBLIC",
-                          Status = "ACTIVE",
-                          UpdatedAt = DateTimeOffset.UtcNow
-                      });
-                      await db.SaveChangesAsync(ct);
-                      throw new InvalidOperationException("Sensitive SQL payload credential");
-                  }, default));
-              }
-              await factory.InspectAsync(async db => { Assert.Empty(await db.Companies.ToListAsync()); Assert.Empty(await db.Inbox.ToListAsync()); });
-              Assert.Equal(ProjectionResult.Processed, await factory.SendAsync(FoundationFactory.Company(Guid.NewGuid(), eventId: envelope.EventId)));
-              var tenant = Guid.NewGuid();
-              var caller = Guid.NewGuid();
-              await factory.SendAsync(FoundationFactory.Membership(tenant, caller));
-              using var client = AuthorizedClient(factory, caller);
-              var bad = await client.GetAsync(Route(tenant) + "?pageSize=101");
-              Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
-              Assert.Equal("application/problem+json", bad.Content.Headers.ContentType?.MediaType);
-              Assert.Contains("INVALID_PAGINATION", await bad.Content.ReadAsStringAsync());
-              await factory.InspectAsync(db => db.Database.EnsureDeletedAsync());
-              var unexpected = await client.GetAsync(Route(tenant));
-              Assert.Equal(HttpStatusCode.InternalServerError, unexpected.StatusCode);
-              var problem = await unexpected.Content.ReadAsStringAsync();
-              Assert.Contains("UNEXPECTED_ERROR", problem);
-              Assert.DoesNotContain("SQL", problem);
-              Assert.DoesNotContain("stack", problem, StringComparison.OrdinalIgnoreCase);
-              Assert.DoesNotContain("Data Source", problem);
-              Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health")).StatusCode);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: FoundationTests
-    function_name: Transaction Rollback And Problem Details Do Not Leak Sensitive Data
-    sheet_name_hint: B2B - Foundation
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Persist the arranged aggregate and inspect transaction effects: await db.SaveChangesAsync(ct);'
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Membership(tenant, caller));'
-    - 'Read backend result: var bad = await client.GetAsync(Route(tenant) + "?pageSize=101");'
-    - 'Read backend result: var unexpected = await client.GetAsync(Route(tenant));'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<InvalidOperationException>(() => processor.ProcessAsync(envelope, async ct
-      => { db.Companies.Add(new CompanySearchProjection { CompanyId = Guid.NewGuid(), DisplayName = "Rolled back", ProfileVisibility = "PUBLIC",
-      Status = "ACTIVE", UpdatedAt = DateTimeOffset.UtcNow }); await db.SaveChangesAsync(ct); throw new InvalidOperationException("Sensitive SQL
-      payload credential"); }, default)).'
-    - 'No matching records/values: await db.Companies.ToListAsync().'
-    - 'No matching records/values: await db.Inbox.ToListAsync().'
-    - 'Observed equality: ProjectionResult.Processed, await factory.SendAsync(FoundationFactory.Company(Guid.NewGuid(), eventId: envelope.EventId)).'
-    - 'Observed equality: HttpStatusCode.BadRequest, bad.StatusCode.'
-    - 'Observed equality: "application/problem+json", bad.Content.Headers.ContentType?.MediaType.'
-    - 'Required predicate: Assert.Contains("INVALID_PAGINATION", await bad.Content.ReadAsStringAsync()).'
-    - 'Observed equality: HttpStatusCode.InternalServerError, unexpected.StatusCode.'
-    - 'Required predicate: Assert.Contains("UNEXPECTED_ERROR", problem).'
-    - 'Excluded from output/state: "SQL", problem.'
-    - 'Excluded from output/state: "stack", problem, StringComparison.OrdinalIgnoreCase.'
-    - 'Excluded from output/state: "Data Source", problem.'
-    - 'Observed equality: HttpStatusCode.OK, (await client.GetAsync("/health")).StatusCode.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-021
-    service_code: B2B
-    feature: Foundation
-    requirement_area: Foundation
-    test_requirement: 'Verify trusted Company Command Persists Projection And Processed Inbox. Required observable result: Observed equality:
-      ProjectionResult.Processed, await factory.SendAsync(command).'
-    description: 'Verify trusted Company Command Persists Projection And Processed Inbox. Required observable result: Observed equality: ProjectionResult.Processed,
-      await factory.SendAsync(command).'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - DATA_INTEGRITY
-    - RELIABILITY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: FoundationTests.TrustedCompanyCommand_PersistsProjectionAndProcessedInbox
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/FoundationTests.cs
-    source_test_line: 66
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task TrustedCompanyCommand_PersistsProjectionAndProcessedInbox()
-          {
-              await using var factory = new FoundationFactory();
-              await factory.InitializeAsync();
-              var command = FoundationFactory.Company(Guid.NewGuid(), "Projected company");
-              Assert.Equal(ProjectionResult.Processed, await factory.SendAsync(command));
-              await factory.InspectAsync(async db =>
-              {
-                  Assert.Equal("Projected company", (await db.Companies.SingleAsync()).DisplayName);
-                  var inbox = await db.Inbox.SingleAsync();
-                  Assert.Equal(command.Event.EventId, inbox.EventId);
-                  Assert.Equal("PROCESSED", inbox.Status);
-                  Assert.NotNull(inbox.ProcessedAt);
-                  Assert.Equal(0, inbox.RetryCount);
-                  Assert.Empty(await db.Outbox.ToListAsync());
-              });
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: FoundationTests
-    function_name: Trusted Company Command Persists Projection And Processed Inbox
-    sheet_name_hint: B2B - Foundation
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: ProjectionResult.Processed, await factory.SendAsync(command).'
-    - 'Observed equality: "Projected company", (await db.Companies.SingleAsync()).DisplayName.'
-    - 'Observed equality: command.Event.EventId, inbox.EventId.'
-    - 'Observed equality: "PROCESSED", inbox.Status.'
-    - 'Required predicate: Assert.NotNull(inbox.ProcessedAt).'
-    - 'Observed equality: 0, inbox.RetryCount.'
-    - 'No matching records/values: await db.Outbox.ToListAsync().'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-022
-    service_code: B2B
-    feature: Health
-    requirement_area: Health
-    test_requirement: Start the scaffold/test host without a database connection and request /health. HTTP 200 proves this liveness route responds;
-      it does not certify database readiness or business implementation.
-    description: Start the scaffold/test host without a database connection and request /health. HTTP 200 proves this liveness route responds;
-      it does not certify database readiness or business implementation.
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - RELIABILITY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: HealthTests.Health_ReturnsOk_WithoutDatabaseConnection
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/HealthTests.cs
-    source_test_line: 10
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task Health_ReturnsOk_WithoutDatabaseConnection()
-          {
-              await using var factory = new WebApplicationFactory<Program>()
-                  .WithWebHostBuilder(builder =>
-                  {
-                      builder.UseEnvironment("Testing");
-                      builder.UseSetting("ConnectionStrings:DefaultConnection",
-                          "Host=127.0.0.1;Port=1;Database=b2b_networking_db;Username=test;Password=test;Timeout=1");
-                  });
-              using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
-              {
-                  AllowAutoRedirect = false
-              });
-
-              using var response = await client.GetAsync("/health");
-
-              Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-              Assert.Equal("Healthy", await response.Content.ReadAsStringAsync());
-              using var readiness = await client.GetAsync("/health/ready");
-              Assert.Equal(HttpStatusCode.ServiceUnavailable, readiness.StatusCode);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: HealthTests
-    function_name: Health Returns Ok Without Database Connection
-    sheet_name_hint: B2B - Health
-    procedure:
-    - Create the service test host using its test factory without a database connection.
-    - Send GET /health.
-    - Inspect status and assert HTTP 200.
-    expected_results:
-    - GET /health returns HTTP 200; no DB/business capability is inferred.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-023
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify accept Decline Version History And Outbox Change Only For Recipient. Required observable result: Observed equality:
-      HttpStatusCode.NotFound, (await Change(unrelated, c, connection, "accept", 0)).StatusCode.'
-    description: 'Verify accept Decline Version History And Outbox Change Only For Recipient. Required observable result: Observed equality: HttpStatusCode.NotFound,
-      (await Change(unrelated, c, connection, "accept", 0)).StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.AcceptDecline_VersionHistoryAndOutboxChangeOnlyForRecipient
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/NetworkingTests.cs
-    source_test_line: 134
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task AcceptDecline_VersionHistoryAndOutboxChangeOnlyForRecipient()
-          {
-              await using var f = Factory(); await f.InitializeAsync();
-              var t = Guid.NewGuid(); var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid();
-              await Seed(f, t, a, b, c); using var from = Business(f, a); using var to = Business(f, b); using var unrelated = Business(f, c);
-              var connection = await Read<ConnectionView>(await Request(from, a, b, t));
-              Assert.Equal(HttpStatusCode.NotFound, (await Change(unrelated, c, connection, "accept", 0)).StatusCode);
-              f.Sql.FailOutboxWrites = true;
-              Assert.Equal(HttpStatusCode.InternalServerError, (await Change(to, b, connection, "accept", 0)).StatusCode);
-              f.Sql.FailOutboxWrites = false;
-              var connected = await Read<ConnectionView>(await Change(to, b, connection, "accept", 0));
-              Assert.Equal("CONNECTED", connected.Status); Assert.Equal(1, connected.Version); Assert.NotNull(connected.ConnectedAt);
-              var second = await Read<ConnectionView>(await Request(from, a, c, t));
-              var declined = await Read<ConnectionView>(await Change(unrelated, c, second, "decline", 0));
-              Assert.Equal("DECLINED", declined.Status); Assert.Equal(1, declined.Version); Assert.Null(declined.ConnectedAt);
-              await f.InspectAsync(async db =>
-              { Assert.Equal(4, await db.ConnectionHistories.CountAsync()); Assert.Equal(4, await db.Outbox.CountAsync()); });
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: NetworkingTests
-    function_name: Accept Decline Version History And Outbox Change Only For Recipient
-    sheet_name_hint: B2B - Networking
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.NotFound, (await Change(unrelated, c, connection, "accept", 0)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.InternalServerError, (await Change(to, b, connection, "accept", 0)).StatusCode.'
-    - 'Observed equality: "CONNECTED", connected.Status.'
-    - 'Observed equality: 1, connected.Version.'
-    - 'Required predicate: Assert.NotNull(connected.ConnectedAt).'
-    - 'Observed equality: "DECLINED", declined.Status.'
-    - 'Observed equality: 1, declined.Version.'
-    - 'Required predicate: Assert.Null(declined.ConnectedAt).'
-    - 'Observed equality: 4, await db.ConnectionHistories.CountAsync().'
-    - 'Observed equality: 4, await db.Outbox.CountAsync().'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-024
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify association Introduction Trusted Tenant Context And Atomic Outbox Without Connection. Required observable result:
-      Observed equality: HttpStatusCode.InternalServerError, (await admin.PostAsJsonAsync(Assoc(tenant), new IntroductionInput(a, b))).StatusCode.'
-    description: 'Verify association Introduction Trusted Tenant Context And Atomic Outbox Without Connection. Required observable result: Observed
-      equality: HttpStatusCode.InternalServerError, (await admin.PostAsJsonAsync(Assoc(tenant), new IntroductionInput(a, b))).StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - RELIABILITY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.AssociationIntroduction_TrustedTenantContextAndAtomicOutboxWithoutConnection
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/NetworkingTests.cs
-    source_test_line: 20
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task AssociationIntroduction_TrustedTenantContextAndAtomicOutboxWithoutConnection()
-          {
-              await using var f = Factory(); await f.InitializeAsync();
-              var tenant = Guid.NewGuid(); var a = Guid.NewGuid(); var b = Guid.NewGuid();
-              await Seed(f, tenant, a, b); using var admin = Manager(f, tenant);
-              f.Sql.FailOutboxWrites = true;
-              Assert.Equal(HttpStatusCode.InternalServerError, (await admin.PostAsJsonAsync(Assoc(tenant), new IntroductionInput(a, b))).StatusCode);
-              f.Sql.FailOutboxWrites = false;
-              await f.InspectAsync(async db => Assert.Empty(await db.BusinessIntroductions.ToListAsync()));
-              var introduction = await Send(admin, tenant, a, b);
-              Assert.Equal("ASSOCIATION", introduction.IntroducerType); Assert.Equal(tenant, introduction.IntroducerId);
-              Assert.Equal("SENT", introduction.Status);
-              Assert.Equal(HttpStatusCode.Forbidden, (await admin.PostAsJsonAsync(Assoc(Guid.NewGuid()), new IntroductionInput(a, b))).StatusCode);
-              Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(Assoc(tenant), new IntroductionInput(a, a))).StatusCode);
-              using var owner = Business(f, a);
-              Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(Assoc(tenant), new IntroductionInput(a, b))).StatusCode);
-              using var staff = Manager(f, tenant, "TEST_ASSOCIATION_STAFF");
-              Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync(Assoc(tenant), new IntroductionInput(a, b))).StatusCode);
-              using var permittedStaff = Manager(f, tenant, "TEST_ASSOCIATION_STAFF", true);
-              Assert.Equal(HttpStatusCode.Created, (await permittedStaff.PostAsJsonAsync(Assoc(tenant), new IntroductionInput(a, b))).StatusCode);
-              await f.InspectAsync(async db =>
-              { Assert.Empty(await db.Connections.ToListAsync()); Assert.Equal(2, await db.Outbox.CountAsync()); });
-              await using var closed = new FoundationFactory(new Clock()); await closed.InitializeAsync();
-              using var prod = Manager(closed, tenant);
-              Assert.Equal(HttpStatusCode.ServiceUnavailable, (await prod.PostAsJsonAsync(Assoc(tenant), new IntroductionInput(a, b))).StatusCode);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: NetworkingTests
-    function_name: Association Introduction Trusted Tenant Context And Atomic Outbox Without Connection
-    sheet_name_hint: B2B - Networking
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.InternalServerError, (await admin.PostAsJsonAsync(Assoc(tenant), new IntroductionInput(a, b))).StatusCode.'
-    - 'No matching records/values: await db.BusinessIntroductions.ToListAsync().'
-    - 'Observed equality: "ASSOCIATION", introduction.IntroducerType.'
-    - 'Observed equality: tenant, introduction.IntroducerId.'
-    - 'Observed equality: "SENT", introduction.Status.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await admin.PostAsJsonAsync(Assoc(Guid.NewGuid()), new IntroductionInput(a, b))).StatusCode.'
-    - 'Observed equality: HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(Assoc(tenant), new IntroductionInput(a, a))).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(Assoc(tenant), new IntroductionInput(a, b))).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync(Assoc(tenant), new IntroductionInput(a, b))).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Created, (await permittedStaff.PostAsJsonAsync(Assoc(tenant), new IntroductionInput(a, b))).StatusCode.'
-    - 'No matching records/values: await db.Connections.ToListAsync().'
-    - 'Observed equality: 2, await db.Outbox.CountAsync().'
-    - 'Observed equality: HttpStatusCode.ServiceUnavailable, (await prod.PostAsJsonAsync(Assoc(tenant), new IntroductionInput(a, b))).StatusCode.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-025
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify business Referral Feature Is Required And All Three Companies Must Be Eligible. Required observable result: Observed
-      equality: HttpStatusCode.ServiceUnavailable, denied.StatusCode.'
-    description: 'Verify business Referral Feature Is Required And All Three Companies Must Be Eligible. Required observable result: Observed
-      equality: HttpStatusCode.ServiceUnavailable, denied.StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - RELIABILITY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.BusinessReferral_FeatureIsRequiredAndAllThreeCompaniesMustBeEligible
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/NetworkingTests.cs
-    source_test_line: 47
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task BusinessReferral_FeatureIsRequiredAndAllThreeCompaniesMustBeEligible()
-          {
-              var tenant = Guid.NewGuid(); var a = Guid.NewGuid(); var b = Guid.NewGuid(); var introducer = Guid.NewGuid();
-              await using var closed = Factory(); await closed.InitializeAsync(); using var disabled = Business(closed, introducer);
-              var input = new BusinessIntroductionInput(tenant, a, b);
-              var denied = await disabled.PostAsJsonAsync(Intros(introducer), input);
-              Assert.Equal(HttpStatusCode.ServiceUnavailable, denied.StatusCode);
-              Assert.Contains("MEMBER_REFERRAL_FEATURE_GATE_DEPENDENCY", await denied.Content.ReadAsStringAsync());
-              await using var f = Factory(feature: true); await f.InitializeAsync(); await Seed(f, tenant, a, b, introducer);
-              using var owner = Business(f, introducer);
-              var introduction = await Read<IntroductionView>(await owner.PostAsJsonAsync(Intros(introducer), input), HttpStatusCode.Created);
-              Assert.Equal("BUSINESS", introduction.IntroducerType); Assert.Equal(introducer, introduction.IntroducerId);
-              Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(Intros(a), input)).StatusCode);
-              Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(Intros(introducer), input with { TenantId = Guid.NewGuid() })).StatusCode);
-              await f.SendAsync(FoundationFactory.Company(b, version: 2, status: "SUSPENDED"));
-              Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(Intros(introducer), input)).StatusCode);
-              var mine = await owner.GetFromJsonAsync<PagedResult<IntroductionView>>(Intros(introducer));
-              Assert.Equal(1, mine!.TotalCount);
-              await f.InspectAsync(async db => Assert.Empty(await db.Connections.ToListAsync()));
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: NetworkingTests
-    function_name: Business Referral Feature Is Required And All Three Companies Must Be Eligible
-    sheet_name_hint: B2B - Networking
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: var denied = await disabled.PostAsJsonAsync(Intros(introducer), input);'
-    - 'Send backend request with stated route/payload: var introduction = await Read<IntroductionView>(await owner.PostAsJsonAsync(Intros(introducer),
-      input), HttpStatusCode.Created);'
-    - 'Send backend request with stated route/payload: await f.SendAsync(FoundationFactory.Company(b, version: 2, status: "SUSPENDED"));'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.ServiceUnavailable, denied.StatusCode.'
-    - 'Required predicate: Assert.Contains("MEMBER_REFERRAL_FEATURE_GATE_DEPENDENCY", await denied.Content.ReadAsStringAsync()).'
-    - 'Observed equality: "BUSINESS", introduction.IntroducerType.'
-    - 'Observed equality: introducer, introduction.IntroducerId.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(Intros(a), input)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(Intros(introducer), input with { TenantId = Guid.NewGuid() })).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(Intros(introducer), input)).StatusCode.'
-    - 'Observed equality: 1, mine!.TotalCount.'
-    - 'No matching records/values: await db.Connections.ToListAsync().'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-026
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify close Block Stale Version Terminal Reopen And No Delete. Required observable result: Observed equality: HttpStatusCode.Conflict,
-      (await Change(from, a, connection, "close", 0)).StatusCode.'
-    description: 'Verify close Block Stale Version Terminal Reopen And No Delete. Required observable result: Observed equality: HttpStatusCode.Conflict,
-      (await Change(from, a, connection, "close", 0)).StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - LIFECYCLE
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.CloseBlock_StaleVersionTerminalReopenAndNoDelete
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/NetworkingTests.cs
-    source_test_line: 153
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task CloseBlock_StaleVersionTerminalReopenAndNoDelete()
-          {
-              await using var f = Factory(); await f.InitializeAsync();
-              var t = Guid.NewGuid(); var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid();
-              await Seed(f, t, a, b, c); using var from = Business(f, a); using var to = Business(f, b);
-              var connection = await Read<ConnectionView>(await Request(from, a, b, t));
-              Assert.Equal(HttpStatusCode.Conflict, (await Change(from, a, connection, "close", 0)).StatusCode);
-              connection = await Read<ConnectionView>(await Change(to, b, connection, "accept", 0));
-              Assert.Equal(HttpStatusCode.Conflict, (await Change(from, a, connection, "close", 0)).StatusCode);
-              Assert.Equal(HttpStatusCode.BadRequest, (await from.PostAsJsonAsync(Conns(a) + "/" + connection.ConnectionId + "/close", new { reason = "missing version" })).StatusCode);
-              connection = await Read<ConnectionView>(await Change(from, a, connection, "close", 1));
-              Assert.Equal("CLOSED", connection.Status); Assert.Equal(2, connection.Version); Assert.NotNull(connection.ClosedAt);
-              Assert.Equal(HttpStatusCode.Conflict, (await Request(to, b, a, t)).StatusCode);
-              Assert.Equal(HttpStatusCode.MethodNotAllowed, (await from.DeleteAsync(Conns(a) + "/" + connection.ConnectionId)).StatusCode);
-              var pending = await Read<ConnectionView>(await Request(from, a, c, t));
-              var blocked = await Read<ConnectionView>(await Change(from, a, pending, "block", 0));
-              Assert.Equal("BLOCKED", blocked.Status); Assert.Equal(1, blocked.Version);
-              Assert.Equal(HttpStatusCode.Conflict, (await Request(from, a, c, t)).StatusCode);
-              Assert.Equal(HttpStatusCode.Conflict, (await Change(from, a, blocked, "block", 1)).StatusCode);
-              await f.InspectAsync(async db => { Assert.Equal(2, await db.Connections.CountAsync()); Assert.Equal(5, await db.ConnectionHistories.CountAsync()); });
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: NetworkingTests
-    function_name: Close Block Stale Version Terminal Reopen And No Delete
-    sheet_name_hint: B2B - Networking
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.Conflict, (await Change(from, a, connection, "close", 0)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.BadRequest, (await from.PostAsJsonAsync(Conns(a) + "/" + connection.ConnectionId + "/close", new { reason
-      = "missing version" })).StatusCode.'
-    - 'Observed equality: "CLOSED", connection.Status.'
-    - 'Observed equality: 2, connection.Version.'
-    - 'Required predicate: Assert.NotNull(connection.ClosedAt).'
-    - 'Observed equality: HttpStatusCode.Conflict, (await Request(to, b, a, t)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.MethodNotAllowed, (await from.DeleteAsync(Conns(a) + "/" + connection.ConnectionId)).StatusCode.'
-    - 'Observed equality: "BLOCKED", blocked.Status.'
-    - 'Observed equality: 1, blocked.Version.'
-    - 'Observed equality: HttpStatusCode.Conflict, (await Request(from, a, c, t)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Conflict, (await Change(from, a, blocked, "block", 1)).StatusCode.'
-    - 'Observed equality: 2, await db.Connections.CountAsync().'
-    - 'Observed equality: 5, await db.ConnectionHistories.CountAsync().'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-027
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify context Visibility Need Opportunity And Unavailable Event Never Widen Tenant Or Private Data. Required observable
-      result: Observed equality: HttpStatusCode.Forbidden, (await Request(from, a, c, t)).StatusCode.'
-    description: 'Verify context Visibility Need Opportunity And Unavailable Event Never Widen Tenant Or Private Data. Required observable result:
-      Observed equality: HttpStatusCode.Forbidden, (await Request(from, a, c, t)).StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - RELIABILITY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.ContextVisibility_NeedOpportunityAndUnavailableEventNeverWidenTenantOrPrivateData
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/NetworkingTests.cs
-    source_test_line: 206
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task ContextVisibility_NeedOpportunityAndUnavailableEventNeverWidenTenantOrPrivateData()
-          {
-              await using var f = Factory(); await f.InitializeAsync();
-              var t = Guid.NewGuid(); var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid();
-              await Seed(f, t, a, b); await f.SendAsync(FoundationFactory.Company(c));
-              using var from = Business(f, a); using var to = Business(f, b); using var admin = Manager(f, t);
-              Assert.Equal(HttpStatusCode.Forbidden, (await Request(from, a, c, t)).StatusCode);
-              Assert.Equal(HttpStatusCode.Forbidden, (await Request(from, a, b, Guid.NewGuid())).StatusCode);
-              Assert.Equal(HttpStatusCode.NotFound, (await Request(from, a, b, t, "BUSINESS_NEED", Guid.NewGuid())).StatusCode);
-              var need = await Read<BusinessNeedView>(await to.PostAsJsonAsync($"/api/companies/{b}/b2b/needs",
-                  new BusinessNeedInput("Need", "Description", "BUY", "ASSOCIATION_SCOPED", null, null, [t])), HttpStatusCode.Created);
-              need = await Read<BusinessNeedView>(await to.PostAsJsonAsync($"/api/companies/{b}/b2b/needs/{need.BusinessNeedId}/activate",
-                  new BusinessNeedVersionInput(0)));
-              await Read<ConnectionView>(await Request(from, a, b, t, "BUSINESS_NEED", need.BusinessNeedId));
-              Assert.Equal(HttpStatusCode.NotFound, (await Request(to, b, a, t, "BUSINESS_NEED", need.BusinessNeedId)).StatusCode);
-              var opportunity = await Read<TradeOpportunityView>(await admin.PostAsJsonAsync($"/api/tenants/{t}/b2b/opportunities",
-                  new TradeOpportunityInput("Opportunity", "Description", "OTHER", "INVITED_ONLY")), HttpStatusCode.Created);
-              opportunity = await Read<TradeOpportunityView>(await admin.PostAsync($"/api/tenants/{t}/b2b/opportunities/{opportunity.TradeOpportunityId}/open", null));
-              Assert.Equal(HttpStatusCode.NotFound, (await Request(from, a, b, t, "TRADE_OPPORTUNITY", opportunity.TradeOpportunityId)).StatusCode);
-              var privateNeed = await Read<BusinessNeedView>(await to.PostAsJsonAsync($"/api/companies/{b}/b2b/needs",
-                  new BusinessNeedInput("Private", "Private description", "BUY", "PRIVATE")), HttpStatusCode.Created);
-              Assert.Equal(HttpStatusCode.NotFound, (await Request(from, a, b, t, "BUSINESS_NEED", privateNeed.BusinessNeedId)).StatusCode);
-              Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsJsonAsync(Assoc(t), new IntroductionInput(a, b,
-                  BusinessNeedId: privateNeed.BusinessNeedId))).StatusCode);
-              await Read<InvitationView>(await admin.PostAsJsonAsync($"/api/tenants/{t}/b2b/opportunities/{opportunity.TradeOpportunityId}/invitations", new InviteCompanyInput(a)));
-              await Read<InvitationView>(await admin.PostAsJsonAsync($"/api/tenants/{t}/b2b/opportunities/{opportunity.TradeOpportunityId}/invitations", new InviteCompanyInput(b)));
-              var contextualIntroduction = await SendCore(admin, t, new IntroductionInput(a, b, need.BusinessNeedId, opportunity.TradeOpportunityId));
-              Assert.Equal(need.BusinessNeedId, contextualIntroduction.BusinessNeedId);
-              Assert.Equal(opportunity.TradeOpportunityId, contextualIntroduction.TradeOpportunityId);
-              await f.SendAsync(FoundationFactory.Membership(t, c));
-              var opportunityConnection = await Read<ConnectionView>(await Request(from, a, c, t, "TRADE_OPPORTUNITY", opportunity.TradeOpportunityId));
-              Assert.Equal("PENDING", opportunityConnection.Status);
-              await admin.PostAsync($"/api/tenants/{t}/b2b/opportunities/{opportunity.TradeOpportunityId}/close", null);
-              Assert.Equal(HttpStatusCode.NotFound, (await Request(from, a, c, t, "TRADE_OPPORTUNITY", opportunity.TradeOpportunityId)).StatusCode);
-              var eventDenied = await Request(from, a, b, t, "EVENT", Guid.NewGuid());
-              Assert.Equal(HttpStatusCode.ServiceUnavailable, eventDenied.StatusCode);
-              Assert.Contains("EVENT_CONNECTION_CONTEXT_VERIFICATION_DEFERRED", await eventDenied.Content.ReadAsStringAsync());
-              Assert.Equal(HttpStatusCode.BadRequest, (await Request(from, a, b, t, "AI", Guid.NewGuid())).StatusCode);
-              await using var eventFake = Factory(events: true); await eventFake.InitializeAsync();
-              await eventFake.SendAsync(FoundationFactory.Company(a)); await eventFake.SendAsync(FoundationFactory.Company(c));
-              using var eventCaller = Business(eventFake, a);
-              Assert.Equal(HttpStatusCode.Forbidden, (await Request(eventCaller, a, c, t)).StatusCode);
-              var eventConnection = await Read<ConnectionView>(await Request(eventCaller, a, c, t, "EVENT", Guid.NewGuid()));
-              Assert.Equal("PENDING", eventConnection.Status);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: NetworkingTests
-    function_name: Context Visibility Need Opportunity And Unavailable Event Never Widen Tenant Or Private Data
-    sheet_name_hint: B2B - Networking
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: await Seed(f, t, a, b); await f.SendAsync(FoundationFactory.Company(c));'
-    - 'Send backend request with stated route/payload: var need = await Read<BusinessNeedView>(await to.PostAsJsonAsync($"/api/companies/{b}/b2b/needs",'
-    - 'Send backend request with stated route/payload: need = await Read<BusinessNeedView>(await to.PostAsJsonAsync($"/api/companies/{b}/b2b/needs/{need.BusinessNeedId}/activate",'
-    - 'Send backend request with stated route/payload: var opportunity = await Read<TradeOpportunityView>(await admin.PostAsJsonAsync($"/api/tenants/{t}/b2b/opportunities",'
-    - 'Send backend request with stated route/payload: opportunity = await Read<TradeOpportunityView>(await admin.PostAsync($"/api/tenants/{t}/b2b/opportunities/{opportunity.TradeOpportunityId}/open",
-      null));'
-    - 'Send backend request with stated route/payload: var privateNeed = await Read<BusinessNeedView>(await to.PostAsJsonAsync($"/api/companies/{b}/b2b/needs",'
-    - 'Send backend request with stated route/payload: await Read<InvitationView>(await admin.PostAsJsonAsync($"/api/tenants/{t}/b2b/opportunities/{opportunity.TradeOpportunityId}/invitations",
-      new InviteCompanyInput(a)));'
-    - 'Send backend request with stated route/payload: await Read<InvitationView>(await admin.PostAsJsonAsync($"/api/tenants/{t}/b2b/opportunities/{opportunity.TradeOpportunityId}/invitations",
-      new InviteCompanyInput(b)));'
-    - 'Send backend request with stated route/payload: await f.SendAsync(FoundationFactory.Membership(t, c));'
-    - 'Send backend request with stated route/payload: await admin.PostAsync($"/api/tenants/{t}/b2b/opportunities/{opportunity.TradeOpportunityId}/close",
-      null);'
-    - 'Send backend request with stated route/payload: await eventFake.SendAsync(FoundationFactory.Company(a)); await eventFake.SendAsync(FoundationFactory.Company(c));'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.Forbidden, (await Request(from, a, c, t)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await Request(from, a, b, Guid.NewGuid())).StatusCode.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await Request(from, a, b, t, "BUSINESS_NEED", Guid.NewGuid())).StatusCode.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await Request(to, b, a, t, "BUSINESS_NEED", need.BusinessNeedId)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await Request(from, a, b, t, "TRADE_OPPORTUNITY", opportunity.TradeOpportunityId)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await Request(from, a, b, t, "BUSINESS_NEED", privateNeed.BusinessNeedId)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await admin.PostAsJsonAsync(Assoc(t), new IntroductionInput(a, b, BusinessNeedId: privateNeed.BusinessNeedId))).StatusCode.'
-    - 'Observed equality: need.BusinessNeedId, contextualIntroduction.BusinessNeedId.'
-    - 'Observed equality: opportunity.TradeOpportunityId, contextualIntroduction.TradeOpportunityId.'
-    - 'Observed equality: "PENDING", opportunityConnection.Status.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await Request(from, a, c, t, "TRADE_OPPORTUNITY", opportunity.TradeOpportunityId)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.ServiceUnavailable, eventDenied.StatusCode.'
-    - 'Required predicate: Assert.Contains("EVENT_CONNECTION_CONTEXT_VERIFICATION_DEFERRED", await eventDenied.Content.ReadAsStringAsync()).'
-    - 'Observed equality: HttpStatusCode.BadRequest, (await Request(from, a, b, t, "AI", Guid.NewGuid())).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await Request(eventCaller, a, c, t)).StatusCode.'
-    - 'Observed equality: "PENDING", eventConnection.Status.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-028
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify introduction Response Only Recipient And Explicit Request Starts Pending. Required observable result: Observed equality:
-      HttpStatusCode.NotFound, (await from.PostAsync(Intros(a) + "/" + introduction.IntroductionId + "/accept", null)).StatusCode.'
-    description: 'Verify introduction Response Only Recipient And Explicit Request Starts Pending. Required observable result: Observed equality:
-      HttpStatusCode.NotFound, (await from.PostAsync(Intros(a) + "/" + introduction.IntroductionId + "/accept", null)).StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.IntroductionResponse_OnlyRecipientAndExplicitRequestStartsPending
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/NetworkingTests.cs
-    source_test_line: 68
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task IntroductionResponse_OnlyRecipientAndExplicitRequestStartsPending()
-          {
-              await using var f = Factory(); await f.InitializeAsync();
-              var t = Guid.NewGuid(); var a = Guid.NewGuid(); var b = Guid.NewGuid(); var stranger = Guid.NewGuid();
-              await Seed(f, t, a, b, stranger); using var admin = Manager(f, t); using var from = Business(f, a);
-              using var to = Business(f, b); using var other = Business(f, stranger);
-              var introduction = await Send(admin, t, a, b);
-              Assert.Equal(HttpStatusCode.NotFound, (await from.PostAsync(Intros(a) + "/" + introduction.IntroductionId + "/accept", null)).StatusCode);
-              Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(Intros(stranger) + "/" + introduction.IntroductionId)).StatusCode);
-              Assert.Equal(HttpStatusCode.NotFound, (await Request(from, a, b, t, "INTRODUCTION", introduction.IntroductionId)).StatusCode);
-              f.Sql.FailOutboxWrites = true;
-              Assert.Equal(HttpStatusCode.InternalServerError, (await to.PostAsync(Intros(b) + "/" + introduction.IntroductionId + "/accept", null)).StatusCode);
-              f.Sql.FailOutboxWrites = false;
-              var pendingIntroduction = await to.GetFromJsonAsync<IntroductionView>(Intros(b) + "/" + introduction.IntroductionId);
-              Assert.Equal("SENT", pendingIntroduction!.Status);
-              await Read<IntroductionView>(await to.PostAsync(Intros(b) + "/" + introduction.IntroductionId + "/accept", null));
-              await f.InspectAsync(async db => Assert.Empty(await db.Connections.ToListAsync()));
-              Assert.Equal(HttpStatusCode.Conflict, (await to.PostAsync(Intros(b) + "/" + introduction.IntroductionId + "/decline", null)).StatusCode);
-              var connection = await Read<ConnectionView>(await Request(from, a, b, t, "INTRODUCTION", introduction.IntroductionId));
-              Assert.Equal("PENDING", connection.Status);
-              var declined = await Send(admin, t, a, b);
-              await Read<IntroductionView>(await to.PostAsync(Intros(b) + "/" + declined.IntroductionId + "/decline", null));
-              Assert.Equal(HttpStatusCode.NotFound, (await Request(from, a, b, t, "INTRODUCTION", declined.IntroductionId)).StatusCode);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: NetworkingTests
-    function_name: Introduction Response Only Recipient And Explicit Request Starts Pending
-    sheet_name_hint: B2B - Networking
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: await Read<IntroductionView>(await to.PostAsync(Intros(b) + "/" + introduction.IntroductionId
-      + "/accept", null));'
-    - 'Send backend request with stated route/payload: await Read<IntroductionView>(await to.PostAsync(Intros(b) + "/" + declined.IntroductionId
-      + "/decline", null));'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.NotFound, (await from.PostAsync(Intros(a) + "/" + introduction.IntroductionId + "/accept", null)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await other.GetAsync(Intros(stranger) + "/" + introduction.IntroductionId)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await Request(from, a, b, t, "INTRODUCTION", introduction.IntroductionId)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.InternalServerError, (await to.PostAsync(Intros(b) + "/" + introduction.IntroductionId + "/accept", null)).StatusCode.'
-    - 'Observed equality: "SENT", pendingIntroduction!.Status.'
-    - 'No matching records/values: await db.Connections.ToListAsync().'
-    - 'Observed equality: HttpStatusCode.Conflict, (await to.PostAsync(Intros(b) + "/" + introduction.IntroductionId + "/decline", null)).StatusCode.'
-    - 'Observed equality: "PENDING", connection.Status.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await Request(from, a, b, t, "INTRODUCTION", declined.IntroductionId)).StatusCode.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-029
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify multiple Contexts Connected Pair Adds Only New Provenance And History Is Private Paged Read Only. Required observable
-      result: Observed equality: connection, reused.'
-    description: 'Verify multiple Contexts Connected Pair Adds Only New Provenance And History Is Private Paged Read Only. Required observable
-      result: Observed equality: connection, reused.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.MultipleContexts_ConnectedPairAddsOnlyNewProvenanceAndHistoryIsPrivatePagedReadOnly
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/NetworkingTests.cs
-    source_test_line: 175
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task MultipleContexts_ConnectedPairAddsOnlyNewProvenanceAndHistoryIsPrivatePagedReadOnly()
-          {
-              await using var f = Factory(); await f.InitializeAsync();
-              var t = Guid.NewGuid(); var t2 = Guid.NewGuid(); var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid();
-              await Seed(f, t, a, b, c); await f.SendAsync(FoundationFactory.Membership(t2, a)); await f.SendAsync(FoundationFactory.Membership(t2, b));
-              using var from = Business(f, a); using var to = Business(f, b); using var other = Business(f, c);
-              var connection = await Read<ConnectionView>(await Request(from, a, b, t));
-              connection = await Read<ConnectionView>(await Change(to, b, connection, "accept", 0));
-              var reused = await Read<ConnectionView>(await Request(to, b, a, t2));
-              Assert.Equal(connection, reused);
-              await Read<ConnectionView>(await Request(from, a, b, t2)); await Read<ConnectionView>(await Request(to, b, a, t));
-              await f.InspectAsync(async db =>
-              {
-                  Assert.Equal(1, await db.Connections.CountAsync()); Assert.Equal(2, await db.ConnectionContexts.CountAsync());
-                  Assert.Equal(2, await db.ConnectionHistories.CountAsync()); Assert.Equal(2, await db.Outbox.CountAsync());
-              });
-              f.Sql.Commands.Clear();
-              var detail = await from.GetFromJsonAsync<ConnectionDetailView>(Conns(a) + "/" + connection.ConnectionId + "?contextPageSize=1");
-              Assert.Equal(2, detail!.Contexts.TotalCount); Assert.Single(detail.Contexts.Items);
-              var history = await from.GetFromJsonAsync<PagedResult<ConnectionHistoryView>>(Conns(a) + "/" + connection.ConnectionId + "/history?pageSize=1");
-              Assert.Equal(2, history!.TotalCount); Assert.Single(history.Items);
-              var interactions = await from.GetFromJsonAsync<PagedResult<InteractionView>>(Interactions(a) + "?pageSize=2");
-              Assert.Equal(4, interactions!.TotalCount); Assert.Equal(2, interactions.Items.Count);
-              Assert.Contains(f.Sql.Commands, sql => sql.Contains("LIMIT", StringComparison.OrdinalIgnoreCase));
-              Assert.DoesNotContain(f.Sql.Commands, sql => sql.TrimStart().StartsWith("UPDATE ", StringComparison.OrdinalIgnoreCase) || sql.TrimStart().StartsWith("INSERT ", StringComparison.OrdinalIgnoreCase));
-              Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(Conns(c) + "/" + connection.ConnectionId)).StatusCode);
-              Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(Conns(c) + "/" + connection.ConnectionId + "/history")).StatusCode);
-              Assert.Equal(0, (await other.GetFromJsonAsync<PagedResult<InteractionView>>(Interactions(c)))!.TotalCount);
-              Assert.Equal(HttpStatusCode.Forbidden, (await to.GetAsync(Conns(a))).StatusCode);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: NetworkingTests
-    function_name: Multiple Contexts Connected Pair Adds Only New Provenance And History Is Private Paged Read Only
-    sheet_name_hint: B2B - Networking
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: await Seed(f, t, a, b, c); await f.SendAsync(FoundationFactory.Membership(t2, a)); await
-      f.SendAsync(FoundationFactory.Membership(t2, b));'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: connection, reused.'
-    - 'Observed equality: 1, await db.Connections.CountAsync().'
-    - 'Observed equality: 2, await db.ConnectionContexts.CountAsync().'
-    - 'Observed equality: 2, await db.ConnectionHistories.CountAsync().'
-    - 'Observed equality: 2, await db.Outbox.CountAsync().'
-    - 'Observed equality: 2, detail!.Contexts.TotalCount.'
-    - 'Exactly one matching record/value: detail.Contexts.Items.'
-    - 'Observed equality: 2, history!.TotalCount.'
-    - 'Exactly one matching record/value: history.Items.'
-    - 'Observed equality: 4, interactions!.TotalCount.'
-    - 'Observed equality: 2, interactions.Items.Count.'
-    - 'Required predicate: Assert.Contains(f.Sql.Commands, sql => sql.Contains("LIMIT", StringComparison.OrdinalIgnoreCase)).'
-    - 'Excluded from output/state: f.Sql.Commands, sql => sql.TrimStart().StartsWith("UPDATE ", StringComparison.OrdinalIgnoreCase) || sql.TrimStart().StartsWith("INSERT
-      ", StringComparison.OrdinalIgnoreCase).'
-    - 'Observed equality: HttpStatusCode.NotFound, (await other.GetAsync(Conns(c) + "/" + connection.ConnectionId)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await other.GetAsync(Conns(c) + "/" + connection.ConnectionId + "/history")).StatusCode.'
-    - 'Observed equality: 0, (await other.GetFromJsonAsync<PagedResult<InteractionView>>(Interactions(c)))!.TotalCount.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await to.GetAsync(Conns(a))).StatusCode.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-030
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify request Connection Parent Context History Outbox Rollback And Reason Are Atomic. Required observable result: Observed
-      equality: HttpStatusCode.InternalServerError, (await Request(from, a, b, t, reason: " Public reason ")).StatusCode.'
-    description: 'Verify request Connection Parent Context History Outbox Rollback And Reason Are Atomic. Required observable result: Observed
-      equality: HttpStatusCode.InternalServerError, (await Request(from, a, b, t, reason: " Public reason ")).StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - DATA_INTEGRITY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.RequestConnection_ParentContextHistoryOutboxRollbackAndReasonAreAtomic
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/NetworkingTests.cs
-    source_test_line: 93
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task RequestConnection_ParentContextHistoryOutboxRollbackAndReasonAreAtomic()
-          {
-              await using var f = Factory(); await f.InitializeAsync();
-              var t = Guid.NewGuid(); var a = Guid.NewGuid(); var b = Guid.NewGuid(); await Seed(f, t, a, b);
-              using var from = Business(f, a);
-              f.Sql.FailOutboxWrites = true;
-              Assert.Equal(HttpStatusCode.InternalServerError, (await Request(from, a, b, t, reason: " Public reason ")).StatusCode);
-              f.Sql.FailOutboxWrites = false;
-              await f.InspectAsync(async db =>
-              {
-                  Assert.Empty(await db.Connections.ToListAsync()); Assert.Empty(await db.ConnectionContexts.ToListAsync());
-                  Assert.Empty(await db.ConnectionHistories.ToListAsync()); Assert.Empty(await db.Outbox.ToListAsync());
-              });
-              var connection = await Read<ConnectionView>(await Request(from, a, b, t, reason: " Public reason "));
-              Assert.Equal("PENDING", connection.Status); Assert.Equal(a, connection.RequestedByCompanyId); Assert.Equal(0, connection.Version);
-              await f.InspectAsync(async db =>
-              {
-                  var context = await db.ConnectionContexts.SingleAsync(); Assert.Equal(connection.ConnectionId, context.ConnectionId);
-                  Assert.Equal(t, context.TenantId); Assert.Equal("DIRECT", context.SourceType); Assert.Null(context.SourceRefId);
-                  var history = await db.ConnectionHistories.SingleAsync(); Assert.Null(history.FromStatus); Assert.Equal("PENDING", history.ToStatus);
-                  Assert.Equal("Public reason", history.Reason); Assert.NotNull(history.ChangedByAccountId);
-                  Assert.Equal("PENDING", (await db.Outbox.SingleAsync()).Status);
-              });
-              var historyPage = await from.GetFromJsonAsync<PagedResult<ConnectionHistoryView>>(Conns(a) + "/" + connection.ConnectionId + "/history");
-              Assert.Single(historyPage!.Items);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: NetworkingTests
-    function_name: Request Connection Parent Context History Outbox Rollback And Reason Are Atomic
-    sheet_name_hint: B2B - Networking
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.InternalServerError, (await Request(from, a, b, t, reason: " Public reason ")).StatusCode.'
-    - 'No matching records/values: await db.Connections.ToListAsync().'
-    - 'No matching records/values: await db.ConnectionContexts.ToListAsync().'
-    - 'No matching records/values: await db.ConnectionHistories.ToListAsync().'
-    - 'No matching records/values: await db.Outbox.ToListAsync().'
-    - 'Observed equality: "PENDING", connection.Status.'
-    - 'Observed equality: a, connection.RequestedByCompanyId.'
-    - 'Observed equality: 0, connection.Version.'
-    - 'Observed equality: connection.ConnectionId, context.ConnectionId.'
-    - 'Observed equality: t, context.TenantId.'
-    - 'Observed equality: "DIRECT", context.SourceType.'
-    - 'Required predicate: Assert.Null(context.SourceRefId).'
-    - 'Required predicate: Assert.Null(history.FromStatus).'
-    - 'Observed equality: "PENDING", history.ToStatus.'
-    - 'Observed equality: "Public reason", history.Reason.'
-    - 'Required predicate: Assert.NotNull(history.ChangedByAccountId).'
-    - 'Observed equality: "PENDING", (await db.Outbox.SingleAsync()).Status.'
-    - 'Exactly one matching record/value: historyPage!.Items.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-031
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify reversed Duplicate Pair Self And Requester Cannot Create Or Accept Again. Required observable result: Observed equality:
-      HttpStatusCode.Conflict, (await Request(to, b, a, t)).StatusCode.'
-    description: 'Verify reversed Duplicate Pair Self And Requester Cannot Create Or Accept Again. Required observable result: Observed equality:
-      HttpStatusCode.Conflict, (await Request(to, b, a, t)).StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - IDEMPOTENCY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.ReversedDuplicatePair_SelfAndRequesterCannotCreateOrAcceptAgain
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/NetworkingTests.cs
-    source_test_line: 120
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task ReversedDuplicatePair_SelfAndRequesterCannotCreateOrAcceptAgain()
-          {
-              await using var f = Factory(); await f.InitializeAsync();
-              var t = Guid.NewGuid(); var a = Guid.NewGuid(); var b = Guid.NewGuid(); await Seed(f, t, a, b);
-              using var from = Business(f, a); using var to = Business(f, b);
-              var connection = await Read<ConnectionView>(await Request(from, a, b, t));
-              Assert.Equal(HttpStatusCode.Conflict, (await Request(to, b, a, t)).StatusCode);
-              Assert.Equal(HttpStatusCode.Conflict, (await Request(from, a, b, t)).StatusCode);
-              Assert.Equal(HttpStatusCode.BadRequest, (await Request(from, a, a, t)).StatusCode);
-              Assert.Equal(HttpStatusCode.Forbidden, (await Change(from, a, connection, "accept", 0)).StatusCode);
-              Assert.Equal(HttpStatusCode.Forbidden, (await Change(from, a, connection, "decline", 0)).StatusCode);
-              await f.InspectAsync(async db => Assert.Equal(1, await db.Connections.CountAsync()));
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: NetworkingTests
-    function_name: Reversed Duplicate Pair Self And Requester Cannot Create Or Accept Again
-    sheet_name_hint: B2B - Networking
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.Conflict, (await Request(to, b, a, t)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Conflict, (await Request(from, a, b, t)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.BadRequest, (await Request(from, a, a, t)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await Change(from, a, connection, "accept", 0)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await Change(from, a, connection, "decline", 0)).StatusCode.'
-    - 'Observed equality: 1, await db.Connections.CountAsync().'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-032
-    service_code: B2B
-    feature: Networking
-    requirement_area: Networking
-    test_requirement: 'Verify schema Sixteen Tables Seven Restricted Internal Fks Canonical Columns Indexes And No Future Tables. Required observable
-      result: Observed equality: 7, fks.Length.'
-    description: 'Verify schema Sixteen Tables Seven Restricted Internal Fks Canonical Columns Indexes And No Future Tables. Required observable
-      result: Observed equality: 7, fks.Length.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - TENANT_ISOLATION
-    - DATA_INTEGRITY
-    - API_CONTRACT
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: NetworkingTests.Schema_SixteenTablesSevenRestrictedInternalFksCanonicalColumnsIndexesAndNoFutureTables
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/NetworkingTests.cs
-    source_test_line: 252
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public void Schema_SixteenTablesSevenRestrictedInternalFksCanonicalColumnsIndexesAndNoFutureTables()
-          {
-              using var db = new DesignTimeDbContextFactory().CreateDbContext([]);
-              var model = db.GetService<Microsoft.EntityFrameworkCore.Metadata.IDesignTimeModel>().Model;
-              var names = model.GetEntityTypes().Select(x => x.GetTableName()!).Order().ToArray();
-              Assert.Equal(new[] { "BusinessIntroduction", "BusinessNeed", "BusinessNeedScope", "CompanyCapabilityProjection",
-                  "CompanyIndustryProjection", "CompanyMembershipProjection", "CompanySearchProjection", "Connection", "ConnectionContext",
-                  "ConnectionHistory", "InboxMessage", "OpportunityInvitation", "OutboxMessage", "SavedOpportunity", "TradeOpportunity", "TradeOpportunityRequirement" }, names);
-              var fks = model.GetEntityTypes().SelectMany(x => x.GetForeignKeys()).ToArray();
-              Assert.Equal(7, fks.Length); Assert.All(fks, x => Assert.Equal(DeleteBehavior.Restrict, x.DeleteBehavior));
-              Assert.All(fks, x => Assert.Contains(x.PrincipalEntityType.ClrType, new[] { typeof(BusinessNeed), typeof(TradeOpportunity), typeof(Connection) }));
-              var connection = model.FindEntityType(typeof(Connection))!;
-              Assert.Empty(connection.GetForeignKeys());
-              Assert.Equal(new[] { "ClosedAt", "CompanyAId", "CompanyBId", "ConnectedAt", "ConnectionId", "RequestedAt", "RequestedByCompanyId", "Status", "Version" },
-                  connection.GetProperties().Select(x => x.Name).Order());
-              Assert.Contains(connection.GetIndexes(), x => x.IsUnique && x.Properties.Select(p => p.Name).SequenceEqual(new[] { "CompanyAId", "CompanyBId" }));
-              Assert.Contains(connection.GetIndexes(), x => x.Properties.Select(p => p.Name).SequenceEqual(new[] { "Status" }));
-              Assert.True(connection.FindProperty("Version")!.IsConcurrencyToken); Assert.Equal(0L, connection.FindProperty("Version")!.GetDefaultValue());
-              var intro = model.FindEntityType(typeof(BusinessIntroduction))!;
-              Assert.Equal(new[] { "BusinessNeedId", "CreatedAt", "FromCompanyId", "IntroducerId", "IntroducerType", "IntroductionId", "Message", "Status", "ToCompanyId", "TradeOpportunityId" },
-                  intro.GetProperties().Select(x => x.Name).Order());
-              Assert.Equal(2, intro.GetForeignKeys().Count()); Assert.All(intro.GetForeignKeys(), x => Assert.False(x.IsRequired));
-              var context = model.FindEntityType(typeof(ConnectionContext))!;
-              Assert.Equal(6, context.GetProperties().Count()); Assert.DoesNotContain(context.GetIndexes(), x => x.IsUnique);
-              Assert.Equal(7, model.FindEntityType(typeof(ConnectionHistory))!.GetProperties().Count());
-              Assert.Contains(model.FindEntityType(typeof(ConnectionHistory))!.GetIndexes(), x => x.Properties.Select(p => p.Name).SequenceEqual(new[] { "ConnectionId", "OccurredAt" }));
-              foreach (var type in new[] { typeof(BusinessIntroduction), typeof(Connection), typeof(ConnectionContext), typeof(ConnectionHistory) })
-                  foreach (var p in model.FindEntityType(type)!.GetProperties())
-                  {
-                      var scalar = Nullable.GetUnderlyingType(p.ClrType) ?? p.ClrType;
-                      if (scalar == typeof(Guid)) Assert.Equal("uuid", p.GetColumnType());
-                      if (scalar == typeof(DateTimeOffset)) Assert.Equal("timestamp with time zone", p.GetColumnType());
-                  }
-              Assert.Equal(new[] { "BUSINESS_NEED", "DIRECT", "EVENT", "INTRODUCTION", "TRADE_OPPORTUNITY" }, NetworkingPolicy.SourceTypes.Order());
-              var migrations = db.GetService<IMigrationsAssembly>(); Assert.Equal(4, migrations.Migrations.Count);
-              var migration = migrations.CreateMigration(Assert.Single(migrations.Migrations, x => x.Key.EndsWith("_AddIntroductionsAndConnections", StringComparison.Ordinal)).Value, db.Database.ProviderName!);
-              var tables = migration.UpOperations.OfType<CreateTableOperation>().ToArray();
-              Assert.Equal(4, tables.Length); Assert.Equal(4, tables.Sum(x => x.ForeignKeys.Count));
-              Assert.Single(migration.UpOperations.OfType<CreateIndexOperation>(), x => x.IsUnique);
-              Assert.False(db.Database.HasPendingModelChanges());
-              Assert.Contains("ConnectionHistory", db.GetService<IMigrator>().GenerateScript());
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: NetworkingTests
-    function_name: Schema Sixteen Tables Seven Restricted Internal Fks Canonical Columns Indexes And No Future Tables
-    sheet_name_hint: B2B - Networking
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: new[] { "BusinessIntroduction", "BusinessNeed", "BusinessNeedScope", "CompanyCapabilityProjection", "CompanyIndustryProjection",
-      "CompanyMembershipProjection", "CompanySearchProjection", "Connection", "ConnectionContext", "ConnectionHistory", "InboxMessage", "OpportunityInvitation",
-      "OutboxMessage", "SavedOpportunity", "TradeOpportunity", "TradeOpportunityRequirement" }, names.'
-    - 'Observed equality: 7, fks.Length.'
-    - 'Required predicate: Assert.All(fks, x => Assert.Equal(DeleteBehavior.Restrict, x.DeleteBehavior)).'
-    - 'Observed equality: DeleteBehavior.Restrict, x.DeleteBehavior.'
-    - 'Required predicate: Assert.All(fks, x => Assert.Contains(x.PrincipalEntityType.ClrType, new[] { typeof(BusinessNeed), typeof(TradeOpportunity),
-      typeof(Connection) })).'
-    - 'Required predicate: Assert.Contains(x.PrincipalEntityType.ClrType, new[] { typeof(BusinessNeed), typeof(TradeOpportunity), typeof(Connection)
-      }).'
-    - 'No matching records/values: connection.GetForeignKeys().'
-    - 'Observed equality: new[] { "ClosedAt", "CompanyAId", "CompanyBId", "ConnectedAt", "ConnectionId", "RequestedAt", "RequestedByCompanyId",
-      "Status", "Version" }, connection.GetProperties().Select(x => x.Name).Order().'
-    - 'Required predicate: Assert.Contains(connection.GetIndexes(), x => x.IsUnique && x.Properties.Select(p => p.Name).SequenceEqual(new[] {
-      "CompanyAId", "CompanyBId" })).'
-    - 'Required predicate: Assert.Contains(connection.GetIndexes(), x => x.Properties.Select(p => p.Name).SequenceEqual(new[] { "Status" })).'
-    - 'Required predicate: Assert.True(connection.FindProperty("Version")!.IsConcurrencyToken).'
-    - 'Observed equality: 0L, connection.FindProperty("Version")!.GetDefaultValue().'
-    - 'Observed equality: new[] { "BusinessNeedId", "CreatedAt", "FromCompanyId", "IntroducerId", "IntroducerType", "IntroductionId", "Message",
-      "Status", "ToCompanyId", "TradeOpportunityId" }, intro.GetProperties().Select(x => x.Name).Order().'
-    - 'Observed equality: 2, intro.GetForeignKeys().Count().'
-    - 'Required predicate: Assert.All(intro.GetForeignKeys(), x => Assert.False(x.IsRequired)).'
-    - 'Required predicate: Assert.False(x.IsRequired).'
-    - 'Observed equality: 6, context.GetProperties().Count().'
-    - 'Excluded from output/state: context.GetIndexes(), x => x.IsUnique.'
-    - 'Observed equality: 7, model.FindEntityType(typeof(ConnectionHistory))!.GetProperties().Count().'
-    - 'Required predicate: Assert.Contains(model.FindEntityType(typeof(ConnectionHistory))!.GetIndexes(), x => x.Properties.Select(p => p.Name).SequenceEqual(new[]
-      { "ConnectionId", "OccurredAt" })).'
-    - 'Observed equality: "uuid", p.GetColumnType().'
-    - 'Observed equality: "timestamp with time zone", p.GetColumnType().'
-    - 'Observed equality: new[] { "BUSINESS_NEED", "DIRECT", "EVENT", "INTRODUCTION", "TRADE_OPPORTUNITY" }, NetworkingPolicy.SourceTypes.Order().'
-    - 'Observed equality: 4, migrations.Migrations.Count.'
-    - 'Exactly one matching record/value: migrations.Migrations, x => x.Key.EndsWith("_AddIntroductionsAndConnections", StringComparison.Ordinal).'
-    - 'Observed equality: 4, tables.Length.'
-    - 'Observed equality: 4, tables.Sum(x => x.ForeignKeys.Count).'
-    - 'Exactly one matching record/value: migration.UpOperations.OfType<CreateIndexOperation>(), x => x.IsUnique.'
-    - 'Required predicate: Assert.False(db.Database.HasPendingModelChanges()).'
-    - 'Required predicate: Assert.Contains("ConnectionHistory", db.GetService<IMigrator>().GenerateScript()).'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-033
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify bookmarks Validate Both Objects Reject Duplicates And Private Data And Recheck List Visibility. Required observable
-      result: Observed equality: HttpStatusCode.Created, needResponse.StatusCode.'
-    description: 'Verify bookmarks Validate Both Objects Reject Duplicates And Private Data And Recheck List Visibility. Required observable result:
-      Observed equality: HttpStatusCode.Created, needResponse.StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - VALIDATION
-    - IDEMPOTENCY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.Bookmarks_ValidateBothObjectsRejectDuplicatesAndPrivateDataAndRecheckListVisibility
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/OpportunityTests.cs
-    source_test_line: 206
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task Bookmarks_ValidateBothObjectsRejectDuplicatesAndPrivateDataAndRecheckListVisibility()
-          {
-              await using var factory = Factory(); await factory.InitializeAsync();
-              var tenant = Guid.NewGuid(); var company = Guid.NewGuid(); var ownerCompany = Guid.NewGuid();
-              await SeedAsync(factory, company, tenant); await SeedAsync(factory, ownerCompany, tenant);
-              using var admin = Manager(factory, tenant); using var viewer = Business(factory, company); using var owner = Business(factory, ownerCompany);
-              var opportunity = await OpenAsync(admin, tenant, Input());
-              var opportunitySaved = await SaveAsync(viewer, company, "TRADE_OPPORTUNITY", opportunity.TradeOpportunityId);
-              var needResponse = await owner.PostAsJsonAsync($"/api/companies/{ownerCompany}/b2b/needs",
-                  new BusinessNeedInput("Shared need", "Description", "BUY", "ASSOCIATION_SCOPED", AssociationScopeTenantIds: [tenant]));
-              Assert.Equal(HttpStatusCode.Created, needResponse.StatusCode);
-              var need = (await needResponse.Content.ReadFromJsonAsync<Application.BusinessNeeds.BusinessNeedView>())!;
-              var activeNeed = await ReadAsync<Application.BusinessNeeds.BusinessNeedView>(await owner.PostAsJsonAsync(
-                  $"/api/companies/{ownerCompany}/b2b/needs/{need.BusinessNeedId}/activate", new BusinessNeedVersionInput(need.Version)));
-              await SaveAsync(viewer, company, "BUSINESS_NEED", need.BusinessNeedId);
-              var duplicate = await viewer.PostAsJsonAsync(Saved(company), new SavedOpportunityInput("TRADE_OPPORTUNITY", opportunity.TradeOpportunityId));
-              Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
-              Assert.Equal(HttpStatusCode.BadRequest, (await viewer.PostAsJsonAsync(Saved(company), new SavedOpportunityInput("COMPANY", company))).StatusCode);
-              Assert.Equal(HttpStatusCode.NotFound, (await viewer.PostAsJsonAsync(Saved(company), new SavedOpportunityInput("BUSINESS_NEED", Guid.NewGuid()))).StatusCode);
-              var privateResponse = await owner.PostAsJsonAsync($"/api/companies/{ownerCompany}/b2b/needs", new BusinessNeedInput("Private", "Secret", "BUY", "PRIVATE"));
-              var privateNeed = (await privateResponse.Content.ReadFromJsonAsync<Application.BusinessNeeds.BusinessNeedView>())!;
-              Assert.Equal(HttpStatusCode.NotFound, (await viewer.PostAsJsonAsync(Saved(company), new SavedOpportunityInput("BUSINESS_NEED", privateNeed.BusinessNeedId))).StatusCode);
-              var hiddenOpportunity = await OpenAsync(admin, tenant, Input("INVITED_ONLY"));
-              Assert.Equal(HttpStatusCode.NotFound, (await viewer.PostAsJsonAsync(Saved(company), new SavedOpportunityInput("TRADE_OPPORTUNITY", hiddenOpportunity.TradeOpportunityId))).StatusCode);
-              var result = await viewer.GetFromJsonAsync<PagedResult<SavedOpportunityView>>(Saved(company));
-              Assert.Equal(2, result!.TotalCount); Assert.All(result.Items, x => Assert.False(string.IsNullOrWhiteSpace(x.Title)));
-              Assert.Equal(1, (await viewer.GetFromJsonAsync<PagedResult<SavedOpportunityView>>(Saved(company) + "?objectType=BUSINESS_NEED&pageSize=1"))!.TotalCount);
-              using var anotherAccount = Business(factory, company);
-              Assert.Equal(HttpStatusCode.NotFound, (await anotherAccount.DeleteAsync(Saved(company) + "/" + opportunitySaved.SavedOpportunityId)).StatusCode);
-              Assert.Equal(0, (await anotherAccount.GetFromJsonAsync<PagedResult<SavedOpportunityView>>(Saved(company)))!.TotalCount);
-              await ReadAsync<TradeOpportunityView>(await ChangeAsync(admin, tenant, opportunity, "close"));
-              await ReadAsync<Application.BusinessNeeds.BusinessNeedView>(await owner.PostAsJsonAsync(
-                  $"/api/companies/{ownerCompany}/b2b/needs/{need.BusinessNeedId}/pause", new BusinessNeedVersionInput(activeNeed.Version)));
-              Assert.Equal(0, (await viewer.GetFromJsonAsync<PagedResult<SavedOpportunityView>>(Saved(company)))!.TotalCount);
-              Assert.Equal(HttpStatusCode.NoContent, (await viewer.DeleteAsync(Saved(company) + "/" + opportunitySaved.SavedOpportunityId)).StatusCode);
-              await factory.InspectAsync(async db =>
-              {
-                  Assert.Equal(1, await db.SavedOpportunities.CountAsync()); Assert.Equal(2, await db.TradeOpportunities.CountAsync());
-                  Assert.Equal(2, await db.BusinessNeeds.CountAsync()); Assert.Empty(await db.OpportunityInvitations.ToListAsync());
-              });
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: OpportunityTests
-    function_name: Bookmarks Validate Both Objects Reject Duplicates And Private Data And Recheck List Visibility
-    sheet_name_hint: B2B - Opportunity
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: var needResponse = await owner.PostAsJsonAsync($"/api/companies/{ownerCompany}/b2b/needs",'
-    - 'Send backend request with stated route/payload: var activeNeed = await ReadAsync<Application.BusinessNeeds.BusinessNeedView>(await owner.PostAsJsonAsync('
-    - 'Send backend request with stated route/payload: var duplicate = await viewer.PostAsJsonAsync(Saved(company), new SavedOpportunityInput("TRADE_OPPORTUNITY",
-      opportunity.TradeOpportunityId));'
-    - 'Send backend request with stated route/payload: var privateResponse = await owner.PostAsJsonAsync($"/api/companies/{ownerCompany}/b2b/needs",
-      new BusinessNeedInput("Private", "Secret", "BUY", "PRIVATE"));'
-    - 'Send backend request with stated route/payload: await ReadAsync<Application.BusinessNeeds.BusinessNeedView>(await owner.PostAsJsonAsync('
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.Created, needResponse.StatusCode.'
-    - 'Observed equality: HttpStatusCode.Conflict, duplicate.StatusCode.'
-    - 'Observed equality: HttpStatusCode.BadRequest, (await viewer.PostAsJsonAsync(Saved(company), new SavedOpportunityInput("COMPANY", company))).StatusCode.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await viewer.PostAsJsonAsync(Saved(company), new SavedOpportunityInput("BUSINESS_NEED", Guid.NewGuid()))).StatusCode.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await viewer.PostAsJsonAsync(Saved(company), new SavedOpportunityInput("BUSINESS_NEED", privateNeed.BusinessNeedId))).StatusCode.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await viewer.PostAsJsonAsync(Saved(company), new SavedOpportunityInput("TRADE_OPPORTUNITY",
-      hiddenOpportunity.TradeOpportunityId))).StatusCode.'
-    - 'Observed equality: 2, result!.TotalCount.'
-    - 'Required predicate: Assert.All(result.Items, x => Assert.False(string.IsNullOrWhiteSpace(x.Title))).'
-    - 'Required predicate: Assert.False(string.IsNullOrWhiteSpace(x.Title)).'
-    - 'Observed equality: 1, (await viewer.GetFromJsonAsync<PagedResult<SavedOpportunityView>>(Saved(company) + "?objectType=BUSINESS_NEED&pageSize=1"))!.TotalCount.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await anotherAccount.DeleteAsync(Saved(company) + "/" + opportunitySaved.SavedOpportunityId)).StatusCode.'
-    - 'Observed equality: 0, (await anotherAccount.GetFromJsonAsync<PagedResult<SavedOpportunityView>>(Saved(company)))!.TotalCount.'
-    - 'Observed equality: 0, (await viewer.GetFromJsonAsync<PagedResult<SavedOpportunityView>>(Saved(company)))!.TotalCount.'
-    - 'Observed equality: HttpStatusCode.NoContent, (await viewer.DeleteAsync(Saved(company) + "/" + opportunitySaved.SavedOpportunityId)).StatusCode.'
-    - 'Observed equality: 1, await db.SavedOpportunities.CountAsync().'
-    - 'Observed equality: 2, await db.TradeOpportunities.CountAsync().'
-    - 'Observed equality: 2, await db.BusinessNeeds.CountAsync().'
-    - 'No matching records/values: await db.OpportunityInvitations.ToListAsync().'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-034
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify create Draft Requirements Trusted Association And Tenant Boundary Are Atomic. Required observable result: Observed
-      equality: tenant, opportunity.TenantId.'
-    description: 'Verify create Draft Requirements Trusted Association And Tenant Boundary Are Atomic. Required observable result: Observed equality:
-      tenant, opportunity.TenantId.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - VALIDATION
-    - API_CONTRACT
-    - RELIABILITY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.Create_DraftRequirementsTrustedAssociationAndTenantBoundaryAreAtomic
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/OpportunityTests.cs
-    source_test_line: 19
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task Create_DraftRequirementsTrustedAssociationAndTenantBoundaryAreAtomic()
-          {
-              await using var factory = Factory();
-              await factory.InitializeAsync();
-              var tenant = Guid.NewGuid();
-              using var admin = Manager(factory, tenant);
-              var opportunity = await CreateAsync(admin, tenant, Input() with
-              { Requirements = [new("CAPABILITY", "  CNC  ", true), new("CAPABILITY", "  CNC  ", true)] });
-              Assert.Equal(tenant, opportunity.TenantId); Assert.Equal("DRAFT", opportunity.Status);
-              Assert.NotEqual(Guid.Empty, opportunity.CreatedByAccountId);
-              Assert.Equal("CNC", Assert.Single(opportunity.Requirements).RequirementText);
-              await factory.InspectAsync(async db =>
-              {
-                  Assert.Equal(1, await db.TradeOpportunities.CountAsync());
-                  Assert.Equal(1, await db.TradeOpportunityRequirements.CountAsync());
-                  Assert.Equal("PENDING", (await db.Outbox.SingleAsync()).Status);
-              });
-              Assert.Equal(HttpStatusCode.Forbidden, (await admin.PostAsJsonAsync(Route(Guid.NewGuid()), Input())).StatusCode);
-              using var owner = Business(factory, Guid.NewGuid());
-              Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(Route(tenant), Input())).StatusCode);
-              using var noPermission = Manager(factory, tenant, staff: true, permission: false);
-              Assert.Equal(HttpStatusCode.Forbidden, (await noPermission.PostAsJsonAsync(Route(tenant), Input())).StatusCode);
-              using var staff = Manager(factory, tenant, staff: true);
-              Assert.Equal(HttpStatusCode.Created, (await staff.PostAsJsonAsync(Route(tenant), Input())).StatusCode);
-              var managed = await admin.GetFromJsonAsync<PagedResult<TradeOpportunityView>>(Route(tenant) + "/management?status=DRAFT");
-              Assert.Equal(2, managed!.TotalCount);
-              // Even with synthetic validated claims, the default production boundary denies the absent IAM contract.
-              await using var productionBoundary = new FoundationFactory(new TestClock());
-              await productionBoundary.InitializeAsync();
-              using var blocked = Manager(productionBoundary, tenant);
-              var unavailable = await blocked.PostAsJsonAsync(Route(tenant), Input());
-              Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
-              Assert.Contains("B2B_PERMISSION_CATALOG_DEPENDENCY", await unavailable.Content.ReadAsStringAsync());
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: OpportunityTests
-    function_name: Create Draft Requirements Trusted Association And Tenant Boundary Are Atomic
-    sheet_name_hint: B2B - Opportunity
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: var unavailable = await blocked.PostAsJsonAsync(Route(tenant), Input());'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: tenant, opportunity.TenantId.'
-    - 'Observed equality: "DRAFT", opportunity.Status.'
-    - 'Required predicate: Assert.NotEqual(Guid.Empty, opportunity.CreatedByAccountId).'
-    - 'Observed equality: "CNC", Assert.Single(opportunity.Requirements).RequirementText.'
-    - 'Exactly one matching record/value: opportunity.Requirements.'
-    - 'Observed equality: 1, await db.TradeOpportunities.CountAsync().'
-    - 'Observed equality: 1, await db.TradeOpportunityRequirements.CountAsync().'
-    - 'Observed equality: "PENDING", (await db.Outbox.SingleAsync()).Status.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await admin.PostAsJsonAsync(Route(Guid.NewGuid()), Input())).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(Route(tenant), Input())).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await noPermission.PostAsJsonAsync(Route(tenant), Input())).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Created, (await staff.PostAsJsonAsync(Route(tenant), Input())).StatusCode.'
-    - 'Observed equality: 2, managed!.TotalCount.'
-    - 'Observed equality: HttpStatusCode.ServiceUnavailable, unavailable.StatusCode.'
-    - 'Required predicate: Assert.Contains("B2B_PERMISSION_CATALOG_DEPENDENCY", await unavailable.Content.ReadAsStringAsync()).'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-035
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify effective Expiry Hides Open Opportunity And Makes Invitation Unusable Without Read Writes. Required observable result:
-      Observed equality: 0, (await viewer.GetFromJsonAsync<PagedResult<TradeOpportunityView>>(Route(tenant)))!.TotalCount.'
-    description: 'Verify effective Expiry Hides Open Opportunity And Makes Invitation Unusable Without Read Writes. Required observable result:
-      Observed equality: 0, (await viewer.GetFromJsonAsync<PagedResult<TradeOpportunityView>>(Route(tenant)))!.TotalCount.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - API_CONTRACT
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.EffectiveExpiry_HidesOpenOpportunityAndMakesInvitationUnusableWithoutReadWrites
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/OpportunityTests.cs
-    source_test_line: 249
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task EffectiveExpiry_HidesOpenOpportunityAndMakesInvitationUnusableWithoutReadWrites()
-          {
-              var clock = new TestClock(); await using var factory = Factory(clock); await factory.InitializeAsync();
-              var tenant = Guid.NewGuid(); var company = Guid.NewGuid(); await SeedAsync(factory, company, tenant);
-              using var admin = Manager(factory, tenant); using var viewer = Business(factory, company);
-              var opportunity = await OpenAsync(admin, tenant, Input("INVITED_ONLY") with { ValidUntil = clock.Now.AddHours(1) });
-              var invitation = await InviteAsync(admin, tenant, opportunity, company);
-              await SaveAsync(viewer, company, "TRADE_OPPORTUNITY", opportunity.TradeOpportunityId);
-              clock.Now = clock.Now.AddHours(1);
-              factory.Sql.Commands.Clear();
-              Assert.Equal(0, (await viewer.GetFromJsonAsync<PagedResult<TradeOpportunityView>>(Route(tenant)))!.TotalCount);
-              Assert.Equal(HttpStatusCode.NotFound, (await viewer.GetAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId)).StatusCode);
-              Assert.Equal(0, (await viewer.GetFromJsonAsync<PagedResult<SavedOpportunityView>>(Saved(company)))!.TotalCount);
-              Assert.DoesNotContain(factory.Sql.Commands, sql => sql.TrimStart().StartsWith("UPDATE ", StringComparison.OrdinalIgnoreCase) || sql.TrimStart().StartsWith("INSERT ", StringComparison.OrdinalIgnoreCase));
-              Assert.Equal(HttpStatusCode.Conflict, (await RespondAsync(viewer, company, invitation, "accept")).StatusCode);
-              Assert.Equal(HttpStatusCode.Conflict, (await RespondAsync(viewer, company, invitation, "decline")).StatusCode);
-              Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId + "/invitations", new InviteCompanyInput(company))).StatusCode);
-              await factory.InspectAsync(async db =>
-              {
-                  Assert.Equal("OPEN", (await db.TradeOpportunities.SingleAsync()).Status);
-                  Assert.Equal("PENDING", (await db.OpportunityInvitations.SingleAsync()).Status);
-                  Assert.Equal(3, await db.Outbox.CountAsync());
-              });
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: OpportunityTests
-    function_name: Effective Expiry Hides Open Opportunity And Makes Invitation Unusable Without Read Writes
-    sheet_name_hint: B2B - Opportunity
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: 0, (await viewer.GetFromJsonAsync<PagedResult<TradeOpportunityView>>(Route(tenant)))!.TotalCount.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await viewer.GetAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId)).StatusCode.'
-    - 'Observed equality: 0, (await viewer.GetFromJsonAsync<PagedResult<SavedOpportunityView>>(Saved(company)))!.TotalCount.'
-    - 'Excluded from output/state: factory.Sql.Commands, sql => sql.TrimStart().StartsWith("UPDATE ", StringComparison.OrdinalIgnoreCase) || sql.TrimStart().StartsWith("INSERT
-      ", StringComparison.OrdinalIgnoreCase).'
-    - 'Observed equality: HttpStatusCode.Conflict, (await RespondAsync(viewer, company, invitation, "accept")).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Conflict, (await RespondAsync(viewer, company, invitation, "decline")).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Conflict, (await admin.PostAsJsonAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId + "/invitations",
-      new InviteCompanyInput(company))).StatusCode.'
-    - 'Observed equality: "OPEN", (await db.TradeOpportunities.SingleAsync()).Status.'
-    - 'Observed equality: "PENDING", (await db.OpportunityInvitations.SingleAsync()).Status.'
-    - 'Observed equality: 3, await db.Outbox.CountAsync().'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-036
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify invitation Response Requires Invited Owner And Pending State Rolls Back And Creates No Connection. Required observable
-      result: Observed equality: HttpStatusCode.Forbidden, (await RespondAsync(wrong, company, invitation, "accept")).StatusCode.'
-    description: 'Verify invitation Response Requires Invited Owner And Pending State Rolls Back And Creates No Connection. Required observable
-      result: Observed equality: HttpStatusCode.Forbidden, (await RespondAsync(wrong, company, invitation, "accept")).StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - LIFECYCLE
-    - API_CONTRACT
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.InvitationResponse_RequiresInvitedOwnerAndPendingStateRollsBackAndCreatesNoConnection
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/OpportunityTests.cs
-    source_test_line: 180
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task InvitationResponse_RequiresInvitedOwnerAndPendingStateRollsBackAndCreatesNoConnection()
-          {
-              await using var factory = Factory(); await factory.InitializeAsync();
-              var tenant = Guid.NewGuid(); var company = Guid.NewGuid(); var other = Guid.NewGuid();
-              await SeedAsync(factory, company, tenant); await SeedAsync(factory, other, tenant);
-              using var admin = Manager(factory, tenant); using var viewer = Business(factory, company); using var wrong = Business(factory, other);
-              var opportunity = await OpenAsync(admin, tenant, Input("INVITED_ONLY"));
-              var invitation = await InviteAsync(admin, tenant, opportunity, company);
-              Assert.Equal(HttpStatusCode.Forbidden, (await RespondAsync(wrong, company, invitation, "accept")).StatusCode);
-              Assert.Equal(HttpStatusCode.NotFound, (await RespondAsync(wrong, other, invitation, "accept")).StatusCode);
-              factory.Sql.FailOutboxWrites = true;
-              Assert.Equal(HttpStatusCode.InternalServerError, (await RespondAsync(viewer, company, invitation, "accept")).StatusCode);
-              factory.Sql.FailOutboxWrites = false;
-              await factory.InspectAsync(async db => { var stored = await db.OpportunityInvitations.SingleAsync(); Assert.Equal("PENDING", stored.Status); Assert.Null(stored.RespondedAt); });
-              var accepted = await ReadAsync<InvitationView>(await RespondAsync(viewer, company, invitation, "accept"));
-              Assert.Equal("ACCEPTED", accepted.Status); Assert.NotNull(accepted.RespondedAt);
-              Assert.Equal(HttpStatusCode.Conflict, (await RespondAsync(viewer, company, invitation, "decline")).StatusCode);
-              Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId + "/invitations/" + invitation.OpportunityInvitationId + "/cancel", null)).StatusCode);
-              await factory.InspectAsync(async db =>
-              {
-                  Assert.Equal(4, await db.Outbox.CountAsync());
-                  Assert.Empty(await db.Connections.ToListAsync());
-              });
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: OpportunityTests
-    function_name: Invitation Response Requires Invited Owner And Pending State Rolls Back And Creates No Connection
-    sheet_name_hint: B2B - Opportunity
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.Forbidden, (await RespondAsync(wrong, company, invitation, "accept")).StatusCode.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await RespondAsync(wrong, other, invitation, "accept")).StatusCode.'
-    - 'Observed equality: HttpStatusCode.InternalServerError, (await RespondAsync(viewer, company, invitation, "accept")).StatusCode.'
-    - 'Observed equality: "PENDING", stored.Status.'
-    - 'Required predicate: Assert.Null(stored.RespondedAt).'
-    - 'Observed equality: "ACCEPTED", accepted.Status.'
-    - 'Required predicate: Assert.NotNull(accepted.RespondedAt).'
-    - 'Observed equality: HttpStatusCode.Conflict, (await RespondAsync(viewer, company, invitation, "decline")).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Conflict, (await admin.PostAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId + "/invitations/"
-      + invitation.OpportunityInvitationId + "/cancel", null)).StatusCode.'
-    - 'Observed equality: 4, await db.Outbox.CountAsync().'
-    - 'No matching records/values: await db.Connections.ToListAsync().'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-037
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify invite Duplicate Has Stable409 And Target Eligibility And Atomic Outbox Are Required. Required observable result:
-      Observed equality: HttpStatusCode.Forbidden, (await admin.PostAsJsonAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId + "/invitations",
-      new InviteCompanyInput(Guid.NewGuid()))).StatusCode.'
-    description: 'Verify invite Duplicate Has Stable409 And Target Eligibility And Atomic Outbox Are Required. Required observable result: Observed
-      equality: HttpStatusCode.Forbidden, (await admin.PostAsJsonAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId + "/invitations",
-      new InviteCompanyInput(Guid.NewGuid()))).StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - IDEMPOTENCY
-    - API_CONTRACT
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.Invite_DuplicateHasStable409AndTargetEligibilityAndAtomicOutboxAreRequired
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/OpportunityTests.cs
-    source_test_line: 160
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task Invite_DuplicateHasStable409AndTargetEligibilityAndAtomicOutboxAreRequired()
-          {
-              await using var factory = Factory(); await factory.InitializeAsync();
-              var tenant = Guid.NewGuid(); var company = Guid.NewGuid(); await SeedAsync(factory, company, tenant);
-              using var admin = Manager(factory, tenant);
-              var opportunity = await OpenAsync(admin, tenant, Input("INVITED_ONLY"));
-              Assert.Equal(HttpStatusCode.Forbidden, (await admin.PostAsJsonAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId + "/invitations", new InviteCompanyInput(Guid.NewGuid()))).StatusCode);
-              factory.Sql.FailOutboxWrites = true;
-              Assert.Equal(HttpStatusCode.InternalServerError, (await admin.PostAsJsonAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId + "/invitations", new InviteCompanyInput(company))).StatusCode);
-              factory.Sql.FailOutboxWrites = false;
-              await factory.InspectAsync(async db => Assert.Empty(await db.OpportunityInvitations.ToListAsync()));
-              await InviteAsync(admin, tenant, opportunity, company);
-              var duplicate = await admin.PostAsJsonAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId + "/invitations", new InviteCompanyInput(company));
-              Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
-              var problem = await duplicate.Content.ReadAsStringAsync();
-              Assert.Contains("DUPLICATE_OPPORTUNITY_INVITATION", problem); Assert.DoesNotContain("IX_", problem);
-              await factory.InspectAsync(async db => { Assert.Equal(1, await db.OpportunityInvitations.CountAsync()); Assert.Equal(3, await db.Outbox.CountAsync()); });
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: OpportunityTests
-    function_name: Invite Duplicate Has Stable409 And Target Eligibility And Atomic Outbox Are Required
-    sheet_name_hint: B2B - Opportunity
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: var duplicate = await admin.PostAsJsonAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId
-      + "/invitations", new InviteCompanyInput(company));'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.Forbidden, (await admin.PostAsJsonAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId + "/invitations",
-      new InviteCompanyInput(Guid.NewGuid()))).StatusCode.'
-    - 'Observed equality: HttpStatusCode.InternalServerError, (await admin.PostAsJsonAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId
-      + "/invitations", new InviteCompanyInput(company))).StatusCode.'
-    - 'No matching records/values: await db.OpportunityInvitations.ToListAsync().'
-    - 'Observed equality: HttpStatusCode.Conflict, duplicate.StatusCode.'
-    - 'Required predicate: Assert.Contains("DUPLICATE_OPPORTUNITY_INVITATION", problem).'
-    - 'Excluded from output/state: "IX_", problem.'
-    - 'Observed equality: 1, await db.OpportunityInvitations.CountAsync().'
-    - 'Observed equality: 3, await db.Outbox.CountAsync().'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-038
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify invited Only Pending Accepted Can View Uninvited Declined And Cancelled Cannot. Required observable result: Observed
-      equality: HttpStatusCode.NotFound, (await viewer.GetAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId)).StatusCode.'
-    description: 'Verify invited Only Pending Accepted Can View Uninvited Declined And Cancelled Cannot. Required observable result: Observed
-      equality: HttpStatusCode.NotFound, (await viewer.GetAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId)).StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - LIFECYCLE
-    - API_CONTRACT
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.InvitedOnly_PendingAcceptedCanViewUninvitedDeclinedAndCancelledCannot
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/OpportunityTests.cs
-    source_test_line: 135
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task InvitedOnly_PendingAcceptedCanViewUninvitedDeclinedAndCancelledCannot()
-          {
-              await using var factory = Factory(); await factory.InitializeAsync();
-              var tenant = Guid.NewGuid(); var invited = Guid.NewGuid(); var other = Guid.NewGuid();
-              await SeedAsync(factory, invited, tenant); await SeedAsync(factory, other, tenant);
-              using var admin = Manager(factory, tenant); using var viewer = Business(factory, invited); using var uninvited = Business(factory, other);
-              var opportunity = await OpenAsync(admin, tenant, Input("INVITED_ONLY"));
-              Assert.Equal(HttpStatusCode.NotFound, (await viewer.GetAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId)).StatusCode);
-              var invitation = await InviteAsync(admin, tenant, opportunity, invited);
-              Assert.Equal(HttpStatusCode.OK, (await viewer.GetAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId)).StatusCode);
-              Assert.Equal(HttpStatusCode.NotFound, (await uninvited.GetAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId)).StatusCode);
-              await ReadAsync<InvitationView>(await RespondAsync(viewer, invited, invitation, "accept"));
-              Assert.Equal(1, (await viewer.GetFromJsonAsync<PagedResult<TradeOpportunityView>>(Route(tenant)))!.TotalCount);
-              var declinedOpportunity = await OpenAsync(admin, tenant, Input("INVITED_ONLY"));
-              var declined = await InviteAsync(admin, tenant, declinedOpportunity, invited);
-              await ReadAsync<InvitationView>(await RespondAsync(viewer, invited, declined, "decline"));
-              var cancelledOpportunity = await OpenAsync(admin, tenant, Input("INVITED_ONLY"));
-              var cancelled = await InviteAsync(admin, tenant, cancelledOpportunity, invited);
-              await ReadAsync<InvitationView>(await admin.PostAsync(Route(tenant) + "/" + cancelledOpportunity.TradeOpportunityId + "/invitations/" + cancelled.OpportunityInvitationId + "/cancel", null));
-              foreach (var hidden in new[] { declinedOpportunity, cancelledOpportunity })
-                  Assert.Equal(HttpStatusCode.NotFound, (await viewer.GetAsync(Route(tenant) + "/" + hidden.TradeOpportunityId)).StatusCode);
-              Assert.Equal(3, (await viewer.GetFromJsonAsync<PagedResult<InvitationView>>(Invitations(invited)))!.TotalCount);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: OpportunityTests
-    function_name: Invited Only Pending Accepted Can View Uninvited Declined And Cancelled Cannot
-    sheet_name_hint: B2B - Opportunity
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: await ReadAsync<InvitationView>(await admin.PostAsync(Route(tenant) + "/" + cancelledOpportunity.TradeOpportunityId
-      + "/invitations/" + cancelled.OpportunityInvitationId + "/cancel", null));'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.NotFound, (await viewer.GetAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.OK, (await viewer.GetAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await uninvited.GetAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId)).StatusCode.'
-    - 'Observed equality: 1, (await viewer.GetFromJsonAsync<PagedResult<TradeOpportunityView>>(Route(tenant)))!.TotalCount.'
-    - 'Observed equality: HttpStatusCode.NotFound, (await viewer.GetAsync(Route(tenant) + "/" + hidden.TradeOpportunityId)).StatusCode.'
-    - 'Observed equality: 3, (await viewer.GetFromJsonAsync<PagedResult<InvitationView>>(Invitations(invited)))!.TotalCount.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-039
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify lifecycle Open Close Cancel Is Explicit And Historical Management Is Tenant Scoped. Required observable result:
-      Observed equality: HttpStatusCode.BadRequest, (await ChangeAsync(admin, tenant, opportunity, "close")).StatusCode.'
-    description: 'Verify lifecycle Open Close Cancel Is Explicit And Historical Management Is Tenant Scoped. Required observable result: Observed
-      equality: HttpStatusCode.BadRequest, (await ChangeAsync(admin, tenant, opportunity, "close")).StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - LIFECYCLE
-    - API_CONTRACT
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.Lifecycle_OpenCloseCancelIsExplicitAndHistoricalManagementIsTenantScoped
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/OpportunityTests.cs
-    source_test_line: 82
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task Lifecycle_OpenCloseCancelIsExplicitAndHistoricalManagementIsTenantScoped()
-          {
-              await using var factory = Factory(); await factory.InitializeAsync();
-              var tenant = Guid.NewGuid(); using var admin = Manager(factory, tenant);
-              var opportunity = await CreateAsync(admin, tenant, Input());
-              Assert.Equal(HttpStatusCode.BadRequest, (await ChangeAsync(admin, tenant, opportunity, "close")).StatusCode);
-              opportunity = await ReadAsync<TradeOpportunityView>(await ChangeAsync(admin, tenant, opportunity, "open"));
-              opportunity = await ReadAsync<TradeOpportunityView>(await ChangeAsync(admin, tenant, opportunity, "close"));
-              Assert.Equal("CLOSED", opportunity.Status);
-              Assert.Equal(HttpStatusCode.BadRequest, (await ChangeAsync(admin, tenant, opportunity, "open")).StatusCode);
-              Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId, Input())).StatusCode);
-              foreach (var opened in new[] { false, true })
-              {
-                  var cancelled = await CreateAsync(admin, tenant, Input());
-                  if (opened) cancelled = await ReadAsync<TradeOpportunityView>(await ChangeAsync(admin, tenant, cancelled, "open"));
-                  cancelled = await ReadAsync<TradeOpportunityView>(await ChangeAsync(admin, tenant, cancelled, "cancel"));
-                  Assert.Equal("CANCELLED", cancelled.Status);
-              }
-              Assert.Equal(3, (await admin.GetFromJsonAsync<PagedResult<TradeOpportunityView>>(Route(tenant) + "/management"))!.TotalCount);
-              Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync(Route(Guid.NewGuid()) + "/management")).StatusCode);
-              Assert.Equal(HttpStatusCode.MethodNotAllowed, (await admin.DeleteAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId)).StatusCode);
-              await factory.InspectAsync(async db => Assert.Equal(3, await db.TradeOpportunities.CountAsync()));
-              var swagger = await admin.GetStringAsync("/swagger/v1/swagger.json");
-              Assert.Contains("EXTERNAL_BUYER", swagger); Assert.Contains("INVITED_ONLY", swagger);
-              Assert.Contains("/api/companies/{companyId}/b2b/saved-opportunities", swagger);
-              Assert.DoesNotContain("OpportunityInterest", swagger);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: OpportunityTests
-    function_name: Lifecycle Open Close Cancel Is Explicit And Historical Management Is Tenant Scoped
-    sheet_name_hint: B2B - Opportunity
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.BadRequest, (await ChangeAsync(admin, tenant, opportunity, "close")).StatusCode.'
-    - 'Observed equality: "CLOSED", opportunity.Status.'
-    - 'Observed equality: HttpStatusCode.BadRequest, (await ChangeAsync(admin, tenant, opportunity, "open")).StatusCode.'
-    - 'Observed equality: HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId, Input())).StatusCode.'
-    - 'Observed equality: "CANCELLED", cancelled.Status.'
-    - 'Observed equality: 3, (await admin.GetFromJsonAsync<PagedResult<TradeOpportunityView>>(Route(tenant) + "/management"))!.TotalCount.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await admin.GetAsync(Route(Guid.NewGuid()) + "/management")).StatusCode.'
-    - 'Observed equality: HttpStatusCode.MethodNotAllowed, (await admin.DeleteAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId)).StatusCode.'
-    - 'Observed equality: 3, await db.TradeOpportunities.CountAsync().'
-    - 'Required predicate: Assert.Contains("EXTERNAL_BUYER", swagger).'
-    - 'Required predicate: Assert.Contains("INVITED_ONLY", swagger).'
-    - 'Required predicate: Assert.Contains("/api/companies/{companyId}/b2b/saved-opportunities", swagger).'
-    - 'Excluded from output/state: "OpportunityInterest", swagger.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-040
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify members Only Discovery Requires Eligible Tenant And Filters Paginates At Database. Required observable result: Observed
-      equality: 3, result!.TotalCount.'
-    description: 'Verify members Only Discovery Requires Eligible Tenant And Filters Paginates At Database. Required observable result: Observed
-      equality: 3, result!.TotalCount.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - API_CONTRACT
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.MembersOnly_DiscoveryRequiresEligibleTenantAndFiltersPaginatesAtDatabase
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/OpportunityTests.cs
-    source_test_line: 111
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task MembersOnly_DiscoveryRequiresEligibleTenantAndFiltersPaginatesAtDatabase()
-          {
-              var clock = new TestClock(); await using var factory = Factory(clock); await factory.InitializeAsync();
-              var tenant = Guid.NewGuid(); var company = Guid.NewGuid(); await SeedAsync(factory, company, tenant);
-              using var admin = Manager(factory, tenant); using var viewer = Business(factory, company);
-              foreach (var title in new[] { "Alpha machinery", "Beta machinery", "Gamma machinery" })
-              {
-                  await OpenAsync(admin, tenant, Input() with { Title = title, SourceType = "TRADE_FAIR" });
-                  clock.Now = clock.Now.AddMinutes(1);
-              }
-              await CreateAsync(admin, tenant, Input() with { Title = "Draft machinery" });
-              factory.Sql.Commands.Clear();
-              var result = await viewer.GetFromJsonAsync<PagedResult<TradeOpportunityView>>(Route(tenant) + "?keyword=MACHINERY&sourceType=TRADE_FAIR&page=2&pageSize=1");
-              Assert.Equal(3, result!.TotalCount); Assert.Equal("Beta machinery", Assert.Single(result.Items).Title);
-              Assert.Contains(factory.Sql.Commands, sql => sql.Contains("WHERE") && sql.Contains("LIMIT") && sql.Contains("OFFSET"));
-              Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(Route(Guid.NewGuid()))).StatusCode);
-              using var nonMember = Business(factory, Guid.NewGuid());
-              Assert.Equal(HttpStatusCode.Forbidden, (await nonMember.GetAsync(Route(tenant))).StatusCode);
-              await factory.SendAsync(FoundationFactory.Company(company, version: 2, status: "SUSPENDED"));
-              Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(Route(tenant))).StatusCode);
-              Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(Route(tenant) + "/management?sourceType=BAD")).StatusCode);
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: OpportunityTests
-    function_name: Members Only Discovery Requires Eligible Tenant And Filters Paginates At Database
-    sheet_name_hint: B2B - Opportunity
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: await factory.SendAsync(FoundationFactory.Company(company, version: 2, status: "SUSPENDED"));'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: 3, result!.TotalCount.'
-    - 'Observed equality: "Beta machinery", Assert.Single(result.Items).Title.'
-    - 'Exactly one matching record/value: result.Items.'
-    - 'Required predicate: Assert.Contains(factory.Sql.Commands, sql => sql.Contains("WHERE") && sql.Contains("LIMIT") && sql.Contains("OFFSET")).'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await viewer.GetAsync(Route(Guid.NewGuid()))).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await nonMember.GetAsync(Route(tenant))).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await viewer.GetAsync(Route(tenant))).StatusCode.'
-    - 'Observed equality: HttpStatusCode.BadRequest, (await admin.GetAsync(Route(tenant) + "/management?sourceType=BAD")).StatusCode.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-041
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify schema Exactly Twelve Tables Three Internal Fks Canonical Unique Keys And No Later Phase Entities. Required observable
-      result: Observed equality: 3, fks.Length.'
-    description: 'Verify schema Exactly Twelve Tables Three Internal Fks Canonical Unique Keys And No Later Phase Entities. Required observable
-      result: Observed equality: 3, fks.Length.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - TENANT_ISOLATION
-    - DATA_INTEGRITY
-    - API_CONTRACT
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.Schema_ExactlyTwelveTablesThreeInternalFksCanonicalUniqueKeysAndNoLaterPhaseEntities
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/OpportunityTests.cs
-    source_test_line: 275
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public void Schema_ExactlyTwelveTablesThreeInternalFksCanonicalUniqueKeysAndNoLaterPhaseEntities()
-          {
-              using var db = new DesignTimeDbContextFactory().CreateDbContext([]);
-              var model = db.GetService<Microsoft.EntityFrameworkCore.Metadata.IDesignTimeModel>().Model;
-              var entities = model.GetEntityTypes().Where(x => x.ClrType != typeof(BusinessIntroduction) && x.ClrType != typeof(Connection) &&
-                  x.ClrType != typeof(ConnectionContext) && x.ClrType != typeof(ConnectionHistory)).ToArray();
-              Assert.Equal(new[] { "BusinessNeed", "BusinessNeedScope", "CompanyCapabilityProjection", "CompanyIndustryProjection",
-                  "CompanyMembershipProjection", "CompanySearchProjection", "InboxMessage", "OpportunityInvitation",
-                  "OutboxMessage", "SavedOpportunity", "TradeOpportunity", "TradeOpportunityRequirement" },
-                  entities.Select(x => x.GetTableName()!).Order());
-              var fks = entities.SelectMany(x => x.GetForeignKeys()).ToArray();
-              Assert.Equal(3, fks.Length); Assert.All(fks, x => Assert.Equal(DeleteBehavior.Restrict, x.DeleteBehavior));
-              Assert.All(fks, x => Assert.Contains(x.PrincipalEntityType.ClrType, new[] { typeof(BusinessNeed), typeof(TradeOpportunity) }));
-              var opportunity = model.FindEntityType(typeof(TradeOpportunity))!;
-              Assert.Equal(new[] { "CreatedAt", "CreatedByAccountId", "Description", "ExternalPartyName", "SourceType", "Status",
-                  "TenantId", "Title", "TradeOpportunityId", "UpdatedAt", "ValidUntil", "Visibility" },
-                  opportunity.GetProperties().Select(x => x.Name).Order());
-              Assert.Null(opportunity.FindProperty("Version")); Assert.Null(opportunity.FindProperty("ValidFrom"));
-              Assert.DoesNotContain(opportunity.GetProperties(), x => x.IsConcurrencyToken);
-              Assert.Equal(250, opportunity.FindProperty("Title")!.GetMaxLength());
-              Assert.Equal(255, opportunity.FindProperty("ExternalPartyName")!.GetMaxLength());
-              Assert.Equal(30, opportunity.FindProperty("Visibility")!.GetMaxLength());
-              var invitation = model.FindEntityType(typeof(OpportunityInvitation))!;
-              Assert.Contains(invitation.GetIndexes(), x => x.IsUnique && x.Properties.Select(p => p.Name).SequenceEqual(new[] { "TradeOpportunityId", "CompanyId" }));
-              var saved = model.FindEntityType(typeof(SavedOpportunity))!;
-              Assert.Empty(saved.GetForeignKeys());
-              Assert.Contains(saved.GetIndexes(), x => x.IsUnique && x.Properties.Select(p => p.Name).SequenceEqual(new[] { "AccountId", "CompanyId", "ObjectType", "ObjectId" }));
-              Assert.Equal(false, model.FindEntityType(typeof(TradeOpportunityRequirement))!.FindProperty("IsMandatory")!.GetDefaultValue());
-              Assert.Equal(new[] { "BUSINESS_NEED", "TRADE_OPPORTUNITY" }, TradeOpportunityPolicy.SavedObjectTypes.Order());
-              Assert.DoesNotContain(model.GetEntityTypes(), x => x.ClrType.Name.Contains("Interest", StringComparison.Ordinal));
-              foreach (var type in new[] { typeof(TradeOpportunity), typeof(TradeOpportunityRequirement), typeof(OpportunityInvitation), typeof(SavedOpportunity) })
-                  foreach (var property in model.FindEntityType(type)!.GetProperties())
-                  {
-                      var scalar = Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType;
-                      if (scalar == typeof(Guid)) Assert.Equal("uuid", property.GetColumnType());
-                      if (scalar == typeof(DateTimeOffset)) Assert.Equal("timestamp with time zone", property.GetColumnType());
-                  }
-              var migrations = db.GetService<IMigrationsAssembly>();
-              Assert.Equal(3, migrations.Migrations.Count(x => !x.Key.EndsWith("_AddIntroductionsAndConnections", StringComparison.Ordinal)));
-              var migrationType = Assert.Single(migrations.Migrations, x => x.Key.EndsWith("_AddTradeOpportunities", StringComparison.Ordinal)).Value;
-              var migration = migrations.CreateMigration(migrationType, db.Database.ProviderName!);
-              var tables = migration.UpOperations.OfType<CreateTableOperation>().ToArray();
-              Assert.Equal(4, tables.Length); Assert.Equal(2, tables.Sum(x => x.ForeignKeys.Count));
-              Assert.Equal(2, migration.UpOperations.OfType<CreateIndexOperation>().Count(x => x.IsUnique));
-              Assert.False(db.Database.HasPendingModelChanges());
-              Assert.Contains("SavedOpportunity", db.GetService<IMigrator>().GenerateScript());
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: OpportunityTests
-    function_name: Schema Exactly Twelve Tables Three Internal Fks Canonical Unique Keys And No Later Phase Entities
-    sheet_name_hint: B2B - Opportunity
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: new[] { "BusinessNeed", "BusinessNeedScope", "CompanyCapabilityProjection", "CompanyIndustryProjection", "CompanyMembershipProjection",
-      "CompanySearchProjection", "InboxMessage", "OpportunityInvitation", "OutboxMessage", "SavedOpportunity", "TradeOpportunity", "TradeOpportunityRequirement"
-      }, entities.Select(x => x.GetTableName()!).Order().'
-    - 'Observed equality: 3, fks.Length.'
-    - 'Required predicate: Assert.All(fks, x => Assert.Equal(DeleteBehavior.Restrict, x.DeleteBehavior)).'
-    - 'Observed equality: DeleteBehavior.Restrict, x.DeleteBehavior.'
-    - 'Required predicate: Assert.All(fks, x => Assert.Contains(x.PrincipalEntityType.ClrType, new[] { typeof(BusinessNeed), typeof(TradeOpportunity)
-      })).'
-    - 'Required predicate: Assert.Contains(x.PrincipalEntityType.ClrType, new[] { typeof(BusinessNeed), typeof(TradeOpportunity) }).'
-    - 'Observed equality: new[] { "CreatedAt", "CreatedByAccountId", "Description", "ExternalPartyName", "SourceType", "Status", "TenantId", "Title",
-      "TradeOpportunityId", "UpdatedAt", "ValidUntil", "Visibility" }, opportunity.GetProperties().Select(x => x.Name).Order().'
-    - 'Required predicate: Assert.Null(opportunity.FindProperty("Version")).'
-    - 'Required predicate: Assert.Null(opportunity.FindProperty("ValidFrom")).'
-    - 'Excluded from output/state: opportunity.GetProperties(), x => x.IsConcurrencyToken.'
-    - 'Observed equality: 250, opportunity.FindProperty("Title")!.GetMaxLength().'
-    - 'Observed equality: 255, opportunity.FindProperty("ExternalPartyName")!.GetMaxLength().'
-    - 'Observed equality: 30, opportunity.FindProperty("Visibility")!.GetMaxLength().'
-    - 'Required predicate: Assert.Contains(invitation.GetIndexes(), x => x.IsUnique && x.Properties.Select(p => p.Name).SequenceEqual(new[] {
-      "TradeOpportunityId", "CompanyId" })).'
-    - 'No matching records/values: saved.GetForeignKeys().'
-    - 'Required predicate: Assert.Contains(saved.GetIndexes(), x => x.IsUnique && x.Properties.Select(p => p.Name).SequenceEqual(new[] { "AccountId",
-      "CompanyId", "ObjectType", "ObjectId" })).'
-    - 'Observed equality: false, model.FindEntityType(typeof(TradeOpportunityRequirement))!.FindProperty("IsMandatory")!.GetDefaultValue().'
-    - 'Observed equality: new[] { "BUSINESS_NEED", "TRADE_OPPORTUNITY" }, TradeOpportunityPolicy.SavedObjectTypes.Order().'
-    - 'Excluded from output/state: model.GetEntityTypes(), x => x.ClrType.Name.Contains("Interest", StringComparison.Ordinal).'
-    - 'Observed equality: "uuid", property.GetColumnType().'
-    - 'Observed equality: "timestamp with time zone", property.GetColumnType().'
-    - 'Observed equality: 3, migrations.Migrations.Count(x => !x.Key.EndsWith("_AddIntroductionsAndConnections", StringComparison.Ordinal)).'
-    - 'Exactly one matching record/value: migrations.Migrations, x => x.Key.EndsWith("_AddTradeOpportunities", StringComparison.Ordinal).'
-    - 'Observed equality: 4, tables.Length.'
-    - 'Observed equality: 2, tables.Sum(x => x.ForeignKeys.Count).'
-    - 'Observed equality: 2, migration.UpOperations.OfType<CreateIndexOperation>().Count(x => x.IsUnique).'
-    - 'Required predicate: Assert.False(db.Database.HasPendingModelChanges()).'
-    - 'Required predicate: Assert.Contains("SavedOpportunity", db.GetService<IMigrator>().GenerateScript()).'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: B2B-IT-042
-    service_code: B2B
-    feature: Opportunity
-    requirement_area: Opportunity
-    test_requirement: 'Verify validation And Requirement Replacement Roll Back Parent Children And Outbox On Failure. Required observable result:
-      Observed equality: HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(Route(tenant), input)).StatusCode.'
-    description: 'Verify validation And Requirement Replacement Roll Back Parent Children And Outbox On Failure. Required observable result: Observed
-      equality: HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(Route(tenant), input)).StatusCode.'
-    preconditions:
-    - Backend final only has DI/health scaffold cases. Separate-branch integration uses FoundationFactory/SQLite with explicitly synthetic claim
-      mappings and controlled association/member feature boundaries; it does not prove current IAM RS256 compatibility.
-    - Source origin/feature/iplementation_B2BNetworkingService at aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a; read-only inventory, not merged/executed
-      in this task.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - VALIDATION
-    - DATA_INTEGRITY
-    - API_CONTRACT
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Pending
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only branch inventory; no regression execution or merge.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: OpportunityTests.ValidationAndRequirementReplacement_RollBackParentChildrenAndOutboxOnFailure
-    source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/OpportunityTests.cs
-    source_test_line: 54
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    runner_data_row: null
-    evidence: read-only git show; not executed
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task ValidationAndRequirementReplacement_RollBackParentChildrenAndOutboxOnFailure()
-          {
-              await using var factory = Factory(); await factory.InitializeAsync();
-              var tenant = Guid.NewGuid(); using var admin = Manager(factory, tenant);
-              foreach (var input in new[] { Input() with { Requirements = [new("UNKNOWN", "Invalid")] },
-                  Input() with { Requirements = [new("OTHER", " ")] }, Input() with { SourceType = "UNKNOWN" },
-                  Input() with { Visibility = "PUBLIC" } })
-                  Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(Route(tenant), input)).StatusCode);
-              factory.Sql.FailOutboxWrites = true;
-              Assert.Equal(HttpStatusCode.InternalServerError, (await admin.PostAsJsonAsync(Route(tenant), Input() with { Requirements = [new("OTHER", "A")] })).StatusCode);
-              factory.Sql.FailOutboxWrites = false;
-              await factory.InspectAsync(async db =>
-              { Assert.Empty(await db.TradeOpportunities.ToListAsync()); Assert.Empty(await db.TradeOpportunityRequirements.ToListAsync()); Assert.Empty(await db.Outbox.ToListAsync()); });
-              var opportunity = await CreateAsync(admin, tenant, Input() with { Requirements = [new("OTHER", "Retained"), new("MARKET", "Removed")] });
-              var retained = opportunity.Requirements.Single(x => x.RequirementType == "OTHER").RequirementId;
-              var update = Input() with { Title = "Changed", Requirements = [new("OTHER", "Retained"), new("INDUSTRY", "New")] };
-              factory.Sql.FailOutboxWrites = true;
-              Assert.Equal(HttpStatusCode.InternalServerError, (await admin.PutAsJsonAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId, update)).StatusCode);
-              factory.Sql.FailOutboxWrites = false;
-              var original = await admin.GetFromJsonAsync<TradeOpportunityView>(Route(tenant) + "/management/" + opportunity.TradeOpportunityId);
-              Assert.Equal("Opportunity title", original!.Title); Assert.Contains(original.Requirements, x => x.RequirementType == "MARKET");
-              var updated = await ReadAsync<TradeOpportunityView>(await admin.PutAsJsonAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId, update));
-              Assert.Equal(retained, updated.Requirements.Single(x => x.RequirementType == "OTHER").RequirementId);
-              Assert.Equal(2, updated.Requirements.Count); Assert.DoesNotContain(updated.Requirements, x => x.RequirementType == "MARKET");
-              await factory.InspectAsync(async db => Assert.Equal(2, await db.Outbox.CountAsync()));
-          }
-    composed_assertion_steps: []
-    rounds: []
-    class_name: OpportunityTests
-    function_name: Validation And Requirement Replacement Roll Back Parent Children And Outbox On Failure
-    sheet_name_hint: B2B - Opportunity
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: var updated = await ReadAsync<TradeOpportunityView>(await admin.PutAsJsonAsync(Route(tenant)
-      + "/" + opportunity.TradeOpportunityId, update));'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(Route(tenant), input)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.InternalServerError, (await admin.PostAsJsonAsync(Route(tenant), Input() with { Requirements = [new("OTHER",
-      "A")] })).StatusCode.'
-    - 'No matching records/values: await db.TradeOpportunities.ToListAsync().'
-    - 'No matching records/values: await db.TradeOpportunityRequirements.ToListAsync().'
-    - 'No matching records/values: await db.Outbox.ToListAsync().'
-    - 'Observed equality: HttpStatusCode.InternalServerError, (await admin.PutAsJsonAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId,
-      update)).StatusCode.'
-    - 'Observed equality: "Opportunity title", original!.Title.'
-    - 'Required predicate: Assert.Contains(original.Requirements, x => x.RequirementType == "MARKET").'
-    - 'Observed equality: retained, updated.Requirements.Single(x => x.RequirementType == "OTHER").RequirementId.'
-    - 'Observed equality: 2, updated.Requirements.Count.'
-    - 'Excluded from output/state: updated.Requirements, x => x.RequirementType == "MARKET".'
-    - 'Observed equality: 2, await db.Outbox.CountAsync().'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  test_source_branch: feature/integration_BackendCoreExperiences-final
-  test_source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-  test_source_revision: Unchanged pinned source
+    function_name: Issue
+    sheet_name_hint: B2B - PostgreSQL QR and JSONB
+  test_source_branch: feature/integration_B2BNetworkingService
+  test_source_commit: null
+  test_source_revision: Same committed remediation tree as this document
 - service_code: BILL
   service_name: Billing & Payment Service
   component_type: MICROSERVICE
@@ -41319,32 +34846,33 @@ services:
   test_source_revision: Unchanged pinned source
 statistics:
   total:
-    passed: 216
+    passed: 232
     failed: 1
-    pending: 74
+    pending: 0
     na: 0
     skipped: 0
-    not_verified: 74
-    total_reportable_cases: 291
+    not_verified: 0
+    total_reportable_cases: 233
   primary_levels:
-    INTEGRATION: 218
-    UNIT: 73
+    UNIT: 43
+    INTEGRATION: 190
     SYSTEM: 0
     ACCEPTANCE: 0
-  executed_reportable_cases: 217
-  test_execution_coverage_percent: 74.570447
-  test_successful_coverage_percent: 99.539171
+  executed_reportable_cases: 233
+  test_execution_coverage_percent: 100.0
+  test_successful_coverage_percent: 99.570815
   code_coverage_percent: null
-  not_verified_definition: 'Overlapping verification qualification: 74 Pending separate-branch B2B cases. Do not add to result buckets.'
-  result_count_equation: 216 Passed + 1 Failed + 74 Pending + 0 Skipped + 0 N/A = 291
+  not_verified_definition: Overlapping qualification; zero unverified current catalog cases. Existing unrelated failed AI
+    result retained.
+  result_count_equation: 232 Passed + 1 Failed + 0 Pending + 0 Skipped + 0 N/A = 233
 unit_function_list:
 - function_code: IAM-FN-F2C8B8BC
   service_code: IAM
   class_name: AccountPasswordHasher
   class_source_path: services/iam-service/src/BizConnect.IAM.Infrastructure/Security/AccountPasswordHasher.cs
   function_name: HashPassword
-  function_description: 'Verify password and opaque token representations preserve secret security. Required observable result: Required predicate:
-    Assert.NotEqual(password, hash).'
+  function_description: 'Verify password and opaque token representations preserve secret security. Required observable result:
+    Required predicate: Assert.NotEqual(password, hash).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-001
@@ -41356,8 +34884,8 @@ unit_function_list:
   class_name: AesMfaSecretProtector
   class_source_path: services/iam-service/src/BizConnect.IAM.Infrastructure/Security/MfaCryptography.cs
   function_name: Encrypt
-  function_description: 'Verify mfa cryptography binds encrypted secrets and validates totp window. Required observable result: Observed equality:
-    49, encrypted.Ciphertext.Length.'
+  function_description: 'Verify mfa cryptography binds encrypted secrets and validates totp window. Required observable result:
+    Observed equality: 49, encrypted.Ciphertext.Length.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-002
@@ -41369,8 +34897,8 @@ unit_function_list:
   class_name: DependencyInjection
   class_source_path: services/iam-service/src/BizConnect.IAM.Application/DependencyInjection.cs
   function_name: AddApplication
-  function_description: 'Verify add Application Registers Mediat R And Dispatches Command To Handler. Required observable result: Controlled invalid-input/state
-    exception: Assert.ThrowsAsync<IamException>(() => mediator.Send(command)).'
+  function_description: 'Verify add Application Registers Mediat R And Dispatches Command To Handler. Required observable
+    result: Controlled invalid-input/state exception: Assert.ThrowsAsync<IamException>(() => mediator.Send(command)).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-003
@@ -41382,8 +34910,8 @@ unit_function_list:
   class_name: AccountAdministrationRules
   class_source_path: services/iam-service/src/BizConnect.IAM.Application/Features/Administration/Contracts.cs
   function_name: Transition
-  function_description: 'Verify account transitions require valid state verified email and reason. Required observable result: Observed equality:
-    AccountStatus.SUSPENDED, AccountAdministrationRules.Transition(AccountStatus.ACTIVE, "suspend", true).'
+  function_description: 'Verify account transitions require valid state verified email and reason. Required observable result:
+    Observed equality: AccountStatus.SUSPENDED, AccountAdministrationRules.Transition(AccountStatus.ACTIVE, "suspend", true).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-004
@@ -41395,8 +34923,8 @@ unit_function_list:
   class_name: ScopeRules
   class_source_path: services/iam-service/src/BizConnect.IAM.Application/Features/Authorization/ScopeRules.cs
   function_name: CompatibleAsync
-  function_description: 'Verify custom roles reject reserved codes cross scope and unverified inheritance. Required observable result: Observed
-    equality: "FINANCE_01", ScopeRules.RoleCode(" finance_01 ").'
+  function_description: 'Verify custom roles reject reserved codes cross scope and unverified inheritance. Required observable
+    result: Observed equality: "FINANCE_01", ScopeRules.RoleCode(" finance_01 ").'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-005
@@ -41408,8 +34936,8 @@ unit_function_list:
   class_name: AccountValidation
   class_source_path: services/iam-service/src/BizConnect.IAM.Application/Common/AccountValidation.cs
   function_name: Email
-  function_description: 'Verify email validation normalizes canonical input and rejects unsafe formats. Required observable result: Observed equality:
-    "person@example.test", AccountValidation.Email(" Person@Example.Test ").'
+  function_description: 'Verify email validation normalizes canonical input and rejects unsafe formats. Required observable
+    result: Observed equality: "person@example.test", AccountValidation.Email(" Person@Example.Test ").'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-006
@@ -41421,8 +34949,8 @@ unit_function_list:
   class_name: LoginSecurityPolicy
   class_source_path: services/iam-service/src/BizConnect.IAM.Application/Common/AuthenticationOptions.cs
   function_name: Fail
-  function_description: 'Verify failed login lockout expires and success clears failures. Required observable result: Required predicate: Assert.False(login.Fail(state,
-    now)).'
+  function_description: 'Verify failed login lockout expires and success clears failures. Required observable result: Required
+    predicate: Assert.False(login.Fail(state, now)).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-007
@@ -41434,8 +34962,8 @@ unit_function_list:
   class_name: PasswordPolicy
   class_source_path: services/iam-service/src/BizConnect.IAM.Application/Common/AccountValidation.cs
   function_name: Validate
-  function_description: 'Verify invalid password composition is rejected. Required observable result: Controlled invalid-input/state exception:
-    Assert.Throws<IamException>(() => policy.Validate(password)).'
+  function_description: 'Verify invalid password composition is rejected. Required observable result: Controlled invalid-input/state
+    exception: Assert.Throws<IamException>(() => policy.Validate(password)).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-008
@@ -41448,8 +34976,8 @@ unit_function_list:
   class_name: RoleManagementService
   class_source_path: services/iam-service/src/BizConnect.IAM.Application/Features/Authorization/RoleManagementService.cs
   function_name: ReplacePermissionsAsync
-  function_description: 'Verify permission delegation rejects unowned and platform only authority before writes. Required observable result: Observed
-    equality: "FORBIDDEN", unowned.Code.'
+  function_description: 'Verify permission delegation rejects unowned and platform only authority before writes. Required
+    observable result: Observed equality: "FORBIDDEN", unowned.Code.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-010
@@ -41461,8 +34989,8 @@ unit_function_list:
   class_name: ScopeRules
   class_source_path: services/iam-service/src/BizConnect.IAM.Application/Features/Authorization/ScopeRules.cs
   function_name: SystemCompatible
-  function_description: 'Verify system roles accept only their scope. Required observable result: Observed equality: type == expected, ScopeRules.SystemCompatible(code,
-    new(type, type == ScopeType.PLATFORM ? null : Guid.NewGuid())).'
+  function_description: 'Verify system roles accept only their scope. Required observable result: Observed equality: type
+    == expected, ScopeRules.SystemCompatible(code, new(type, type == ScopeType.PLATFORM ? null : Guid.NewGuid())).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-011
@@ -41474,8 +35002,8 @@ unit_function_list:
   class_name: IamTokenValidator
   class_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Infrastructure/Identity/IamTokenValidator.cs
   function_name: AccountAsync
-  function_description: 'Verify actor Validation Legal Visibility And Dependency Boundaries. Required observable result: Observed equality: account,await
-    validator.AccountAsync(Token(),default).'
+  function_description: 'Verify actor Validation Legal Visibility And Dependency Boundaries. Required observable result: Observed
+    equality: account,await validator.AccountAsync(Token(),default).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - COMP-UT-001
@@ -41487,8 +35015,8 @@ unit_function_list:
   class_name: MembershipBillingRules
   class_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Application/Business/MembershipBillingContracts.cs
   function_name: Correlate
-  function_description: 'Verify fee Policy And Financial Correlation Fail Closed. Required observable result: Observed equality: 0, await client.ApplicableRuleCountAsync(tenant,
-    tier, now, default).'
+  function_description: 'Verify fee Policy And Financial Correlation Fail Closed. Required observable result: Observed equality:
+    0, await client.ApplicableRuleCountAsync(tenant, tier, now, default).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - COMP-UT-002
@@ -41500,8 +35028,8 @@ unit_function_list:
   class_name: MembershipRules
   class_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Application/Business/MembershipContracts.cs
   function_name: Transition
-  function_description: 'Verify membership Lifecycle And Application Evidence. Required observable result: Observed equality: from is MembershipApplicationStatus.DRAFT
-    or MembershipApplicationStatus.NEED_MORE_INFO, MembershipRules.Editable(from).'
+  function_description: 'Verify membership Lifecycle And Application Evidence. Required observable result: Observed equality:
+    from is MembershipApplicationStatus.DRAFT or MembershipApplicationStatus.NEED_MORE_INFO, MembershipRules.Editable(from).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - COMP-UT-003
@@ -41513,8 +35041,8 @@ unit_function_list:
   class_name: MembershipManagementRules
   class_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Application/Business/MembershipManagementContracts.cs
   function_name: Visible
-  function_description: 'Verify organization Hierarchy And Active Offer Eligibility. Required observable result: Observed equality: "UNIT_HIERARCHY_CYCLE",
-    Assert.Throws<BusinessException>(() => MembershipManagementRules.Hierarchy(a, a, parents)).Code.'
+  function_description: 'Verify organization Hierarchy And Active Offer Eligibility. Required observable result: Observed
+    equality: "UNIT_HIERARCHY_CYCLE", Assert.Throws<BusinessException>(() => MembershipManagementRules.Hierarchy(a, a, parents)).Code.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - COMP-UT-004
@@ -41526,8 +35054,8 @@ unit_function_list:
   class_name: JwtBillingCallCredentials
   class_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Infrastructure/Business/JwtBillingCallCredentials.cs
   function_name: GetAsync
-  function_description: 'Verify trusted Billing Signer Scopes Rotation And Fail Closed. Required observable result: Observed equality: "RS256",
-    token.Alg.'
+  function_description: 'Verify trusted Billing Signer Scopes Rotation And Fail Closed. Required observable result: Observed
+    equality: "RS256", token.Alg.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - COMP-UT-005
@@ -41539,381 +35067,11 @@ unit_function_list:
   class_name: Event
   class_source_path: services/community-event-service/src/BizConnect.CommunityEvent.Domain/Events/Event.cs
   function_name: Transition
-  function_description: Reject illegal Event transitions while allowing publish, open, close and completion after EndsAt. Completed/cancelled
-    events must remain terminal.
+  function_description: Reject illegal Event transitions while allowing publish, open, close and completion after EndsAt.
+    Completed/cancelled events must remain terminal.
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - COMM-UT-001
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-3B13E109
-  service_code: B2B
-  class_name: DependencyInjection
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/DependencyInjection.cs
-  function_name: AddApplication
-  function_description: 'Verify add Application Preserves Existing Registrations. Required observable result: Required predicate: Assert.Same(services,
-    result).'
-  source_branch: feature/integration_BackendCoreExperiences-final
-  test_case_ids:
-  - B2B-UT-001
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-B824678C
-  service_code: B2B
-  class_name: BusinessNeedPolicy
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-  function_name: Validate
-  function_description: 'Verify creation Validates Canonical Values Window And Normalizes Scopes. Required observable result: Observed equality:
-    "DRAFT", need.Status.'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-002
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-1D9FE0F0
-  service_code: B2B
-  class_name: BusinessNeedPolicy
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-  function_name: CanDiscover
-  function_description: 'Verify cross Association And Public Never Bypass Explicit Scopes. Required observable result: Required predicate: Assert.True(Visible(visibility)).'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-003
-  - B2B-UT-007
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-B6CEB8C1
-  service_code: B2B
-  class_name: BusinessNeedPolicy
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-  function_name: IsEffective
-  function_description: 'Verify effective Window Start Is Inclusive And End Exclusive Without Status Worker. Required observable result: Required
-    predicate: Assert.True(BusinessNeedPolicy.IsEffective(Now, Now.AddMinutes(1), Now)).'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-004
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-AE769194
-  service_code: B2B
-  class_name: BusinessNeed
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-  function_name: Activate
-  function_description: 'Verify lifecycle Explicit Transitions And Terminal States Are Enforced. Required observable result: Controlled invalid-input/state
-    exception: Assert.Throws<BusinessNeedRuleViolation>(() => need.Pause(0, Now)).'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-005
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-8A462958
-  service_code: B2B
-  class_name: BusinessNeedAuthorization
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/BusinessNeeds/Abstractions.cs
-  function_name: RequireCompanyOwner
-  function_description: 'Verify ownership Requires Trusted Business Owner Of Exact Company. Required observable result: Observed equality: actor.AccountId,
-    BusinessNeedAuthorization.RequireCompanyOwner(actor, company).'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-006
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-6D466207
-  service_code: B2B
-  class_name: BusinessNeedMutations
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/BusinessNeeds/Commands.cs
-  function_name: CreateAsync
-  function_description: 'Verify scope Eligibility Requires Every Active Membership And Active Company. Required observable result: Controlled
-    invalid-input/state exception: Assert.Throws<BusinessNeedRuleViolation>(() => BusinessNeedPolicy.Validate(Details("ASSOCIATION_SCOPED"), [])).'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-008
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-F586821B
-  service_code: B2B
-  class_name: BusinessNeed
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-  function_name: CheckVersion
-  function_description: 'Verify stale Expected Version Conflicts Before Changing Fields Or Scopes. Required observable result: Controlled invalid-input/state
-    exception: Assert.Throws<BusinessNeedRuleViolation>(() => need.Update(Details() with { Title = "Stale" }, [Guid.NewGuid()], 0, Now)).'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-009
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-6AD893C6
-  service_code: B2B
-  class_name: DependencyInjection
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/DependencyInjection.cs
-  function_name: AddApplication
-  function_description: 'Verify add Application Preserves Existing Registrations. Required observable result: Required predicate: Assert.Same(services,
-    result).'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-010
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-DC244D03
-  service_code: B2B
-  class_name: CompanyCapabilityProjection
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Projections.cs
-  function_name: Apply
-  function_description: 'Verify capability Stale And Equal Versions Cannot Resurrect Archived Data. Required observable result: Required predicate:
-    Assert.False(stored.Apply(new CompanyCapabilityProjection { CapabilityId = stored.CapabilityId, Status = "ACTIVE", SourceVersion = version
-    })).'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-011
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-47D76D81
-  service_code: B2B
-  class_name: CompanySearchProjection
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Projections.cs
-  function_name: Apply
-  function_description: 'Verify company Higher Version Applies Authoritative Values. Required observable result: Observed equality: "New", stored.DisplayName.'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-012
-  - B2B-UT-013
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-6A2297C8
-  service_code: B2B
-  class_name: DirectoryAuthorization
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Discovery.cs
-  function_name: AuthorizeAsync
-  function_description: 'Verify membership Preserves Source Scope And Authorization Requires Eligibility. Required observable result: Required
-    predicate: Assert.True(membership.Apply(new CompanyMembershipProjection { MembershipId = membership.MembershipId, TenantId = tenant, CompanyId
-    = company, Status = "ACTIVE", SourceVersion = 2 })).'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-014
-  - B2B-UT-015
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-D0690218
-  service_code: B2B
-  class_name: Pagination
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Discovery.cs
-  function_name: Pagination
-  function_description: 'Verify pagination Rejects Invalid Sizes And Overflow. Required observable result: Observed equality: 400, Assert.Throws<RequestFailure>(()
-    => pagination.Offset).Status.'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-016
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-128C2F40
-  service_code: B2B
-  class_name: UpsertCompanySearchProjectionHandler
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/ProjectionCommands.cs
-  function_name: Handle
-  function_description: 'Verify projection Handler Uses Inbox Boundary For Duplicate Event Id. Required observable result: Observed equality:
-    ProjectionResult.Processed, await handler.Handle(command, default).'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-017
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-36BADE46
-  service_code: B2B
-  class_name: DiscoveryVisibility
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Discovery.cs
-  function_name: CanSee
-  function_description: 'Verify visibility Denies Unknown Inactive Private And Unproven Connections. Required observable result: Required predicate:
-    Assert.True(DiscoveryVisibility.CanSee("ACTIVE", "PUBLIC", false, false)).'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-018
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-22FEEE61
-  service_code: B2B
-  class_name: NetworkingPolicy
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-  function_name: Context
-  function_description: 'Verify context Shape Only Canonical Sources And Correct Reference Shape. Required observable result: Controlled invalid-input/state
-    exception: Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.Context(tenant, source, null)).'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-019
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-29C27DDA
-  service_code: B2B
-  class_name: DeferredAssociationIntroductionAccess
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Networking/Abstractions.cs
-  function_name: RequireManager
-  function_description: 'Verify introduction Authorization Production Catalog And Feature Fail Closed. Required observable result: Observed equality:
-    503, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status.'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-020
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-57180E66
-  service_code: B2B
-  class_name: BusinessIntroduction
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-  function_name: Respond
-  function_description: 'Verify introduction Only Recipient Responds And System Does Not Send. Required observable result: Observed equality:
-    "SENT", introduction.Status.'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-021
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-40B7FC4F
-  service_code: B2B
-  class_name: Connection
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-  function_name: Transition
-  function_description: 'Verify lifecycle Connect Close And Decline Or Block Remain Terminal. Required observable result: Observed equality: 0,
-    c.Version.'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-022
-  - B2B-UT-024
-  - B2B-UT-026
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-C5732B8E
-  service_code: B2B
-  class_name: CompanyPair
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-  function_name: Create
-  function_description: 'Verify pair Normalizes Both Directions And Rejects Self Empty. Required observable result: Observed equality: CompanyPair.Create(a,
-    b), CompanyPair.Create(b, a).'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-023
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-2F8E7422
-  service_code: B2B
-  class_name: ConnectionContext
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-  function_name: Create
-  function_description: 'Verify reusable Connected Pair New Context Does Not Reset State Or Version. Required observable result: Observed equality:
-    direct.ConnectionId, need.ConnectionId.'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-025
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-4D147F8E
-  service_code: B2B
-  class_name: DeferredAssociationOpportunityAccess
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Opportunities/Abstractions.cs
-  function_name: RequireManager
-  function_description: 'Verify association Authorization Denies Wrong Tenant Owner And Missing Production Catalog. Required observable result:
-    Observed equality: 503, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status.'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-027
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-00DA04C5
-  service_code: B2B
-  class_name: SavedOpportunity
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-  function_name: Create
-  function_description: 'Verify bookmark Has Only Canonical Objects And Cannot Grant Visibility Or Interest. Required observable result: Observed
-    equality: "TRADE_OPPORTUNITY", bookmark.ObjectType.'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-028
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-3E6C2DDC
-  service_code: B2B
-  class_name: TradeOpportunityPolicy
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-  function_name: Validate
-  function_description: 'Verify create Validates Canonical Types Bounds And Future Expiry. Required observable result: Observed equality: "DRAFT",
-    opportunity.Status.'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-029
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-985A83DD
-  service_code: B2B
-  class_name: OpportunityInvitation
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-  function_name: Respond
-  function_description: 'Verify invitation Only Invited Company Can Respond And Pending State Is Required. Required observable result: Controlled
-    invalid-input/state exception: Assert.Throws<OpportunityRuleViolation>(() => invitation.Respond(Guid.NewGuid(), accept, Now)).'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-030
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-B8379BD7
-  service_code: B2B
-  class_name: TradeOpportunityPolicy
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-  function_name: CanDiscover
-  function_description: 'Verify invited Only Requires Pending Or Accepted Invitation. Required observable result: Required predicate: Assert.True(Visible("INVITED_ONLY",
-    status)).'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-031
-  - B2B-UT-033
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-CC44F65D
-  service_code: B2B
-  class_name: TradeOpportunity
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-  function_name: Open
-  function_description: 'Verify lifecycle Open Close And Cancellation Are Explicit And Terminal. Required observable result: Controlled invalid-input/state
-    exception: Assert.Throws<OpportunityRuleViolation>(() => opportunity.Close(Now)).'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-032
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: B2B-FN-2BCC067A
-  service_code: B2B
-  class_name: TradeOpportunityPolicy
-  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-  function_name: Requirements
-  function_description: 'Verify requirements Normalize Exact Duplicates Preserve Unchanged Ids And Validate Before Mutation. Required observable
-    result: Exactly one matching record/value: opportunity.Requirements.'
-  source_branch: origin/feature/iplementation_B2BNetworkingService
-  test_case_ids:
-  - B2B-UT-034
   lines_of_code: null
   normal_test_cases_per_kloc: null
   lack_of_test_cases: null
@@ -41958,7 +35116,8 @@ unit_function_list:
   class_name: DeliveryRules
   class_source_path: services/billing-payment-service/src/BizConnect.BillingPayment.Application/Delivery/Contracts.cs
   function_name: Window
-  function_description: 'Validate bounded envelopes, retry/recovery metadata, reminder eligibility and UTC schedules using isolated components. Required observable result: bounded UTC window and stable batch identity.'
+  function_description: 'Validate bounded envelopes, retry/recovery metadata, reminder eligibility and UTC schedules using
+    isolated components. Required observable result: bounded UTC window and stable batch identity.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - BILL-UT-004
@@ -41970,8 +35129,8 @@ unit_function_list:
   class_name: null
   class_source_path: services/ai-service/app/documents/service.py
   function_name: extract_document
-  function_description: 'Verify document extraction security and format workflow. Required observable result: Required predicate: assert "TABLE-VEGA-6382"
-    in extract_document(docx_bytes(), "reference.docx", None, settings).text.'
+  function_description: 'Verify document extraction security and format workflow. Required observable result: Required predicate:
+    assert "TABLE-VEGA-6382" in extract_document(docx_bytes(), "reference.docx", None, settings).text.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - AI-UT-001
@@ -41983,8 +35142,8 @@ unit_function_list:
   class_name: ModelSelector
   class_source_path: services/ai-service/app/services/model_selector.py
   function_name: select
-  function_description: 'Verify provider selection and secret policy workflow. Required observable result: Required predicate: assert selection
-    == await selector.select(request).'
+  function_description: 'Verify provider selection and secret policy workflow. Required observable result: Required predicate:
+    assert selection == await selector.select(request).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - AI-UT-002
@@ -41996,8 +35155,8 @@ unit_function_list:
   class_name: CredentialCipher
   class_source_path: services/notification-service/src/BizConnect.Notification.Application/Administration/CredentialCipher.cs
   function_name: Protect
-  function_description: 'Verify authenticated encryption round trips and rejects tamper wrong key row or version. Required observable result:
-    Required predicate: Assert.NotEqual(Encoding.UTF8.GetBytes(plaintext), encrypted.Ciphertext).'
+  function_description: 'Verify authenticated encryption round trips and rejects tamper wrong key row or version. Required
+    observable result: Required predicate: Assert.NotEqual(Encoding.UTF8.GetBytes(plaintext), encrypted.Ciphertext).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - NOTIF-UT-001
@@ -42009,8 +35168,8 @@ unit_function_list:
   class_name: AdminValidation
   class_source_path: services/notification-service/src/BizConnect.Notification.Application/Administration/AdminValidation.cs
   function_name: Configuration
-  function_description: 'Verify configuration validation rejects injection authentication gaps and mask passwords. Required observable result:
-    Controlled invalid-input/state exception: Assert.Throws<AdminFault>(() => AdminValidation.Configuration(e)).'
+  function_description: 'Verify configuration validation rejects injection authentication gaps and mask passwords. Required
+    observable result: Controlled invalid-input/state exception: Assert.Throws<AdminFault>(() => AdminValidation.Configuration(e)).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - NOTIF-UT-002
@@ -42022,8 +35181,8 @@ unit_function_list:
   class_name: TemplatePolicy
   class_source_path: services/notification-service/src/BizConnect.Notification.Application/Administration/AdminValidation.cs
   function_name: Validate
-  function_description: 'Verify template policy accepts actual seed variables and rejects unknown malformed missing or injected content. Required
-    observable result: Controlled invalid-input/state exception: Assert.Throws<AdminFault>(() => TemplatePolicy.Validate("EMAIL_VERIFICATION_EMAIL",
+  function_description: 'Verify template policy accepts actual seed variables and rejects unknown malformed missing or injected
+    content. Required observable result: Controlled invalid-input/state exception: Assert.Throws<AdminFault>(() => TemplatePolicy.Validate("EMAIL_VERIFICATION_EMAIL",
     new("vi-VN", "Subject", invalid))).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
@@ -42036,8 +35195,9 @@ unit_function_list:
   class_name: SafeTemplateRenderer
   class_source_path: services/notification-service/src/BizConnect.Notification.Application/EmailDelivery/SafeTemplateRenderer.cs
   function_name: ValidateRequest
-  function_description: 'Verify development loopback urls require explicit renderer opt in and never allow remote http. Required observable result:
-    Controlled invalid-input/state exception: Assert.Throws<AdminFault>(() => Renderer.Render(Template(), local)).'
+  function_description: 'Verify development loopback urls require explicit renderer opt in and never allow remote http. Required
+    observable result: Controlled invalid-input/state exception: Assert.Throws<AdminFault>(() => Renderer.Render(Template(),
+    local)).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - NOTIF-UT-004
@@ -42049,8 +35209,8 @@ unit_function_list:
   class_name: DeliveryPolicy
   class_source_path: services/notification-service/src/BizConnect.Notification.Application/EmailDelivery/DeliveryPolicy.cs
   function_name: ValidateRequest
-  function_description: 'Verify internal request only accepts supported templates logical identity and safe address headers. Required observable
-    result: Required predicate: Assert.EndsWith("_EMAIL",DeliveryPolicy.PersistedCode(code)).'
+  function_description: 'Verify internal request only accepts supported templates logical identity and safe address headers.
+    Required observable result: Required predicate: Assert.EndsWith("_EMAIL",DeliveryPolicy.PersistedCode(code)).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - NOTIF-UT-005
@@ -42062,8 +35222,8 @@ unit_function_list:
   class_name: SafeTemplateRenderer
   class_source_path: services/notification-service/src/BizConnect.Notification.Application/EmailDelivery/SafeTemplateRenderer.cs
   function_name: Render
-  function_description: 'Verify rendering encodes untrusted text and url attributes and rejects unsafe or incomplete templates. Required observable
-    result: Required predicate: Assert.StartsWith("<p>", rendered.HtmlBody).'
+  function_description: 'Verify rendering encodes untrusted text and url attributes and rejects unsafe or incomplete templates.
+    Required observable result: Required predicate: Assert.StartsWith("<p>", rendered.HtmlBody).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - NOTIF-UT-006
@@ -42075,8 +35235,8 @@ unit_function_list:
   class_name: EmailTransportResult
   class_source_path: services/notification-service/src/BizConnect.Notification.Application/EmailDelivery/Contracts.cs
   function_name: EmailTransportResult
-  function_description: 'Verify transport result codes are bounded and success does not mean recipient delivery. Required observable result: Required
-    predicate: Assert.Matches("^[A-Z_]+$",result.Code).'
+  function_description: 'Verify transport result codes are bounded and success does not mean recipient delivery. Required
+    observable result: Required predicate: Assert.Matches("^[A-Z_]+$",result.Code).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - NOTIF-UT-007
@@ -42088,8 +35248,8 @@ unit_function_list:
   class_name: DependencyInjection
   class_source_path: services/notification-service/src/BizConnect.Notification.Application/DependencyInjection.cs
   function_name: AddApplication
-  function_description: 'Verify add Application Preserves Existing Registrations. Required observable result: Required predicate: Assert.Same(services,
-    result).'
+  function_description: 'Verify add Application Preserves Existing Registrations. Required observable result: Required predicate:
+    Assert.Same(services, result).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - NOTIF-UT-008
@@ -42102,8 +35262,8 @@ unit_function_list:
   class_name: NotificationRules
   class_source_path: services/notification-service/src/BizConnect.Notification.Domain/NotificationRules.cs
   function_name: Validate
-  function_description: 'Verify approved fields validate boundaries statuses times and secret envelopes. Required observable result: Controlled
-    invalid-input/state exception: Assert.Throws<ArgumentException>(() => NotificationRules.Validate(email)).'
+  function_description: 'Verify approved fields validate boundaries statuses times and secret envelopes. Required observable
+    result: Controlled invalid-input/state exception: Assert.Throws<ArgumentException>(() => NotificationRules.Validate(email)).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - NOTIF-UT-010
@@ -42115,8 +35275,8 @@ unit_function_list:
   class_name: DependencyInjection
   class_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Application/DependencyInjection.cs
   function_name: AddApplication
-  function_description: 'Verify add Application Preserves Existing Registrations. Required observable result: Required predicate: Assert.Same(services,
-    result).'
+  function_description: 'Verify add Application Preserves Existing Registrations. Required observable result: Required predicate:
+    Assert.Same(services, result).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - INS-UT-001
@@ -42128,8 +35288,8 @@ unit_function_list:
   class_name: GatewayCorsPolicy
   class_source_path: gateway/src/BizConnect.Gateway/Security/GatewayCorsPolicy.cs
   function_name: Create
-  function_description: 'Verify cors Policy Defaults Deny Origins And Rejects Unsafe Configuration. Required observable result: No matching records/values:
-    empty.Origins.'
+  function_description: 'Verify cors Policy Defaults Deny Origins And Rejects Unsafe Configuration. Required observable result:
+    No matching records/values: empty.Origins.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - GW-UT-001
@@ -42141,8 +35301,8 @@ unit_function_list:
   class_name: null
   class_source_path: deploy/docker-compose.yml
   function_name: Docker route configuration
-  function_description: 'Verify docker Routes Use Existing Service Dns Http8080 And Host Mappings. Required observable result: Required predicate:
-    Assert.Contains($" {services[i]}:", compose).'
+  function_description: 'Verify docker Routes Use Existing Service Dns Http8080 And Host Mappings. Required observable result:
+    Required predicate: Assert.Contains($" {services[i]}:", compose).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - GW-UT-002
@@ -42154,8 +35314,8 @@ unit_function_list:
   class_name: PublicInternalApiBoundary
   class_source_path: gateway/src/BizConnect.Gateway/Security/PublicInternalApiBoundary.cs
   function_name: IsBlocked
-  function_description: 'Verify internal Boundary Blocks Equivalent Notification Paths Without Blocking Public Paths. Required observable result:
-    Required predicate: Assert.True(PublicInternalApiBoundary.IsBlocked(new PathString(path)), path).'
+  function_description: 'Verify internal Boundary Blocks Equivalent Notification Paths Without Blocking Public Paths. Required
+    observable result: Required predicate: Assert.True(PublicInternalApiBoundary.IsBlocked(new PathString(path)), path).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - GW-UT-003
@@ -42167,8 +35327,8 @@ unit_function_list:
   class_name: null
   class_source_path: gateway/src/BizConnect.Gateway/ocelot.json
   function_name: Local route configuration
-  function_description: 'Verify local Routes Match Service Evidence And Ai Remains Internal. Required observable result: Observed equality: prefixes.Length,
-    routes.Length.'
+  function_description: 'Verify local Routes Match Service Evidence And Ai Remains Internal. Required observable result: Observed
+    equality: prefixes.Length, routes.Length.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - GW-UT-004
@@ -42180,11 +35340,61 @@ unit_function_list:
   class_name: GatewayTrafficPolicy
   class_source_path: gateway/src/BizConnect.Gateway/Security/GatewayTrafficPolicy.cs
   function_name: Create
-  function_description: 'Verify traffic Policy Defaults Inactive And Rejects Invalid Enabled Configuration. Required observable result: Required
-    predicate: Assert.False(defaults.RateLimitingEnabled).'
+  function_description: 'Verify traffic Policy Defaults Inactive And Rejects Invalid Enabled Configuration. Required observable
+    result: Required predicate: Assert.False(defaults.RateLimitingEnabled).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - GW-UT-005
+  lines_of_code: null
+  normal_test_cases_per_kloc: null
+  lack_of_test_cases: null
+- function_code: B2B-FN-07554325
+  service_code: B2B
+  class_name: BusinessNeed
+  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
+  function_name: Create
+  function_description: Business Need type, visibility, scope and transition guards preserve canonical valid states.
+  source_branch: feature/integration_B2BNetworkingService
+  test_case_ids:
+  - B2B-UT-001
+  lines_of_code: null
+  normal_test_cases_per_kloc: null
+  lack_of_test_cases: null
+- function_code: B2B-FN-8CE863ED
+  service_code: B2B
+  class_name: Connection
+  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
+  function_name: Request
+  function_description: Canonical unordered Company pairs, explicit consent and manager permissions prevent duplicate or unauthorized
+    networking.
+  source_branch: feature/integration_B2BNetworkingService
+  test_case_ids:
+  - B2B-UT-002
+  lines_of_code: null
+  normal_test_cases_per_kloc: null
+  lack_of_test_cases: null
+- function_code: B2B-FN-3C91F4A5
+  service_code: B2B
+  class_name: Conversation
+  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Messaging.cs
+  function_name: Open
+  function_description: Private messages and receipts remain bounded to a connected pair and valid message/receipt policy.
+  source_branch: feature/integration_B2BNetworkingService
+  test_case_ids:
+  - B2B-UT-003
+  lines_of_code: null
+  normal_test_cases_per_kloc: null
+  lack_of_test_cases: null
+- function_code: B2B-FN-3863D5A9
+  service_code: B2B
+  class_name: Meeting
+  class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Meetings.cs
+  function_name: Create
+  function_description: Meeting scheduling, bilateral outcomes, QR hash/visibility and AI recommendation validation never
+    imply automatic business actions.
+  source_branch: feature/integration_B2BNetworkingService
+  test_case_ids:
+  - B2B-UT-004
   lines_of_code: null
   normal_test_cases_per_kloc: null
   lack_of_test_cases: null
@@ -50464,1334 +43674,6 @@ source_snapshots:
               };
           }
       }
-  SRC-04f1ae5cf8f6528c:
-    source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/DependencyInjection.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: PRODUCTION_FUNCTION_CONTEXT
-    content: |+
-      using Microsoft.Extensions.DependencyInjection;
-
-      namespace BizConnect.B2BNetworking.Application;
-
-      public static class DependencyInjection
-      {
-          public static IServiceCollection AddApplication(this IServiceCollection services)
-          {
-              return services;
-          }
-      }
-
-  SRC-d6703c1b7268030e:
-    source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/BusinessNeed.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: PRODUCTION_FUNCTION_CONTEXT
-    content: |+
-      namespace BizConnect.B2BNetworking.Domain;
-
-      public sealed class BusinessNeedRuleViolation(string code, bool conflict = false) : Exception(code)
-      {
-          public bool Conflict { get; } = conflict;
-      }
-
-      public sealed record BusinessNeedDetails(string Title, string Description, string NeedType, string Visibility,
-          DateTimeOffset? ValidFrom = null, DateTimeOffset? ValidUntil = null);
-
-      public static class BusinessNeedPolicy
-      {
-          public static readonly IReadOnlySet<string> NeedTypes = new HashSet<string>(StringComparer.Ordinal)
-              { "BUY", "FIND_PARTNER", "FIND_SUPPLIER", "DISTRIBUTION", "SERVICE", "OTHER" };
-          public static readonly IReadOnlySet<string> Visibilities = new HashSet<string>(StringComparer.Ordinal)
-              { "PRIVATE", "ASSOCIATION_SCOPED", "CROSS_ASSOCIATION_OPT_IN", "PUBLIC" };
-          public static readonly IReadOnlySet<string> Statuses = new HashSet<string>(StringComparer.Ordinal)
-              { "DRAFT", "ACTIVE", "PAUSED", "CLOSED", "EXPIRED" };
-
-          public static Guid[] Validate(BusinessNeedDetails details, IReadOnlyCollection<Guid> scopes)
-          {
-              if (string.IsNullOrWhiteSpace(details.Title) || details.Title.Trim().Length > 250 ||
-                  string.IsNullOrWhiteSpace(details.Description) || !NeedTypes.Contains(details.NeedType) ||
-                  !Visibilities.Contains(details.Visibility))
-                  throw new BusinessNeedRuleViolation("INVALID_BUSINESS_NEED");
-              if (details.ValidFrom.HasValue && details.ValidUntil.HasValue && details.ValidFrom >= details.ValidUntil)
-                  throw new BusinessNeedRuleViolation("INVALID_NEED_VALIDITY_WINDOW");
-              var normalized = scopes.Distinct().Order().ToArray();
-              if (normalized.Contains(Guid.Empty) || scopes.Count > 100 ||
-                  (details.Visibility is "ASSOCIATION_SCOPED" or "CROSS_ASSOCIATION_OPT_IN" && normalized.Length == 0))
-                  throw new BusinessNeedRuleViolation("INVALID_NEED_SCOPES");
-              return normalized;
-          }
-
-          public static bool IsEffective(DateTimeOffset? from, DateTimeOffset? until, DateTimeOffset now) =>
-              (!from.HasValue || from <= now) && (!until.HasValue || now < until);
-
-          // Normal discovery never includes PRIVATE, including the owner's private need.
-          public static bool CanDiscover(string status, string visibility, bool companyActive, bool matchingScope,
-              bool callerMember, bool ownerMember, DateTimeOffset? from, DateTimeOffset? until, DateTimeOffset now) =>
-              status == "ACTIVE" && companyActive && matchingScope && callerMember && ownerMember &&
-              visibility is "ASSOCIATION_SCOPED" or "CROSS_ASSOCIATION_OPT_IN" or "PUBLIC" &&
-              IsEffective(from, until, now);
-      }
-
-      public sealed class BusinessNeed
-      {
-          private BusinessNeed() { }
-          public Guid BusinessNeedId { get; private set; }
-          public Guid CompanyId { get; private set; }
-          public Guid CreatedByAccountId { get; private set; }
-          public string Title { get; private set; } = "";
-          public string Description { get; private set; } = "";
-          public string NeedType { get; private set; } = "";
-          public string Visibility { get; private set; } = "";
-          public string Status { get; private set; } = "DRAFT";
-          public DateTimeOffset? ValidFrom { get; private set; }
-          public DateTimeOffset? ValidUntil { get; private set; }
-          public DateTimeOffset CreatedAt { get; private set; }
-          public DateTimeOffset UpdatedAt { get; private set; }
-          public long Version { get; private set; }
-          public List<BusinessNeedScope> Scopes { get; private set; } = [];
-
-          public static BusinessNeed Create(Guid companyId, Guid accountId, BusinessNeedDetails details,
-              IReadOnlyCollection<Guid> scopes, DateTimeOffset now)
-          {
-              if (companyId == Guid.Empty || accountId == Guid.Empty)
-                  throw new BusinessNeedRuleViolation("INVALID_NEED_OWNER");
-              var normalized = BusinessNeedPolicy.Validate(details, scopes);
-              var need = new BusinessNeed
-              {
-                  BusinessNeedId = Guid.NewGuid(),
-                  CompanyId = companyId,
-                  CreatedByAccountId = accountId,
-                  CreatedAt = now.ToUniversalTime(),
-                  UpdatedAt = now.ToUniversalTime()
-              };
-              need.SetDetails(details);
-              need.ReplaceScopes(normalized, now);
-              return need;
-          }
-
-          public void Update(BusinessNeedDetails details, IReadOnlyCollection<Guid> scopes, long expectedVersion, DateTimeOffset now)
-          {
-              CheckVersion(expectedVersion);
-              RequireEditable();
-              var normalized = BusinessNeedPolicy.Validate(details, scopes);
-              SetDetails(details);
-              ReplaceScopes(normalized, now);
-              Touch(now);
-          }
-
-          public void Activate(long expectedVersion, DateTimeOffset now)
-          {
-              CheckVersion(expectedVersion);
-              if (Status is not ("DRAFT" or "PAUSED")) throw new BusinessNeedRuleViolation("INVALID_NEED_TRANSITION");
-              BusinessNeedPolicy.Validate(Details, Scopes.Select(x => x.TenantId).ToArray());
-              if (ValidUntil.HasValue && ValidUntil <= now) throw new BusinessNeedRuleViolation("NEED_VALIDITY_ELAPSED");
-              Status = "ACTIVE";
-              Touch(now);
-          }
-          public void Pause(long expectedVersion, DateTimeOffset now)
-          {
-              CheckVersion(expectedVersion);
-              if (Status != "ACTIVE") throw new BusinessNeedRuleViolation("INVALID_NEED_TRANSITION");
-              Status = "PAUSED";
-              Touch(now);
-          }
-          public void Close(long expectedVersion, DateTimeOffset now)
-          {
-              CheckVersion(expectedVersion);
-              RequireEditable();
-              Status = "CLOSED";
-              Touch(now);
-          }
-          public BusinessNeedDetails Details => new(Title, Description, NeedType, Visibility, ValidFrom, ValidUntil);
-
-          private void RequireEditable()
-          {
-              if (Status is not ("DRAFT" or "ACTIVE" or "PAUSED"))
-                  throw new BusinessNeedRuleViolation("NEED_TERMINAL_STATE");
-          }
-          public void CheckVersion(long expectedVersion)
-          {
-              if (expectedVersion < 0) throw new BusinessNeedRuleViolation("INVALID_EXPECTED_VERSION");
-              if (expectedVersion != Version) throw new BusinessNeedRuleViolation("NEED_VERSION_CONFLICT", true);
-              if (Version == long.MaxValue) throw new BusinessNeedRuleViolation("NEED_VERSION_EXHAUSTED", true);
-          }
-          private void SetDetails(BusinessNeedDetails details)
-          {
-              Title = details.Title.Trim();
-              Description = details.Description.Trim();
-              NeedType = details.NeedType;
-              Visibility = details.Visibility;
-              ValidFrom = details.ValidFrom?.ToUniversalTime();
-              ValidUntil = details.ValidUntil?.ToUniversalTime();
-          }
-          private void ReplaceScopes(Guid[] desired, DateTimeOffset now)
-          {
-              Scopes.RemoveAll(x => !desired.Contains(x.TenantId));
-              foreach (var tenant in desired)
-                  if (!Scopes.Any(x => x.TenantId == tenant))
-                      Scopes.Add(new BusinessNeedScope(BusinessNeedId, tenant, now));
-          }
-          private void Touch(DateTimeOffset now) { UpdatedAt = now.ToUniversalTime(); Version++; }
-      }
-
-      public sealed class BusinessNeedScope
-      {
-          private BusinessNeedScope() { }
-          public BusinessNeedScope(Guid needId, Guid tenantId, DateTimeOffset addedAt)
-          {
-              BusinessNeedId = needId; TenantId = tenantId; AddedAt = addedAt.ToUniversalTime();
-          }
-          public Guid BusinessNeedId { get; private set; }
-          public Guid TenantId { get; private set; }
-          public DateTimeOffset AddedAt { get; private set; }
-      }
-
-  SRC-f49c7e33a66fdc4f:
-    source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/BusinessNeeds/Abstractions.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: PRODUCTION_FUNCTION_CONTEXT
-    content: |+
-      using BizConnect.B2BNetworking.Domain;
-
-      namespace BizConnect.B2BNetworking.Application.BusinessNeeds;
-
-      public sealed record BusinessNeedView(Guid BusinessNeedId, Guid CompanyId, Guid CreatedByAccountId,
-          string Title, string Description, string NeedType, string Visibility, string Status,
-          DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
-          long Version, IReadOnlyList<Guid> AssociationScopeTenantIds)
-      {
-          public static BusinessNeedView From(BusinessNeed need) => new(need.BusinessNeedId, need.CompanyId,
-              need.CreatedByAccountId, need.Title, need.Description, need.NeedType, need.Visibility, need.Status,
-              need.ValidFrom, need.ValidUntil, need.CreatedAt, need.UpdatedAt, need.Version,
-              need.Scopes.Select(x => x.TenantId).Order().ToArray());
-      }
-
-      public interface IBusinessNeedRepository
-      {
-          Task<bool> IsCompanyActiveAsync(Guid companyId, CancellationToken cancellationToken);
-          Task<bool> AreScopesEligibleAsync(Guid companyId, IReadOnlyCollection<Guid> tenantIds, CancellationToken cancellationToken);
-          Task<BusinessNeed?> GetForMutationAsync(Guid companyId, Guid needId, CancellationToken cancellationToken);
-          void Add(BusinessNeed need);
-          Task<PagedResult<BusinessNeedView>> GetMineAsync(GetMyBusinessNeedsQuery query, CancellationToken cancellationToken);
-          Task<BusinessNeedView?> GetOwnedAsync(Guid companyId, Guid needId, CancellationToken cancellationToken);
-          Task<PagedResult<BusinessNeedView>> SearchAsync(SearchBusinessNeedsQuery query, Guid callerCompanyId,
-              DateTimeOffset now, CancellationToken cancellationToken);
-          Task<BusinessNeedView?> GetDiscoverableAsync(Guid tenantId, Guid needId, Guid callerCompanyId,
-              DateTimeOffset now, CancellationToken cancellationToken);
-      }
-
-      public interface IBusinessNeedUnitOfWork
-      {
-          Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken cancellationToken);
-      }
-
-      public static class BusinessNeedAuthorization
-      {
-          public static Guid RequireCompanyOwner(ICurrentActor actor, Guid companyId)
-          {
-              if (actor.AccountId is null || actor.AccountId == Guid.Empty) throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
-              if (companyId == Guid.Empty) throw new RequestFailure(400, "INVALID_COMPANY");
-              if (actor.Role != "BUSINESS_OWNER" || actor.ScopeType != "COMPANY" || actor.CompanyId != companyId)
-                  throw new RequestFailure(403, "BUSINESS_NEED_OWNER_REQUIRED");
-              return actor.AccountId.Value;
-          }
-
-          public static async Task RequireActiveCompanyAsync(IBusinessNeedRepository repository, Guid companyId, CancellationToken ct)
-          {
-              if (!await repository.IsCompanyActiveAsync(companyId, ct))
-                  throw new RequestFailure(403, "ACTIVE_COMPANY_PROJECTION_REQUIRED");
-          }
-          public static async Task RequireScopesAsync(IBusinessNeedRepository repository, Guid companyId,
-              IReadOnlyCollection<Guid> scopes, CancellationToken ct)
-          {
-              if (!await repository.AreScopesEligibleAsync(companyId, scopes, ct))
-                  throw new RequestFailure(403, "ELIGIBLE_SCOPE_MEMBERSHIP_REQUIRED");
-          }
-      }
-
-      // These locally owned v1 payloads contain no descriptions, credentials or transport DTOs.
-      public sealed record BusinessNeedChangedV1(Guid BusinessNeedId, Guid CompanyId, long Version,
-          string Status, string Visibility, DateTimeOffset UpdatedAt);
-
-      public static class BusinessNeedExecution
-      {
-          public static async Task<T> RunAsync<T>(Func<Task<T>> operation)
-          {
-              try { return await operation(); }
-              catch (BusinessNeedRuleViolation failure)
-              { throw new RequestFailure(failure.Conflict ? 409 : 400, failure.Message); }
-          }
-      }
-
-  SRC-472c768f4ea90c0a:
-    source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/BusinessNeeds/Commands.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: PRODUCTION_FUNCTION_CONTEXT
-    content: |+
-      using System.Text.Json;
-      using BizConnect.B2BNetworking.Domain;
-      using MediatR;
-
-      namespace BizConnect.B2BNetworking.Application.BusinessNeeds;
-
-      public sealed record CreateBusinessNeedCommand(Guid CompanyId, BusinessNeedDetails Details,
-          IReadOnlyCollection<Guid> AssociationScopeTenantIds) : IRequest<BusinessNeedView>;
-      public sealed record UpdateBusinessNeedCommand(Guid CompanyId, Guid BusinessNeedId, BusinessNeedDetails Details,
-          IReadOnlyCollection<Guid> AssociationScopeTenantIds, long ExpectedVersion) : IRequest<BusinessNeedView>;
-      public sealed record ActivateBusinessNeedCommand(Guid CompanyId, Guid BusinessNeedId, long ExpectedVersion) : IRequest<BusinessNeedView>;
-      public sealed record PauseBusinessNeedCommand(Guid CompanyId, Guid BusinessNeedId, long ExpectedVersion) : IRequest<BusinessNeedView>;
-      public sealed record CloseBusinessNeedCommand(Guid CompanyId, Guid BusinessNeedId, long ExpectedVersion) : IRequest<BusinessNeedView>;
-
-      public sealed class BusinessNeedMutations(ICurrentActor actor, IBusinessNeedRepository repository,
-          IBusinessNeedUnitOfWork unitOfWork, IOutboxRepository outbox, IClock clock)
-      {
-          public Task<BusinessNeedView> CreateAsync(CreateBusinessNeedCommand request, CancellationToken ct)
-          {
-              var account = BusinessNeedAuthorization.RequireCompanyOwner(actor, request.CompanyId);
-              return BusinessNeedExecution.RunAsync(() => unitOfWork.ExecuteAsync(async token =>
-              {
-                  await BusinessNeedAuthorization.RequireActiveCompanyAsync(repository, request.CompanyId, token);
-                  var scopes = BusinessNeedPolicy.Validate(request.Details, request.AssociationScopeTenantIds);
-                  await BusinessNeedAuthorization.RequireScopesAsync(repository, request.CompanyId, scopes, token);
-                  var need = BusinessNeed.Create(request.CompanyId, account, request.Details, scopes, clock.UtcNow);
-                  repository.Add(need);
-                  await AppendEventAsync(need, "Created", token);
-                  return BusinessNeedView.From(need);
-              }, ct));
-          }
-
-          public Task<BusinessNeedView> ChangeAsync(Guid companyId, Guid needId, long expectedVersion,
-              string action, BusinessNeedDetails? details, IReadOnlyCollection<Guid>? scopes, CancellationToken ct)
-          {
-              BusinessNeedAuthorization.RequireCompanyOwner(actor, companyId);
-              return BusinessNeedExecution.RunAsync(() => unitOfWork.ExecuteAsync(async token =>
-              {
-                  await BusinessNeedAuthorization.RequireActiveCompanyAsync(repository, companyId, token);
-                  var need = await repository.GetForMutationAsync(companyId, needId, token)
-                      ?? throw new RequestFailure(404, "BUSINESS_NEED_NOT_FOUND");
-                  need.CheckVersion(expectedVersion);
-                  if (action == "Updated")
-                  {
-                      var normalized = BusinessNeedPolicy.Validate(details!, scopes!);
-                      await BusinessNeedAuthorization.RequireScopesAsync(repository, companyId, normalized, token);
-                      need.Update(details!, normalized, expectedVersion, clock.UtcNow);
-                  }
-                  else if (action == "Activated")
-                  {
-                      var normalized = BusinessNeedPolicy.Validate(need.Details, need.Scopes.Select(x => x.TenantId).ToArray());
-                      await BusinessNeedAuthorization.RequireScopesAsync(repository, companyId, normalized, token);
-                      need.Activate(expectedVersion, clock.UtcNow);
-                  }
-                  else if (action == "Paused") need.Pause(expectedVersion, clock.UtcNow);
-                  else if (action == "Closed") need.Close(expectedVersion, clock.UtcNow);
-                  else throw new RequestFailure(400, "INVALID_NEED_ACTION");
-                  await AppendEventAsync(need, action, token);
-                  return BusinessNeedView.From(need);
-              }, ct));
-          }
-
-          private Task AppendEventAsync(BusinessNeed need, string action, CancellationToken ct) =>
-              outbox.AddAsync(new OutboxMessage
-              {
-                  EventId = Guid.NewGuid(),
-                  EventType = "BizConnect.B2BNetworking.BusinessNeed" + action + ".v1",
-                  AggregateType = "BusinessNeed",
-                  AggregateId = need.BusinessNeedId,
-                  PayloadVersion = 1,
-                  Payload = JsonSerializer.Serialize(new BusinessNeedChangedV1(need.BusinessNeedId, need.CompanyId,
-                      need.Version, need.Status, need.Visibility, need.UpdatedAt)),
-                  OccurredAt = need.UpdatedAt
-              }, ct);
-      }
-
-      public sealed class CreateBusinessNeedHandler(BusinessNeedMutations mutations) : IRequestHandler<CreateBusinessNeedCommand, BusinessNeedView>
-      {
-          public Task<BusinessNeedView> Handle(CreateBusinessNeedCommand request, CancellationToken ct) => mutations.CreateAsync(request, ct);
-      }
-      public sealed class UpdateBusinessNeedHandler(BusinessNeedMutations mutations) : IRequestHandler<UpdateBusinessNeedCommand, BusinessNeedView>
-      {
-          public Task<BusinessNeedView> Handle(UpdateBusinessNeedCommand request, CancellationToken ct) =>
-              mutations.ChangeAsync(request.CompanyId, request.BusinessNeedId, request.ExpectedVersion, "Updated", request.Details, request.AssociationScopeTenantIds, ct);
-      }
-      public sealed class ActivateBusinessNeedHandler(BusinessNeedMutations mutations) : IRequestHandler<ActivateBusinessNeedCommand, BusinessNeedView>
-      {
-          public Task<BusinessNeedView> Handle(ActivateBusinessNeedCommand request, CancellationToken ct) =>
-              mutations.ChangeAsync(request.CompanyId, request.BusinessNeedId, request.ExpectedVersion, "Activated", null, null, ct);
-      }
-      public sealed class PauseBusinessNeedHandler(BusinessNeedMutations mutations) : IRequestHandler<PauseBusinessNeedCommand, BusinessNeedView>
-      {
-          public Task<BusinessNeedView> Handle(PauseBusinessNeedCommand request, CancellationToken ct) =>
-              mutations.ChangeAsync(request.CompanyId, request.BusinessNeedId, request.ExpectedVersion, "Paused", null, null, ct);
-      }
-      public sealed class CloseBusinessNeedHandler(BusinessNeedMutations mutations) : IRequestHandler<CloseBusinessNeedCommand, BusinessNeedView>
-      {
-          public Task<BusinessNeedView> Handle(CloseBusinessNeedCommand request, CancellationToken ct) =>
-              mutations.ChangeAsync(request.CompanyId, request.BusinessNeedId, request.ExpectedVersion, "Closed", null, null, ct);
-      }
-
-  SRC-cf8c57e58574914d:
-    source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/DependencyInjection.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: PRODUCTION_FUNCTION_CONTEXT
-    content: |+
-      using Microsoft.Extensions.DependencyInjection;
-
-      namespace BizConnect.B2BNetworking.Application;
-
-      public static class DependencyInjection
-      {
-          public static IServiceCollection AddApplication(this IServiceCollection services)
-          {
-              services.AddMediatR(options => options.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
-              services.AddScoped<BusinessNeeds.BusinessNeedMutations>();
-              services.AddScoped<Opportunities.OpportunityMutations>();
-              services.AddScoped<Opportunities.IAssociationOpportunityAccess, Opportunities.DeferredAssociationOpportunityAccess>();
-              services.AddScoped<Networking.NetworkingMutations>();
-              services.AddScoped<Networking.ConnectionContextValidator>();
-              services.AddScoped<Networking.IAssociationIntroductionAccess, Networking.DeferredAssociationIntroductionAccess>();
-              services.AddScoped<Networking.IMemberReferralFeatureGate, Networking.DeferredMemberReferralFeatureGate>();
-              services.AddScoped<Networking.IEventConnectionVerifier, Networking.DeferredEventConnectionVerifier>();
-              return services;
-          }
-      }
-
-  SRC-b4307d06656bc641:
-    source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Projections.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: PRODUCTION_FUNCTION_CONTEXT
-    content: |
-      namespace BizConnect.B2BNetworking.Domain;
-
-      public static class SourceVersionPolicy
-      {
-          public static bool ShouldApply(long incoming, long stored) => incoming > stored;
-      }
-
-      public sealed class CompanySearchProjection
-      {
-          public bool Apply(CompanySearchProjection incoming)
-          {
-              if (incoming.CompanyId != CompanyId) throw new ArgumentException("Projection identity mismatch.");
-              if (!SourceVersionPolicy.ShouldApply(incoming.SourceVersion, SourceVersion)) return false;
-              DisplayName = incoming.DisplayName;
-              Description = incoming.Description;
-              LogoObjectKey = incoming.LogoObjectKey;
-              ProfileVisibility = incoming.ProfileVisibility;
-              Status = incoming.Status;
-              SourceVersion = incoming.SourceVersion;
-              UpdatedAt = incoming.UpdatedAt;
-              return true;
-          }
-
-          public Guid CompanyId { get; set; }
-          public string DisplayName { get; set; } = "";
-          public string? Description { get; set; }
-          public string? LogoObjectKey { get; set; }
-          public string ProfileVisibility { get; set; } = "";
-          public string Status { get; set; } = "";
-          public long SourceVersion { get; set; }
-          public DateTimeOffset UpdatedAt { get; set; }
-      }
-
-      public sealed class CompanyIndustryProjection
-      {
-          public Guid CompanyId { get; set; }
-          public Guid IndustryId { get; set; }
-          public string IndustryName { get; set; } = "";
-          public bool IsPrimary { get; set; }
-      }
-
-      public sealed class CompanyCapabilityProjection
-      {
-          public bool Apply(CompanyCapabilityProjection incoming)
-          {
-              if (incoming.CapabilityId != CapabilityId) throw new ArgumentException("Projection identity mismatch.");
-              if (!SourceVersionPolicy.ShouldApply(incoming.SourceVersion, SourceVersion)) return false;
-              CompanyId = incoming.CompanyId;
-              Name = incoming.Name;
-              Description = incoming.Description;
-              VisibilityLevel = incoming.VisibilityLevel;
-              Status = incoming.Status;
-              SourceVersion = incoming.SourceVersion;
-              UpdatedAt = incoming.UpdatedAt;
-              return true;
-          }
-
-          public Guid CapabilityId { get; set; }
-          public Guid CompanyId { get; set; }
-          public string Name { get; set; } = "";
-          public string Description { get; set; } = "";
-          public string VisibilityLevel { get; set; } = "";
-          public string Status { get; set; } = "";
-          public long SourceVersion { get; set; }
-          public DateTimeOffset UpdatedAt { get; set; }
-      }
-
-      public sealed class CompanyMembershipProjection
-      {
-          public bool Apply(CompanyMembershipProjection incoming)
-          {
-              if (incoming.MembershipId != MembershipId) throw new ArgumentException("Projection identity mismatch.");
-              if (!SourceVersionPolicy.ShouldApply(incoming.SourceVersion, SourceVersion)) return false;
-              TenantId = incoming.TenantId;
-              CompanyId = incoming.CompanyId;
-              TierId = incoming.TierId;
-              Status = incoming.Status;
-              SourceVersion = incoming.SourceVersion;
-              UpdatedAt = incoming.UpdatedAt;
-              return true;
-          }
-
-          public Guid MembershipId { get; set; }
-          public Guid TenantId { get; set; }
-          public Guid CompanyId { get; set; }
-          public Guid? TierId { get; set; }
-          public string Status { get; set; } = "";
-          public long SourceVersion { get; set; }
-          public DateTimeOffset UpdatedAt { get; set; }
-      }
-  SRC-55dac5bd335d7987:
-    source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Discovery.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: PRODUCTION_FUNCTION_CONTEXT
-    content: |
-      using BizConnect.B2BNetworking.Domain;
-      using MediatR;
-
-      namespace BizConnect.B2BNetworking.Application;
-
-      public sealed record Pagination(int Page = 1, int PageSize = 20)
-      {
-          public int Offset
-          {
-              get
-              {
-                  if (Page < 1 || PageSize < 1 || PageSize > 100 || (long)(Page - 1) * PageSize > int.MaxValue)
-                      throw new RequestFailure(400, "INVALID_PAGINATION");
-                  return (Page - 1) * PageSize;
-              }
-          }
-      }
-
-      public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
-      public sealed record IndustryView(Guid IndustryId, string IndustryName, bool IsPrimary);
-      public sealed record CapabilityView(Guid CapabilityId, string Name, string Description);
-      public sealed record CompanyView(Guid CompanyId, string DisplayName, string? Description,
-          string? LogoObjectKey, IReadOnlyList<IndustryView> Industries, IReadOnlyList<CapabilityView> Capabilities);
-      public sealed record DirectoryAccess(Guid TenantId, Guid? CompanyId, bool EligibleMember);
-
-      public static class DiscoveryVisibility
-      {
-          // Unknown source values are denied. MEMBERS_ONLY is a local policy input,
-          // not an assertion that the currently absent producer uses this literal.
-          public static bool CanSee(string status, string visibility, bool ownCompany, bool eligibleMember) =>
-              status == "ACTIVE" && (visibility == "PUBLIC" ||
-                  visibility == "MEMBERS_ONLY" && eligibleMember ||
-                  ownCompany && visibility is "PRIVATE" or "CONNECTED_ONLY");
-      }
-
-      public interface ICompanyDirectoryRepository
-      {
-          Task<bool> HasEligibleMembershipAsync(Guid tenantId, Guid companyId, CancellationToken cancellationToken);
-          Task<PagedResult<CompanyView>> SearchAsync(SearchCompaniesQuery query, DirectoryAccess access,
-              CancellationToken cancellationToken);
-          Task<CompanyView?> GetAsync(Guid companyId, DirectoryAccess access, CancellationToken cancellationToken);
-      }
-
-      public sealed class DirectoryAuthorization(ICurrentActor actor, ICompanyDirectoryRepository repository)
-      {
-          public async Task<DirectoryAccess> AuthorizeAsync(Guid tenantId, CancellationToken cancellationToken)
-          {
-              if (actor.AccountId is null || actor.AccountId == Guid.Empty)
-                  throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
-              if (tenantId == Guid.Empty)
-                  throw new RequestFailure(400, "INVALID_TENANT");
-              if (actor.Role == "BUSINESS_OWNER" && actor.ScopeType == "COMPANY" &&
-                  actor.CompanyId is { } companyId && companyId != Guid.Empty)
-              {
-                  if (await repository.HasEligibleMembershipAsync(tenantId, companyId, cancellationToken))
-                      return new DirectoryAccess(tenantId, companyId, true);
-                  throw new RequestFailure(403, "ELIGIBLE_TENANT_MEMBERSHIP_REQUIRED");
-              }
-              // IAM has no B2B permission catalog or scoped role contract yet.
-              // Association admin/custom tenant staff must not receive implicit access.
-              throw new RequestFailure(403, "B2B_PERMISSION_CATALOG_DEPENDENCY");
-          }
-      }
-
-      public sealed record SearchCompaniesQuery(Guid TenantId, string? Keyword = null, Guid? IndustryId = null,
-          Guid? CapabilityId = null, string? CapabilityKeyword = null, int Page = 1, int PageSize = 20)
-          : IRequest<PagedResult<CompanyView>>;
-
-      public sealed record GetCompanyDirectoryProfileQuery(Guid TenantId, Guid CompanyId) : IRequest<CompanyView>;
-
-      public sealed class SearchCompaniesHandler(ICurrentActor actor, ICompanyDirectoryRepository repository)
-          : IRequestHandler<SearchCompaniesQuery, PagedResult<CompanyView>>
-      {
-          public async Task<PagedResult<CompanyView>> Handle(SearchCompaniesQuery request, CancellationToken cancellationToken)
-          {
-              _ = new Pagination(request.Page, request.PageSize).Offset;
-              if (request.Keyword?.Length > 200 || request.CapabilityKeyword?.Length > 200 ||
-                  request.IndustryId == Guid.Empty || request.CapabilityId == Guid.Empty)
-                  throw new RequestFailure(400, "INVALID_SEARCH_FILTER");
-              var access = await new DirectoryAuthorization(actor, repository).AuthorizeAsync(request.TenantId, cancellationToken);
-              return await repository.SearchAsync(request, access, cancellationToken);
-          }
-      }
-
-      public sealed class GetCompanyDirectoryProfileHandler(ICurrentActor actor, ICompanyDirectoryRepository repository)
-          : IRequestHandler<GetCompanyDirectoryProfileQuery, CompanyView>
-      {
-          public async Task<CompanyView> Handle(GetCompanyDirectoryProfileQuery request, CancellationToken cancellationToken)
-          {
-              var access = await new DirectoryAuthorization(actor, repository).AuthorizeAsync(request.TenantId, cancellationToken);
-              return await repository.GetAsync(request.CompanyId, access, cancellationToken)
-                  ?? throw new RequestFailure(404, "COMPANY_NOT_FOUND");
-          }
-      }
-  SRC-7170c8acb821dc4f:
-    source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/ProjectionCommands.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: PRODUCTION_FUNCTION_CONTEXT
-    content: |
-      using System.Text.Json;
-      using BizConnect.B2BNetworking.Domain;
-      using MediatR;
-
-      namespace BizConnect.B2BNetworking.Application;
-
-      // Internal application inputs, not production event contracts or public API DTOs.
-      public sealed record UpsertCompanySearchProjectionCommand(IntegrationEnvelope Event, Guid CompanyId,
-          string DisplayName, string? Description, string? LogoObjectKey, string ProfileVisibility,
-          string Status, long SourceVersion, DateTimeOffset UpdatedAt) : IRequest<ProjectionResult>;
-
-      public sealed record IndustryInput(Guid IndustryId, string IndustryName, bool IsPrimary);
-      public sealed record ReplaceCompanyIndustryProjectionCommand(IntegrationEnvelope Event, Guid CompanyId,
-          IReadOnlyList<IndustryInput> Industries) : IRequest<ProjectionResult>;
-
-      public sealed record UpsertCompanyCapabilityProjectionCommand(IntegrationEnvelope Event, Guid CapabilityId,
-          Guid CompanyId, string Name, string Description, string VisibilityLevel, string Status,
-          long SourceVersion, DateTimeOffset UpdatedAt) : IRequest<ProjectionResult>;
-
-      public sealed record UpsertCompanyMembershipProjectionCommand(IntegrationEnvelope Event, Guid MembershipId,
-          Guid TenantId, Guid CompanyId, Guid? TierId, string Status, long SourceVersion,
-          DateTimeOffset UpdatedAt) : IRequest<ProjectionResult>;
-
-      public static class ProjectionValidation
-      {
-          public static void Require(bool condition)
-          {
-              if (!condition) throw new RequestFailure(400, "INVALID_PROJECTION_EVENT");
-          }
-
-          public static void Text(string? value, int max) =>
-              Require(!string.IsNullOrWhiteSpace(value) && value.Length <= max);
-
-          public static void Version(long version, DateTimeOffset updatedAt) =>
-              Require(version >= 0 && updatedAt != default && updatedAt.Offset == TimeSpan.Zero);
-
-          public static void Envelope(IntegrationEnvelope envelope)
-          {
-              Require(envelope.EventId != Guid.Empty && envelope.PayloadVersion > 0 &&
-                  envelope.OccurredAt != default && envelope.OccurredAt.Offset == TimeSpan.Zero &&
-                  envelope.AggregateId != Guid.Empty && (envelope.AggregateType is null || envelope.AggregateType.Length <= 100));
-              Text(envelope.EventType, 150);
-              Text(envelope.ProducerService, 100);
-              Require(envelope.Payload.Length <= 1_048_576);
-              try { using var document = JsonDocument.Parse(envelope.Payload); }
-              catch (JsonException) { throw new RequestFailure(400, "INVALID_PROJECTION_EVENT"); }
-          }
-      }
-
-      public sealed class UpsertCompanySearchProjectionHandler(IProjectionRepository repository, IIntegrationEventProcessor processor)
-          : IRequestHandler<UpsertCompanySearchProjectionCommand, ProjectionResult>
-      {
-          public Task<ProjectionResult> Handle(UpsertCompanySearchProjectionCommand request, CancellationToken cancellationToken)
-          {
-              ProjectionValidation.Envelope(request.Event);
-              ProjectionValidation.Require(request.CompanyId != Guid.Empty &&
-                  request.Status is "ACTIVE" or "SUSPENDED" or "DEACTIVATED" &&
-                  (request.LogoObjectKey is null || request.LogoObjectKey.Length <= 500));
-              ProjectionValidation.Text(request.DisplayName, 255);
-              ProjectionValidation.Text(request.ProfileVisibility, 40);
-              ProjectionValidation.Version(request.SourceVersion, request.UpdatedAt);
-              return processor.ProcessAsync(request.Event, ct => repository.UpsertAsync(new CompanySearchProjection
-              {
-                  CompanyId = request.CompanyId,
-                  DisplayName = request.DisplayName,
-                  Description = request.Description,
-                  LogoObjectKey = request.LogoObjectKey,
-                  ProfileVisibility = request.ProfileVisibility,
-                  Status = request.Status,
-                  SourceVersion = request.SourceVersion,
-                  UpdatedAt = request.UpdatedAt
-              }, ct), cancellationToken);
-          }
-      }
-
-      public sealed class ReplaceCompanyIndustryProjectionHandler(IProjectionRepository repository, IIntegrationEventProcessor processor)
-          : IRequestHandler<ReplaceCompanyIndustryProjectionCommand, ProjectionResult>
-      {
-          public Task<ProjectionResult> Handle(ReplaceCompanyIndustryProjectionCommand request, CancellationToken cancellationToken)
-          {
-              ProjectionValidation.Envelope(request.Event);
-              ProjectionValidation.Require(request.CompanyId != Guid.Empty && request.Industries.Count <= 100 &&
-                  request.Industries.Select(x => x.IndustryId).Distinct().Count() == request.Industries.Count);
-              foreach (var industry in request.Industries)
-              {
-                  ProjectionValidation.Require(industry.IndustryId != Guid.Empty);
-                  ProjectionValidation.Text(industry.IndustryName, 200);
-              }
-              var industries = request.Industries.Select(x => new CompanyIndustryProjection
-              {
-                  CompanyId = request.CompanyId,
-                  IndustryId = x.IndustryId,
-                  IndustryName = x.IndustryName,
-                  IsPrimary = x.IsPrimary
-              }).ToArray();
-              return processor.ProcessAsync(request.Event,
-                  ct => repository.ReplaceIndustriesAsync(request.CompanyId, industries, ct), cancellationToken);
-          }
-      }
-
-      public sealed class UpsertCompanyCapabilityProjectionHandler(IProjectionRepository repository, IIntegrationEventProcessor processor)
-          : IRequestHandler<UpsertCompanyCapabilityProjectionCommand, ProjectionResult>
-      {
-          public Task<ProjectionResult> Handle(UpsertCompanyCapabilityProjectionCommand request, CancellationToken cancellationToken)
-          {
-              ProjectionValidation.Envelope(request.Event);
-              ProjectionValidation.Require(request.CapabilityId != Guid.Empty && request.CompanyId != Guid.Empty &&
-                  request.Status is "ACTIVE" or "ARCHIVED");
-              ProjectionValidation.Text(request.Name, 200);
-              ProjectionValidation.Text(request.Description, int.MaxValue);
-              ProjectionValidation.Text(request.VisibilityLevel, 40);
-              ProjectionValidation.Version(request.SourceVersion, request.UpdatedAt);
-              // No private capability contents are persisted without a producer grant.
-              // A newer redaction marker prevents stale public events resurrecting data.
-              var allowed = request.VisibilityLevel is "PUBLIC" or "MEMBERS_ONLY";
-              return processor.ProcessAsync(request.Event, ct => repository.UpsertAsync(new CompanyCapabilityProjection
-              {
-                  CapabilityId = request.CapabilityId,
-                  CompanyId = request.CompanyId,
-                  Name = allowed ? request.Name : "[redacted]",
-                  Description = allowed ? request.Description : "",
-                  VisibilityLevel = request.VisibilityLevel,
-                  Status = allowed ? request.Status : "ARCHIVED",
-                  SourceVersion = request.SourceVersion,
-                  UpdatedAt = request.UpdatedAt
-              }, ct), cancellationToken);
-          }
-      }
-
-      public sealed class UpsertCompanyMembershipProjectionHandler(IProjectionRepository repository, IIntegrationEventProcessor processor)
-          : IRequestHandler<UpsertCompanyMembershipProjectionCommand, ProjectionResult>
-      {
-          public Task<ProjectionResult> Handle(UpsertCompanyMembershipProjectionCommand request, CancellationToken cancellationToken)
-          {
-              ProjectionValidation.Envelope(request.Event);
-              ProjectionValidation.Require(request.MembershipId != Guid.Empty && request.TenantId != Guid.Empty &&
-                  request.CompanyId != Guid.Empty && request.TierId != Guid.Empty);
-              ProjectionValidation.Text(request.Status, 30);
-              ProjectionValidation.Version(request.SourceVersion, request.UpdatedAt);
-              return processor.ProcessAsync(request.Event, ct => repository.UpsertAsync(new CompanyMembershipProjection
-              {
-                  MembershipId = request.MembershipId,
-                  TenantId = request.TenantId,
-                  CompanyId = request.CompanyId,
-                  TierId = request.TierId,
-                  Status = request.Status,
-                  SourceVersion = request.SourceVersion,
-                  UpdatedAt = request.UpdatedAt
-              }, ct), cancellationToken);
-          }
-      }
-  SRC-a9cc9fdba150cc7e:
-    source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: PRODUCTION_FUNCTION_CONTEXT
-    content: |
-      namespace BizConnect.B2BNetworking.Domain;
-
-      public sealed class NetworkingRuleViolation(string code, bool conflict = false) : Exception(code)
-      {
-          public bool Conflict { get; } = conflict;
-      }
-      public readonly record struct CompanyPair(Guid CompanyAId, Guid CompanyBId)
-      {
-          // Ordinal UUID text order is independent of direction and culture.
-          public static CompanyPair Create(Guid from, Guid to)
-          {
-              if (from == Guid.Empty || to == Guid.Empty || from == to) throw new NetworkingRuleViolation("INVALID_CONNECTION_PAIR");
-              return string.CompareOrdinal(from.ToString("N"), to.ToString("N")) < 0 ? new(from, to) : new(to, from);
-          }
-          public bool Contains(Guid company) => company == CompanyAId || company == CompanyBId;
-      }
-      public static class NetworkingPolicy
-      {
-          public static readonly IReadOnlySet<string> IntroducerTypes = new HashSet<string> { "ASSOCIATION", "BUSINESS", "SYSTEM_SUGGESTION" };
-          public static readonly IReadOnlySet<string> IntroductionStatuses = new HashSet<string> { "PROPOSED", "SENT", "ACCEPTED", "DECLINED", "EXPIRED" };
-          public static readonly IReadOnlySet<string> ConnectionStatuses = new HashSet<string> { "PENDING", "CONNECTED", "DECLINED", "BLOCKED", "CLOSED" };
-          public static readonly IReadOnlySet<string> SourceTypes = new HashSet<string> { "BUSINESS_NEED", "TRADE_OPPORTUNITY", "INTRODUCTION", "EVENT", "DIRECT" };
-          public static string? OptionalText(string? text)
-          {
-              if (string.IsNullOrWhiteSpace(text)) return null;
-              if (text.Trim().Length > 4000 || text.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')))
-                  throw new NetworkingRuleViolation("INVALID_NETWORKING_TEXT");
-              return text.Trim();
-          }
-          public static void Context(Guid tenant, string source, Guid? reference)
-          {
-              if (tenant == Guid.Empty || !SourceTypes.Contains(source) ||
-                  (source == "DIRECT" ? reference.HasValue : !reference.HasValue || reference == Guid.Empty))
-                  throw new NetworkingRuleViolation("INVALID_CONNECTION_CONTEXT");
-          }
-      }
-      public sealed class BusinessIntroduction
-      {
-          private BusinessIntroduction() { }
-          public Guid IntroductionId { get; private set; }
-          public string IntroducerType { get; private set; } = "";
-          public Guid? IntroducerId { get; private set; }
-          public Guid FromCompanyId { get; private set; }
-          public Guid ToCompanyId { get; private set; }
-          public Guid? BusinessNeedId { get; private set; }
-          public Guid? TradeOpportunityId { get; private set; }
-          public string? Message { get; private set; }
-          public string Status { get; private set; } = "SENT";
-          public DateTimeOffset CreatedAt { get; private set; }
-          public static BusinessIntroduction Send(string type, Guid introducer, Guid from, Guid to, Guid? need,
-              Guid? opportunity, string? message, DateTimeOffset now)
-          {
-              _ = CompanyPair.Create(from, to);
-              if (type is not ("ASSOCIATION" or "BUSINESS") || introducer == Guid.Empty || need == Guid.Empty || opportunity == Guid.Empty)
-                  throw new NetworkingRuleViolation("INVALID_INTRODUCTION");
-              return new()
-              {
-                  IntroductionId = Guid.NewGuid(),
-                  IntroducerType = type,
-                  IntroducerId = introducer,
-                  FromCompanyId = from,
-                  ToCompanyId = to,
-                  BusinessNeedId = need,
-                  TradeOpportunityId = opportunity,
-                  Message = NetworkingPolicy.OptionalText(message),
-                  CreatedAt = now.ToUniversalTime()
-              };
-          }
-          public void Respond(Guid company, bool accept)
-          {
-              if (company != ToCompanyId) throw new NetworkingRuleViolation("INTRODUCTION_RECIPIENT_REQUIRED");
-              if (Status != "SENT") throw new NetworkingRuleViolation("INTRODUCTION_STATE_CONFLICT", true);
-              Status = accept ? "ACCEPTED" : "DECLINED";
-          }
-      }
-      public sealed class Connection
-      {
-          private Connection() { }
-          public Guid ConnectionId { get; private set; }
-          public Guid CompanyAId { get; private set; }
-          public Guid CompanyBId { get; private set; }
-          public Guid RequestedByCompanyId { get; private set; }
-          public string Status { get; private set; } = "PENDING";
-          public DateTimeOffset RequestedAt { get; private set; }
-          public DateTimeOffset? ConnectedAt { get; private set; }
-          public DateTimeOffset? ClosedAt { get; private set; }
-          public long Version { get; private set; }
-          public CompanyPair Pair => new(CompanyAId, CompanyBId);
-          public static Connection Request(Guid requester, Guid target, DateTimeOffset now)
-          {
-              var pair = CompanyPair.Create(requester, target);
-              return new()
-              {
-                  ConnectionId = Guid.NewGuid(),
-                  CompanyAId = pair.CompanyAId,
-                  CompanyBId = pair.CompanyBId,
-                  RequestedByCompanyId = requester,
-                  RequestedAt = now.ToUniversalTime()
-              };
-          }
-          public void Transition(Guid company, string next, long expectedVersion, DateTimeOffset now)
-          {
-              if (!Pair.Contains(company)) throw new NetworkingRuleViolation("CONNECTION_PARTICIPANT_REQUIRED");
-              if (expectedVersion < 0 || expectedVersion != Version) throw new NetworkingRuleViolation("CONNECTION_VERSION_CONFLICT", true);
-              if (next is "CONNECTED" or "DECLINED")
-              {
-                  if (company == RequestedByCompanyId) throw new NetworkingRuleViolation("CONNECTION_RECIPIENT_REQUIRED");
-                  if (Status != "PENDING") throw new NetworkingRuleViolation("CONNECTION_STATE_CONFLICT", true);
-              }
-              else if (next == "CLOSED")
-              {
-                  if (Status != "CONNECTED") throw new NetworkingRuleViolation("CONNECTION_STATE_CONFLICT", true);
-              }
-              else if (next == "BLOCKED")
-              {
-                  if (Status is not ("PENDING" or "CONNECTED")) throw new NetworkingRuleViolation("CONNECTION_STATE_CONFLICT", true);
-              }
-              else throw new NetworkingRuleViolation("INVALID_CONNECTION_TRANSITION");
-              Status = next;
-              if (next == "CONNECTED") ConnectedAt = now.ToUniversalTime();
-              if (next == "CLOSED") ClosedAt = now.ToUniversalTime();
-              Version = checked(Version + 1);
-          }
-          public void RequireReusable()
-          {
-              if (Status is not ("PENDING" or "CONNECTED")) throw new NetworkingRuleViolation("CONNECTION_REOPEN_POLICY_REQUIRED", true);
-          }
-      }
-      public sealed class ConnectionContext
-      {
-          private ConnectionContext() { }
-          public Guid ConnectionContextId { get; private set; }
-          public Guid ConnectionId { get; private set; }
-          public Guid? TenantId { get; private set; }
-          public string SourceType { get; private set; } = "";
-          public Guid? SourceRefId { get; private set; }
-          public DateTimeOffset CreatedAt { get; private set; }
-          public static ConnectionContext Create(Guid connection, Guid tenant, string source, Guid? reference, DateTimeOffset now)
-          {
-              NetworkingPolicy.Context(tenant, source, reference);
-              if (connection == Guid.Empty) throw new NetworkingRuleViolation("INVALID_CONNECTION_CONTEXT");
-              return new()
-              {
-                  ConnectionContextId = Guid.NewGuid(),
-                  ConnectionId = connection,
-                  TenantId = tenant,
-                  SourceType = source,
-                  SourceRefId = reference,
-                  CreatedAt = now.ToUniversalTime()
-              };
-          }
-      }
-      public sealed class ConnectionHistory
-      {
-          private ConnectionHistory() { }
-          public Guid ConnectionHistoryId { get; private set; }
-          public Guid ConnectionId { get; private set; }
-          public string? FromStatus { get; private set; }
-          public string ToStatus { get; private set; } = "";
-          public Guid? ChangedByAccountId { get; private set; }
-          public string? Reason { get; private set; }
-          public DateTimeOffset OccurredAt { get; private set; }
-          public static ConnectionHistory Create(Guid connection, string? from, string to, Guid account, string? reason, DateTimeOffset now)
-          {
-              if (connection == Guid.Empty || account == Guid.Empty || !NetworkingPolicy.ConnectionStatuses.Contains(to) ||
-                  from is not null && !NetworkingPolicy.ConnectionStatuses.Contains(from)) throw new NetworkingRuleViolation("INVALID_CONNECTION_HISTORY");
-              return new()
-              {
-                  ConnectionHistoryId = Guid.NewGuid(),
-                  ConnectionId = connection,
-                  FromStatus = from,
-                  ToStatus = to,
-                  ChangedByAccountId = account,
-                  Reason = NetworkingPolicy.OptionalText(reason),
-                  OccurredAt = now.ToUniversalTime()
-              };
-          }
-      }
-  SRC-3e881188135bda1c:
-    source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Networking/Abstractions.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: PRODUCTION_FUNCTION_CONTEXT
-    content: |+
-      using BizConnect.B2BNetworking.Domain;
-      using BizConnect.B2BNetworking.Application.BusinessNeeds;
-
-      namespace BizConnect.B2BNetworking.Application.Networking;
-
-      public interface IAssociationIntroductionAccess { Guid RequireManager(Guid tenant); }
-      public sealed class DeferredAssociationIntroductionAccess(ICurrentActor actor) : IAssociationIntroductionAccess
-      {
-          public Guid RequireManager(Guid tenant)
-          {
-              if (actor.AccountId is null || actor.AccountId == Guid.Empty) throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
-              if (tenant == Guid.Empty) throw new RequestFailure(400, "INVALID_TENANT");
-              if (actor.ScopeType != "TENANT" || actor.TenantId != tenant || actor.Role == "BUSINESS_OWNER")
-                  throw new RequestFailure(403, "ASSOCIATION_TENANT_ACTOR_REQUIRED");
-              throw new RequestFailure(503, "B2B_PERMISSION_CATALOG_DEPENDENCY");
-          }
-      }
-      public interface IMemberReferralFeatureGate { Task RequireEnabledAsync(Guid tenant, Guid company, CancellationToken ct); }
-      public sealed class DeferredMemberReferralFeatureGate : IMemberReferralFeatureGate
-      {
-          public Task RequireEnabledAsync(Guid tenant, Guid company, CancellationToken ct) =>
-              throw new RequestFailure(503, "MEMBER_REFERRAL_FEATURE_GATE_DEPENDENCY");
-      }
-      public sealed record EventContextProof(Guid EventId, Guid TenantId, CompanyPair Pair, bool AllowsCrossAssociation);
-      public interface IEventConnectionVerifier
-      {
-          Task<EventContextProof> VerifyAsync(Guid eventId, Guid tenant, Guid requester, Guid target, CancellationToken ct);
-      }
-      public sealed class DeferredEventConnectionVerifier : IEventConnectionVerifier
-      {
-          public Task<EventContextProof> VerifyAsync(Guid eventId, Guid tenant, Guid requester, Guid target, CancellationToken ct) =>
-              throw new RequestFailure(503, "EVENT_CONNECTION_CONTEXT_VERIFICATION_DEFERRED");
-      }
-      public interface INetworkingUnitOfWork { Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken ct); }
-      public sealed record IntroductionView(Guid IntroductionId, string IntroducerType, Guid? IntroducerId,
-          Guid FromCompanyId, Guid ToCompanyId, Guid? BusinessNeedId, Guid? TradeOpportunityId,
-          string? Message, string Status, DateTimeOffset CreatedAt)
-      {
-          public static IntroductionView From(BusinessIntroduction x) => new(x.IntroductionId, x.IntroducerType,
-              x.IntroducerId, x.FromCompanyId, x.ToCompanyId, x.BusinessNeedId, x.TradeOpportunityId, x.Message, x.Status, x.CreatedAt);
-      }
-      public sealed record ConnectionView(Guid ConnectionId, Guid CompanyAId, Guid CompanyBId,
-          Guid RequestedByCompanyId, string Status, DateTimeOffset RequestedAt,
-          DateTimeOffset? ConnectedAt, DateTimeOffset? ClosedAt, long Version)
-      {
-          public static ConnectionView From(Connection x) => new(x.ConnectionId, x.CompanyAId, x.CompanyBId,
-              x.RequestedByCompanyId, x.Status, x.RequestedAt, x.ConnectedAt, x.ClosedAt, x.Version);
-      }
-      public sealed record ConnectionContextView(Guid ConnectionContextId, Guid ConnectionId, Guid? TenantId,
-          string SourceType, Guid? SourceRefId, DateTimeOffset CreatedAt);
-      public sealed record ConnectionDetailView(ConnectionView Connection, PagedResult<ConnectionContextView> Contexts);
-      public sealed record ConnectionHistoryView(Guid ConnectionHistoryId, Guid ConnectionId, string? FromStatus,
-          string ToStatus, Guid? ChangedByAccountId, string? Reason, DateTimeOffset OccurredAt);
-      public sealed record InteractionView(Guid EntryId, string Kind, Guid ResourceId, DateTimeOffset OccurredAt,
-          string? Status, Guid? TenantId, string? SourceType, Guid? SourceRefId);
-      public interface INetworkingRepository
-      {
-          Task<BusinessIntroduction?> GetIntroductionAsync(Guid id, CancellationToken ct);
-          void Add(BusinessIntroduction introduction);
-          Task<Connection?> FindPairAsync(CompanyPair pair, CancellationToken ct);
-          Task<Connection?> GetConnectionAsync(Guid company, Guid id, CancellationToken ct);
-          void Add(Connection connection);
-          Task<bool> HasContextAsync(Guid connection, Guid tenant, string source, Guid? reference, CancellationToken ct);
-          void Add(ConnectionContext context);
-          void Add(ConnectionHistory history);
-          Task<IntroductionView?> GetIntroductionViewAsync(Guid company, Guid id, CancellationToken ct);
-          Task<PagedResult<IntroductionView>> ListIntroductionsAsync(Guid company, string? status, int page, int size, CancellationToken ct);
-          Task<ConnectionDetailView?> GetConnectionViewAsync(Guid company, Guid id, int page, int size, CancellationToken ct);
-          Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct);
-          Task<PagedResult<ConnectionHistoryView>?> HistoryAsync(Guid company, Guid id, int page, int size, CancellationToken ct);
-          Task<PagedResult<InteractionView>> InteractionsAsync(Guid company, int page, int size, CancellationToken ct);
-      }
-      public static class NetworkingExecution
-      {
-          public static async Task<T> RunAsync<T>(Func<Task<T>> operation)
-          {
-              try { return await operation(); }
-              catch (NetworkingRuleViolation e) { throw new RequestFailure(e.Conflict ? 409 : 400, e.Message); }
-          }
-          public static Guid Owner(ICurrentActor actor, Guid company) => BusinessNeedAuthorization.RequireCompanyOwner(actor, company);
-      }
-      public sealed record IntroductionChangedV1(Guid IntroductionId, string Status);
-      public sealed record ConnectionChangedV1(Guid ConnectionId, string Status, long Version);
-
-  SRC-a679b6c30d6afa80:
-    source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Opportunities/Abstractions.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: PRODUCTION_FUNCTION_CONTEXT
-    content: |+
-      using BizConnect.B2BNetworking.Domain;
-
-      namespace BizConnect.B2BNetworking.Application.Opportunities;
-
-      public interface IAssociationOpportunityAccess
-      {
-          Guid RequireManager(Guid tenantId);
-      }
-      // No IAM Association permission/scoped-role contract is available in this checkout.
-      // Tests replace this boundary explicitly, rather than installing a production bypass.
-      public sealed class DeferredAssociationOpportunityAccess(ICurrentActor actor) : IAssociationOpportunityAccess
-      {
-          public Guid RequireManager(Guid tenantId)
-          {
-              if (actor.AccountId is null || actor.AccountId == Guid.Empty) throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
-              if (tenantId == Guid.Empty) throw new RequestFailure(400, "INVALID_TENANT");
-              if (actor.ScopeType != "TENANT" || actor.TenantId != tenantId || actor.Role == "BUSINESS_OWNER")
-                  throw new RequestFailure(403, "ASSOCIATION_TENANT_ACTOR_REQUIRED");
-              throw new RequestFailure(503, "B2B_PERMISSION_CATALOG_DEPENDENCY");
-          }
-      }
-      public static class OpportunityActor
-      {
-          public static Guid CompanyOwner(ICurrentActor actor, Guid companyId) =>
-              BusinessNeeds.BusinessNeedAuthorization.RequireCompanyOwner(actor, companyId);
-      }
-      public sealed record RequirementView(Guid RequirementId, string RequirementType, string RequirementText, bool IsMandatory);
-      public sealed record TradeOpportunityView(Guid TradeOpportunityId, Guid TenantId, Guid CreatedByAccountId,
-          string Title, string Description, string SourceType, string? ExternalPartyName, string Visibility, string Status,
-          DateTimeOffset? ValidUntil, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, IReadOnlyList<RequirementView> Requirements)
-      {
-          public static TradeOpportunityView From(TradeOpportunity opportunity) => new(opportunity.TradeOpportunityId,
-              opportunity.TenantId, opportunity.CreatedByAccountId, opportunity.Title, opportunity.Description, opportunity.SourceType,
-              opportunity.ExternalPartyName, opportunity.Visibility, opportunity.Status, opportunity.ValidUntil, opportunity.CreatedAt,
-              opportunity.UpdatedAt, opportunity.Requirements.OrderBy(x => x.RequirementId)
-                  .Select(x => new RequirementView(x.RequirementId, x.RequirementType, x.RequirementText, x.IsMandatory)).ToArray());
-      }
-      public sealed record InvitationView(Guid OpportunityInvitationId, Guid TradeOpportunityId, Guid CompanyId,
-          Guid InvitedByAccountId, string Status, DateTimeOffset InvitedAt, DateTimeOffset? RespondedAt)
-      {
-          public static InvitationView From(OpportunityInvitation invitation) => new(invitation.OpportunityInvitationId,
-              invitation.TradeOpportunityId, invitation.CompanyId, invitation.InvitedByAccountId, invitation.Status,
-              invitation.InvitedAt, invitation.RespondedAt);
-      }
-      public sealed record SavedOpportunityView(Guid SavedOpportunityId, string ObjectType, Guid ObjectId, DateTimeOffset SavedAt,
-          string Title);
-
-      public interface IOpportunityUnitOfWork
-      {
-          Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken ct);
-      }
-      public interface IOpportunityRepository
-      {
-          Task<bool> EligibleAsync(Guid tenantId, Guid companyId, CancellationToken ct);
-          Task<TradeOpportunity?> GetForMutationAsync(Guid tenantId, Guid opportunityId, CancellationToken ct);
-          Task<TradeOpportunity?> GetByIdForMutationAsync(Guid opportunityId, CancellationToken ct);
-          void Add(TradeOpportunity opportunity);
-          Task<bool> HasInvitationAsync(Guid opportunityId, Guid companyId, CancellationToken ct);
-          void Add(OpportunityInvitation invitation);
-          Task<OpportunityInvitation?> GetInvitationForMutationAsync(Guid invitationId, CancellationToken ct);
-          Task<PagedResult<TradeOpportunityView>> ListAsync(GetTradeOpportunitiesQuery query, CancellationToken ct);
-          Task<TradeOpportunityView?> GetManagedAsync(Guid tenantId, Guid opportunityId, CancellationToken ct);
-          Task<PagedResult<TradeOpportunityView>> SearchAsync(SearchAvailableTradeOpportunitiesQuery query, Guid companyId, DateTimeOffset now, CancellationToken ct);
-          Task<TradeOpportunityView?> GetVisibleAsync(Guid tenantId, Guid opportunityId, Guid companyId, DateTimeOffset now, CancellationToken ct);
-          Task<PagedResult<InvitationView>> GetInvitationsAsync(Guid companyId, int page, int pageSize, CancellationToken ct);
-          Task<bool> HasSavedAsync(Guid accountId, Guid companyId, string type, Guid objectId, CancellationToken ct);
-          void Add(SavedOpportunity bookmark);
-          Task<SavedOpportunity?> GetSavedForMutationAsync(Guid bookmarkId, Guid accountId, Guid companyId, CancellationToken ct);
-          void Remove(SavedOpportunity bookmark);
-          // One policy shared by save and list, using local joins and Phase-2 visibility.
-          Task<bool> IsObjectVisibleAsync(Guid companyId, string type, Guid objectId, DateTimeOffset now, CancellationToken ct);
-          Task<PagedResult<SavedOpportunityView>> GetSavedAsync(Guid accountId, Guid companyId, string? objectType,
-              int page, int pageSize, DateTimeOffset now, CancellationToken ct);
-      }
-      public static class OpportunityExecution
-      {
-          public static async Task<T> RunAsync<T>(Func<Task<T>> operation)
-          {
-              try { return await operation(); }
-              catch (OpportunityRuleViolation failure) { throw new RequestFailure(failure.Conflict ? 409 : 400, failure.Message); }
-          }
-      }
-      public sealed record OpportunityChangedV1(Guid TradeOpportunityId, Guid TenantId, string Status, DateTimeOffset UpdatedAt);
-      public sealed record InvitationChangedV1(Guid OpportunityInvitationId, Guid TradeOpportunityId, Guid CompanyId,
-          string Status, DateTimeOffset? RespondedAt);
-
-  SRC-24603f6d138a74e9:
-    source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/TradeOpportunity.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: PRODUCTION_FUNCTION_CONTEXT
-    content: |+
-      namespace BizConnect.B2BNetworking.Domain;
-
-      public sealed class OpportunityRuleViolation(string code, bool conflict = false) : Exception(code)
-      {
-          public bool Conflict { get; } = conflict;
-      }
-      public sealed record RequirementDetails(string RequirementType, string RequirementText, bool IsMandatory = false);
-      public sealed record TradeOpportunityDetails(string Title, string Description, string SourceType,
-          string? ExternalPartyName, string Visibility, DateTimeOffset? ValidUntil = null);
-
-      public static class TradeOpportunityPolicy
-      {
-          public static readonly IReadOnlySet<string> SourceTypes = new HashSet<string> { "EXTERNAL_BUYER", "TRADE_FAIR", "PARTNER_ORG", "OTHER" };
-          public static readonly IReadOnlySet<string> Visibilities = new HashSet<string> { "INVITED_ONLY", "MEMBERS_ONLY" };
-          public static readonly IReadOnlySet<string> Statuses = new HashSet<string> { "DRAFT", "OPEN", "CLOSED", "CANCELLED", "EXPIRED" };
-          public static readonly IReadOnlySet<string> RequirementTypes = new HashSet<string> { "INDUSTRY", "CAPABILITY", "MARKET", "CERTIFICATION", "OTHER" };
-          public static readonly IReadOnlySet<string> SavedObjectTypes = new HashSet<string> { "BUSINESS_NEED", "TRADE_OPPORTUNITY" };
-
-          public static string Text(string? text, int max)
-          {
-              if (string.IsNullOrWhiteSpace(text) || text.Trim().Length > max ||
-                  text.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')))
-                  throw new OpportunityRuleViolation("INVALID_OPPORTUNITY_TEXT");
-              return text.Trim();
-          }
-          public static TradeOpportunityDetails Validate(TradeOpportunityDetails details, DateTimeOffset now)
-          {
-              if (!SourceTypes.Contains(details.SourceType) || !Visibilities.Contains(details.Visibility))
-                  throw new OpportunityRuleViolation("INVALID_TRADE_OPPORTUNITY");
-              if (details.ValidUntil.HasValue && details.ValidUntil <= now)
-                  throw new OpportunityRuleViolation("INVALID_OPPORTUNITY_VALIDITY");
-              return details with
-              {
-                  Title = Text(details.Title, 250),
-                  Description = Text(details.Description, 20_000),
-                  ExternalPartyName = string.IsNullOrWhiteSpace(details.ExternalPartyName) ? null : Text(details.ExternalPartyName, 255),
-                  ValidUntil = details.ValidUntil?.ToUniversalTime()
-              };
-          }
-          public static RequirementDetails[] Requirements(IReadOnlyCollection<RequirementDetails> requirements)
-          {
-              if (requirements.Count > 100) throw new OpportunityRuleViolation("INVALID_OPPORTUNITY_REQUIREMENTS");
-              return requirements.Select(x =>
-              {
-                  if (!RequirementTypes.Contains(x.RequirementType)) throw new OpportunityRuleViolation("INVALID_REQUIREMENT_TYPE");
-                  return x with { RequirementText = Text(x.RequirementText, 10_000) };
-              }).Distinct().ToArray();
-          }
-          public static bool IsAvailable(string status, DateTimeOffset? until, DateTimeOffset now) =>
-              status == "OPEN" && (!until.HasValue || now < until);
-          public static bool CanDiscover(string status, string visibility, DateTimeOffset? until, DateTimeOffset now,
-              bool sameTenant, bool activeCompany, bool activeMembership, string? invitationStatus) =>
-              IsAvailable(status, until, now) && sameTenant && activeCompany && activeMembership &&
-              (visibility == "MEMBERS_ONLY" || visibility == "INVITED_ONLY" && invitationStatus is "PENDING" or "ACCEPTED");
-      }
-
-      public sealed class TradeOpportunity
-      {
-          private TradeOpportunity() { }
-          public Guid TradeOpportunityId { get; private set; }
-          public Guid TenantId { get; private set; }
-          public Guid CreatedByAccountId { get; private set; }
-          public string Title { get; private set; } = "";
-          public string Description { get; private set; } = "";
-          public string SourceType { get; private set; } = "";
-          public string? ExternalPartyName { get; private set; }
-          public string Visibility { get; private set; } = "";
-          public string Status { get; private set; } = "DRAFT";
-          public DateTimeOffset? ValidUntil { get; private set; }
-          public DateTimeOffset CreatedAt { get; private set; }
-          public DateTimeOffset UpdatedAt { get; private set; }
-          public List<TradeOpportunityRequirement> Requirements { get; private set; } = [];
-          public TradeOpportunityDetails Details => new(Title, Description, SourceType, ExternalPartyName, Visibility, ValidUntil);
-
-          public static TradeOpportunity Create(Guid tenantId, Guid accountId, TradeOpportunityDetails details,
-              IReadOnlyCollection<RequirementDetails> requirements, DateTimeOffset now)
-          {
-              if (tenantId == Guid.Empty || accountId == Guid.Empty) throw new OpportunityRuleViolation("INVALID_OPPORTUNITY_OWNER");
-              var cleaned = TradeOpportunityPolicy.Validate(details, now);
-              var normalized = TradeOpportunityPolicy.Requirements(requirements);
-              var opportunity = new TradeOpportunity
-              {
-                  TradeOpportunityId = Guid.NewGuid(),
-                  TenantId = tenantId,
-                  CreatedByAccountId = accountId,
-                  CreatedAt = now.ToUniversalTime(),
-                  UpdatedAt = now.ToUniversalTime()
-              };
-              opportunity.SetDetails(cleaned);
-              opportunity.ReplaceRequirements(normalized);
-              return opportunity;
-          }
-          public void Update(TradeOpportunityDetails details, IReadOnlyCollection<RequirementDetails> requirements, DateTimeOffset now)
-          {
-              if (Status is not ("DRAFT" or "OPEN")) throw new OpportunityRuleViolation("OPPORTUNITY_TERMINAL_STATE");
-              var cleaned = TradeOpportunityPolicy.Validate(details, now);
-              var normalized = TradeOpportunityPolicy.Requirements(requirements);
-              SetDetails(cleaned); ReplaceRequirements(normalized); UpdatedAt = now.ToUniversalTime();
-          }
-          public void Open(DateTimeOffset now)
-          {
-              if (Status != "DRAFT") throw new OpportunityRuleViolation("INVALID_OPPORTUNITY_TRANSITION");
-              TradeOpportunityPolicy.Validate(Details, now);
-              TradeOpportunityPolicy.Requirements(Requirements.Select(x => x.Details).ToArray());
-              Status = "OPEN"; UpdatedAt = now.ToUniversalTime();
-          }
-          public void Close(DateTimeOffset now)
-          {
-              if (Status != "OPEN") throw new OpportunityRuleViolation("INVALID_OPPORTUNITY_TRANSITION");
-              Status = "CLOSED"; UpdatedAt = now.ToUniversalTime();
-          }
-          public void Cancel(DateTimeOffset now)
-          {
-              if (Status is not ("DRAFT" or "OPEN")) throw new OpportunityRuleViolation("INVALID_OPPORTUNITY_TRANSITION");
-              Status = "CANCELLED"; UpdatedAt = now.ToUniversalTime();
-          }
-          private void SetDetails(TradeOpportunityDetails details)
-          {
-              Title = details.Title; Description = details.Description; SourceType = details.SourceType;
-              ExternalPartyName = details.ExternalPartyName; Visibility = details.Visibility; ValidUntil = details.ValidUntil;
-          }
-          private void ReplaceRequirements(RequirementDetails[] desired)
-          {
-              Requirements.RemoveAll(x => !desired.Contains(x.Details));
-              foreach (var requirement in desired)
-                  if (!Requirements.Any(x => x.Details == requirement))
-                      Requirements.Add(new TradeOpportunityRequirement(TradeOpportunityId, requirement));
-          }
-      }
-
-      public sealed class TradeOpportunityRequirement
-      {
-          private TradeOpportunityRequirement() { }
-          public TradeOpportunityRequirement(Guid opportunityId, RequirementDetails details)
-          {
-              RequirementId = Guid.NewGuid(); TradeOpportunityId = opportunityId;
-              RequirementType = details.RequirementType; RequirementText = details.RequirementText; IsMandatory = details.IsMandatory;
-          }
-          public Guid RequirementId { get; private set; }
-          public Guid TradeOpportunityId { get; private set; }
-          public string RequirementType { get; private set; } = "";
-          public string RequirementText { get; private set; } = "";
-          public bool IsMandatory { get; private set; }
-          public RequirementDetails Details => new(RequirementType, RequirementText, IsMandatory);
-      }
-
-      public sealed class OpportunityInvitation
-      {
-          private OpportunityInvitation() { }
-          public Guid OpportunityInvitationId { get; private set; }
-          public Guid TradeOpportunityId { get; private set; }
-          public Guid CompanyId { get; private set; }
-          public Guid InvitedByAccountId { get; private set; }
-          public string Status { get; private set; } = "PENDING";
-          public DateTimeOffset InvitedAt { get; private set; }
-          public DateTimeOffset? RespondedAt { get; private set; }
-          public static OpportunityInvitation Create(Guid opportunityId, Guid companyId, Guid accountId, DateTimeOffset now)
-          {
-              if (opportunityId == Guid.Empty || companyId == Guid.Empty || accountId == Guid.Empty)
-                  throw new OpportunityRuleViolation("INVALID_INVITATION");
-              return new OpportunityInvitation
-              {
-                  OpportunityInvitationId = Guid.NewGuid(),
-                  TradeOpportunityId = opportunityId,
-                  CompanyId = companyId,
-                  InvitedByAccountId = accountId,
-                  InvitedAt = now.ToUniversalTime()
-              };
-          }
-          public void Respond(Guid actorCompanyId, bool accept, DateTimeOffset now)
-          {
-              if (actorCompanyId != CompanyId) throw new OpportunityRuleViolation("INVITED_COMPANY_REQUIRED");
-              if (Status != "PENDING") throw new OpportunityRuleViolation("INVITATION_STATE_CONFLICT", true);
-              Status = accept ? "ACCEPTED" : "DECLINED"; RespondedAt = now.ToUniversalTime();
-          }
-          public void Cancel()
-          {
-              if (Status != "PENDING") throw new OpportunityRuleViolation("INVITATION_STATE_CONFLICT", true);
-              Status = "CANCELLED";
-          }
-      }
-
-      public sealed class SavedOpportunity
-      {
-          private SavedOpportunity() { }
-          public Guid SavedOpportunityId { get; private set; }
-          public Guid AccountId { get; private set; }
-          public Guid CompanyId { get; private set; }
-          public string ObjectType { get; private set; } = "";
-          public Guid ObjectId { get; private set; }
-          public DateTimeOffset SavedAt { get; private set; }
-          public static SavedOpportunity Create(Guid accountId, Guid companyId, string objectType, Guid objectId, DateTimeOffset now)
-          {
-              if (accountId == Guid.Empty || companyId == Guid.Empty || objectId == Guid.Empty ||
-                  !TradeOpportunityPolicy.SavedObjectTypes.Contains(objectType))
-                  throw new OpportunityRuleViolation("INVALID_SAVED_OBJECT");
-              return new SavedOpportunity
-              {
-                  SavedOpportunityId = Guid.NewGuid(),
-                  AccountId = accountId,
-                  CompanyId = companyId,
-                  ObjectType = objectType,
-                  ObjectId = objectId,
-                  SavedAt = now.ToUniversalTime()
-              };
-          }
-      }
-
   SRC-22cd0661c2c5aa78:
     source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/PostgreSqlFixture.cs
     source_branch: feature/integration_BackendCoreExperiences-final
@@ -62568,26 +54450,6 @@ source_snapshots:
       context, not executable source.
     source_base_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     source_reference_kind: CURATED_TEST_SOURCE_IN_SAME_COMMIT_AS_CATALOG
-  SRC-2363fd49c49fbfb5:
-    source_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/HealthTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |+
-      using System.Net;
-      using Microsoft.AspNetCore.Hosting;
-      using Microsoft.AspNetCore.Mvc.Testing;
-      using Xunit;
-
-      namespace BizConnect.B2BNetworking.IntegrationTests;
-
-      public sealed class HealthTests
-      {
-          // Case body is embedded in B2B-IT-001.scenario_source
-      }
-
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
   SRC-7d81e39f39f4e136:
     source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/BillingApi.cs
     source_branch: feature/integration_BackendCoreExperiences-final
@@ -64610,814 +56472,6 @@ source_snapshots:
           // Case body is embedded in INS-IT-001.scenario_source
       }
 
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
-  SRC-27a82425419a2208:
-    source_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BusinessNeedTests.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |
-      using System.IdentityModel.Tokens.Jwt;
-      using System.Net;
-      using System.Net.Http.Headers;
-      using System.Net.Http.Json;
-      using System.Text.Json;
-      using BizConnect.B2BNetworking.API.Controllers;
-      using BizConnect.B2BNetworking.Application;
-      using BizConnect.B2BNetworking.Application.BusinessNeeds;
-      using BizConnect.B2BNetworking.Domain;
-      using BizConnect.B2BNetworking.Infrastructure.Persistence;
-      using Microsoft.EntityFrameworkCore;
-      using Microsoft.EntityFrameworkCore.Infrastructure;
-      using Microsoft.EntityFrameworkCore.Migrations;
-      using Microsoft.EntityFrameworkCore.Migrations.Operations;
-      using Microsoft.Extensions.DependencyInjection;
-      using Xunit;
-
-      namespace BizConnect.B2BNetworking.IntegrationTests;
-
-      public sealed class BusinessNeedTests
-      {
-          // Case body is embedded in B2B-IT-003.scenario_source
-
-          // Case body is embedded in B2B-IT-005.scenario_source
-
-          // Case body is embedded in B2B-IT-002.scenario_source
-
-          // Case body is embedded in B2B-IT-010.scenario_source
-
-          // Case body is embedded in B2B-IT-007.scenario_source
-
-          // Case body is embedded in B2B-IT-006.scenario_source
-
-          // Case body is embedded in B2B-IT-004.scenario_source
-
-          // Case body is embedded in B2B-IT-011.scenario_source
-
-          // Case body is embedded in B2B-IT-009.scenario_source
-
-          // Case body is embedded in B2B-IT-008.scenario_source
-
-          private static BusinessNeedInput Input(string visibility = "PRIVATE", IReadOnlyCollection<Guid>? scopes = null) =>
-              new("Need title", "Business need description", "BUY", visibility, AssociationScopeTenantIds: scopes);
-          private static UpdateBusinessNeedInput Update(BusinessNeedView need, IReadOnlyCollection<Guid> scopes) =>
-              new("Updated title", need.Description, need.NeedType, need.Visibility, need.Version, need.ValidFrom, need.ValidUntil, scopes);
-          private static string OwnerRoute(Guid company) => $"/api/companies/{company}/b2b/needs";
-          private static string TenantRoute(Guid tenant) => $"/api/tenants/{tenant}/b2b/needs";
-          private static HttpClient Client(FoundationFactory factory, Guid company, string role = "BUSINESS_OWNER")
-          {
-              var client = factory.CreateClient();
-              client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FoundationFactory.Token(company, role: role));
-              return client;
-          }
-          private static async Task SeedAsync(FoundationFactory factory, Guid company, params Guid[] tenants)
-          {
-              await factory.SendAsync(FoundationFactory.Company(company));
-              foreach (var tenant in tenants) await factory.SendAsync(FoundationFactory.Membership(tenant, company));
-          }
-          private static async Task<BusinessNeedView> CreateAsync(HttpClient client, Guid company, BusinessNeedInput input)
-          {
-              var response = await client.PostAsJsonAsync(OwnerRoute(company), input);
-              Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-              return (await response.Content.ReadFromJsonAsync<BusinessNeedView>())!;
-          }
-          private static async Task<BusinessNeedView> CreateActiveAsync(HttpClient client, Guid company, BusinessNeedInput input)
-          {
-              var created = await CreateAsync(client, company, input);
-              return await ReadSuccessAsync(await ChangeAsync(client, company, created, "activate"));
-          }
-          private static Task<HttpResponseMessage> ChangeAsync(HttpClient client, Guid company, BusinessNeedView need, string action) =>
-              client.PostAsJsonAsync(OwnerRoute(company) + "/" + need.BusinessNeedId + "/" + action, new BusinessNeedVersionInput(need.Version));
-          private static async Task<BusinessNeedView> ReadSuccessAsync(HttpResponseMessage response)
-          {
-              Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-              return (await response.Content.ReadFromJsonAsync<BusinessNeedView>())!;
-          }
-          private sealed class TestClock : IClock
-          {
-              public DateTimeOffset Now { get; set; } = new(2026, 10, 7, 10, 0, 0, TimeSpan.Zero);
-              public DateTimeOffset UtcNow => Now;
-          }
-      }
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
-  SRC-9fcdc4c6ec525b75:
-    source_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/FoundationFactory.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: SEPARATE_BRANCH_TEST_CONTEXT
-    content: |
-      using System.Data.Common;
-      using System.IdentityModel.Tokens.Jwt;
-      using System.Security.Claims;
-      using System.Text;
-      using BizConnect.B2BNetworking.Application;
-      using BizConnect.B2BNetworking.Infrastructure.Persistence;
-      using MediatR;
-      using Microsoft.AspNetCore.Hosting;
-      using Microsoft.AspNetCore.Mvc.Testing;
-      using Microsoft.Data.Sqlite;
-      using Microsoft.EntityFrameworkCore;
-      using Microsoft.EntityFrameworkCore.Diagnostics;
-      using Microsoft.EntityFrameworkCore.Infrastructure;
-      using Microsoft.Extensions.DependencyInjection;
-      using Microsoft.Extensions.DependencyInjection.Extensions;
-      using Microsoft.IdentityModel.Tokens;
-
-      namespace BizConnect.B2BNetworking.IntegrationTests;
-
-      // Explicitly synthetic test mappings, never a claim contract attributed to IAM.
-      public sealed class FoundationFactory : WebApplicationFactory<Program>
-      {
-          public const string Key = "test-only-signing-key-at-least-32-bytes-long";
-          private readonly SqliteConnection connection = new("Data Source=:memory:");
-          public SqlCapture Sql { get; } = new();
-          private readonly IClock? clock;
-          private readonly bool associationTestBoundary;
-          private readonly bool memberReferralEnabled;
-          private readonly bool eventVerificationEnabled;
-          public FoundationFactory(IClock? clock = null, bool associationTestBoundary = false,
-              bool memberReferralEnabled = false, bool eventVerificationEnabled = false)
-          {
-              this.clock = clock; this.associationTestBoundary = associationTestBoundary;
-              this.memberReferralEnabled = memberReferralEnabled; this.eventVerificationEnabled = eventVerificationEnabled;
-              connection.Open();
-          }
-
-          protected override void ConfigureWebHost(IWebHostBuilder builder)
-          {
-              builder.UseEnvironment("Development");
-              foreach (var pair in new Dictionary<string, string>
-              {
-                  ["ConnectionStrings:DefaultConnection"] = "Host=localhost;Database=b2b_networking_db",
-                  ["Jwt:Enabled"] = "true",
-                  ["Jwt:Issuer"] = "test-issuer",
-                  ["Jwt:Audience"] = "test-b2b",
-                  ["Jwt:SigningKey"] = Key,
-                  ["ActorContract:Verified"] = "true",
-                  ["ActorContract:AccountIdClaim"] = "test.account",
-                  ["ActorContract:RoleClaim"] = "test.role",
-                  ["ActorContract:ScopeTypeClaim"] = "test.scope",
-                  ["ActorContract:CompanyIdClaim"] = "test.company",
-                  ["ActorContract:TenantIdClaim"] = "test.tenant",
-                  ["ActorContract:PermissionClaim"] = "test.permission",
-                  ["Logging:LogLevel:Default"] = "Warning"
-              }) builder.UseSetting(pair.Key, pair.Value);
-              builder.ConfigureServices(services =>
-              {
-                  services.RemoveAll<DbContextOptions<B2BNetworkingDbContext>>();
-                  services.RemoveAll<B2BNetworkingDbContext>();
-                  services.AddDbContext<B2BNetworkingDbContext>(options => options.UseSqlite(connection).AddInterceptors(Sql)
-                      .ReplaceService<IModelCustomizer, SqliteNeedModelCustomizer>());
-                  if (clock is not null) { services.RemoveAll<IClock>(); services.AddSingleton(clock); }
-                  if (associationTestBoundary)
-                  {
-                      services.RemoveAll<Application.Opportunities.IAssociationOpportunityAccess>();
-                      services.AddScoped<Application.Opportunities.IAssociationOpportunityAccess, TestAssociationOpportunityAccess>();
-                      services.RemoveAll<Application.Networking.IAssociationIntroductionAccess>();
-                      services.AddScoped<Application.Networking.IAssociationIntroductionAccess, TestAssociationIntroductionAccess>();
-                  }
-                  if (memberReferralEnabled)
-                  {
-                      services.RemoveAll<Application.Networking.IMemberReferralFeatureGate>();
-                      services.AddScoped<Application.Networking.IMemberReferralFeatureGate, TestMemberReferralFeatureGate>();
-                  }
-                  if (eventVerificationEnabled)
-                  {
-                      services.RemoveAll<Application.Networking.IEventConnectionVerifier>();
-                      services.AddScoped<Application.Networking.IEventConnectionVerifier, TestEventConnectionVerifier>();
-                  }
-              });
-          }
-
-          public async Task InitializeAsync()
-          {
-              using var scope = Services.CreateScope();
-              await scope.ServiceProvider.GetRequiredService<B2BNetworkingDbContext>().Database.EnsureCreatedAsync();
-          }
-
-          public async Task<T> SendAsync<T>(IRequest<T> request)
-          {
-              using var scope = Services.CreateScope();
-              return await scope.ServiceProvider.GetRequiredService<ISender>().Send(request);
-          }
-
-          public async Task InspectAsync(Func<B2BNetworkingDbContext, Task> action)
-          {
-              using var scope = Services.CreateScope();
-              await action(scope.ServiceProvider.GetRequiredService<B2BNetworkingDbContext>());
-          }
-
-          public static string Token(Guid companyId, string issuer = "test-issuer", string audience = "test-b2b",
-              string key = Key, bool expired = false, string role = "BUSINESS_OWNER", bool includeAccount = true,
-              Guid? tenantId = null, bool staffPermission = false)
-          {
-              var claims = new List<Claim>
-              {
-                  new("test.company", companyId.ToString()), new("test.role", role),
-                  new("test.scope", role == "BUSINESS_OWNER" ? "COMPANY" : "TENANT")
-              };
-              if (includeAccount) claims.Add(new Claim("test.account", Guid.NewGuid().ToString()));
-              if (tenantId.HasValue) claims.Add(new Claim("test.tenant", tenantId.Value.ToString()));
-              if (staffPermission) claims.Add(new Claim("test.permission", "test.opportunity.manage"));
-              var token = new JwtSecurityToken(issuer, audience, claims,
-                  notBefore: DateTime.UtcNow.AddHours(-2), expires: expired ? DateTime.UtcNow.AddHours(-1) : DateTime.UtcNow.AddHours(1),
-                  signingCredentials: new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)), SecurityAlgorithms.HmacSha256));
-              return new JwtSecurityTokenHandler().WriteToken(token);
-          }
-
-          public static IntegrationEnvelope Event(Guid? eventId = null) =>
-              new(eventId ?? Guid.NewGuid(), "test.projection", "test.company-membership", null, null, 1, "{}", DateTimeOffset.UtcNow);
-
-          public static UpsertCompanySearchProjectionCommand Company(Guid companyId, string name = "Company",
-              long version = 1, string visibility = "PUBLIC", string status = "ACTIVE", Guid? eventId = null) =>
-              new(Event(eventId), companyId, name, "Directory description", null, visibility, status, version, DateTimeOffset.UtcNow);
-
-          public static UpsertCompanyMembershipProjectionCommand Membership(Guid tenant, Guid company, Guid? membershipId = null,
-              long version = 1, string status = "ACTIVE") =>
-              new(Event(), membershipId ?? Guid.NewGuid(), tenant, company, null, status, version, DateTimeOffset.UtcNow);
-
-          protected override void Dispose(bool disposing)
-          {
-              base.Dispose(disposing);
-              if (disposing) connection.Dispose();
-          }
-          public override async ValueTask DisposeAsync()
-          {
-              await base.DisposeAsync();
-              await connection.DisposeAsync();
-          }
-      }
-
-      // Synthetic Phase-4 contracts only; none is a production role/catalog/entitlement.
-      public sealed class TestAssociationIntroductionAccess(ICurrentActor actor) : Application.Networking.IAssociationIntroductionAccess
-      {
-          public Guid RequireManager(Guid tenant)
-          {
-              if (actor.AccountId is null) throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
-              if (tenant == Guid.Empty || actor.ScopeType != "TENANT" || actor.TenantId != tenant ||
-                  !(actor.Role == "ASSOCIATION_ADMIN" || actor.Role == "TEST_ASSOCIATION_STAFF" && actor.Permissions.Contains("test.opportunity.manage")))
-                  throw new RequestFailure(403, "ASSOCIATION_TENANT_ACTOR_REQUIRED");
-              return actor.AccountId.Value;
-          }
-      }
-      public sealed class TestMemberReferralFeatureGate(B2BNetworkingDbContext db) : Application.Networking.IMemberReferralFeatureGate
-      {
-          public Task RequireEnabledAsync(Guid tenant, Guid company, CancellationToken ct)
-          {
-              if (db.Database.CurrentTransaction is not null) throw new InvalidOperationException("Feature gate called inside transaction");
-              return Task.CompletedTask;
-          }
-      }
-      public sealed class TestEventConnectionVerifier(B2BNetworkingDbContext db) : Application.Networking.IEventConnectionVerifier
-      {
-          public Task<Application.Networking.EventContextProof> VerifyAsync(Guid eventId, Guid tenant, Guid requester, Guid target, CancellationToken ct)
-          {
-              if (db.Database.CurrentTransaction is not null) throw new InvalidOperationException("Event verification called inside transaction");
-              return Task.FromResult(new Application.Networking.EventContextProof(eventId, tenant, Domain.CompanyPair.Create(requester, target), true));
-          }
-      }
-
-
-      public sealed class SqlCapture : DbCommandInterceptor
-      {
-          public List<string> Commands { get; } = [];
-          public bool FailOutboxWrites { get; set; }
-          public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
-              CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
-          {
-              Commands.Add(command.CommandText);
-              if (FailOutboxWrites && command.CommandText.Contains("INSERT INTO \"OutboxMessage\"", StringComparison.Ordinal))
-                  throw new InvalidOperationException("Test-injected outbox persistence failure");
-              return ValueTask.FromResult(result);
-          }
-      }
-
-      // SQLite alone needs an orderable representation of the new time-window fields.
-      // This replaces a model service only in tests; production stays timestamptz.
-      public sealed class SqliteNeedModelCustomizer(ModelCustomizerDependencies dependencies) : ModelCustomizer(dependencies)
-      {
-          public override void Customize(ModelBuilder modelBuilder, DbContext context)
-          {
-              base.Customize(modelBuilder, context);
-              foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(x =>
-                  x.ClrType == typeof(Domain.BusinessNeed) || x.ClrType == typeof(Domain.BusinessNeedScope) ||
-                  x.ClrType == typeof(Domain.TradeOpportunity) || x.ClrType == typeof(Domain.OpportunityInvitation) ||
-                  x.ClrType == typeof(Domain.SavedOpportunity) || x.ClrType == typeof(Domain.BusinessIntroduction) ||
-                  x.ClrType == typeof(Domain.Connection) || x.ClrType == typeof(Domain.ConnectionContext) ||
-                  x.ClrType == typeof(Domain.ConnectionHistory)))
-                  foreach (var property in entity.GetProperties().Where(x =>
-                      (Nullable.GetUnderlyingType(x.ClrType) ?? x.ClrType) == typeof(DateTimeOffset)))
-                      property.SetValueConverter(new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTimeOffset, long>(
-                          value => value.UtcTicks, value => new DateTimeOffset(value, TimeSpan.Zero)));
-          }
-      }
-
-      // Synthetic test authorization only. No production IAM permission or staff role is invented.
-      public sealed class TestAssociationOpportunityAccess(ICurrentActor actor) : Application.Opportunities.IAssociationOpportunityAccess
-      {
-          public Guid RequireManager(Guid tenantId)
-          {
-              if (actor.AccountId is null || actor.AccountId == Guid.Empty) throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
-              if (actor.ScopeType != "TENANT" || actor.TenantId != tenantId ||
-                  !(actor.Role == "ASSOCIATION_ADMIN" ||
-                    actor.Role == "TEST_ASSOCIATION_STAFF" && actor.Permissions.Contains("test.opportunity.manage")))
-                  throw new RequestFailure(403, "ASSOCIATION_TENANT_ACTOR_REQUIRED");
-              return actor.AccountId.Value;
-          }
-      }
-  SRC-3f1474fafec93855:
-    source_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/FoundationTests.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |
-      using System.Net;
-      using System.Net.Http.Headers;
-      using System.Net.Http.Json;
-      using BizConnect.B2BNetworking.API.Security;
-      using BizConnect.B2BNetworking.Application;
-      using BizConnect.B2BNetworking.Domain;
-      using BizConnect.B2BNetworking.Infrastructure.Persistence;
-      using Microsoft.AspNetCore.Http;
-      using Microsoft.EntityFrameworkCore;
-      using Microsoft.EntityFrameworkCore.Infrastructure;
-      using Microsoft.EntityFrameworkCore.Migrations;
-      using Microsoft.EntityFrameworkCore.Migrations.Operations;
-      using Microsoft.Extensions.DependencyInjection;
-      using Xunit;
-
-      namespace BizConnect.B2BNetworking.IntegrationTests;
-
-      public sealed class FoundationTests
-      {
-          // Case body is embedded in B2B-IT-018.scenario_source
-
-          // Case body is embedded in B2B-IT-012.scenario_source
-
-          // Case body is embedded in B2B-IT-021.scenario_source
-
-          // Case body is embedded in B2B-IT-013.scenario_source
-
-          // Case body is embedded in B2B-IT-014.scenario_source
-
-          // Case body is embedded in B2B-IT-016.scenario_source
-
-          // Case body is embedded in B2B-IT-017.scenario_source
-
-          // Case body is embedded in B2B-IT-019.scenario_source
-
-          // Case body is embedded in B2B-IT-015.scenario_source
-
-          // Case body is embedded in B2B-IT-020.scenario_source
-
-          private static string Route(Guid tenant) => $"/api/tenants/{tenant}/b2b/companies";
-          private static HttpClient AuthorizedClient(FoundationFactory factory, Guid company, string role = "BUSINESS_OWNER")
-          {
-              var client = factory.CreateClient();
-              client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FoundationFactory.Token(company, role: role));
-              return client;
-          }
-      }
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
-  SRC-a0a8eae09bddc169:
-    source_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/HealthTests.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |+
-      using System.Net;
-      using Microsoft.AspNetCore.Hosting;
-      using Microsoft.AspNetCore.Mvc.Testing;
-      using Xunit;
-
-      namespace BizConnect.B2BNetworking.IntegrationTests;
-
-      public sealed class HealthTests
-      {
-          // Case body is embedded in B2B-IT-022.scenario_source
-      }
-
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
-  SRC-87ddb0e35fc57c94:
-    source_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/NetworkingTests.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |
-      using System.Net;
-      using System.Net.Http.Headers;
-      using System.Net.Http.Json;
-      using BizConnect.B2BNetworking.API.Controllers;
-      using BizConnect.B2BNetworking.Application;
-      using BizConnect.B2BNetworking.Application.Networking;
-      using BizConnect.B2BNetworking.Application.BusinessNeeds;
-      using BizConnect.B2BNetworking.Application.Opportunities;
-      using BizConnect.B2BNetworking.Domain;
-      using BizConnect.B2BNetworking.Infrastructure.Persistence;
-      using Microsoft.EntityFrameworkCore;
-      using Microsoft.EntityFrameworkCore.Infrastructure;
-      using Microsoft.EntityFrameworkCore.Migrations;
-      using Microsoft.EntityFrameworkCore.Migrations.Operations;
-      using Xunit;
-      namespace BizConnect.B2BNetworking.IntegrationTests;
-
-      public sealed class NetworkingTests
-      {
-          // Case body is embedded in B2B-IT-024.scenario_source
-          // Case body is embedded in B2B-IT-025.scenario_source
-          // Case body is embedded in B2B-IT-028.scenario_source
-          // Case body is embedded in B2B-IT-030.scenario_source
-          // Case body is embedded in B2B-IT-031.scenario_source
-          // Case body is embedded in B2B-IT-023.scenario_source
-          // Case body is embedded in B2B-IT-026.scenario_source
-          // Case body is embedded in B2B-IT-029.scenario_source
-          // Case body is embedded in B2B-IT-027.scenario_source
-          // Case body is embedded in B2B-IT-032.scenario_source
-          private static FoundationFactory Factory(bool feature = false, bool events = false) => new(new Clock(), true, feature, events);
-          private static async Task Seed(FoundationFactory f, Guid tenant, params Guid[] companies)
-          { foreach (var c in companies) { await f.SendAsync(FoundationFactory.Company(c)); await f.SendAsync(FoundationFactory.Membership(tenant, c)); } }
-          private static HttpClient Business(FoundationFactory f, Guid company)
-          { var client = f.CreateClient(); client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FoundationFactory.Token(company)); return client; }
-          private static HttpClient Manager(FoundationFactory f, Guid tenant, string role = "ASSOCIATION_ADMIN", bool permission = false)
-          { var client = f.CreateClient(); client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FoundationFactory.Token(Guid.NewGuid(), role: role, tenantId: tenant, staffPermission: permission)); return client; }
-          private static string Assoc(Guid t) => $"/api/tenants/{t}/b2b/introductions";
-          private static string Intros(Guid c) => $"/api/companies/{c}/b2b/introductions";
-          private static string Conns(Guid c) => $"/api/companies/{c}/b2b/connections";
-          private static string Interactions(Guid c) => $"/api/companies/{c}/b2b/interactions";
-          private static Task<IntroductionView> Send(HttpClient admin, Guid tenant, Guid a, Guid b) =>
-              SendCore(admin, tenant, new IntroductionInput(a, b, Message: " Public message "));
-          private static async Task<IntroductionView> SendCore(HttpClient admin, Guid tenant, IntroductionInput input) =>
-              await Read<IntroductionView>(await admin.PostAsJsonAsync(Assoc(tenant), input), HttpStatusCode.Created);
-          private static Task<HttpResponseMessage> Request(HttpClient client, Guid from, Guid target, Guid tenant,
-              string source = "DIRECT", Guid? reference = null, string? reason = null) =>
-              client.PostAsJsonAsync(Conns(from), new ConnectionRequestInput(target, tenant, source, reference, reason));
-          private static Task<HttpResponseMessage> Change(HttpClient client, Guid company, ConnectionView c, string action, long version) =>
-              client.PostAsJsonAsync(Conns(company) + "/" + c.ConnectionId + "/" + action, new ConnectionTransitionInput(version, " Human reason "));
-          private static async Task<T> Read<T>(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
-          { Assert.Equal(expected, response.StatusCode); return (await response.Content.ReadFromJsonAsync<T>())!; }
-          private sealed class Clock : IClock
-          { public DateTimeOffset UtcNow => new(2026, 10, 7, 12, 0, 0, TimeSpan.Zero); }
-      }
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
-  SRC-b2dc7ff8ef220a38:
-    source_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/OpportunityTests.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |
-      using System.Net;
-      using System.Net.Http.Headers;
-      using System.Net.Http.Json;
-      using BizConnect.B2BNetworking.API.Controllers;
-      using BizConnect.B2BNetworking.Application;
-      using BizConnect.B2BNetworking.Application.Opportunities;
-      using BizConnect.B2BNetworking.Domain;
-      using BizConnect.B2BNetworking.Infrastructure.Persistence;
-      using Microsoft.EntityFrameworkCore;
-      using Microsoft.EntityFrameworkCore.Infrastructure;
-      using Microsoft.EntityFrameworkCore.Migrations;
-      using Microsoft.EntityFrameworkCore.Migrations.Operations;
-      using Xunit;
-
-      namespace BizConnect.B2BNetworking.IntegrationTests;
-
-      public sealed class OpportunityTests
-      {
-          // Case body is embedded in B2B-IT-034.scenario_source
-
-          // Case body is embedded in B2B-IT-042.scenario_source
-
-          // Case body is embedded in B2B-IT-039.scenario_source
-
-          // Case body is embedded in B2B-IT-040.scenario_source
-
-          // Case body is embedded in B2B-IT-038.scenario_source
-
-          // Case body is embedded in B2B-IT-037.scenario_source
-
-          // Case body is embedded in B2B-IT-036.scenario_source
-
-          // Case body is embedded in B2B-IT-033.scenario_source
-
-          // Case body is embedded in B2B-IT-035.scenario_source
-
-          // Case body is embedded in B2B-IT-041.scenario_source
-
-          private static TradeOpportunityInput Input(string visibility = "MEMBERS_ONLY") =>
-              new("Opportunity title", "Sanitized public context", "EXTERNAL_BUYER", visibility);
-          private static FoundationFactory Factory(TestClock? clock = null) => new(clock ?? new TestClock(), associationTestBoundary: true);
-          private static string Route(Guid tenant) => $"/api/tenants/{tenant}/b2b/opportunities";
-          private static string Invitations(Guid company) => $"/api/companies/{company}/b2b/opportunity-invitations";
-          private static string Saved(Guid company) => $"/api/companies/{company}/b2b/saved-opportunities";
-          private static HttpClient Business(FoundationFactory factory, Guid company)
-          {
-              var client = factory.CreateClient();
-              client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FoundationFactory.Token(company));
-              return client;
-          }
-          private static HttpClient Manager(FoundationFactory factory, Guid tenant, bool staff = false, bool permission = true)
-          {
-              var client = factory.CreateClient();
-              client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
-                  FoundationFactory.Token(Guid.NewGuid(), role: staff ? "TEST_ASSOCIATION_STAFF" : "ASSOCIATION_ADMIN", tenantId: tenant, staffPermission: staff && permission));
-              return client;
-          }
-          private static async Task SeedAsync(FoundationFactory factory, Guid company, Guid tenant)
-          {
-              await factory.SendAsync(FoundationFactory.Company(company)); await factory.SendAsync(FoundationFactory.Membership(tenant, company));
-          }
-          private static async Task<TradeOpportunityView> CreateAsync(HttpClient client, Guid tenant, TradeOpportunityInput input)
-          {
-              var response = await client.PostAsJsonAsync(Route(tenant), input);
-              Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-              return (await response.Content.ReadFromJsonAsync<TradeOpportunityView>())!;
-          }
-          private static async Task<TradeOpportunityView> OpenAsync(HttpClient client, Guid tenant, TradeOpportunityInput input)
-          {
-              var opportunity = await CreateAsync(client, tenant, input);
-              return await ReadAsync<TradeOpportunityView>(await ChangeAsync(client, tenant, opportunity, "open"));
-          }
-          private static Task<HttpResponseMessage> ChangeAsync(HttpClient client, Guid tenant, TradeOpportunityView opportunity, string action) =>
-              client.PostAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId + "/" + action, null);
-          private static async Task<InvitationView> InviteAsync(HttpClient client, Guid tenant, TradeOpportunityView opportunity, Guid company) =>
-              await ReadAsync<InvitationView>(await client.PostAsJsonAsync(Route(tenant) + "/" + opportunity.TradeOpportunityId + "/invitations", new InviteCompanyInput(company)));
-          private static Task<HttpResponseMessage> RespondAsync(HttpClient client, Guid company, InvitationView invitation, string response) =>
-              client.PostAsync(Invitations(company) + "/" + invitation.OpportunityInvitationId + "/" + response, null);
-          private static async Task<SavedOpportunityView> SaveAsync(HttpClient client, Guid company, string type, Guid objectId)
-          {
-              var response = await client.PostAsJsonAsync(Saved(company), new SavedOpportunityInput(type, objectId));
-              Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-              return (await response.Content.ReadFromJsonAsync<SavedOpportunityView>())!;
-          }
-          private static async Task<T> ReadAsync<T>(HttpResponseMessage response)
-          {
-              Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-              return (await response.Content.ReadFromJsonAsync<T>())!;
-          }
-          private sealed class TestClock : IClock
-          {
-              public DateTimeOffset Now { get; set; } = new(2026, 10, 7, 11, 0, 0, TimeSpan.Zero);
-              public DateTimeOffset UtcNow => Now;
-          }
-      }
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
-  SRC-89a3603066ea38b6:
-    source_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BusinessNeedTests.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |
-      using BizConnect.B2BNetworking.Application;
-      using BizConnect.B2BNetworking.Application.BusinessNeeds;
-      using BizConnect.B2BNetworking.Domain;
-      using Xunit;
-
-      namespace BizConnect.B2BNetworking.UnitTests;
-
-      public sealed class BusinessNeedTests
-      {
-          private static readonly DateTimeOffset Now = new(2026, 10, 7, 10, 0, 0, TimeSpan.Zero);
-          private static BusinessNeedDetails Details(string visibility = "PRIVATE") => new("  Need title  ", "Description", "BUY", visibility);
-          private static BusinessNeed Need() => BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(), Details(), [], Now);
-
-          // Case body is embedded in B2B-UT-002.scenario_source
-
-          // Case body is embedded in B2B-UT-006.scenario_source
-
-          // Case body is embedded in B2B-UT-008.scenario_source
-
-          // Case body is embedded in B2B-UT-007.scenario_source
-
-          // Case body is embedded in B2B-UT-003.scenario_source
-
-          // Case body is embedded in B2B-UT-005.scenario_source
-
-          // Case body is embedded in B2B-UT-009.scenario_source
-
-          // Case body is embedded in B2B-UT-004.scenario_source
-
-          private static bool Visible(string visibility) => BusinessNeedPolicy.CanDiscover("ACTIVE", visibility, true, true, true, true, null, null, Now);
-          private sealed class Actor : ICurrentActor
-          {
-              public Guid? AccountId { get; set; }
-              public Guid? CompanyId { get; set; }
-              public string? Role { get; set; } = "BUSINESS_OWNER";
-              public string? ScopeType => "COMPANY";
-              public Guid? TenantId => null;
-              public IReadOnlySet<string> Permissions { get; } = new HashSet<string>();
-          }
-          private sealed class Clock : IClock { public DateTimeOffset UtcNow => Now; }
-          private sealed class UnitOfWork : IBusinessNeedUnitOfWork
-          {
-              public Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken ct) => operation(ct);
-          }
-          private sealed class Outbox : IOutboxRepository
-          {
-              public Task AddAsync(OutboxMessage message, CancellationToken ct) => Task.CompletedTask;
-              public Task<IReadOnlyList<OutboxMessage>> GetPendingAsync(int limit, CancellationToken ct) => throw new NotSupportedException();
-              public Task MarkPublishedAsync(Guid eventId, CancellationToken ct) => throw new NotSupportedException();
-              public Task MarkFailedAsync(Guid eventId, CancellationToken ct) => throw new NotSupportedException();
-          }
-          private sealed class Repository : IBusinessNeedRepository
-          {
-              public bool Active { get; set; }
-              public HashSet<Guid> Eligible { get; } = [];
-              public int Adds { get; private set; }
-              public Task<bool> IsCompanyActiveAsync(Guid companyId, CancellationToken ct) => Task.FromResult(Active);
-              public Task<bool> AreScopesEligibleAsync(Guid companyId, IReadOnlyCollection<Guid> tenantIds, CancellationToken ct) => Task.FromResult(tenantIds.All(Eligible.Contains));
-              public void Add(BusinessNeed need) => Adds++;
-              public Task<BusinessNeed?> GetForMutationAsync(Guid companyId, Guid needId, CancellationToken ct) => throw new NotSupportedException();
-              public Task<PagedResult<BusinessNeedView>> GetMineAsync(GetMyBusinessNeedsQuery query, CancellationToken ct) => throw new NotSupportedException();
-              public Task<BusinessNeedView?> GetOwnedAsync(Guid companyId, Guid needId, CancellationToken ct) => throw new NotSupportedException();
-              public Task<PagedResult<BusinessNeedView>> SearchAsync(SearchBusinessNeedsQuery query, Guid callerCompanyId, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-              public Task<BusinessNeedView?> GetDiscoverableAsync(Guid tenantId, Guid needId, Guid callerCompanyId, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-          }
-      }
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
-  SRC-c936e05c7b8e4819:
-    source_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/DependencyInjectionTests.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |+
-      using BizConnect.B2BNetworking.Application;
-      using Microsoft.Extensions.DependencyInjection;
-      using Xunit;
-
-      namespace BizConnect.B2BNetworking.UnitTests;
-
-      public sealed class DependencyInjectionTests
-      {
-          // Case body is embedded in B2B-UT-010.scenario_source
-      }
-
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
-  SRC-b5a77a3cfd957683:
-    source_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/FoundationTests.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |
-      using BizConnect.B2BNetworking.Application;
-      using BizConnect.B2BNetworking.Domain;
-      using Xunit;
-
-      namespace BizConnect.B2BNetworking.UnitTests;
-
-      public sealed class FoundationTests
-      {
-          // Case body is embedded in B2B-UT-015.scenario_source
-
-          // Case body is embedded in B2B-UT-012.scenario_source
-
-          // Case body is embedded in B2B-UT-013.scenario_source
-
-          // Case body is embedded in B2B-UT-011.scenario_source
-
-          // Case body is embedded in B2B-UT-014.scenario_source
-
-          // Case body is embedded in B2B-UT-018.scenario_source
-
-          // Case body is embedded in B2B-UT-016.scenario_source
-
-          // Case body is embedded in B2B-UT-017.scenario_source
-
-          private sealed class ActorStub : ICurrentActor
-          {
-              public Guid? AccountId { get; set; }
-              public string? Role { get; set; }
-              public string? ScopeType { get; set; }
-              public Guid? TenantId { get; set; }
-              public Guid? CompanyId { get; set; }
-              public IReadOnlySet<string> Permissions { get; } = new HashSet<string>();
-          }
-
-          private sealed class DirectoryStub : ICompanyDirectoryRepository
-          {
-              public bool Eligible { get; set; }
-              public int MembershipReads { get; private set; }
-              public Task<bool> HasEligibleMembershipAsync(Guid tenantId, Guid companyId, CancellationToken cancellationToken)
-              {
-                  MembershipReads++;
-                  return Task.FromResult(Eligible);
-              }
-              public Task<PagedResult<CompanyView>> SearchAsync(SearchCompaniesQuery query, DirectoryAccess access, CancellationToken cancellationToken) => throw new NotSupportedException();
-              public Task<CompanyView?> GetAsync(Guid companyId, DirectoryAccess access, CancellationToken cancellationToken) => throw new NotSupportedException();
-          }
-
-          private sealed class InboxStub : IIntegrationEventProcessor
-          {
-              private readonly HashSet<Guid> events = [];
-              public async Task<ProjectionResult> ProcessAsync(IntegrationEnvelope envelope, Func<CancellationToken, Task> mutation, CancellationToken cancellationToken)
-              {
-                  if (!events.Add(envelope.EventId)) return ProjectionResult.Duplicate;
-                  await mutation(cancellationToken);
-                  return ProjectionResult.Processed;
-              }
-          }
-
-          private sealed class ProjectionStub : IProjectionRepository
-          {
-              public int Writes { get; private set; }
-              public Task UpsertAsync(CompanySearchProjection projection, CancellationToken cancellationToken) { Writes++; return Task.CompletedTask; }
-              public Task UpsertAsync(CompanyCapabilityProjection projection, CancellationToken cancellationToken) => throw new NotSupportedException();
-              public Task UpsertAsync(CompanyMembershipProjection projection, CancellationToken cancellationToken) => throw new NotSupportedException();
-              public Task ReplaceIndustriesAsync(Guid companyId, IReadOnlyList<CompanyIndustryProjection> industries, CancellationToken cancellationToken) => throw new NotSupportedException();
-          }
-      }
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
-  SRC-eb7e3ddc05c6419f:
-    source_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/NetworkingTests.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |+
-      using BizConnect.B2BNetworking.Application;
-      using BizConnect.B2BNetworking.Application.Networking;
-      using BizConnect.B2BNetworking.Domain;
-      using Xunit;
-      namespace BizConnect.B2BNetworking.UnitTests;
-
-      public sealed class NetworkingTests
-      {
-          private static readonly DateTimeOffset Now = new(2026, 10, 7, 12, 0, 0, TimeSpan.Zero);
-          // Case body is embedded in B2B-UT-023.scenario_source
-          // Case body is embedded in B2B-UT-020.scenario_source
-          // Case body is embedded in B2B-UT-021.scenario_source
-          // Case body is embedded in B2B-UT-019.scenario_source
-          // Case body is embedded in B2B-UT-022.scenario_source
-          // Case body is embedded in B2B-UT-024.scenario_source
-          // Case body is embedded in B2B-UT-026.scenario_source
-          // Case body is embedded in B2B-UT-025.scenario_source
-          private sealed class Actor : ICurrentActor
-          {
-              public Guid? AccountId { get; } = Guid.NewGuid();
-              public string? Role { get; set; } = "ASSOCIATION_ADMIN";
-              public string? ScopeType => "TENANT";
-              public Guid? TenantId { get; set; }
-              public Guid? CompanyId => null;
-              public IReadOnlySet<string> Permissions { get; } = new HashSet<string>();
-          }
-      }
-
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
-  SRC-84d02d5d01cf8529:
-    source_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/OpportunityTests.cs
-    source_branch: origin/feature/iplementation_B2BNetworkingService
-    source_commit: aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |
-      using BizConnect.B2BNetworking.Application;
-      using BizConnect.B2BNetworking.Application.Opportunities;
-      using BizConnect.B2BNetworking.Domain;
-      using Xunit;
-
-      namespace BizConnect.B2BNetworking.UnitTests;
-
-      public sealed class OpportunityTests
-      {
-          private static readonly DateTimeOffset Now = new(2026, 10, 7, 11, 0, 0, TimeSpan.Zero);
-          private static TradeOpportunityDetails Details(string visibility = "MEMBERS_ONLY") =>
-              new(" Title ", " Description ", "EXTERNAL_BUYER", "Public name", visibility, Now.AddHours(1));
-          private static TradeOpportunity Opportunity() => TradeOpportunity.Create(Guid.NewGuid(), Guid.NewGuid(), Details(), [], Now);
-
-          // Case body is embedded in B2B-UT-029.scenario_source
-
-          // Case body is embedded in B2B-UT-027.scenario_source
-
-          // Case body is embedded in B2B-UT-032.scenario_source
-
-          // Case body is embedded in B2B-UT-034.scenario_source
-
-          // Case body is embedded in B2B-UT-033.scenario_source
-
-          // Case body is embedded in B2B-UT-031.scenario_source
-
-          // Case body is embedded in B2B-UT-030.scenario_source
-
-          // Case body is embedded in B2B-UT-028.scenario_source
-          private static bool Visible(string visibility, string? invitation = null) =>
-              TradeOpportunityPolicy.CanDiscover("OPEN", visibility, null, Now, true, true, true, invitation);
-          private sealed class Actor : ICurrentActor
-          {
-              public Guid? AccountId { get; set; }
-              public string? Role { get; set; } = "ASSOCIATION_ADMIN";
-              public string? ScopeType => "TENANT";
-              public Guid? TenantId { get; set; }
-              public Guid? CompanyId => null;
-              public IReadOnlySet<string> Permissions { get; } = new HashSet<string>();
-          }
-      }
     excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
       context, not executable source.
 ```

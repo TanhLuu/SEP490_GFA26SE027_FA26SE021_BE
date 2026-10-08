@@ -1,13 +1,46 @@
 using Microsoft.EntityFrameworkCore;
+using BizConnect.B2BNetworking.Domain;
 
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence;
 
 public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbContext> options) : DbContext(options)
 {
+    public DbSet<CompanySearchProjection> Companies => Set<CompanySearchProjection>();
+    public DbSet<CompanyIndustryProjection> Industries => Set<CompanyIndustryProjection>();
+    public DbSet<CompanyCapabilityProjection> Capabilities => Set<CompanyCapabilityProjection>();
+    public DbSet<CompanyMembershipProjection> Memberships => Set<CompanyMembershipProjection>();
+    public DbSet<InboxMessage> Inbox => Set<InboxMessage>();
+    public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
+    public DbSet<BusinessNeed> BusinessNeeds => Set<BusinessNeed>();
+    public DbSet<BusinessNeedScope> BusinessNeedScopes => Set<BusinessNeedScope>();
+    public DbSet<TradeOpportunity> TradeOpportunities => Set<TradeOpportunity>();
+    public DbSet<TradeOpportunityRequirement> TradeOpportunityRequirements => Set<TradeOpportunityRequirement>();
+    public DbSet<OpportunityInvitation> OpportunityInvitations => Set<OpportunityInvitation>();
+    public DbSet<SavedOpportunity> SavedOpportunities => Set<SavedOpportunity>();
+    public DbSet<BusinessIntroduction> BusinessIntroductions => Set<BusinessIntroduction>();
+    public DbSet<Connection> Connections => Set<Connection>();
+    public DbSet<ConnectionContext> ConnectionContexts => Set<ConnectionContext>();
+    public DbSet<ConnectionHistory> ConnectionHistories => Set<ConnectionHistory>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<Message> Messages => Set<Message>();
+    public DbSet<MessageAttachment> MessageAttachments => Set<MessageAttachment>();
+    public DbSet<MessageReceipt> MessageReceipts => Set<MessageReceipt>();
+    public DbSet<Meeting> Meetings => Set<Meeting>();
+    public DbSet<MeetingParticipant> MeetingParticipants => Set<MeetingParticipant>();
+    public DbSet<MeetingHistory> MeetingHistories => Set<MeetingHistory>();
+    public DbSet<ConnectionOutcome> ConnectionOutcomes => Set<ConnectionOutcome>();
+    public DbSet<OutcomeConfirmation> OutcomeConfirmations => Set<OutcomeConfirmation>();
+    public DbSet<BusinessCard> BusinessCards => Set<BusinessCard>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(B2BNetworkingDbContext).Assembly);
+        ProjectionModel.Configure(modelBuilder);
+        BusinessNeedModel.Configure(modelBuilder);
+        TradeOpportunityModel.Configure(modelBuilder);
+        NetworkingModel.Configure(modelBuilder);
+        MessagingModel.Configure(modelBuilder);
+        MeetingModel.Configure(modelBuilder);
+        OutcomeAndCardModel.Configure(modelBuilder);
     }
 }
 

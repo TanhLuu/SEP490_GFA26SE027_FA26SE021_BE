@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddSingleton<Application.Business.IIamIdentity>(_ =>
             new Identity.IamHttpIdentity(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 262144 }, configuration["IamApi:BaseUrl"], configuration));
+        services.AddScoped<BizConnect.CompanyMembership.Application.Features.B2B.IB2BSnapshotReader, BizConnect.CompanyMembership.Infrastructure.Business.B2BSnapshotReader>();
         return services;
     }
 }

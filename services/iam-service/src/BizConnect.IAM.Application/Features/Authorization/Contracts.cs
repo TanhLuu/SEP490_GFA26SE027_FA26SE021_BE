@@ -79,6 +79,8 @@ public static class IamAuthorizationCatalog
         new PermissionDefinition("TENANT_SUPPORT_CANCEL", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_EXPORT_READ", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_EXPORT_REQUEST", true, ScopeType.TENANT),
+        new PermissionDefinition("B2B_OPPORTUNITY_MANAGE", true, ScopeType.TENANT),
+        new PermissionDefinition("B2B_INTRODUCTION_MANAGE", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_CONTENT_READ", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_CONTENT_MANAGE", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_SURVEY_READ", true, ScopeType.TENANT),
