@@ -4,7 +4,7 @@ name: Notification CI/CD
 # and are never skipped. SMTP uses controlled in-process sessions; no external mail server is contacted.
 on:
   push:
-    branches: [main, develop, "integration/**"]
+    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final"]
     paths:
       - "services/notification-service/**"
       - "deploy/postgres/init/**"
@@ -48,7 +48,7 @@ jobs:
         run: dotnet restore "$SOLUTION"
 
       - name: Build
-        run: dotnet build "$SOLUTION" --no-restore
+        run: dotnet build "$SOLUTION" --configuration Release --no-restore
 
       - name: Start disposable PostgreSQL 18
         # Repository init script creates non-superuser owners; ephemeral passwords are masked in logs.
@@ -74,10 +74,10 @@ jobs:
           echo "NOTIFICATION_TEST_DB_CONNECTION=Host=127.0.0.1;Port=5432;Database=notification_db;Username=notification_user;Password=$password" >> "$GITHUB_ENV"
 
       - name: Test
-        run: dotnet test "$SOLUTION" --no-build
+        run: dotnet test "$SOLUTION" --configuration Release --no-build --no-restore
 
   image:
-    # CD: runs only after build-test succeeds. Pull requests and other branches validate that the canonical
+    # Image validation/publication: runs only after build-test succeeds. Pull requests and other branches validate that the canonical
     # production image builds (no push, no registry login); only a push to main publishes to GHCR.
     name: Docker image
     needs: build-test

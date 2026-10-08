@@ -5,7 +5,7 @@ name: Platform & Tenant CI/CD
 # (owned by the non-superuser platform_tenant_user) to avoid a silently reduced suite.
 on:
   push:
-    branches: [main, develop, "integration/**"]
+    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final"]
     paths:
       - "services/platform-tenant-service/**"
       - "deploy/postgres/init/**"
@@ -49,7 +49,7 @@ jobs:
         run: dotnet restore "$SOLUTION"
 
       - name: Build
-        run: dotnet build "$SOLUTION" --no-restore
+        run: dotnet build "$SOLUTION" --configuration Release --no-restore
 
       - name: Start disposable PostgreSQL 18
         # Repository init script creates non-superuser owners; ephemeral passwords are masked in logs.
@@ -78,10 +78,10 @@ jobs:
           echo "ConnectionStrings__DefaultConnection=Host=127.0.0.1;Port=5432;Database=platform_tenant_db_test;Username=platform_tenant_user;Password=$password" >> "$GITHUB_ENV"
 
       - name: Test
-        run: dotnet test "$SOLUTION" --no-build
+        run: dotnet test "$SOLUTION" --configuration Release --no-build --no-restore
 
   image:
-    # CD: runs only after build-test succeeds. Pull requests and other branches validate that the canonical
+    # Image validation/publication: runs only after build-test succeeds. Pull requests and other branches validate that the canonical
     # production image builds (no push, no registry login); only a push to main publishes to GHCR.
     name: Docker image
     needs: build-test

@@ -3,7 +3,7 @@ name: Gateway CI/CD
 # Ocelot API Gateway. Tests use controlled in-process downstreams; no database or broker is required.
 on:
   push:
-    branches: [main, develop, "integration/**"]
+    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final"]
     paths:
       - "gateway/**"
       - "Directory.Build.props"
@@ -45,13 +45,13 @@ jobs:
         run: dotnet restore "$SOLUTION"
 
       - name: Build
-        run: dotnet build "$SOLUTION" --no-restore
+        run: dotnet build "$SOLUTION" --configuration Release --no-restore
 
       - name: Test
-        run: dotnet test "$SOLUTION" --no-build
+        run: dotnet test "$SOLUTION" --configuration Release --no-build --no-restore
 
   image:
-    # CD: runs only after build-test succeeds. Pull requests and other branches validate that the canonical
+    # Image validation/publication: runs only after build-test succeeds. Pull requests and other branches validate that the canonical
     # production image builds (no push, no registry login); only a push to main publishes to GHCR.
     name: Docker image
     needs: build-test

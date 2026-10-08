@@ -4,7 +4,7 @@ name: AI CI/CD
 # disposable ai_test_<workflow> PostgreSQL databases owned by the non-superuser ai_user.
 on:
   push:
-    branches: [main, develop, "integration/**"]
+    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final"]
     paths:
       - "services/ai-service/**"
       - "deploy/postgres/init/**"
@@ -85,7 +85,7 @@ jobs:
         run: uv run --no-sync python -m pytest -q -p no:cacheprovider --tb=short
 
   image:
-    # CD: runs only after the test job succeeds. Pull requests and other branches validate that the canonical
+    # Image validation/publication: runs only after the test job succeeds. Pull requests and other branches validate that the canonical
     # production image builds (no push, no registry login); only a push to main publishes to GHCR.
     name: Docker image
     needs: test

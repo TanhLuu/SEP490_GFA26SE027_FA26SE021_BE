@@ -7,7 +7,7 @@ name: Billing & Payment CI/CD
 # Missing prerequisites make R3 FAIL (never skip), so CI builds them from tracked sources first.
 on:
   push:
-    branches: [main, develop, "integration/**"]
+    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final"]
     paths:
       - "services/billing-payment-service/**"
       - "services/company-membership-service/**"
@@ -55,7 +55,11 @@ jobs:
       - name: Restore
         run: dotnet restore "$SOLUTION"
 
-      - name: Build
+      - name: Build Release
+        run: dotnet build "$SOLUTION" --configuration Release --no-restore
+
+      - name: Build Debug fixture prerequisites
+        # Runtime E2E helpers explicitly resolve bin/Debug; keep this separate from the Release check.
         run: dotnet build "$SOLUTION" --no-restore
 
       - name: Build read-only Company binaries for R3
@@ -78,7 +82,7 @@ jobs:
         run: dotnet test "$SOLUTION" --no-build
 
   image:
-    # CD: runs only after build-test succeeds. Pull requests and other branches validate that the canonical
+    # Image validation/publication: runs only after build-test succeeds. Pull requests and other branches validate that the canonical
     # production image builds (no push, no registry login); only a push to main publishes to GHCR.
     name: Docker image
     needs: build-test
