@@ -1,6 +1,6 @@
 # Insights & Audit Service
 
-Implemented audit evidence, fixed metric projections, authorized reports and asynchronous report/audit exports on the separate Insights integration branch. **Backend final integration remains blocked by the missing compatible AI numeric score/risk contract.** Do not interpret core verification as complete production deployment.
+Implemented audit evidence, fixed metric projections, authorized reports, asynchronous exports and private AI-owned engagement scoring. The core and real AI engagement integration are verified; deployment still requires external trust/configuration and explicit reconciliation scheduling.
 
 .NET 8, ASP.NET Core, MediatR 12.5, EF Core 8 and PostgreSQL. Four independent layers, no cross-service ProjectReference or database access. Owned `insights_audit_db`: 8 business tables / 86 columns / one initial migration. Source adapters query each owner's private HTTP API; those owners read only their own database.
 
@@ -20,7 +20,7 @@ API startup does not migrate. The migration operator also seeds the 18 controlle
 
 Local Gateway prefix `/insights-audit/{path}` forwards to `https://localhost:5107/{path}`; Docker downstream is `insights-audit-service:8080`, host port 5107. Configure trusted TLS for native operation. Existing Gateway internal-path blocking applies. AI internal routes remain private. The completed-services Compose still treats Insights as optional until final gates pass.
 
-`/health/live` checks the process; `/health/ready` and `/health` check owned DB connectivity and presence of the eight tables. Development Swagger only; Production Swagger/OpenAPI/ReDoc return 404. Actual Development surface: 18 paths / 18 controller operations; health endpoints are additional.
+`/health/live` checks the process; `/health/ready` and `/health` check owned DB connectivity and presence of the eight tables. Development Swagger only; Production Swagger/OpenAPI/ReDoc return 404. Development controller surface: 19 paths / 19 operations; health endpoints are additional.
 
 ## Public routes
 
@@ -35,7 +35,10 @@ All routes require genuine IAM identity and live authorization. Tenant prefix is
 | GET | `/report-exports/{id}` or `/audit-exports/{id}` | Current export permission, matching requester and scope |
 | GET | `/report-exports/{id}/download` or `/audit-exports/{id}/download` | Recheck current family/finance permission, requester/scope, READY, checksum and expiry |
 | GET | tenant-only `/engagement` | INSIGHTS_REPORT_READ, paging and optional exact LOW/MEDIUM/HIGH `riskLevel` |
+| POST | tenant-only `/engagement/{companyId}/analyze` | INSIGHTS_REPORT_READ; private owner metadata ? AI calculation ? latest reporting projection |
 
-Fixed codes: MEMBERSHIP, EVENT_AND_COMMUNICATION, TRADE_PROMOTION, PAYMENT, ENGAGEMENT, PLATFORM. Periods are UTC half-open intervals, maximum 366 days. Audit pages at most 100, reports/exports at most 5000 rows. Unsupported codes/filters reject; absent observations report NOT_AVAILABLE. ENGAGEMENT reports UPSTREAM_CONTRACT_GAP, never a fabricated score. `/api/system/info` is authenticated static service metadata.
+Fixed codes: MEMBERSHIP, EVENT_AND_COMMUNICATION, TRADE_PROMOTION, PAYMENT, ENGAGEMENT, PLATFORM. Periods are UTC half-open intervals, maximum 366 days. Audit pages at most 100, reports/exports at most 5000 rows. Unsupported codes/filters reject; absent observations report NOT_AVAILABLE. ENGAGEMENT reports latest AI-owned scores with LATEST_AI_PROJECTION, or NOT_AVAILABLE without observations; it does not reconstruct historical trends. `/api/system/info` is authenticated static service metadata.
 
 See [integration contract](docs/INTEGRATION.md) for source mappings, deployment trust, reconciliation, export safety and known gaps.
+
+See [engagement integration](docs/ENGAGEMENT.md) and the AI service ENGAGEMENT-RISK.md for the explicit deterministic score policy, additive AI migration and dedicated private trust. Insights keeps its original eight-table schema.

@@ -1,8 +1,9 @@
 """Approved advisory derivatives only; no raw prompt/context/response envelope."""
+from decimal import Decimal
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import CHAR, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, Uuid, func, text
+from sqlalchemy import CHAR, CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, utc_now
@@ -41,7 +42,8 @@ class AiEngagementAnalysis(Base):
         CheckConstraint("input_fingerprint ~ '^[0-9a-f]{64}$'", name="ck_ai_engagement_analyses_input_hash"),
         CheckConstraint("context_fingerprint ~ '^[0-9a-f]{64}$'", name="ck_ai_engagement_analyses_context_hash"),
         CheckConstraint("rationale_sha256 ~ '^[0-9a-f]{64}$'", name="ck_ai_engagement_analyses_output_hash"),
-        CheckConstraint("retrieved_chunk_count >= 1", name="ck_ai_engagement_analyses_chunks"),
+        CheckConstraint("retrieved_chunk_count >= 1 OR (retrieved_chunk_count = 0 AND prompt_key = 'engagement-risk-v1')", name="ck_ai_engagement_analyses_chunks"),
+        CheckConstraint("(prompt_key <> 'engagement-risk-v1' AND numeric_score IS NULL AND risk_level IS NULL AND membership_id IS NULL) OR (prompt_key = 'engagement-risk-v1' AND numeric_score IS NOT NULL AND numeric_score BETWEEN 0 AND 100 AND membership_id IS NOT NULL AND risk_level IS NOT NULL AND ((numeric_score >= 70 AND risk_level = 'LOW') OR (numeric_score >= 40 AND numeric_score < 70 AND risk_level = 'MEDIUM') OR (numeric_score < 40 AND risk_level = 'HIGH')))", name="ck_ai_engagement_analyses_risk"),
         CheckConstraint("prompt_key ~ '[^[:space:]]' AND prompt_version ~ '[^[:space:]]'", name="ck_ai_engagement_analyses_prompt"),
         CheckConstraint("engagement_level IN ('LOW','MEDIUM','HIGH','UNKNOWN')", name="ck_ai_engagement_analyses_level"),
         CheckConstraint("rationale_text ~ '[^[:space:]]' AND char_length(rationale_text) <= 8000", name="ck_ai_engagement_analyses_text"),
@@ -62,3 +64,6 @@ class AiEngagementAnalysis(Base):
     rationale_text: Mapped[str] = mapped_column(Text)
     rationale_sha256: Mapped[str] = mapped_column(CHAR(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, server_default=func.now())
+    membership_id: Mapped[UUID | None] = mapped_column(Uuid)  # External metadata, no FK.
+    numeric_score: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
+    risk_level: Mapped[str | None] = mapped_column(String(16))

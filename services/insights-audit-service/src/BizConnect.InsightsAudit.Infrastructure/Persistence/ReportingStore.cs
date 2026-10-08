@@ -83,9 +83,10 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
     }
     public async Task<string> RiskAsync(AiRiskFact f,CancellationToken ct)
     {
-        // Internal application port only. Current AI has no compatible numeric-risk
-        // contract; there is no endpoint, source poller or fabricated score conversion.
+        // Only the authorized private AI adapter supplies these derived facts.
         ReportingRules.Require(f.TenantId!=Guid.Empty && f.CompanyId!=Guid.Empty && f.MembershipId!=Guid.Empty);
+        ReportingRules.Require(f.Score is >=0 and <=100,"AI_SCORE_OUT_OF_RANGE");
+        ReportingRules.Require(f.Score>=70?f.RiskLevel=="LOW":f.Score>=40?f.RiskLevel=="MEDIUM":f.RiskLevel=="HIGH","AI_RISK_CONTRACT_INVALID");
         ReportingRules.Require(f.RiskLevel is "LOW" or "MEDIUM" or "HIGH");
         ReportingRules.Require(f.ExplanationSummary is null || f.ExplanationSummary.Length<=3000);
         ReportingRules.Require(f.SourceCalculatedAt.Offset==TimeSpan.Zero && f.SourceCalculatedAt<=Now.AddSeconds(30));
@@ -114,6 +115,14 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
     {var query=AuditQuery(tenant,f);return new(await query.Skip((f.Page-1)*f.Size).Take(f.Size).ToArrayAsync(ct),f.Page,f.Size,await query.CountAsync(ct));}
     public async Task<ReportResult> ReportAsync(Guid? tenant,string code,PeriodFilter period,CancellationToken ct)
     {
+        if(code=="ENGAGEMENT"){
+            ReportingRules.Require(tenant is not null,"TENANT_SCOPE_REQUIRED");
+            var risks=await db.EngagementRisks.AsNoTracking().Where(x=>x.TenantId==tenant).OrderBy(x=>x.CompanyId).Take(5001).ToArrayAsync(ct);
+            ReportingRules.Require(risks.Length<=5000,"REPORT_LIMIT_EXCEEDED",413);
+            var rows=risks.Where(x=>x.SourceCalculatedAt>=period.Start&&x.SourceCalculatedAt<period.End).Select(x=>new MetricRow("ENGAGEMENT_SCORE","SCORE_0_100","LATEST_AI_CALCULATION_NOT_PERIOD_SUM","COMPANY",x.CompanyId,x.RiskLevel,x.Score,null,period.Start,period.End,x.SourceCalculatedAt)).ToArray();
+            // Latest-only projection cannot reconstruct overwritten historical comparisons.
+            return new(code,tenant,period,rows,[],rows.Length==0?"NOT_AVAILABLE":"LATEST_AI_PROJECTION");
+        }
         var codes=ReportingCatalog.Definitions.Where(x=>x.Family==code).Select(x=>x.Code).ToArray();
         async Task<IReadOnlyList<MetricRow>> Read(PeriodFilter p) {
             var rows=await (from s in db.MetricSnapshots.AsNoTracking() join d in db.MetricDefinitions.AsNoTracking() on s.MetricDefinitionId equals d.MetricDefinitionId
@@ -127,7 +136,7 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
             }).OrderBy(x=>x.Code).ThenBy(x=>x.DimensionId).ToArray();
         }
         var current=await Read(period);var previous=await Read(new(period.Start-(period.End-period.Start),period.Start));
-        return new(code,tenant,period,current,previous,code=="ENGAGEMENT"?"UPSTREAM_CONTRACT_GAP":current.Count==0?"NOT_AVAILABLE":"OBSERVED_DATA");
+        return new(code,tenant,period,current,previous,current.Count==0?"NOT_AVAILABLE":"OBSERVED_DATA");
     }
     public async Task<PageResult<EngagementRiskProjection>> RisksAsync(Guid tenant,int page,int size,CancellationToken ct,string? riskLevel=null)
     {ReportingRules.Require(riskLevel is null or "LOW" or "MEDIUM" or "HIGH","INVALID_RISK_LEVEL"); var q=db.EngagementRisks.AsNoTracking().Where(x=>x.TenantId==tenant && (riskLevel==null || x.RiskLevel==riskLevel)).OrderByDescending(x=>x.SourceCalculatedAt).ThenBy(x=>x.CompanyId);return new(await q.Skip((page-1)*size).Take(size).ToArrayAsync(ct),page,size,await q.CountAsync(ct));}

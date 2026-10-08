@@ -33,6 +33,11 @@ public sealed class ReportingController(ISender mediator) : ControllerBase
 [ApiController,Authorize,Route("api/insights/tenants/{tenantId:guid}/engagement")]
 public sealed class EngagementController(ISender mediator) : ControllerBase
 {
+    [HttpPost("{companyId:guid}/analyze")]
+    public async Task<IActionResult> Analyze(Guid tenantId,Guid companyId,CancellationToken ct){
+        var correlation=Guid.TryParse(HttpContext.TraceIdentifier,out var parsed)?parsed:Guid.NewGuid();
+        return Ok(new{status=await mediator.Send(new AnalyzeEngagement(tenantId,companyId,correlation),ct)});
+    }
     [HttpGet]
     public Task<PageResult<BizConnect.InsightsAudit.Domain.Entities.EngagementRiskProjection>> List(Guid tenantId,CancellationToken ct,int page=1,int size=50,string? riskLevel=null)=>mediator.Send(new GetRisks(tenantId,page,size,riskLevel),ct);
 }

@@ -5,6 +5,14 @@ using BizConnect.CompanyMembership.Application.Insights;
 using Microsoft.EntityFrameworkCore;
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence;
 public sealed class InsightsReader(CompanyMembershipDbContext db):IInsightsReader {
+ public async Task<MembershipActivity?> EngagementAsync(Guid tenant,Guid company,CancellationToken ct){
+  await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead,ct);
+  var captured=await db.Database.SqlQueryRaw<DateTimeOffset>("SELECT transaction_timestamp() AS \"Value\"").SingleAsync(ct);
+  var member=await db.Memberships.AsNoTracking().SingleOrDefaultAsync(x=>x.TenantId==tenant&&x.CompanyId==company,ct);
+  var result=member is null?null:new MembershipActivity(tenant,company,member.MembershipId,
+   member.Status==BizConnect.CompanyMembership.Domain.Enums.MembershipStatus.ACTIVE&&(member.StartsAt==null||member.StartsAt<=captured)&&(member.EndsAt==null||captured<member.EndsAt),captured);
+  await tx.CommitAsync(ct);return result;
+ }
  private const string Producer="company-membership-service";
  private static Guid EvidenceId(string channel,Guid source,Guid? tenant)=>new(SHA256.HashData(Encoding.UTF8.GetBytes($"{Producer}:{channel}:{source:D}:{tenant}" )).AsSpan(0,16));
  private static DateTimeOffset Micro(DateTimeOffset value)=>new(value.UtcTicks/10*10,TimeSpan.Zero);

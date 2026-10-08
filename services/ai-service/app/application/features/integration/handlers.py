@@ -27,6 +27,7 @@ from .commands import (
     CreateConversationCommand,
     DeactivateConversationCommand,
     AnalyzeCommand,
+    AnalyzeRiskCommand,
 )
 
 
@@ -137,3 +138,12 @@ class AnalyzeCommandHandler:
 
     async def handle(self, command: AnalyzeCommand):
         return await self.service.analyze(command.body)
+
+
+class AnalyzeRiskCommandHandler:
+    def __init__(self, database: Database, settings: Settings):
+        from app.services.engagement_risk import EngagementRiskService
+        self.service = EngagementRiskService(database)
+
+    async def handle(self, command: AnalyzeRiskCommand):
+        return await self.service.analyze(command.body, command.correlation_id, command.idempotency_key)

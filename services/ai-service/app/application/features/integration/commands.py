@@ -7,6 +7,7 @@ from app.schemas.advisory import AssistantRequest, EngagementRequest, Explanatio
 from app.schemas.company_membership import CompanyMembershipSnapshot
 from app.schemas.context import ContextIngestionRequest
 from app.schemas.entitlement import EntitlementSnapshot
+from app.schemas.engagement_risk import EngagementRiskBody
 from app.schemas.event_planning import EventPlanningBody
 from app.schemas.integration import CandidateDeactivationBody, ContextDeactivationBody, ConversationBody, ConversationCreateBody
 from app.schemas.matching import CandidateProjectionRequest, MatchRequest
@@ -86,3 +87,10 @@ class DeactivateConversationCommand:
 @dataclass(frozen=True, slots=True)
 class AnalyzeCommand:
     body: EngagementRequest
+
+
+@dataclass(frozen=True, slots=True)
+class AnalyzeRiskCommand:
+    body: EngagementRiskBody
+    correlation_id: str
+    idempotency_key: str

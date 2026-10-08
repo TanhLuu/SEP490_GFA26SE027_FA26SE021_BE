@@ -81,3 +81,16 @@ public sealed record GetRisks(Guid TenantId, int Page, int Size, string? RiskLev
 public sealed record QueueExport(Guid? TenantId, ExportInput? Report, AuditFilter? Audit, Guid? Correlation) : IRequest<ExportStatus>;
 public sealed record GetExport(Guid? TenantId, Guid Id, bool Audit) : IRequest<ExportStatus>;
 public sealed record DownloadExport(Guid? TenantId, Guid Id, bool Audit) : IRequest<ExportDownload>;
+
+public interface IEngagementAnalyzer { Task<AiRiskFact> AnalyzeAsync(Guid tenant,Guid company,Guid correlation,CancellationToken ct); }
+public sealed record AnalyzeEngagement(Guid TenantId,Guid CompanyId,Guid Correlation):IRequest<string>;
+public sealed class AnalyzeEngagementHandler(ICurrentActor actor,IReportingStore store,IEngagementAnalyzer analyzer):IRequestHandler<AnalyzeEngagement,string>
+{
+    public async Task<string> Handle(AnalyzeEngagement request,CancellationToken ct){
+        new ReportingService(actor,store).Authorize(request.TenantId,"INSIGHTS_REPORT_READ");
+        ReportingRules.Require(request.TenantId!=Guid.Empty&&request.CompanyId!=Guid.Empty,"INVALID_SUBJECT");
+        var fact=await analyzer.AnalyzeAsync(request.TenantId,request.CompanyId,request.Correlation,ct);
+        ReportingRules.Require(fact.TenantId==request.TenantId&&fact.CompanyId==request.CompanyId,"AI_SCOPE_MISMATCH",503);
+        return await store.RiskAsync(fact,ct);
+    }
+}

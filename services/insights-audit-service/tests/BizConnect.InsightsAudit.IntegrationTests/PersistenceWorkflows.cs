@@ -51,11 +51,12 @@ public sealed class PersistenceWorkflows(DatabaseFixture f)
     }
     [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()
     {
-        var fact=new AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,123.4567m,"HIGH",null,f.Clock.Current);await using var db=f.Open();var store=f.Store(db);
+        var fact=new AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,23.4567m,"HIGH",null,f.Clock.Current);await using var db=f.Open();var store=f.Store(db);
         Assert.Equal("APPLIED",await store.RiskAsync(fact,default));Assert.Equal("REPLAY",await store.RiskAsync(fact,default));
         Assert.Equal("STALE",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));
         await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));
-        Assert.Equal(123.4567m,Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);
+        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=101,SourceCalculatedAt=fact.SourceCalculatedAt.AddSeconds(1)},default));
+        Assert.Equal(23.4567m,Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);
         Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);
         Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default,"HIGH")).Items);
         Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,"LOW")).Items);

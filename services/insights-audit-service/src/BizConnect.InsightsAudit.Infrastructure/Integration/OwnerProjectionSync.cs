@@ -22,7 +22,7 @@ public sealed class OwnerProjectionSync(HttpClient http,IConfiguration config,IR
         ["platform-tenant-service"]=["tenant-history"]
     };
     private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web){UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow,MaxDepth=16};
-    private Uri Destination(string producer,string path)
+    internal Uri Destination(string producer,string path)
     {
         var prefix="OwnerSync:"+producer+":";var local=config["OwnerSync:AllowLocalHttp"]=="true"&&config["ASPNETCORE_ENVIRONMENT"]=="Development";
         ReportingRules.Require(Uri.TryCreate(config[prefix+"BaseUrl"],UriKind.Absolute,out var root)&&root.AbsolutePath=="/"&&root.UserInfo.Length==0&&root.Query.Length==0&&root.Fragment.Length==0&&
@@ -30,7 +30,7 @@ public sealed class OwnerProjectionSync(HttpClient http,IConfiguration config,IR
             (root.Scheme=="https"||local&&root.Scheme=="http"&&(root.IsLoopback||root.Host==producer)),"SOURCE_TRANSPORT_NOT_CONFIGURED",503);
         return new(root!,path);
     }
-    private string Token(string producer,Guid? tenant)
+    internal string Token(string producer,Guid? tenant,string scope="insights.read")
     {
         var issuer=config["OwnerSync:Issuer"];var kid=config["OwnerSync:KeyId"];var path=config["OwnerSync:PrivateKeyPath"];
         ReportingRules.Require(!string.IsNullOrWhiteSpace(issuer)&&!string.IsNullOrWhiteSpace(kid)&&!string.IsNullOrWhiteSpace(path),"SOURCE_SIGNING_NOT_CONFIGURED",503);
@@ -40,10 +40,10 @@ public sealed class OwnerProjectionSync(HttpClient http,IConfiguration config,IR
         var now=clock.GetUtcNow().ToUnixTimeSeconds();
         return new JsonWebTokenHandler{SetDefaultTimesOnTokenCreation=false}.CreateToken(new SecurityTokenDescriptor{
             Issuer=issuer,Audience=producer,SigningCredentials=new(new RsaSecurityKey(rsa){KeyId=kid,CryptoProviderFactory=new(){CacheSignatureProviders=false}},SecurityAlgorithms.RsaSha256),
-            Claims=new Dictionary<string,object>{{"sub","insights-audit-service"},{"service","insights-audit-service"},{"scope","insights.read"},{"tenant",tenant?.ToString("D")??"PLATFORM"},{"jti",Guid.NewGuid().ToString("D")},{"iat",now},{"nbf",now},{"exp",now+120}}
+            Claims=new Dictionary<string,object>{{"sub","insights-audit-service"},{"service","insights-audit-service"},{"scope",scope},{"tenant",tenant?.ToString("D")??"PLATFORM"},{"jti",Guid.NewGuid().ToString("D")},{"iat",now},{"nbf",now},{"exp",now+120}}
         });
     }
-    private async Task<T> GetAsync<T>(string producer,Guid? tenant,string path,Guid correlation,CancellationToken ct)
+    internal async Task<T> GetAsync<T>(string producer,Guid? tenant,string path,Guid correlation,CancellationToken ct)
     {
         using var request=new HttpRequestMessage(HttpMethod.Get,Destination(producer,path));
         request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",Token(producer,tenant));
