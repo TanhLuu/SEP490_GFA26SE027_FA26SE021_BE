@@ -22,12 +22,12 @@ Current Test Baseline
 | Billing & Payment Service | Backend final; RabbitMQ tests removed | 16 | 16 | 0 | 0 | VERIFIED (2026-10-08) |
 | AI Service | Backend final | 32 | 31 | 1 | 0 | EXECUTED_WITH_FAILURES |
 | Notification Service | Backend final | 27 | 27 | 0 | 0 | VERIFIED |
-| Insights & Audit Service | Backend final | 2 | 2 | 0 | 0 | VERIFIED; scaffold only |
+| Insights & Audit Service | Separate integration branch | 19 | 19 | 0 | 0 | VERIFIED CORE/OWNER READS; AI upstream gap |
 | API Gateway | Backend final | 20 | 20 | 0 | 0 | VERIFIED |
 
-Base: `feature/integration_BackendCoreExperiences-final` at `6e07ce759653a6a2b3b1506dc5e8c36992b605b7`; local/origin matched at entry. Work branch: `chore/report5-test-curation`. Community production stays at the base; curated test source belongs to the same local commit as this catalog, not the unmodified backend-final ref. Historical B2B inventory was two scaffold cases plus 74 separate-branch pending cases. Current source merges audited `d89c991` into Backend final baseline `ebb0d896` and remediates the compact 18-case suite on `feature/integration_B2BNetworkingService`. Source/test commit means the commit containing this catalog; no self-referential commit hash is fabricated. Insights has two scaffold cases and no business implementation.
+Base: `feature/integration_BackendCoreExperiences-final` at `6e07ce759653a6a2b3b1506dc5e8c36992b605b7`; local/origin matched at entry. Work branch: `chore/report5-test-curation`. Community production stays at the base; curated test source belongs to the same local commit as this catalog, not the unmodified backend-final ref. Historical B2B inventory was two scaffold cases plus 74 separate-branch pending cases. Current source merges audited `d89c991` into Backend final baseline `ebb0d896` and remediates the compact 18-case suite on `feature/integration_B2BNetworkingService`. Source/test commit means the commit containing this catalog; no self-referential commit hash is fabricated. Insights has 19 verified cases on `feature/integration_InsightsAuditService`; real owner reads and IAM/Gateway AA checks are separate runtime evidence. Final integration is blocked by the missing authoritative AI numeric score/risk contract.
 
-Overall: **233 reportable cases = 232 Passed + 1 Failed + 0 Pending; 0 Skipped, 0 N/A**. Primary levels: **43 Unit / 190 Integration / 0 System / 0 Acceptance**. Execution coverage **100%**; successful execution **99.570815%**; measured code coverage unavailable. Existing unrelated AI failure remains unchanged.
+Overall: **250 reportable cases = 249 Passed + 1 Failed + 0 Pending; 0 Skipped, 0 N/A**. Primary levels: **48 Unit / 202 Integration / 0 System / 0 Acceptance**. Execution coverage **100%**; successful execution **99.6%**; measured code coverage unavailable. Existing unrelated AI failure remains unchanged.
 
 2026-10-08: removed six RabbitMQ workflow runner cases (Company 28 ? 25; Billing 19 ? 16), dedicated helpers/fixtures and three RabbitMQ-specific Unit assertion steps. Both remaining Release suites pass. Main service CI/image workflows remain; obsolete broker test preparation is removed. Production RabbitMQ behavior is unchanged. No current System case remains in this catalog. The existing AI Windows loopback failure is preserved; AI was not rerun. B2B is now replaced by the actually executed 18-case current suite, not relabeled old Pending cases.
 
@@ -124,21 +124,26 @@ record_of_changes:
   date: '2026-10-07'
   change_type: A
   in_charge: TBD
-  change_description: Create canonical, self-contained source for future three Report 5 templates; curate Community runner
-    scope from 276 to 18 cases.
+  change_description: Create canonical, self-contained source for future three Report 5 templates; curate Community runner scope from 276 to 18
+    cases.
 - version: '1.1'
   date: '2026-10-08'
   change_type: M
   in_charge: TBD
-  change_description: Resolve Company OpenAPI regression after auditing five legitimate routes; record Company System reruns
-    and update only Company results plus dependent aggregate statistics. Preserve earlier rounds and other service results.
+  change_description: Resolve Company OpenAPI regression after auditing five legitimate routes; record Company System reruns and update only Company
+    results plus dependent aggregate statistics. Preserve earlier rounds and other service results.
 - version: '1.2'
   date: '2026-10-08'
   change_type: D
   in_charge: TBD
-  change_description: Remove six RabbitMQ-specific runner cases, their dedicated fixtures and three RabbitMQ U5 assertion
-    steps; record 25 Company and 16 Billing remaining Release passes. Recalculate catalog statistics without changing production
-    messaging.
+  change_description: Remove six RabbitMQ-specific runner cases, their dedicated fixtures and three RabbitMQ U5 assertion steps; record 25 Company
+    and 16 Billing remaining Release passes. Recalculate catalog statistics without changing production messaging.
+- version: '1.3'
+  date: '2026-10-09'
+  change_type: M
+  in_charge: TBD
+  change_description: Replace only Insights scaffold cases with 19 verified current-source cases and dependent aggregates. Keep unrelated historical
+    results unchanged. Real owner/IAM/Gateway evidence is separate; final merge blocked by AI numeric-risk contract gap.
 generation_contract:
   templates:
   - Report5_Test Documentation.docx
@@ -933,118 +938,120 @@ testing_documentation:
       start_date: null
       end_date: null
   test_report_summary:
-    overall_totals:
-      passed: 232
+  overall_totals:
+    passed: 249
+    failed: 1
+    pending: 0
+    na: 0
+    skipped: 0
+    not_verified: 0
+    total_reportable_cases: 250
+  per_service_totals:
+    IAM:
+      passed: 51
+      failed: 0
+      pending: 0
+      na: 0
+      skipped: 0
+      not_verified: 0
+      total_reportable_cases: 51
+    PLT:
+      passed: 24
+      failed: 0
+      pending: 0
+      na: 0
+      skipped: 0
+      not_verified: 0
+      total_reportable_cases: 24
+    COMP:
+      passed: 25
+      failed: 0
+      pending: 0
+      na: 0
+      skipped: 0
+      not_verified: 0
+      total_reportable_cases: 25
+    COMM:
+      passed: 18
+      failed: 0
+      pending: 0
+      na: 0
+      skipped: 0
+      not_verified: 0
+      total_reportable_cases: 18
+    B2B:
+      passed: 18
+      failed: 0
+      pending: 0
+      na: 0
+      skipped: 0
+      not_verified: 0
+      total_reportable_cases: 18
+    BILL:
+      passed: 16
+      failed: 0
+      pending: 0
+      na: 0
+      skipped: 0
+      not_verified: 0
+      total_reportable_cases: 16
+    AI:
+      passed: 31
       failed: 1
       pending: 0
       na: 0
       skipped: 0
       not_verified: 0
-      total_reportable_cases: 233
-    per_service_totals:
-      IAM:
-        passed: 51
-        failed: 0
-        pending: 0
-        na: 0
-        skipped: 0
-        not_verified: 0
-        total_reportable_cases: 51
-      PLT:
-        passed: 24
-        failed: 0
-        pending: 0
-        na: 0
-        skipped: 0
-        not_verified: 0
-        total_reportable_cases: 24
-      COMP:
-        passed: 25
-        failed: 0
-        pending: 0
-        na: 0
-        skipped: 0
-        not_verified: 0
-        total_reportable_cases: 25
-      COMM:
-        passed: 18
-        failed: 0
-        pending: 0
-        na: 0
-        skipped: 0
-        not_verified: 0
-        total_reportable_cases: 18
-      B2B:
-        passed: 18
-        failed: 0
-        pending: 0
-        na: 0
-        skipped: 0
-        not_verified: 0
-        total_reportable_cases: 18
-      BILL:
-        passed: 16
-        failed: 0
-        pending: 0
-        na: 0
-        skipped: 0
-        not_verified: 0
-        total_reportable_cases: 16
-      AI:
-        passed: 31
-        failed: 1
-        pending: 0
-        na: 0
-        skipped: 0
-        not_verified: 0
-        total_reportable_cases: 32
-      NOTIF:
-        passed: 27
-        failed: 0
-        pending: 0
-        na: 0
-        skipped: 0
-        not_verified: 0
-        total_reportable_cases: 27
-      INS:
-        passed: 2
-        failed: 0
-        pending: 0
-        na: 0
-        skipped: 0
-        not_verified: 0
-        total_reportable_cases: 2
-      GW:
-        passed: 20
-        failed: 0
-        pending: 0
-        na: 0
-        skipped: 0
-        not_verified: 0
-        total_reportable_cases: 20
-    analysis: 'Remaining Company Release suite: 25/25 Passed; Billing: 16/16 Passed on 2026-10-08. Six RabbitMQ-specific runner
-      cases removed (three Company System, two Billing Integration, one Billing System); three RabbitMQ-only U5 helper assertions
-      removed without deleting generic delivery/reminder coverage. Historical removed-case results no longer contribute to statistics.
-      AI historical failure remains unchanged. B2B inventory is replaced by 18 actually executed Passed cases, including six
-      PostgreSQL cases, plus separately recorded real IAM/Gateway/Company/Platform runtime evidence.'
-    known_failures:
-    - test_case_id: AI-IT-025
-      runner_result: Failed
-      verification_status: VERIFIED
-      reason: test_provider_execution.py:108 expects AI_PROVIDER_UNAVAILABLE for loopback port 1; Windows yielded AI_PROVIDER_TIMEOUT.
-        No source repair; 31 other AI cases passed.
-    known_exclusions:
-    - No external payment provider/refund/email/LLM acceptance
-    - No UI acceptance, load/performance or code coverage measurement
-    residual_risks:
-    - Triage AI Windows loopback error classification before claiming all AI tests pass.
-    - B2B P2 private storage, AI matching, Notification/Event transport, status executors and Gateway WebSocket deployment remain
-      explicit limitations; Insights is scaffold-only.
-    - Compact Community coverage intentionally reduces lower-risk permutations.
-    - RabbitMQ real-broker, AMQPS, broker outage and Billing-to-Company system regression coverage intentionally removed. Production
-      messaging is unchanged; this catalog no longer certifies those integrations.
-    unverified_cases: 0
-    not_applicable_cases: 0
+      total_reportable_cases: 32
+    NOTIF:
+      passed: 27
+      failed: 0
+      pending: 0
+      na: 0
+      skipped: 0
+      not_verified: 0
+      total_reportable_cases: 27
+    INS:
+      passed: 19
+      failed: 0
+      skipped: 0
+      pending: 0
+      na: 0
+      not_verified: 0
+      total_reportable_cases: 19
+    GW:
+      passed: 20
+      failed: 0
+      pending: 0
+      na: 0
+      skipped: 0
+      not_verified: 0
+      total_reportable_cases: 20
+  analysis: 'Remaining Company Release suite: 25/25 Passed; Billing: 16/16 Passed on 2026-10-08. Six RabbitMQ-specific runner cases removed (three
+    Company System, two Billing Integration, one Billing System); three RabbitMQ-only U5 helper assertions removed without deleting generic delivery/reminder
+    coverage. Historical removed-case results no longer contribute to statistics. AI historical failure remains unchanged. B2B inventory is replaced
+    by 18 actually executed Passed cases, including six PostgreSQL cases, plus separately recorded real IAM/Gateway/Company/Platform runtime evidence.
+    Insights scaffold inventory is replaced by 19 verified cases (6 Unit, 13 Integration; 11 dedicated PostgreSQL workflows plus two HTTP/PG boundary
+    cases). Real owner reads and IAM/Gateway AA scope/export/outage checks are separate runtime evidence, not extra runner cases. Required numeric
+    AI score/risk producer contract is absent; final integration remains blocked.'
+  known_failures:
+  - test_case_id: AI-IT-025
+    runner_result: Failed
+    verification_status: VERIFIED
+    reason: test_provider_execution.py:108 expects AI_PROVIDER_UNAVAILABLE for loopback port 1; Windows yielded AI_PROVIDER_TIMEOUT. No source repair;
+      31 other AI cases passed.
+  known_exclusions:
+  - No external payment provider/refund/email/LLM acceptance
+  - No UI acceptance, load/performance or code coverage measurement
+  residual_risks:
+  - Triage AI Windows loopback error classification before claiming all AI tests pass.
+  - B2B P2 private storage, AI matching, Notification/Event transport, status executors and Gateway WebSocket deployment remain explicit limitations;
+    Insights owner projections and core are verified on a separate integration branch; compatible AI numeric score/risk source remains missing.
+  - Compact Community coverage intentionally reduces lower-risk permutations.
+  - RabbitMQ real-broker, AMQPS, broker outage and Billing-to-Company system regression coverage intentionally removed. Production messaging is
+    unchanged; this catalog no longer certifies those integrations.
+  unverified_cases: 0
+  not_applicable_cases: 0
 services:
 - service_code: IAM
   service_name: IAM Service
@@ -32218,189 +32225,2166 @@ services:
 - service_code: INS
   service_name: Insights & Audit Service
   component_type: MICROSERVICE
-  integration_status: SCAFFOLD_IN_BACKEND_FINAL_BUSINESS_NOT_IMPLEMENTED
-  source_branch: feature/integration_BackendCoreExperiences-final
-  source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
+  integration_status: SEPARATE_INTEGRATION_BRANCH_CORE_VERIFIED_FINAL_MERGE_BLOCKED
+  source_branch: feature/integration_InsightsAuditService
+  source_commit: null
   source_variants: []
   test_status: VERIFIED
-  business_test_status: NOT_AVAILABLE
+  business_test_status: VERIFIED_CORE_AND_OWNER_PROJECTIONS_AI_UPSTREAM_GAP
   test_projects:
   - services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/BizConnect.InsightsAudit.IntegrationTests.csproj
   - services/insights-audit-service/tests/BizConnect.InsightsAudit.UnitTests/BizConnect.InsightsAudit.UnitTests.csproj
   test_command: dotnet test services/insights-audit-service/BizConnect.InsightsAudit.sln --configuration Release
   environment_prerequisites:
-  - Only scaffold Application DI and health TestServer exist in backend final; no Insights/Audit business test is present.
+  - Dedicated disposable insights_audit_db under a normal owned role; INSIGHTS_TEST_DB_CONNECTION is mandatory.
+  - Arial on Windows or DejaVu Sans on Linux for Unicode PDF tests.
+  - No real broker workflow tests or provider payments.
   summary:
-    passed: 2
+    passed: 19
     failed: 0
+    skipped: 0
     pending: 0
     na: 0
-    skipped: 0
     not_verified: 0
-    total_reportable_cases: 2
+    total_reportable_cases: 19
   unit_tests:
   - test_case_id: INS-UT-001
     service_code: INS
-    feature: Dependency Injection
-    requirement_area: Dependency Injection
-    test_requirement: 'Verify add Application Preserves Existing Registrations. Required observable result: Required predicate: Assert.Same(services,
-      result).'
-    description: 'Verify add Application Preserves Existing Registrations. Required observable result: Required predicate: Assert.Same(services,
-      result).'
+    feature: Authorization
+    requirement_area: Authorization
+    function_name: Authorize
+    sheet_name_hint: Insights - Authorization
+    description: Reject administrative access without the exact current role, tenant and dedicated permission.
+    test_requirement: Reject administrative access without the exact current role, tenant and dedicated permission.
     preconditions:
-    - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
+    - No real database, network or remote service.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Arrange CUSTOM staff with report permission in Tenant A.
+    - Authorize Tenant A, then Tenant B, finance and platform scope.
+    - Repeat with BUSINESS_OWNER and SUPER_ADMIN.
+    expected_results:
+    - Tenant A report is authorized. Tenant B, finance, null scope and BUSINESS_OWNER are denied. Authorized SUPER_ADMIN can access platform scope.
+    test_level: UNIT
+    test_types:
+    - FUNCTIONAL
+    - AUTHORIZATION
+    - TENANT_ISOLATION
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: BizConnect.InsightsAudit.UnitTests.CriticalRulesTests.Authorization_RequiresCurrentRolePermissionAndExactTenant
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.UnitTests/CriticalRulesTests.cs
+    source_test_line: 13
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Application/ReportingService.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003556.trx
+    scenario_source: "using System.IO.Compression;\nusing System.Text;\nusing System.Xml.Linq;\nusing BizConnect.InsightsAudit.Application;\n\
+      using BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Infrastructure.Exports;\nusing PdfSharpCore.Pdf.IO;\nusing Xunit;\n\
+      namespace BizConnect.InsightsAudit.UnitTests;\npublic sealed class CriticalRulesTests\n{\n    private sealed record Actor(Guid? AccountId,Guid?\
+      \ TenantId,string? Role,IReadOnlySet<string> Permissions):ICurrentActor;\n    [Fact] public void Authorization_RequiresCurrentRolePermissionAndExactTenant()\n\
+      \    {\n        var tenant=Guid.NewGuid();var id=Guid.NewGuid();var permissions=new HashSet<string>{\"INSIGHTS_REPORT_READ\"};\n       \
+      \ var service=new ReportingService(new Actor(id,tenant,\"CUSTOM\",permissions),null!);\n        Assert.Equal(id,service.Authorize(tenant,\"\
+      INSIGHTS_REPORT_READ\"));\n        Assert.Equal(403,Assert.Throws<InsightsFailure>(()=>service.Authorize(Guid.NewGuid(),\"INSIGHTS_REPORT_READ\"\
+      )).Status);\n        Assert.Throws<InsightsFailure>(()=>service.Authorize(tenant,\"INSIGHTS_FINANCIAL_READ\"));\n        Assert.Throws<InsightsFailure>(()=>new\
+      \ ReportingService(new Actor(id,tenant,\"BUSINESS_OWNER\",permissions),null!).Authorize(tenant,\"INSIGHTS_REPORT_READ\"));\n        Assert.Throws<InsightsFailure>(()=>service.Authorize(null,\"\
+      INSIGHTS_REPORT_READ\"));\n        Assert.Equal(id,new ReportingService(new Actor(id,null,\"SUPER_ADMIN\",permissions),null!).Authorize(null,\"\
+      INSIGHTS_REPORT_READ\"));\n    }\n    [Fact] public void Filters_RejectInvalidPeriodsPagesAndUnsupportedExpressions()\n    {\n        var\
+      \ now=DateTimeOffset.UtcNow;\n        Assert.Throws<InsightsFailure>(()=>ReportingRules.Period(now,now));\n        Assert.Throws<InsightsFailure>(()=>ReportingRules.Period(now.ToOffset(TimeSpan.FromHours(7)),now.AddDays(1)));\n\
+      \        Assert.Throws<InsightsFailure>(()=>ReportingRules.Page(1,101));\n        Assert.Throws<InsightsFailure>(()=>ReportingCatalog.Validate(\"\
+      SELECT *\",new(now,now.AddDays(1))));\n        Assert.Throws<InsightsFailure>(()=>ReportingService.Validate(new(now,now.AddDays(1),Category:\"\
+      TOKEN\")));\n    }\n    [Fact] public void Catalog_DeclaresOwnedSemanticsWithoutRevenueOrRiskInference()\n    {\n        Assert.Equal(\"\
+      billing-payment-service\",ReportingCatalog.DefinitionFor(\"PAYMENT_COLLECTED\").Producer);\n        Assert.Contains(\"GROSS_NOT_REVENUE\"\
+      ,ReportingCatalog.DefinitionFor(\"PAYMENT_COLLECTED\").Semantics);\n        Assert.Equal(\"CURRENT_STATE_AT_CAPTURE\",ReportingCatalog.DefinitionFor(\"\
+      CONNECTIONS\").Semantics);\n        Assert.DoesNotContain(ReportingCatalog.Definitions,x=>x.Code.Contains(\"REVENUE\")||x.Family==\"ENGAGEMENT\"\
+      );\n    }\n    [Fact] public void Csv_EscapesQuotedUnicodeAndFormulaInjection()\n    {\n        var bytes=ExportRenderer.Render(\"CSV\"\
+      ,[ [\"T\\u00ean\",\"=1+1\",\"  @SUM(1)\",\"a\\\"b\"] ]);\n        var text=Encoding.UTF8.GetString(bytes);\n        Assert.Contains(\"T\\\
+      u00ean\",text);Assert.Contains(\"' =\",ExportRenderer.Cell(\" =1\"));\n        Assert.Contains(\"\\\"'=1+1\\\"\",text);Assert.Contains(\"\
+      \\\"'  @SUM(1)\\\"\",text);Assert.Contains(\"\\\"a\\\"\\\"b\\\"\",text);\n    }\n    [Fact] public void Xlsx_ContainsUnicodeInlineTextWithoutExecutableFormulas()\n\
+      \    {\n        using var memory=new MemoryStream(ExportRenderer.Render(\"XLSX\",[ [\"H\\u1ed9i vi\\u00ean\",\"=1+1\"] ]));\n        using\
+      \ var zip=new ZipArchive(memory);using var stream=zip.GetEntry(\"xl/worksheets/sheet1.xml\")!.Open();var xml=XDocument.Load(stream);\n \
+      \       Assert.Contains(\"H\\u1ed9i vi\\u00ean\",xml.ToString());Assert.DoesNotContain(xml.Descendants(),x=>x.Name.LocalName==\"f\");\n\
+      \        Assert.NotNull(zip.GetEntry(\"[Content_Types].xml\"));Assert.NotNull(zip.GetEntry(\"xl/workbook.xml\"));\n    }\n    [Fact] public\
+      \ void Pdf_IsReadableUnicodeDocumentAndStorageRejectsTraversal()\n    {\n        var bytes=ExportRenderer.Render(\"PDF\",[ [\"B\\u00e1o\
+      \ c\\u00e1o h\\u1ed9i vi\\u00ean\",\"100\"] ],OperatingSystem.IsWindows()?\"Arial\":\"DejaVu Sans\");\n        using var stream=new MemoryStream(bytes);using\
+      \ var document=PdfReader.Open(stream,PdfDocumentOpenMode.ReadOnly);Assert.Equal(1,document.PageCount);Assert.True(bytes.Length>500);\n \
+      \       var root=Path.Combine(Path.GetTempPath(),\"insights-invalid-\"+Guid.NewGuid().ToString(\"N\"));\n        Assert.Throws<InsightsFailure>(()=>new\
+      \ LocalExportFiles(root).Delete(\"../secret.csv\"));Assert.False(Directory.Exists(root));\n    }\n}\n"
+    source_context_snapshot_id: INS-SRC-7d43619b6ec028b7
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+    class_name: ReportingService
+    class_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Application/ReportingService.cs
+    function_code: INS-FN-REPORTINGSERVICE-AUTHORIZE
+    function_source: "using BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Domain.Entities;\nusing MediatR;\nnamespace BizConnect.InsightsAudit.Application;\n\
+      public sealed class ReportingService(ICurrentActor actor, IReportingStore store) :\n    IRequestHandler<SearchAudit,PageResult<AuditEvent>>,\
+      \ IRequestHandler<GetReport,ReportResult>,\n    IRequestHandler<GetRisks,PageResult<EngagementRiskProjection>>, IRequestHandler<QueueExport,ExportStatus>,\n\
+      \    IRequestHandler<GetExport,ExportStatus>, IRequestHandler<DownloadExport,ExportDownload>\n{\n    public Guid Authorize(Guid? tenant,string\
+      \ permission)\n    {\n        ReportingRules.Require(actor.AccountId is not null,\"UNAUTHORIZED\",401);\n        ReportingRules.Require(actor.Role\
+      \ is \"SUPER_ADMIN\" or \"ASSOCIATION_ADMIN\" or \"CUSTOM\",\"FORBIDDEN\",403);\n        ReportingRules.Require(actor.Role == \"SUPER_ADMIN\"\
+      \ || tenant is not null && tenant != Guid.Empty && actor.TenantId == tenant,\"FORBIDDEN\",403);\n        ReportingRules.Require(actor.Permissions.Contains(permission),\"\
+      FORBIDDEN\",403);\n        return actor.AccountId!.Value;\n    }\n    public async Task<PageResult<AuditEvent>> Handle(SearchAudit request,CancellationToken\
+      \ ct)\n    {\n        var id=Authorize(request.TenantId,\"INSIGHTS_AUDIT_READ\"); Validate(request.Filter);\n        var result=await store.SearchAsync(request.TenantId,request.Filter,ct);\n\
+      \        if(actor.Role==\"SUPER_ADMIN\") await store.PrivilegedAsync(id,request.TenantId,\"AUDIT_SEARCH\",null,request.Correlation,ct);\n\
+      \        return result;\n    }\n    public Task<ReportResult> Handle(GetReport request,CancellationToken ct)\n    {\n        Authorize(request.TenantId,request.Code==\"\
+      PAYMENT\"?\"INSIGHTS_FINANCIAL_READ\":\"INSIGHTS_REPORT_READ\");\n        ReportingCatalog.Validate(request.Code,request.Period);\n    \
+      \    ReportingRules.Require(request.Code!=\"PLATFORM\" || actor.Role==\"SUPER_ADMIN\",\"FORBIDDEN\",403);\n        return store.ReportAsync(request.TenantId,request.Code,request.Period,ct);\n\
+      \    }\n    public Task<PageResult<EngagementRiskProjection>> Handle(GetRisks request,CancellationToken ct)\n    { Authorize(request.TenantId,\"\
+      INSIGHTS_REPORT_READ\"); ReportingRules.Page(request.Page,request.Size); ReportingRules.Require(request.RiskLevel is null or \"LOW\" or\
+      \ \"MEDIUM\" or \"HIGH\",\"INVALID_RISK_LEVEL\"); return store.RisksAsync(request.TenantId,request.Page,request.Size,ct,request.RiskLevel);\
+      \ }\n    public async Task<ExportStatus> Handle(QueueExport request,CancellationToken ct)\n    {\n        var id=Authorize(request.TenantId,\"\
+      INSIGHTS_EXPORT\"); ReportingRules.Require((request.Report is null)!=(request.Audit is null));\n        if(request.Report is not null) {\n\
+      \            Authorize(request.TenantId,request.Report.ReportCode==\"PAYMENT\"?\"INSIGHTS_FINANCIAL_READ\":\"INSIGHTS_REPORT_READ\");\n\
+      \            ReportingCatalog.Validate(request.Report.ReportCode,request.Report.Period);\n            ReportingRules.Require(request.Report.ReportCode!=\"\
+      PLATFORM\" || actor.Role==\"SUPER_ADMIN\",\"FORBIDDEN\",403);\n            ReportingRules.Require(request.Report.Format is \"CSV\" or \"\
+      XLSX\" or \"PDF\",\"FORMAT_NOT_SUPPORTED\");\n        } else { Authorize(request.TenantId,\"INSIGHTS_AUDIT_READ\"); Validate(request.Audit!);\
+      \ }\n        var job=await store.QueueAsync(request.TenantId,id,request.Report,request.Audit,ct,request.Correlation);\n        return job;\n\
+      \    }\n    public async Task<ExportStatus> Handle(GetExport request,CancellationToken ct)\n    {\n        var id=Authorize(request.TenantId,\"\
+      INSIGHTS_EXPORT\");\n        return await store.StatusAsync(request.Id,request.Audit,request.TenantId,id,ct) ?? throw new InsightsFailure(404,\"\
+      EXPORT_NOT_FOUND\");\n    }\n    public async Task<ExportDownload> Handle(DownloadExport request,CancellationToken ct)\n    {\n        var\
+      \ id=Authorize(request.TenantId,\"INSIGHTS_EXPORT\");\n        // Recheck the current permission for the stored report family, including\
+      \ finance.\n        var job=await store.StatusAsync(request.Id,request.Audit,request.TenantId,id,ct) ?? throw new InsightsFailure(404,\"\
+      EXPORT_NOT_FOUND\");\n        Authorize(request.TenantId,request.Audit?\"INSIGHTS_AUDIT_READ\":job.Kind==\"PAYMENT\"?\"INSIGHTS_FINANCIAL_READ\"\
+      :\"INSIGHTS_REPORT_READ\");\n        return await store.DownloadAsync(request.Id,request.Audit,request.TenantId,id,ct);\n    }\n    public\
+      \ static void Validate(AuditFilter f)\n    {\n        ReportingRules.Period(f.Start,f.End); ReportingRules.Page(f.Page,f.Size);\n      \
+      \  ReportingRules.Require(f.Category is null or \"SECURITY\" or \"BUSINESS\" or \"ADMIN\" or \"PAYMENT\" or \"PRIVILEGED_ACCESS\");\n  \
+      \      ReportingRules.Require(f.Result is null or \"SUCCESS\" or \"FAILURE\" or \"DENIED\");\n        ReportingRules.Require(new[]{f.Action,f.ResourceType}.All(x=>x\
+      \ is null || x.Length is >0 and <=200));\n    }\n}\n"
+    inputs:
+    - name: arranged_case
+      value: Reject administrative access without the exact current role, tenant and dedicated permission.
+    expected_result:
+    - Tenant A report is authorized. Tenant B, finance, null scope and BUSINESS_OWNER are denied. Authorized SUPER_ADMIN can access platform scope.
+    test_case_type: ABNORMAL
+    lines_of_code: null
+    normal_test_cases_per_kloc: null
+    lack_of_test_cases: null
+    function_context_snapshot_id: INS-SRC-7d43619b6ec028b7
+  - test_case_id: INS-UT-002
+    service_code: INS
+    feature: Metric ownership
+    requirement_area: Metric ownership
+    function_name: DefinitionFor
+    sheet_name_hint: Insights - Metric ownership
+    description: Keep financial and networking metric ownership explicit and avoid fabricating revenue or AI risk.
+    test_requirement: Keep financial and networking metric ownership explicit and avoid fabricating revenue or AI risk.
+    preconditions:
+    - No real database, network or remote service.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Read the fixed payment and networking catalog definitions.
+    - Inspect owner and semantics.
+    - Check that no engagement score or revenue metric is fabricated.
+    expected_results:
+    - Gross successful payments are not labeled revenue. Connections remain observed activity gauges. No AI score is invented.
     test_level: UNIT
     test_types:
     - FUNCTIONAL
     - DATA_INTEGRITY
-    - FAILURE_HANDLING
     result: Passed
-    verification_status: VERIFIED
-    failure_or_unverified_reason: null
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BizConnect.InsightsAudit.UnitTests.DependencyInjectionTests.AddApplication_PreservesExistingRegistrations
-    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.UnitTests/DependencyInjectionTests.cs
-    source_test_line: 9
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    runner_data_row: null
-    evidence: .artifacts/report5-test-curation/INS/Insights_net8.0_20261007204259.trx
-    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Application/DependencyInjection.cs
-    scenario_source: |-
-      [Fact]
-          public void AddApplication_PreservesExistingRegistrations()
-          {
-              IServiceCollection services = new ServiceCollection();
-              var existing = ServiceDescriptor.Singleton(typeof(object), new object());
-              services.Add(existing);
-
-              var result = services.AddApplication();
-
-              Assert.Same(services, result);
-              Assert.Contains(existing, services);
-          }
-    composed_assertion_steps: []
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
     rounds:
     - round: 1
       result: Passed
-      test_date: '2026-10-07'
+      test_date: '2026-10-09'
       tester: Automated Test Runner
-      note: null
-    class_name: DependencyInjection
-    class_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Application/DependencyInjection.cs
-    function_code: INS-FN-3B13E109
-    function_name: AddApplication
-    function_source: |-
-      public static IServiceCollection AddApplication(this IServiceCollection services)
-          {
-              return services;
-          }
-    function_mapping_note: Primary tested production function/configuration; related operations appear in procedure/assertions. Full defining
-      context is embedded via function_context_snapshot_id.
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: BizConnect.InsightsAudit.UnitTests.CriticalRulesTests.Catalog_DeclaresOwnedSemanticsWithoutRevenueOrRiskInference
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.UnitTests/CriticalRulesTests.cs
+    source_test_line: 33
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Application/Contracts.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003556.trx
+    scenario_source: "using System.IO.Compression;\nusing System.Text;\nusing System.Xml.Linq;\nusing BizConnect.InsightsAudit.Application;\n\
+      using BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Infrastructure.Exports;\nusing PdfSharpCore.Pdf.IO;\nusing Xunit;\n\
+      namespace BizConnect.InsightsAudit.UnitTests;\npublic sealed class CriticalRulesTests\n{\n    private sealed record Actor(Guid? AccountId,Guid?\
+      \ TenantId,string? Role,IReadOnlySet<string> Permissions):ICurrentActor;\n    [Fact] public void Authorization_RequiresCurrentRolePermissionAndExactTenant()\n\
+      \    {\n        var tenant=Guid.NewGuid();var id=Guid.NewGuid();var permissions=new HashSet<string>{\"INSIGHTS_REPORT_READ\"};\n       \
+      \ var service=new ReportingService(new Actor(id,tenant,\"CUSTOM\",permissions),null!);\n        Assert.Equal(id,service.Authorize(tenant,\"\
+      INSIGHTS_REPORT_READ\"));\n        Assert.Equal(403,Assert.Throws<InsightsFailure>(()=>service.Authorize(Guid.NewGuid(),\"INSIGHTS_REPORT_READ\"\
+      )).Status);\n        Assert.Throws<InsightsFailure>(()=>service.Authorize(tenant,\"INSIGHTS_FINANCIAL_READ\"));\n        Assert.Throws<InsightsFailure>(()=>new\
+      \ ReportingService(new Actor(id,tenant,\"BUSINESS_OWNER\",permissions),null!).Authorize(tenant,\"INSIGHTS_REPORT_READ\"));\n        Assert.Throws<InsightsFailure>(()=>service.Authorize(null,\"\
+      INSIGHTS_REPORT_READ\"));\n        Assert.Equal(id,new ReportingService(new Actor(id,null,\"SUPER_ADMIN\",permissions),null!).Authorize(null,\"\
+      INSIGHTS_REPORT_READ\"));\n    }\n    [Fact] public void Filters_RejectInvalidPeriodsPagesAndUnsupportedExpressions()\n    {\n        var\
+      \ now=DateTimeOffset.UtcNow;\n        Assert.Throws<InsightsFailure>(()=>ReportingRules.Period(now,now));\n        Assert.Throws<InsightsFailure>(()=>ReportingRules.Period(now.ToOffset(TimeSpan.FromHours(7)),now.AddDays(1)));\n\
+      \        Assert.Throws<InsightsFailure>(()=>ReportingRules.Page(1,101));\n        Assert.Throws<InsightsFailure>(()=>ReportingCatalog.Validate(\"\
+      SELECT *\",new(now,now.AddDays(1))));\n        Assert.Throws<InsightsFailure>(()=>ReportingService.Validate(new(now,now.AddDays(1),Category:\"\
+      TOKEN\")));\n    }\n    [Fact] public void Catalog_DeclaresOwnedSemanticsWithoutRevenueOrRiskInference()\n    {\n        Assert.Equal(\"\
+      billing-payment-service\",ReportingCatalog.DefinitionFor(\"PAYMENT_COLLECTED\").Producer);\n        Assert.Contains(\"GROSS_NOT_REVENUE\"\
+      ,ReportingCatalog.DefinitionFor(\"PAYMENT_COLLECTED\").Semantics);\n        Assert.Equal(\"CURRENT_STATE_AT_CAPTURE\",ReportingCatalog.DefinitionFor(\"\
+      CONNECTIONS\").Semantics);\n        Assert.DoesNotContain(ReportingCatalog.Definitions,x=>x.Code.Contains(\"REVENUE\")||x.Family==\"ENGAGEMENT\"\
+      );\n    }\n    [Fact] public void Csv_EscapesQuotedUnicodeAndFormulaInjection()\n    {\n        var bytes=ExportRenderer.Render(\"CSV\"\
+      ,[ [\"T\\u00ean\",\"=1+1\",\"  @SUM(1)\",\"a\\\"b\"] ]);\n        var text=Encoding.UTF8.GetString(bytes);\n        Assert.Contains(\"T\\\
+      u00ean\",text);Assert.Contains(\"' =\",ExportRenderer.Cell(\" =1\"));\n        Assert.Contains(\"\\\"'=1+1\\\"\",text);Assert.Contains(\"\
+      \\\"'  @SUM(1)\\\"\",text);Assert.Contains(\"\\\"a\\\"\\\"b\\\"\",text);\n    }\n    [Fact] public void Xlsx_ContainsUnicodeInlineTextWithoutExecutableFormulas()\n\
+      \    {\n        using var memory=new MemoryStream(ExportRenderer.Render(\"XLSX\",[ [\"H\\u1ed9i vi\\u00ean\",\"=1+1\"] ]));\n        using\
+      \ var zip=new ZipArchive(memory);using var stream=zip.GetEntry(\"xl/worksheets/sheet1.xml\")!.Open();var xml=XDocument.Load(stream);\n \
+      \       Assert.Contains(\"H\\u1ed9i vi\\u00ean\",xml.ToString());Assert.DoesNotContain(xml.Descendants(),x=>x.Name.LocalName==\"f\");\n\
+      \        Assert.NotNull(zip.GetEntry(\"[Content_Types].xml\"));Assert.NotNull(zip.GetEntry(\"xl/workbook.xml\"));\n    }\n    [Fact] public\
+      \ void Pdf_IsReadableUnicodeDocumentAndStorageRejectsTraversal()\n    {\n        var bytes=ExportRenderer.Render(\"PDF\",[ [\"B\\u00e1o\
+      \ c\\u00e1o h\\u1ed9i vi\\u00ean\",\"100\"] ],OperatingSystem.IsWindows()?\"Arial\":\"DejaVu Sans\");\n        using var stream=new MemoryStream(bytes);using\
+      \ var document=PdfReader.Open(stream,PdfDocumentOpenMode.ReadOnly);Assert.Equal(1,document.PageCount);Assert.True(bytes.Length>500);\n \
+      \       var root=Path.Combine(Path.GetTempPath(),\"insights-invalid-\"+Guid.NewGuid().ToString(\"N\"));\n        Assert.Throws<InsightsFailure>(()=>new\
+      \ LocalExportFiles(root).Delete(\"../secret.csv\"));Assert.False(Directory.Exists(root));\n    }\n}\n"
+    source_context_snapshot_id: INS-SRC-b83f97e286592a31
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+    class_name: ReportingCatalog
+    class_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Application/Contracts.cs
+    function_code: INS-FN-REPORTINGCATALOG-DEFINITIONFOR
+    function_source: "using BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Domain.Entities;\nusing MediatR;\nnamespace BizConnect.InsightsAudit.Application;\n\
+      public interface ICurrentActor\n{\n    Guid? AccountId { get; }\n    Guid? TenantId { get; }\n    string? Role { get; }\n    IReadOnlySet<string>\
+      \ Permissions { get; }\n}\npublic sealed record PeriodFilter(DateTimeOffset Start, DateTimeOffset End);\npublic sealed record AuditFilter(DateTimeOffset\
+      \ Start, DateTimeOffset End, string? Category = null,\n    string? Action = null, string? ResourceType = null, Guid? ResourceId = null,\
+      \ Guid? ActorId = null,\n    string? Result = null, Guid? CorrelationId = null, int Page = 1, int Size = 50);\npublic sealed record PageResult<T>(IReadOnlyList<T>\
+      \ Items, int Page, int Size, int Total);\npublic sealed record MetricRow(string Code, string Unit, string Semantics, string DimensionType,\n\
+      \    Guid? DimensionId, string? DimensionLabel, decimal Value, string? Currency,\n    DateTimeOffset Start, DateTimeOffset End, DateTimeOffset\
+      \ CapturedAt);\npublic sealed record ReportResult(string Code, Guid? TenantId, PeriodFilter Period,\n    IReadOnlyList<MetricRow> Current,\
+      \ IReadOnlyList<MetricRow> Previous, string Availability);\npublic sealed record ExportInput(string ReportCode, string Format, PeriodFilter\
+      \ Period);\npublic sealed record ExportStatus(Guid Id, string Kind, string Status, string? Format,\n    DateTimeOffset RequestedAt, DateTimeOffset?\
+      \ CompletedAt, DateTimeOffset? ExpiresAt, string? Checksum);\npublic sealed record ExportDownload(byte[] Bytes, string ContentType, string\
+      \ FileName, string Checksum);\n// Authenticated owner adapters must construct this minimized envelope. Raw owner payloads\n// are never\
+      \ accepted or persisted here. There is intentionally no public ingest endpoint.\npublic sealed record OwnerEvidence(Guid EventId, string\
+      \ Producer, string EventType, int PayloadVersion,\n    Guid? TenantId, string Category, string Action, string ResourceType, Guid? ResourceId,\n\
+      \    string Result, Guid? ActorId, Guid? CorrelationId, DateTimeOffset OccurredAt);\npublic sealed record OwnerMetric(string Producer, string\
+      \ Code, Guid? TenantId, string DimensionType,\n    Guid? DimensionId, string? DimensionLabel, decimal Value, string? Currency,\n    DateTimeOffset\
+      \ PeriodStart, DateTimeOffset PeriodEnd, DateTimeOffset CapturedAt);\npublic sealed record AiRiskFact(Guid TenantId, Guid CompanyId, Guid?\
+      \ MembershipId, decimal Score,\n    string RiskLevel, string? ExplanationSummary, DateTimeOffset SourceCalculatedAt);\npublic interface\
+      \ IReportingStore\n{\n    Task<PageResult<AuditEvent>> SearchAsync(Guid? tenant, AuditFilter filter, CancellationToken ct);\n    Task<ReportResult>\
+      \ ReportAsync(Guid? tenant, string code, PeriodFilter period, CancellationToken ct);\n    Task<PageResult<EngagementRiskProjection>> RisksAsync(Guid\
+      \ tenant, int page, int size, CancellationToken ct, string? riskLevel = null);\n    Task<ExportStatus> QueueAsync(Guid? tenant, Guid actor,\
+      \ ExportInput? report, AuditFilter? audit, CancellationToken ct, Guid? correlation = null);\n    Task<ExportStatus?> StatusAsync(Guid id,\
+      \ bool audit, Guid? tenant, Guid actor, CancellationToken ct);\n    Task<ExportDownload> DownloadAsync(Guid id, bool audit, Guid? tenant,\
+      \ Guid actor, CancellationToken ct);\n    Task PrivilegedAsync(Guid actor, Guid? tenant, string action, Guid? resource, Guid? correlation,\
+      \ CancellationToken ct);\n    Task<bool> IngestAsync(OwnerEvidence evidence, CancellationToken ct);\n    Task CaptureAsync(OwnerMetric metric,\
+      \ CancellationToken ct);\n    Task<string> RiskAsync(AiRiskFact fact, CancellationToken ct);\n    Task<int> ProcessExportsAsync(CancellationToken\
+      \ ct);\n}\npublic static class ReportingCatalog\n{\n    public sealed record Definition(string Code, string Family, string Producer, string\
+      \ Unit, string Semantics);\n    public static readonly Definition[] Definitions = [\n        new(\"MEMBERSHIP_ACTIVE\", \"MEMBERSHIP\",\
+      \ \"company-membership-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n        new(\"MEMBERSHIP_SUSPENDED\", \"MEMBERSHIP\", \"company-membership-service\"\
+      , \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n        new(\"MEMBERSHIP_CREATED\", \"MEMBERSHIP\", \"company-membership-service\", \"COUNT\"\
+      , \"CREATED_IN_PERIOD\"),\n        new(\"EVENT_CREATED\", \"EVENT_AND_COMMUNICATION\", \"community-event-service\", \"COUNT\", \"CREATED_IN_PERIOD\"\
+      ),\n        new(\"REGISTRATION_CONFIRMED\", \"EVENT_AND_COMMUNICATION\", \"community-event-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"\
+      ),\n        new(\"ATTENDANCE_RECORDED\", \"EVENT_AND_COMMUNICATION\", \"community-event-service\", \"COUNT\", \"RECORDED_IN_PERIOD\"),\n\
+      \        new(\"CONTENT_PUBLISHED\", \"EVENT_AND_COMMUNICATION\", \"community-event-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n\
+      \        new(\"SURVEY_RESPONSES\", \"EVENT_AND_COMMUNICATION\", \"community-event-service\", \"COUNT\", \"RECORDED_IN_PERIOD\"),\n     \
+      \   new(\"BUSINESS_NEEDS\", \"TRADE_PROMOTION\", \"b2b-networking-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n        new(\"TRADE_OPPORTUNITIES\"\
+      , \"TRADE_PROMOTION\", \"b2b-networking-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n        new(\"CONNECTIONS\", \"TRADE_PROMOTION\"\
+      , \"b2b-networking-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n        new(\"MEETINGS\", \"TRADE_PROMOTION\", \"b2b-networking-service\"\
+      , \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n        new(\"OUTCOMES\", \"TRADE_PROMOTION\", \"b2b-networking-service\", \"COUNT\", \"RECORDED_IN_PERIOD\"\
+      ),\n        new(\"INVOICE_PAID\", \"PAYMENT\", \"billing-payment-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n        new(\"INVOICE_UNPAID\"\
+      , \"PAYMENT\", \"billing-payment-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n        new(\"PAYMENT_COLLECTED\", \"PAYMENT\", \"\
+      billing-payment-service\", \"AMOUNT\", \"SUCCEEDED_IN_PERIOD_GROSS_NOT_REVENUE\"),\n        new(\"TENANTS_ACTIVE\", \"PLATFORM\", \"platform-tenant-service\"\
+      , \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n        new(\"SUBSCRIPTIONS_ACTIVE\", \"PLATFORM\", \"platform-tenant-service\", \"COUNT\"\
+      , \"CURRENT_STATE_AT_CAPTURE\")\n    ];\n    public static readonly string[] Families = [\"MEMBERSHIP\",\"EVENT_AND_COMMUNICATION\",\"TRADE_PROMOTION\"\
+      ,\"PAYMENT\",\"ENGAGEMENT\",\"PLATFORM\"];\n    public static Definition DefinitionFor(string code) => Definitions.SingleOrDefault(x =>\
+      \ x.Code == code) ?? throw new InsightsFailure(400,\"METRIC_NOT_SUPPORTED\");\n    public static void Validate(string code, PeriodFilter\
+      \ period)\n    { ReportingRules.Require(Families.Contains(code),\"REPORT_NOT_SUPPORTED\"); ReportingRules.Period(period.Start,period.End);\
+      \ }\n}\npublic sealed record SearchAudit(Guid? TenantId, AuditFilter Filter, Guid? Correlation) : IRequest<PageResult<AuditEvent>>;\npublic\
+      \ sealed record GetReport(Guid? TenantId, string Code, PeriodFilter Period) : IRequest<ReportResult>;\npublic sealed record GetRisks(Guid\
+      \ TenantId, int Page, int Size, string? RiskLevel = null) : IRequest<PageResult<EngagementRiskProjection>>;\npublic sealed record QueueExport(Guid?\
+      \ TenantId, ExportInput? Report, AuditFilter? Audit, Guid? Correlation) : IRequest<ExportStatus>;\npublic sealed record GetExport(Guid?\
+      \ TenantId, Guid Id, bool Audit) : IRequest<ExportStatus>;\npublic sealed record DownloadExport(Guid? TenantId, Guid Id, bool Audit) : IRequest<ExportDownload>;\n"
     inputs:
-    - name: runner_data_row
-      value: null
-    - name: arranged_inputs
-      value:
-      - IServiceCollection services = new ServiceCollection();
-      - var existing = ServiceDescriptor.Singleton(typeof(object), new object());
-      - var result = services.AddApplication();
+    - name: arranged_case
+      value: Keep financial and networking metric ownership explicit and avoid fabricating revenue or AI risk.
     expected_result:
-    - 'Required predicate: Assert.Same(services, result).'
-    - 'Required predicate: Assert.Contains(existing, services).'
-    test_case_type: ABNORMAL
-    executed_date: '2026-10-07'
-    executed_by: Automated Test Runner
+    - Gross successful payments are not labeled revenue. Connections remain observed activity gauges. No AI score is invented.
+    test_case_type: NORMAL
     lines_of_code: null
     normal_test_cases_per_kloc: null
     lack_of_test_cases: null
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    function_context_snapshot_id: SRC-a2c8909fdb19c5c0
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  other_tests:
-  - test_case_id: INS-IT-001
+    function_context_snapshot_id: INS-SRC-b83f97e286592a31
+  - test_case_id: INS-UT-003
     service_code: INS
-    feature: Health
-    requirement_area: Health
-    test_requirement: Start the scaffold/test host without a database connection and request /health. HTTP 200 proves this liveness route responds;
-      it does not certify database readiness or business implementation.
-    description: Start the scaffold/test host without a database connection and request /health. HTTP 200 proves this liveness route responds;
-      it does not certify database readiness or business implementation.
+    feature: CSV
+    requirement_area: CSV
+    function_name: Render
+    sheet_name_hint: Insights - CSV
+    description: Export quoted Unicode text while preventing imported CSV values from executing as spreadsheet formulas.
+    test_requirement: Export quoted Unicode text while preventing imported CSV values from executing as spreadsheet formulas.
     preconditions:
-    - Only scaffold Application DI and health TestServer exist in backend final; no Insights/Audit business test is present.
-    test_level: INTEGRATION
+    - No real database, network or remote service.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Render a CSV row containing Vietnamese text, quotes and formula-like values.
+    - Decode UTF-8 output.
+    - Inspect quoting and protective apostrophes.
+    expected_results:
+    - Vietnamese text and quotes survive. Formula-like cells are escaped.
+    test_level: UNIT
     test_types:
     - FUNCTIONAL
-    - FAILURE_HANDLING
-    - INTEGRATION
+    - SECURITY
+    - DATA_INTEGRITY
     result: Passed
-    verification_status: VERIFIED
-    failure_or_unverified_reason: null
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BizConnect.InsightsAudit.IntegrationTests.HealthTests.Health_ReturnsOk_WithoutDatabaseConnection
-    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/HealthTests.cs
-    source_test_line: 10
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    runner_data_row: null
-    evidence: .artifacts/report5-test-curation/INS/Insights_net8.0_20261007204302.trx
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task Health_ReturnsOk_WithoutDatabaseConnection()
-          {
-              await using var factory = new WebApplicationFactory<Program>()
-                  .WithWebHostBuilder(builder =>
-                  {
-                      builder.UseEnvironment("Testing");
-                      builder.UseSetting("ConnectionStrings:DefaultConnection",
-                          "Host=127.0.0.1;Port=1;Database=insights_audit_db;Username=test;Password=test;Timeout=1");
-                  });
-              using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
-              {
-                  AllowAutoRedirect = false
-              });
-
-              using var response = await client.GetAsync("/health");
-
-              Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-              Assert.Equal("Healthy", await response.Content.ReadAsStringAsync());
-          }
-    composed_assertion_steps: []
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
     rounds:
     - round: 1
       result: Passed
-      test_date: '2026-10-07'
+      test_date: '2026-10-09'
       tester: Automated Test Runner
-      note: null
-    class_name: HealthTests
-    function_name: Health Returns Ok Without Database Connection
-    sheet_name_hint: Insights - Health
-    procedure:
-    - Create the service test host using its test factory without a database connection.
-    - Send GET /health.
-    - Inspect status and assert HTTP 200.
-    expected_results:
-    - GET /health returns HTTP 200; no DB/business capability is inferred.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: BizConnect.InsightsAudit.UnitTests.CriticalRulesTests.Csv_EscapesQuotedUnicodeAndFormulaInjection
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.UnitTests/CriticalRulesTests.cs
+    source_test_line: 40
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Exports/ExportFiles.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003556.trx
+    scenario_source: "using System.IO.Compression;\nusing System.Text;\nusing System.Xml.Linq;\nusing BizConnect.InsightsAudit.Application;\n\
+      using BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Infrastructure.Exports;\nusing PdfSharpCore.Pdf.IO;\nusing Xunit;\n\
+      namespace BizConnect.InsightsAudit.UnitTests;\npublic sealed class CriticalRulesTests\n{\n    private sealed record Actor(Guid? AccountId,Guid?\
+      \ TenantId,string? Role,IReadOnlySet<string> Permissions):ICurrentActor;\n    [Fact] public void Authorization_RequiresCurrentRolePermissionAndExactTenant()\n\
+      \    {\n        var tenant=Guid.NewGuid();var id=Guid.NewGuid();var permissions=new HashSet<string>{\"INSIGHTS_REPORT_READ\"};\n       \
+      \ var service=new ReportingService(new Actor(id,tenant,\"CUSTOM\",permissions),null!);\n        Assert.Equal(id,service.Authorize(tenant,\"\
+      INSIGHTS_REPORT_READ\"));\n        Assert.Equal(403,Assert.Throws<InsightsFailure>(()=>service.Authorize(Guid.NewGuid(),\"INSIGHTS_REPORT_READ\"\
+      )).Status);\n        Assert.Throws<InsightsFailure>(()=>service.Authorize(tenant,\"INSIGHTS_FINANCIAL_READ\"));\n        Assert.Throws<InsightsFailure>(()=>new\
+      \ ReportingService(new Actor(id,tenant,\"BUSINESS_OWNER\",permissions),null!).Authorize(tenant,\"INSIGHTS_REPORT_READ\"));\n        Assert.Throws<InsightsFailure>(()=>service.Authorize(null,\"\
+      INSIGHTS_REPORT_READ\"));\n        Assert.Equal(id,new ReportingService(new Actor(id,null,\"SUPER_ADMIN\",permissions),null!).Authorize(null,\"\
+      INSIGHTS_REPORT_READ\"));\n    }\n    [Fact] public void Filters_RejectInvalidPeriodsPagesAndUnsupportedExpressions()\n    {\n        var\
+      \ now=DateTimeOffset.UtcNow;\n        Assert.Throws<InsightsFailure>(()=>ReportingRules.Period(now,now));\n        Assert.Throws<InsightsFailure>(()=>ReportingRules.Period(now.ToOffset(TimeSpan.FromHours(7)),now.AddDays(1)));\n\
+      \        Assert.Throws<InsightsFailure>(()=>ReportingRules.Page(1,101));\n        Assert.Throws<InsightsFailure>(()=>ReportingCatalog.Validate(\"\
+      SELECT *\",new(now,now.AddDays(1))));\n        Assert.Throws<InsightsFailure>(()=>ReportingService.Validate(new(now,now.AddDays(1),Category:\"\
+      TOKEN\")));\n    }\n    [Fact] public void Catalog_DeclaresOwnedSemanticsWithoutRevenueOrRiskInference()\n    {\n        Assert.Equal(\"\
+      billing-payment-service\",ReportingCatalog.DefinitionFor(\"PAYMENT_COLLECTED\").Producer);\n        Assert.Contains(\"GROSS_NOT_REVENUE\"\
+      ,ReportingCatalog.DefinitionFor(\"PAYMENT_COLLECTED\").Semantics);\n        Assert.Equal(\"CURRENT_STATE_AT_CAPTURE\",ReportingCatalog.DefinitionFor(\"\
+      CONNECTIONS\").Semantics);\n        Assert.DoesNotContain(ReportingCatalog.Definitions,x=>x.Code.Contains(\"REVENUE\")||x.Family==\"ENGAGEMENT\"\
+      );\n    }\n    [Fact] public void Csv_EscapesQuotedUnicodeAndFormulaInjection()\n    {\n        var bytes=ExportRenderer.Render(\"CSV\"\
+      ,[ [\"T\\u00ean\",\"=1+1\",\"  @SUM(1)\",\"a\\\"b\"] ]);\n        var text=Encoding.UTF8.GetString(bytes);\n        Assert.Contains(\"T\\\
+      u00ean\",text);Assert.Contains(\"' =\",ExportRenderer.Cell(\" =1\"));\n        Assert.Contains(\"\\\"'=1+1\\\"\",text);Assert.Contains(\"\
+      \\\"'  @SUM(1)\\\"\",text);Assert.Contains(\"\\\"a\\\"\\\"b\\\"\",text);\n    }\n    [Fact] public void Xlsx_ContainsUnicodeInlineTextWithoutExecutableFormulas()\n\
+      \    {\n        using var memory=new MemoryStream(ExportRenderer.Render(\"XLSX\",[ [\"H\\u1ed9i vi\\u00ean\",\"=1+1\"] ]));\n        using\
+      \ var zip=new ZipArchive(memory);using var stream=zip.GetEntry(\"xl/worksheets/sheet1.xml\")!.Open();var xml=XDocument.Load(stream);\n \
+      \       Assert.Contains(\"H\\u1ed9i vi\\u00ean\",xml.ToString());Assert.DoesNotContain(xml.Descendants(),x=>x.Name.LocalName==\"f\");\n\
+      \        Assert.NotNull(zip.GetEntry(\"[Content_Types].xml\"));Assert.NotNull(zip.GetEntry(\"xl/workbook.xml\"));\n    }\n    [Fact] public\
+      \ void Pdf_IsReadableUnicodeDocumentAndStorageRejectsTraversal()\n    {\n        var bytes=ExportRenderer.Render(\"PDF\",[ [\"B\\u00e1o\
+      \ c\\u00e1o h\\u1ed9i vi\\u00ean\",\"100\"] ],OperatingSystem.IsWindows()?\"Arial\":\"DejaVu Sans\");\n        using var stream=new MemoryStream(bytes);using\
+      \ var document=PdfReader.Open(stream,PdfDocumentOpenMode.ReadOnly);Assert.Equal(1,document.PageCount);Assert.True(bytes.Length>500);\n \
+      \       var root=Path.Combine(Path.GetTempPath(),\"insights-invalid-\"+Guid.NewGuid().ToString(\"N\"));\n        Assert.Throws<InsightsFailure>(()=>new\
+      \ LocalExportFiles(root).Delete(\"../secret.csv\"));Assert.False(Directory.Exists(root));\n    }\n}\n"
+    source_context_snapshot_id: INS-SRC-d916c12e748a37c4
     round_2: null
     round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  test_source_branch: feature/integration_BackendCoreExperiences-final
-  test_source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-  test_source_revision: Unchanged pinned source
+    test_source_revision: Commit containing this catalog
+    class_name: ExportRenderer
+    class_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Exports/ExportFiles.cs
+    function_code: INS-FN-EXPORTRENDERER-RENDER
+    function_source: "using System.Globalization;\nusing System.IO.Compression;\nusing System.Text;\nusing System.Xml.Linq;\nusing BizConnect.InsightsAudit.Domain;\n\
+      using PdfSharpCore.Drawing;\nusing PdfSharpCore.Pdf;\nnamespace BizConnect.InsightsAudit.Infrastructure.Exports;\npublic interface IExportFiles\n\
+      {\n    Task WriteAsync(string key,byte[] bytes,CancellationToken ct);\n    Task<byte[]> ReadAsync(string key,CancellationToken ct);\n  \
+      \  void Delete(string key);\n}\npublic sealed class LocalExportFiles(string root) : IExportFiles\n{\n    private string PathFor(string key)\n\
+      \    {\n        ReportingRules.Require(System.Text.RegularExpressions.Regex.IsMatch(key,@\"^[0-9a-f]{32}\\.(csv|xlsx|pdf)$\"),\"INVALID_OBJECT_KEY\"\
+      );\n        var directory=Path.GetFullPath(root);\n        Directory.CreateDirectory(directory);\n        // Refuse symlinks/reparse points\
+      \ on every existing ancestor and object.\n        for(var parent=new DirectoryInfo(directory);parent is not null;parent=parent.Parent)\n\
+      \            ReportingRules.Require(!parent.Attributes.HasFlag(FileAttributes.ReparsePoint),\"UNSAFE_STORAGE_PATH\",503);\n        var path=Path.Combine(directory,key);\n\
+      \        ReportingRules.Require(!File.Exists(path)||!File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint),\"UNSAFE_STORAGE_PATH\"\
+      ,503);\n        return path;\n    }\n    public async Task WriteAsync(string key,byte[] bytes,CancellationToken ct)\n    {\n        var\
+      \ path=PathFor(key);var temporary=path+\".\"+Guid.NewGuid().ToString(\"N\")+\".tmp\";\n        try { await File.WriteAllBytesAsync(temporary,bytes,ct);\
+      \ File.Move(temporary,path,true); }\n        finally { if(File.Exists(temporary))File.Delete(temporary); }\n    }\n    public Task<byte[]>\
+      \ ReadAsync(string key,CancellationToken ct)=>File.ReadAllBytesAsync(PathFor(key),ct);\n    public void Delete(string key) { var path=PathFor(key);\
+      \ if(File.Exists(path))File.Delete(path); }\n}\npublic static class ExportRenderer\n{\n    public static string Cell(string value)\n   \
+      \ {\n        // Spreadsheet formula injection applies to CSV as well as imported text.\n        var trimmed=value.TrimStart();\n       \
+      \ return trimmed.Length>0 && \"=+-@\\t\\r\".Contains(trimmed[0])?\"'\"+value:value;\n    }\n    public static byte[] Render(string format,IReadOnlyList<string[]>\
+      \ rows,string fontFamily=\"DejaVu Sans\") => format switch {\n        \"CSV\"=>Encoding.UTF8.GetBytes(\"\\uFEFF\"+string.Join(\"\\r\\n\"\
+      ,rows.Select(row=>string.Join(\",\",row.Select(x=>\"\\\"\"+Cell(x).Replace(\"\\\"\",\"\\\"\\\"\")+\"\\\"\"))))+\"\\r\\n\"),\n        \"\
+      XLSX\"=>Workbook(rows),\"PDF\"=>Document(rows,fontFamily), _=>throw new InsightsFailure(400,\"FORMAT_NOT_SUPPORTED\")\n    };\n    private\
+      \ static byte[] Workbook(IReadOnlyList<string[]> rows)\n    {\n        using var output=new MemoryStream();\n        using(var zip=new ZipArchive(output,ZipArchiveMode.Create,true))\
+      \ {\n            void Write(string name,string content) {using var writer=new StreamWriter(zip.CreateEntry(name).Open(),new UTF8Encoding(false));writer.Write(content);}\n\
+      \            Write(\"[Content_Types].xml\",\"<?xml version=\\\"1.0\\\"?><Types xmlns=\\\"http://schemas.openxmlformats.org/package/2006/content-types\\\
+      \"><Default Extension=\\\"rels\\\" ContentType=\\\"application/vnd.openxmlformats-package.relationships+xml\\\"/><Default Extension=\\\"\
+      xml\\\" ContentType=\\\"application/xml\\\"/><Override PartName=\\\"/xl/workbook.xml\\\" ContentType=\\\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\\\
+      \"/><Override PartName=\\\"/xl/worksheets/sheet1.xml\\\" ContentType=\\\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\\\
+      \"/></Types>\");\n            Write(\"_rels/.rels\",\"<Relationships xmlns=\\\"http://schemas.openxmlformats.org/package/2006/relationships\\\
+      \"><Relationship Id=\\\"rId1\\\" Type=\\\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\\\" Target=\\\
+      \"xl/workbook.xml\\\"/></Relationships>\");\n            Write(\"xl/workbook.xml\",\"<workbook xmlns=\\\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\\\
+      \" xmlns:r=\\\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\\\"><sheets><sheet name=\\\"Report\\\" sheetId=\\\"1\\\
+      \" r:id=\\\"rId1\\\"/></sheets></workbook>\");\n            Write(\"xl/_rels/workbook.xml.rels\",\"<Relationships xmlns=\\\"http://schemas.openxmlformats.org/package/2006/relationships\\\
+      \"><Relationship Id=\\\"rId1\\\" Type=\\\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\\\" Target=\\\"\
+      worksheets/sheet1.xml\\\"/></Relationships>\");\n            XNamespace ns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"\
+      ;\n            var data=new XElement(ns+\"sheetData\",rows.Select((row,i)=>new XElement(ns+\"row\",new XAttribute(\"r\",i+1),row.Select((value,j)=>new\
+      \ XElement(ns+\"c\",new XAttribute(\"r\",Column(j)+(i+1).ToString(CultureInfo.InvariantCulture)),new XAttribute(\"t\",\"inlineStr\"),new\
+      \ XElement(ns+\"is\",new XElement(ns+\"t\",new XAttribute(XNamespace.Xml+\"space\",\"preserve\"),value)))))));\n            Write(\"xl/worksheets/sheet1.xml\"\
+      ,new XElement(ns+\"worksheet\",data).ToString(SaveOptions.DisableFormatting));\n        }\n        return output.ToArray();\n    }\n   \
+      \ private static string Column(int i) { var value=\"\"; do{value=(char)('A'+i%26)+value;i=i/26-1;}while(i>=0);return value; }\n    private\
+      \ static byte[] Document(IReadOnlyList<string[]> rows,string fontFamily)\n    {\n        using var document=new PdfDocument();\n       \
+      \ var font=new XFont(fontFamily,9,XFontStyle.Regular);XGraphics? graphics=null;double y=0;\n        try {\n            foreach(var row in\
+      \ rows) {\n                // Wrap rather than truncate Unicode text. The deployment must provide the\n                // configured Unicode\
+      \ font; failure leaves the job FAILED, never a fake PDF.\n                var text=string.Join(\" | \",row);\n                while(text.Length>0)\
+      \ {\n                    if(graphics is null || y>760){graphics?.Dispose();var page=document.AddPage();page.Size=PdfSharpCore.PageSize.A4;graphics=XGraphics.FromPdfPage(page);y=35;}\n\
+      \                    var length=Math.Min(text.Length,110);\n                    while(length>1 && graphics.MeasureString(text[..length],font).Width>520)length--;\n\
+      \                    if(length<text.Length && char.IsHighSurrogate(text[length-1]))length--;\n                    graphics.DrawString(text[..length],font,XBrushes.Black,new\
+      \ XPoint(35,y));y+=14;text=text[length..];\n                }\n                y+=4;\n            }\n            using var stream=new MemoryStream();document.Save(stream,false);return\
+      \ stream.ToArray();\n        } finally{graphics?.Dispose();}\n    }\n}\n"
+    inputs:
+    - name: arranged_case
+      value: Export quoted Unicode text while preventing imported CSV values from executing as spreadsheet formulas.
+    expected_result:
+    - Vietnamese text and quotes survive. Formula-like cells are escaped.
+    test_case_type: ABNORMAL
+    lines_of_code: null
+    normal_test_cases_per_kloc: null
+    lack_of_test_cases: null
+    function_context_snapshot_id: INS-SRC-d916c12e748a37c4
+  - test_case_id: INS-UT-004
+    service_code: INS
+    feature: Filters
+    requirement_area: Filters
+    function_name: Period
+    sheet_name_hint: Insights - Filters
+    description: Reject invalid UTC periods, excessive pagination, unsupported categories and arbitrary report expressions.
+    test_requirement: Reject invalid UTC periods, excessive pagination, unsupported categories and arbitrary report expressions.
+    preconditions:
+    - No real database, network or remote service.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Provide equal start/end and a non-UTC interval.
+    - Provide page size 101, unsupported report expression and category.
+    - Invoke validation for each input.
+    expected_results:
+    - Each malformed request throws a controlled validation failure.
+    test_level: UNIT
+    test_types:
+    - FUNCTIONAL
+    - VALIDATION
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: BizConnect.InsightsAudit.UnitTests.CriticalRulesTests.Filters_RejectInvalidPeriodsPagesAndUnsupportedExpressions
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.UnitTests/CriticalRulesTests.cs
+    source_test_line: 24
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Domain/Rules.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003556.trx
+    scenario_source: "using System.IO.Compression;\nusing System.Text;\nusing System.Xml.Linq;\nusing BizConnect.InsightsAudit.Application;\n\
+      using BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Infrastructure.Exports;\nusing PdfSharpCore.Pdf.IO;\nusing Xunit;\n\
+      namespace BizConnect.InsightsAudit.UnitTests;\npublic sealed class CriticalRulesTests\n{\n    private sealed record Actor(Guid? AccountId,Guid?\
+      \ TenantId,string? Role,IReadOnlySet<string> Permissions):ICurrentActor;\n    [Fact] public void Authorization_RequiresCurrentRolePermissionAndExactTenant()\n\
+      \    {\n        var tenant=Guid.NewGuid();var id=Guid.NewGuid();var permissions=new HashSet<string>{\"INSIGHTS_REPORT_READ\"};\n       \
+      \ var service=new ReportingService(new Actor(id,tenant,\"CUSTOM\",permissions),null!);\n        Assert.Equal(id,service.Authorize(tenant,\"\
+      INSIGHTS_REPORT_READ\"));\n        Assert.Equal(403,Assert.Throws<InsightsFailure>(()=>service.Authorize(Guid.NewGuid(),\"INSIGHTS_REPORT_READ\"\
+      )).Status);\n        Assert.Throws<InsightsFailure>(()=>service.Authorize(tenant,\"INSIGHTS_FINANCIAL_READ\"));\n        Assert.Throws<InsightsFailure>(()=>new\
+      \ ReportingService(new Actor(id,tenant,\"BUSINESS_OWNER\",permissions),null!).Authorize(tenant,\"INSIGHTS_REPORT_READ\"));\n        Assert.Throws<InsightsFailure>(()=>service.Authorize(null,\"\
+      INSIGHTS_REPORT_READ\"));\n        Assert.Equal(id,new ReportingService(new Actor(id,null,\"SUPER_ADMIN\",permissions),null!).Authorize(null,\"\
+      INSIGHTS_REPORT_READ\"));\n    }\n    [Fact] public void Filters_RejectInvalidPeriodsPagesAndUnsupportedExpressions()\n    {\n        var\
+      \ now=DateTimeOffset.UtcNow;\n        Assert.Throws<InsightsFailure>(()=>ReportingRules.Period(now,now));\n        Assert.Throws<InsightsFailure>(()=>ReportingRules.Period(now.ToOffset(TimeSpan.FromHours(7)),now.AddDays(1)));\n\
+      \        Assert.Throws<InsightsFailure>(()=>ReportingRules.Page(1,101));\n        Assert.Throws<InsightsFailure>(()=>ReportingCatalog.Validate(\"\
+      SELECT *\",new(now,now.AddDays(1))));\n        Assert.Throws<InsightsFailure>(()=>ReportingService.Validate(new(now,now.AddDays(1),Category:\"\
+      TOKEN\")));\n    }\n    [Fact] public void Catalog_DeclaresOwnedSemanticsWithoutRevenueOrRiskInference()\n    {\n        Assert.Equal(\"\
+      billing-payment-service\",ReportingCatalog.DefinitionFor(\"PAYMENT_COLLECTED\").Producer);\n        Assert.Contains(\"GROSS_NOT_REVENUE\"\
+      ,ReportingCatalog.DefinitionFor(\"PAYMENT_COLLECTED\").Semantics);\n        Assert.Equal(\"CURRENT_STATE_AT_CAPTURE\",ReportingCatalog.DefinitionFor(\"\
+      CONNECTIONS\").Semantics);\n        Assert.DoesNotContain(ReportingCatalog.Definitions,x=>x.Code.Contains(\"REVENUE\")||x.Family==\"ENGAGEMENT\"\
+      );\n    }\n    [Fact] public void Csv_EscapesQuotedUnicodeAndFormulaInjection()\n    {\n        var bytes=ExportRenderer.Render(\"CSV\"\
+      ,[ [\"T\\u00ean\",\"=1+1\",\"  @SUM(1)\",\"a\\\"b\"] ]);\n        var text=Encoding.UTF8.GetString(bytes);\n        Assert.Contains(\"T\\\
+      u00ean\",text);Assert.Contains(\"' =\",ExportRenderer.Cell(\" =1\"));\n        Assert.Contains(\"\\\"'=1+1\\\"\",text);Assert.Contains(\"\
+      \\\"'  @SUM(1)\\\"\",text);Assert.Contains(\"\\\"a\\\"\\\"b\\\"\",text);\n    }\n    [Fact] public void Xlsx_ContainsUnicodeInlineTextWithoutExecutableFormulas()\n\
+      \    {\n        using var memory=new MemoryStream(ExportRenderer.Render(\"XLSX\",[ [\"H\\u1ed9i vi\\u00ean\",\"=1+1\"] ]));\n        using\
+      \ var zip=new ZipArchive(memory);using var stream=zip.GetEntry(\"xl/worksheets/sheet1.xml\")!.Open();var xml=XDocument.Load(stream);\n \
+      \       Assert.Contains(\"H\\u1ed9i vi\\u00ean\",xml.ToString());Assert.DoesNotContain(xml.Descendants(),x=>x.Name.LocalName==\"f\");\n\
+      \        Assert.NotNull(zip.GetEntry(\"[Content_Types].xml\"));Assert.NotNull(zip.GetEntry(\"xl/workbook.xml\"));\n    }\n    [Fact] public\
+      \ void Pdf_IsReadableUnicodeDocumentAndStorageRejectsTraversal()\n    {\n        var bytes=ExportRenderer.Render(\"PDF\",[ [\"B\\u00e1o\
+      \ c\\u00e1o h\\u1ed9i vi\\u00ean\",\"100\"] ],OperatingSystem.IsWindows()?\"Arial\":\"DejaVu Sans\");\n        using var stream=new MemoryStream(bytes);using\
+      \ var document=PdfReader.Open(stream,PdfDocumentOpenMode.ReadOnly);Assert.Equal(1,document.PageCount);Assert.True(bytes.Length>500);\n \
+      \       var root=Path.Combine(Path.GetTempPath(),\"insights-invalid-\"+Guid.NewGuid().ToString(\"N\"));\n        Assert.Throws<InsightsFailure>(()=>new\
+      \ LocalExportFiles(root).Delete(\"../secret.csv\"));Assert.False(Directory.Exists(root));\n    }\n}\n"
+    source_context_snapshot_id: INS-SRC-ed4c0731443c8b66
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+    class_name: ReportingRules
+    class_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Domain/Rules.cs
+    function_code: INS-FN-REPORTINGRULES-PERIOD
+    function_source: "namespace BizConnect.InsightsAudit.Domain;\npublic sealed class InsightsFailure(int status, string code) : Exception(code)\n\
+      {\n    public int Status { get; } = status;\n    public string Code { get; } = code;\n}\npublic static class ReportingRules\n{\n    public\
+      \ static void Require(bool condition, string code = \"INVALID_FILTER\", int status = 400)\n    { if (!condition) throw new InsightsFailure(status,\
+      \ code); }\n    public static void Period(DateTimeOffset start, DateTimeOffset end)\n    { Require(start.Offset == TimeSpan.Zero && end.Offset\
+      \ == TimeSpan.Zero && start < end && end - start <= TimeSpan.FromDays(366)); }\n    public static void Page(int page, int size) => Require(page\
+      \ is >= 1 and <= 10000 && size is >= 1 and <= 100);\n    public static Guid StableId(string value) => new(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)).AsSpan(0,\
+      \ 16));\n}\n"
+    inputs:
+    - name: arranged_case
+      value: Reject invalid UTC periods, excessive pagination, unsupported categories and arbitrary report expressions.
+    expected_result:
+    - Each malformed request throws a controlled validation failure.
+    test_case_type: BOUNDARY
+    lines_of_code: null
+    normal_test_cases_per_kloc: null
+    lack_of_test_cases: null
+    function_context_snapshot_id: INS-SRC-ed4c0731443c8b66
+  - test_case_id: INS-UT-005
+    service_code: INS
+    feature: PDF and storage
+    requirement_area: PDF and storage
+    function_name: Render
+    sheet_name_hint: Insights - PDF and storage
+    description: Render a readable PDF using the configured Unicode font and reject an arbitrary object-key traversal before accessing disk.
+    test_requirement: Render a readable PDF using the configured Unicode font and reject an arbitrary object-key traversal before accessing disk.
+    preconditions:
+    - No real database, network or remote service.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Render the Vietnamese fixture using Arial on Windows or DejaVu Sans on Linux.
+    - Open the PDF with PdfSharpCore and inspect its page count.
+    - Attempt to delete ../secret.csv through local export storage.
+    expected_results:
+    - PDF is nonempty and readable with one page. Traversal is rejected without creating a storage directory.
+    test_level: UNIT
+    test_types:
+    - FUNCTIONAL
+    - SECURITY
+    - DATA_INTEGRITY
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: BizConnect.InsightsAudit.UnitTests.CriticalRulesTests.Pdf_IsReadableUnicodeDocumentAndStorageRejectsTraversal
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.UnitTests/CriticalRulesTests.cs
+    source_test_line: 54
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Exports/ExportFiles.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003556.trx
+    scenario_source: "using System.IO.Compression;\nusing System.Text;\nusing System.Xml.Linq;\nusing BizConnect.InsightsAudit.Application;\n\
+      using BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Infrastructure.Exports;\nusing PdfSharpCore.Pdf.IO;\nusing Xunit;\n\
+      namespace BizConnect.InsightsAudit.UnitTests;\npublic sealed class CriticalRulesTests\n{\n    private sealed record Actor(Guid? AccountId,Guid?\
+      \ TenantId,string? Role,IReadOnlySet<string> Permissions):ICurrentActor;\n    [Fact] public void Authorization_RequiresCurrentRolePermissionAndExactTenant()\n\
+      \    {\n        var tenant=Guid.NewGuid();var id=Guid.NewGuid();var permissions=new HashSet<string>{\"INSIGHTS_REPORT_READ\"};\n       \
+      \ var service=new ReportingService(new Actor(id,tenant,\"CUSTOM\",permissions),null!);\n        Assert.Equal(id,service.Authorize(tenant,\"\
+      INSIGHTS_REPORT_READ\"));\n        Assert.Equal(403,Assert.Throws<InsightsFailure>(()=>service.Authorize(Guid.NewGuid(),\"INSIGHTS_REPORT_READ\"\
+      )).Status);\n        Assert.Throws<InsightsFailure>(()=>service.Authorize(tenant,\"INSIGHTS_FINANCIAL_READ\"));\n        Assert.Throws<InsightsFailure>(()=>new\
+      \ ReportingService(new Actor(id,tenant,\"BUSINESS_OWNER\",permissions),null!).Authorize(tenant,\"INSIGHTS_REPORT_READ\"));\n        Assert.Throws<InsightsFailure>(()=>service.Authorize(null,\"\
+      INSIGHTS_REPORT_READ\"));\n        Assert.Equal(id,new ReportingService(new Actor(id,null,\"SUPER_ADMIN\",permissions),null!).Authorize(null,\"\
+      INSIGHTS_REPORT_READ\"));\n    }\n    [Fact] public void Filters_RejectInvalidPeriodsPagesAndUnsupportedExpressions()\n    {\n        var\
+      \ now=DateTimeOffset.UtcNow;\n        Assert.Throws<InsightsFailure>(()=>ReportingRules.Period(now,now));\n        Assert.Throws<InsightsFailure>(()=>ReportingRules.Period(now.ToOffset(TimeSpan.FromHours(7)),now.AddDays(1)));\n\
+      \        Assert.Throws<InsightsFailure>(()=>ReportingRules.Page(1,101));\n        Assert.Throws<InsightsFailure>(()=>ReportingCatalog.Validate(\"\
+      SELECT *\",new(now,now.AddDays(1))));\n        Assert.Throws<InsightsFailure>(()=>ReportingService.Validate(new(now,now.AddDays(1),Category:\"\
+      TOKEN\")));\n    }\n    [Fact] public void Catalog_DeclaresOwnedSemanticsWithoutRevenueOrRiskInference()\n    {\n        Assert.Equal(\"\
+      billing-payment-service\",ReportingCatalog.DefinitionFor(\"PAYMENT_COLLECTED\").Producer);\n        Assert.Contains(\"GROSS_NOT_REVENUE\"\
+      ,ReportingCatalog.DefinitionFor(\"PAYMENT_COLLECTED\").Semantics);\n        Assert.Equal(\"CURRENT_STATE_AT_CAPTURE\",ReportingCatalog.DefinitionFor(\"\
+      CONNECTIONS\").Semantics);\n        Assert.DoesNotContain(ReportingCatalog.Definitions,x=>x.Code.Contains(\"REVENUE\")||x.Family==\"ENGAGEMENT\"\
+      );\n    }\n    [Fact] public void Csv_EscapesQuotedUnicodeAndFormulaInjection()\n    {\n        var bytes=ExportRenderer.Render(\"CSV\"\
+      ,[ [\"T\\u00ean\",\"=1+1\",\"  @SUM(1)\",\"a\\\"b\"] ]);\n        var text=Encoding.UTF8.GetString(bytes);\n        Assert.Contains(\"T\\\
+      u00ean\",text);Assert.Contains(\"' =\",ExportRenderer.Cell(\" =1\"));\n        Assert.Contains(\"\\\"'=1+1\\\"\",text);Assert.Contains(\"\
+      \\\"'  @SUM(1)\\\"\",text);Assert.Contains(\"\\\"a\\\"\\\"b\\\"\",text);\n    }\n    [Fact] public void Xlsx_ContainsUnicodeInlineTextWithoutExecutableFormulas()\n\
+      \    {\n        using var memory=new MemoryStream(ExportRenderer.Render(\"XLSX\",[ [\"H\\u1ed9i vi\\u00ean\",\"=1+1\"] ]));\n        using\
+      \ var zip=new ZipArchive(memory);using var stream=zip.GetEntry(\"xl/worksheets/sheet1.xml\")!.Open();var xml=XDocument.Load(stream);\n \
+      \       Assert.Contains(\"H\\u1ed9i vi\\u00ean\",xml.ToString());Assert.DoesNotContain(xml.Descendants(),x=>x.Name.LocalName==\"f\");\n\
+      \        Assert.NotNull(zip.GetEntry(\"[Content_Types].xml\"));Assert.NotNull(zip.GetEntry(\"xl/workbook.xml\"));\n    }\n    [Fact] public\
+      \ void Pdf_IsReadableUnicodeDocumentAndStorageRejectsTraversal()\n    {\n        var bytes=ExportRenderer.Render(\"PDF\",[ [\"B\\u00e1o\
+      \ c\\u00e1o h\\u1ed9i vi\\u00ean\",\"100\"] ],OperatingSystem.IsWindows()?\"Arial\":\"DejaVu Sans\");\n        using var stream=new MemoryStream(bytes);using\
+      \ var document=PdfReader.Open(stream,PdfDocumentOpenMode.ReadOnly);Assert.Equal(1,document.PageCount);Assert.True(bytes.Length>500);\n \
+      \       var root=Path.Combine(Path.GetTempPath(),\"insights-invalid-\"+Guid.NewGuid().ToString(\"N\"));\n        Assert.Throws<InsightsFailure>(()=>new\
+      \ LocalExportFiles(root).Delete(\"../secret.csv\"));Assert.False(Directory.Exists(root));\n    }\n}\n"
+    source_context_snapshot_id: INS-SRC-d916c12e748a37c4
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+    class_name: ExportRenderer
+    class_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Exports/ExportFiles.cs
+    function_code: INS-FN-EXPORTRENDERER-RENDER
+    function_source: "using System.Globalization;\nusing System.IO.Compression;\nusing System.Text;\nusing System.Xml.Linq;\nusing BizConnect.InsightsAudit.Domain;\n\
+      using PdfSharpCore.Drawing;\nusing PdfSharpCore.Pdf;\nnamespace BizConnect.InsightsAudit.Infrastructure.Exports;\npublic interface IExportFiles\n\
+      {\n    Task WriteAsync(string key,byte[] bytes,CancellationToken ct);\n    Task<byte[]> ReadAsync(string key,CancellationToken ct);\n  \
+      \  void Delete(string key);\n}\npublic sealed class LocalExportFiles(string root) : IExportFiles\n{\n    private string PathFor(string key)\n\
+      \    {\n        ReportingRules.Require(System.Text.RegularExpressions.Regex.IsMatch(key,@\"^[0-9a-f]{32}\\.(csv|xlsx|pdf)$\"),\"INVALID_OBJECT_KEY\"\
+      );\n        var directory=Path.GetFullPath(root);\n        Directory.CreateDirectory(directory);\n        // Refuse symlinks/reparse points\
+      \ on every existing ancestor and object.\n        for(var parent=new DirectoryInfo(directory);parent is not null;parent=parent.Parent)\n\
+      \            ReportingRules.Require(!parent.Attributes.HasFlag(FileAttributes.ReparsePoint),\"UNSAFE_STORAGE_PATH\",503);\n        var path=Path.Combine(directory,key);\n\
+      \        ReportingRules.Require(!File.Exists(path)||!File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint),\"UNSAFE_STORAGE_PATH\"\
+      ,503);\n        return path;\n    }\n    public async Task WriteAsync(string key,byte[] bytes,CancellationToken ct)\n    {\n        var\
+      \ path=PathFor(key);var temporary=path+\".\"+Guid.NewGuid().ToString(\"N\")+\".tmp\";\n        try { await File.WriteAllBytesAsync(temporary,bytes,ct);\
+      \ File.Move(temporary,path,true); }\n        finally { if(File.Exists(temporary))File.Delete(temporary); }\n    }\n    public Task<byte[]>\
+      \ ReadAsync(string key,CancellationToken ct)=>File.ReadAllBytesAsync(PathFor(key),ct);\n    public void Delete(string key) { var path=PathFor(key);\
+      \ if(File.Exists(path))File.Delete(path); }\n}\npublic static class ExportRenderer\n{\n    public static string Cell(string value)\n   \
+      \ {\n        // Spreadsheet formula injection applies to CSV as well as imported text.\n        var trimmed=value.TrimStart();\n       \
+      \ return trimmed.Length>0 && \"=+-@\\t\\r\".Contains(trimmed[0])?\"'\"+value:value;\n    }\n    public static byte[] Render(string format,IReadOnlyList<string[]>\
+      \ rows,string fontFamily=\"DejaVu Sans\") => format switch {\n        \"CSV\"=>Encoding.UTF8.GetBytes(\"\\uFEFF\"+string.Join(\"\\r\\n\"\
+      ,rows.Select(row=>string.Join(\",\",row.Select(x=>\"\\\"\"+Cell(x).Replace(\"\\\"\",\"\\\"\\\"\")+\"\\\"\"))))+\"\\r\\n\"),\n        \"\
+      XLSX\"=>Workbook(rows),\"PDF\"=>Document(rows,fontFamily), _=>throw new InsightsFailure(400,\"FORMAT_NOT_SUPPORTED\")\n    };\n    private\
+      \ static byte[] Workbook(IReadOnlyList<string[]> rows)\n    {\n        using var output=new MemoryStream();\n        using(var zip=new ZipArchive(output,ZipArchiveMode.Create,true))\
+      \ {\n            void Write(string name,string content) {using var writer=new StreamWriter(zip.CreateEntry(name).Open(),new UTF8Encoding(false));writer.Write(content);}\n\
+      \            Write(\"[Content_Types].xml\",\"<?xml version=\\\"1.0\\\"?><Types xmlns=\\\"http://schemas.openxmlformats.org/package/2006/content-types\\\
+      \"><Default Extension=\\\"rels\\\" ContentType=\\\"application/vnd.openxmlformats-package.relationships+xml\\\"/><Default Extension=\\\"\
+      xml\\\" ContentType=\\\"application/xml\\\"/><Override PartName=\\\"/xl/workbook.xml\\\" ContentType=\\\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\\\
+      \"/><Override PartName=\\\"/xl/worksheets/sheet1.xml\\\" ContentType=\\\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\\\
+      \"/></Types>\");\n            Write(\"_rels/.rels\",\"<Relationships xmlns=\\\"http://schemas.openxmlformats.org/package/2006/relationships\\\
+      \"><Relationship Id=\\\"rId1\\\" Type=\\\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\\\" Target=\\\
+      \"xl/workbook.xml\\\"/></Relationships>\");\n            Write(\"xl/workbook.xml\",\"<workbook xmlns=\\\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\\\
+      \" xmlns:r=\\\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\\\"><sheets><sheet name=\\\"Report\\\" sheetId=\\\"1\\\
+      \" r:id=\\\"rId1\\\"/></sheets></workbook>\");\n            Write(\"xl/_rels/workbook.xml.rels\",\"<Relationships xmlns=\\\"http://schemas.openxmlformats.org/package/2006/relationships\\\
+      \"><Relationship Id=\\\"rId1\\\" Type=\\\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\\\" Target=\\\"\
+      worksheets/sheet1.xml\\\"/></Relationships>\");\n            XNamespace ns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"\
+      ;\n            var data=new XElement(ns+\"sheetData\",rows.Select((row,i)=>new XElement(ns+\"row\",new XAttribute(\"r\",i+1),row.Select((value,j)=>new\
+      \ XElement(ns+\"c\",new XAttribute(\"r\",Column(j)+(i+1).ToString(CultureInfo.InvariantCulture)),new XAttribute(\"t\",\"inlineStr\"),new\
+      \ XElement(ns+\"is\",new XElement(ns+\"t\",new XAttribute(XNamespace.Xml+\"space\",\"preserve\"),value)))))));\n            Write(\"xl/worksheets/sheet1.xml\"\
+      ,new XElement(ns+\"worksheet\",data).ToString(SaveOptions.DisableFormatting));\n        }\n        return output.ToArray();\n    }\n   \
+      \ private static string Column(int i) { var value=\"\"; do{value=(char)('A'+i%26)+value;i=i/26-1;}while(i>=0);return value; }\n    private\
+      \ static byte[] Document(IReadOnlyList<string[]> rows,string fontFamily)\n    {\n        using var document=new PdfDocument();\n       \
+      \ var font=new XFont(fontFamily,9,XFontStyle.Regular);XGraphics? graphics=null;double y=0;\n        try {\n            foreach(var row in\
+      \ rows) {\n                // Wrap rather than truncate Unicode text. The deployment must provide the\n                // configured Unicode\
+      \ font; failure leaves the job FAILED, never a fake PDF.\n                var text=string.Join(\" | \",row);\n                while(text.Length>0)\
+      \ {\n                    if(graphics is null || y>760){graphics?.Dispose();var page=document.AddPage();page.Size=PdfSharpCore.PageSize.A4;graphics=XGraphics.FromPdfPage(page);y=35;}\n\
+      \                    var length=Math.Min(text.Length,110);\n                    while(length>1 && graphics.MeasureString(text[..length],font).Width>520)length--;\n\
+      \                    if(length<text.Length && char.IsHighSurrogate(text[length-1]))length--;\n                    graphics.DrawString(text[..length],font,XBrushes.Black,new\
+      \ XPoint(35,y));y+=14;text=text[length..];\n                }\n                y+=4;\n            }\n            using var stream=new MemoryStream();document.Save(stream,false);return\
+      \ stream.ToArray();\n        } finally{graphics?.Dispose();}\n    }\n}\n"
+    inputs:
+    - name: arranged_case
+      value: Render a readable PDF using the configured Unicode font and reject an arbitrary object-key traversal before accessing disk.
+    expected_result:
+    - PDF is nonempty and readable with one page. Traversal is rejected without creating a storage directory.
+    test_case_type: ABNORMAL
+    lines_of_code: null
+    normal_test_cases_per_kloc: null
+    lack_of_test_cases: null
+    function_context_snapshot_id: INS-SRC-d916c12e748a37c4
+  - test_case_id: INS-UT-006
+    service_code: INS
+    feature: XLSX
+    requirement_area: XLSX
+    function_name: Render
+    sheet_name_hint: Insights - XLSX
+    description: Produce a real XLSX package with preserved Unicode and literal formula-like text.
+    test_requirement: Produce a real XLSX package with preserved Unicode and literal formula-like text.
+    preconditions:
+    - No real database, network or remote service.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Render the XLSX fixture row.
+    - Open the ZIP package and parse worksheet XML.
+    - Inspect content types, workbook and absence of formula elements.
+    expected_results:
+    - Valid package parts exist; Vietnamese text survives; formula-like input is inline text.
+    test_level: UNIT
+    test_types:
+    - FUNCTIONAL
+    - API_CONTRACT
+    - DATA_INTEGRITY
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: BizConnect.InsightsAudit.UnitTests.CriticalRulesTests.Xlsx_ContainsUnicodeInlineTextWithoutExecutableFormulas
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.UnitTests/CriticalRulesTests.cs
+    source_test_line: 47
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Exports/ExportFiles.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003556.trx
+    scenario_source: "using System.IO.Compression;\nusing System.Text;\nusing System.Xml.Linq;\nusing BizConnect.InsightsAudit.Application;\n\
+      using BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Infrastructure.Exports;\nusing PdfSharpCore.Pdf.IO;\nusing Xunit;\n\
+      namespace BizConnect.InsightsAudit.UnitTests;\npublic sealed class CriticalRulesTests\n{\n    private sealed record Actor(Guid? AccountId,Guid?\
+      \ TenantId,string? Role,IReadOnlySet<string> Permissions):ICurrentActor;\n    [Fact] public void Authorization_RequiresCurrentRolePermissionAndExactTenant()\n\
+      \    {\n        var tenant=Guid.NewGuid();var id=Guid.NewGuid();var permissions=new HashSet<string>{\"INSIGHTS_REPORT_READ\"};\n       \
+      \ var service=new ReportingService(new Actor(id,tenant,\"CUSTOM\",permissions),null!);\n        Assert.Equal(id,service.Authorize(tenant,\"\
+      INSIGHTS_REPORT_READ\"));\n        Assert.Equal(403,Assert.Throws<InsightsFailure>(()=>service.Authorize(Guid.NewGuid(),\"INSIGHTS_REPORT_READ\"\
+      )).Status);\n        Assert.Throws<InsightsFailure>(()=>service.Authorize(tenant,\"INSIGHTS_FINANCIAL_READ\"));\n        Assert.Throws<InsightsFailure>(()=>new\
+      \ ReportingService(new Actor(id,tenant,\"BUSINESS_OWNER\",permissions),null!).Authorize(tenant,\"INSIGHTS_REPORT_READ\"));\n        Assert.Throws<InsightsFailure>(()=>service.Authorize(null,\"\
+      INSIGHTS_REPORT_READ\"));\n        Assert.Equal(id,new ReportingService(new Actor(id,null,\"SUPER_ADMIN\",permissions),null!).Authorize(null,\"\
+      INSIGHTS_REPORT_READ\"));\n    }\n    [Fact] public void Filters_RejectInvalidPeriodsPagesAndUnsupportedExpressions()\n    {\n        var\
+      \ now=DateTimeOffset.UtcNow;\n        Assert.Throws<InsightsFailure>(()=>ReportingRules.Period(now,now));\n        Assert.Throws<InsightsFailure>(()=>ReportingRules.Period(now.ToOffset(TimeSpan.FromHours(7)),now.AddDays(1)));\n\
+      \        Assert.Throws<InsightsFailure>(()=>ReportingRules.Page(1,101));\n        Assert.Throws<InsightsFailure>(()=>ReportingCatalog.Validate(\"\
+      SELECT *\",new(now,now.AddDays(1))));\n        Assert.Throws<InsightsFailure>(()=>ReportingService.Validate(new(now,now.AddDays(1),Category:\"\
+      TOKEN\")));\n    }\n    [Fact] public void Catalog_DeclaresOwnedSemanticsWithoutRevenueOrRiskInference()\n    {\n        Assert.Equal(\"\
+      billing-payment-service\",ReportingCatalog.DefinitionFor(\"PAYMENT_COLLECTED\").Producer);\n        Assert.Contains(\"GROSS_NOT_REVENUE\"\
+      ,ReportingCatalog.DefinitionFor(\"PAYMENT_COLLECTED\").Semantics);\n        Assert.Equal(\"CURRENT_STATE_AT_CAPTURE\",ReportingCatalog.DefinitionFor(\"\
+      CONNECTIONS\").Semantics);\n        Assert.DoesNotContain(ReportingCatalog.Definitions,x=>x.Code.Contains(\"REVENUE\")||x.Family==\"ENGAGEMENT\"\
+      );\n    }\n    [Fact] public void Csv_EscapesQuotedUnicodeAndFormulaInjection()\n    {\n        var bytes=ExportRenderer.Render(\"CSV\"\
+      ,[ [\"T\\u00ean\",\"=1+1\",\"  @SUM(1)\",\"a\\\"b\"] ]);\n        var text=Encoding.UTF8.GetString(bytes);\n        Assert.Contains(\"T\\\
+      u00ean\",text);Assert.Contains(\"' =\",ExportRenderer.Cell(\" =1\"));\n        Assert.Contains(\"\\\"'=1+1\\\"\",text);Assert.Contains(\"\
+      \\\"'  @SUM(1)\\\"\",text);Assert.Contains(\"\\\"a\\\"\\\"b\\\"\",text);\n    }\n    [Fact] public void Xlsx_ContainsUnicodeInlineTextWithoutExecutableFormulas()\n\
+      \    {\n        using var memory=new MemoryStream(ExportRenderer.Render(\"XLSX\",[ [\"H\\u1ed9i vi\\u00ean\",\"=1+1\"] ]));\n        using\
+      \ var zip=new ZipArchive(memory);using var stream=zip.GetEntry(\"xl/worksheets/sheet1.xml\")!.Open();var xml=XDocument.Load(stream);\n \
+      \       Assert.Contains(\"H\\u1ed9i vi\\u00ean\",xml.ToString());Assert.DoesNotContain(xml.Descendants(),x=>x.Name.LocalName==\"f\");\n\
+      \        Assert.NotNull(zip.GetEntry(\"[Content_Types].xml\"));Assert.NotNull(zip.GetEntry(\"xl/workbook.xml\"));\n    }\n    [Fact] public\
+      \ void Pdf_IsReadableUnicodeDocumentAndStorageRejectsTraversal()\n    {\n        var bytes=ExportRenderer.Render(\"PDF\",[ [\"B\\u00e1o\
+      \ c\\u00e1o h\\u1ed9i vi\\u00ean\",\"100\"] ],OperatingSystem.IsWindows()?\"Arial\":\"DejaVu Sans\");\n        using var stream=new MemoryStream(bytes);using\
+      \ var document=PdfReader.Open(stream,PdfDocumentOpenMode.ReadOnly);Assert.Equal(1,document.PageCount);Assert.True(bytes.Length>500);\n \
+      \       var root=Path.Combine(Path.GetTempPath(),\"insights-invalid-\"+Guid.NewGuid().ToString(\"N\"));\n        Assert.Throws<InsightsFailure>(()=>new\
+      \ LocalExportFiles(root).Delete(\"../secret.csv\"));Assert.False(Directory.Exists(root));\n    }\n}\n"
+    source_context_snapshot_id: INS-SRC-d916c12e748a37c4
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+    class_name: ExportRenderer
+    class_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Exports/ExportFiles.cs
+    function_code: INS-FN-EXPORTRENDERER-RENDER
+    function_source: "using System.Globalization;\nusing System.IO.Compression;\nusing System.Text;\nusing System.Xml.Linq;\nusing BizConnect.InsightsAudit.Domain;\n\
+      using PdfSharpCore.Drawing;\nusing PdfSharpCore.Pdf;\nnamespace BizConnect.InsightsAudit.Infrastructure.Exports;\npublic interface IExportFiles\n\
+      {\n    Task WriteAsync(string key,byte[] bytes,CancellationToken ct);\n    Task<byte[]> ReadAsync(string key,CancellationToken ct);\n  \
+      \  void Delete(string key);\n}\npublic sealed class LocalExportFiles(string root) : IExportFiles\n{\n    private string PathFor(string key)\n\
+      \    {\n        ReportingRules.Require(System.Text.RegularExpressions.Regex.IsMatch(key,@\"^[0-9a-f]{32}\\.(csv|xlsx|pdf)$\"),\"INVALID_OBJECT_KEY\"\
+      );\n        var directory=Path.GetFullPath(root);\n        Directory.CreateDirectory(directory);\n        // Refuse symlinks/reparse points\
+      \ on every existing ancestor and object.\n        for(var parent=new DirectoryInfo(directory);parent is not null;parent=parent.Parent)\n\
+      \            ReportingRules.Require(!parent.Attributes.HasFlag(FileAttributes.ReparsePoint),\"UNSAFE_STORAGE_PATH\",503);\n        var path=Path.Combine(directory,key);\n\
+      \        ReportingRules.Require(!File.Exists(path)||!File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint),\"UNSAFE_STORAGE_PATH\"\
+      ,503);\n        return path;\n    }\n    public async Task WriteAsync(string key,byte[] bytes,CancellationToken ct)\n    {\n        var\
+      \ path=PathFor(key);var temporary=path+\".\"+Guid.NewGuid().ToString(\"N\")+\".tmp\";\n        try { await File.WriteAllBytesAsync(temporary,bytes,ct);\
+      \ File.Move(temporary,path,true); }\n        finally { if(File.Exists(temporary))File.Delete(temporary); }\n    }\n    public Task<byte[]>\
+      \ ReadAsync(string key,CancellationToken ct)=>File.ReadAllBytesAsync(PathFor(key),ct);\n    public void Delete(string key) { var path=PathFor(key);\
+      \ if(File.Exists(path))File.Delete(path); }\n}\npublic static class ExportRenderer\n{\n    public static string Cell(string value)\n   \
+      \ {\n        // Spreadsheet formula injection applies to CSV as well as imported text.\n        var trimmed=value.TrimStart();\n       \
+      \ return trimmed.Length>0 && \"=+-@\\t\\r\".Contains(trimmed[0])?\"'\"+value:value;\n    }\n    public static byte[] Render(string format,IReadOnlyList<string[]>\
+      \ rows,string fontFamily=\"DejaVu Sans\") => format switch {\n        \"CSV\"=>Encoding.UTF8.GetBytes(\"\\uFEFF\"+string.Join(\"\\r\\n\"\
+      ,rows.Select(row=>string.Join(\",\",row.Select(x=>\"\\\"\"+Cell(x).Replace(\"\\\"\",\"\\\"\\\"\")+\"\\\"\"))))+\"\\r\\n\"),\n        \"\
+      XLSX\"=>Workbook(rows),\"PDF\"=>Document(rows,fontFamily), _=>throw new InsightsFailure(400,\"FORMAT_NOT_SUPPORTED\")\n    };\n    private\
+      \ static byte[] Workbook(IReadOnlyList<string[]> rows)\n    {\n        using var output=new MemoryStream();\n        using(var zip=new ZipArchive(output,ZipArchiveMode.Create,true))\
+      \ {\n            void Write(string name,string content) {using var writer=new StreamWriter(zip.CreateEntry(name).Open(),new UTF8Encoding(false));writer.Write(content);}\n\
+      \            Write(\"[Content_Types].xml\",\"<?xml version=\\\"1.0\\\"?><Types xmlns=\\\"http://schemas.openxmlformats.org/package/2006/content-types\\\
+      \"><Default Extension=\\\"rels\\\" ContentType=\\\"application/vnd.openxmlformats-package.relationships+xml\\\"/><Default Extension=\\\"\
+      xml\\\" ContentType=\\\"application/xml\\\"/><Override PartName=\\\"/xl/workbook.xml\\\" ContentType=\\\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\\\
+      \"/><Override PartName=\\\"/xl/worksheets/sheet1.xml\\\" ContentType=\\\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\\\
+      \"/></Types>\");\n            Write(\"_rels/.rels\",\"<Relationships xmlns=\\\"http://schemas.openxmlformats.org/package/2006/relationships\\\
+      \"><Relationship Id=\\\"rId1\\\" Type=\\\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\\\" Target=\\\
+      \"xl/workbook.xml\\\"/></Relationships>\");\n            Write(\"xl/workbook.xml\",\"<workbook xmlns=\\\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\\\
+      \" xmlns:r=\\\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\\\"><sheets><sheet name=\\\"Report\\\" sheetId=\\\"1\\\
+      \" r:id=\\\"rId1\\\"/></sheets></workbook>\");\n            Write(\"xl/_rels/workbook.xml.rels\",\"<Relationships xmlns=\\\"http://schemas.openxmlformats.org/package/2006/relationships\\\
+      \"><Relationship Id=\\\"rId1\\\" Type=\\\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\\\" Target=\\\"\
+      worksheets/sheet1.xml\\\"/></Relationships>\");\n            XNamespace ns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"\
+      ;\n            var data=new XElement(ns+\"sheetData\",rows.Select((row,i)=>new XElement(ns+\"row\",new XAttribute(\"r\",i+1),row.Select((value,j)=>new\
+      \ XElement(ns+\"c\",new XAttribute(\"r\",Column(j)+(i+1).ToString(CultureInfo.InvariantCulture)),new XAttribute(\"t\",\"inlineStr\"),new\
+      \ XElement(ns+\"is\",new XElement(ns+\"t\",new XAttribute(XNamespace.Xml+\"space\",\"preserve\"),value)))))));\n            Write(\"xl/worksheets/sheet1.xml\"\
+      ,new XElement(ns+\"worksheet\",data).ToString(SaveOptions.DisableFormatting));\n        }\n        return output.ToArray();\n    }\n   \
+      \ private static string Column(int i) { var value=\"\"; do{value=(char)('A'+i%26)+value;i=i/26-1;}while(i>=0);return value; }\n    private\
+      \ static byte[] Document(IReadOnlyList<string[]> rows,string fontFamily)\n    {\n        using var document=new PdfDocument();\n       \
+      \ var font=new XFont(fontFamily,9,XFontStyle.Regular);XGraphics? graphics=null;double y=0;\n        try {\n            foreach(var row in\
+      \ rows) {\n                // Wrap rather than truncate Unicode text. The deployment must provide the\n                // configured Unicode\
+      \ font; failure leaves the job FAILED, never a fake PDF.\n                var text=string.Join(\" | \",row);\n                while(text.Length>0)\
+      \ {\n                    if(graphics is null || y>760){graphics?.Dispose();var page=document.AddPage();page.Size=PdfSharpCore.PageSize.A4;graphics=XGraphics.FromPdfPage(page);y=35;}\n\
+      \                    var length=Math.Min(text.Length,110);\n                    while(length>1 && graphics.MeasureString(text[..length],font).Width>520)length--;\n\
+      \                    if(length<text.Length && char.IsHighSurrogate(text[length-1]))length--;\n                    graphics.DrawString(text[..length],font,XBrushes.Black,new\
+      \ XPoint(35,y));y+=14;text=text[length..];\n                }\n                y+=4;\n            }\n            using var stream=new MemoryStream();document.Save(stream,false);return\
+      \ stream.ToArray();\n        } finally{graphics?.Dispose();}\n    }\n}\n"
+    inputs:
+    - name: arranged_case
+      value: Produce a real XLSX package with preserved Unicode and literal formula-like text.
+    expected_result:
+    - Valid package parts exist; Vietnamese text survives; formula-like input is inline text.
+    test_case_type: NORMAL
+    lines_of_code: null
+    normal_test_cases_per_kloc: null
+    lack_of_test_cases: null
+    function_context_snapshot_id: INS-SRC-d916c12e748a37c4
+  other_tests:
+  - test_case_id: INS-IT-001
+    service_code: INS
+    feature: HTTP boundary
+    requirement_area: HTTP boundary
+    function_name: HTTP boundary
+    sheet_name_hint: Insights - HTTP boundary
+    description: Keep readiness tied to owned persistence, hide Production docs/internal ingest and reject fake authority headers.
+    test_requirement: Keep readiness tied to owned persistence, hide Production docs/internal ingest and reject fake authority headers.
+    preconditions:
+    - Use the isolated Insights-owned PostgreSQL normal-role connection in INSIGHTS_TEST_DB_CONNECTION.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Start a Production TestServer against the isolated database.
+    - Query live/ready, docs and nonexistent internal ingest.
+    - Send X-Role/X-Tenant/X-Permission without an IAM token.
+    - Start a host with an unavailable DB and a Development docs host.
+    expected_results:
+    - Healthy DB yields ready 200; outage yields ready 503 while live stays 200. Production docs/internal ingest are 404, fake authority is 401.
+      Development docs expose the public engagement path without an ingest endpoint.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
+    - SECURITY
+    - RELIABILITY
+    - FAILURE_HANDLING
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: BizConnect.InsightsAudit.IntegrationTests.HttpBoundaryTests.HealthDocsAndPublicBoundary_DoNotExposeInternalIngestOrTrustFakeHeaders
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/HttpBoundaryTests.cs
+    source_test_line: 35
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.API/Program.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003600.trx
+    scenario_source: "using System.Net;\nusing System.Security.Cryptography;\nusing System.Text.Json;\nusing BizConnect.InsightsAudit.API.Security;\n\
+      using Microsoft.AspNetCore.Hosting;\nusing Microsoft.AspNetCore.Mvc.Testing;\nusing Microsoft.Extensions.Configuration;\nusing Microsoft.Extensions.DependencyInjection;\n\
+      using Microsoft.IdentityModel.JsonWebTokens;\nusing Microsoft.IdentityModel.Tokens;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class HttpBoundaryTests(DatabaseFixture f)\n{\n    private sealed class LiveIam(Guid account,Guid\
+      \ tenant):HttpMessageHandler\n    {\n        public bool Allowed=true;public bool Offline;public int Calls;\n        protected override\
+      \ Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)\n        {\n            Calls++;if(Offline)throw\
+      \ new HttpRequestException(\"Dependency unavailable.\");\n            Assert.NotNull(request.Headers.Authorization);Assert.True(request.Headers.Contains(\"\
+      X-Correlation-Id\"));\n            object data=request.RequestUri!.AbsolutePath.EndsWith(\"/me\",StringComparison.Ordinal)?new{accountId=account,status=\"\
+      ACTIVE\",emailVerifiedAt=DateTimeOffset.UtcNow}:\n                new{scopeType=\"TENANT\",scopeId=tenant,roles=Allowed?new[]{new{code=\"\
+      ASSOCIATION_ADMIN\",type=\"SYSTEM\"}}:[],permissions=Allowed?new[]{\"INSIGHTS_REPORT_READ\",\"INSIGHTS_AUDIT_READ\",\"INSIGHTS_EXPORT\"\
+      }:[],mfaVerified=true};\n            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(JsonSerializer.Serialize(data),System.Text.Encoding.UTF8,\"\
+      application/json\")});\n        }\n    }\n    private WebApplicationFactory<Program> Factory(string environment,Dictionary<string,string?>?\
+      \ extra=null,LiveIam? iam=null)=>new WebApplicationFactory<Program>().WithWebHostBuilder(b=>{\n        b.UseEnvironment(environment);var\
+      \ settings=new Dictionary<string,string?>{{\"ConnectionStrings:DefaultConnection\",f.Connection},{\"Exports:WorkerEnabled\",\"false\"},{\"\
+      Exports:Root\",f.Root}};\n        if(extra is not null)foreach(var value in extra)settings[value.Key]=value.Value;\n        foreach(var\
+      \ setting in settings)b.UseSetting(setting.Key,setting.Value);\n        b.ConfigureAppConfiguration((_,c)=>c.AddInMemoryCollection(settings));\n\
+      \        if(iam is not null)b.ConfigureServices(s=>s.AddTransient(sp=>new IamUserAuthority(new HttpClient(iam,false),sp.GetRequiredService<IConfiguration>())));\n\
+      \    });\n    [Fact] public async Task HealthDocsAndPublicBoundary_DoNotExposeInternalIngestOrTrustFakeHeaders()\n    {\n        await using\
+      \ var production=Factory(\"Production\");using var client=production.CreateClient(new(){AllowAutoRedirect=false});\n        Assert.Equal(HttpStatusCode.OK,(await\
+      \ client.GetAsync(\"/health/live\")).StatusCode);Assert.Equal(HttpStatusCode.OK,(await client.GetAsync(\"/health/ready\")).StatusCode);\n\
+      \        foreach(var path in new[]{\"/swagger/v1/swagger.json\",\"/swagger/index.html\",\"/docs\",\"/redoc\",\"/api/internal/insights/ingest\"\
+      })Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync(path)).StatusCode);\n        client.DefaultRequestHeaders.Add(\"X-Role\",\"\
+      SUPER_ADMIN\");client.DefaultRequestHeaders.Add(\"X-Tenant\",Guid.NewGuid().ToString());client.DefaultRequestHeaders.Add(\"X-Permission\"\
+      ,\"INSIGHTS_AUDIT_READ\");\n        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(\"/api/admin/insights/audit?start=2026-10-08T00:00:00Z&end=2026-10-09T00:00:00Z\"\
+      )).StatusCode);\n        await using var broken=Factory(\"Testing\",new(){{\"ConnectionStrings:DefaultConnection\",\"Host=127.0.0.1;Port=1;Database=insights_audit_db;Username=test;Timeout=1\"\
+      }});using var offline=broken.CreateClient();\n        Assert.Equal(HttpStatusCode.OK,(await offline.GetAsync(\"/health/live\")).StatusCode);Assert.Equal(HttpStatusCode.ServiceUnavailable,(await\
+      \ offline.GetAsync(\"/health/ready\")).StatusCode);\n        await using var development=Factory(\"Development\");using var docs=development.CreateClient();using\
+      \ var json=JsonDocument.Parse(await docs.GetStringAsync(\"/swagger/v1/swagger.json\"));\n        Assert.True(json.RootElement.GetProperty(\"\
+      paths\").TryGetProperty(\"/api/insights/tenants/{tenantId}/engagement\",out _));\n        Assert.DoesNotContain(json.RootElement.GetProperty(\"\
+      paths\").EnumerateObject(),x=>x.Name.Contains(\"/internal/\"));\n    }\n    [Fact] public async Task Rs256Identity_IsFollowedByLiveIamRevocationScopeAndDependencyChecks()\n\
+      \    {\n        using var rsa=RSA.Create(2048);var account=Guid.NewGuid();var tenant=Guid.NewGuid();var iam=new LiveIam(account,tenant);\n\
+      \        var settings=new Dictionary<string,string?>{{\"InsightsUserAuthentication:Issuer\",\"urn:iam:test\"},{\"InsightsUserAuthentication:Audience\"\
+      ,\"bizconnect\"},{\"InsightsUserAuthentication:KeyId\",\"iam-test\"},{\"InsightsUserAuthentication:PublicKeyPem\",rsa.ExportSubjectPublicKeyInfoPem()},{\"\
+      InsightsUserAuthentication:IamBaseUrl\",\"https://iam.example/\"},{\"InsightsUserAuthentication:AllowedAuthority\",\"iam.example\"}};\n\
+      \        await using var host=Factory(\"Testing\",settings,iam);using var client=host.CreateClient(new(){AllowAutoRedirect=false});\n  \
+      \      var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();var token=new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor{\n\
+      \            Issuer=\"urn:iam:test\",Audience=\"bizconnect\",SigningCredentials=new(new RsaSecurityKey(rsa){KeyId=\"iam-test\"},SecurityAlgorithms.RsaSha256),\n\
+      \            Claims=new Dictionary<string,object>{{\"sub\",account.ToString()},{\"sid\",Guid.NewGuid().ToString()},{\"sst\",Guid.NewGuid().ToString()},{\"\
+      jti\",Guid.NewGuid().ToString()},{\"iat\",now},{\"nbf\",now},{\"exp\",now+300}}});\n        client.DefaultRequestHeaders.Authorization=new(\"\
+      Bearer\",token);var correlation=Guid.NewGuid().ToString();client.DefaultRequestHeaders.Add(\"X-Correlation-Id\",correlation);\n        var\
+      \ route=$\"/api/insights/tenants/{tenant}/reports/MEMBERSHIP?start=2026-10-08T00:00:00Z&end=2026-10-09T00:00:00Z\";\n        using var response=await\
+      \ client.GetAsync(route);Assert.True(response.StatusCode==HttpStatusCode.OK,await response.Content.ReadAsStringAsync());Assert.Equal(correlation,Assert.Single(response.Headers.GetValues(\"\
+      X-Correlation-Id\")));\n        Assert.Equal(HttpStatusCode.ServiceUnavailable,(await client.GetAsync(route.Replace(tenant.ToString(),Guid.NewGuid().ToString()))).StatusCode);\
+      \ // Malformed scope response fails closed as 503 below, not a grant.\n        iam.Allowed=false;Assert.Equal(HttpStatusCode.Forbidden,(await\
+      \ client.GetAsync(route)).StatusCode);\n        iam.Offline=true;Assert.Equal(HttpStatusCode.ServiceUnavailable,(await client.GetAsync(route)).StatusCode);\n\
+      \        client.DefaultRequestHeaders.Authorization=new(\"Bearer\",\"invalid\");Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(route)).StatusCode);\n\
+      \    }\n}\n"
+    source_context_snapshot_id: INS-SRC-da35eab2b4978d00
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+  - test_case_id: INS-IT-002
+    service_code: INS
+    feature: IAM adapter
+    requirement_area: IAM adapter
+    function_name: IAM adapter
+    sheet_name_hint: Insights - IAM adapter
+    description: Follow a valid pinned RS256 identity with uncached IAM session/scope checks and fail closed on malformed scope, revocation and
+      outage.
+    test_requirement: Follow a valid pinned RS256 identity with uncached IAM session/scope checks and fail closed on malformed scope, revocation
+      and outage.
+    preconditions:
+    - Use the isolated Insights-owned PostgreSQL normal-role connection in INSIGHTS_TEST_DB_CONNECTION.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Generate an ephemeral valid RS256 session token.
+    - Serve controlled IAM account and scoped-permission responses to TestServer.
+    - Call the permitted tenant report with a correlation ID.
+    - Return a mismatched scope, revoked authority and network outage.
+    - Send an invalid token.
+    expected_results:
+    - Valid request returns 200 and preserves correlation. Mismatched contract and outage are 503; revoked authority is 403; invalid token is
+      401. Controlled adapter test is not a real IAM E2E claim.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
+    - AUTHORIZATION
+    - SECURITY
+    - FAILURE_HANDLING
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: BizConnect.InsightsAudit.IntegrationTests.HttpBoundaryTests.Rs256Identity_IsFollowedByLiveIamRevocationScopeAndDependencyChecks
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/HttpBoundaryTests.cs
+    source_test_line: 48
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.API/Security/IamUserAuthority.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003600.trx
+    scenario_source: "using System.Net;\nusing System.Security.Cryptography;\nusing System.Text.Json;\nusing BizConnect.InsightsAudit.API.Security;\n\
+      using Microsoft.AspNetCore.Hosting;\nusing Microsoft.AspNetCore.Mvc.Testing;\nusing Microsoft.Extensions.Configuration;\nusing Microsoft.Extensions.DependencyInjection;\n\
+      using Microsoft.IdentityModel.JsonWebTokens;\nusing Microsoft.IdentityModel.Tokens;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class HttpBoundaryTests(DatabaseFixture f)\n{\n    private sealed class LiveIam(Guid account,Guid\
+      \ tenant):HttpMessageHandler\n    {\n        public bool Allowed=true;public bool Offline;public int Calls;\n        protected override\
+      \ Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)\n        {\n            Calls++;if(Offline)throw\
+      \ new HttpRequestException(\"Dependency unavailable.\");\n            Assert.NotNull(request.Headers.Authorization);Assert.True(request.Headers.Contains(\"\
+      X-Correlation-Id\"));\n            object data=request.RequestUri!.AbsolutePath.EndsWith(\"/me\",StringComparison.Ordinal)?new{accountId=account,status=\"\
+      ACTIVE\",emailVerifiedAt=DateTimeOffset.UtcNow}:\n                new{scopeType=\"TENANT\",scopeId=tenant,roles=Allowed?new[]{new{code=\"\
+      ASSOCIATION_ADMIN\",type=\"SYSTEM\"}}:[],permissions=Allowed?new[]{\"INSIGHTS_REPORT_READ\",\"INSIGHTS_AUDIT_READ\",\"INSIGHTS_EXPORT\"\
+      }:[],mfaVerified=true};\n            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(JsonSerializer.Serialize(data),System.Text.Encoding.UTF8,\"\
+      application/json\")});\n        }\n    }\n    private WebApplicationFactory<Program> Factory(string environment,Dictionary<string,string?>?\
+      \ extra=null,LiveIam? iam=null)=>new WebApplicationFactory<Program>().WithWebHostBuilder(b=>{\n        b.UseEnvironment(environment);var\
+      \ settings=new Dictionary<string,string?>{{\"ConnectionStrings:DefaultConnection\",f.Connection},{\"Exports:WorkerEnabled\",\"false\"},{\"\
+      Exports:Root\",f.Root}};\n        if(extra is not null)foreach(var value in extra)settings[value.Key]=value.Value;\n        foreach(var\
+      \ setting in settings)b.UseSetting(setting.Key,setting.Value);\n        b.ConfigureAppConfiguration((_,c)=>c.AddInMemoryCollection(settings));\n\
+      \        if(iam is not null)b.ConfigureServices(s=>s.AddTransient(sp=>new IamUserAuthority(new HttpClient(iam,false),sp.GetRequiredService<IConfiguration>())));\n\
+      \    });\n    [Fact] public async Task HealthDocsAndPublicBoundary_DoNotExposeInternalIngestOrTrustFakeHeaders()\n    {\n        await using\
+      \ var production=Factory(\"Production\");using var client=production.CreateClient(new(){AllowAutoRedirect=false});\n        Assert.Equal(HttpStatusCode.OK,(await\
+      \ client.GetAsync(\"/health/live\")).StatusCode);Assert.Equal(HttpStatusCode.OK,(await client.GetAsync(\"/health/ready\")).StatusCode);\n\
+      \        foreach(var path in new[]{\"/swagger/v1/swagger.json\",\"/swagger/index.html\",\"/docs\",\"/redoc\",\"/api/internal/insights/ingest\"\
+      })Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync(path)).StatusCode);\n        client.DefaultRequestHeaders.Add(\"X-Role\",\"\
+      SUPER_ADMIN\");client.DefaultRequestHeaders.Add(\"X-Tenant\",Guid.NewGuid().ToString());client.DefaultRequestHeaders.Add(\"X-Permission\"\
+      ,\"INSIGHTS_AUDIT_READ\");\n        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(\"/api/admin/insights/audit?start=2026-10-08T00:00:00Z&end=2026-10-09T00:00:00Z\"\
+      )).StatusCode);\n        await using var broken=Factory(\"Testing\",new(){{\"ConnectionStrings:DefaultConnection\",\"Host=127.0.0.1;Port=1;Database=insights_audit_db;Username=test;Timeout=1\"\
+      }});using var offline=broken.CreateClient();\n        Assert.Equal(HttpStatusCode.OK,(await offline.GetAsync(\"/health/live\")).StatusCode);Assert.Equal(HttpStatusCode.ServiceUnavailable,(await\
+      \ offline.GetAsync(\"/health/ready\")).StatusCode);\n        await using var development=Factory(\"Development\");using var docs=development.CreateClient();using\
+      \ var json=JsonDocument.Parse(await docs.GetStringAsync(\"/swagger/v1/swagger.json\"));\n        Assert.True(json.RootElement.GetProperty(\"\
+      paths\").TryGetProperty(\"/api/insights/tenants/{tenantId}/engagement\",out _));\n        Assert.DoesNotContain(json.RootElement.GetProperty(\"\
+      paths\").EnumerateObject(),x=>x.Name.Contains(\"/internal/\"));\n    }\n    [Fact] public async Task Rs256Identity_IsFollowedByLiveIamRevocationScopeAndDependencyChecks()\n\
+      \    {\n        using var rsa=RSA.Create(2048);var account=Guid.NewGuid();var tenant=Guid.NewGuid();var iam=new LiveIam(account,tenant);\n\
+      \        var settings=new Dictionary<string,string?>{{\"InsightsUserAuthentication:Issuer\",\"urn:iam:test\"},{\"InsightsUserAuthentication:Audience\"\
+      ,\"bizconnect\"},{\"InsightsUserAuthentication:KeyId\",\"iam-test\"},{\"InsightsUserAuthentication:PublicKeyPem\",rsa.ExportSubjectPublicKeyInfoPem()},{\"\
+      InsightsUserAuthentication:IamBaseUrl\",\"https://iam.example/\"},{\"InsightsUserAuthentication:AllowedAuthority\",\"iam.example\"}};\n\
+      \        await using var host=Factory(\"Testing\",settings,iam);using var client=host.CreateClient(new(){AllowAutoRedirect=false});\n  \
+      \      var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();var token=new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor{\n\
+      \            Issuer=\"urn:iam:test\",Audience=\"bizconnect\",SigningCredentials=new(new RsaSecurityKey(rsa){KeyId=\"iam-test\"},SecurityAlgorithms.RsaSha256),\n\
+      \            Claims=new Dictionary<string,object>{{\"sub\",account.ToString()},{\"sid\",Guid.NewGuid().ToString()},{\"sst\",Guid.NewGuid().ToString()},{\"\
+      jti\",Guid.NewGuid().ToString()},{\"iat\",now},{\"nbf\",now},{\"exp\",now+300}}});\n        client.DefaultRequestHeaders.Authorization=new(\"\
+      Bearer\",token);var correlation=Guid.NewGuid().ToString();client.DefaultRequestHeaders.Add(\"X-Correlation-Id\",correlation);\n        var\
+      \ route=$\"/api/insights/tenants/{tenant}/reports/MEMBERSHIP?start=2026-10-08T00:00:00Z&end=2026-10-09T00:00:00Z\";\n        using var response=await\
+      \ client.GetAsync(route);Assert.True(response.StatusCode==HttpStatusCode.OK,await response.Content.ReadAsStringAsync());Assert.Equal(correlation,Assert.Single(response.Headers.GetValues(\"\
+      X-Correlation-Id\")));\n        Assert.Equal(HttpStatusCode.ServiceUnavailable,(await client.GetAsync(route.Replace(tenant.ToString(),Guid.NewGuid().ToString()))).StatusCode);\
+      \ // Malformed scope response fails closed as 503 below, not a grant.\n        iam.Allowed=false;Assert.Equal(HttpStatusCode.Forbidden,(await\
+      \ client.GetAsync(route)).StatusCode);\n        iam.Offline=true;Assert.Equal(HttpStatusCode.ServiceUnavailable,(await client.GetAsync(route)).StatusCode);\n\
+      \        client.DefaultRequestHeaders.Authorization=new(\"Bearer\",\"invalid\");Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(route)).StatusCode);\n\
+      \    }\n}\n"
+    source_context_snapshot_id: INS-SRC-24028b9ea198e1c1
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+  - test_case_id: INS-IT-003
+    service_code: INS
+    feature: Audit search
+    requirement_area: Audit search
+    function_name: Audit search
+    sheet_name_hint: Insights - Audit search
+    description: Search audit by exact tenant and correlation without recursively creating evidence on every stored-row read.
+    test_requirement: Search audit by exact tenant and correlation without recursively creating evidence on every stored-row read.
+    preconditions:
+    - Use the isolated Insights-owned PostgreSQL normal-role connection in INSIGHTS_TEST_DB_CONNECTION.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Ingest same-correlation events for two tenants.
+    - Query Tenant A with page size 1.
+    - Append one privileged search action.
+    - Repeat the underlying stored-row query twice.
+    expected_results:
+    - Cross-tenant event is excluded; initial total is 1 and then 2; repeated read never increases the total.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
+    - TENANT_ISOLATION
+    - PRIVACY
+    - DATA_INTEGRITY
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
+    source_test_line: 64
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003600.trx
+    scenario_source: "using System.Security.Cryptography;\nusing BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\n\
+      using BizConnect.InsightsAudit.Infrastructure.Exports;\nusing Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n\
+      \    {\n        await using var db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\
+      \" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await db.MetricDefinitions.CountAsync());\n\
+      \        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n\
+      \        Assert.False(await db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n        foreach(var sql in new[]{\"\
+      UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n\
+      \            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"TRUNCATE \\\"AuditEvent\\\
+      \"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n\
+      \    }\n    [Fact] public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return await f.Store(db).IngestAsync(e,default);}));\n\
+      \        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await\
+      \ check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n\
+      \    {\n        var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n        var rejected=e with{EventId=Guid.NewGuid(),Action=\"\
+      Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n        Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m\
+      \ with{Producer=\"billing-payment-service\"},default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n\
+      \        await store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n\
+      \        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n\
+      \    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n    {\n        var fact=new\
+      \ AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,123.4567m,\"HIGH\",null,f.Clock.Current);await using var db=f.Open();var store=f.Store(db);\n\
+      \        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"REPLAY\",await store.RiskAsync(fact,default));\n \
+      \       Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n        Assert.Equal(123.4567m,Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n\
+      \        Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"UNKNOWN\"));\n    }\n\
+      \    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid())\
+      \ with{CorrelationId=e.CorrelationId},default);\n        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+      \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total); //\
+      \ Reading never recursively appends.\n    }\n    [Theory][InlineData(\"CSV\")][InlineData(\"XLSX\")][InlineData(\"PDF\")]\n    public async\
+      \ Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format)\n    {\n        var tenant=Guid.NewGuid();var\
+      \ actor=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);await store.CaptureAsync(m,default);\n \
+      \       var queued=await store.QueueAsync(tenant,actor,new(\"MEMBERSHIP\",format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
+      READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
+      \        Assert.Null(await store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await\
+      \ Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string key,byte[] bytes,CancellationToken\
+      \ ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]> ReadAsync(string key,CancellationToken ct)=>throw new\
+      \ IOException(\"Storage unavailable.\");\n        public void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n        var e=f.Evidence(tenant);await\
+      \ store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\";await db.SaveChangesAsync();\n\
+      \        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n\
+      \        Assert.Equal(1,counts.Sum());var bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n   \
+      \     await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n        Assert.Equal(\"\
+      FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n    }\n}\n"
+    source_context_snapshot_id: INS-SRC-c72be4574697d1ad
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+  - test_case_id: INS-IT-004
+    service_code: INS
+    feature: Inbox replay
+    requirement_area: Inbox replay
+    function_name: Inbox replay
+    sheet_name_hint: Insights - Inbox replay
+    description: Prevent four concurrent deliveries from committing duplicate durable audit evidence.
+    test_requirement: Prevent four concurrent deliveries from committing duplicate durable audit evidence.
+    preconditions:
+    - Use the isolated Insights-owned PostgreSQL normal-role connection in INSIGHTS_TEST_DB_CONNECTION.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Construct one source envelope with a unique event ID.
+    - Deliver it through four independent PostgreSQL contexts concurrently.
+    - Count successful processing results, Inbox receipts and AuditEvent rows.
+    expected_results:
+    - Exactly one delivery applies; exactly one Inbox and AuditEvent row persist.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
+    - CONCURRENCY
+    - IDEMPOTENCY
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.ConcurrentInboxReplay_CommitsExactlyOneEvidence
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
+    source_test_line: 26
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003600.trx
+    scenario_source: "using System.Security.Cryptography;\nusing BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\n\
+      using BizConnect.InsightsAudit.Infrastructure.Exports;\nusing Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n\
+      \    {\n        await using var db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\
+      \" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await db.MetricDefinitions.CountAsync());\n\
+      \        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n\
+      \        Assert.False(await db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n        foreach(var sql in new[]{\"\
+      UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n\
+      \            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"TRUNCATE \\\"AuditEvent\\\
+      \"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n\
+      \    }\n    [Fact] public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return await f.Store(db).IngestAsync(e,default);}));\n\
+      \        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await\
+      \ check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n\
+      \    {\n        var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n        var rejected=e with{EventId=Guid.NewGuid(),Action=\"\
+      Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n        Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m\
+      \ with{Producer=\"billing-payment-service\"},default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n\
+      \        await store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n\
+      \        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n\
+      \    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n    {\n        var fact=new\
+      \ AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,123.4567m,\"HIGH\",null,f.Clock.Current);await using var db=f.Open();var store=f.Store(db);\n\
+      \        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"REPLAY\",await store.RiskAsync(fact,default));\n \
+      \       Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n        Assert.Equal(123.4567m,Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n\
+      \        Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"UNKNOWN\"));\n    }\n\
+      \    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid())\
+      \ with{CorrelationId=e.CorrelationId},default);\n        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+      \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total); //\
+      \ Reading never recursively appends.\n    }\n    [Theory][InlineData(\"CSV\")][InlineData(\"XLSX\")][InlineData(\"PDF\")]\n    public async\
+      \ Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format)\n    {\n        var tenant=Guid.NewGuid();var\
+      \ actor=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);await store.CaptureAsync(m,default);\n \
+      \       var queued=await store.QueueAsync(tenant,actor,new(\"MEMBERSHIP\",format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
+      READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
+      \        Assert.Null(await store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await\
+      \ Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string key,byte[] bytes,CancellationToken\
+      \ ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]> ReadAsync(string key,CancellationToken ct)=>throw new\
+      \ IOException(\"Storage unavailable.\");\n        public void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n        var e=f.Evidence(tenant);await\
+      \ store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\";await db.SaveChangesAsync();\n\
+      \        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n\
+      \        Assert.Equal(1,counts.Sum());var bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n   \
+      \     await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n        Assert.Equal(\"\
+      FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n    }\n}\n"
+    source_context_snapshot_id: INS-SRC-c72be4574697d1ad
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+  - test_case_id: INS-IT-005
+    service_code: INS
+    feature: Ingestion privacy
+    requirement_area: Ingestion privacy
+    function_name: Ingestion privacy
+    sheet_name_hint: Insights - Ingestion privacy
+    description: Reject conflicting replay and malformed secret-like evidence before storing unsafe data.
+    test_requirement: Reject conflicting replay and malformed secret-like evidence before storing unsafe data.
+    preconditions:
+    - Use the isolated Insights-owned PostgreSQL normal-role connection in INSIGHTS_TEST_DB_CONNECTION.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Ingest one minimized owner envelope.
+    - Replay its ID with a different result.
+    - Submit a new ID with a malformed action containing token-like text.
+    - Read persisted Inbox and AuditEvent state.
+    expected_results:
+    - Conflicting and unsafe inputs fail; unsafe event has no Inbox row; no extensible metadata/private text is persisted.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
+    - SECURITY
+    - IDEMPOTENCY
+    - PRIVACY
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
+    source_test_line: 32
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003600.trx
+    scenario_source: "using System.Security.Cryptography;\nusing BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\n\
+      using BizConnect.InsightsAudit.Infrastructure.Exports;\nusing Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n\
+      \    {\n        await using var db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\
+      \" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await db.MetricDefinitions.CountAsync());\n\
+      \        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n\
+      \        Assert.False(await db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n        foreach(var sql in new[]{\"\
+      UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n\
+      \            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"TRUNCATE \\\"AuditEvent\\\
+      \"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n\
+      \    }\n    [Fact] public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return await f.Store(db).IngestAsync(e,default);}));\n\
+      \        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await\
+      \ check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n\
+      \    {\n        var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n        var rejected=e with{EventId=Guid.NewGuid(),Action=\"\
+      Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n        Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m\
+      \ with{Producer=\"billing-payment-service\"},default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n\
+      \        await store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n\
+      \        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n\
+      \    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n    {\n        var fact=new\
+      \ AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,123.4567m,\"HIGH\",null,f.Clock.Current);await using var db=f.Open();var store=f.Store(db);\n\
+      \        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"REPLAY\",await store.RiskAsync(fact,default));\n \
+      \       Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n        Assert.Equal(123.4567m,Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n\
+      \        Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"UNKNOWN\"));\n    }\n\
+      \    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid())\
+      \ with{CorrelationId=e.CorrelationId},default);\n        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+      \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total); //\
+      \ Reading never recursively appends.\n    }\n    [Theory][InlineData(\"CSV\")][InlineData(\"XLSX\")][InlineData(\"PDF\")]\n    public async\
+      \ Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format)\n    {\n        var tenant=Guid.NewGuid();var\
+      \ actor=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);await store.CaptureAsync(m,default);\n \
+      \       var queued=await store.QueueAsync(tenant,actor,new(\"MEMBERSHIP\",format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
+      READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
+      \        Assert.Null(await store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await\
+      \ Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string key,byte[] bytes,CancellationToken\
+      \ ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]> ReadAsync(string key,CancellationToken ct)=>throw new\
+      \ IOException(\"Storage unavailable.\");\n        public void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n        var e=f.Evidence(tenant);await\
+      \ store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\";await db.SaveChangesAsync();\n\
+      \        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n\
+      \        Assert.Equal(1,counts.Sum());var bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n   \
+      \     await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n        Assert.Equal(\"\
+      FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n    }\n}\n"
+    source_context_snapshot_id: INS-SRC-c72be4574697d1ad
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+  - test_case_id: INS-IT-006
+    service_code: INS
+    feature: Export recovery
+    requirement_area: Export recovery
+    function_name: Export recovery
+    sheet_name_hint: Insights - Export recovery
+    description: Recover a PROCESSING audit export safely across two workers and preserve FAILED when storage is unavailable.
+    test_requirement: Recover a PROCESSING audit export safely across two workers and preserve FAILED when storage is unavailable.
+    preconditions:
+    - Use the isolated Insights-owned PostgreSQL normal-role connection in INSIGHTS_TEST_DB_CONNECTION.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Ingest one tenant audit event and queue a correlation-filtered audit export.
+    - Persist PROCESSING to simulate a crashed worker.
+    - Run two independent worker contexts concurrently.
+    - Download the resulting CSV.
+    - Queue another audit job with an unavailable storage adapter.
+    expected_results:
+    - Exactly one worker completes recovery. CSV includes the permitted resource. Unavailable storage leaves the second job FAILED.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
+    - CONCURRENCY
+    - RELIABILITY
+    - FAILURE_HANDLING
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
+    source_test_line: 90
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003600.trx
+    scenario_source: "using System.Security.Cryptography;\nusing BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\n\
+      using BizConnect.InsightsAudit.Infrastructure.Exports;\nusing Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n\
+      \    {\n        await using var db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\
+      \" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await db.MetricDefinitions.CountAsync());\n\
+      \        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n\
+      \        Assert.False(await db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n        foreach(var sql in new[]{\"\
+      UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n\
+      \            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"TRUNCATE \\\"AuditEvent\\\
+      \"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n\
+      \    }\n    [Fact] public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return await f.Store(db).IngestAsync(e,default);}));\n\
+      \        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await\
+      \ check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n\
+      \    {\n        var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n        var rejected=e with{EventId=Guid.NewGuid(),Action=\"\
+      Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n        Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m\
+      \ with{Producer=\"billing-payment-service\"},default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n\
+      \        await store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n\
+      \        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n\
+      \    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n    {\n        var fact=new\
+      \ AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,123.4567m,\"HIGH\",null,f.Clock.Current);await using var db=f.Open();var store=f.Store(db);\n\
+      \        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"REPLAY\",await store.RiskAsync(fact,default));\n \
+      \       Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n        Assert.Equal(123.4567m,Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n\
+      \        Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"UNKNOWN\"));\n    }\n\
+      \    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid())\
+      \ with{CorrelationId=e.CorrelationId},default);\n        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+      \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total); //\
+      \ Reading never recursively appends.\n    }\n    [Theory][InlineData(\"CSV\")][InlineData(\"XLSX\")][InlineData(\"PDF\")]\n    public async\
+      \ Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format)\n    {\n        var tenant=Guid.NewGuid();var\
+      \ actor=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);await store.CaptureAsync(m,default);\n \
+      \       var queued=await store.QueueAsync(tenant,actor,new(\"MEMBERSHIP\",format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
+      READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
+      \        Assert.Null(await store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await\
+      \ Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string key,byte[] bytes,CancellationToken\
+      \ ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]> ReadAsync(string key,CancellationToken ct)=>throw new\
+      \ IOException(\"Storage unavailable.\");\n        public void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n        var e=f.Evidence(tenant);await\
+      \ store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\";await db.SaveChangesAsync();\n\
+      \        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n\
+      \        Assert.Equal(1,counts.Sum());var bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n   \
+      \     await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n        Assert.Equal(\"\
+      FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n    }\n}\n"
+    source_context_snapshot_id: INS-SRC-c72be4574697d1ad
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+  - test_case_id: INS-IT-007
+    service_code: INS
+    feature: Owned schema
+    requirement_area: Owned schema
+    function_name: Owned schema
+    sheet_name_hint: Insights - Owned schema
+    description: Verify the exact owned schema, normal role and immutable audit evidence through both EF and direct PostgreSQL statements.
+    test_requirement: Verify the exact owned schema, normal role and immutable audit evidence through both EF and direct PostgreSQL statements.
+    preconditions:
+    - Use the isolated Insights-owned PostgreSQL normal-role connection in INSIGHTS_TEST_DB_CONNECTION.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Apply the migration to an isolated normal-role database.
+    - Measure columns, model entities, migrations and role privileges.
+    - Ingest one evidence event.
+    - Attempt SQL UPDATE, DELETE, TRUNCATE and an EF mutation.
+    expected_results:
+    - Eight tables, 86 columns, one migration and no model drift. Role is not superuser. All evidence mutations are rejected.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
+    - DATA_INTEGRITY
+    - SECURITY
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
+    source_test_line: 12
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003600.trx
+    scenario_source: "using System.Security.Cryptography;\nusing BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\n\
+      using BizConnect.InsightsAudit.Infrastructure.Exports;\nusing Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n\
+      \    {\n        await using var db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\
+      \" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await db.MetricDefinitions.CountAsync());\n\
+      \        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n\
+      \        Assert.False(await db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n        foreach(var sql in new[]{\"\
+      UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n\
+      \            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"TRUNCATE \\\"AuditEvent\\\
+      \"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n\
+      \    }\n    [Fact] public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return await f.Store(db).IngestAsync(e,default);}));\n\
+      \        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await\
+      \ check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n\
+      \    {\n        var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n        var rejected=e with{EventId=Guid.NewGuid(),Action=\"\
+      Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n        Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m\
+      \ with{Producer=\"billing-payment-service\"},default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n\
+      \        await store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n\
+      \        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n\
+      \    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n    {\n        var fact=new\
+      \ AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,123.4567m,\"HIGH\",null,f.Clock.Current);await using var db=f.Open();var store=f.Store(db);\n\
+      \        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"REPLAY\",await store.RiskAsync(fact,default));\n \
+      \       Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n        Assert.Equal(123.4567m,Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n\
+      \        Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"UNKNOWN\"));\n    }\n\
+      \    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid())\
+      \ with{CorrelationId=e.CorrelationId},default);\n        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+      \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total); //\
+      \ Reading never recursively appends.\n    }\n    [Theory][InlineData(\"CSV\")][InlineData(\"XLSX\")][InlineData(\"PDF\")]\n    public async\
+      \ Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format)\n    {\n        var tenant=Guid.NewGuid();var\
+      \ actor=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);await store.CaptureAsync(m,default);\n \
+      \       var queued=await store.QueueAsync(tenant,actor,new(\"MEMBERSHIP\",format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
+      READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
+      \        Assert.Null(await store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await\
+      \ Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string key,byte[] bytes,CancellationToken\
+      \ ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]> ReadAsync(string key,CancellationToken ct)=>throw new\
+      \ IOException(\"Storage unavailable.\");\n        public void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n        var e=f.Evidence(tenant);await\
+      \ store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\";await db.SaveChangesAsync();\n\
+      \        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n\
+      \        Assert.Equal(1,counts.Sum());var bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n   \
+      \     await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n        Assert.Equal(\"\
+      FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n    }\n}\n"
+    source_context_snapshot_id: INS-SRC-c72be4574697d1ad
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+  - test_case_id: INS-IT-008
+    service_code: INS
+    feature: Report export
+    requirement_area: Report export
+    function_name: Report export
+    sheet_name_hint: Insights - Report export
+    description: Process a real asynchronous report file and enforce exact scope, requester, checksum and expiry.
+    test_requirement: Process a real asynchronous report file and enforce exact scope, requester, checksum and expiry.
+    preconditions:
+    - Use the isolated Insights-owned PostgreSQL normal-role connection in INSIGHTS_TEST_DB_CONNECTION.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Capture one authoritative-style membership metric through the local owner port.
+    - Request the selected report format and inspect QUEUED.
+    - Run the background processing port and download READY output.
+    - Compare SHA-256; query another tenant/requester.
+    - Advance the controlled clock to exact expiry and run cleanup.
+    expected_results:
+    - Real nonempty file is READY with a matching checksum. Other scope/requester cannot retrieve it. Exact expiry blocks download and owned file
+      is removed.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
+    - DATA_INTEGRITY
+    - AUTHORIZATION
+    - TENANT_ISOLATION
+    - LIFECYCLE
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: 'BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(format:
+      "CSV")'
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
+    source_test_line: 75
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003600.trx
+    scenario_source: "using System.Security.Cryptography;\nusing BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\n\
+      using BizConnect.InsightsAudit.Infrastructure.Exports;\nusing Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n\
+      \    {\n        await using var db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\
+      \" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await db.MetricDefinitions.CountAsync());\n\
+      \        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n\
+      \        Assert.False(await db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n        foreach(var sql in new[]{\"\
+      UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n\
+      \            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"TRUNCATE \\\"AuditEvent\\\
+      \"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n\
+      \    }\n    [Fact] public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return await f.Store(db).IngestAsync(e,default);}));\n\
+      \        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await\
+      \ check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n\
+      \    {\n        var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n        var rejected=e with{EventId=Guid.NewGuid(),Action=\"\
+      Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n        Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m\
+      \ with{Producer=\"billing-payment-service\"},default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n\
+      \        await store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n\
+      \        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n\
+      \    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n    {\n        var fact=new\
+      \ AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,123.4567m,\"HIGH\",null,f.Clock.Current);await using var db=f.Open();var store=f.Store(db);\n\
+      \        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"REPLAY\",await store.RiskAsync(fact,default));\n \
+      \       Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n        Assert.Equal(123.4567m,Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n\
+      \        Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"UNKNOWN\"));\n    }\n\
+      \    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid())\
+      \ with{CorrelationId=e.CorrelationId},default);\n        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+      \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total); //\
+      \ Reading never recursively appends.\n    }\n    [Theory][InlineData(\"CSV\")][InlineData(\"XLSX\")][InlineData(\"PDF\")]\n    public async\
+      \ Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format)\n    {\n        var tenant=Guid.NewGuid();var\
+      \ actor=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);await store.CaptureAsync(m,default);\n \
+      \       var queued=await store.QueueAsync(tenant,actor,new(\"MEMBERSHIP\",format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
+      READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
+      \        Assert.Null(await store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await\
+      \ Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string key,byte[] bytes,CancellationToken\
+      \ ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]> ReadAsync(string key,CancellationToken ct)=>throw new\
+      \ IOException(\"Storage unavailable.\");\n        public void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n        var e=f.Evidence(tenant);await\
+      \ store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\";await db.SaveChangesAsync();\n\
+      \        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n\
+      \        Assert.Equal(1,counts.Sum());var bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n   \
+      \     await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n        Assert.Equal(\"\
+      FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n    }\n}\n"
+    source_context_snapshot_id: INS-SRC-c72be4574697d1ad
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+    runner_data_row: 'format: "CSV"'
+  - test_case_id: INS-IT-009
+    service_code: INS
+    feature: Report export
+    requirement_area: Report export
+    function_name: Report export
+    sheet_name_hint: Insights - Report export
+    description: Process a real asynchronous report file and enforce exact scope, requester, checksum and expiry.
+    test_requirement: Process a real asynchronous report file and enforce exact scope, requester, checksum and expiry.
+    preconditions:
+    - Use the isolated Insights-owned PostgreSQL normal-role connection in INSIGHTS_TEST_DB_CONNECTION.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Capture one authoritative-style membership metric through the local owner port.
+    - Request the selected report format and inspect QUEUED.
+    - Run the background processing port and download READY output.
+    - Compare SHA-256; query another tenant/requester.
+    - Advance the controlled clock to exact expiry and run cleanup.
+    expected_results:
+    - Real nonempty file is READY with a matching checksum. Other scope/requester cannot retrieve it. Exact expiry blocks download and owned file
+      is removed.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
+    - DATA_INTEGRITY
+    - AUTHORIZATION
+    - TENANT_ISOLATION
+    - LIFECYCLE
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: 'BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(format:
+      "PDF")'
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
+    source_test_line: 75
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003600.trx
+    scenario_source: "using System.Security.Cryptography;\nusing BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\n\
+      using BizConnect.InsightsAudit.Infrastructure.Exports;\nusing Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n\
+      \    {\n        await using var db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\
+      \" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await db.MetricDefinitions.CountAsync());\n\
+      \        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n\
+      \        Assert.False(await db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n        foreach(var sql in new[]{\"\
+      UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n\
+      \            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"TRUNCATE \\\"AuditEvent\\\
+      \"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n\
+      \    }\n    [Fact] public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return await f.Store(db).IngestAsync(e,default);}));\n\
+      \        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await\
+      \ check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n\
+      \    {\n        var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n        var rejected=e with{EventId=Guid.NewGuid(),Action=\"\
+      Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n        Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m\
+      \ with{Producer=\"billing-payment-service\"},default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n\
+      \        await store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n\
+      \        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n\
+      \    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n    {\n        var fact=new\
+      \ AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,123.4567m,\"HIGH\",null,f.Clock.Current);await using var db=f.Open();var store=f.Store(db);\n\
+      \        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"REPLAY\",await store.RiskAsync(fact,default));\n \
+      \       Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n        Assert.Equal(123.4567m,Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n\
+      \        Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"UNKNOWN\"));\n    }\n\
+      \    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid())\
+      \ with{CorrelationId=e.CorrelationId},default);\n        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+      \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total); //\
+      \ Reading never recursively appends.\n    }\n    [Theory][InlineData(\"CSV\")][InlineData(\"XLSX\")][InlineData(\"PDF\")]\n    public async\
+      \ Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format)\n    {\n        var tenant=Guid.NewGuid();var\
+      \ actor=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);await store.CaptureAsync(m,default);\n \
+      \       var queued=await store.QueueAsync(tenant,actor,new(\"MEMBERSHIP\",format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
+      READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
+      \        Assert.Null(await store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await\
+      \ Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string key,byte[] bytes,CancellationToken\
+      \ ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]> ReadAsync(string key,CancellationToken ct)=>throw new\
+      \ IOException(\"Storage unavailable.\");\n        public void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n        var e=f.Evidence(tenant);await\
+      \ store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\";await db.SaveChangesAsync();\n\
+      \        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n\
+      \        Assert.Equal(1,counts.Sum());var bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n   \
+      \     await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n        Assert.Equal(\"\
+      FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n    }\n}\n"
+    source_context_snapshot_id: INS-SRC-c72be4574697d1ad
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+    runner_data_row: 'format: "PDF"'
+  - test_case_id: INS-IT-010
+    service_code: INS
+    feature: Report export
+    requirement_area: Report export
+    function_name: Report export
+    sheet_name_hint: Insights - Report export
+    description: Process a real asynchronous report file and enforce exact scope, requester, checksum and expiry.
+    test_requirement: Process a real asynchronous report file and enforce exact scope, requester, checksum and expiry.
+    preconditions:
+    - Use the isolated Insights-owned PostgreSQL normal-role connection in INSIGHTS_TEST_DB_CONNECTION.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Capture one authoritative-style membership metric through the local owner port.
+    - Request the selected report format and inspect QUEUED.
+    - Run the background processing port and download READY output.
+    - Compare SHA-256; query another tenant/requester.
+    - Advance the controlled clock to exact expiry and run cleanup.
+    expected_results:
+    - Real nonempty file is READY with a matching checksum. Other scope/requester cannot retrieve it. Exact expiry blocks download and owned file
+      is removed.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
+    - DATA_INTEGRITY
+    - AUTHORIZATION
+    - TENANT_ISOLATION
+    - LIFECYCLE
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: 'BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(format:
+      "XLSX")'
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
+    source_test_line: 75
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003600.trx
+    scenario_source: "using System.Security.Cryptography;\nusing BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\n\
+      using BizConnect.InsightsAudit.Infrastructure.Exports;\nusing Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n\
+      \    {\n        await using var db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\
+      \" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await db.MetricDefinitions.CountAsync());\n\
+      \        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n\
+      \        Assert.False(await db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n        foreach(var sql in new[]{\"\
+      UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n\
+      \            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"TRUNCATE \\\"AuditEvent\\\
+      \"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n\
+      \    }\n    [Fact] public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return await f.Store(db).IngestAsync(e,default);}));\n\
+      \        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await\
+      \ check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n\
+      \    {\n        var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n        var rejected=e with{EventId=Guid.NewGuid(),Action=\"\
+      Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n        Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m\
+      \ with{Producer=\"billing-payment-service\"},default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n\
+      \        await store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n\
+      \        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n\
+      \    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n    {\n        var fact=new\
+      \ AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,123.4567m,\"HIGH\",null,f.Clock.Current);await using var db=f.Open();var store=f.Store(db);\n\
+      \        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"REPLAY\",await store.RiskAsync(fact,default));\n \
+      \       Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n        Assert.Equal(123.4567m,Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n\
+      \        Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"UNKNOWN\"));\n    }\n\
+      \    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid())\
+      \ with{CorrelationId=e.CorrelationId},default);\n        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+      \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total); //\
+      \ Reading never recursively appends.\n    }\n    [Theory][InlineData(\"CSV\")][InlineData(\"XLSX\")][InlineData(\"PDF\")]\n    public async\
+      \ Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format)\n    {\n        var tenant=Guid.NewGuid();var\
+      \ actor=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);await store.CaptureAsync(m,default);\n \
+      \       var queued=await store.QueueAsync(tenant,actor,new(\"MEMBERSHIP\",format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
+      READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
+      \        Assert.Null(await store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await\
+      \ Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string key,byte[] bytes,CancellationToken\
+      \ ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]> ReadAsync(string key,CancellationToken ct)=>throw new\
+      \ IOException(\"Storage unavailable.\");\n        public void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n        var e=f.Evidence(tenant);await\
+      \ store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\";await db.SaveChangesAsync();\n\
+      \        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n\
+      \        Assert.Equal(1,counts.Sum());var bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n   \
+      \     await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n        Assert.Equal(\"\
+      FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n    }\n}\n"
+    source_context_snapshot_id: INS-SRC-c72be4574697d1ad
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+    runner_data_row: 'format: "XLSX"'
+  - test_case_id: INS-IT-011
+    service_code: INS
+    feature: Risk persistence port
+    requirement_area: Risk persistence port
+    function_name: Risk persistence port
+    sheet_name_hint: Insights - Risk persistence port
+    description: Verify local storage of an externally supplied numeric AI fact without assigning an invented score scale or allowing stale replacement.
+    test_requirement: Verify local storage of an externally supplied numeric AI fact without assigning an invented score scale or allowing stale
+      replacement.
+    preconditions:
+    - Use the isolated Insights-owned PostgreSQL normal-role connection in INSIGHTS_TEST_DB_CONNECTION.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Invoke the internal persistence port with score 123.4567 and HIGH risk.
+    - Replay the same fact, then an older timestamp.
+    - Submit a conflicting score at the same timestamp.
+    - Read the intended tenant and an unrelated tenant.
+    expected_results:
+    - APPLIED, REPLAY and STALE outcomes are distinct. Conflicting equal timestamp is rejected; score is retained; unrelated tenant sees nothing.
+      This does not prove a compatible live AI producer.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
+    - DATA_INTEGRITY
+    - TENANT_ISOLATION
+    - IDEMPOTENCY
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
+    source_test_line: 52
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003600.trx
+    scenario_source: "using System.Security.Cryptography;\nusing BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\n\
+      using BizConnect.InsightsAudit.Infrastructure.Exports;\nusing Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n\
+      \    {\n        await using var db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\
+      \" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await db.MetricDefinitions.CountAsync());\n\
+      \        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n\
+      \        Assert.False(await db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n        foreach(var sql in new[]{\"\
+      UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n\
+      \            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"TRUNCATE \\\"AuditEvent\\\
+      \"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n\
+      \    }\n    [Fact] public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return await f.Store(db).IngestAsync(e,default);}));\n\
+      \        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await\
+      \ check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n\
+      \    {\n        var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n        var rejected=e with{EventId=Guid.NewGuid(),Action=\"\
+      Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n        Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m\
+      \ with{Producer=\"billing-payment-service\"},default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n\
+      \        await store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n\
+      \        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n\
+      \    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n    {\n        var fact=new\
+      \ AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,123.4567m,\"HIGH\",null,f.Clock.Current);await using var db=f.Open();var store=f.Store(db);\n\
+      \        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"REPLAY\",await store.RiskAsync(fact,default));\n \
+      \       Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n        Assert.Equal(123.4567m,Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n\
+      \        Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"UNKNOWN\"));\n    }\n\
+      \    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid())\
+      \ with{CorrelationId=e.CorrelationId},default);\n        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+      \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total); //\
+      \ Reading never recursively appends.\n    }\n    [Theory][InlineData(\"CSV\")][InlineData(\"XLSX\")][InlineData(\"PDF\")]\n    public async\
+      \ Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format)\n    {\n        var tenant=Guid.NewGuid();var\
+      \ actor=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);await store.CaptureAsync(m,default);\n \
+      \       var queued=await store.QueueAsync(tenant,actor,new(\"MEMBERSHIP\",format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
+      READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
+      \        Assert.Null(await store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await\
+      \ Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string key,byte[] bytes,CancellationToken\
+      \ ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]> ReadAsync(string key,CancellationToken ct)=>throw new\
+      \ IOException(\"Storage unavailable.\");\n        public void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n        var e=f.Evidence(tenant);await\
+      \ store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\";await db.SaveChangesAsync();\n\
+      \        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n\
+      \        Assert.Equal(1,counts.Sum());var bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n   \
+      \     await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n        Assert.Equal(\"\
+      FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n    }\n}\n"
+    source_context_snapshot_id: INS-SRC-c72be4574697d1ad
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+  - test_case_id: INS-IT-012
+    service_code: INS
+    feature: Metric snapshots
+    requirement_area: Metric snapshots
+    function_name: Metric snapshots
+    sheet_name_hint: Insights - Metric snapshots
+    description: Preserve source ownership, deterministic snapshot identity, freshness and honest current/previous gauge comparison.
+    test_requirement: Preserve source ownership, deterministic snapshot identity, freshness and honest current/previous gauge comparison.
+    preconditions:
+    - Use the isolated Insights-owned PostgreSQL normal-role connection in INSIGHTS_TEST_DB_CONNECTION.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Reject a membership metric claiming Billing ownership.
+    - Capture, replay and update Tenant A membership gauge.
+    - Submit an older capture and a previous-day gauge.
+    - Query current/previous periods and another tenant.
+    expected_results:
+    - Current gauge is 5, previous gauge 2; stale value 99 cannot replace it. Exactly two period snapshots exist. Other tenant has no data.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
+    - DATA_INTEGRITY
+    - TENANT_ISOLATION
+    - IDEMPOTENCY
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
+    source_test_line: 40
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003600.trx
+    scenario_source: "using System.Security.Cryptography;\nusing BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\n\
+      using BizConnect.InsightsAudit.Infrastructure.Exports;\nusing Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n\
+      \    {\n        await using var db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\
+      \" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await db.MetricDefinitions.CountAsync());\n\
+      \        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n\
+      \        Assert.False(await db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n        foreach(var sql in new[]{\"\
+      UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n\
+      \            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"TRUNCATE \\\"AuditEvent\\\
+      \"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n\
+      \    }\n    [Fact] public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return await f.Store(db).IngestAsync(e,default);}));\n\
+      \        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await\
+      \ check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n\
+      \    {\n        var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n        var rejected=e with{EventId=Guid.NewGuid(),Action=\"\
+      Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n        Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m\
+      \ with{Producer=\"billing-payment-service\"},default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n\
+      \        await store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n\
+      \        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n\
+      \    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n    {\n        var fact=new\
+      \ AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,123.4567m,\"HIGH\",null,f.Clock.Current);await using var db=f.Open();var store=f.Store(db);\n\
+      \        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"REPLAY\",await store.RiskAsync(fact,default));\n \
+      \       Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n        Assert.Equal(123.4567m,Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n\
+      \        Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"UNKNOWN\"));\n    }\n\
+      \    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n    {\n        var tenant=Guid.NewGuid();var\
+      \ e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid())\
+      \ with{CorrelationId=e.CorrelationId},default);\n        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+      \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total); //\
+      \ Reading never recursively appends.\n    }\n    [Theory][InlineData(\"CSV\")][InlineData(\"XLSX\")][InlineData(\"PDF\")]\n    public async\
+      \ Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format)\n    {\n        var tenant=Guid.NewGuid();var\
+      \ actor=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);await store.CaptureAsync(m,default);\n \
+      \       var queued=await store.QueueAsync(tenant,actor,new(\"MEMBERSHIP\",format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
+      READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
+      \        Assert.Null(await store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await\
+      \ Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string key,byte[] bytes,CancellationToken\
+      \ ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]> ReadAsync(string key,CancellationToken ct)=>throw new\
+      \ IOException(\"Storage unavailable.\");\n        public void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n        var e=f.Evidence(tenant);await\
+      \ store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\";await db.SaveChangesAsync();\n\
+      \        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n\
+      \        Assert.Equal(1,counts.Sum());var bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n   \
+      \     await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n        Assert.Equal(\"\
+      FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n    }\n}\n"
+    source_context_snapshot_id: INS-SRC-c72be4574697d1ad
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+  - test_case_id: INS-IT-013
+    service_code: INS
+    feature: Owner integration
+    requirement_area: Owner snapshot and audit projection
+    function_name: RunAsync
+    sheet_name_hint: Insights - Owner integration
+    description: Verify signed tenant-bound owner reads commit one snapshot and one evidence row, replay safely, preserve one correlation and
+      reject unknown private fields.
+    test_requirement: Authenticate the owner request and bound accepted fields; never broaden tenant scope or duplicate evidence.
+    preconditions:
+    - Isolated normal-role PostgreSQL Insights database.
+    - Synthetic signed RSA owner request with a stub HTTP owner; no real external service claim.
+    procedure:
+    - Create a tenant metric and minimized membership-history evidence.
+    - Write a temporary RSA key and configure the Company owner authority.
+    - Run the operator through the stub HTTP handler that validates RS256, audience, tenant and scope.
+    - Repeat the same data; inspect persisted rows.
+    - Request an unsupported platform scope and an unknown JSON field; inspect that no extra snapshot is written.
+    expected_results:
+    - One snapshot and evidence are stored; replay ingests zero new evidence.
+    - One correlation is preserved per run; wrong scope makes no HTTP call.
+    - Unknown fields fail closed; no private payload is accepted.
+    test_level: INTEGRATION
+    test_types:
+    - INTEGRATION
+    - SECURITY
+    - TENANT_ISOLATION
+    - IDEMPOTENCY
+    - DATA_INTEGRITY
+    - FAILURE_HANDLING
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final source verification; earlier development attempts are separately retained as diagnostic evidence.
+    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
+      score/risk source remains unavailable.
+    source_test_name: BizConnect.InsightsAudit.IntegrationTests.OwnerSyncWorkflow.SignedOwnerSync_EnforcesContractScopeCorrelationAndDurableReplay
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/OwnerSyncWorkflow.cs
+    source_test_line: 36
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Integration/OwnerProjectionSync.cs
+    evidence: .artifacts/insights-audit-integration/InsightsVerified_net8.0_20261009003600.trx
+    scenario_source: "using System.Net;\nusing System.Net.Http.Json;\nusing System.Security.Cryptography;\nusing BizConnect.InsightsAudit.Application;\n\
+      using BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Infrastructure.Integration;\nusing Microsoft.Extensions.Configuration;\n\
+      using Microsoft.EntityFrameworkCore;\nusing Microsoft.IdentityModel.JsonWebTokens;\nusing Microsoft.IdentityModel.Tokens;\nusing Xunit;\n\
+      namespace BizConnect.InsightsAudit.IntegrationTests;\n[Collection(\"PostgreSQL\")]\npublic sealed class OwnerSyncWorkflow(DatabaseFixture\
+      \ f)\n{\n    private sealed class OwnerHandler(RSA publicKey,OwnerMetric metric,OwnerEvidence evidence):HttpMessageHandler\n    {\n    \
+      \    public readonly HashSet<string> Correlations=[];\n        public int Calls;\n        public bool UnknownField;\n        protected override\
+      \ async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct){\n            Calls++;Assert.Equal(HttpMethod.Get,request.Method);\n\
+      \            Assert.Equal(\"localhost\",request.RequestUri!.Host);\n            Correlations.Add(request.Headers.GetValues(\"X-Correlation-Id\"\
+      ).Single());\n            var validated=await new JsonWebTokenHandler().ValidateTokenAsync(request.Headers.Authorization!.Parameter,new(){\n\
+      \                ValidateIssuer=true,ValidIssuer=\"insights-tests\",ValidateAudience=true,ValidAudience=\"company-membership-service\",\n\
+      \                ValidateIssuerSigningKey=true,IssuerSigningKey=new RsaSecurityKey(publicKey){KeyId=\"insights-test\",CryptoProviderFactory=new(){CacheSignatureProviders=false}},\n\
+      \                ValidAlgorithms=[SecurityAlgorithms.RsaSha256],ValidateLifetime=true,ClockSkew=TimeSpan.Zero});\n            Assert.True(validated.IsValid);var\
+      \ token=Assert.IsType<JsonWebToken>(validated.SecurityToken);\n            Assert.Equal(\"insights-audit-service\",token.Subject);Assert.Equal(metric.TenantId!.Value.ToString(\"\
+      D\"),token.GetPayloadValue<string>(\"tenant\"));\n            Assert.Equal(\"insights.read\",token.GetPayloadValue<string>(\"scope\"));\n\
+      \            if(UnknownField)return new(HttpStatusCode.OK){Content=JsonContent.Create(new[]{new{unexpected=\"Private content never accepted\"\
+      }})};\n            return new(HttpStatusCode.OK){Content=request.RequestUri.AbsolutePath.EndsWith(\"snapshot\",StringComparison.Ordinal)?JsonContent.Create(new[]{metric}):JsonContent.Create(new\
+      \ EvidencePage([evidence],null))};\n        }\n    }\n    [Fact]public async Task SignedOwnerSync_EnforcesContractScopeCorrelationAndDurableReplay()\n\
+      \    {\n        var tenant=Guid.NewGuid();var metric=f.Metric(tenant);var evidence=f.Evidence(tenant) with{EventType=\"company-membership-service.membership-history.v1\"\
+      };\n        var path=Path.Combine(Path.GetTempPath(),\"insights-test-key-\"+Guid.NewGuid().ToString(\"N\")+\".pem\");\n        using var\
+      \ key=RSA.Create(2048);using var publicKey=RSA.Create();publicKey.ImportParameters(key.ExportParameters(false));\n        try{\n       \
+      \     await File.WriteAllTextAsync(path,key.ExportPkcs8PrivateKeyPem());\n            var config=new ConfigurationBuilder().AddInMemoryCollection(new\
+      \ Dictionary<string,string?>{\n                [\"OwnerSync:Issuer\"]=\"insights-tests\",[\"OwnerSync:KeyId\"]=\"insights-test\",[\"OwnerSync:PrivateKeyPath\"\
+      ]=path,\n                [\"OwnerSync:AllowLocalHttp\"]=\"true\",[\"ASPNETCORE_ENVIRONMENT\"]=\"Development\",\n                [\"OwnerSync:company-membership-service:BaseUrl\"\
+      ]=\"http://localhost:42000/\",[\"OwnerSync:company-membership-service:AllowedAuthority\"]=\"localhost:42000\"}).Build();\n            using\
+      \ var handler=new OwnerHandler(publicKey,metric,evidence);using var http=new HttpClient(handler);\n            await using var db=f.Open();var\
+      \ sync=new OwnerProjectionSync(http,config,f.Store(db),TimeProvider.System);\n            var first=await sync.RunAsync(metric.Producer,tenant,metric.PeriodStart,metric.PeriodEnd,10,default);\n\
+      \            Assert.Equal(1,first.Snapshots);Assert.Equal(1,first.Evidence);Assert.Single(handler.Correlations);\n            Assert.Equal(0,(await\
+      \ sync.RunAsync(metric.Producer,tenant,metric.PeriodStart,metric.PeriodEnd,10,default)).Evidence);\n            Assert.Equal(1,await db.AuditEvents.CountAsync(x=>x.AuditEventId==evidence.EventId));\n\
+      \            var calls=handler.Calls;await Assert.ThrowsAsync<InsightsFailure>(()=>sync.RunAsync(metric.Producer,null,metric.PeriodStart,metric.PeriodEnd,10,default));Assert.Equal(calls,handler.Calls);\n\
+      \            handler.UnknownField=true;await Assert.ThrowsAsync<InsightsFailure>(()=>sync.RunAsync(metric.Producer,tenant,metric.PeriodStart,metric.PeriodEnd,10,default));\n\
+      \            Assert.Equal(1,await db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        }finally{File.Delete(path);}\n    }\n\
+      }\n"
+    source_context_snapshot_id: INS-SRC-917bef4ee5bbf90c
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+  test_source_branch: feature/integration_InsightsAuditService
+  test_source_commit: null
+  test_source_revision: Commit containing this catalog; base 2cb9f1586d9238e32fde1ad6ef624dbcfc77d683
+  runtime_evidence:
+    path: .artifacts/insights-audit-integration/native-owner-e2e.json
+    kind: SYSTEM_SANITY_NOT_AN_AUTOMATED_RUNNER_CASE
+    scope: Real owner private HTTP reads, actual domain fixtures, source signatures and scope denial, real IAM bootstrap and Association Admin
+      PREPARE/ACTIVATE/login/MFA/live permissions, real Gateway report/audit/export isolation and IAM outage. Source fixtures are not public lifecycle
+      or external provider settlement acceptance.
 - service_code: GW
   service_name: API Gateway
   component_type: GATEWAY
@@ -34846,33 +36830,32 @@ services:
   test_source_revision: Unchanged pinned source
 statistics:
   total:
-    passed: 232
+    passed: 249
     failed: 1
     pending: 0
     na: 0
     skipped: 0
     not_verified: 0
-    total_reportable_cases: 233
+    total_reportable_cases: 250
   primary_levels:
-    UNIT: 43
-    INTEGRATION: 190
+    UNIT: 48
+    INTEGRATION: 202
     SYSTEM: 0
     ACCEPTANCE: 0
-  executed_reportable_cases: 233
+  executed_reportable_cases: 250
   test_execution_coverage_percent: 100.0
-  test_successful_coverage_percent: 99.570815
+  test_successful_coverage_percent: 99.6
   code_coverage_percent: null
-  not_verified_definition: Overlapping qualification; zero unverified current catalog cases. Existing unrelated failed AI
-    result retained.
-  result_count_equation: 232 Passed + 1 Failed + 0 Pending + 0 Skipped + 0 N/A = 233
+  not_verified_definition: Overlapping qualification; zero unverified current catalog cases. Existing unrelated failed AI result retained.
+  result_count_equation: 249 Passed + 1 Failed + 0 Pending + 0 Skipped + 0 N/A = 250
 unit_function_list:
 - function_code: IAM-FN-F2C8B8BC
   service_code: IAM
   class_name: AccountPasswordHasher
   class_source_path: services/iam-service/src/BizConnect.IAM.Infrastructure/Security/AccountPasswordHasher.cs
   function_name: HashPassword
-  function_description: 'Verify password and opaque token representations preserve secret security. Required observable result:
-    Required predicate: Assert.NotEqual(password, hash).'
+  function_description: 'Verify password and opaque token representations preserve secret security. Required observable result: Required predicate:
+    Assert.NotEqual(password, hash).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-001
@@ -34884,8 +36867,8 @@ unit_function_list:
   class_name: AesMfaSecretProtector
   class_source_path: services/iam-service/src/BizConnect.IAM.Infrastructure/Security/MfaCryptography.cs
   function_name: Encrypt
-  function_description: 'Verify mfa cryptography binds encrypted secrets and validates totp window. Required observable result:
-    Observed equality: 49, encrypted.Ciphertext.Length.'
+  function_description: 'Verify mfa cryptography binds encrypted secrets and validates totp window. Required observable result: Observed equality:
+    49, encrypted.Ciphertext.Length.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-002
@@ -34897,8 +36880,8 @@ unit_function_list:
   class_name: DependencyInjection
   class_source_path: services/iam-service/src/BizConnect.IAM.Application/DependencyInjection.cs
   function_name: AddApplication
-  function_description: 'Verify add Application Registers Mediat R And Dispatches Command To Handler. Required observable
-    result: Controlled invalid-input/state exception: Assert.ThrowsAsync<IamException>(() => mediator.Send(command)).'
+  function_description: 'Verify add Application Registers Mediat R And Dispatches Command To Handler. Required observable result: Controlled invalid-input/state
+    exception: Assert.ThrowsAsync<IamException>(() => mediator.Send(command)).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-003
@@ -34910,8 +36893,8 @@ unit_function_list:
   class_name: AccountAdministrationRules
   class_source_path: services/iam-service/src/BizConnect.IAM.Application/Features/Administration/Contracts.cs
   function_name: Transition
-  function_description: 'Verify account transitions require valid state verified email and reason. Required observable result:
-    Observed equality: AccountStatus.SUSPENDED, AccountAdministrationRules.Transition(AccountStatus.ACTIVE, "suspend", true).'
+  function_description: 'Verify account transitions require valid state verified email and reason. Required observable result: Observed equality:
+    AccountStatus.SUSPENDED, AccountAdministrationRules.Transition(AccountStatus.ACTIVE, "suspend", true).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-004
@@ -34923,8 +36906,8 @@ unit_function_list:
   class_name: ScopeRules
   class_source_path: services/iam-service/src/BizConnect.IAM.Application/Features/Authorization/ScopeRules.cs
   function_name: CompatibleAsync
-  function_description: 'Verify custom roles reject reserved codes cross scope and unverified inheritance. Required observable
-    result: Observed equality: "FINANCE_01", ScopeRules.RoleCode(" finance_01 ").'
+  function_description: 'Verify custom roles reject reserved codes cross scope and unverified inheritance. Required observable result: Observed
+    equality: "FINANCE_01", ScopeRules.RoleCode(" finance_01 ").'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-005
@@ -34936,8 +36919,8 @@ unit_function_list:
   class_name: AccountValidation
   class_source_path: services/iam-service/src/BizConnect.IAM.Application/Common/AccountValidation.cs
   function_name: Email
-  function_description: 'Verify email validation normalizes canonical input and rejects unsafe formats. Required observable
-    result: Observed equality: "person@example.test", AccountValidation.Email(" Person@Example.Test ").'
+  function_description: 'Verify email validation normalizes canonical input and rejects unsafe formats. Required observable result: Observed equality:
+    "person@example.test", AccountValidation.Email(" Person@Example.Test ").'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-006
@@ -34949,8 +36932,8 @@ unit_function_list:
   class_name: LoginSecurityPolicy
   class_source_path: services/iam-service/src/BizConnect.IAM.Application/Common/AuthenticationOptions.cs
   function_name: Fail
-  function_description: 'Verify failed login lockout expires and success clears failures. Required observable result: Required
-    predicate: Assert.False(login.Fail(state, now)).'
+  function_description: 'Verify failed login lockout expires and success clears failures. Required observable result: Required predicate: Assert.False(login.Fail(state,
+    now)).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-007
@@ -34962,8 +36945,8 @@ unit_function_list:
   class_name: PasswordPolicy
   class_source_path: services/iam-service/src/BizConnect.IAM.Application/Common/AccountValidation.cs
   function_name: Validate
-  function_description: 'Verify invalid password composition is rejected. Required observable result: Controlled invalid-input/state
-    exception: Assert.Throws<IamException>(() => policy.Validate(password)).'
+  function_description: 'Verify invalid password composition is rejected. Required observable result: Controlled invalid-input/state exception:
+    Assert.Throws<IamException>(() => policy.Validate(password)).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-008
@@ -34976,8 +36959,8 @@ unit_function_list:
   class_name: RoleManagementService
   class_source_path: services/iam-service/src/BizConnect.IAM.Application/Features/Authorization/RoleManagementService.cs
   function_name: ReplacePermissionsAsync
-  function_description: 'Verify permission delegation rejects unowned and platform only authority before writes. Required
-    observable result: Observed equality: "FORBIDDEN", unowned.Code.'
+  function_description: 'Verify permission delegation rejects unowned and platform only authority before writes. Required observable result: Observed
+    equality: "FORBIDDEN", unowned.Code.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-010
@@ -34989,8 +36972,8 @@ unit_function_list:
   class_name: ScopeRules
   class_source_path: services/iam-service/src/BizConnect.IAM.Application/Features/Authorization/ScopeRules.cs
   function_name: SystemCompatible
-  function_description: 'Verify system roles accept only their scope. Required observable result: Observed equality: type
-    == expected, ScopeRules.SystemCompatible(code, new(type, type == ScopeType.PLATFORM ? null : Guid.NewGuid())).'
+  function_description: 'Verify system roles accept only their scope. Required observable result: Observed equality: type == expected, ScopeRules.SystemCompatible(code,
+    new(type, type == ScopeType.PLATFORM ? null : Guid.NewGuid())).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - IAM-UT-011
@@ -35002,8 +36985,8 @@ unit_function_list:
   class_name: IamTokenValidator
   class_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Infrastructure/Identity/IamTokenValidator.cs
   function_name: AccountAsync
-  function_description: 'Verify actor Validation Legal Visibility And Dependency Boundaries. Required observable result: Observed
-    equality: account,await validator.AccountAsync(Token(),default).'
+  function_description: 'Verify actor Validation Legal Visibility And Dependency Boundaries. Required observable result: Observed equality: account,await
+    validator.AccountAsync(Token(),default).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - COMP-UT-001
@@ -35015,8 +36998,8 @@ unit_function_list:
   class_name: MembershipBillingRules
   class_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Application/Business/MembershipBillingContracts.cs
   function_name: Correlate
-  function_description: 'Verify fee Policy And Financial Correlation Fail Closed. Required observable result: Observed equality:
-    0, await client.ApplicableRuleCountAsync(tenant, tier, now, default).'
+  function_description: 'Verify fee Policy And Financial Correlation Fail Closed. Required observable result: Observed equality: 0, await client.ApplicableRuleCountAsync(tenant,
+    tier, now, default).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - COMP-UT-002
@@ -35028,8 +37011,8 @@ unit_function_list:
   class_name: MembershipRules
   class_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Application/Business/MembershipContracts.cs
   function_name: Transition
-  function_description: 'Verify membership Lifecycle And Application Evidence. Required observable result: Observed equality:
-    from is MembershipApplicationStatus.DRAFT or MembershipApplicationStatus.NEED_MORE_INFO, MembershipRules.Editable(from).'
+  function_description: 'Verify membership Lifecycle And Application Evidence. Required observable result: Observed equality: from is MembershipApplicationStatus.DRAFT
+    or MembershipApplicationStatus.NEED_MORE_INFO, MembershipRules.Editable(from).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - COMP-UT-003
@@ -35041,8 +37024,8 @@ unit_function_list:
   class_name: MembershipManagementRules
   class_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Application/Business/MembershipManagementContracts.cs
   function_name: Visible
-  function_description: 'Verify organization Hierarchy And Active Offer Eligibility. Required observable result: Observed
-    equality: "UNIT_HIERARCHY_CYCLE", Assert.Throws<BusinessException>(() => MembershipManagementRules.Hierarchy(a, a, parents)).Code.'
+  function_description: 'Verify organization Hierarchy And Active Offer Eligibility. Required observable result: Observed equality: "UNIT_HIERARCHY_CYCLE",
+    Assert.Throws<BusinessException>(() => MembershipManagementRules.Hierarchy(a, a, parents)).Code.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - COMP-UT-004
@@ -35054,8 +37037,8 @@ unit_function_list:
   class_name: JwtBillingCallCredentials
   class_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Infrastructure/Business/JwtBillingCallCredentials.cs
   function_name: GetAsync
-  function_description: 'Verify trusted Billing Signer Scopes Rotation And Fail Closed. Required observable result: Observed
-    equality: "RS256", token.Alg.'
+  function_description: 'Verify trusted Billing Signer Scopes Rotation And Fail Closed. Required observable result: Observed equality: "RS256",
+    token.Alg.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - COMP-UT-005
@@ -35067,8 +37050,8 @@ unit_function_list:
   class_name: Event
   class_source_path: services/community-event-service/src/BizConnect.CommunityEvent.Domain/Events/Event.cs
   function_name: Transition
-  function_description: Reject illegal Event transitions while allowing publish, open, close and completion after EndsAt.
-    Completed/cancelled events must remain terminal.
+  function_description: Reject illegal Event transitions while allowing publish, open, close and completion after EndsAt. Completed/cancelled
+    events must remain terminal.
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - COMM-UT-001
@@ -35116,8 +37099,8 @@ unit_function_list:
   class_name: DeliveryRules
   class_source_path: services/billing-payment-service/src/BizConnect.BillingPayment.Application/Delivery/Contracts.cs
   function_name: Window
-  function_description: 'Validate bounded envelopes, retry/recovery metadata, reminder eligibility and UTC schedules using
-    isolated components. Required observable result: bounded UTC window and stable batch identity.'
+  function_description: 'Validate bounded envelopes, retry/recovery metadata, reminder eligibility and UTC schedules using isolated components.
+    Required observable result: bounded UTC window and stable batch identity.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - BILL-UT-004
@@ -35129,8 +37112,8 @@ unit_function_list:
   class_name: null
   class_source_path: services/ai-service/app/documents/service.py
   function_name: extract_document
-  function_description: 'Verify document extraction security and format workflow. Required observable result: Required predicate:
-    assert "TABLE-VEGA-6382" in extract_document(docx_bytes(), "reference.docx", None, settings).text.'
+  function_description: 'Verify document extraction security and format workflow. Required observable result: Required predicate: assert "TABLE-VEGA-6382"
+    in extract_document(docx_bytes(), "reference.docx", None, settings).text.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - AI-UT-001
@@ -35142,8 +37125,8 @@ unit_function_list:
   class_name: ModelSelector
   class_source_path: services/ai-service/app/services/model_selector.py
   function_name: select
-  function_description: 'Verify provider selection and secret policy workflow. Required observable result: Required predicate:
-    assert selection == await selector.select(request).'
+  function_description: 'Verify provider selection and secret policy workflow. Required observable result: Required predicate: assert selection
+    == await selector.select(request).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - AI-UT-002
@@ -35155,8 +37138,8 @@ unit_function_list:
   class_name: CredentialCipher
   class_source_path: services/notification-service/src/BizConnect.Notification.Application/Administration/CredentialCipher.cs
   function_name: Protect
-  function_description: 'Verify authenticated encryption round trips and rejects tamper wrong key row or version. Required
-    observable result: Required predicate: Assert.NotEqual(Encoding.UTF8.GetBytes(plaintext), encrypted.Ciphertext).'
+  function_description: 'Verify authenticated encryption round trips and rejects tamper wrong key row or version. Required observable result:
+    Required predicate: Assert.NotEqual(Encoding.UTF8.GetBytes(plaintext), encrypted.Ciphertext).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - NOTIF-UT-001
@@ -35168,8 +37151,8 @@ unit_function_list:
   class_name: AdminValidation
   class_source_path: services/notification-service/src/BizConnect.Notification.Application/Administration/AdminValidation.cs
   function_name: Configuration
-  function_description: 'Verify configuration validation rejects injection authentication gaps and mask passwords. Required
-    observable result: Controlled invalid-input/state exception: Assert.Throws<AdminFault>(() => AdminValidation.Configuration(e)).'
+  function_description: 'Verify configuration validation rejects injection authentication gaps and mask passwords. Required observable result:
+    Controlled invalid-input/state exception: Assert.Throws<AdminFault>(() => AdminValidation.Configuration(e)).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - NOTIF-UT-002
@@ -35181,8 +37164,8 @@ unit_function_list:
   class_name: TemplatePolicy
   class_source_path: services/notification-service/src/BizConnect.Notification.Application/Administration/AdminValidation.cs
   function_name: Validate
-  function_description: 'Verify template policy accepts actual seed variables and rejects unknown malformed missing or injected
-    content. Required observable result: Controlled invalid-input/state exception: Assert.Throws<AdminFault>(() => TemplatePolicy.Validate("EMAIL_VERIFICATION_EMAIL",
+  function_description: 'Verify template policy accepts actual seed variables and rejects unknown malformed missing or injected content. Required
+    observable result: Controlled invalid-input/state exception: Assert.Throws<AdminFault>(() => TemplatePolicy.Validate("EMAIL_VERIFICATION_EMAIL",
     new("vi-VN", "Subject", invalid))).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
@@ -35195,9 +37178,8 @@ unit_function_list:
   class_name: SafeTemplateRenderer
   class_source_path: services/notification-service/src/BizConnect.Notification.Application/EmailDelivery/SafeTemplateRenderer.cs
   function_name: ValidateRequest
-  function_description: 'Verify development loopback urls require explicit renderer opt in and never allow remote http. Required
-    observable result: Controlled invalid-input/state exception: Assert.Throws<AdminFault>(() => Renderer.Render(Template(),
-    local)).'
+  function_description: 'Verify development loopback urls require explicit renderer opt in and never allow remote http. Required observable result:
+    Controlled invalid-input/state exception: Assert.Throws<AdminFault>(() => Renderer.Render(Template(), local)).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - NOTIF-UT-004
@@ -35209,8 +37191,8 @@ unit_function_list:
   class_name: DeliveryPolicy
   class_source_path: services/notification-service/src/BizConnect.Notification.Application/EmailDelivery/DeliveryPolicy.cs
   function_name: ValidateRequest
-  function_description: 'Verify internal request only accepts supported templates logical identity and safe address headers.
-    Required observable result: Required predicate: Assert.EndsWith("_EMAIL",DeliveryPolicy.PersistedCode(code)).'
+  function_description: 'Verify internal request only accepts supported templates logical identity and safe address headers. Required observable
+    result: Required predicate: Assert.EndsWith("_EMAIL",DeliveryPolicy.PersistedCode(code)).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - NOTIF-UT-005
@@ -35222,8 +37204,8 @@ unit_function_list:
   class_name: SafeTemplateRenderer
   class_source_path: services/notification-service/src/BizConnect.Notification.Application/EmailDelivery/SafeTemplateRenderer.cs
   function_name: Render
-  function_description: 'Verify rendering encodes untrusted text and url attributes and rejects unsafe or incomplete templates.
-    Required observable result: Required predicate: Assert.StartsWith("<p>", rendered.HtmlBody).'
+  function_description: 'Verify rendering encodes untrusted text and url attributes and rejects unsafe or incomplete templates. Required observable
+    result: Required predicate: Assert.StartsWith("<p>", rendered.HtmlBody).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - NOTIF-UT-006
@@ -35235,8 +37217,8 @@ unit_function_list:
   class_name: EmailTransportResult
   class_source_path: services/notification-service/src/BizConnect.Notification.Application/EmailDelivery/Contracts.cs
   function_name: EmailTransportResult
-  function_description: 'Verify transport result codes are bounded and success does not mean recipient delivery. Required
-    observable result: Required predicate: Assert.Matches("^[A-Z_]+$",result.Code).'
+  function_description: 'Verify transport result codes are bounded and success does not mean recipient delivery. Required observable result: Required
+    predicate: Assert.Matches("^[A-Z_]+$",result.Code).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - NOTIF-UT-007
@@ -35248,8 +37230,8 @@ unit_function_list:
   class_name: DependencyInjection
   class_source_path: services/notification-service/src/BizConnect.Notification.Application/DependencyInjection.cs
   function_name: AddApplication
-  function_description: 'Verify add Application Preserves Existing Registrations. Required observable result: Required predicate:
-    Assert.Same(services, result).'
+  function_description: 'Verify add Application Preserves Existing Registrations. Required observable result: Required predicate: Assert.Same(services,
+    result).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - NOTIF-UT-008
@@ -35262,24 +37244,11 @@ unit_function_list:
   class_name: NotificationRules
   class_source_path: services/notification-service/src/BizConnect.Notification.Domain/NotificationRules.cs
   function_name: Validate
-  function_description: 'Verify approved fields validate boundaries statuses times and secret envelopes. Required observable
-    result: Controlled invalid-input/state exception: Assert.Throws<ArgumentException>(() => NotificationRules.Validate(email)).'
+  function_description: 'Verify approved fields validate boundaries statuses times and secret envelopes. Required observable result: Controlled
+    invalid-input/state exception: Assert.Throws<ArgumentException>(() => NotificationRules.Validate(email)).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - NOTIF-UT-010
-  lines_of_code: null
-  normal_test_cases_per_kloc: null
-  lack_of_test_cases: null
-- function_code: INS-FN-3B13E109
-  service_code: INS
-  class_name: DependencyInjection
-  class_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Application/DependencyInjection.cs
-  function_name: AddApplication
-  function_description: 'Verify add Application Preserves Existing Registrations. Required observable result: Required predicate:
-    Assert.Same(services, result).'
-  source_branch: feature/integration_BackendCoreExperiences-final
-  test_case_ids:
-  - INS-UT-001
   lines_of_code: null
   normal_test_cases_per_kloc: null
   lack_of_test_cases: null
@@ -35288,8 +37257,8 @@ unit_function_list:
   class_name: GatewayCorsPolicy
   class_source_path: gateway/src/BizConnect.Gateway/Security/GatewayCorsPolicy.cs
   function_name: Create
-  function_description: 'Verify cors Policy Defaults Deny Origins And Rejects Unsafe Configuration. Required observable result:
-    No matching records/values: empty.Origins.'
+  function_description: 'Verify cors Policy Defaults Deny Origins And Rejects Unsafe Configuration. Required observable result: No matching records/values:
+    empty.Origins.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - GW-UT-001
@@ -35301,8 +37270,8 @@ unit_function_list:
   class_name: null
   class_source_path: deploy/docker-compose.yml
   function_name: Docker route configuration
-  function_description: 'Verify docker Routes Use Existing Service Dns Http8080 And Host Mappings. Required observable result:
-    Required predicate: Assert.Contains($" {services[i]}:", compose).'
+  function_description: 'Verify docker Routes Use Existing Service Dns Http8080 And Host Mappings. Required observable result: Required predicate:
+    Assert.Contains($" {services[i]}:", compose).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - GW-UT-002
@@ -35314,8 +37283,8 @@ unit_function_list:
   class_name: PublicInternalApiBoundary
   class_source_path: gateway/src/BizConnect.Gateway/Security/PublicInternalApiBoundary.cs
   function_name: IsBlocked
-  function_description: 'Verify internal Boundary Blocks Equivalent Notification Paths Without Blocking Public Paths. Required
-    observable result: Required predicate: Assert.True(PublicInternalApiBoundary.IsBlocked(new PathString(path)), path).'
+  function_description: 'Verify internal Boundary Blocks Equivalent Notification Paths Without Blocking Public Paths. Required observable result:
+    Required predicate: Assert.True(PublicInternalApiBoundary.IsBlocked(new PathString(path)), path).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - GW-UT-003
@@ -35327,8 +37296,8 @@ unit_function_list:
   class_name: null
   class_source_path: gateway/src/BizConnect.Gateway/ocelot.json
   function_name: Local route configuration
-  function_description: 'Verify local Routes Match Service Evidence And Ai Remains Internal. Required observable result: Observed
-    equality: prefixes.Length, routes.Length.'
+  function_description: 'Verify local Routes Match Service Evidence And Ai Remains Internal. Required observable result: Observed equality: prefixes.Length,
+    routes.Length.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - GW-UT-004
@@ -35340,8 +37309,8 @@ unit_function_list:
   class_name: GatewayTrafficPolicy
   class_source_path: gateway/src/BizConnect.Gateway/Security/GatewayTrafficPolicy.cs
   function_name: Create
-  function_description: 'Verify traffic Policy Defaults Inactive And Rejects Invalid Enabled Configuration. Required observable
-    result: Required predicate: Assert.False(defaults.RateLimitingEnabled).'
+  function_description: 'Verify traffic Policy Defaults Inactive And Rejects Invalid Enabled Configuration. Required observable result: Required
+    predicate: Assert.False(defaults.RateLimitingEnabled).'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - GW-UT-005
@@ -35365,8 +37334,7 @@ unit_function_list:
   class_name: Connection
   class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Networking.cs
   function_name: Request
-  function_description: Canonical unordered Company pairs, explicit consent and manager permissions prevent duplicate or unauthorized
-    networking.
+  function_description: Canonical unordered Company pairs, explicit consent and manager permissions prevent duplicate or unauthorized networking.
   source_branch: feature/integration_B2BNetworkingService
   test_case_ids:
   - B2B-UT-002
@@ -35390,15 +37358,499 @@ unit_function_list:
   class_name: Meeting
   class_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Domain/Meetings.cs
   function_name: Create
-  function_description: Meeting scheduling, bilateral outcomes, QR hash/visibility and AI recommendation validation never
-    imply automatic business actions.
+  function_description: Meeting scheduling, bilateral outcomes, QR hash/visibility and AI recommendation validation never imply automatic business
+    actions.
   source_branch: feature/integration_B2BNetworkingService
   test_case_ids:
   - B2B-UT-004
   lines_of_code: null
   normal_test_cases_per_kloc: null
   lack_of_test_cases: null
+- service_code: INS
+  class_name: ExportRenderer
+  class_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Exports/ExportFiles.cs
+  function_code: INS-FN-EXPORTRENDERER-RENDER
+  function_name: Render
+  description: Export quoted Unicode text while preventing imported CSV values from executing as spreadsheet formulas.
+  test_case_ids:
+  - INS-UT-003
+  - INS-UT-005
+  - INS-UT-006
+  lines_of_code: null
+  normal_test_cases_per_kloc: null
+  lack_of_test_cases: null
+- service_code: INS
+  class_name: ReportingCatalog
+  class_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Application/Contracts.cs
+  function_code: INS-FN-REPORTINGCATALOG-DEFINITIONFOR
+  function_name: DefinitionFor
+  description: Keep financial and networking metric ownership explicit and avoid fabricating revenue or AI risk.
+  test_case_ids:
+  - INS-UT-002
+  lines_of_code: null
+  normal_test_cases_per_kloc: null
+  lack_of_test_cases: null
+- service_code: INS
+  class_name: ReportingRules
+  class_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Domain/Rules.cs
+  function_code: INS-FN-REPORTINGRULES-PERIOD
+  function_name: Period
+  description: Reject invalid UTC periods, excessive pagination, unsupported categories and arbitrary report expressions.
+  test_case_ids:
+  - INS-UT-004
+  lines_of_code: null
+  normal_test_cases_per_kloc: null
+  lack_of_test_cases: null
+- service_code: INS
+  class_name: ReportingService
+  class_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Application/ReportingService.cs
+  function_code: INS-FN-REPORTINGSERVICE-AUTHORIZE
+  function_name: Authorize
+  description: Reject administrative access without the exact current role, tenant and dedicated permission.
+  test_case_ids:
+  - INS-UT-001
+  lines_of_code: null
+  normal_test_cases_per_kloc: null
+  lack_of_test_cases: null
 source_snapshots:
+  INS-SRC-7d43619b6ec028b7:
+    source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Application/ReportingService.cs
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    content: "using BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Domain.Entities;\nusing MediatR;\nnamespace BizConnect.InsightsAudit.Application;\n\
+      public sealed class ReportingService(ICurrentActor actor, IReportingStore store) :\n    IRequestHandler<SearchAudit,PageResult<AuditEvent>>,\
+      \ IRequestHandler<GetReport,ReportResult>,\n    IRequestHandler<GetRisks,PageResult<EngagementRiskProjection>>, IRequestHandler<QueueExport,ExportStatus>,\n\
+      \    IRequestHandler<GetExport,ExportStatus>, IRequestHandler<DownloadExport,ExportDownload>\n{\n    public Guid Authorize(Guid? tenant,string\
+      \ permission)\n    {\n        ReportingRules.Require(actor.AccountId is not null,\"UNAUTHORIZED\",401);\n        ReportingRules.Require(actor.Role\
+      \ is \"SUPER_ADMIN\" or \"ASSOCIATION_ADMIN\" or \"CUSTOM\",\"FORBIDDEN\",403);\n        ReportingRules.Require(actor.Role == \"SUPER_ADMIN\"\
+      \ || tenant is not null && tenant != Guid.Empty && actor.TenantId == tenant,\"FORBIDDEN\",403);\n        ReportingRules.Require(actor.Permissions.Contains(permission),\"\
+      FORBIDDEN\",403);\n        return actor.AccountId!.Value;\n    }\n    public async Task<PageResult<AuditEvent>> Handle(SearchAudit request,CancellationToken\
+      \ ct)\n    {\n        var id=Authorize(request.TenantId,\"INSIGHTS_AUDIT_READ\"); Validate(request.Filter);\n        var result=await store.SearchAsync(request.TenantId,request.Filter,ct);\n\
+      \        if(actor.Role==\"SUPER_ADMIN\") await store.PrivilegedAsync(id,request.TenantId,\"AUDIT_SEARCH\",null,request.Correlation,ct);\n\
+      \        return result;\n    }\n    public Task<ReportResult> Handle(GetReport request,CancellationToken ct)\n    {\n        Authorize(request.TenantId,request.Code==\"\
+      PAYMENT\"?\"INSIGHTS_FINANCIAL_READ\":\"INSIGHTS_REPORT_READ\");\n        ReportingCatalog.Validate(request.Code,request.Period);\n      \
+      \  ReportingRules.Require(request.Code!=\"PLATFORM\" || actor.Role==\"SUPER_ADMIN\",\"FORBIDDEN\",403);\n        return store.ReportAsync(request.TenantId,request.Code,request.Period,ct);\n\
+      \    }\n    public Task<PageResult<EngagementRiskProjection>> Handle(GetRisks request,CancellationToken ct)\n    { Authorize(request.TenantId,\"\
+      INSIGHTS_REPORT_READ\"); ReportingRules.Page(request.Page,request.Size); ReportingRules.Require(request.RiskLevel is null or \"LOW\" or \"\
+      MEDIUM\" or \"HIGH\",\"INVALID_RISK_LEVEL\"); return store.RisksAsync(request.TenantId,request.Page,request.Size,ct,request.RiskLevel); }\n\
+      \    public async Task<ExportStatus> Handle(QueueExport request,CancellationToken ct)\n    {\n        var id=Authorize(request.TenantId,\"\
+      INSIGHTS_EXPORT\"); ReportingRules.Require((request.Report is null)!=(request.Audit is null));\n        if(request.Report is not null) {\n\
+      \            Authorize(request.TenantId,request.Report.ReportCode==\"PAYMENT\"?\"INSIGHTS_FINANCIAL_READ\":\"INSIGHTS_REPORT_READ\");\n  \
+      \          ReportingCatalog.Validate(request.Report.ReportCode,request.Report.Period);\n            ReportingRules.Require(request.Report.ReportCode!=\"\
+      PLATFORM\" || actor.Role==\"SUPER_ADMIN\",\"FORBIDDEN\",403);\n            ReportingRules.Require(request.Report.Format is \"CSV\" or \"XLSX\"\
+      \ or \"PDF\",\"FORMAT_NOT_SUPPORTED\");\n        } else { Authorize(request.TenantId,\"INSIGHTS_AUDIT_READ\"); Validate(request.Audit!); }\n\
+      \        var job=await store.QueueAsync(request.TenantId,id,request.Report,request.Audit,ct,request.Correlation);\n        return job;\n \
+      \   }\n    public async Task<ExportStatus> Handle(GetExport request,CancellationToken ct)\n    {\n        var id=Authorize(request.TenantId,\"\
+      INSIGHTS_EXPORT\");\n        return await store.StatusAsync(request.Id,request.Audit,request.TenantId,id,ct) ?? throw new InsightsFailure(404,\"\
+      EXPORT_NOT_FOUND\");\n    }\n    public async Task<ExportDownload> Handle(DownloadExport request,CancellationToken ct)\n    {\n        var\
+      \ id=Authorize(request.TenantId,\"INSIGHTS_EXPORT\");\n        // Recheck the current permission for the stored report family, including finance.\n\
+      \        var job=await store.StatusAsync(request.Id,request.Audit,request.TenantId,id,ct) ?? throw new InsightsFailure(404,\"EXPORT_NOT_FOUND\"\
+      );\n        Authorize(request.TenantId,request.Audit?\"INSIGHTS_AUDIT_READ\":job.Kind==\"PAYMENT\"?\"INSIGHTS_FINANCIAL_READ\":\"INSIGHTS_REPORT_READ\"\
+      );\n        return await store.DownloadAsync(request.Id,request.Audit,request.TenantId,id,ct);\n    }\n    public static void Validate(AuditFilter\
+      \ f)\n    {\n        ReportingRules.Period(f.Start,f.End); ReportingRules.Page(f.Page,f.Size);\n        ReportingRules.Require(f.Category\
+      \ is null or \"SECURITY\" or \"BUSINESS\" or \"ADMIN\" or \"PAYMENT\" or \"PRIVILEGED_ACCESS\");\n        ReportingRules.Require(f.Result\
+      \ is null or \"SUCCESS\" or \"FAILURE\" or \"DENIED\");\n        ReportingRules.Require(new[]{f.Action,f.ResourceType}.All(x=>x is null ||\
+      \ x.Length is >0 and <=200));\n    }\n}\n"
+    notes: Source in the commit containing this catalog; final merge is blocked by the real AI upstream contract gap.
+  INS-SRC-b83f97e286592a31:
+    source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Application/Contracts.cs
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    content: "using BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Domain.Entities;\nusing MediatR;\nnamespace BizConnect.InsightsAudit.Application;\n\
+      public interface ICurrentActor\n{\n    Guid? AccountId { get; }\n    Guid? TenantId { get; }\n    string? Role { get; }\n    IReadOnlySet<string>\
+      \ Permissions { get; }\n}\npublic sealed record PeriodFilter(DateTimeOffset Start, DateTimeOffset End);\npublic sealed record AuditFilter(DateTimeOffset\
+      \ Start, DateTimeOffset End, string? Category = null,\n    string? Action = null, string? ResourceType = null, Guid? ResourceId = null, Guid?\
+      \ ActorId = null,\n    string? Result = null, Guid? CorrelationId = null, int Page = 1, int Size = 50);\npublic sealed record PageResult<T>(IReadOnlyList<T>\
+      \ Items, int Page, int Size, int Total);\npublic sealed record MetricRow(string Code, string Unit, string Semantics, string DimensionType,\n\
+      \    Guid? DimensionId, string? DimensionLabel, decimal Value, string? Currency,\n    DateTimeOffset Start, DateTimeOffset End, DateTimeOffset\
+      \ CapturedAt);\npublic sealed record ReportResult(string Code, Guid? TenantId, PeriodFilter Period,\n    IReadOnlyList<MetricRow> Current,\
+      \ IReadOnlyList<MetricRow> Previous, string Availability);\npublic sealed record ExportInput(string ReportCode, string Format, PeriodFilter\
+      \ Period);\npublic sealed record ExportStatus(Guid Id, string Kind, string Status, string? Format,\n    DateTimeOffset RequestedAt, DateTimeOffset?\
+      \ CompletedAt, DateTimeOffset? ExpiresAt, string? Checksum);\npublic sealed record ExportDownload(byte[] Bytes, string ContentType, string\
+      \ FileName, string Checksum);\n// Authenticated owner adapters must construct this minimized envelope. Raw owner payloads\n// are never accepted\
+      \ or persisted here. There is intentionally no public ingest endpoint.\npublic sealed record OwnerEvidence(Guid EventId, string Producer,\
+      \ string EventType, int PayloadVersion,\n    Guid? TenantId, string Category, string Action, string ResourceType, Guid? ResourceId,\n    string\
+      \ Result, Guid? ActorId, Guid? CorrelationId, DateTimeOffset OccurredAt);\npublic sealed record OwnerMetric(string Producer, string Code,\
+      \ Guid? TenantId, string DimensionType,\n    Guid? DimensionId, string? DimensionLabel, decimal Value, string? Currency,\n    DateTimeOffset\
+      \ PeriodStart, DateTimeOffset PeriodEnd, DateTimeOffset CapturedAt);\npublic sealed record AiRiskFact(Guid TenantId, Guid CompanyId, Guid?\
+      \ MembershipId, decimal Score,\n    string RiskLevel, string? ExplanationSummary, DateTimeOffset SourceCalculatedAt);\npublic interface IReportingStore\n\
+      {\n    Task<PageResult<AuditEvent>> SearchAsync(Guid? tenant, AuditFilter filter, CancellationToken ct);\n    Task<ReportResult> ReportAsync(Guid?\
+      \ tenant, string code, PeriodFilter period, CancellationToken ct);\n    Task<PageResult<EngagementRiskProjection>> RisksAsync(Guid tenant,\
+      \ int page, int size, CancellationToken ct, string? riskLevel = null);\n    Task<ExportStatus> QueueAsync(Guid? tenant, Guid actor, ExportInput?\
+      \ report, AuditFilter? audit, CancellationToken ct, Guid? correlation = null);\n    Task<ExportStatus?> StatusAsync(Guid id, bool audit, Guid?\
+      \ tenant, Guid actor, CancellationToken ct);\n    Task<ExportDownload> DownloadAsync(Guid id, bool audit, Guid? tenant, Guid actor, CancellationToken\
+      \ ct);\n    Task PrivilegedAsync(Guid actor, Guid? tenant, string action, Guid? resource, Guid? correlation, CancellationToken ct);\n    Task<bool>\
+      \ IngestAsync(OwnerEvidence evidence, CancellationToken ct);\n    Task CaptureAsync(OwnerMetric metric, CancellationToken ct);\n    Task<string>\
+      \ RiskAsync(AiRiskFact fact, CancellationToken ct);\n    Task<int> ProcessExportsAsync(CancellationToken ct);\n}\npublic static class ReportingCatalog\n\
+      {\n    public sealed record Definition(string Code, string Family, string Producer, string Unit, string Semantics);\n    public static readonly\
+      \ Definition[] Definitions = [\n        new(\"MEMBERSHIP_ACTIVE\", \"MEMBERSHIP\", \"company-membership-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"\
+      ),\n        new(\"MEMBERSHIP_SUSPENDED\", \"MEMBERSHIP\", \"company-membership-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n    \
+      \    new(\"MEMBERSHIP_CREATED\", \"MEMBERSHIP\", \"company-membership-service\", \"COUNT\", \"CREATED_IN_PERIOD\"),\n        new(\"EVENT_CREATED\"\
+      , \"EVENT_AND_COMMUNICATION\", \"community-event-service\", \"COUNT\", \"CREATED_IN_PERIOD\"),\n        new(\"REGISTRATION_CONFIRMED\", \"\
+      EVENT_AND_COMMUNICATION\", \"community-event-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n        new(\"ATTENDANCE_RECORDED\", \"\
+      EVENT_AND_COMMUNICATION\", \"community-event-service\", \"COUNT\", \"RECORDED_IN_PERIOD\"),\n        new(\"CONTENT_PUBLISHED\", \"EVENT_AND_COMMUNICATION\"\
+      , \"community-event-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n        new(\"SURVEY_RESPONSES\", \"EVENT_AND_COMMUNICATION\", \"\
+      community-event-service\", \"COUNT\", \"RECORDED_IN_PERIOD\"),\n        new(\"BUSINESS_NEEDS\", \"TRADE_PROMOTION\", \"b2b-networking-service\"\
+      , \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n        new(\"TRADE_OPPORTUNITIES\", \"TRADE_PROMOTION\", \"b2b-networking-service\", \"COUNT\"\
+      , \"CURRENT_STATE_AT_CAPTURE\"),\n        new(\"CONNECTIONS\", \"TRADE_PROMOTION\", \"b2b-networking-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"\
+      ),\n        new(\"MEETINGS\", \"TRADE_PROMOTION\", \"b2b-networking-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n        new(\"OUTCOMES\"\
+      , \"TRADE_PROMOTION\", \"b2b-networking-service\", \"COUNT\", \"RECORDED_IN_PERIOD\"),\n        new(\"INVOICE_PAID\", \"PAYMENT\", \"billing-payment-service\"\
+      , \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n        new(\"INVOICE_UNPAID\", \"PAYMENT\", \"billing-payment-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"\
+      ),\n        new(\"PAYMENT_COLLECTED\", \"PAYMENT\", \"billing-payment-service\", \"AMOUNT\", \"SUCCEEDED_IN_PERIOD_GROSS_NOT_REVENUE\"),\n\
+      \        new(\"TENANTS_ACTIVE\", \"PLATFORM\", \"platform-tenant-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\"),\n        new(\"SUBSCRIPTIONS_ACTIVE\"\
+      , \"PLATFORM\", \"platform-tenant-service\", \"COUNT\", \"CURRENT_STATE_AT_CAPTURE\")\n    ];\n    public static readonly string[] Families\
+      \ = [\"MEMBERSHIP\",\"EVENT_AND_COMMUNICATION\",\"TRADE_PROMOTION\",\"PAYMENT\",\"ENGAGEMENT\",\"PLATFORM\"];\n    public static Definition\
+      \ DefinitionFor(string code) => Definitions.SingleOrDefault(x => x.Code == code) ?? throw new InsightsFailure(400,\"METRIC_NOT_SUPPORTED\"\
+      );\n    public static void Validate(string code, PeriodFilter period)\n    { ReportingRules.Require(Families.Contains(code),\"REPORT_NOT_SUPPORTED\"\
+      ); ReportingRules.Period(period.Start,period.End); }\n}\npublic sealed record SearchAudit(Guid? TenantId, AuditFilter Filter, Guid? Correlation)\
+      \ : IRequest<PageResult<AuditEvent>>;\npublic sealed record GetReport(Guid? TenantId, string Code, PeriodFilter Period) : IRequest<ReportResult>;\n\
+      public sealed record GetRisks(Guid TenantId, int Page, int Size, string? RiskLevel = null) : IRequest<PageResult<EngagementRiskProjection>>;\n\
+      public sealed record QueueExport(Guid? TenantId, ExportInput? Report, AuditFilter? Audit, Guid? Correlation) : IRequest<ExportStatus>;\npublic\
+      \ sealed record GetExport(Guid? TenantId, Guid Id, bool Audit) : IRequest<ExportStatus>;\npublic sealed record DownloadExport(Guid? TenantId,\
+      \ Guid Id, bool Audit) : IRequest<ExportDownload>;\n"
+    notes: Source in the commit containing this catalog; final merge is blocked by the real AI upstream contract gap.
+  INS-SRC-d916c12e748a37c4:
+    source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Exports/ExportFiles.cs
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    content: "using System.Globalization;\nusing System.IO.Compression;\nusing System.Text;\nusing System.Xml.Linq;\nusing BizConnect.InsightsAudit.Domain;\n\
+      using PdfSharpCore.Drawing;\nusing PdfSharpCore.Pdf;\nnamespace BizConnect.InsightsAudit.Infrastructure.Exports;\npublic interface IExportFiles\n\
+      {\n    Task WriteAsync(string key,byte[] bytes,CancellationToken ct);\n    Task<byte[]> ReadAsync(string key,CancellationToken ct);\n    void\
+      \ Delete(string key);\n}\npublic sealed class LocalExportFiles(string root) : IExportFiles\n{\n    private string PathFor(string key)\n  \
+      \  {\n        ReportingRules.Require(System.Text.RegularExpressions.Regex.IsMatch(key,@\"^[0-9a-f]{32}\\.(csv|xlsx|pdf)$\"),\"INVALID_OBJECT_KEY\"\
+      );\n        var directory=Path.GetFullPath(root);\n        Directory.CreateDirectory(directory);\n        // Refuse symlinks/reparse points\
+      \ on every existing ancestor and object.\n        for(var parent=new DirectoryInfo(directory);parent is not null;parent=parent.Parent)\n \
+      \           ReportingRules.Require(!parent.Attributes.HasFlag(FileAttributes.ReparsePoint),\"UNSAFE_STORAGE_PATH\",503);\n        var path=Path.Combine(directory,key);\n\
+      \        ReportingRules.Require(!File.Exists(path)||!File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint),\"UNSAFE_STORAGE_PATH\"\
+      ,503);\n        return path;\n    }\n    public async Task WriteAsync(string key,byte[] bytes,CancellationToken ct)\n    {\n        var path=PathFor(key);var\
+      \ temporary=path+\".\"+Guid.NewGuid().ToString(\"N\")+\".tmp\";\n        try { await File.WriteAllBytesAsync(temporary,bytes,ct); File.Move(temporary,path,true);\
+      \ }\n        finally { if(File.Exists(temporary))File.Delete(temporary); }\n    }\n    public Task<byte[]> ReadAsync(string key,CancellationToken\
+      \ ct)=>File.ReadAllBytesAsync(PathFor(key),ct);\n    public void Delete(string key) { var path=PathFor(key); if(File.Exists(path))File.Delete(path);\
+      \ }\n}\npublic static class ExportRenderer\n{\n    public static string Cell(string value)\n    {\n        // Spreadsheet formula injection\
+      \ applies to CSV as well as imported text.\n        var trimmed=value.TrimStart();\n        return trimmed.Length>0 && \"=+-@\\t\\r\".Contains(trimmed[0])?\"\
+      '\"+value:value;\n    }\n    public static byte[] Render(string format,IReadOnlyList<string[]> rows,string fontFamily=\"DejaVu Sans\") =>\
+      \ format switch {\n        \"CSV\"=>Encoding.UTF8.GetBytes(\"\\uFEFF\"+string.Join(\"\\r\\n\",rows.Select(row=>string.Join(\",\",row.Select(x=>\"\
+      \\\"\"+Cell(x).Replace(\"\\\"\",\"\\\"\\\"\")+\"\\\"\"))))+\"\\r\\n\"),\n        \"XLSX\"=>Workbook(rows),\"PDF\"=>Document(rows,fontFamily),\
+      \ _=>throw new InsightsFailure(400,\"FORMAT_NOT_SUPPORTED\")\n    };\n    private static byte[] Workbook(IReadOnlyList<string[]> rows)\n \
+      \   {\n        using var output=new MemoryStream();\n        using(var zip=new ZipArchive(output,ZipArchiveMode.Create,true)) {\n        \
+      \    void Write(string name,string content) {using var writer=new StreamWriter(zip.CreateEntry(name).Open(),new UTF8Encoding(false));writer.Write(content);}\n\
+      \            Write(\"[Content_Types].xml\",\"<?xml version=\\\"1.0\\\"?><Types xmlns=\\\"http://schemas.openxmlformats.org/package/2006/content-types\\\
+      \"><Default Extension=\\\"rels\\\" ContentType=\\\"application/vnd.openxmlformats-package.relationships+xml\\\"/><Default Extension=\\\"xml\\\
+      \" ContentType=\\\"application/xml\\\"/><Override PartName=\\\"/xl/workbook.xml\\\" ContentType=\\\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\\\
+      \"/><Override PartName=\\\"/xl/worksheets/sheet1.xml\\\" ContentType=\\\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\\\
+      \"/></Types>\");\n            Write(\"_rels/.rels\",\"<Relationships xmlns=\\\"http://schemas.openxmlformats.org/package/2006/relationships\\\
+      \"><Relationship Id=\\\"rId1\\\" Type=\\\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\\\" Target=\\\
+      \"xl/workbook.xml\\\"/></Relationships>\");\n            Write(\"xl/workbook.xml\",\"<workbook xmlns=\\\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\\\
+      \" xmlns:r=\\\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\\\"><sheets><sheet name=\\\"Report\\\" sheetId=\\\"1\\\"\
+      \ r:id=\\\"rId1\\\"/></sheets></workbook>\");\n            Write(\"xl/_rels/workbook.xml.rels\",\"<Relationships xmlns=\\\"http://schemas.openxmlformats.org/package/2006/relationships\\\
+      \"><Relationship Id=\\\"rId1\\\" Type=\\\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\\\" Target=\\\"worksheets/sheet1.xml\\\
+      \"/></Relationships>\");\n            XNamespace ns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\";\n            var data=new\
+      \ XElement(ns+\"sheetData\",rows.Select((row,i)=>new XElement(ns+\"row\",new XAttribute(\"r\",i+1),row.Select((value,j)=>new XElement(ns+\"\
+      c\",new XAttribute(\"r\",Column(j)+(i+1).ToString(CultureInfo.InvariantCulture)),new XAttribute(\"t\",\"inlineStr\"),new XElement(ns+\"is\"\
+      ,new XElement(ns+\"t\",new XAttribute(XNamespace.Xml+\"space\",\"preserve\"),value)))))));\n            Write(\"xl/worksheets/sheet1.xml\"\
+      ,new XElement(ns+\"worksheet\",data).ToString(SaveOptions.DisableFormatting));\n        }\n        return output.ToArray();\n    }\n    private\
+      \ static string Column(int i) { var value=\"\"; do{value=(char)('A'+i%26)+value;i=i/26-1;}while(i>=0);return value; }\n    private static\
+      \ byte[] Document(IReadOnlyList<string[]> rows,string fontFamily)\n    {\n        using var document=new PdfDocument();\n        var font=new\
+      \ XFont(fontFamily,9,XFontStyle.Regular);XGraphics? graphics=null;double y=0;\n        try {\n            foreach(var row in rows) {\n   \
+      \             // Wrap rather than truncate Unicode text. The deployment must provide the\n                // configured Unicode font; failure\
+      \ leaves the job FAILED, never a fake PDF.\n                var text=string.Join(\" | \",row);\n                while(text.Length>0) {\n \
+      \                   if(graphics is null || y>760){graphics?.Dispose();var page=document.AddPage();page.Size=PdfSharpCore.PageSize.A4;graphics=XGraphics.FromPdfPage(page);y=35;}\n\
+      \                    var length=Math.Min(text.Length,110);\n                    while(length>1 && graphics.MeasureString(text[..length],font).Width>520)length--;\n\
+      \                    if(length<text.Length && char.IsHighSurrogate(text[length-1]))length--;\n                    graphics.DrawString(text[..length],font,XBrushes.Black,new\
+      \ XPoint(35,y));y+=14;text=text[length..];\n                }\n                y+=4;\n            }\n            using var stream=new MemoryStream();document.Save(stream,false);return\
+      \ stream.ToArray();\n        } finally{graphics?.Dispose();}\n    }\n}\n"
+    notes: Source in the commit containing this catalog; final merge is blocked by the real AI upstream contract gap.
+  INS-SRC-ed4c0731443c8b66:
+    source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Domain/Rules.cs
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    content: "namespace BizConnect.InsightsAudit.Domain;\npublic sealed class InsightsFailure(int status, string code) : Exception(code)\n{\n  \
+      \  public int Status { get; } = status;\n    public string Code { get; } = code;\n}\npublic static class ReportingRules\n{\n    public static\
+      \ void Require(bool condition, string code = \"INVALID_FILTER\", int status = 400)\n    { if (!condition) throw new InsightsFailure(status,\
+      \ code); }\n    public static void Period(DateTimeOffset start, DateTimeOffset end)\n    { Require(start.Offset == TimeSpan.Zero && end.Offset\
+      \ == TimeSpan.Zero && start < end && end - start <= TimeSpan.FromDays(366)); }\n    public static void Page(int page, int size) => Require(page\
+      \ is >= 1 and <= 10000 && size is >= 1 and <= 100);\n    public static Guid StableId(string value) => new(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)).AsSpan(0,\
+      \ 16));\n}\n"
+    notes: Source in the commit containing this catalog; final merge is blocked by the real AI upstream contract gap.
+  INS-SRC-da35eab2b4978d00:
+    source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.API/Program.cs
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    content: "using BizConnect.InsightsAudit.API;\nusing BizConnect.InsightsAudit.API.Security;\nusing BizConnect.InsightsAudit.Application;\nusing\
+      \ BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Infrastructure;\nusing BizConnect.InsightsAudit.Infrastructure.Persistence;\n\
+      using Microsoft.AspNetCore.Diagnostics;\nusing Microsoft.EntityFrameworkCore;\nvar builder=WebApplication.CreateBuilder(args.Where(x=>x!=\"\
+      --sync-insights\").ToArray());\nbuilder.WebHost.ConfigureKestrel(k=>k.Limits.MaxRequestBodySize=65536);\nbuilder.Services.AddControllers().AddJsonOptions(o=>o.JsonSerializerOptions.UnmappedMemberHandling=System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow);builder.Services.AddEndpointsApiExplorer();builder.Services.AddSwaggerGen(o=>{\n\
+      \    o.AddSecurityDefinition(\"Bearer\",new Microsoft.OpenApi.Models.OpenApiSecurityScheme{Type=Microsoft.OpenApi.Models.SecuritySchemeType.Http,Scheme=\"\
+      bearer\",BearerFormat=\"JWT\"});\n    o.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement{{new Microsoft.OpenApi.Models.OpenApiSecurityScheme{Reference=new(){Type=Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,Id=\"\
+      Bearer\"}},Array.Empty<string>()}});\n});builder.Services.AddProblemDetails();\nbuilder.Services.AddApplication();builder.Services.AddInfrastructure(builder.Configuration);\n\
+      builder.Services.AddTrustedAuthentication();builder.Services.AddHostedService<ExportWorker>();\nbuilder.Services.AddHealthChecks().AddCheck<DatabaseReadiness>(\"\
+      owned_database\",tags:[\"ready\"]);\nvar app=builder.Build();\nif(args.Contains(\"database-migrate\",StringComparer.Ordinal)) {\n    using\
+      \ var scope=app.Services.CreateScope();await scope.ServiceProvider.GetRequiredService<InsightsAuditDbContext>().Database.MigrateAsync();await\
+      \ ((ReportingStore)scope.ServiceProvider.GetRequiredService<IReportingStore>()).SeedCatalogAsync(CancellationToken.None);return;\n}\n// Operator-only\
+      \ reconciliation: no HTTP listener, public ingest or raw payload intake.\nif(args.Contains(\"--sync-insights\",StringComparer.Ordinal)){\n\
+      \    try{\n        using var scope=app.Services.CreateScope();var cfg=app.Configuration;\n        Guid? tenant=null;\n        if(cfg[\"tenant\"\
+      ] is { } tenantText){\n            ReportingRules.Require(Guid.TryParse(tenantText,out var parsed)&&parsed!=Guid.Empty,\"INVALID_TENANT_SCOPE\"\
+      );\n            tenant=Guid.Parse(tenantText);\n        }\n        var start=DateTimeOffset.Parse(cfg[\"start\"]!,System.Globalization.CultureInfo.InvariantCulture);\n\
+      \        var end=DateTimeOffset.Parse(cfg[\"end\"]!,System.Globalization.CultureInfo.InvariantCulture);\n        var result=await scope.ServiceProvider.GetRequiredService<BizConnect.InsightsAudit.Infrastructure.Integration.OwnerProjectionSync>().RunAsync(cfg[\"\
+      source\"]!,tenant,start,end,cfg.GetValue(\"max-pages\",100),CancellationToken.None);\n        Console.WriteLine($\"INSIGHTS_SYNC_OK Snapshots={result.Snapshots}\
+      \ Evidence={result.Evidence}\");\n    }catch(InsightsFailure error){Console.Error.WriteLine(error.Code);Environment.ExitCode=1;}\n    catch{Console.Error.WriteLine(\"\
+      INSIGHTS_SYNC_FAILED\");Environment.ExitCode=1;}\n    await app.DisposeAsync();return;\n}\napp.Use(async(context,next)=>{\n    var incoming=context.Request.Headers[\"\
+      X-Correlation-Id\"];\n    context.TraceIdentifier=incoming.Count==1 && Guid.TryParse(incoming[0],out var id)&&id!=Guid.Empty?id.ToString(\"\
+      D\"):Guid.NewGuid().ToString(\"D\");\n    context.Response.OnStarting(()=>{context.Response.Headers[\"X-Correlation-Id\"]=context.TraceIdentifier;return\
+      \ Task.CompletedTask;});await next();\n});\napp.UseExceptionHandler(error=>error.Run(async context=>{\n    var exception=context.Features.Get<IExceptionHandlerFeature>()?.Error;\n\
+      \    var failure=exception as InsightsFailure;var status=failure?.Status??500;var code=failure?.Code??\"INTERNAL_ERROR\";\n    await Results.Problem(statusCode:status,title:code,extensions:new\
+      \ Dictionary<string,object?>{{\"code\",code}}).ExecuteAsync(context);\n}));\nif(app.Environment.IsDevelopment()){app.UseSwagger();app.UseSwaggerUI();}\n\
+      if(app.Configuration.GetValue<bool>(\"HttpsRedirection:Enabled\"))app.UseHttpsRedirection();\napp.UseAuthentication();app.UseAuthorization();app.MapControllers();\n\
+      app.MapHealthChecks(\"/health/live\",new(){Predicate=_=>false});\napp.MapHealthChecks(\"/health/ready\",new(){Predicate=x=>x.Tags.Contains(\"\
+      ready\")});\napp.MapHealthChecks(\"/health\");app.Run();\npublic partial class Program{}\n"
+    notes: Source in the commit containing this catalog; final merge is blocked by the real AI upstream contract gap.
+  INS-SRC-24028b9ea198e1c1:
+    source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.API/Security/IamUserAuthority.cs
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    content: "using System.Net;\nusing System.Net.Http.Headers;\nusing System.Security.Claims;\nusing System.Text.Json;\nusing BizConnect.InsightsAudit.Domain;\n\
+      \nnamespace BizConnect.InsightsAudit.API.Security;\n\npublic sealed class IamUserAuthority(HttpClient http, IConfiguration config, IHttpContextAccessor?\
+      \ context = null)\n{\n    public async Task<IReadOnlyList<Claim>> ProjectAsync(string token, PathString path, CancellationToken ct)\n    {\n\
+      \        try { return await ReadAsync(token, path, ct); }\n        catch (Exception error) when (error is JsonException or InvalidOperationException\
+      \ or KeyNotFoundException or FormatException) { throw Unavailable(); }\n    }\n    private async Task<IReadOnlyList<Claim>> ReadAsync(string\
+      \ token, PathString path, CancellationToken ct)\n    {\n        var account = await new IamTokenValidator(config).AccountAsync(token, ct);\n\
+      \        using var profile = await GetAsync(token, \"api/accounts/me\", ct);\n        if (profile is null || profile.RootElement.GetProperty(\"\
+      accountId\").GetGuid() != account ||\n            profile.RootElement.GetProperty(\"status\").GetString() != \"ACTIVE\" ||\n            !profile.RootElement.GetProperty(\"\
+      emailVerifiedAt\").TryGetDateTimeOffset(out _))\n            throw new InsightsFailure(401, \"UNAUTHORIZED\");\n        var claims = new List<Claim>\
+      \ { new(\"sub\", account.ToString(\"D\")) };\n        var segments = path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];\n\
+      \        var position = Array.IndexOf(segments, \"tenants\");\n        if (position >= 0 && segments.Length > position + 1 && Guid.TryParse(segments[position\
+      \ + 1], out var tenant))\n        {\n            using var scope = await GetAsync(token, \"api/accounts/me/permissions?scopeType=TENANT&scopeId=\"\
+      \ + tenant.ToString(\"D\"), ct);\n            if (scope is not null) Project(scope.RootElement, claims, \"TENANT\", tenant);\n        }\n\
+      \        else {\n            using var scope=await GetAsync(token,\"api/accounts/me/permissions?scopeType=PLATFORM\",ct);\n            if(scope\
+      \ is not null)Project(scope.RootElement,claims,\"PLATFORM\",null);\n        }\n        return claims;\n    }\n    private static bool Project(JsonElement\
+      \ root, List<Claim> claims, string type, Guid? id)\n    {\n        if (root.GetProperty(\"scopeType\").GetString() != type || (root.GetProperty(\"\
+      scopeId\").ValueKind==JsonValueKind.Null?null:(Guid?)root.GetProperty(\"scopeId\").GetGuid()) != id) throw Unavailable();\n        var roles\
+      \ = root.GetProperty(\"roles\");\n        if (roles.ValueKind != JsonValueKind.Array || roles.GetArrayLength() > 1) throw Unavailable();\n\
+      \        if (roles.GetArrayLength() == 0) return false;\n        var role = roles[0]; var code = role.GetProperty(\"code\").GetString(); var\
+      \ kind = role.GetProperty(\"type\").GetString();\n        var allowed=kind==\"SYSTEM\" && code==\"SUPER_ADMIN\" && root.GetProperty(\"mfaVerified\"\
+      ).GetBoolean() ||\n            type==\"TENANT\" && (kind==\"CUSTOM\" || kind==\"SYSTEM\" && code==\"ASSOCIATION_ADMIN\" && root.GetProperty(\"\
+      mfaVerified\").GetBoolean());\n        if(!allowed)return false;\n        claims.Add(new(\"insights.role\",kind==\"CUSTOM\"?\"CUSTOM\":code!));\n\
+      \        if(id is not null)claims.Add(new(\"insights.tenant\",id.Value.ToString(\"D\")));\n        foreach (var item in root.GetProperty(\"\
+      permissions\").EnumerateArray())\n        {\n            var permission = item.GetString();\n            if (string.IsNullOrWhiteSpace(permission)\
+      \ || permission.Length > 100) throw Unavailable();\n            claims.Add(new(\"insights.permission\", permission));\n        }\n       \
+      \ return true;\n    }\n    private Uri Destination(string path)\n    {\n        var local = config[\"InsightsUserAuthentication:AllowLocalHttp\"\
+      ] == \"true\" && config[\"ASPNETCORE_ENVIRONMENT\"] == \"Development\";\n        if (!Uri.TryCreate(config[\"InsightsUserAuthentication:IamBaseUrl\"\
+      ], UriKind.Absolute, out var uri) ||\n            !string.Equals(uri.Authority, config[\"InsightsUserAuthentication:AllowedAuthority\"], StringComparison.OrdinalIgnoreCase)\
+      \ ||\n            uri.AbsolutePath != \"/\" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0 ||\n        \
+      \    (uri.Scheme != \"https\" && !(local && uri.Scheme == \"http\" && (uri.IsLoopback || uri.Host == \"iam-service\")))) throw Unavailable();\n\
+      \        return new(uri, path);\n    }\n    private async Task<JsonDocument?> GetAsync(string token, string path, CancellationToken ct)\n\
+      \    {\n        try\n        {\n            using var request = new HttpRequestMessage(HttpMethod.Get, Destination(path));\n            request.Headers.Authorization\
+      \ = new AuthenticationHeaderValue(\"Bearer\", token);\n            request.Headers.Add(\"X-Correlation-Id\", context?.HttpContext?.TraceIdentifier\
+      \ ?? Guid.NewGuid().ToString(\"D\"));\n            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,\
+      \ ct);\n            if (response.StatusCode == HttpStatusCode.Unauthorized) throw new InsightsFailure(401, \"UNAUTHORIZED\");\n          \
+      \  if (response.StatusCode == HttpStatusCode.NoContent) return null;\n            if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentLength\
+      \ > 65536) throw Unavailable();\n            await using var stream = await response.Content.ReadAsStreamAsync(ct);\n            using var\
+      \ buffer = new MemoryStream(); var block = new byte[8192]; int read;\n            while ((read = await stream.ReadAsync(block, ct)) > 0)\n\
+      \            {\n                if (buffer.Length + read > 65536) throw Unavailable();\n                buffer.Write(block, 0, read);\n  \
+      \          }\n            return JsonDocument.Parse(buffer.ToArray(), new JsonDocumentOptions { MaxDepth = 16 });\n        }\n        catch\
+      \ (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Unavailable(); }\n        catch (Exception error) when (error is\
+      \ HttpRequestException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException) { throw Unavailable(); }\n\
+      \    }\n    private static InsightsFailure Unavailable() => new(503, \"IAM_DEPENDENCY_UNAVAILABLE\");\n}\n"
+    notes: Source in the commit containing this catalog; final merge is blocked by the real AI upstream contract gap.
+  INS-SRC-c72be4574697d1ad:
+    source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    content: "using System.Globalization;\nusing System.Security.Cryptography;\nusing System.Text.Json;\nusing System.Text.RegularExpressions;\n\
+      using BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Domain.Entities;\nusing\
+      \ BizConnect.InsightsAudit.Infrastructure.Exports;\nusing Microsoft.EntityFrameworkCore;\nusing Microsoft.Extensions.Configuration;\nnamespace\
+      \ BizConnect.InsightsAudit.Infrastructure.Persistence;\npublic sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,TimeProvider\
+      \ clock,IConfiguration config) : IReportingStore\n{\n    private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);\n\
+      \    private static DateTimeOffset Micro(DateTimeOffset value)=>new(value.UtcTicks / 10 * 10,TimeSpan.Zero);\n    private DateTimeOffset Now=>Micro(clock.GetUtcNow());\n\
+      \    private int ConfigInt(string key,int fallback,int min,int max)\n    {var raw=config[key];if(raw is null)return fallback;ReportingRules.Require(int.TryParse(raw,out\
+      \ var value)&&value>=min&&value<=max,\"EXPORT_CONFIGURATION_INVALID\",503);return value;}\n    private static long LockId(string value)=>BitConverter.ToInt64(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)),0);\n\
+      \    private Task LockAsync(string value,CancellationToken ct)=>db.Database.ExecuteSqlInterpolatedAsync($\"SELECT pg_advisory_xact_lock({LockId(value)})\"\
+      ,ct);\n    public async Task SeedCatalogAsync(CancellationToken ct)\n    {\n        await using var tx=await db.Database.BeginTransactionAsync(ct);\n\
+      \        await LockAsync(\"fixed-metric-catalog\",ct);\n        foreach(var definition in ReportingCatalog.Definitions){\n            var\
+      \ id=ReportingRules.StableId(\"metric:\"+definition.Code);\n            if(!await db.MetricDefinitions.AnyAsync(x=>x.MetricDefinitionId==id,ct))\n\
+      \                db.MetricDefinitions.Add(new(){MetricDefinitionId=id,Code=definition.Code,Name=definition.Code,\n                    Domain=definition.Family\
+      \ switch{\"EVENT_AND_COMMUNICATION\"=>\"EVENT\",\"TRADE_PROMOTION\"=>\"NETWORKING\",_=>definition.Family},\n                    Unit=definition.Unit,Description=definition.Semantics,Status=\"\
+      ACTIVE\"});\n        }\n        await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);\n    }\n    public async Task<bool> IngestAsync(OwnerEvidence\
+      \ e,CancellationToken ct)\n    {\n        ReportingRules.Require(e.EventId!=Guid.Empty && e.PayloadVersion==1 && e.OccurredAt.Offset==TimeSpan.Zero\
+      \ && e.OccurredAt<=Now.AddSeconds(30),\"INVALID_EVIDENCE\");\n        ReportingRules.Require(new[]{\"iam-service\",\"platform-tenant-service\"\
+      ,\"company-membership-service\",\"community-event-service\",\"b2b-networking-service\",\"billing-payment-service\",\"notification-service\"\
+      }.Contains(e.Producer),\"INVALID_PRODUCER\");\n        ReportingRules.Require(e.Category is \"SECURITY\" or \"BUSINESS\" or \"ADMIN\" or \"\
+      PAYMENT\" or \"PRIVILEGED_ACCESS\");\n        ReportingRules.Require(e.Result is \"SUCCESS\" or \"FAILURE\" or \"DENIED\");\n        ReportingRules.Require(new[]{e.EventType,e.Action,e.ResourceType}.All(x=>Regex.IsMatch(x,@\"\
+      ^[A-Za-z][A-Za-z0-9_.:-]{0,199}$\")),\"INVALID_EVIDENCE\");\n        ReportingRules.Require(e.TenantId!=Guid.Empty && e.ResourceId!=Guid.Empty\
+      \ && e.ActorId!=Guid.Empty && e.CorrelationId!=Guid.Empty,\"INVALID_EVIDENCE\");\n        e=e with{OccurredAt=Micro(e.OccurredAt)};\n    \
+      \    // Store only the closed, typed envelope. No extensible metadata bag or raw JSON.\n        var payload=JsonSerializer.Serialize(e,Json);\n\
+      \        await using var tx=await db.Database.BeginTransactionAsync(ct); await LockAsync(\"event:\"+e.EventId,ct);\n        var old=await\
+      \ db.Inbox.SingleOrDefaultAsync(x=>x.EventId==e.EventId,ct);\n        if(old is not null) {\n            ReportingRules.Require(JsonSerializer.Deserialize<OwnerEvidence>(old.Payload,Json)==e\
+      \ && old.ProducerService==e.Producer && old.EventType==e.EventType,\"EVENT_REPLAY_CONFLICT\",409);\n            ReportingRules.Require(old.Status==\"\
+      PROCESSED\",\"EVENT_NOT_PROCESSED\",409);await tx.CommitAsync(ct);return false;\n        }\n        db.Inbox.Add(new(){EventId=e.EventId,EventType=e.EventType,ProducerService=e.Producer,AggregateType=e.ResourceType,AggregateId=e.ResourceId,PayloadVersion=e.PayloadVersion,Payload=payload,OccurredAt=e.OccurredAt,ReceivedAt=Now,ProcessedAt=Now,Status=\"\
+      PROCESSED\"});\n        db.AuditEvents.Add(new(){AuditEventId=e.EventId,TenantId=e.TenantId,Category=e.Category,Action=e.Action,ActorType=e.ActorId\
+      \ is null?\"SYSTEM\":\"ACCOUNT\",ActorId=e.ActorId,ResourceType=e.ResourceType,ResourceId=e.ResourceId,Result=e.Result,CorrelationId=e.CorrelationId,OccurredAt=e.OccurredAt,IngestedAt=Now});\n\
+      \        await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return true;\n    }\n    public async Task CaptureAsync(OwnerMetric value,CancellationToken\
+      \ ct)\n    {\n        var definition=ReportingCatalog.DefinitionFor(value.Code);\n        ReportingRules.Require(value.Producer==definition.Producer,\"\
+      METRIC_OWNER_MISMATCH\",403);\n        ReportingRules.Period(value.PeriodStart,value.PeriodEnd);\n        ReportingRules.Require(value.CapturedAt.Offset==TimeSpan.Zero\
+      \ && value.CapturedAt<=Now.AddSeconds(30) && value.Value>=0);\n        ReportingRules.Require(value.TenantId!=Guid.Empty && value.DimensionId!=Guid.Empty);\n\
+      \        ReportingRules.Require(value.DimensionType is \"NONE\" or \"TIER\" or \"INDUSTRY\" or \"UNIT\" or \"EVENT_TYPE\" or \"OTHER\");\n\
+      \        ReportingRules.Require((value.DimensionType==\"NONE\")== (value.DimensionId is null));\n        ReportingRules.Require(value.DimensionLabel\
+      \ is null || value.DimensionLabel.Length<=200);\n        ReportingRules.Require(definition.Unit==\"AMOUNT\"? value.Currency is not null &&\
+      \ Regex.IsMatch(value.Currency,\"^[A-Z]{3}$\"):value.Currency is null);\n        value=value with{CapturedAt=Micro(value.CapturedAt)};\n \
+      \       var metricId=ReportingRules.StableId(\"metric:\"+value.Code);\n        var snapshotId=ReportingRules.StableId(JsonSerializer.Serialize(new\
+      \ {metricId,value.TenantId,value.DimensionType,value.DimensionId,value.PeriodStart,value.PeriodEnd,value.Currency},Json));\n        await\
+      \ using var tx=await db.Database.BeginTransactionAsync(ct);await LockAsync(\"snapshot:\"+snapshotId,ct);\n        var row=await db.MetricSnapshots.SingleOrDefaultAsync(x=>x.MetricSnapshotId==snapshotId,ct);\n\
+      \        if(row is not null && row.CapturedAt>value.CapturedAt){await tx.CommitAsync(ct);return;}\n        if(row is not null && row.CapturedAt==value.CapturedAt)\
+      \ {\n            ReportingRules.Require(row.NumericValue==value.Value && row.DimensionLabel==value.DimensionLabel,\"SNAPSHOT_REPLAY_CONFLICT\"\
+      ,409);await tx.CommitAsync(ct);return;\n        }\n        if(!await db.MetricDefinitions.AnyAsync(x=>x.MetricDefinitionId==metricId,ct)){\n\
+      \            // Different dimensions can race while registering the shared definition.\n            await LockAsync(\"definition:\"+metricId,ct);\n\
+      \            if(!await db.MetricDefinitions.AnyAsync(x=>x.MetricDefinitionId==metricId,ct))db.MetricDefinitions.Add(new(){MetricDefinitionId=metricId,Code=value.Code,Name=value.Code,Domain=definition.Family\
+      \ switch{\"EVENT_AND_COMMUNICATION\"=>\"EVENT\",\"TRADE_PROMOTION\"=>\"NETWORKING\",_=>definition.Family},Unit=definition.Unit,Description=definition.Semantics,Status=\"\
+      ACTIVE\"});\n        }\n        if(row is null){row=new(){MetricSnapshotId=snapshotId,MetricDefinitionId=metricId,TenantId=value.TenantId,DimensionType=value.DimensionType,DimensionId=value.DimensionId,PeriodStart=value.PeriodStart,PeriodEnd=value.PeriodEnd,Currency=value.Currency};db.MetricSnapshots.Add(row);}\n\
+      \        row.NumericValue=value.Value;row.DimensionLabel=value.DimensionLabel;row.CapturedAt=value.CapturedAt;\n        await db.SaveChangesAsync(ct);await\
+      \ tx.CommitAsync(ct);\n    }\n    public async Task<string> RiskAsync(AiRiskFact f,CancellationToken ct)\n    {\n        // Internal application\
+      \ port only. Current AI has no compatible numeric-risk\n        // contract; there is no endpoint, source poller or fabricated score conversion.\n\
+      \        ReportingRules.Require(f.TenantId!=Guid.Empty && f.CompanyId!=Guid.Empty && f.MembershipId!=Guid.Empty);\n        ReportingRules.Require(f.RiskLevel\
+      \ is \"LOW\" or \"MEDIUM\" or \"HIGH\");\n        ReportingRules.Require(f.ExplanationSummary is null || f.ExplanationSummary.Length<=3000);\n\
+      \        ReportingRules.Require(f.SourceCalculatedAt.Offset==TimeSpan.Zero && f.SourceCalculatedAt<=Now.AddSeconds(30));\n        f=f with{SourceCalculatedAt=Micro(f.SourceCalculatedAt)};\n\
+      \        await using var tx=await db.Database.BeginTransactionAsync(ct);await LockAsync($\"risk:{f.TenantId}:{f.CompanyId}\",ct);\n      \
+      \  var row=await db.EngagementRisks.SingleOrDefaultAsync(x=>x.TenantId==f.TenantId && x.CompanyId==f.CompanyId,ct);\n        if(row is not\
+      \ null && row.SourceCalculatedAt>f.SourceCalculatedAt){await tx.CommitAsync(ct);return \"STALE\";}\n        if(row is not null && row.SourceCalculatedAt==f.SourceCalculatedAt){ReportingRules.Require(row.Score==f.Score\
+      \ && row.RiskLevel==f.RiskLevel && row.MembershipId==f.MembershipId && row.ExplanationSummary==f.ExplanationSummary,\"RISK_REPLAY_CONFLICT\"\
+      ,409);await tx.CommitAsync(ct);return \"REPLAY\";}\n        if(row is null){row=new(){EngagementRiskProjectionId=ReportingRules.StableId($\"\
+      risk:{f.TenantId}:{f.CompanyId}\"),TenantId=f.TenantId,CompanyId=f.CompanyId};db.EngagementRisks.Add(row);}\n        row.MembershipId=f.MembershipId;row.Score=f.Score;row.RiskLevel=f.RiskLevel;row.ExplanationSummary=f.ExplanationSummary;row.SourceCalculatedAt=f.SourceCalculatedAt;row.UpdatedAt=Now;\n\
+      \        await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return \"APPLIED\";\n    }\n    private IQueryable<AuditEvent> AuditQuery(Guid?\
+      \ tenant,AuditFilter f)\n    {\n        var query=db.AuditEvents.AsNoTracking().Where(x=>x.TenantId==tenant && x.OccurredAt>=f.Start && x.OccurredAt<f.End);\n\
+      \        if(f.Category is not null)query=query.Where(x=>x.Category==f.Category);\n        if(f.Action is not null)query=query.Where(x=>x.Action==f.Action);\n\
+      \        if(f.ResourceType is not null)query=query.Where(x=>x.ResourceType==f.ResourceType);\n        if(f.ResourceId is not null)query=query.Where(x=>x.ResourceId==f.ResourceId);\n\
+      \        if(f.ActorId is not null)query=query.Where(x=>x.ActorId==f.ActorId);\n        if(f.Result is not null)query=query.Where(x=>x.Result==f.Result);\n\
+      \        if(f.CorrelationId is not null)query=query.Where(x=>x.CorrelationId==f.CorrelationId);\n        return query.OrderByDescending(x=>x.OccurredAt).ThenByDescending(x=>x.AuditEventId);\n\
+      \    }\n    public async Task<PageResult<AuditEvent>> SearchAsync(Guid? tenant,AuditFilter f,CancellationToken ct)\n    {var query=AuditQuery(tenant,f);return\
+      \ new(await query.Skip((f.Page-1)*f.Size).Take(f.Size).ToArrayAsync(ct),f.Page,f.Size,await query.CountAsync(ct));}\n    public async Task<ReportResult>\
+      \ ReportAsync(Guid? tenant,string code,PeriodFilter period,CancellationToken ct)\n    {\n        var codes=ReportingCatalog.Definitions.Where(x=>x.Family==code).Select(x=>x.Code).ToArray();\n\
+      \        async Task<IReadOnlyList<MetricRow>> Read(PeriodFilter p) {\n            var rows=await (from s in db.MetricSnapshots.AsNoTracking()\
+      \ join d in db.MetricDefinitions.AsNoTracking() on s.MetricDefinitionId equals d.MetricDefinitionId\n                where s.TenantId==tenant\
+      \ && codes.Contains(d.Code) && s.PeriodStart>=p.Start && s.PeriodEnd<=p.End && (d.Description!=\"CURRENT_STATE_AT_CAPTURE\" || s.CapturedAt<p.End)\n\
+      \                orderby d.Code,s.PeriodStart,s.DimensionId\n                select new MetricRow(d.Code,d.Unit,d.Description!,s.DimensionType,s.DimensionId,s.DimensionLabel,s.NumericValue,s.Currency,s.PeriodStart,s.PeriodEnd,s.CapturedAt)).Take(5001).ToArrayAsync(ct);\n\
+      \            ReportingRules.Require(rows.Length<=5000,\"REPORT_LIMIT_EXCEEDED\",413);\n            return rows.GroupBy(x=>new{x.Code,x.DimensionType,x.DimensionId,x.Currency}).Select(g=>\
+      \ {\n                var latest=g.OrderByDescending(x=>x.CapturedAt).First();\n                return latest.Semantics==\"CURRENT_STATE_AT_CAPTURE\"\
+      ?latest:latest with{Value=g.Sum(x=>x.Value),Start=p.Start,End=p.End};\n            }).OrderBy(x=>x.Code).ThenBy(x=>x.DimensionId).ToArray();\n\
+      \        }\n        var current=await Read(period);var previous=await Read(new(period.Start-(period.End-period.Start),period.Start));\n  \
+      \      return new(code,tenant,period,current,previous,code==\"ENGAGEMENT\"?\"UPSTREAM_CONTRACT_GAP\":current.Count==0?\"NOT_AVAILABLE\":\"\
+      OBSERVED_DATA\");\n    }\n    public async Task<PageResult<EngagementRiskProjection>> RisksAsync(Guid tenant,int page,int size,CancellationToken\
+      \ ct,string? riskLevel=null)\n    {ReportingRules.Require(riskLevel is null or \"LOW\" or \"MEDIUM\" or \"HIGH\",\"INVALID_RISK_LEVEL\");\
+      \ var q=db.EngagementRisks.AsNoTracking().Where(x=>x.TenantId==tenant && (riskLevel==null || x.RiskLevel==riskLevel)).OrderByDescending(x=>x.SourceCalculatedAt).ThenBy(x=>x.CompanyId);return\
+      \ new(await q.Skip((page-1)*size).Take(size).ToArrayAsync(ct),page,size,await q.CountAsync(ct));}\n    public async Task PrivilegedAsync(Guid\
+      \ actor,Guid? tenant,string action,Guid? resource,Guid? correlation,CancellationToken ct)\n    {db.AuditEvents.Add(new(){AuditEventId=Guid.NewGuid(),TenantId=tenant,Category=\"\
+      PRIVILEGED_ACCESS\",Action=action,ActorType=\"ACCOUNT\",ActorId=actor,ResourceType=\"Insights\",ResourceId=resource,Result=\"SUCCESS\",CorrelationId=correlation,OccurredAt=Now,IngestedAt=Now});await\
+      \ db.SaveChangesAsync(ct);}\n    public async Task<ExportStatus> QueueAsync(Guid? tenant,Guid actor,ExportInput? report,AuditFilter? audit,CancellationToken\
+      \ ct,Guid? correlation=null)\n    {\n        await using var tx=await db.Database.BeginTransactionAsync(ct);await LockAsync(\"export-request:\"\
+      +actor,ct);\n        var queued=await db.ReportExports.CountAsync(x=>x.RequestedByAccountId==actor && (x.Status==\"QUEUED\"||x.Status==\"\
+      PROCESSING\"),ct)+await db.AuditExports.CountAsync(x=>x.RequestedByAccountId==actor && (x.Status==\"QUEUED\"||x.Status==\"PROCESSING\"),ct);\n\
+      \        ReportingRules.Require(queued<ConfigInt(\"Exports:MaxOutstandingPerAccount\",10,1,1000),\"EXPORT_QUEUE_FULL\",429);\n        var\
+      \ id=Guid.NewGuid();\n        ExportStatus result;\n        if(report is not null){var job=new ReportExportJob{ReportExportJobId=id,TenantId=tenant,RequestedByAccountId=actor,ReportCode=report.ReportCode,Format=report.Format,FilterJson=JsonSerializer.Serialize(report.Period,Json),Status=\"\
+      QUEUED\",RequestedAt=Now};db.ReportExports.Add(job);result=View(job);}\n        else {var job=new AuditExportJob{AuditExportJobId=id,TenantId=tenant,RequestedByAccountId=actor,FilterJson=JsonSerializer.Serialize(audit,Json),Status=\"\
+      QUEUED\",RequestedAt=Now};db.AuditExports.Add(job);result=View(job);}\n        db.AuditEvents.Add(new(){AuditEventId=ReportingRules.StableId(\"\
+      export-request:\"+id),TenantId=tenant,Category=\"PRIVILEGED_ACCESS\",Action=audit is null?\"REPORT_EXPORT_REQUEST\":\"AUDIT_EXPORT_REQUEST\"\
+      ,ActorType=\"ACCOUNT\",ActorId=actor,ResourceType=\"ExportJob\",ResourceId=id,Result=\"SUCCESS\",CorrelationId=correlation,OccurredAt=Now,IngestedAt=Now});\n\
+      \        await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return result;\n    }\n    public async Task<ExportStatus?> StatusAsync(Guid\
+      \ id,bool audit,Guid? tenant,Guid actor,CancellationToken ct)\n    {\n        if(audit){var job=await db.AuditExports.AsNoTracking().SingleOrDefaultAsync(x=>x.AuditExportJobId==id&&x.TenantId==tenant&&x.RequestedByAccountId==actor,ct);return\
+      \ job is null?null:View(job);}\n        var report=await db.ReportExports.AsNoTracking().SingleOrDefaultAsync(x=>x.ReportExportJobId==id&&x.TenantId==tenant&&x.RequestedByAccountId==actor,ct);return\
+      \ report is null?null:View(report);\n    }\n    private ExportStatus View(ReportExportJob j)=>new(j.ReportExportJobId,j.ReportCode,j.Status==\"\
+      READY\"&&j.ExpiresAt<=Now?\"EXPIRED\":j.Status,j.Format,j.RequestedAt,j.CompletedAt,j.ExpiresAt,j.ChecksumSha256);\n    private ExportStatus\
+      \ View(AuditExportJob j)=>new(j.AuditExportJobId,\"AUDIT\",j.Status==\"READY\"&&j.ExpiresAt<=Now?\"EXPIRED\":j.Status,\"CSV\",j.RequestedAt,j.CompletedAt,j.ExpiresAt,null);\n\
+      \    public async Task<ExportDownload> DownloadAsync(Guid id,bool audit,Guid? tenant,Guid actor,CancellationToken ct)\n    {\n        var\
+      \ status=await StatusAsync(id,audit,tenant,actor,ct)??throw new InsightsFailure(404,\"EXPORT_NOT_FOUND\");\n        ReportingRules.Require(status.Status==\"\
+      READY\"&&status.ExpiresAt>Now,\"EXPORT_NOT_READY\",409);\n        var key=audit?await db.AuditExports.Where(x=>x.AuditExportJobId==id).Select(x=>x.ObjectKey).SingleAsync(ct):await\
+      \ db.ReportExports.Where(x=>x.ReportExportJobId==id).Select(x=>x.ObjectKey).SingleAsync(ct);\n        var bytes=await files.ReadAsync(key!,ct);var\
+      \ checksum=Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();\n        ReportingRules.Require(status.Checksum is null || status.Checksum==checksum,\"\
+      EXPORT_INTEGRITY_FAILED\",503);\n        return new(bytes,status.Format switch{\"PDF\"=>\"application/pdf\",\"XLSX\"=>\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\"\
+      ,_=>\"text/csv; charset=utf-8\"},key!,checksum);\n    }\n    public async Task<int> ProcessExportsAsync(CancellationToken ct)\n    {\n   \
+      \     // A session advisory lock survives transaction commit but is released on crash.\n        // Other workers skip locked jobs; PROCESSING\
+      \ is recoverable, no lease columns needed.\n        await db.Database.OpenConnectionAsync(ct);var done=0;\n        try {\n            var\
+      \ expiredReports=await db.ReportExports.Where(x=>x.Status==\"READY\"&&x.ExpiresAt<=Now).OrderBy(x=>x.ExpiresAt).Take(20).ToArrayAsync(ct);\n\
+      \            var expiredAudits=await db.AuditExports.Where(x=>x.Status==\"READY\"&&x.ExpiresAt<=Now).OrderBy(x=>x.ExpiresAt).Take(20).ToArrayAsync(ct);\n\
+      \            foreach(var j in expiredReports){files.Delete(j.ObjectKey!);j.Status=\"EXPIRED\";}\n            foreach(var j in expiredAudits){files.Delete(j.ObjectKey!);j.Status=\"\
+      EXPIRED\";}\n            await db.SaveChangesAsync(ct);\n            var jobs=(await db.ReportExports.AsNoTracking().Where(x=>x.Status==\"\
+      QUEUED\"||x.Status==\"PROCESSING\").OrderBy(x=>x.RequestedAt).Take(10).Select(x=>new{Id=x.ReportExportJobId,Audit=false}).ToArrayAsync(ct))\n\
+      \                .Concat(await db.AuditExports.AsNoTracking().Where(x=>x.Status==\"QUEUED\"||x.Status==\"PROCESSING\").OrderBy(x=>x.RequestedAt).Take(10).Select(x=>new{Id=x.AuditExportJobId,Audit=true}).ToArrayAsync(ct));\n\
+      \            foreach(var item in jobs){var key=LockId(\"export-job:\"+item.Id);\n                var acquired=await db.Database.SqlQueryRaw<bool>(\"\
+      SELECT pg_try_advisory_lock({0}) AS \\\"Value\\\"\",key).SingleAsync(ct);if(!acquired)continue;\n                try {if(await ProcessAsync(item.Id,item.Audit,ct))done++;}\n\
+      \                finally{await db.Database.ExecuteSqlRawAsync(\"SELECT pg_advisory_unlock({0})\",[key],CancellationToken.None);}\n       \
+      \     }\n            return done;\n        }finally{await db.Database.CloseConnectionAsync();}\n    }\n    private async Task<bool> ProcessAsync(Guid\
+      \ id,bool audit,CancellationToken ct)\n    {\n        db.ChangeTracker.Clear();var aj=audit?await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==id,ct):null;\n\
+      \        var rj=!audit?await db.ReportExports.SingleAsync(x=>x.ReportExportJobId==id,ct):null;\n        if((aj?.Status??rj!.Status) is not(\"\
+      QUEUED\" or \"PROCESSING\"))return false;\n        if(aj is not null)aj.Status=\"PROCESSING\";else rj!.Status=\"PROCESSING\";\n        await\
+      \ db.SaveChangesAsync(ct);string? objectKey=null;\n        try{\n            IReadOnlyList<string[]> rows;\n            if(aj is not null){var\
+      \ f=JsonSerializer.Deserialize<AuditFilter>(aj.FilterJson,Json)!;ReportingService.Validate(f);var events=await AuditQuery(aj.TenantId,f).Take(5001).ToArrayAsync(ct);ReportingRules.Require(events.Length<=5000,\"\
+      EXPORT_LIMIT_EXCEEDED\",413);\n                rows=new[]{new[]{\"OccurredAt\",\"Category\",\"Action\",\"ResourceType\",\"ResourceId\",\"\
+      Result\",\"CorrelationId\"}}.Concat(events.Select(x=>new[]{x.OccurredAt.ToString(\"O\"),x.Category,x.Action,x.ResourceType,x.ResourceId?.ToString()??\"\
+      \",x.Result,x.CorrelationId?.ToString()??\"\"})).ToArray();\n            } else {var period=JsonSerializer.Deserialize<PeriodFilter>(rj!.FilterJson,Json)!;ReportingCatalog.Validate(rj.ReportCode,period);var\
+      \ result=await ReportAsync(rj.TenantId,rj.ReportCode,period,ct);\n                ReportingRules.Require(result.Availability==\"OBSERVED_DATA\"\
+      ,\"REPORT_DATA_UNAVAILABLE\",409);\n                rows=new[]{new[]{\"Metric\",\"Value\",\"Unit\",\"Currency\",\"Dimension\",\"Semantics\"\
+      ,\"CapturedAt\"}}.Concat(result.Current.Select(x=>new[]{x.Code,x.Value.ToString(CultureInfo.InvariantCulture),x.Unit,x.Currency??\"\",x.DimensionLabel??\"\
+      \",x.Semantics,x.CapturedAt.ToString(\"O\")})).ToArray();\n            }\n            var format=aj is not null?\"CSV\":rj!.Format;objectKey=id.ToString(\"\
+      N\")+\".\"+format.ToLowerInvariant();\n            var bytes=ExportRenderer.Render(format,rows,config[\"Exports:PdfFontFamily\"]??\"DejaVu\
+      \ Sans\");\n            await files.WriteAsync(objectKey,bytes,ct);var complete=Now;var expiry=complete.AddMinutes(ConfigInt(\"Exports:LifetimeMinutes\"\
+      ,60,1,10080));\n            ReportingRules.Require(expiry>complete,\"EXPORT_LIFETIME_INVALID\",503);\n            if(aj is not null){aj.Status=\"\
+      READY\";aj.ObjectKey=objectKey;aj.CompletedAt=complete;aj.ExpiresAt=expiry;}\n            else{rj!.Status=\"READY\";rj.ObjectKey=objectKey;rj.ChecksumSha256=Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();rj.CompletedAt=complete;rj.ExpiresAt=expiry;}\n\
+      \            await db.SaveChangesAsync(ct);return true;\n        }catch(OperationCanceledException) when(ct.IsCancellationRequested){throw;}\n\
+      \        catch(Exception){if(objectKey is not null){try{files.Delete(objectKey);}catch{ /* Failed deletion never turns a failed job READY.\
+      \ */ }}if(aj is not null)aj.Status=\"FAILED\";else rj!.Status=\"FAILED\";await db.SaveChangesAsync(ct);return true;}\n    }\n}\n"
+    notes: Source in the commit containing this catalog; final merge is blocked by the real AI upstream contract gap.
+  INS-SRC-917bef4ee5bbf90c:
+    source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Integration/OwnerProjectionSync.cs
+    source_branch: feature/integration_InsightsAuditService
+    source_commit: null
+    content: "using System.Globalization;\nusing System.Net.Http.Headers;\nusing System.Security.Cryptography;\nusing System.Text.Json;\nusing System.Text.Json.Serialization;\n\
+      using BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\nusing Microsoft.Extensions.Configuration;\nusing Microsoft.IdentityModel.JsonWebTokens;\n\
+      using Microsoft.IdentityModel.Tokens;\nnamespace BizConnect.InsightsAudit.Infrastructure.Integration;\npublic sealed record EvidencePage(IReadOnlyList<OwnerEvidence>\
+      \ Items,Guid? Next);\npublic sealed record SyncResult(int Snapshots,int Evidence);\npublic sealed class OwnerProjectionSync(HttpClient http,IConfiguration\
+      \ config,IReportingStore store,TimeProvider clock)\n{\n    public static readonly IReadOnlyDictionary<string,string[]> Channels=new Dictionary<string,string[]>{\n\
+      \        [\"iam-service\"]=[\"outbox\"],\n        [\"company-membership-service\"]=[\"membership-history\"],\n        [\"community-event-service\"\
+      ]=[\"event-created\",\"attendance\"],\n        [\"b2b-networking-service\"]=[\"connection-history\",\"meeting-history\"],\n        [\"billing-payment-service\"\
+      ]=[\"invoice-history\"],\n        [\"platform-tenant-service\"]=[\"tenant-history\"]\n    };\n    private static readonly JsonSerializerOptions\
+      \ Json=new(JsonSerializerDefaults.Web){UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow,MaxDepth=16};\n    private Uri Destination(string\
+      \ producer,string path)\n    {\n        var prefix=\"OwnerSync:\"+producer+\":\";var local=config[\"OwnerSync:AllowLocalHttp\"]==\"true\"\
+      &&config[\"ASPNETCORE_ENVIRONMENT\"]==\"Development\";\n        ReportingRules.Require(Uri.TryCreate(config[prefix+\"BaseUrl\"],UriKind.Absolute,out\
+      \ var root)&&root.AbsolutePath==\"/\"&&root.UserInfo.Length==0&&root.Query.Length==0&&root.Fragment.Length==0&&\n            string.Equals(root.Authority,config[prefix+\"\
+      AllowedAuthority\"],StringComparison.OrdinalIgnoreCase)&&\n            (root.Scheme==\"https\"||local&&root.Scheme==\"http\"&&(root.IsLoopback||root.Host==producer)),\"\
+      SOURCE_TRANSPORT_NOT_CONFIGURED\",503);\n        return new(root!,path);\n    }\n    private string Token(string producer,Guid? tenant)\n\
+      \    {\n        var issuer=config[\"OwnerSync:Issuer\"];var kid=config[\"OwnerSync:KeyId\"];var path=config[\"OwnerSync:PrivateKeyPath\"];\n\
+      \        ReportingRules.Require(!string.IsNullOrWhiteSpace(issuer)&&!string.IsNullOrWhiteSpace(kid)&&!string.IsNullOrWhiteSpace(path),\"SOURCE_SIGNING_NOT_CONFIGURED\"\
+      ,503);\n        using var rsa=RSA.Create();\n        try{rsa.ImportFromPem(File.ReadAllText(path!));ReportingRules.Require(rsa.KeySize>=2048,\"\
+      SOURCE_SIGNING_NOT_CONFIGURED\",503);rsa.ExportParameters(true);}\n        catch(Exception e)when(e is IOException or ArgumentException or\
+      \ CryptographicException){throw new InsightsFailure(503,\"SOURCE_SIGNING_NOT_CONFIGURED\");}\n        var now=clock.GetUtcNow().ToUnixTimeSeconds();\n\
+      \        return new JsonWebTokenHandler{SetDefaultTimesOnTokenCreation=false}.CreateToken(new SecurityTokenDescriptor{\n            Issuer=issuer,Audience=producer,SigningCredentials=new(new\
+      \ RsaSecurityKey(rsa){KeyId=kid,CryptoProviderFactory=new(){CacheSignatureProviders=false}},SecurityAlgorithms.RsaSha256),\n            Claims=new\
+      \ Dictionary<string,object>{{\"sub\",\"insights-audit-service\"},{\"service\",\"insights-audit-service\"},{\"scope\",\"insights.read\"},{\"\
+      tenant\",tenant?.ToString(\"D\")??\"PLATFORM\"},{\"jti\",Guid.NewGuid().ToString(\"D\")},{\"iat\",now},{\"nbf\",now},{\"exp\",now+120}}\n\
+      \        });\n    }\n    private async Task<T> GetAsync<T>(string producer,Guid? tenant,string path,Guid correlation,CancellationToken ct)\n\
+      \    {\n        using var request=new HttpRequestMessage(HttpMethod.Get,Destination(producer,path));\n        request.Headers.Authorization=new\
+      \ AuthenticationHeaderValue(\"Bearer\",Token(producer,tenant));\n        request.Headers.Add(\"X-Correlation-Id\",correlation.ToString(\"\
+      D\"));\n        try{\n            using var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct);\n        \
+      \    ReportingRules.Require(response.IsSuccessStatusCode&&response.Content.Headers.ContentType?.MediaType==\"application/json\",\"SOURCE_DEPENDENCY_UNAVAILABLE\"\
+      ,503);\n            ReportingRules.Require(response.Content.Headers.ContentLength is null or <=524288,\"SOURCE_CONTRACT_INVALID\",503);\n\
+      \            await using var source=await response.Content.ReadAsStreamAsync(ct);using var buffer=new MemoryStream();var block=new byte[8192];int\
+      \ read;\n            while((read=await source.ReadAsync(block,ct))>0){ReportingRules.Require(buffer.Length+read<=524288,\"SOURCE_CONTRACT_INVALID\"\
+      ,503);buffer.Write(block,0,read);}\n            return JsonSerializer.Deserialize<T>(buffer.ToArray(),Json)??throw new InsightsFailure(503,\"\
+      SOURCE_CONTRACT_INVALID\");\n        }catch(Exception e)when(e is HttpRequestException or JsonException){throw new InsightsFailure(503,\"\
+      SOURCE_DEPENDENCY_UNAVAILABLE\");}\n        catch(OperationCanceledException)when(!ct.IsCancellationRequested){throw new InsightsFailure(503,\"\
+      SOURCE_DEPENDENCY_UNAVAILABLE\");}\n    }\n    public async Task<SyncResult> RunAsync(string producer,Guid? tenant,DateTimeOffset start,DateTimeOffset\
+      \ end,int maxPages,CancellationToken ct)\n    {\n        ReportingRules.Require(Channels.ContainsKey(producer)&&maxPages is >=1 and <=10000,\"\
+      INVALID_SYNC_SOURCE\");\n        ReportingRules.Period(start,end);ReportingRules.Require(start.TimeOfDay==TimeSpan.Zero&&end.TimeOfDay==TimeSpan.Zero&&tenant!=Guid.Empty);\n\
+      \        ReportingRules.Require(tenant is not null||producer is \"platform-tenant-service\" or \"iam-service\",\"TENANT_SCOPE_REQUIRED\");\n\
+      \        var correlation=Guid.NewGuid();var snapshots=0;var evidence=0;var scope=tenant is null?\"\":\"tenantId=\"+tenant.Value.ToString(\"\
+      D\")+\"&\";\n        for(var day=start;day<end;day=day.AddDays(1)){\n            var path=\"api/internal/insights/snapshot?\"+scope+\"start=\"\
+      +Uri.EscapeDataString(day.ToString(\"O\",CultureInfo.InvariantCulture))+\"&end=\"+Uri.EscapeDataString(day.AddDays(1).ToString(\"O\",CultureInfo.InvariantCulture));\n\
+      \            var metrics=await GetAsync<OwnerMetric[]>(producer,tenant,path,correlation,ct);ReportingRules.Require(metrics.Length<=120,\"\
+      SOURCE_CONTRACT_INVALID\",503);\n            foreach(var metric in metrics){ReportingRules.Require(metric.Producer==producer&&metric.TenantId==tenant&&metric.PeriodStart==day&&metric.PeriodEnd==day.AddDays(1),\"\
+      SOURCE_SCOPE_MISMATCH\",503);await store.CaptureAsync(metric,ct);snapshots++;}\n        }\n        foreach(var channel in Channels[producer]){\n\
+      \            Guid? after=null;var complete=false;var visited=new HashSet<Guid>();\n            for(var page=0;page<maxPages;page++){\n   \
+      \             var path=\"api/internal/insights/evidence?\"+scope+\"channel=\"+channel+\"&size=100\"+(after is null?\"\":\"&after=\"+after.Value.ToString(\"\
+      D\"));\n                var batch=await GetAsync<EvidencePage>(producer,tenant,path,correlation,ct);ReportingRules.Require(batch.Items.Count<=100,\"\
+      SOURCE_CONTRACT_INVALID\",503);\n                foreach(var item in batch.Items){ReportingRules.Require(item.Producer==producer&&(item.TenantId==tenant||tenant\
+      \ is null&&producer==\"platform-tenant-service\")&&(producer==\"iam-service\"||item.EventType==producer+\".\"+channel+\".v1\"),\"SOURCE_SCOPE_MISMATCH\"\
+      ,503);if(await store.IngestAsync(item,ct))evidence++;}\n                if(batch.Next is null){complete=true;break;}\n                ReportingRules.Require(batch.Next!=Guid.Empty&&visited.Add(batch.Next.Value),\"\
+      SOURCE_CURSOR_INVALID\",503);after=batch.Next;\n            }\n            ReportingRules.Require(complete,\"SOURCE_SCAN_INCOMPLETE\",503);\
+      \ // Never announce success for truncated coverage.\n        }\n        return new(snapshots,evidence);\n    }\n}\n"
+    notes: Source in the commit containing this catalog; final merge is blocked by the real AI upstream contract gap.
   SRC-0b454bd8f0c3d6c7:
     source_path: services/iam-service/tests/BizConnect.IAM.IntegrationTests/Accounts/AccountWorkflowTests.cs
     source_branch: feature/integration_BackendCoreExperiences-final

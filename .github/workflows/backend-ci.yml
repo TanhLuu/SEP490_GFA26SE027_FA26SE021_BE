@@ -59,6 +59,12 @@ jobs:
             database: b2b_generated
             role: b2b_ci
             connection_variable: B2B_POSTGRES_TEST_ADMIN
+          - name: Insights
+            solution: services/insights-audit-service/BizConnect.InsightsAudit.sln
+            test: true
+            database: insights_audit_db
+            role: insights_ci
+            connection_variable: INSIGHTS_TEST_DB_CONNECTION
           - name: Company
             solution: services/company-membership-service/BizConnect.CompanyMembership.sln
             test: false
