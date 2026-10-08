@@ -134,8 +134,23 @@ public sealed class RabbitMqWorkflows(PostgreSqlFixture fixture)
         Assert.Equal(HttpStatusCode.OK, await stack.HttpStatusAsync("/health/ready"));
         var swagger = JsonDocument.Parse(await stack.Http.GetStringAsync(stack.CompanyUrl + "/swagger/v1/swagger.json"));
         var paths = swagger.RootElement.GetProperty("paths");
-        Assert.Equal(110, paths.EnumerateObject().Count());
-        Assert.Equal(145, paths.EnumerateObject().Sum(x => x.Value.EnumerateObject().Count()));
+        // Discovery (2d3fb56) and private Community authority (a2192f8) add five
+        // paths/operations to the original 110/145 contract. Keep exact drift guards
+        // and verify those additions remain authenticated operations.
+        Assert.Equal(115, paths.EnumerateObject().Count());
+        Assert.Equal(150, paths.EnumerateObject().Sum(x => x.Value.EnumerateObject().Count()));
+        foreach (var (route, method) in new[]
+        {
+            ("/api/business-registrations/mine", "get"),
+            ("/api/association/tenants/{tenantId}/company-lookup", "get"),
+            ("/api/internal/community/tenants/{tenantId}/targets/validate", "post"),
+            ("/api/internal/community/tenants/{tenantId}/companies/{companyId}/membership-context", "get"),
+            ("/api/internal/community/tenants/{tenantId}/voting-eligibility", "post")
+        })
+        {
+            var operation = paths.GetProperty(route).GetProperty(method);
+            Assert.NotEmpty(operation.GetProperty("security").EnumerateArray());
+        }
         var brokerId = await stack.ContainerAsync("rabbitmq");
         Assert.Equal("4.3.4", (await stack.DockerAsync("exec", brokerId, "rabbitmq-diagnostics", "-q", "server_version")).Trim());
         Assert.Contains("rabbitmq-data", await stack.DockerAsync("inspect", "--format", "{{json .Mounts}}", brokerId));

@@ -16,7 +16,7 @@ Current Test Baseline
 | --- | --- | ---: | ---: | ---: | ---: | --- |
 | IAM Service | Backend final | 51 | 51 | 0 | 0 | VERIFIED |
 | Platform & Tenant Service | Backend final | 24 | 24 | 0 | 0 | VERIFIED |
-| Company & Membership Service | Backend final | 28 | 25 | 3 | 0 | EXECUTED_WITH_FAILURES |
+| Company & Membership Service | Backend final + verified test correction | 28 | 28 | 0 | 0 | VERIFIED (2026-10-08) |
 | Community & Event Service | Backend final | 18 | 18 | 0 | 0 | VERIFIED |
 | B2B Networking Service | Backend final + separate B2B branch | 76 | 2 | 0 | 0 | PARTIALLY_VERIFIED (74 Pending) |
 | Billing & Payment Service | Backend final | 19 | 18 | 1 | 0 | EXECUTED_WITH_FAILURES |
@@ -27,9 +27,9 @@ Current Test Baseline
 
 Base: `feature/integration_BackendCoreExperiences-final` at `6e07ce759653a6a2b3b1506dc5e8c36992b605b7`; local/origin matched at entry. Work branch: `chore/report5-test-curation`. Community production stays at the base; curated test source belongs to the same local commit as this catalog, not the unmodified backend-final ref. B2B preserved source: `origin/feature/iplementation_B2BNetworkingService` at `aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a`, inspected read-only. Backend-final B2B has only two scaffold cases; branch implementation has 74 unexecuted cases. Insights has two scaffold cases and no business implementation.
 
-Overall: **297 reportable cases = 218 Passed + 5 Failed + 74 Pending; 0 Skipped, 0 N/A**. Primary levels: **73 Unit / 220 Integration / 4 System / 0 Acceptance**. Main-source scope executed 223 cases. Execution coverage **75.084175%**; successful execution **97.757848%**; measured code coverage unavailable.
+Overall: **297 reportable cases = 221 Passed + 2 Failed + 74 Pending; 0 Skipped, 0 N/A**. Primary levels: **73 Unit / 220 Integration / 4 System / 0 Acceptance**. Main-source scope executed 223 cases. Execution coverage **75.084175%**; successful execution **99.103139%**; measured code coverage unavailable.
 
-Three Company System cases and one Billing System case failed because read-only built cross-service fixture prerequisites were absent; their end-to-end business result is NOT_VERIFIED. One AI case failed: Windows loopback connection returned TIMEOUT where the test expects UNAVAILABLE. These results are preserved. No payment provider repair or external financial transaction was attempted.
+Company System cases originally failed because read-only fixture prerequisites were absent; those Round 1 failures are preserved. On 2026-10-08 all 28 Company cases passed with disposable runtime dependencies after validating five legitimate APIs and correcting the stale OpenAPI 110/145 expectation to 115/150 with authenticated-operation assertions. One Billing System case remains environmentally failed/NOT_VERIFIED. One AI case failed: Windows loopback connection returned TIMEOUT where the test expects UNAVAILABLE. Those unrelated results remain unchanged. No payment provider repair or external financial transaction was attempted.
 
 Report 5 Readiness
 
@@ -121,8 +121,14 @@ record_of_changes:
   date: '2026-10-07'
   change_type: A
   in_charge: TBD
-  change_description: Create canonical, self-contained source for future three Report 5 templates; curate Community runner scope from 276 to 18
-    cases.
+  change_description: Create canonical, self-contained source for future three Report 5 templates; curate Community runner
+    scope from 276 to 18 cases.
+- version: '1.1'
+  date: '2026-10-08'
+  change_type: M
+  in_charge: TBD
+  change_description: Resolve Company OpenAPI regression after auditing five legitimate routes; record Company System reruns
+    and update only Company results plus dependent aggregate statistics. Preserve earlier rounds and other service results.
 generation_contract:
   templates:
   - Report5_Test Documentation.docx
@@ -923,12 +929,12 @@ testing_documentation:
       end_date: null
   test_report_summary:
     overall_totals:
-      passed: 218
-      failed: 5
+      passed: 221
+      failed: 2
       pending: 74
       na: 0
       skipped: 0
-      not_verified: 78
+      not_verified: 75
       total_reportable_cases: 297
     per_service_totals:
       IAM:
@@ -948,12 +954,12 @@ testing_documentation:
         not_verified: 0
         total_reportable_cases: 24
       COMP:
-        passed: 25
-        failed: 3
+        passed: 28
+        failed: 0
         pending: 0
         na: 0
         skipped: 0
-        not_verified: 3
+        not_verified: 0
         total_reportable_cases: 28
       COMM:
         passed: 18
@@ -1011,24 +1017,8 @@ testing_documentation:
         skipped: 0
         not_verified: 0
         total_reportable_cases: 20
-    analysis: 'Latest main-source scope: 223 executed, 218 Passed, 5 Failed, 0 Skipped. Catalog also includes 74 Pending B2B separate-branch cases.
-      Community curation succeeds independently; a fully green multi-service release is not claimed.'
+    analysis: 'Latest main-source scope: 223 executed, 221 Passed, 2 Failed, 0 Skipped. Company full suite verified 28/28 on 2026-10-08 with restored fixture prerequisites and corrected OpenAPI regression. Catalog includes 74 Pending B2B cases; unrelated Billing/AI historical failures remain unchanged.'
     known_failures:
-    - test_case_id: COMP-ST-001
-      runner_result: Failed
-      verification_status: NOT_VERIFIED
-      reason: 'Missing environment prerequisite: COMPANY_PHASE6_BILLING_PROBE / read-only Billing Phase6 ComposeProbe.dll. Runner remains Failed;
-        business E2E NOT_VERIFIED.'
-    - test_case_id: COMP-ST-002
-      runner_result: Failed
-      verification_status: NOT_VERIFIED
-      reason: 'Missing environment prerequisite: COMPANY_PHASE6_BILLING_PROBE / read-only Billing Phase6 ComposeProbe.dll. Runner remains Failed;
-        business E2E NOT_VERIFIED.'
-    - test_case_id: COMP-ST-003
-      runner_result: Failed
-      verification_status: NOT_VERIFIED
-      reason: 'Missing environment prerequisite: COMPANY_PHASE6_BILLING_PROBE / read-only Billing Phase6 ComposeProbe.dll. Runner remains Failed;
-        business E2E NOT_VERIFIED.'
     - test_case_id: BILL-ST-001
       runner_result: Failed
       verification_status: NOT_VERIFIED
@@ -1042,11 +1032,11 @@ testing_documentation:
     - No external payment provider/refund/email/LLM acceptance
     - No UI acceptance, load/performance or code coverage measurement
     residual_risks:
-    - Restore documented Company/Billing read-only runtime fixture prerequisites before concluding System workflows.
+    - Restore documented Billing read-only runtime fixture prerequisites before concluding its System workflow; Company System workflows now verified.
     - Triage AI Windows loopback error classification before claiming all AI tests pass.
     - Separate-branch B2B remains unmerged/unverified; Insights is scaffold-only.
     - Compact Community coverage intentionally reduces lower-risk permutations.
-    unverified_cases: 78
+    unverified_cases: 75
     not_applicable_cases: 0
 services:
 - service_code: IAM
@@ -11420,9 +11410,9 @@ services:
   component_type: MICROSERVICE
   integration_status: IN_BACKEND_FINAL
   source_branch: feature/integration_BackendCoreExperiences-final
-  source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
+  source_commit: bec9254b7f33710ef56cd25b5e0af85c61dc1a23
   source_variants: []
-  test_status: EXECUTED_WITH_FAILURES
+  test_status: VERIFIED
   business_test_status: AVAILABLE
   test_projects:
   - services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/BizConnect.CompanyMembership.IntegrationTests.csproj
@@ -11434,12 +11424,12 @@ services:
   - Require COMPANY_PHASE6_BILLING_PROBE pointing to read-only ComposeProbe.dll and documented current Company/Billing images; test-owned Compose
     stacks/normal DB roles.
   summary:
-    passed: 25
-    failed: 3
+    passed: 28
+    failed: 0
     pending: 0
     na: 0
     skipped: 0
-    not_verified: 3
+    not_verified: 0
     total_reportable_cases: 28
   unit_tests:
   - test_case_id: COMP-UT-001
@@ -16523,10 +16513,9 @@ services:
     - IDEMPOTENCY
     - FAILURE_HANDLING
     - INTEGRATION
-    result: Failed
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: 'Missing environment prerequisite: COMPANY_PHASE6_BILLING_PROBE / read-only Billing Phase6 ComposeProbe.dll.
-      Runner remains Failed; business E2E NOT_VERIFIED.'
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
     notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
       provider acceptance claimed.
     source_test_name: BizConnect.CompanyMembership.IntegrationTests.RabbitMqWorkflows.BillingOutboxToCompanyPaidActivation_DuplicateAndCommitBarrier
@@ -16535,7 +16524,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -16641,8 +16630,14 @@ services:
       result: Failed
       test_date: '2026-10-07'
       tester: Automated Test Runner
-      note: 'Missing environment prerequisite: COMPANY_PHASE6_BILLING_PROBE / read-only Billing Phase6 ComposeProbe.dll. Runner remains Failed;
-        business E2E NOT_VERIFIED.'
+      note: 'Missing environment prerequisite: COMPANY_PHASE6_BILLING_PROBE / read-only Billing Phase6 ComposeProbe.dll. Runner
+        remains Failed; business E2E NOT_VERIFIED.'
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: 'Full Company suite: 28/28 Passed, 0 Failed/Skipped; current assemblies in disposable Docker/PostgreSQL/RabbitMQ.
+        Evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx'
     class_name: RabbitMqWorkflows
     function_name: Billing Outbox To Company Paid Activation Duplicate And Commit Barrier
     sheet_name_hint: Company - Rabbit Mqs
@@ -16662,7 +16657,7 @@ services:
     - 'Required predicate: Assert.False(await db.InboxMessages.AnyAsync(x => x.EventId == blockedEvent)).'
     - 'Required predicate: Assert.True(await stack.UnackedAsync() > 0).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: 'Full Company suite: 28/28 Passed, 0 Failed/Skipped; current assemblies in disposable Docker/PostgreSQL/RabbitMQ. Evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx'}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -16690,19 +16685,18 @@ services:
     - RELIABILITY
     - FAILURE_HANDLING
     - INTEGRATION
-    result: Failed
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: 'Missing environment prerequisite: COMPANY_PHASE6_BILLING_PROBE / read-only Billing Phase6 ComposeProbe.dll.
-      Runner remains Failed; business E2E NOT_VERIFIED.'
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
     notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
       provider acceptance claimed.
     source_test_name: BizConnect.CompanyMembership.IntegrationTests.RabbitMqWorkflows.CanonicalComposeDockerOutageReadinessRecoveryAndVolumePersistence
     source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
     source_test_line: 125
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
+    source_branch: fix/company-openapi-regression
+    source_commit: null
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -16716,8 +16710,23 @@ services:
               Assert.Equal(HttpStatusCode.OK, await stack.HttpStatusAsync("/health/ready"));
               var swagger = JsonDocument.Parse(await stack.Http.GetStringAsync(stack.CompanyUrl + "/swagger/v1/swagger.json"));
               var paths = swagger.RootElement.GetProperty("paths");
-              Assert.Equal(110, paths.EnumerateObject().Count());
-              Assert.Equal(145, paths.EnumerateObject().Sum(x => x.Value.EnumerateObject().Count()));
+              // Discovery (2d3fb56) and private Community authority (a2192f8) add five
+              // paths/operations to the original 110/145 contract. Keep exact drift guards
+              // and verify those additions remain authenticated operations.
+              Assert.Equal(115, paths.EnumerateObject().Count());
+              Assert.Equal(150, paths.EnumerateObject().Sum(x => x.Value.EnumerateObject().Count()));
+              foreach (var (route, method) in new[]
+              {
+                  ("/api/business-registrations/mine", "get"),
+                  ("/api/association/tenants/{tenantId}/company-lookup", "get"),
+                  ("/api/internal/community/tenants/{tenantId}/targets/validate", "post"),
+                  ("/api/internal/community/tenants/{tenantId}/companies/{companyId}/membership-context", "get"),
+                  ("/api/internal/community/tenants/{tenantId}/voting-eligibility", "post")
+              })
+              {
+                  var operation = paths.GetProperty(route).GetProperty(method);
+                  Assert.NotEmpty(operation.GetProperty("security").EnumerateArray());
+              }
               var brokerId = await stack.ContainerAsync("rabbitmq");
               Assert.Equal("4.3.4", (await stack.DockerAsync("exec", brokerId, "rabbitmq-diagnostics", "-q", "server_version")).Trim());
               Assert.Contains("rabbitmq-data", await stack.DockerAsync("inspect", "--format", "{{json .Mounts}}", brokerId));
@@ -16831,8 +16840,20 @@ services:
       result: Failed
       test_date: '2026-10-07'
       tester: Automated Test Runner
-      note: 'Missing environment prerequisite: COMPANY_PHASE6_BILLING_PROBE / read-only Billing Phase6 ComposeProbe.dll. Runner remains Failed;
-        business E2E NOT_VERIFIED.'
+      note: 'Missing environment prerequisite: COMPANY_PHASE6_BILLING_PROBE / read-only Billing Phase6 ComposeProbe.dll. Runner
+        remains Failed; business E2E NOT_VERIFIED.'
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: 'Focused regression passed after reproducing stale 110/145 counts; validated five additions and measured 115 paths/150
+        operations. Evidence: .artifacts/company-test-fix/focused-after.trx'
+    - round: 3
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: 'Full Company suite: 28/28 Passed, 0 Failed/Skipped; current assemblies in disposable Docker/PostgreSQL/RabbitMQ.
+        Evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx'
     class_name: RabbitMqWorkflows
     function_name: Canonical Compose Docker Outage Readiness Recovery And Volume Persistence
     sheet_name_hint: Company - Rabbit Mqs
@@ -16845,14 +16866,17 @@ services:
       == HttpStatusCode.OK; });'
     - Read response and, for writes, persisted rows; check expected observations below.
     expected_results:
-    - 'Observed equality: "1654", (await stack.DockerAsync("exec", await stack.ContainerAsync("company-membership-service"), "id", "-u")).Trim().'
-    - 'Observed equality: "app", (await stack.DockerAsync("exec", await stack.ContainerAsync("company-membership-service"), "id", "-un")).Trim().'
+    - 'Observed equality: "1654", (await stack.DockerAsync("exec", await stack.ContainerAsync("company-membership-service"), "id",
+      "-u")).Trim().'
+    - 'Observed equality: "app", (await stack.DockerAsync("exec", await stack.ContainerAsync("company-membership-service"), "id",
+      "-un")).Trim().'
     - 'Observed equality: HttpStatusCode.OK, await stack.HttpStatusAsync("/health/live").'
     - 'Observed equality: HttpStatusCode.OK, await stack.HttpStatusAsync("/health/ready").'
-    - 'Observed equality: 110, paths.EnumerateObject().Count().'
-    - 'Observed equality: 145, paths.EnumerateObject().Sum(x => x.Value.EnumerateObject().Count()).'
+    - 'Observed equality: 115, paths.EnumerateObject().Count().'
+    - 'Observed equality: 150, paths.EnumerateObject().Sum(x => x.Value.EnumerateObject().Count()).'
     - 'Observed equality: "4.3.4", (await stack.DockerAsync("exec", brokerId, "rabbitmq-diagnostics", "-q", "server_version")).Trim().'
-    - 'Required predicate: Assert.Contains("rabbitmq-data", await stack.DockerAsync("inspect", "--format", "{{json .Mounts}}", brokerId)).'
+    - 'Required predicate: Assert.Contains("rabbitmq-data", await stack.DockerAsync("inspect", "--format", "{{json .Mounts}}",
+      brokerId)).'
     - 'Observed equality: "PENDING_FEE", await stack.CompanyStatusAsync(memberId).'
     - 'Observed equality: "PENDING", await stack.BillingStatusAsync(eventId).'
     - 'Required predicate: Assert.False(db.Database.HasPendingModelChanges()).'
@@ -16870,10 +16894,12 @@ services:
     - 'Observed equality: HttpStatusCode.ServiceUnavailable, ready.StatusCode.'
     - 'Controlled invalid-input/state exception: Assert.ThrowsAnyAsync<Exception>(async()=>await connection.OpenChannelAsync(default)).'
     - 'Required predicate: Assert.True(TlsFailure(failure),ExceptionTypes(failure)).'
+    - The two discovery and three private Community routes exist with their audited GET/POST methods and non-empty OpenAPI security
+      requirements; private routes are not public Gateway entry points.
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: 'Focused regression passed after reproducing stale 110/145 counts; validated five additions and measured 115 paths/150 operations. Evidence: .artifacts/company-test-fix/focused-after.trx'}
+    round_3: {round: 3, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: 'Full Company suite: 28/28 Passed, 0 Failed/Skipped; current assemblies in disposable Docker/PostgreSQL/RabbitMQ. Evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx'}
+    test_source_revision: Test-only OpenAPI correction is in the same commit as this catalog; complete updated scenario is embedded here.
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
       resolve within source_snapshots. No external repository lookup needed.
   - test_case_id: COMP-ST-003
@@ -16897,10 +16923,9 @@ services:
     - RELIABILITY
     - FAILURE_HANDLING
     - INTEGRATION
-    result: Failed
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: 'Missing environment prerequisite: COMPANY_PHASE6_BILLING_PROBE / read-only Billing Phase6 ComposeProbe.dll.
-      Runner remains Failed; business E2E NOT_VERIFIED.'
+    result: Passed
+    verification_status: VERIFIED
+    failure_or_unverified_reason: null
     notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
       provider acceptance claimed.
     source_test_name: BizConnect.CompanyMembership.IntegrationTests.RabbitMqWorkflows.NonPaidPoisonProducerDlqAndDurableCorrelationRetry
@@ -16909,7 +16934,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -17042,8 +17067,14 @@ services:
       result: Failed
       test_date: '2026-10-07'
       tester: Automated Test Runner
-      note: 'Missing environment prerequisite: COMPANY_PHASE6_BILLING_PROBE / read-only Billing Phase6 ComposeProbe.dll. Runner remains Failed;
-        business E2E NOT_VERIFIED.'
+      note: 'Missing environment prerequisite: COMPANY_PHASE6_BILLING_PROBE / read-only Billing Phase6 ComposeProbe.dll. Runner
+        remains Failed; business E2E NOT_VERIFIED.'
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: 'Full Company suite: 28/28 Passed, 0 Failed/Skipped; current assemblies in disposable Docker/PostgreSQL/RabbitMQ.
+        Evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx'
     class_name: RabbitMqWorkflows
     function_name: Non Paid Poison Producer Dlq And Durable Correlation Retry
     sheet_name_hint: Company - Rabbit Mqs
@@ -17072,14 +17103,14 @@ services:
     - 'Required predicate: Assert.True(options.Factory().Ssl.CheckCertificateRevocation).'
     - 'Required predicate: Assert.False(options.Valid("Testing")).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: 'Full Company suite: 28/28 Passed, 0 Failed/Skipped; current assemblies in disposable Docker/PostgreSQL/RabbitMQ. Evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx'}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
       resolve within source_snapshots. No external repository lookup needed.
-  test_source_branch: feature/integration_BackendCoreExperiences-final
-  test_source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-  test_source_revision: Unchanged pinned source
+  test_source_branch: fix/company-openapi-regression
+  test_source_commit: null
+  test_source_revision: Current source at bec9254 plus OpenAPI test correction in the commit containing this catalog; full Company suite verified 2026-10-08.
 - service_code: COMM
   service_name: Community & Event Service
   component_type: MICROSERVICE
@@ -42541,12 +42572,12 @@ services:
   test_source_revision: Unchanged pinned source
 statistics:
   total:
-    passed: 218
-    failed: 5
+    passed: 221
+    failed: 2
     pending: 74
     na: 0
     skipped: 0
-    not_verified: 78
+    not_verified: 75
     total_reportable_cases: 297
   primary_levels:
     INTEGRATION: 220
@@ -42555,11 +42586,10 @@ statistics:
     ACCEPTANCE: 0
   executed_reportable_cases: 223
   test_execution_coverage_percent: 75.084175
-  test_successful_coverage_percent: 97.757848
+  test_successful_coverage_percent: 99.103139
   code_coverage_percent: null
-  not_verified_definition: Overlapping verification qualification (74 Pending branch cases + 4 environmentally Failed System cases). Do not add
-    to Passed/Failed/Pending/Skipped/N/A when reconciling totals.
-  result_count_equation: 218 Passed + 5 Failed + 74 Pending + 0 Skipped + 0 N/A = 297
+  not_verified_definition: Overlapping verification qualification (74 Pending branch cases + 1 environmentally Failed Billing System case). Do not add to Passed/Failed/Pending/Skipped/N/A when reconciling totals.
+  result_count_equation: 221 Passed + 2 Failed + 74 Pending + 0 Skipped + 0 N/A = 297
 unit_function_list:
 - function_code: IAM-FN-F2C8B8BC
   service_code: IAM
