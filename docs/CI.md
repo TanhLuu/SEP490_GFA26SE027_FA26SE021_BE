@@ -6,6 +6,7 @@ and manual dispatch. Existing main/develop/integration branch triggers are prese
 
 | Workflow | Required scope | Infrastructure |
 | --- | --- | --- |
+| backend-ci.yml | Release build of 7 .NET solutions; complete Gateway/IAM/Platform/Notification/Community suites | Disposable PostgreSQL 18 and normal per-service test roles |
 | iam-ci.yml | .NET 8 restore, Release build, complete IAM tests, Docker image | Disposable PostgreSQL 18, normal iam_user |
 | platform-tenant-ci.yml | .NET 8 restore, Release build, complete Platform tests, Docker image | Disposable platform_tenant_db_test, normal platform_tenant_user |
 | notification-ci.yml | .NET 8 restore, Release build, complete Notification tests, Docker image | Disposable notification_db, normal notification_user; controlled SMTP |
@@ -35,7 +36,7 @@ Do not hide or delete the failing case. Hosted execution must be checked in GitH
 
 ## CI versus deployment
 
-All eight workflows validate Docker images. The seven pre-existing workflows
+The eight service workflows validate Docker images. backend-ci.yml adds a consolidated Release build and stable regression matrix. The seven pre-existing workflows
 publish to GHCR only on a push to main, using the built-in GITHUB_TOKEN;
 authoritative feature-branch pushes and pull requests do not publish.
 Community only builds its image.
@@ -47,3 +48,18 @@ MoMo/VNPAY, external SMTP and real AI providers are not invoked by these CI suit
 
 Workflow validation: run actionlint against .github/workflows/*.yml.
 Local test/build evidence is distinct from a real GitHub-hosted run.
+
+## Hosted verification and current limitation (2026-10-08)
+
+At c056765, seven of eight Backend service workflows passed on GitHub, including
+Billing, AI and Community. Company failed one System test:
+CanonicalComposeDockerOutageReadinessRecoveryAndVolumePersistence asserts
+110 OpenAPI paths; the running service exposes 115. This is a stale test contract
+assertion, not a missing CI file. The failing test and dedicated full-suite
+workflow remain unchanged; Backend-wide green CI is not claimed.
+
+The consolidated backend-ci.yml builds Company/Billing in Release and runs the
+five stable complete suites. Their full system suites still run in the existing
+dedicated workflows; this matrix does not suppress the Company failure.
+A follow-up test-contract review is needed before changing the expected OpenAPI
+counts. No business code or test source is changed by root normalization.

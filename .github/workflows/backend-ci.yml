@@ -1,0 +1,114 @@
+name: Backend Validation
+on:
+  push:
+    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final"]
+    paths: ["gateway/**", "services/**", "contracts/**", "Directory.Build.props", ".github/workflows/backend-ci.yml"]
+  pull_request:
+    paths: ["gateway/**", "services/**", "contracts/**", "Directory.Build.props", ".github/workflows/backend-ci.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: backend-validation-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  validate:
+    name: ${{ matrix.name }} Release validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Gateway
+            solution: gateway/BizConnect.Gateway.sln
+            test: true
+            database: ""
+          - name: IAM
+            solution: services/iam-service/BizConnect.IAM.sln
+            test: true
+            database: iam_db
+            role: iam_user
+            connection_variable: IAM_TEST_DB_CONNECTION
+          - name: Platform
+            solution: services/platform-tenant-service/BizConnect.PlatformTenant.sln
+            test: true
+            database: platform_tenant_db_test
+            role: platform_tenant_user
+            connection_variable: ConnectionStrings__DefaultConnection
+          - name: Notification
+            solution: services/notification-service/BizConnect.Notification.sln
+            test: true
+            database: notification_db
+            role: notification_user
+            connection_variable: NOTIFICATION_TEST_DB_CONNECTION
+          - name: Community
+            solution: services/community-event-service/BizConnect.CommunityEvent.sln
+            test: true
+            database: communityevent_test_random
+            role: community_ci
+            connection_variable: COMMUNITYEVENT_POSTGRES_TEST_CONNECTION
+          - name: Company
+            solution: services/company-membership-service/BizConnect.CompanyMembership.sln
+            test: false
+            database: ""
+          - name: Billing
+            solution: services/billing-payment-service/BizConnect.BillingPayment.sln
+            test: false
+            database: ""
+    env:
+      SOLUTION: ${{ matrix.solution }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+      - name: Build Release
+        run: dotnet build "$SOLUTION" --configuration Release --no-restore
+      - name: Provision isolated PostgreSQL for persistence tests
+        if: matrix.database != ''
+        env:
+          TEST_DATABASE: ${{ matrix.database }}
+          TEST_ROLE: ${{ matrix.role }}
+          CONNECTION_VARIABLE: ${{ matrix.connection_variable }}
+        run: |
+          set -euo pipefail
+          if [ "$TEST_DATABASE" = communityevent_test_random ]; then
+            TEST_DATABASE="communityevent_test_$(openssl rand -hex 16)"
+          fi
+          # Disposable per-job test credentials only; never a production connection.
+          docker run --detach --name ci-stable-postgres --publish 127.0.0.1:5432:5432 \
+            --env POSTGRES_PASSWORD=ci-disposable-admin postgres:18
+          ready=false
+          for _ in $(seq 1 60); do
+            if docker exec ci-stable-postgres pg_isready --host 127.0.0.1 --username postgres --quiet; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" = true
+          docker exec ci-stable-postgres psql -U postgres -v ON_ERROR_STOP=1 --quiet \
+            --command "CREATE ROLE $TEST_ROLE LOGIN PASSWORD 'ci-disposable-role' NOSUPERUSER NOCREATEDB NOCREATEROLE" \
+            --command "CREATE DATABASE $TEST_DATABASE OWNER $TEST_ROLE" \
+            --command "REVOKE ALL ON DATABASE $TEST_DATABASE FROM PUBLIC"
+          echo "$CONNECTION_VARIABLE=Host=127.0.0.1;Port=5432;Database=$TEST_DATABASE;Username=$TEST_ROLE;Password=ci-disposable-role" >> "$GITHUB_ENV"
+      - name: Run complete stable regression scope
+        if: matrix.test == true
+        # Community includes all 18 cases, with all 6 PostgreSQL cases configured.
+        run: dotnet test "$SOLUTION" --configuration Release --no-build --no-restore
+      - name: Explain separate system-test scope
+        if: matrix.test == false
+        run: |
+          echo "Full Company/Billing suites remain in dedicated workflows with Docker/RabbitMQ/runtime prerequisites."
+          echo "AI locked Python/pytest validation remains in ai-ci.yml."
+      - name: Remove owned test infrastructure
+        if: always() && matrix.database != ''
+        run: docker rm --force ci-stable-postgres >/dev/null 2>&1 || true
