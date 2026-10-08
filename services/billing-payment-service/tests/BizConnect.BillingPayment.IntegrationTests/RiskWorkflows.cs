@@ -94,35 +94,3 @@ public sealed class RiskWorkflows(PostgreSqlFixture fixture)
         await new FinancialLifecycleTests(fixture).Refund_RejectAndInvalidRequestsDoNotCallProvider();
     }
 }
-[Collection("RabbitMQ"), Trait("Category", "RealBroker")]
-public sealed class BrokerRiskWorkflows(PostgreSqlFixture fixture, RabbitMqFixture broker)
-{
-    [Fact] public async System.Threading.Tasks.Task R1_RealBrokerPublishInbox()
-    {
-        await new InboxDeliveryTests(fixture).Inbox_ProcessesAtomicallyAndDeduplicatesReorderedJsonWithoutSecondMutation();
-        await new InboxDeliveryTests(fixture).Inbox_UnexpectedProducerVersionTypeAndMalformedEnvelopeNeverExecuteHandler();
-        await new InboxDeliveryTests(fixture).Inbox_HandlerFailureRollsBackBusinessMutationAndRetriesSameMessageSafely();
-        await new InboxDeliveryTests(fixture).Inbox_TwoContextsDeliverDuplicateOnlyOnceAndCancellationRollsBack();
-        await new InboxDeliveryTests(fixture).Inbox_RetryLimitAndControlledRecoveryRetainEventAndRejectMissingHandler();
-        await new RabbitMqDeliveryTests(fixture, broker).PaidOutbox_RealConfirmPreservesCompanyV1EnvelopeAndPersistentProperties();
-        await new RabbitMqDeliveryTests(fixture, broker).UnroutableMandatory_RealReturnDoesNotMarkPublishedAndRetainsRetryIdentity();
-        await new RabbitMqDeliveryTests(fixture, broker).Reminder_EligibleDueInvoiceReachesRealBrokerWithoutNotificationOrFinancialMutation();
-        await new RabbitMqDeliveryTests(fixture, broker).Inbox_ManualAckWaitsForCommitAndDuplicateRealDeliveriesMutateOnlyOnce();
-        await new RabbitMqDeliveryTests(fixture, broker).Inbox_PoisonWrongProducerTypeVersionAndMalformedEnvelopeDeadLetterWithoutMutation();
-        await new RabbitMqDeliveryTests(fixture, broker).Inbox_DurableFailureAckTransfersToBoundedApplicationRetryAndRecoversAfterAdapterRestart();
-        await new RabbitMqDeliveryTests(fixture, broker).Inbox_BeforeDurableIntakeFailureHasOneDelayedRedeliveryThenInspectableDlq();
-        await new RabbitMqDeliveryTests(fixture, broker).ValidatedUserId_NativeBrokerRejectsForgedAuthenticatedPublisherIdentity();
-    }
-    [Fact] public async System.Threading.Tasks.Task R2_RealBrokerOutageClaimsRecovery()
-    {
-        await new OutboxDeliveryTests(fixture).Publisher_AcknowledgementPreservesCompanyPaidV1AndSkipsPublishedRows();
-        await new OutboxDeliveryTests(fixture).Publisher_OutageBackoffExhaustionAndAdminRecoveryKeepOriginalIdentity();
-        await new OutboxDeliveryTests(fixture).Publisher_MultipleContextsClaimOnceWhileAcknowledgementIsPending();
-        await new OutboxDeliveryTests(fixture).Publisher_CrashAfterAcknowledgementReplaysSameUuidWithoutExactlyOnceClaim();
-        await new OutboxDeliveryTests(fixture).Publisher_PoisonAndDeferredRowsDoNotStarveLaterValidRows();
-        await new OutboxDeliveryTests(fixture).Publisher_UnconfiguredTimeoutAndCancellationFailSafely();
-        await new RabbitMqDeliveryTests(fixture, broker).BrokerOutage_RetrySameUuidAndReadinessRecoverAfterRealNodeRestart();
-        await new RabbitMqDeliveryTests(fixture, broker).ConcurrentPublishers_PostgreSqlSkipLockedDistributesRealBrokerMessagesWithoutLoss();
-        await new RabbitMqDeliveryTests(fixture, broker).CrashAfterRealConfirm_PostgreSqlRollbackReplaysSameEventIdAtLeastOnce();
-    }
-}

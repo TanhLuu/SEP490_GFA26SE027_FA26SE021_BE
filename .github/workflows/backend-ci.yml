@@ -107,7 +107,7 @@ jobs:
       - name: Explain separate system-test scope
         if: matrix.test == false
         run: |
-          echo "Full Company/Billing suites remain in dedicated workflows with Docker/RabbitMQ/runtime prerequisites."
+          echo "Full Company/Billing suites remain in dedicated workflows with disposable PostgreSQL prerequisites."
           echo "AI locked Python/pytest validation remains in ai-ci.yml."
       - name: Remove owned test infrastructure
         if: always() && matrix.database != ''

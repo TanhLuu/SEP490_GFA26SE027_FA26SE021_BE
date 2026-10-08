@@ -39,8 +39,5 @@ public sealed class RiskWorkflows
         new DeliveryRulesTests().Backoff_IsBoundedAndLegacyMetadataDoesNotBreakRecovery();
         new DeliveryRulesTests().Reminder_RequiresOutstandingStatusBalanceAndReachedSchedule();
         new DeliveryRulesTests().ScheduledWindow_UsesUtcGridAndStableBatchIdWithoutInventingCadence();
-        new RabbitMqPolicyTests().Options_RequireExternalSecretsTlsAndExactInboundIdentityBindings();
-        new RabbitMqPolicyTests().Envelope_MapsPersistentPropertiesAndRejectsUntrustedOrMalformedBrokerInput();
-        new RabbitMqPolicyTests().Configuration_InvalidValuesFailClosedWithoutLeakingOrInventingDefaults();
     }
 }

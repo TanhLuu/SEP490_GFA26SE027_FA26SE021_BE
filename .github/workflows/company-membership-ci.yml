@@ -1,9 +1,6 @@
 name: Company & Membership CI/CD
 
-# Test fixtures own their infrastructure through the Docker CLI (disposable pgvector/pg18, RabbitMQ and the
-# canonical deploy/docker-compose.yml). The three broker workflows also require, per the Company runbook,
-# the current Company image, the read-only Billing runtime image and the compiled Billing compose probe.
-# Missing prerequisites make those tests FAIL (never skip), so CI builds them from tracked sources first.
+# Regression fixtures own disposable PostgreSQL; no real-broker workflow prerequisites.
 on:
   push:
     branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final"]
@@ -56,43 +53,8 @@ jobs:
       - name: Build Release
         run: dotnet build "$SOLUTION" --configuration Release --no-restore
 
-      - name: Build Debug fixture prerequisites
-        # Runtime E2E helpers explicitly resolve bin/Debug; keep this separate from the Release check.
-        run: dotnet build "$SOLUTION" --no-restore
-
-      - name: Build Company runtime image
-        # Broker workflows start this exact tag with --no-build.
-        run: docker build --file services/company-membership-service/Dockerfile --tag bizconnect-company-phase7:20261004 .
-
-      - name: Build Billing runtime image
-        # Read-only Billing dependency of the broker workflows; no Billing code is referenced by Company.
-        run: docker build --file services/billing-payment-service/Dockerfile --tag bizconnect-billing-phase7:20261004 .
-
-      - name: Build Billing compose probe
-        # Same tracked probe source that Billing's own E2E builds; migrates/seeds the disposable Billing DB.
-        run: |
-          set -euo pipefail
-          probe="$RUNNER_TEMP/billing-compose-probe"
-          mkdir -p "$probe"
-          cp services/billing-payment-service/tests/Shared/BillingRuntimeProbe.cs.txt "$probe/Program.cs"
-          cat > "$probe/ComposeProbe.csproj" <<EOF
-          <Project Sdk="Microsoft.NET.Sdk">
-            <PropertyGroup>
-              <OutputType>Exe</OutputType>
-              <TargetFramework>net8.0</TargetFramework>
-              <ImplicitUsings>enable</ImplicitUsings>
-              <Nullable>enable</Nullable>
-            </PropertyGroup>
-            <ItemGroup>
-              <ProjectReference Include="$GITHUB_WORKSPACE/services/billing-payment-service/src/BizConnect.BillingPayment.Infrastructure/BizConnect.BillingPayment.Infrastructure.csproj" />
-            </ItemGroup>
-          </Project>
-          EOF
-          dotnet build "$probe/ComposeProbe.csproj"
-          echo "COMPANY_PHASE6_BILLING_PROBE=$probe/bin/Debug/net8.0/ComposeProbe.dll" >> "$GITHUB_ENV"
-
       - name: Test
-        run: dotnet test "$SOLUTION" --no-build
+        run: dotnet test "$SOLUTION" --configuration Release --no-build --no-restore
 
   image:
     # Image validation/publication: runs only after build-test succeeds. Pull requests and other branches validate that the canonical

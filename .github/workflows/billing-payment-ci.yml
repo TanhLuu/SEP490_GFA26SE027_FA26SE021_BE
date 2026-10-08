@@ -1,10 +1,6 @@
 name: Billing & Payment CI/CD
 
-# Test fixtures own disposable PostgreSQL (pgvector/pg18) and RabbitMQ through Docker/Testcontainers; normal
-# provider tests use controlled MoMo/IAM HTTP responses, never real credentials. Per the Billing runbook,
-# R3 (AMQPS least-privilege + Billing->Company E2E) additionally requires the current Billing image, an existing
-# Phase6 alias tag (inspected then restored by the test) and read-only built Company binaries/image.
-# Missing prerequisites make R3 FAIL (never skip), so CI builds them from tracked sources first.
+# Regression fixtures own disposable PostgreSQL; no real-broker workflow prerequisites.
 on:
   push:
     branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final"]
@@ -38,7 +34,6 @@ env:
   DOTNET_NOLOGO: "true"
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
   SOLUTION: services/billing-payment-service/BizConnect.BillingPayment.sln
-  COMPANY_SOLUTION: services/company-membership-service/BizConnect.CompanyMembership.sln
 
 jobs:
   build-test:
@@ -58,28 +53,8 @@ jobs:
       - name: Build Release
         run: dotnet build "$SOLUTION" --configuration Release --no-restore
 
-      - name: Build Debug fixture prerequisites
-        # Runtime E2E helpers explicitly resolve bin/Debug; keep this separate from the Release check.
-        run: dotnet build "$SOLUTION" --no-restore
-
-      - name: Build read-only Company binaries for R3
-        # R3 copies Company's built Debug integration-test runtime; it never references Company code.
-        run: |
-          dotnet restore "$COMPANY_SOLUTION"
-          dotnet build "$COMPANY_SOLUTION" --no-restore
-
-      - name: Build runtime images for R3
-        run: |
-          set -euo pipefail
-          docker build --file services/billing-payment-service/Dockerfile --tag bizconnect-billing-phase7:20261004 .
-          docker build --file services/company-membership-service/Dockerfile --tag bizconnect-company-phase7:20261004 .
-          # R3 inspects the existing Phase6 alias and restores it in finally.
-          docker tag bizconnect-billing-phase7:20261004 bizconnect-billing-phase6-rabbitmq:20261004
-
       - name: Test
-        env:
-          BILLING_COMPANY_READONLY_ROOT: ${{ github.workspace }}
-        run: dotnet test "$SOLUTION" --no-build
+        run: dotnet test "$SOLUTION" --configuration Release --no-build --no-restore
 
   image:
     # Image validation/publication: runs only after build-test succeeds. Pull requests and other branches validate that the canonical

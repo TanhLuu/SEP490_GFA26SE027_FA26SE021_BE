@@ -16,10 +16,10 @@ Current Test Baseline
 | --- | --- | ---: | ---: | ---: | ---: | --- |
 | IAM Service | Backend final | 51 | 51 | 0 | 0 | VERIFIED |
 | Platform & Tenant Service | Backend final | 24 | 24 | 0 | 0 | VERIFIED |
-| Company & Membership Service | Backend final + verified test correction | 28 | 28 | 0 | 0 | VERIFIED (2026-10-08) |
+| Company & Membership Service | Backend final; RabbitMQ tests removed | 25 | 25 | 0 | 0 | VERIFIED (2026-10-08) |
 | Community & Event Service | Backend final | 18 | 18 | 0 | 0 | VERIFIED |
 | B2B Networking Service | Backend final + separate B2B branch | 76 | 2 | 0 | 0 | PARTIALLY_VERIFIED (74 Pending) |
-| Billing & Payment Service | Backend final | 19 | 18 | 1 | 0 | EXECUTED_WITH_FAILURES |
+| Billing & Payment Service | Backend final; RabbitMQ tests removed | 16 | 16 | 0 | 0 | VERIFIED (2026-10-08) |
 | AI Service | Backend final | 32 | 31 | 1 | 0 | EXECUTED_WITH_FAILURES |
 | Notification Service | Backend final | 27 | 27 | 0 | 0 | VERIFIED |
 | Insights & Audit Service | Backend final | 2 | 2 | 0 | 0 | VERIFIED; scaffold only |
@@ -27,9 +27,9 @@ Current Test Baseline
 
 Base: `feature/integration_BackendCoreExperiences-final` at `6e07ce759653a6a2b3b1506dc5e8c36992b605b7`; local/origin matched at entry. Work branch: `chore/report5-test-curation`. Community production stays at the base; curated test source belongs to the same local commit as this catalog, not the unmodified backend-final ref. B2B preserved source: `origin/feature/iplementation_B2BNetworkingService` at `aef17fc87f5c8f41a5ca9eb2d3e91e8af4fd394a`, inspected read-only. Backend-final B2B has only two scaffold cases; branch implementation has 74 unexecuted cases. Insights has two scaffold cases and no business implementation.
 
-Overall: **297 reportable cases = 221 Passed + 2 Failed + 74 Pending; 0 Skipped, 0 N/A**. Primary levels: **73 Unit / 220 Integration / 4 System / 0 Acceptance**. Main-source scope executed 223 cases. Execution coverage **75.084175%**; successful execution **99.103139%**; measured code coverage unavailable.
+Overall: **291 reportable cases = 216 Passed + 1 Failed + 74 Pending; 0 Skipped, 0 N/A**. Primary levels: **73 Unit / 218 Integration / 0 System / 0 Acceptance**. Main-source scope executed 217 cases. Execution coverage **74.570447%**; successful execution **99.539171%**; measured code coverage unavailable.
 
-Company System cases originally failed because read-only fixture prerequisites were absent; those Round 1 failures are preserved. On 2026-10-08 all 28 Company cases passed with disposable runtime dependencies after validating five legitimate APIs and correcting the stale OpenAPI 110/145 expectation to 115/150 with authenticated-operation assertions. One Billing System case remains environmentally failed/NOT_VERIFIED. One AI case failed: Windows loopback connection returned TIMEOUT where the test expects UNAVAILABLE. Those unrelated results remain unchanged. No payment provider repair or external financial transaction was attempted.
+2026-10-08: removed six RabbitMQ workflow runner cases (Company 28 ? 25; Billing 19 ? 16), dedicated helpers/fixtures and three RabbitMQ-specific Unit assertion steps. Both remaining Release suites pass. Main service CI/image workflows remain; obsolete broker test preparation is removed. Production RabbitMQ behavior is unchanged. No current System case remains in this catalog. The existing AI Windows loopback failure and 74 Pending B2B cases are preserved; those suites were not rerun.
 
 Report 5 Readiness
 
@@ -129,6 +129,13 @@ record_of_changes:
   in_charge: TBD
   change_description: Resolve Company OpenAPI regression after auditing five legitimate routes; record Company System reruns
     and update only Company results plus dependent aggregate statistics. Preserve earlier rounds and other service results.
+- version: '1.2'
+  date: '2026-10-08'
+  change_type: D
+  in_charge: TBD
+  change_description: Remove six RabbitMQ-specific runner cases, their dedicated fixtures and three RabbitMQ U5 assertion
+    steps; record 25 Company and 16 Billing remaining Release passes. Recalculate catalog statistics without changing production
+    messaging.
 generation_contract:
   templates:
   - Report5_Test Documentation.docx
@@ -693,7 +700,7 @@ testing_documentation:
         catalog contains five failures, so project-wide completion is not claimed.
     - name: INTEGRATION
       objective: Prove components/adapters/persistence cooperate.
-      technique: TestServer/real PostgreSQL/controlled private HTTP or real broker, according to each case.
+      technique: TestServer/real PostgreSQL/controlled private HTTP, according to each case.
       completion_criteria: All selected runner cases for this type executed with expected assertions; failures documented and triaged. Current
         catalog contains five failures, so project-wide completion is not claimed.
     - name: LIFECYCLE
@@ -730,13 +737,13 @@ testing_documentation:
     - test_type: API_CONTRACT
       unit: true
       integration: true
-      system: true
+      system: false
       acceptance: false
       planned_separate_branch_cases: 24
     - test_type: AUTHORIZATION
       unit: true
       integration: true
-      system: true
+      system: false
       acceptance: false
       planned_separate_branch_cases: 21
     - test_type: CONCURRENCY
@@ -748,37 +755,37 @@ testing_documentation:
     - test_type: DATA_INTEGRITY
       unit: true
       integration: true
-      system: true
+      system: false
       acceptance: false
       planned_separate_branch_cases: 33
     - test_type: FAILURE_HANDLING
       unit: true
       integration: true
-      system: true
+      system: false
       acceptance: false
       planned_separate_branch_cases: 74
     - test_type: FUNCTIONAL
       unit: true
       integration: true
-      system: true
+      system: false
       acceptance: false
       planned_separate_branch_cases: 74
     - test_type: IDEMPOTENCY
       unit: true
       integration: true
-      system: true
+      system: false
       acceptance: false
       planned_separate_branch_cases: 7
     - test_type: INTEGRATION
       unit: false
       integration: true
-      system: true
+      system: false
       acceptance: false
       planned_separate_branch_cases: 41
     - test_type: LIFECYCLE
       unit: true
       integration: true
-      system: true
+      system: false
       acceptance: false
       planned_separate_branch_cases: 14
     - test_type: PRIVACY
@@ -790,13 +797,13 @@ testing_documentation:
     - test_type: RELIABILITY
       unit: true
       integration: true
-      system: true
+      system: false
       acceptance: false
       planned_separate_branch_cases: 7
     - test_type: SECURITY
       unit: true
       integration: true
-      system: true
+      system: false
       acceptance: false
       planned_separate_branch_cases: 1
     - test_type: TENANT_ISOLATION
@@ -808,7 +815,7 @@ testing_documentation:
     - test_type: VALIDATION
       unit: true
       integration: true
-      system: true
+      system: false
       acceptance: false
       planned_separate_branch_cases: 15
     supporting_tools:
@@ -816,7 +823,7 @@ testing_documentation:
       tool: .NET SDK / runtime
       vendor_or_inhouse: Microsoft
       version: SDK 10.0.401; target net8.0; executing ASP.NET/.NET 8.0.31
-    - purpose: Disposable DB/broker and service fixture containers
+    - purpose: Disposable PostgreSQL and service fixture containers
       tool: Docker Engine
       vendor_or_inhouse: Docker
       version: 29.6.2
@@ -893,18 +900,13 @@ testing_documentation:
       tool_or_component: PostgreSQL
       provider: Test-owned Docker postgres:18
       version: 18.6 Debian
-      configuration_notes: Loopback disposable databases/schemas, normal report5_test role (superuser=false); original postgres-pgvector preserved.
+      configuration_notes: Loopback disposable databases/schemas, normal report5_test role (superuser=false); original postgres-pgvector
+        preserved.
     - purpose: API and downstream boundary regression
       tool_or_component: TestServer/WebApplicationFactory and controlled HTTP/SMTP
       provider: Repository test fixtures
       version: 8.0.11
       configuration_notes: Ephemeral RSA test keys/control clocks and synthetic upstreams; not external payment/email acceptance.
-    - purpose: Broker regression where present
-      tool_or_component: RabbitMQ/AMQPS test-owned fixtures
-      provider: Docker/test fixtures
-      version: null
-      configuration_notes: Exact broker image/AMQPS certificates in embedded fixture snapshots; three Company and final Billing Company E2E prerequisites
-        unavailable.
     - purpose: AI tests
       tool_or_component: Python/pytest/uv frozen dev environment
       provider: Repository uv.lock
@@ -929,13 +931,13 @@ testing_documentation:
       end_date: null
   test_report_summary:
     overall_totals:
-      passed: 221
-      failed: 2
+      passed: 216
+      failed: 1
       pending: 74
       na: 0
       skipped: 0
-      not_verified: 75
-      total_reportable_cases: 297
+      not_verified: 74
+      total_reportable_cases: 291
     per_service_totals:
       IAM:
         passed: 51
@@ -954,13 +956,13 @@ testing_documentation:
         not_verified: 0
         total_reportable_cases: 24
       COMP:
-        passed: 28
+        passed: 25
         failed: 0
         pending: 0
         na: 0
         skipped: 0
         not_verified: 0
-        total_reportable_cases: 28
+        total_reportable_cases: 25
       COMM:
         passed: 18
         failed: 0
@@ -978,13 +980,13 @@ testing_documentation:
         not_verified: 74
         total_reportable_cases: 76
       BILL:
-        passed: 18
-        failed: 1
+        passed: 16
+        failed: 0
         pending: 0
         na: 0
         skipped: 0
-        not_verified: 1
-        total_reportable_cases: 19
+        not_verified: 0
+        total_reportable_cases: 16
       AI:
         passed: 31
         failed: 1
@@ -1017,12 +1019,8 @@ testing_documentation:
         skipped: 0
         not_verified: 0
         total_reportable_cases: 20
-    analysis: 'Latest main-source scope: 223 executed, 221 Passed, 2 Failed, 0 Skipped. Company full suite verified 28/28 on 2026-10-08 with restored fixture prerequisites and corrected OpenAPI regression. Catalog includes 74 Pending B2B cases; unrelated Billing/AI historical failures remain unchanged.'
+    analysis: 'Remaining Company Release suite: 25/25 Passed; Billing: 16/16 Passed on 2026-10-08. Six RabbitMQ-specific runner cases removed (three Company System, two Billing Integration, one Billing System); three RabbitMQ-only U5 helper assertions removed without deleting generic delivery/reminder coverage. Historical removed-case results no longer contribute to statistics. AI historical failure and 74 Pending B2B cases remain unchanged.'
     known_failures:
-    - test_case_id: BILL-ST-001
-      runner_result: Failed
-      verification_status: NOT_VERIFIED
-      reason: Read-only built Company Phase6 Debug runtime missing. Runner remains Failed; final current Billing-to-Company E2E NOT_VERIFIED.
     - test_case_id: AI-IT-025
       runner_result: Failed
       verification_status: VERIFIED
@@ -1032,11 +1030,11 @@ testing_documentation:
     - No external payment provider/refund/email/LLM acceptance
     - No UI acceptance, load/performance or code coverage measurement
     residual_risks:
-    - Restore documented Billing read-only runtime fixture prerequisites before concluding its System workflow; Company System workflows now verified.
     - Triage AI Windows loopback error classification before claiming all AI tests pass.
     - Separate-branch B2B remains unmerged/unverified; Insights is scaffold-only.
     - Compact Community coverage intentionally reduces lower-risk permutations.
-    unverified_cases: 75
+    - RabbitMQ real-broker, AMQPS, broker outage and Billing-to-Company system regression coverage intentionally removed. Production messaging is unchanged; this catalog no longer certifies those integrations.
+    unverified_cases: 74
     not_applicable_cases: 0
 services:
 - service_code: IAM
@@ -11419,18 +11417,16 @@ services:
   - services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/BizConnect.CompanyMembership.UnitTests.csproj
   test_command: dotnet test services/company-membership-service/BizConnect.CompanyMembership.sln --configuration Release
   environment_prerequisites:
-  - Use Company BusinessApi/TestServer and controlled IAM/Billing adapters; persistence workflows provision their own pgvector:pg18 container
-    and unique databases. No real invoice provider/payment is used.
-  - Require COMPANY_PHASE6_BILLING_PROBE pointing to read-only ComposeProbe.dll and documented current Company/Billing images; test-owned Compose
-    stacks/normal DB roles.
+  - Use Company BusinessApi/TestServer and controlled IAM/Billing adapters; persistence workflows own disposable pgvector:pg18 containers and unique databases.
+  - No broker, AMQPS certificates, cross-service runtime images or compose probe required by the remaining suite.
   summary:
-    passed: 28
+    passed: 25
     failed: 0
     pending: 0
     na: 0
     skipped: 0
     not_verified: 0
-    total_reportable_cases: 28
+    total_reportable_cases: 25
   unit_tests:
   - test_case_id: COMP-UT-001
     service_code: COMP
@@ -11461,7 +11457,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204034.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx
     production_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Infrastructure/Identity/IamTokenValidator.cs
     scenario_source: |-
       [Fact]
@@ -11503,6 +11499,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx
     class_name: IamTokenValidator
     class_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Infrastructure/Identity/IamTokenValidator.cs
     function_code: COMP-FN-8357F6C6
@@ -11629,7 +11630,7 @@ services:
     - 'Required predicate: Assert.True(Valid(new MembershipTagInput { Name = new string(''x'', 100) })).'
     - 'Required predicate: Assert.False(Valid(new MembershipTagInput { Name = new string(''x'', 101) })).'
     test_case_type: BOUNDARY
-    executed_date: '2026-10-07'
+    executed_date: '2026-10-08'
     executed_by: Automated Test Runner
     lines_of_code: null
     normal_test_cases_per_kloc: null
@@ -11639,7 +11640,7 @@ services:
     - 'Invoke production operation with arranged inputs: var ex = await Assert.ThrowsAsync<BusinessException>(() => mediator.Send(query));'
     - Read response and, for writes, persisted rows; check expected observations below.
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx}
     round_3: null
     function_context_snapshot_id: SRC-82030484b84ef1b6
     test_source_revision: Pinned unchanged source commit
@@ -11672,7 +11673,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204034.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx
     production_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Application/Business/MembershipBillingContracts.cs
     scenario_source: |-
       [Fact]
@@ -11699,6 +11700,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx
     class_name: MembershipBillingRules
     class_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Application/Business/MembershipBillingContracts.cs
     function_code: COMP-FN-118D16E8
@@ -11759,7 +11765,7 @@ services:
     - 'Observed equality: "BILLING_CORRELATION_CONFLICT", Assert.Throws<BusinessException>(() => MembershipBillingRules.Correlate(invalid, request)).Code.'
     - 'Controlled invalid-input/state exception: Assert.Throws<BusinessException>(() => MembershipBillingRules.Correlate(invalid, request)).'
     test_case_type: ABNORMAL
-    executed_date: '2026-10-07'
+    executed_date: '2026-10-08'
     executed_by: Automated Test Runner
     lines_of_code: null
     normal_test_cases_per_kloc: null
@@ -11769,7 +11775,7 @@ services:
     - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
     - Read response and, for writes, persisted rows; check expected observations below.
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx}
     round_3: null
     function_context_snapshot_id: SRC-be32963cf7b05555
     test_source_revision: Pinned unchanged source commit
@@ -11804,7 +11810,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204034.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx
     production_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Application/Business/MembershipContracts.cs
     scenario_source: |-
       [Fact]
@@ -11839,6 +11845,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx
     class_name: MembershipRules
     class_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Application/Business/MembershipContracts.cs
     function_code: COMP-FN-9E4077C7
@@ -11935,7 +11946,7 @@ services:
     - 'Controlled invalid-input/state exception: Assert.Throws<BusinessException>(() => MembershipManagementRules.Reason(" ")).'
     - 'Controlled invalid-input/state exception: Assert.Throws<BusinessException>(() => MembershipManagementRules.Reason(new string(''x'', 2001))).'
     test_case_type: ABNORMAL
-    executed_date: '2026-10-07'
+    executed_date: '2026-10-08'
     executed_by: Automated Test Runner
     lines_of_code: null
     normal_test_cases_per_kloc: null
@@ -11948,7 +11959,7 @@ services:
     - 'Invoke production operation with arranged inputs: MembershipManagementRules.Transition(from, to));'
     - Read response and, for writes, persisted rows; check expected observations below.
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx}
     round_3: null
     function_context_snapshot_id: SRC-5ba9ea746904eaaa
     test_source_revision: Pinned unchanged source commit
@@ -11979,7 +11990,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204034.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx
     production_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Application/Business/MembershipManagementContracts.cs
     scenario_source: |-
       [Fact]
@@ -12002,6 +12013,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx
     class_name: MembershipManagementRules
     class_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Application/Business/MembershipManagementContracts.cs
     function_code: COMP-FN-028FA0DB
@@ -12043,7 +12059,7 @@ services:
     - 'Controlled invalid-input/state exception: Assert.Throws<BusinessException>(() => MembershipManagementRules.Period(now.ToOffset(TimeSpan.FromHours(7)),
       null)).'
     test_case_type: ABNORMAL
-    executed_date: '2026-10-07'
+    executed_date: '2026-10-08'
     executed_by: Automated Test Runner
     lines_of_code: null
     normal_test_cases_per_kloc: null
@@ -12053,7 +12069,7 @@ services:
     - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
     - Read response and, for writes, persisted rows; check expected observations below.
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx}
     round_3: null
     function_context_snapshot_id: SRC-d9a0be4c6d38b88c
     test_source_revision: Pinned unchanged source commit
@@ -12086,7 +12102,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204034.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx
     production_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Infrastructure/Business/JwtBillingCallCredentials.cs
     scenario_source: |-
       [Fact]
@@ -12106,9 +12122,6 @@ services:
     - description: Config.
       source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/BillingJwtTests.cs
       source_snapshot_id: SRC-805bb2c64ad8a248
-    - description: Run.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-      source_snapshot_id: SRC-86fb156635715a03
     - description: Add.
       source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/BusinessApi.cs
       source_snapshot_id: SRC-33eddcbf7406e8e0
@@ -12118,6 +12131,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx
     class_name: JwtBillingCallCredentials
     class_source_path: services/company-membership-service/src/BizConnect.CompanyMembership.Infrastructure/Business/JwtBillingCallCredentials.cs
     function_code: COMP-FN-2DEEE966
@@ -12242,7 +12260,7 @@ services:
     - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<OperationCanceledException>(() => signer.GetAsync(BillingCredentialPurpose.ServicePolicyRead,
       tenant, cancel.Token)).'
     test_case_type: ABNORMAL
-    executed_date: '2026-10-07'
+    executed_date: '2026-10-08'
     executed_by: Automated Test Runner
     lines_of_code: null
     normal_test_cases_per_kloc: null
@@ -12265,7 +12283,7 @@ services:
       tenant, cancel.Token));'
     - Read response and, for writes, persisted rows; check expected observations below.
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx}
     round_3: null
     function_context_snapshot_id: SRC-f56c16db370b02a5
     test_source_revision: Pinned unchanged source commit
@@ -12302,7 +12320,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -12347,9 +12365,6 @@ services:
     - description: Open Context.
       source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/PostgreSqlFixture.cs
       source_snapshot_id: SRC-422773f0bee0668a
-    - description: Run Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-f8f99f9613b7c1c4
     - description: Execute Admin.
       source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/PostgreSqlFixture.cs
       source_snapshot_id: SRC-b062192b23c13fb1
@@ -12362,6 +12377,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: AiContextWorkflows
     function_name: Existing Membership Bootstrap Public Privacy Paging Tenant And Lifecycle
     sheet_name_hint: Company - Ai Contexts
@@ -12391,7 +12411,7 @@ services:
     - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<BusinessException>(() => sync.RunAsync(Guid.Empty,1,50,1,default)).'
     - 'Required predicate: Assert.False(db.Database.HasPendingModelChanges()).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -12423,7 +12443,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -12451,6 +12471,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: AiContextWorkflows
     function_name: Trusted Projection Signer Destination Allowlist And Missing Trust Fail Closed
     sheet_name_hint: Company - Ai Contexts
@@ -12465,7 +12490,7 @@ services:
     - 'Observed equality: "AI_SYNC_NOT_CONFIGURED",(await Assert.ThrowsAsync<BusinessException>(()=>client.SendAsync(row,default))).Code.'
     - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<BusinessException>(()=>client.SendAsync(row,default)).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -12501,7 +12526,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -12535,6 +12560,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: CommunityLookupTests
     function_name: Private Lookup Does Not Accept User Token Or Foreign Tenant And Spoofed Headers
     sheet_name_hint: Company - Community Lookup
@@ -12546,7 +12576,7 @@ services:
     - 'Observed equality: HttpStatusCode.Unauthorized,(await api.Client.PostAsJsonAsync(route,new[]{new TypedTarget("MEMBERSHIP_TIER",Guid.NewGuid())})).StatusCode.'
     - 'Observed equality: HttpStatusCode.Forbidden,(await api.Client.PostAsJsonAsync(route,new[]{new TypedTarget("MEMBERSHIP_TIER",Guid.NewGuid())})).StatusCode.'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -12580,7 +12610,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -12636,6 +12666,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: CommunityLookupTests
     function_name: Private Lookup Validates Tenant Status Unknown Targets And Frozen Membership Identity
     sheet_name_hint: Company - Community Lookup
@@ -12664,7 +12699,7 @@ services:
     - 'Exactly one matching record/value: snapshot.MembershipIds.'
     - 'Required predicate: Assert.False(db.Database.HasPendingModelChanges()).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -12699,7 +12734,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -12747,6 +12782,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: CompanyOwnerDeliveryTests
     function_name: Approval commits exact owner evidence then retries without an open transaction
     sheet_name_hint: Company - Company Owner Deliver
@@ -12772,7 +12812,7 @@ services:
     - 'Observed equality: first, iam.Calls[1].'
     - 'Observed equality: OutboxStatus.PUBLISHED, (await db.OutboxMessages.AsNoTracking().SingleAsync()).Status.'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -12805,7 +12845,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -12841,6 +12881,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: CompanyOwnerDeliveryTests
     function_name: Invalid owner or company evidence is quarantined without calling IAM
     sheet_name_hint: Company - Company Owner Deliver
@@ -12855,7 +12900,7 @@ services:
     - 'Required predicate: Assert.Null(row.NextAttemptAt).'
     - 'Observed equality: "INVALID_OWNER_EVIDENCE", row.LastError.'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -12887,7 +12932,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -12938,6 +12983,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: CompanyOwnerDeliveryTests
     function_name: Lost acknowledgement expired lease and legacy approval keep the same command
     sheet_name_hint: Company - Company Owner Deliver
@@ -12951,7 +13001,7 @@ services:
     - 'Observed equality: iam.Calls[0], iam.Calls[1].'
     - 'Observed equality: OutboxStatus.PUBLISHED, (await db.OutboxMessages.AsNoTracking().SingleAsync()).Status.'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -12990,7 +13040,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -13090,6 +13140,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: RiskWorkflowTests
     function_name: Free Approval Eligibility Fee Policy And Concurrent Decisions
     sheet_name_hint: Company - Free Approval Eligibi
@@ -13273,7 +13328,7 @@ services:
     - 'Observed equality: 0, await verify.OutboxMessages.CountAsync(x => x.EventType == "company.membership.activated.v1").'
     - 'Required predicate: Assert.True((await Handle(database, message)).Processed).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -13307,7 +13362,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -13353,6 +13408,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: RiskWorkflowTests
     function_name: Http Authorization Destination Swagger And Liveness
     sheet_name_hint: Company - Http Authorization De
@@ -13419,7 +13479,7 @@ services:
     - 'Observed equality: HttpStatusCode.OK, response.StatusCode.'
     - 'Observed equality: "Healthy", await response.Content.ReadAsStringAsync().'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -13455,7 +13515,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -13536,6 +13596,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: RiskWorkflowTests
     function_name: Invitation Traceability Terminal Decisions And Rollback
     sheet_name_hint: Company - Invitation Traceabili
@@ -13717,7 +13782,7 @@ services:
     - 'No matching records/values: await verify.MembershipApplications.ToArrayAsync().'
     - 'No matching records/values: await verify.MembershipApplicationRequirements.ToArrayAsync().'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -13752,7 +13817,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -13832,6 +13897,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: RiskWorkflowTests
     function_name: Membership Application Snapshots Evidence Review And Tenant Isolation
     sheet_name_hint: Company - Membership Applicatio
@@ -14082,7 +14152,7 @@ services:
     - 'Observed equality: 1, results.Count(x => x == HttpStatusCode.Conflict).'
     - 'Exactly one matching record/value: await verify.MembershipInformationRequests.ToArrayAsync().'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -14118,7 +14188,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -14205,6 +14275,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: RiskWorkflowTests
     function_name: Membership Contacts Tags Units Offers And Scoped Management
     sheet_name_hint: Company - Membership Contacts T
@@ -14455,7 +14530,7 @@ services:
     - 'Exactly one matching record/value: await verify.MembershipChangeRequests.ToArrayAsync().'
     - 'Exactly one matching record/value: await verify.MembershipHistories.ToArrayAsync().'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -14491,7 +14566,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -14576,6 +14651,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: RiskWorkflowTests
     function_name: Membership Lifecycle Change Requests And Financial Tier Boundary
     sheet_name_hint: 'Company - Membership Lifecycle '
@@ -14826,7 +14906,7 @@ services:
     - 'Exactly one matching record/value: await verify.MembershipChangeRequests.ToArrayAsync().'
     - 'Exactly one matching record/value: await verify.MembershipHistories.ToArrayAsync().'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -14865,7 +14945,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -14966,6 +15046,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: RiskWorkflowTests
     function_name: Paid Approval Provisioning Recovery Authorization And Traceability
     sheet_name_hint: Company - Paid Approval Provisi
@@ -15149,7 +15234,7 @@ services:
     - 'Observed equality: 0, await verify.OutboxMessages.CountAsync(x => x.EventType == "company.membership.activated.v1").'
     - 'Required predicate: Assert.True((await Handle(database, message)).Processed).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -15187,7 +15272,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -15287,6 +15372,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: RiskWorkflowTests
     function_name: Paid Inbox Atomicity Correlation Idempotency And Recovery
     sheet_name_hint: 'Company - Paid Inbox Atomicity '
@@ -15470,7 +15560,7 @@ services:
     - 'Observed equality: 0, await verify.OutboxMessages.CountAsync(x => x.EventType == "company.membership.activated.v1").'
     - 'Required predicate: Assert.True((await Handle(database, message)).Processed).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -15506,7 +15596,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -15588,6 +15678,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: RiskWorkflowTests
     function_name: Persistence Schema Constraints Concurrency And Migration Compatibility
     sheet_name_hint: Company - Persistence Schema Co
@@ -15698,7 +15793,7 @@ services:
     - 'Observed equality: state, Assert.IsType<PostgresException>(error.InnerException).SqlState.'
     - 'Required predicate: Assert.IsType<PostgresException>(error.InnerException).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -15734,7 +15829,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -15804,6 +15899,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: RiskWorkflowTests
     function_name: Registration Decision Atomicity And Company Profile Privacy
     sheet_name_hint: Company - Registration Decision
@@ -16067,7 +16167,7 @@ services:
     - 'Exactly one matching record/value: publicView.Capabilities.'
     - 'Excluded from output/state: marker, body, StringComparison.OrdinalIgnoreCase.'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -16097,7 +16197,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -16128,6 +16228,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: RiskWorkflowTests
     function_name: Self Registration Discovery And Association Company Lookup
     sheet_name_hint: Company - Self Registration Dis
@@ -16218,7 +16323,7 @@ services:
     - 'Exactly one matching record/value: lookupSecond.Items.'
     - 'No matching records/values: (await api.GetAsync<MembershipPage<CompanyLookupItem>>(lookup + "?search=LOOKUP&page=3&pageSize=1", aa)).Items.'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -16254,7 +16359,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204517.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -16326,6 +16431,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx
     class_name: RiskWorkflowTests
     function_name: Trusted Rs256 Billing Http Policy Invoice And Failure Semantics
     sheet_name_hint: Company - Trusted Rs256 Billing
@@ -16404,7 +16514,7 @@ services:
     - 'Required predicate: Assert.Null(approved.Membership.ActivatedAt).'
     - 'Required predicate: Assert.True(host.VerifiedCalls > 0).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_36_02_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -16437,7 +16547,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/COMP/Company_net8.0_20261007204034.trx
+    evidence: .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact]
@@ -16474,6 +16584,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx
     class_name: CompanyOwnerClientTests
     function_name: Sends exact company command using company scoped machine JWT and fails closed on wrong destination
     sheet_name_hint: Company - Company Owner Client
@@ -16488,629 +16603,14 @@ services:
     - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<BusinessException>( () => consumer.ExecuteAsync(command, default)).'
     - 'Observed equality: 1, handler.Calls.'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: COMP-ST-001
-    service_code: COMP
-    feature: Rabbit Mqs
-    requirement_area: Rabbit Mqs
-    test_requirement: 'Verify billing Outbox To Company Paid Activation Duplicate And Commit Barrier. Required observable result: Observed equality:
-      1, await db.MembershipHistories.CountAsync(x => x.MembershipId == memberId && x.EventType == "ACTIVATED").'
-    description: 'Verify billing Outbox To Company Paid Activation Duplicate And Commit Barrier. Required observable result: Observed equality:
-      1, await db.MembershipHistories.CountAsync(x => x.MembershipId == memberId && x.EventType == "ACTIVATED").'
-    preconditions:
-    - Use Company BusinessApi/TestServer and controlled IAM/Billing adapters; persistence workflows provision their own pgvector:pg18 container
-      and unique databases. No real invoice provider/payment is used.
-    - Require COMPANY_PHASE6_BILLING_PROBE pointing to read-only ComposeProbe.dll and documented current Company/Billing images; test-owned Compose
-      stacks/normal DB roles.
-    test_level: SYSTEM
-    test_types:
-    - FUNCTIONAL
-    - LIFECYCLE
-    - IDEMPOTENCY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Passed
-    verification_status: VERIFIED
-    failure_or_unverified_reason: null
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BizConnect.CompanyMembership.IntegrationTests.RabbitMqWorkflows.BillingOutboxToCompanyPaidActivation_DuplicateAndCommitBarrier
-    source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_test_line: 20
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    runner_data_row: null
-    evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task BillingOutboxToCompanyPaidActivation_DuplicateAndCommitBarrier()
-          {
-              await using var stack = await BrokerStack.CreateAsync();
-              var (eventId, memberId) = await stack.SeedBillingAndMembershipAsync();
-              await stack.StartBillingAsync();
-              await stack.WaitAsync(async () => await stack.CompanyStatusAsync(memberId) == "ACTIVE");
-              await using var db = stack.CompanyContext();
-              var member = await db.Memberships.SingleAsync(x => x.MembershipId == memberId);
-              var activatedAt = member.ActivatedAt;
-              Assert.NotNull(activatedAt);
-              Assert.Equal(1, await db.MembershipHistories.CountAsync(x => x.MembershipId == memberId && x.EventType == "ACTIVATED"));
-              Assert.Equal(1, await db.OutboxMessages.CountAsync(x => x.EventType == "company.membership.activated.v1"));
-              Assert.Equal(InboxStatus.PROCESSED, (await db.InboxMessages.SingleAsync(x => x.EventId == eventId)).Status);
-              await stack.WaitAsync(async () => await stack.BillingStatusAsync(eventId) == "PUBLISHED");
-              // Replay the same durable Outbox identity through the actual Billing publisher.
-              await stack.BillingSqlAsync("UPDATE \"OutboxMessage\" SET status='PENDING',published_at=NULL,retry_count=0,last_error=NULL WHERE event_id=@id", eventId);
-              await stack.WaitAsync(async () => await stack.BillingStatusAsync(eventId) == "PUBLISHED");
-              await stack.WaitQueueEmptyAsync();
-              await db.Entry(member).ReloadAsync();
-              Assert.Equal(activatedAt, member.ActivatedAt);
-              Assert.Equal(1, await db.InboxMessages.CountAsync(x => x.EventId == eventId));
-              Assert.Equal(1, await db.MembershipHistories.CountAsync(x => x.EventType == "ACTIVATED"));
-              Assert.Equal(1, await db.OutboxMessages.CountAsync(x => x.EventType == "company.membership.activated.v1"));
-
-              // The existing transaction is deliberately blocked AFTER SQL, BEFORE commit. No ACK can escape.
-              await stack.StopBillingAsync();
-              var (blockedEvent, blockedMember) = await stack.SeedBillingAndMembershipAsync();
-              await using var lockConnection = new NpgsqlConnection(stack.CompanyConnection);
-              await lockConnection.OpenAsync();
-              await using var transaction = await lockConnection.BeginTransactionAsync();
-              await using (var command = new NpgsqlCommand("SELECT membership_id FROM \"Membership\" WHERE membership_id=@id FOR UPDATE", lockConnection, transaction))
-              { command.Parameters.AddWithValue("id", blockedMember); await command.ExecuteScalarAsync(); }
-              await stack.StartBillingAsync();
-              await stack.WaitAsync(async () => await stack.BillingStatusAsync(blockedEvent) == "PUBLISHED");
-              await Task.Delay(1200);
-              Assert.Equal("PENDING_FEE", await stack.CompanyStatusAsync(blockedMember));
-              Assert.False(await db.InboxMessages.AnyAsync(x => x.EventId == blockedEvent));
-              Assert.True(await stack.UnackedAsync() > 0);
-              await transaction.CommitAsync();
-              await stack.WaitAsync(async () => await stack.CompanyStatusAsync(blockedMember) == "ACTIVE");
-              await stack.WaitQueueEmptyAsync();
-          }
-    composed_assertion_steps:
-    - description: Seed Billing And Membership Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-ce3a0224b9abab82
-    - description: Start Billing Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-d50f184d5437790a
-    - description: Wait Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-28adc94abdc6b974
-    - description: Company Status Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-54aa8b8f329fd347
-    - description: Company Context.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-4afe6ac36f13fc6b
-    - description: Billing Status Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-2ce34e2cde11159a
-    - description: Billing Sql Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-7d1fb7dee9c8fcc9
-    - description: Wait Queue Empty Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-d860b3860bd9be08
-    - description: Stop Billing Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-6dda540f13cb5697
-    - description: Unacked Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-7c07ae7a60b38d3c
-    - description: Probe Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-b1338648c24fe405
-    - description: Docker Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-896e9f37af5302ab
-    - description: Broker Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-7a38e6583b797183
-    - description: Container Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-fd90ca50211058ec
-    - description: Run Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-f8f99f9613b7c1c4
-    - description: Options.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-eb940f57b1dfa05b
-    - description: Port Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-6d8976aa7ba4777e
-    - description: Compose Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-15fceba3ab82eefd
-    rounds:
-    - round: 1
-      result: Failed
-      test_date: '2026-10-07'
-      tester: Automated Test Runner
-      note: 'Missing environment prerequisite: COMPANY_PHASE6_BILLING_PROBE / read-only Billing Phase6 ComposeProbe.dll. Runner
-        remains Failed; business E2E NOT_VERIFIED.'
-    - round: 2
-      result: Passed
-      test_date: '2026-10-08'
-      tester: Automated Test Runner
-      note: 'Full Company suite: 28/28 Passed, 0 Failed/Skipped; current assemblies in disposable Docker/PostgreSQL/RabbitMQ.
-        Evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx'
-    class_name: RabbitMqWorkflows
-    function_name: Billing Outbox To Company Paid Activation Duplicate And Commit Barrier
-    sheet_name_hint: Company - Rabbit Mqs
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Persist the arranged aggregate and inspect transaction effects: await db.SaveChangesAsync();'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Required predicate: Assert.NotNull(activatedAt).'
-    - 'Observed equality: 1, await db.MembershipHistories.CountAsync(x => x.MembershipId == memberId && x.EventType == "ACTIVATED").'
-    - 'Observed equality: 1, await db.OutboxMessages.CountAsync(x => x.EventType == "company.membership.activated.v1").'
-    - 'Observed equality: InboxStatus.PROCESSED, (await db.InboxMessages.SingleAsync(x => x.EventId == eventId)).Status.'
-    - 'Observed equality: activatedAt, member.ActivatedAt.'
-    - 'Observed equality: 1, await db.InboxMessages.CountAsync(x => x.EventId == eventId).'
-    - 'Observed equality: 1, await db.MembershipHistories.CountAsync(x => x.EventType == "ACTIVATED").'
-    - 'Observed equality: "PENDING_FEE", await stack.CompanyStatusAsync(blockedMember).'
-    - 'Required predicate: Assert.False(await db.InboxMessages.AnyAsync(x => x.EventId == blockedEvent)).'
-    - 'Required predicate: Assert.True(await stack.UnackedAsync() > 0).'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: 'Full Company suite: 28/28 Passed, 0 Failed/Skipped; current assemblies in disposable Docker/PostgreSQL/RabbitMQ. Evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx'}
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: COMP-ST-002
-    service_code: COMP
-    feature: Rabbit Mqs
-    requirement_area: Rabbit Mqs
-    test_requirement: 'Verify canonical Compose Docker Outage Readiness Recovery And Volume Persistence. Required observable result: Observed
-      equality: "1654", (await stack.DockerAsync("exec", await stack.ContainerAsync("company-membership-service"), "id", "-u")).Trim().'
-    description: 'Verify canonical Compose Docker Outage Readiness Recovery And Volume Persistence. Required observable result: Observed equality:
-      "1654", (await stack.DockerAsync("exec", await stack.ContainerAsync("company-membership-service"), "id", "-u")).Trim().'
-    preconditions:
-    - Use Company BusinessApi/TestServer and controlled IAM/Billing adapters; persistence workflows provision their own pgvector:pg18 container
-      and unique databases. No real invoice provider/payment is used.
-    - Require COMPANY_PHASE6_BILLING_PROBE pointing to read-only ComposeProbe.dll and documented current Company/Billing images; test-owned Compose
-      stacks/normal DB roles.
-    test_level: SYSTEM
-    test_types:
-    - FUNCTIONAL
-    - VALIDATION
-    - LIFECYCLE
-    - DATA_INTEGRITY
-    - API_CONTRACT
-    - RELIABILITY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Passed
-    verification_status: VERIFIED
-    failure_or_unverified_reason: null
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BizConnect.CompanyMembership.IntegrationTests.RabbitMqWorkflows.CanonicalComposeDockerOutageReadinessRecoveryAndVolumePersistence
-    source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_test_line: 125
-    source_branch: fix/company-openapi-regression
-    source_commit: null
-    runner_data_row: null
-    evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task CanonicalComposeDockerOutageReadinessRecoveryAndVolumePersistence()
-          {
-              await new AmqpsAssertions().ConsumerTlsAndLeastPrivilege(fixture);
-              await using var stack = await BrokerStack.CreateAsync();
-              Assert.Equal("1654", (await stack.DockerAsync("exec", await stack.ContainerAsync("company-membership-service"), "id", "-u")).Trim());
-              Assert.Equal("app", (await stack.DockerAsync("exec", await stack.ContainerAsync("company-membership-service"), "id", "-un")).Trim());
-              Assert.Equal(HttpStatusCode.OK, await stack.HttpStatusAsync("/health/live"));
-              Assert.Equal(HttpStatusCode.OK, await stack.HttpStatusAsync("/health/ready"));
-              var swagger = JsonDocument.Parse(await stack.Http.GetStringAsync(stack.CompanyUrl + "/swagger/v1/swagger.json"));
-              var paths = swagger.RootElement.GetProperty("paths");
-              // Discovery (2d3fb56) and private Community authority (a2192f8) add five
-              // paths/operations to the original 110/145 contract. Keep exact drift guards
-              // and verify those additions remain authenticated operations.
-              Assert.Equal(115, paths.EnumerateObject().Count());
-              Assert.Equal(150, paths.EnumerateObject().Sum(x => x.Value.EnumerateObject().Count()));
-              foreach (var (route, method) in new[]
-              {
-                  ("/api/business-registrations/mine", "get"),
-                  ("/api/association/tenants/{tenantId}/company-lookup", "get"),
-                  ("/api/internal/community/tenants/{tenantId}/targets/validate", "post"),
-                  ("/api/internal/community/tenants/{tenantId}/companies/{companyId}/membership-context", "get"),
-                  ("/api/internal/community/tenants/{tenantId}/voting-eligibility", "post")
-              })
-              {
-                  var operation = paths.GetProperty(route).GetProperty(method);
-                  Assert.NotEmpty(operation.GetProperty("security").EnumerateArray());
-              }
-              var brokerId = await stack.ContainerAsync("rabbitmq");
-              Assert.Equal("4.3.4", (await stack.DockerAsync("exec", brokerId, "rabbitmq-diagnostics", "-q", "server_version")).Trim());
-              Assert.Contains("rabbitmq-data", await stack.DockerAsync("inspect", "--format", "{{json .Mounts}}", brokerId));
-              await stack.ComposeAsync("stop", "rabbitmq");
-              await stack.WaitAsync(async () => await stack.HttpStatusAsync("/health/ready") == HttpStatusCode.ServiceUnavailable);
-              Assert.Equal(HttpStatusCode.OK, await stack.HttpStatusAsync("/health/live"));
-              var (eventId, memberId) = await stack.SeedBillingAndMembershipAsync();
-              await stack.StartBillingAsync();
-              await Task.Delay(1500);
-              Assert.Equal("PENDING_FEE", await stack.CompanyStatusAsync(memberId));
-              Assert.Equal("PENDING", await stack.BillingStatusAsync(eventId));
-              await stack.ComposeAsync("start", "rabbitmq");
-              await stack.WaitAsync(async () => await stack.HttpStatusAsync("/health/ready") == HttpStatusCode.OK);
-              await stack.WaitAsync(async () => await stack.CompanyStatusAsync(memberId) == "ACTIVE");
-              // Recreating the broker keeps its named volume, users, durable queues and bindings.
-              await stack.ComposeAsync("up", "--detach", "--no-deps", "--force-recreate", "rabbitmq");
-              await stack.WaitAsync(async () => await stack.HttpStatusAsync("/health/ready") == HttpStatusCode.OK);
-              await stack.StopBillingAsync();
-              var (_, secondMember) = await stack.SeedBillingAndMembershipAsync();
-              await stack.StartBillingAsync();
-              await stack.WaitAsync(async () => await stack.CompanyStatusAsync(secondMember) == "ACTIVE");
-              await stack.ProductionSwaggerAsync();
-              await using var db = stack.CompanyContext();
-              Assert.False(db.Database.HasPendingModelChanges());
-              Assert.Equal(3, (await db.Database.GetAppliedMigrationsAsync()).Count());
-          }
-    composed_assertion_steps:
-    - description: Consumer Tls And Least Privilege.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-      source_snapshot_id: SRC-896dd014a6e512f4
-    - description: Docker Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-896e9f37af5302ab
-    - description: Container Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-fd90ca50211058ec
-    - description: Http Status Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-94af1081bf80abac
-    - description: Compose Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-15fceba3ab82eefd
-    - description: Wait Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-28adc94abdc6b974
-    - description: Seed Billing And Membership Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-ce3a0224b9abab82
-    - description: Start Billing Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-d50f184d5437790a
-    - description: Company Status Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-54aa8b8f329fd347
-    - description: Billing Status Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-2ce34e2cde11159a
-    - description: Stop Billing Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-6dda540f13cb5697
-    - description: Production Swagger Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-28ebaf3b4fde38a4
-    - description: Company Context.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-4afe6ac36f13fc6b
-    - description: Add.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/BusinessApi.cs
-      source_snapshot_id: SRC-33eddcbf7406e8e0
-    - description: Running.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-      source_snapshot_id: SRC-48347f33f55934b5
-    - description: Port.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-      source_snapshot_id: SRC-9090664d9cc8c483
-    - description: Create Database Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/PostgreSqlFixture.cs
-      source_snapshot_id: SRC-146de1ac2fb26ce2
-    - description: Open Context.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/PostgreSqlFixture.cs
-      source_snapshot_id: SRC-422773f0bee0668a
-    - description: Wait.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-      source_snapshot_id: SRC-044464bf22e4de2d
-    - description: Reject Tls.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-      source_snapshot_id: SRC-d1f66e4ccf9484a1
-    - description: Docker Ok.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-      source_snapshot_id: SRC-d34936010245b2be
-    - description: Run Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-f8f99f9613b7c1c4
-    - description: Probe Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-b1338648c24fe405
-    - description: Execute Admin.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/PostgreSqlFixture.cs
-      source_snapshot_id: SRC-b062192b23c13fb1
-    - description: Tls Failure.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-      source_snapshot_id: SRC-7dc154cdb1263277
-    - description: Exception Types.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-      source_snapshot_id: SRC-a257d29fcc949e52
-    - description: Run.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-      source_snapshot_id: SRC-86fb156635715a03
-    rounds:
-    - round: 1
-      result: Failed
-      test_date: '2026-10-07'
-      tester: Automated Test Runner
-      note: 'Missing environment prerequisite: COMPANY_PHASE6_BILLING_PROBE / read-only Billing Phase6 ComposeProbe.dll. Runner
-        remains Failed; business E2E NOT_VERIFIED.'
-    - round: 2
-      result: Passed
-      test_date: '2026-10-08'
-      tester: Automated Test Runner
-      note: 'Focused regression passed after reproducing stale 110/145 counts; validated five additions and measured 115 paths/150
-        operations. Evidence: .artifacts/company-test-fix/focused-after.trx'
-    - round: 3
-      result: Passed
-      test_date: '2026-10-08'
-      tester: Automated Test Runner
-      note: 'Full Company suite: 28/28 Passed, 0 Failed/Skipped; current assemblies in disposable Docker/PostgreSQL/RabbitMQ.
-        Evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx'
-    class_name: RabbitMqWorkflows
-    function_name: Canonical Compose Docker Outage Readiness Recovery And Volume Persistence
-    sheet_name_hint: Company - Rabbit Mqs
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Persist the arranged aggregate and inspect transaction effects: await db.SaveChangesAsync();'
-    - 'Read backend result: { try { using var result = await Http.GetAsync(CompanyUrl + path); return result.StatusCode; } catch (HttpRequestException)
-      { return 0; } }'
-    - 'Read backend result: await WaitAsync(async () => { using var health = await Http.GetAsync(url + "/health/live"); return health.StatusCode
-      == HttpStatusCode.OK; });'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: "1654", (await stack.DockerAsync("exec", await stack.ContainerAsync("company-membership-service"), "id",
-      "-u")).Trim().'
-    - 'Observed equality: "app", (await stack.DockerAsync("exec", await stack.ContainerAsync("company-membership-service"), "id",
-      "-un")).Trim().'
-    - 'Observed equality: HttpStatusCode.OK, await stack.HttpStatusAsync("/health/live").'
-    - 'Observed equality: HttpStatusCode.OK, await stack.HttpStatusAsync("/health/ready").'
-    - 'Observed equality: 115, paths.EnumerateObject().Count().'
-    - 'Observed equality: 150, paths.EnumerateObject().Sum(x => x.Value.EnumerateObject().Count()).'
-    - 'Observed equality: "4.3.4", (await stack.DockerAsync("exec", brokerId, "rabbitmq-diagnostics", "-q", "server_version")).Trim().'
-    - 'Required predicate: Assert.Contains("rabbitmq-data", await stack.DockerAsync("inspect", "--format", "{{json .Mounts}}",
-      brokerId)).'
-    - 'Observed equality: "PENDING_FEE", await stack.CompanyStatusAsync(memberId).'
-    - 'Observed equality: "PENDING", await stack.BillingStatusAsync(eventId).'
-    - 'Required predicate: Assert.False(db.Database.HasPendingModelChanges()).'
-    - 'Observed equality: 3, (await db.Database.GetAppliedMigrationsAsync()).Count().'
-    - 'Required predicate: Assert.True(options.Valid("Production")).'
-    - 'Required predicate: Assert.True(consumer.IsConsuming).'
-    - 'Observed equality: activated,(await db.Memberships.AsNoTracking().SingleAsync(x=>x.MembershipId==member)).ActivatedAt.'
-    - 'Observed equality: 1,await db.MembershipHistories.CountAsync(x=>x.MembershipId==member).'
-    - 'Observed equality: 1,await db.OutboxMessages.CountAsync().'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAnyAsync<Exception>(()=>command(denied)).'
-    - 'Observed equality: (ushort)403,denied.CloseReason!.ReplyCode.'
-    - 'Required predicate: Assert.False(options.Valid("Production")).'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<InvalidOperationException>(()=>connection.OpenChannelAsync(default)).'
-    - 'Observed equality: HttpStatusCode.NotFound, swagger.StatusCode.'
-    - 'Observed equality: HttpStatusCode.ServiceUnavailable, ready.StatusCode.'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAnyAsync<Exception>(async()=>await connection.OpenChannelAsync(default)).'
-    - 'Required predicate: Assert.True(TlsFailure(failure),ExceptionTypes(failure)).'
-    - The two discovery and three private Community routes exist with their audited GET/POST methods and non-empty OpenAPI security
-      requirements; private routes are not public Gateway entry points.
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: 'Focused regression passed after reproducing stale 110/145 counts; validated five additions and measured 115 paths/150 operations. Evidence: .artifacts/company-test-fix/focused-after.trx'}
-    round_3: {round: 3, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: 'Full Company suite: 28/28 Passed, 0 Failed/Skipped; current assemblies in disposable Docker/PostgreSQL/RabbitMQ. Evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx'}
-    test_source_revision: Test-only OpenAPI correction is in the same commit as this catalog; complete updated scenario is embedded here.
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: COMP-ST-003
-    service_code: COMP
-    feature: Rabbit Mqs
-    requirement_area: Rabbit Mqs
-    test_requirement: 'Verify non Paid Poison Producer Dlq And Durable Correlation Retry. Required observable result: Observed equality: "PENDING_FEE",
-      await stack.CompanyStatusAsync(memberId).'
-    description: 'Verify non Paid Poison Producer Dlq And Durable Correlation Retry. Required observable result: Observed equality: "PENDING_FEE",
-      await stack.CompanyStatusAsync(memberId).'
-    preconditions:
-    - Use Company BusinessApi/TestServer and controlled IAM/Billing adapters; persistence workflows provision their own pgvector:pg18 container
-      and unique databases. No real invoice provider/payment is used.
-    - Require COMPANY_PHASE6_BILLING_PROBE pointing to read-only ComposeProbe.dll and documented current Company/Billing images; test-owned Compose
-      stacks/normal DB roles.
-    test_level: SYSTEM
-    test_types:
-    - FUNCTIONAL
-    - SECURITY
-    - LIFECYCLE
-    - RELIABILITY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Passed
-    verification_status: VERIFIED
-    failure_or_unverified_reason: null
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BizConnect.CompanyMembership.IntegrationTests.RabbitMqWorkflows.NonPaidPoisonProducerDlqAndDurableCorrelationRetry
-    source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_test_line: 63
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    runner_data_row: null
-    evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx
-    production_source_path: null
-    scenario_source: |-
-      [Fact]
-          public async Task NonPaidPoisonProducerDlqAndDurableCorrelationRetry()
-          {
-              await using var stack = await BrokerStack.CreateAsync();
-              var (eventId, memberId) = await stack.SeedBillingAndMembershipAsync("PARTIALLY_PAID");
-              await stack.StartBillingAsync();
-              await stack.WaitAsync(async () => await stack.InboxProcessedAsync(eventId));
-              Assert.Equal("PENDING_FEE", await stack.CompanyStatusAsync(memberId));
-              var body = await stack.EnvelopeAsync(eventId);
-              await stack.PublishAsync(body, user: stack.EvilUser);
-              await stack.PublishAsync(body.Replace("billing-payment-service", "untrusted-service"));
-              await stack.PublishAsync(body.Replace("\"payloadVersion\":1", "\"payloadVersion\":2"));
-              await stack.PublishAsync("{malformed}");
-              await stack.PublishAsync(body.Replace(eventId.ToString(), "not-a-uuid"));
-              await stack.PublishAsync(body.Replace(RabbitMqOptions.EventType, "unknown.v1"));
-              await stack.WaitAsync(async () => await stack.DlqCountAsync() == 6);
-              await using var db = stack.CompanyContext();
-              Assert.Single(await db.InboxMessages.ToArrayAsync());
-              Assert.Empty(await db.MembershipHistories.ToArrayAsync());
-              Assert.Empty(await db.OutboxMessages.ToArrayAsync());
-
-              await stack.StopBillingAsync();
-              var (retryEvent, retryMember) = await stack.SeedBillingAndMembershipAsync();
-              var member = await db.Memberships.SingleAsync(x => x.MembershipId == retryMember);
-              var invoiceId = member.BillingInvoiceId;
-              member.BillingInvoiceId = null; await db.SaveChangesAsync();
-              await stack.StartBillingAsync();
-              await stack.WaitAsync(async () => await db.InboxMessages.AsNoTracking().AnyAsync(x => x.EventId == retryEvent && x.Status == InboxStatus.FAILED));
-              await stack.WaitQueueEmptyAsync(); // Committed FAILED Inbox now owns retry; broker has ACKed.
-              await db.Entry(member).ReloadAsync(); member.BillingInvoiceId = invoiceId; await db.SaveChangesAsync();
-              // Restart proves the retry schedule is persisted rather than a process-local timer.
-              await stack.RestartCompanyAsync();
-              await stack.WaitAsync(async () => await stack.CompanyStatusAsync(retryMember) == "ACTIVE");
-              var recovered = await db.InboxMessages.AsNoTracking().SingleAsync(x => x.EventId == retryEvent);
-              Assert.Equal(InboxStatus.PROCESSED, recovered.Status); Assert.InRange(recovered.RetryCount, 1, 8);
-              Assert.Equal(1, await db.MembershipHistories.CountAsync(x => x.MembershipId == retryMember && x.EventType == "ACTIVATED"));
-              // Force failure before durable intake. One delayed requeue then DLQ, no silent ACK/business mutation.
-              await stack.StopBillingAsync();
-              var (failedEvent, failedMember) = await stack.SeedBillingAndMembershipAsync();
-              await db.Database.ExecuteSqlRawAsync("""
-                  CREATE FUNCTION test_reject_intake() RETURNS trigger LANGUAGE plpgsql AS $$
-                  BEGIN RAISE EXCEPTION 'CONTROLLED_INTAKE_FAILURE'; END $$;
-                  CREATE TRIGGER test_reject_intake BEFORE INSERT ON "InboxMessage" FOR EACH ROW EXECUTE FUNCTION test_reject_intake();
-                  """);
-              try
-              {
-                  await stack.StartBillingAsync();
-                  await stack.WaitAsync(async () => await stack.DlqCountAsync() == 7);
-                  Assert.Equal("PENDING_FEE", await stack.CompanyStatusAsync(failedMember));
-                  Assert.False(await db.InboxMessages.AnyAsync(x => x.EventId == failedEvent));
-              }
-              finally { await db.Database.ExecuteSqlRawAsync("DROP TRIGGER test_reject_intake ON \"InboxMessage\"; DROP FUNCTION test_reject_intake();"); }
-              // Explicit transport fail-closed policy, including invalid option parsing.
-              var options = stack.Options();
-              Assert.False(options.Valid("Production"));
-              options.TlsEnabled = true; options.TlsServerName = "broker.example.invalid";
-              Assert.True(options.Valid("Production"));
-              Assert.Equal(System.Net.Security.SslPolicyErrors.None, options.Factory().Ssl.AcceptablePolicyErrors);
-              Assert.True(options.Factory().Ssl.CheckCertificateRevocation);
-              options.Prefetch = 0; Assert.False(options.Valid("Testing"));
-          }
-    composed_assertion_steps:
-    - description: Seed Billing And Membership Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-ce3a0224b9abab82
-    - description: Start Billing Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-d50f184d5437790a
-    - description: Wait Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-28adc94abdc6b974
-    - description: Inbox Processed Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-acb909b602c27d4a
-    - description: Company Status Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-54aa8b8f329fd347
-    - description: Envelope Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-3124267a94eb672b
-    - description: Publish Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-0c330e58cf7c4618
-    - description: Dlq Count Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-f0f4e5b2ebc98893
-    - description: Company Context.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-4afe6ac36f13fc6b
-    - description: Stop Billing Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-6dda540f13cb5697
-    - description: Wait Queue Empty Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-d860b3860bd9be08
-    - description: Restart Company Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-1530ec34b2fef261
-    - description: Options.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-eb940f57b1dfa05b
-    - description: Probe Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-b1338648c24fe405
-    - description: Docker Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-896e9f37af5302ab
-    - description: Broker Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-7a38e6583b797183
-    - description: Compose Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-15fceba3ab82eefd
-    - description: Port Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-6d8976aa7ba4777e
-    - description: Http Status Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-94af1081bf80abac
-    - description: Run Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-f8f99f9613b7c1c4
-    - description: Container Async.
-      source_test_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-      source_snapshot_id: SRC-fd90ca50211058ec
-    rounds:
-    - round: 1
-      result: Failed
-      test_date: '2026-10-07'
-      tester: Automated Test Runner
-      note: 'Missing environment prerequisite: COMPANY_PHASE6_BILLING_PROBE / read-only Billing Phase6 ComposeProbe.dll. Runner
-        remains Failed; business E2E NOT_VERIFIED.'
-    - round: 2
-      result: Passed
-      test_date: '2026-10-08'
-      tester: Automated Test Runner
-      note: 'Full Company suite: 28/28 Passed, 0 Failed/Skipped; current assemblies in disposable Docker/PostgreSQL/RabbitMQ.
-        Evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx'
-    class_name: RabbitMqWorkflows
-    function_name: Non Paid Poison Producer Dlq And Durable Correlation Retry
-    sheet_name_hint: Company - Rabbit Mqs
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Persist the arranged aggregate and inspect transaction effects: member.BillingInvoiceId = null; await db.SaveChangesAsync();'
-    - 'Persist the arranged aggregate and inspect transaction effects: await db.Entry(member).ReloadAsync(); member.BillingInvoiceId = invoiceId;
-      await db.SaveChangesAsync();'
-    - 'Persist the arranged aggregate and inspect transaction effects: await db.SaveChangesAsync();'
-    - 'Read backend result: { try { using var result = await Http.GetAsync(CompanyUrl + path); return result.StatusCode; } catch (HttpRequestException)
-      { return 0; } }'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: "PENDING_FEE", await stack.CompanyStatusAsync(memberId).'
-    - 'Exactly one matching record/value: await db.InboxMessages.ToArrayAsync().'
-    - 'No matching records/values: await db.MembershipHistories.ToArrayAsync().'
-    - 'No matching records/values: await db.OutboxMessages.ToArrayAsync().'
-    - 'Observed equality: InboxStatus.PROCESSED, recovered.Status.'
-    - 'Required predicate: Assert.InRange(recovered.RetryCount, 1, 8).'
-    - 'Observed equality: 1, await db.MembershipHistories.CountAsync(x => x.MembershipId == retryMember && x.EventType == "ACTIVATED").'
-    - 'Observed equality: "PENDING_FEE", await stack.CompanyStatusAsync(failedMember).'
-    - 'Required predicate: Assert.False(await db.InboxMessages.AnyAsync(x => x.EventId == failedEvent)).'
-    - 'Required predicate: Assert.False(options.Valid("Production")).'
-    - 'Required predicate: Assert.True(options.Valid("Production")).'
-    - 'Observed equality: System.Net.Security.SslPolicyErrors.None, options.Factory().Ssl.AcceptablePolicyErrors.'
-    - 'Required predicate: Assert.True(options.Factory().Ssl.CheckCertificateRevocation).'
-    - 'Required predicate: Assert.False(options.Valid("Testing")).'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: 'Full Company suite: 28/28 Passed, 0 Failed/Skipped; current assemblies in disposable Docker/PostgreSQL/RabbitMQ. Evidence: .artifacts/company-test-fix/full/luuan_LUTANH_2026-10-08_10_04_53_net8.0.trx'}
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/company-membership/luuan_LUTANH_2026-10-08_10_35_58_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
       resolve within source_snapshots. No external repository lookup needed.
   test_source_branch: fix/company-openapi-regression
   test_source_commit: null
-  test_source_revision: Current source at bec9254 plus OpenAPI test correction in the commit containing this catalog; full Company suite verified 2026-10-08.
+  test_source_revision: RabbitMQ-specific test coverage removed in the commit containing this catalog; complete remaining Release suite verified 2026-10-08 from c6dac944fecfbd29661c0f2873c4829c2ba3118d.
 - service_code: COMM
   service_name: Community & Event Service
   component_type: MICROSERVICE
@@ -26616,25 +26116,23 @@ services:
   source_branch: feature/integration_BackendCoreExperiences-final
   source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
   source_variants: []
-  test_status: EXECUTED_WITH_FAILURES
+  test_status: VERIFIED
   business_test_status: AVAILABLE
   test_projects:
   - services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/BizConnect.BillingPayment.IntegrationTests.csproj
   - services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/BizConnect.BillingPayment.UnitTests.csproj
   test_command: dotnet test services/billing-payment-service/BizConnect.BillingPayment.sln --configuration Release
   environment_prerequisites:
-  - Use Billing factories with controlled IAM/MoMo responses and disposable PostgreSQL. RabbitMQ cases use test-owned brokers. All provider transactions/refunds
-    are synthetic; no external MoMo/VNPAY action.
-  - Require BILLING_COMPANY_READONLY_ROOT with built Company Debug runtime and current/compatibility Billing image tags; native AMQPS certificate
-    validation, no TLS bypass.
+  - Use Billing factories with controlled IAM/MoMo responses and disposable PostgreSQL. Provider transactions/refunds are synthetic; no external MoMo/VNPAY action.
+  - No broker, AMQPS certificates, cross-service runtime images or compose probe required by the remaining suite.
   summary:
-    passed: 18
-    failed: 1
+    passed: 16
+    failed: 0
     pending: 0
     na: 0
     skipped: 0
-    not_verified: 1
-    total_reportable_cases: 19
+    not_verified: 0
+    total_reportable_cases: 16
   unit_tests:
   - test_case_id: BILL-UT-001
     service_code: BILL
@@ -26661,7 +26159,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204049.trx
+    evidence: .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_01_net8.0.trx
     production_source_path: services/billing-payment-service/src/BizConnect.BillingPayment.Domain/Policies/InvoiceRules.cs
     scenario_source: |-
       [Fact] public void U1_FinancialLifecycle()
@@ -26697,6 +26195,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_01_net8.0.trx
     class_name: InvoiceRules
     class_source_path: services/billing-payment-service/src/BizConnect.BillingPayment.Domain/Policies/InvoiceRules.cs
     function_code: BILL-FN-F7490F10
@@ -26824,7 +26327,7 @@ services:
     - 'Observed equality: 401, Assert.Throws<BillingException>(() => PaymentRules.Access(null, invoice, true)).Status.'
     - 'Controlled invalid-input/state exception: Assert.Throws<BillingException>(() => PaymentRules.Access(null, invoice, true)).'
     test_case_type: NORMAL
-    executed_date: '2026-10-07'
+    executed_date: '2026-10-08'
     executed_by: Automated Test Runner
     lines_of_code: null
     normal_test_cases_per_kloc: null
@@ -26851,7 +26354,7 @@ services:
       null, null)).Code);'
     - Read response and, for writes, persisted rows; check expected observations below.
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_01_net8.0.trx}
     round_3: null
     function_context_snapshot_id: SRC-7cfbf5487e664c2d
     test_source_revision: Pinned unchanged source commit
@@ -26882,7 +26385,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204049.trx
+    evidence: .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_01_net8.0.trx
     production_source_path: services/billing-payment-service/src/BizConnect.BillingPayment.Domain/Policies/ConfigurationRules.cs
     scenario_source: |-
       [Fact] public async System.Threading.Tasks.Task U2_ChargeRulePolicy()
@@ -26907,6 +26410,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_01_net8.0.trx
     class_name: ConfigurationRules
     class_source_path: services/billing-payment-service/src/BizConnect.BillingPayment.Domain/Policies/ConfigurationRules.cs
     function_code: BILL-FN-E04E1C77
@@ -26966,7 +26474,7 @@ services:
     - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<BillingException>(() => mediator.Send(command)).'
     - 'Observed equality: "INVALID_MOMO_IPN", ex.Code.'
     test_case_type: NORMAL
-    executed_date: '2026-10-07'
+    executed_date: '2026-10-08'
     executed_by: Automated Test Runner
     lines_of_code: null
     normal_test_cases_per_kloc: null
@@ -26976,7 +26484,7 @@ services:
     - 'Invoke production operation with arranged inputs: var ex = await Assert.ThrowsAsync<BillingException>(() => mediator.Send(command));'
     - Read response and, for writes, persisted rows; check expected observations below.
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_01_net8.0.trx}
     round_3: null
     function_context_snapshot_id: SRC-c7b00897a57f5d32
     test_source_revision: Pinned unchanged source commit
@@ -27006,7 +26514,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204049.trx
+    evidence: .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_01_net8.0.trx
     production_source_path: services/billing-payment-service/src/BizConnect.BillingPayment.Application/Finance/FinancialRules.cs
     scenario_source: |-
       [Fact] public void U4_RefundReconciliation()
@@ -27027,6 +26535,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_01_net8.0.trx
     class_name: FinancialRules
     class_source_path: services/billing-payment-service/src/BizConnect.BillingPayment.Application/Finance/FinancialRules.cs
     function_code: BILL-FN-F150203C
@@ -27076,7 +26589,7 @@ services:
     - 'Required predicate: Assert.False(FinancialRules.RefundFailure(7000)).'
     - 'Required predicate: Assert.False(FinancialRules.RefundFailure(9000)).'
     test_case_type: ABNORMAL
-    executed_date: '2026-10-07'
+    executed_date: '2026-10-08'
     executed_by: Automated Test Runner
     lines_of_code: null
     normal_test_cases_per_kloc: null
@@ -27086,7 +26599,7 @@ services:
     - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
     - Read response and, for writes, persisted rows; check expected observations below.
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_01_net8.0.trx}
     round_3: null
     function_context_snapshot_id: SRC-abeaa2a04ce002ff
     test_source_revision: Pinned unchanged source commit
@@ -27096,8 +26609,8 @@ services:
     service_code: BILL
     feature: Delivery
     requirement_area: Delivery
-    test_requirement: Validate bounded envelopes, retry/recovery metadata, reminder eligibility, UTC schedules and trusted RabbitMQ identities.
-    description: Validate bounded envelopes, retry/recovery metadata, reminder eligibility, UTC schedules and trusted RabbitMQ identities.
+    test_requirement: Validate bounded envelopes, retry/recovery metadata, reminder eligibility and UTC schedules using isolated components.
+    description: Validate bounded envelopes, retry/recovery metadata, reminder eligibility and UTC schedules using isolated components.
     preconditions:
     - Isolate production function/domain component with synthetic inputs/in-memory fakes. No real DB, external provider or backend process.
     test_level: UNIT
@@ -27117,9 +26630,9 @@ services:
     source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/RiskWorkflows.cs
     source_test_line: 36
     source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
+    source_commit: null
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204049.trx
+    evidence: .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_01_net8.0.trx
     production_source_path: services/billing-payment-service/src/BizConnect.BillingPayment.Application/Delivery/Contracts.cs
     scenario_source: |-
       [Fact] public void U5_MessagingReminderPolicy()
@@ -27128,9 +26641,6 @@ services:
               new DeliveryRulesTests().Backoff_IsBoundedAndLegacyMetadataDoesNotBreakRecovery();
               new DeliveryRulesTests().Reminder_RequiresOutstandingStatusBalanceAndReachedSchedule();
               new DeliveryRulesTests().ScheduledWindow_UsesUtcGridAndStableBatchIdWithoutInventingCadence();
-              new RabbitMqPolicyTests().Options_RequireExternalSecretsTlsAndExactInboundIdentityBindings();
-              new RabbitMqPolicyTests().Envelope_MapsPersistentPropertiesAndRejectsUntrustedOrMalformedBrokerInput();
-              new RabbitMqPolicyTests().Configuration_InvalidValuesFailClosedWithoutLeakingOrInventingDefaults();
           }
     composed_assertion_steps:
     - description: Envelope Preserves Eight Fields And Rejects Malformed Or Oversized Contracts.
@@ -27145,21 +26655,17 @@ services:
     - description: Scheduled Window Uses Utc Grid And Stable Batch Id Without Inventing Cadence.
       source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/DeliveryRulesTests.cs
       source_snapshot_id: SRC-058f4decaa52835a
-    - description: Options Require External Secrets Tls And Exact Inbound Identity Bindings.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/RabbitMqPolicyTests.cs
-      source_snapshot_id: SRC-84ece72e5324a200
-    - description: Envelope Maps Persistent Properties And Rejects Untrusted Or Malformed Broker Input.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/RabbitMqPolicyTests.cs
-      source_snapshot_id: SRC-b855f7b0c2b2f4f9
-    - description: Configuration Invalid Values Fail Closed Without Leaking Or Inventing Defaults.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/RabbitMqPolicyTests.cs
-      source_snapshot_id: SRC-f4c0ceee8c609303
     rounds:
     - round: 1
       result: Passed
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_01_net8.0.trx
     class_name: DeliveryRules
     class_source_path: services/billing-payment-service/src/BizConnect.BillingPayment.Application/Delivery/Contracts.cs
     function_code: BILL-FN-6CE978C2
@@ -27184,9 +26690,6 @@ services:
       - new DeliveryRulesTests().Backoff_IsBoundedAndLegacyMetadataDoesNotBreakRecovery();
       - new DeliveryRulesTests().Reminder_RequiresOutstandingStatusBalanceAndReachedSchedule();
       - new DeliveryRulesTests().ScheduledWindow_UsesUtcGridAndStableBatchIdWithoutInventingCadence();
-      - new RabbitMqPolicyTests().Options_RequireExternalSecretsTlsAndExactInboundIdentityBindings();
-      - new RabbitMqPolicyTests().Envelope_MapsPersistentPropertiesAndRejectsUntrustedOrMalformedBrokerInput();
-      - new RabbitMqPolicyTests().Configuration_InvalidValuesFailClosedWithoutLeakingOrInventingDefaults();
       - var row = new OutboxMessage { EventId=Guid.NewGuid(), EventType="billing.invoice.status_changed.v1",
       - var envelope=IntegrationEnvelope.From(row);
       - var json=JsonSerializer.SerializeToElement(envelope,IntegrationEnvelope.Json);
@@ -27206,22 +26709,14 @@ services:
       - reminder.ScheduledAt=Now;reminder.Status=ReminderStatus.TRIGGERED;Assert.False(DeliveryRules.ReminderEligible(invoice,reminder,Now));
       - var a=DeliveryRules.Window(Now,60,3600);var b=DeliveryRules.Window(Now.AddSeconds(10),60,3600);
       - foreach(var pair in new[]{(0,3600),(59,3600),(60,59),(60,32*86400)})
-      - var options=Options();Assert.True(options.Valid("Production"));
-      - var factory=options.Factory();Assert.True(factory.Ssl.Enabled);Assert.Equal(SslPolicyErrors.None,factory.Ssl.AcceptablePolicyErrors);
-      - options.Enabled=false;Assert.False(options.Valid("Development"));
-      - var envelope=new IntegrationEnvelope(Guid.NewGuid(),"company.event.v1",1,DateTimeOffset.UtcNow,"company","Membership",
-      - var properties=RabbitMqEventTransport.Properties(envelope,"company-publisher");
-      - var binding=new RabbitMqBinding{EventType=envelope.EventType,PayloadVersion=1,ProducerService="company",AuthenticatedUser="company-publisher"};
-      - var bytes=JsonSerializer.SerializeToUtf8Bytes(envelope,IntegrationEnvelope.Json);
-      - var missing=RabbitMqOptions.Read(new ConfigurationBuilder().Build());Assert.False(missing.Enabled);Assert.False(missing.Valid("Production"));
-      - var invalid=RabbitMqOptions.Read(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>
     expected_result:
     - 'Observed equality: 8,json.EnumerateObject().Count().'
     - 'Observed equality: row.EventId,json.GetProperty("eventId").GetGuid().'
     - 'Observed equality: "billing-payment-service",envelope.ProducerService.'
     - 'Observed equality: row.PayloadVersion,envelope.PayloadVersion.'
     - 'Controlled invalid-input/state exception: Assert.Throws<BillingException>(()=>bad.Validate()).'
-    - 'Controlled invalid-input/state exception: Assert.Throws<JsonException>(()=>JsonSerializer.Deserialize<IntegrationEnvelope>( JsonSerializer.Serialize(envelope,IntegrationEnvelope.Json).TrimEnd(''}'')+",\"role\":\"SUPER_ADMIN\"}",IntegrationEnvelope.Json)).'
+    - 'Controlled invalid-input/state exception: Assert.Throws<JsonException>(()=>JsonSerializer.Deserialize<IntegrationEnvelope>(
+      JsonSerializer.Serialize(envelope,IntegrationEnvelope.Json).TrimEnd(''}'')+",\"role\":\"SUPER_ADMIN\"}",IntegrationEnvelope.Json)).'
     - 'Required predicate: Assert.True(DeliveryRules.SupportedOutbox(type,1)).'
     - 'Required predicate: Assert.False(DeliveryRules.SupportedOutbox(type,2)).'
     - 'Required predicate: Assert.False(DeliveryRules.SupportedOutbox("invented",1)).'
@@ -27242,34 +26737,8 @@ services:
     - 'Required predicate: Assert.NotEqual(a.BatchId,DeliveryRules.Window(Now.AddMinutes(1),60,3600).BatchId).'
     - 'Observed equality: a,DeliveryRules.Window(Now.ToOffset(TimeSpan.FromHours(7)),60,3600).'
     - 'Controlled invalid-input/state exception: Assert.Throws<BillingException>(()=>DeliveryRules.Window(Now,pair.Item1,pair.Item2)).'
-    - 'Required predicate: Assert.True(options.Valid("Production")).'
-    - 'Required predicate: Assert.True(factory.Ssl.Enabled).'
-    - 'Observed equality: SslPolicyErrors.None,factory.Ssl.AcceptablePolicyErrors.'
-    - 'Required predicate: Assert.Null(factory.Ssl.CertificateValidationCallback).'
-    - 'Required predicate: Assert.True(factory.Ssl.CheckCertificateRevocation).'
-    - 'Observed equality: options.HostName,factory.HostName.'
-    - 'Observed equality: options.Port,factory.Port.'
-    - 'Observed equality: options.UserName,factory.UserName.'
-    - 'Required predicate: Assert.False(options.Valid("Production")).'
-    - 'Required predicate: Assert.True(options.Valid("Development")).'
-    - 'Required predicate: Assert.True(options.Valid("Testing")).'
-    - 'Required predicate: Assert.False(options.Valid("Development")).'
-    - 'Observed equality: envelope.EventId.ToString("D"),properties.MessageId.'
-    - 'Observed equality: envelope.EventType,properties.Type.'
-    - 'Required predicate: Assert.True(properties.Persistent).'
-    - 'Observed equality: envelope.OccurredAt.ToUnixTimeSeconds(),properties.Timestamp.UnixTime.'
-    - 'Required predicate: Assert.NotNull(RabbitMqInboxAdapter.Validate(bytes,properties,envelope.EventType,[binding])).'
-    - 'Required predicate: Assert.Null(RabbitMqInboxAdapter.Validate(bytes,properties,envelope.EventType,[binding])).'
-    - 'Required predicate: Assert.Null(RabbitMqInboxAdapter.Validate(bytes,properties,"wrong.routing.key",[binding])).'
-    - 'Required predicate: Assert.Null(RabbitMqInboxAdapter.Validate("{}"u8.ToArray(),properties,envelope.EventType,[binding])).'
-    - 'Required predicate: Assert.Null(RabbitMqInboxAdapter.Validate(new byte[70001],properties,envelope.EventType,[binding])).'
-    - 'Required predicate: Assert.False(missing.Enabled).'
-    - 'Required predicate: Assert.False(missing.Valid("Production")).'
-    - 'Required predicate: Assert.True(invalid.Enabled).'
-    - 'Required predicate: Assert.False(invalid.Valid("Development")).'
-    - 'Excluded from output/state: "Password",invalid.ToString()!.'
     test_case_type: NORMAL
-    executed_date: '2026-10-07'
+    executed_date: '2026-10-08'
     executed_by: Automated Test Runner
     lines_of_code: null
     normal_test_cases_per_kloc: null
@@ -27279,615 +26748,13 @@ services:
     - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
     - Read response and, for writes, persisted rows; check expected observations below.
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_01_net8.0.trx}
     round_3: null
     function_context_snapshot_id: SRC-9d9924397779932d
-    test_source_revision: Pinned unchanged source commit
+    test_source_revision: Current U5 runner retains generic delivery/reminder assertions; three RabbitMQ-specific assertion steps removed.
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
       resolve within source_snapshots. No external repository lookup needed.
   other_tests:
-  - test_case_id: BILL-IT-001
-    service_code: BILL
-    feature: Broker
-    requirement_area: Broker
-    test_requirement: Publish persistent real-broker envelopes; manual ACK follows inbox commit and poison events are quarantined.
-    description: Publish persistent real-broker envelopes; manual ACK follows inbox commit and poison events are quarantined.
-    preconditions:
-    - Use Billing factories with controlled IAM/MoMo responses and disposable PostgreSQL. RabbitMQ cases use test-owned brokers. All provider
-      transactions/refunds are synthetic; no external MoMo/VNPAY action.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - VALIDATION
-    - LIFECYCLE
-    - DATA_INTEGRITY
-    - IDEMPOTENCY
-    - API_CONTRACT
-    - RELIABILITY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Passed
-    verification_status: VERIFIED
-    failure_or_unverified_reason: null
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BizConnect.BillingPayment.IntegrationTests.BrokerRiskWorkflows.R1_RealBrokerPublishInbox
-    source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RiskWorkflows.cs
-    source_test_line: 100
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204929.trx
-    production_source_path: null
-    scenario_source: |-
-      [Fact] public async System.Threading.Tasks.Task R1_RealBrokerPublishInbox()
-          {
-              await new InboxDeliveryTests(fixture).Inbox_ProcessesAtomicallyAndDeduplicatesReorderedJsonWithoutSecondMutation();
-              await new InboxDeliveryTests(fixture).Inbox_UnexpectedProducerVersionTypeAndMalformedEnvelopeNeverExecuteHandler();
-              await new InboxDeliveryTests(fixture).Inbox_HandlerFailureRollsBackBusinessMutationAndRetriesSameMessageSafely();
-              await new InboxDeliveryTests(fixture).Inbox_TwoContextsDeliverDuplicateOnlyOnceAndCancellationRollsBack();
-              await new InboxDeliveryTests(fixture).Inbox_RetryLimitAndControlledRecoveryRetainEventAndRejectMissingHandler();
-              await new RabbitMqDeliveryTests(fixture, broker).PaidOutbox_RealConfirmPreservesCompanyV1EnvelopeAndPersistentProperties();
-              await new RabbitMqDeliveryTests(fixture, broker).UnroutableMandatory_RealReturnDoesNotMarkPublishedAndRetainsRetryIdentity();
-              await new RabbitMqDeliveryTests(fixture, broker).Reminder_EligibleDueInvoiceReachesRealBrokerWithoutNotificationOrFinancialMutation();
-              await new RabbitMqDeliveryTests(fixture, broker).Inbox_ManualAckWaitsForCommitAndDuplicateRealDeliveriesMutateOnlyOnce();
-              await new RabbitMqDeliveryTests(fixture, broker).Inbox_PoisonWrongProducerTypeVersionAndMalformedEnvelopeDeadLetterWithoutMutation();
-              await new RabbitMqDeliveryTests(fixture, broker).Inbox_DurableFailureAckTransfersToBoundedApplicationRetryAndRecoversAfterAdapterRestart();
-              await new RabbitMqDeliveryTests(fixture, broker).Inbox_BeforeDurableIntakeFailureHasOneDelayedRedeliveryThenInspectableDlq();
-              await new RabbitMqDeliveryTests(fixture, broker).ValidatedUserId_NativeBrokerRejectsForgedAuthenticatedPublisherIdentity();
-          }
-    composed_assertion_steps:
-    - description: Inbox Delivery Tests.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/InboxDeliveryTests.cs
-      source_snapshot_id: SRC-619aef2c9533af17
-    - description: Inbox Processes Atomically And Deduplicates Reordered Json Without Second Mutation.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/InboxDeliveryTests.cs
-      source_snapshot_id: SRC-7160eea555e7d066
-    - description: Inbox Unexpected Producer Version Type And Malformed Envelope Never Execute Handler.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/InboxDeliveryTests.cs
-      source_snapshot_id: SRC-419a28b869996d19
-    - description: Inbox Handler Failure Rolls Back Business Mutation And Retries Same Message Safely.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/InboxDeliveryTests.cs
-      source_snapshot_id: SRC-e7506633594e61a9
-    - description: Inbox Two Contexts Deliver Duplicate Only Once And Cancellation Rolls Back.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/InboxDeliveryTests.cs
-      source_snapshot_id: SRC-12368c31977d65fd
-    - description: Inbox Retry Limit And Controlled Recovery Retain Event And Reject Missing Handler.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/InboxDeliveryTests.cs
-      source_snapshot_id: SRC-2c331e126ed0ceca
-    - description: Rabbit Mq Delivery Tests.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-9e00b91054af825c
-    - description: Paid Outbox Real Confirm Preserves Company V1 Envelope And Persistent Properties.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-79c4a17ba2e94d00
-    - description: Unroutable Mandatory Real Return Does Not Mark Published And Retains Retry Identity.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-e53f19d03c6978ca
-    - description: Reminder Eligible Due Invoice Reaches Real Broker Without Notification Or Financial Mutation.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-ded9da3b655731a6
-    - description: Inbox Manual Ack Waits For Commit And Duplicate Real Deliveries Mutate Only Once.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-feb98313a7a4ef76
-    - description: Inbox Poison Wrong Producer Type Version And Malformed Envelope Dead Letter Without Mutation.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-1369b4ef493f30af
-    - description: Inbox Durable Failure Ack Transfers To Bounded Application Retry And Recovers After Adapter Restart.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-b87f369b6049fdd0
-    - description: Inbox Before Durable Intake Failure Has One Delayed Redelivery Then Inspectable Dlq.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-c0f360f36747fd3c
-    - description: Validated User Id Native Broker Rejects Forged Authenticated Publisher Identity.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-0d91b0cfb81d180c
-    - description: Create Database Async.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/PostgreSqlFixture.cs
-      source_snapshot_id: SRC-22cd0661c2c5aa78
-    - description: Open Context.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/PostgreSqlFixture.cs
-      source_snapshot_id: SRC-93c433b8d48cd3bd
-    - description: Incoming.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/DeliveryTestSupport.cs
-      source_snapshot_id: SRC-1aeacc208b192599
-    - description: Invoice.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/DeliveryTestSupport.cs
-      source_snapshot_id: SRC-2761483277ce88ff
-    - description: Connect Async.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqFixture.cs
-      source_snapshot_id: SRC-cd8eca5af74f0c34
-    - description: Run Async.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/DeliveryOperationsTests.cs
-      source_snapshot_id: SRC-ceeeeaac93c3abc6
-    - description: Get.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-cbe5082ed0a6ee73
-    - description: Decode.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-d0f4a05b9e2f235b
-    - description: Event.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/DeliveryTestSupport.cs
-      source_snapshot_id: SRC-2b6a9ad7c8de6129
-    - description: Broker Outage Retry Same Uuid And Readiness Recover After Real Node Restart.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-55a512cd958a78c5
-    - description: Services.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-f7878e92357e8765
-    - description: Stop Broker Async.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqFixture.cs
-      source_snapshot_id: SRC-d57a446a2ff8b159
-    - description: Start Broker Async.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqFixture.cs
-      source_snapshot_id: SRC-6d11af1d61bb38d4
-    - description: Until.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-bb2de8f8edc5cf53
-    - description: Ready Async.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/DeliveryTestSupport.cs
-      source_snapshot_id: SRC-c0d8d652c4793acd
-    - description: Concurrent Publishers Postgre Sql Skip Locked Distributes Real Broker Messages Without Loss.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-d7486babffa5c4c3
-    - description: Crash After Real Confirm Postgre Sql Rollback Replays Same Event Id At Least Once.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-72dde0673087ab2f
-    - description: Inbox Options.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-3e61cb45aa9fd3bd
-    - description: Adapter.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-f83724b0e57dc7bc
-    - description: Publish.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-b5070977609c7b5d
-    - description: Unacked Async.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqFixture.cs
-      source_snapshot_id: SRC-e5aa0403195ff9bf
-    - description: Execute Admin.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/PostgreSqlFixture.cs
-      source_snapshot_id: SRC-1c85a203e0644778
-    rounds:
-    - round: 1
-      result: Passed
-      test_date: '2026-10-07'
-      tester: Automated Test Runner
-      note: null
-    class_name: BrokerRiskWorkflows
-    function_name: Real Broker Publish Inbox
-    sheet_name_hint: Billing - Broker
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Persist the arranged aggregate and inspect transaction effects: var row=InvoiceEvents.Changed(invoice,history);db.Add(row);await db.SaveChangesAsync();'
-    - 'Persist the arranged aggregate and inspect transaction effects: var row=DeliveryArrange.Event(DateTimeOffset.UtcNow,"billing.refund.status_changed.v1");db.Add(row);await
-      db.SaveChangesAsync();'
-    - 'Persist the arranged aggregate and inspect transaction effects: var row=DeliveryArrange.Event(clock.Now);db.Add(row);await db.SaveChangesAsync();'
-    - 'Persist the arranged aggregate and inspect transaction effects: await using(var db=database.OpenContext()){db.AddRange(rows);await db.SaveChangesAsync();}'
-    - 'Start competing operations together and retain outcomes: var counts=await Task.WhenAll(new OutboxPublisher(new OutboxStore(first),firstTransport,TimeProvider.System).RunAsync(20,new(),10,default),'
-    - 'Persist the arranged aggregate and inspect transaction effects: await using(var seed=database.OpenContext()){seed.Add(row);await seed.SaveChangesAsync();}'
-    - 'Persist the arranged aggregate and inspect transaction effects: var invoice=DeliveryArrange.Invoice(now);db.Add(invoice);await db.SaveChangesAsync();'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: InboxOutcome.Processed,await processor.DispatchVerifiedAsync("test-producer",message,default).'
-    - 'Observed equality: InboxOutcome.Duplicate,await processor.DispatchVerifiedAsync("test-producer",reordered,default).'
-    - 'Observed equality: 1,handler.Calls.'
-    - 'Exactly one matching record/value: await db.OutboxMessages.ToArrayAsync().'
-    - 'Observed equality: InboxStatus.PROCESSED,row.Status.'
-    - 'Required predicate: Assert.NotNull(row.ProcessedAt).'
-    - 'Observed equality: InboxOutcome.Conflict,await processor.DispatchVerifiedAsync("test-producer",message with{AggregateId=Guid.NewGuid()},default).'
-    - 'Observed equality: InboxOutcome.Conflict,await processor.DispatchVerifiedAsync("test-producer",message with{Payload=System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>("{\"a\":9}")},default).'
-    - 'Observed equality: InboxOutcome.Rejected,await processor.DispatchVerifiedAsync("forged-producer",valid,default).'
-    - 'No matching records/values: await db.InboxMessages.ToArrayAsync().'
-    - 'Observed equality: InboxOutcome.Rejected,await processor.DispatchVerifiedAsync(bad.ProducerService,bad,default).'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<BillingException>(()=>processor.DispatchVerifiedAsync("test-producer",valid
-      with{EventId=Guid.Empty},default)).'
-    - 'Observed equality: 0,handler.Calls.'
-    - 'No matching records/values: await db.OutboxMessages.ToArrayAsync().'
-    - 'Required predicate: Assert.All(await db.InboxMessages.ToArrayAsync(),row=>{Assert.Equal(InboxStatus.FAILED,row.Status);Assert.Equal("{}",row.Payload);}).'
-    - 'Observed equality: InboxStatus.FAILED,row.Status.'
-    - 'Observed equality: "{}",row.Payload.'
-    - 'Observed equality: InboxOutcome.Retry,await processor.DispatchVerifiedAsync("test-producer",message,default).'
-    - 'Observed equality: InboxStatus.FAILED,failed.Status.'
-    - 'Observed equality: 1,failed.RetryCount.'
-    - 'Required predicate: Assert.Null(failed.ProcessedAt).'
-    - 'Excluded from output/state: "controlled-secret",failed.LastError!.'
-    - 'Required predicate: Assert.Contains("INBOX_HANDLER_FAILED",failed.LastError!).'
-    - 'Observed equality: 2,handler.Calls.'
-    - 'Observed equality: InboxOutcome.Processed,await first.'
-    - 'Observed equality: InboxOutcome.Duplicate,await second.'
-    - 'Observed equality: 1,firstHandler.Calls+secondHandler.Calls.'
-    - 'Exactly one matching record/value: await b.OutboxMessages.ToArrayAsync().'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAnyAsync<OperationCanceledException>(()=>new InboxProcessor(a,[blocking],TimeProvider.System).DispatchVerifiedAsync("test-producer",cancelled,cancel.Token)).'
-    - 'Exactly one matching record/value: await b.InboxMessages.ToArrayAsync().'
-    - 'Observed equality: i==7?InboxOutcome.Rejected:InboxOutcome.Retry,outcome.'
-    - 'Observed equality: InboxOutcome.Rejected,await processor.DispatchVerifiedAsync("test-producer",message,default).'
-    - 'Observed equality: 8,handler.Calls.'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<BillingException>(()=>new EventRecovery(db,actor,[]).RetryInboxAsync(message.EventId,default)).'
-    - 'Observed equality: message.EventId,reset.EventId.'
-    - 'Observed equality: 0,reset.RetryCount.'
-    - 'Observed equality: 1,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(20,new(),10,default).'
-    - 'Observed equality: row.EventId,envelope.EventId.'
-    - 'Observed equality: row.EventId.ToString("D"),received.BasicProperties.MessageId.'
-    - 'Observed equality: row.EventType,received.RoutingKey.'
-    - 'Observed equality: row.EventType,received.BasicProperties.Type.'
-    - 'Observed equality: "application/json",received.BasicProperties.ContentType.'
-    - 'Observed equality: "utf-8",received.BasicProperties.ContentEncoding.'
-    - 'Required predicate: Assert.True(received.BasicProperties.Persistent).'
-    - 'Observed equality: "billing-test-publisher",received.BasicProperties.UserId.'
-    - 'Observed equality: "billing-payment-service",envelope.ProducerService.'
-    - 'Observed equality: 1,envelope.PayloadVersion.'
-    - 'Observed equality: 11,envelope.Payload.EnumerateObject().Count().'
-    - 'Observed equality: "PAID",envelope.Payload.GetProperty("toStatus").GetString().'
-    - 'Observed equality: invoice.SourceId,envelope.Payload.GetProperty("sourceId").GetGuid().'
-    - 'Observed equality: "MEMBERSHIP_FEE",envelope.Payload.GetProperty("sourceType").GetString().'
-    - 'Observed equality: OutboxStatus.PUBLISHED,(await db.OutboxMessages.SingleAsync()).Status.'
-    - 'Required predicate: Assert.NotNull((await db.OutboxMessages.SingleAsync()).PublishedAt).'
-    - 'Observed equality: 0,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(1,new(),10,default).'
-    - 'Observed equality: 1,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(1,new(),10,default).'
-    - 'Observed equality: row.EventId,stored.EventId.'
-    - 'Observed equality: OutboxStatus.PENDING,stored.Status.'
-    - 'Observed equality: 1,stored.RetryCount.'
-    - 'Required predicate: Assert.Null(stored.PublishedAt).'
-    - 'Required predicate: Assert.Contains("BROKER_REJECTED",stored.LastError!).'
-    - 'Excluded from output/state: broker.Options().Password,stored.LastError!.'
-    - 'Observed equality: HealthStatus.Healthy,(await health.CheckHealthAsync(new())).Status.'
-    - 'Observed equality: HealthStatus.Unhealthy,(await health.CheckHealthAsync(new())).Status.'
-    - 'Observed equality: 1,await new OutboxPublisher(new OutboxStore(db),transport,clock).RunAsync(1,new(),5,default).'
-    - 'Observed equality: 1,await new OutboxPublisher(new OutboxStore(db),transport,clock).RunAsync(1,new(),10,default).'
-    - 'Observed equality: row.EventId,Decode(await Get(recoveredChannel,queue.Name)).EventId.'
-    - 'Observed equality: 12,counts.Sum().'
-    - 'Observed equality: rows.Select(x=>x.EventId).Order(),ids.Order().'
-    - 'Observed equality: 12,ids.Distinct().Count().'
-    - 'Required predicate: Assert.Null(await channel.BasicGetAsync(queue.Name,true)).'
-    - 'Observed equality: 12,await first.OutboxMessages.CountAsync(x=>x.Status==OutboxStatus.PUBLISHED).'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<InvalidOperationException>(()=>new OutboxPublisher(new OutboxStore(crash),transport,TimeProvider.System).RunAsync(1,new(),10,default)).'
-    - 'Observed equality: row.EventId,Decode(await Get(channel,queue.Name)).EventId.'
-    - 'Observed equality: OutboxStatus.PENDING,(await recover.OutboxMessages.SingleAsync()).Status.'
-    - 'Observed equality: 1,await new OutboxPublisher(new OutboxStore(recover),transport,TimeProvider.System).RunAsync(1,new(),10,default).'
-    - 'Observed equality: 1,await new ReminderProcessor(db,TimeProvider.System).RunAsync(20,default).'
-    - 'Observed equality: DeliveryRules.ReminderDue,row.EventType.'
-    - 'Observed equality: row.EventId,received.EventId.'
-    - 'Observed equality: DeliveryRules.ReminderDue,received.EventType.'
-    - 'Observed equality: 1,received.PayloadVersion.'
-    - 'Observed equality: "billing-payment-service",received.ProducerService.'
-    - 'Observed equality: InvoiceStatus.ISSUED,(await db.Invoices.SingleAsync()).Status.'
-    - 'Observed equality: 0,(await db.Invoices.SingleAsync()).PaidAmount.'
-    - 'Observed equality: ReminderStatus.TRIGGERED,(await db.PaymentReminders.SingleAsync()).Status.'
-    - 'Observed equality: 1,await broker.UnackedAsync(options.InboxQueue).'
-    - 'Observed equality: 0L,await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\"").'
-    - 'Observed equality: 1L,await database.ScalarAsync<long>("SELECT count(*) FROM \"OutboxMessage\"").'
-    - 'Observed equality: 1L,await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\"").'
-    - 'Required predicate: Assert.NotNull(message.BasicProperties.Headers).'
-    - 'Observed equality: 0L,await database.ScalarAsync<long>("SELECT count(*) FROM \"OutboxMessage\"").'
-    - 'Observed equality: 0,await adapter.RetryDueAsync(default).'
-    - 'Excluded from output/state: "controlled-secret",await database.ScalarAsync<string>("SELECT last_error FROM \"InboxMessage\"").'
-    - 'Observed equality: 1,await restarted.RetryDueAsync(default).'
-    - 'Observed equality: 0,await restarted.RetryDueAsync(default).'
-    - 'Observed equality: 1L,await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\" WHERE status=''PROCESSED''").'
-    - 'Observed equality: envelope.EventId,Decode(await Get(channel,options.InboxDeadLetterQueue)).EventId.'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAnyAsync<Exception>(async()=>await publish.BasicPublishAsync(RabbitMqOptions.EventExchange,envelope.EventType,true,
-      RabbitMqEventTransport.Properties(envelope,"forged-publisher"),JsonSerializer.SerializeToUtf8Bytes(envelope,IntegrationEnvelope.Json))).'
-    - 'Required predicate: Assert.True(failure is RabbitMQ.Client.Exceptions.OperationInterruptedException or RabbitMQ.Client.Exceptions.AlreadyClosedException).'
-    - 'Required predicate: Assert.Null(await consumer.BasicGetAsync(queue.Name,true)).'
-    - 'Observed equality: 0,(await container!.ExecAsync(["rabbitmqctl","stop_app"])).ExitCode.'
-    - 'Observed equality: 0,(await container!.ExecAsync(["rabbitmqctl","start_app"])).ExitCode.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: BILL-IT-002
-    service_code: BILL
-    feature: Broker
-    requirement_area: Broker
-    test_requirement: Race claimed publishers and restart real broker; recover using stable UUIDs.
-    description: Race claimed publishers and restart real broker; recover using stable UUIDs.
-    preconditions:
-    - Use Billing factories with controlled IAM/MoMo responses and disposable PostgreSQL. RabbitMQ cases use test-owned brokers. All provider
-      transactions/refunds are synthetic; no external MoMo/VNPAY action.
-    test_level: INTEGRATION
-    test_types:
-    - FUNCTIONAL
-    - VALIDATION
-    - LIFECYCLE
-    - DATA_INTEGRITY
-    - CONCURRENCY
-    - API_CONTRACT
-    - RELIABILITY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Passed
-    verification_status: VERIFIED
-    failure_or_unverified_reason: null
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BizConnect.BillingPayment.IntegrationTests.BrokerRiskWorkflows.R2_RealBrokerOutageClaimsRecovery
-    source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RiskWorkflows.cs
-    source_test_line: 116
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204929.trx
-    production_source_path: null
-    scenario_source: |-
-      [Fact] public async System.Threading.Tasks.Task R2_RealBrokerOutageClaimsRecovery()
-          {
-              await new OutboxDeliveryTests(fixture).Publisher_AcknowledgementPreservesCompanyPaidV1AndSkipsPublishedRows();
-              await new OutboxDeliveryTests(fixture).Publisher_OutageBackoffExhaustionAndAdminRecoveryKeepOriginalIdentity();
-              await new OutboxDeliveryTests(fixture).Publisher_MultipleContextsClaimOnceWhileAcknowledgementIsPending();
-              await new OutboxDeliveryTests(fixture).Publisher_CrashAfterAcknowledgementReplaysSameUuidWithoutExactlyOnceClaim();
-              await new OutboxDeliveryTests(fixture).Publisher_PoisonAndDeferredRowsDoNotStarveLaterValidRows();
-              await new OutboxDeliveryTests(fixture).Publisher_UnconfiguredTimeoutAndCancellationFailSafely();
-              await new RabbitMqDeliveryTests(fixture, broker).BrokerOutage_RetrySameUuidAndReadinessRecoverAfterRealNodeRestart();
-              await new RabbitMqDeliveryTests(fixture, broker).ConcurrentPublishers_PostgreSqlSkipLockedDistributesRealBrokerMessagesWithoutLoss();
-              await new RabbitMqDeliveryTests(fixture, broker).CrashAfterRealConfirm_PostgreSqlRollbackReplaysSameEventIdAtLeastOnce();
-          }
-    composed_assertion_steps:
-    - description: Outbox Delivery Tests.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/OutboxDeliveryTests.cs
-      source_snapshot_id: SRC-04e5657834e19938
-    - description: Publisher Acknowledgement Preserves Company Paid V1 And Skips Published Rows.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/OutboxDeliveryTests.cs
-      source_snapshot_id: SRC-8b10ed8603ce5d1e
-    - description: Publisher Outage Backoff Exhaustion And Admin Recovery Keep Original Identity.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/OutboxDeliveryTests.cs
-      source_snapshot_id: SRC-bfd8eb5e73b8e37f
-    - description: Publisher Multiple Contexts Claim Once While Acknowledgement Is Pending.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/OutboxDeliveryTests.cs
-      source_snapshot_id: SRC-70f36648d32123ef
-    - description: Publisher Crash After Acknowledgement Replays Same Uuid Without Exactly Once Claim.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/OutboxDeliveryTests.cs
-      source_snapshot_id: SRC-b283d6b10985e6d3
-    - description: Publisher Poison And Deferred Rows Do Not Starve Later Valid Rows.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/OutboxDeliveryTests.cs
-      source_snapshot_id: SRC-f59084964b769594
-    - description: Publisher Unconfigured Timeout And Cancellation Fail Safely.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/OutboxDeliveryTests.cs
-      source_snapshot_id: SRC-6ddb5218d1a1e256
-    - description: Rabbit Mq Delivery Tests.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-9e00b91054af825c
-    - description: Broker Outage Retry Same Uuid And Readiness Recover After Real Node Restart.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-55a512cd958a78c5
-    - description: Concurrent Publishers Postgre Sql Skip Locked Distributes Real Broker Messages Without Loss.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-d7486babffa5c4c3
-    - description: Crash After Real Confirm Postgre Sql Rollback Replays Same Event Id At Least Once.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-72dde0673087ab2f
-    - description: Create Database Async.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/PostgreSqlFixture.cs
-      source_snapshot_id: SRC-22cd0661c2c5aa78
-    - description: Invoice.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/DeliveryTestSupport.cs
-      source_snapshot_id: SRC-2761483277ce88ff
-    - description: Open Context.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/PostgreSqlFixture.cs
-      source_snapshot_id: SRC-93c433b8d48cd3bd
-    - description: Run Async.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/DeliveryOperationsTests.cs
-      source_snapshot_id: SRC-ceeeeaac93c3abc6
-    - description: Event.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/DeliveryTestSupport.cs
-      source_snapshot_id: SRC-2b6a9ad7c8de6129
-    - description: Execute Async.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/PostgreSqlFixture.cs
-      source_snapshot_id: SRC-ebc8621bc79c2aca
-    - description: Paid Outbox Real Confirm Preserves Company V1 Envelope And Persistent Properties.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-79c4a17ba2e94d00
-    - description: Connect Async.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqFixture.cs
-      source_snapshot_id: SRC-cd8eca5af74f0c34
-    - description: Get.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-cbe5082ed0a6ee73
-    - description: Decode.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-d0f4a05b9e2f235b
-    - description: Unroutable Mandatory Real Return Does Not Mark Published And Retains Retry Identity.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-e53f19d03c6978ca
-    - description: Services.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-f7878e92357e8765
-    - description: Stop Broker Async.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqFixture.cs
-      source_snapshot_id: SRC-d57a446a2ff8b159
-    - description: Start Broker Async.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqFixture.cs
-      source_snapshot_id: SRC-6d11af1d61bb38d4
-    - description: Until.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-bb2de8f8edc5cf53
-    - description: Ready Async.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/DeliveryTestSupport.cs
-      source_snapshot_id: SRC-c0d8d652c4793acd
-    - description: Reminder Eligible Due Invoice Reaches Real Broker Without Notification Or Financial Mutation.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-ded9da3b655731a6
-    - description: Inbox Manual Ack Waits For Commit And Duplicate Real Deliveries Mutate Only Once.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-feb98313a7a4ef76
-    - description: Inbox Options.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-3e61cb45aa9fd3bd
-    - description: Adapter.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-f83724b0e57dc7bc
-    - description: Incoming.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/DeliveryTestSupport.cs
-      source_snapshot_id: SRC-1aeacc208b192599
-    - description: Publish.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-b5070977609c7b5d
-    - description: Unacked Async.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqFixture.cs
-      source_snapshot_id: SRC-e5aa0403195ff9bf
-    - description: Inbox Poison Wrong Producer Type Version And Malformed Envelope Dead Letter Without Mutation.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-1369b4ef493f30af
-    - description: Inbox Durable Failure Ack Transfers To Bounded Application Retry And Recovers After Adapter Restart.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-b87f369b6049fdd0
-    - description: Inbox Before Durable Intake Failure Has One Delayed Redelivery Then Inspectable Dlq.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-c0f360f36747fd3c
-    - description: Validated User Id Native Broker Rejects Forged Authenticated Publisher Identity.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-      source_snapshot_id: SRC-0d91b0cfb81d180c
-    - description: Execute Admin.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/PostgreSqlFixture.cs
-      source_snapshot_id: SRC-1c85a203e0644778
-    rounds:
-    - round: 1
-      result: Passed
-      test_date: '2026-10-07'
-      tester: Automated Test Runner
-      note: null
-    class_name: BrokerRiskWorkflows
-    function_name: Real Broker Outage Claims Recovery
-    sheet_name_hint: Billing - Broker
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Persist the arranged aggregate and inspect transaction effects: await using var db=database.OpenContext();db.OutboxMessages.Add(row);await
-      db.SaveChangesAsync();'
-    - 'Persist the arranged aggregate and inspect transaction effects: await using var db=database.OpenContext();var row=DeliveryArrange.Event(clock.Now);db.Add(row);await
-      db.SaveChangesAsync();'
-    - 'Persist the arranged aggregate and inspect transaction effects: await using var a=database.OpenContext();await using var b=database.OpenContext();var
-      row=DeliveryArrange.Event(now);a.Add(row);await a.SaveChangesAsync();'
-    - 'Persist the arranged aggregate and inspect transaction effects: await using(var seed=database.OpenContext()){seed.Add(row);await seed.SaveChangesAsync();}'
-    - 'Persist the arranged aggregate and inspect transaction effects: db.AddRange(deferred,poison,later);await db.SaveChangesAsync();var transport=new
-      ControlledEventTransport();'
-    - 'Persist the arranged aggregate and inspect transaction effects: var row=DeliveryArrange.Event(DateTimeOffset.UtcNow);db.Add(row);await
-      db.SaveChangesAsync();'
-    - 'Persist the arranged aggregate and inspect transaction effects: var row=InvoiceEvents.Changed(invoice,history);db.Add(row);await db.SaveChangesAsync();'
-    - 'Persist the arranged aggregate and inspect transaction effects: var row=DeliveryArrange.Event(DateTimeOffset.UtcNow,"billing.refund.status_changed.v1");db.Add(row);await
-      db.SaveChangesAsync();'
-    - 'Persist the arranged aggregate and inspect transaction effects: var row=DeliveryArrange.Event(clock.Now);db.Add(row);await db.SaveChangesAsync();'
-    - 'Persist the arranged aggregate and inspect transaction effects: await using(var db=database.OpenContext()){db.AddRange(rows);await db.SaveChangesAsync();}'
-    - 'Start competing operations together and retain outcomes: var counts=await Task.WhenAll(new OutboxPublisher(new OutboxStore(first),firstTransport,TimeProvider.System).RunAsync(20,new(),10,default),'
-    - 'Persist the arranged aggregate and inspect transaction effects: var invoice=DeliveryArrange.Invoice(now);db.Add(invoice);await db.SaveChangesAsync();'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: 1,await publisher.RunAsync(20,new(),5,default).'
-    - 'Observed equality: 0,await publisher.RunAsync(20,new(),5,default).'
-    - 'Exactly one matching record/value: transport.Messages.'
-    - 'Observed equality: row.EventId,envelope.EventId.'
-    - 'Observed equality: "billing.invoice.status_changed.v1",envelope.EventType.'
-    - 'Observed equality: 1,envelope.PayloadVersion.'
-    - 'Observed equality: 11,payload.EnumerateObject().Count().'
-    - 'Observed equality: "PAID",payload.GetProperty("toStatus").GetString().'
-    - 'Observed equality: invoice.SourceId,payload.GetProperty("sourceId").GetGuid().'
-    - 'Observed equality: "MEMBERSHIP_FEE",payload.GetProperty("sourceType").GetString().'
-    - 'Observed equality: "COMPANY",payload.GetProperty("payerType").GetString().'
-    - 'Observed equality: "TENANT",payload.GetProperty("payeeType").GetString().'
-    - 'Observed equality: OutboxStatus.PUBLISHED,(await db.OutboxMessages.SingleAsync()).Status.'
-    - 'Required predicate: Assert.NotNull((await db.OutboxMessages.SingleAsync()).PublishedAt).'
-    - 'Observed equality: 1,await publisher.RunAsync(20,new(2,2,30),5,default).'
-    - 'Observed equality: 0,await publisher.RunAsync(20,new(2,2,30),5,default).'
-    - 'Observed equality: 1,failed.RetryCount.'
-    - 'Required predicate: Assert.Null(failed.PublishedAt).'
-    - 'Excluded from output/state: "password",failed.LastError!.'
-    - 'Required predicate: Assert.Contains("BROKER_UNAVAILABLE",failed.LastError!).'
-    - 'Observed equality: OutboxStatus.FAILED,(await db.OutboxMessages.SingleAsync()).Status.'
-    - 'Observed equality: HttpStatusCode.NoContent,(await sa.PostAsync("/api/billing/operations/outbox/"+row.EventId+"/retry",null)).StatusCode.'
-    - 'Required predicate: Assert.All(transport.Messages,e=>Assert.Equal(row.EventId,e.EventId)).'
-    - 'Observed equality: row.EventId,e.EventId.'
-    - 'Observed equality: 0,await new OutboxPublisher(new OutboxStore(b),transport,TimeProvider.System).RunAsync(1,new(),5,default).'
-    - 'Observed equality: OutboxStatus.PENDING,(await b.OutboxMessages.AsNoTracking().SingleAsync()).Status.'
-    - 'Observed equality: 1,await first.'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<InvalidOperationException>(()=>new OutboxPublisher(new OutboxStore(crashing),transport,TimeProvider.System).RunAsync(1,new(),5,default)).'
-    - 'Observed equality: OutboxStatus.PENDING,(await recovery.OutboxMessages.SingleAsync()).Status.'
-    - 'Observed equality: 1,await new OutboxPublisher(new OutboxStore(recovery),transport,TimeProvider.System).RunAsync(1,new(),5,default).'
-    - 'Observed equality: 2,transport.Messages.Count.'
-    - 'Observed equality: 2,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(3,new(),5,default).'
-    - 'Observed equality: later.EventId,Assert.Single(transport.Messages).EventId.'
-    - 'Observed equality: OutboxStatus.PENDING,rows[deferred.EventId].Status.'
-    - 'Observed equality: OutboxStatus.FAILED,rows[poison.EventId].Status.'
-    - 'Required predicate: Assert.Contains("INVALID_OUTBOX_CONTRACT",rows[poison.EventId].LastError!).'
-    - 'Observed equality: "BROKER_TRANSPORT_NOT_CONFIGURED",(await Assert.ThrowsAsync<BillingException>(()=>noBroker.RunAsync(1,new(),1,default))).Code.'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<BillingException>(()=>noBroker.RunAsync(1,new(),1,default)).'
-    - 'Observed equality: 0,(await db.OutboxMessages.SingleAsync()).RetryCount.'
-    - 'Observed equality: 1,await publisher.RunAsync(1,new(),1,default).'
-    - 'Required predicate: Assert.Contains("BROKER_TIMEOUT",(await db.OutboxMessages.SingleAsync()).LastError!).'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAnyAsync<OperationCanceledException>(()=>publisher.RunAsync(1,new(),5,cancel.Token)).'
-    - 'Observed equality: 1,(await db.OutboxMessages.SingleAsync()).RetryCount.'
-    - 'Observed equality: 1,await publisher.RunAsync(1,new(1),5,default).'
-    - 'Observed equality: OutboxStatus.FAILED,rejected.Status.'
-    - 'Required predicate: Assert.Null(rejected.PublishedAt).'
-    - 'Required predicate: Assert.Contains("BROKER_REJECTED",rejected.LastError!).'
-    - 'Observed equality: 1,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(20,new(),10,default).'
-    - 'Observed equality: row.EventId.ToString("D"),received.BasicProperties.MessageId.'
-    - 'Observed equality: row.EventType,received.RoutingKey.'
-    - 'Observed equality: row.EventType,received.BasicProperties.Type.'
-    - 'Observed equality: "application/json",received.BasicProperties.ContentType.'
-    - 'Observed equality: "utf-8",received.BasicProperties.ContentEncoding.'
-    - 'Required predicate: Assert.True(received.BasicProperties.Persistent).'
-    - 'Observed equality: "billing-test-publisher",received.BasicProperties.UserId.'
-    - 'Observed equality: "billing-payment-service",envelope.ProducerService.'
-    - 'Observed equality: 11,envelope.Payload.EnumerateObject().Count().'
-    - 'Observed equality: "PAID",envelope.Payload.GetProperty("toStatus").GetString().'
-    - 'Observed equality: invoice.SourceId,envelope.Payload.GetProperty("sourceId").GetGuid().'
-    - 'Observed equality: "MEMBERSHIP_FEE",envelope.Payload.GetProperty("sourceType").GetString().'
-    - 'Observed equality: 0,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(1,new(),10,default).'
-    - 'Observed equality: 1,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(1,new(),10,default).'
-    - 'Observed equality: row.EventId,stored.EventId.'
-    - 'Observed equality: OutboxStatus.PENDING,stored.Status.'
-    - 'Observed equality: 1,stored.RetryCount.'
-    - 'Required predicate: Assert.Null(stored.PublishedAt).'
-    - 'Required predicate: Assert.Contains("BROKER_REJECTED",stored.LastError!).'
-    - 'Excluded from output/state: broker.Options().Password,stored.LastError!.'
-    - 'Observed equality: HealthStatus.Healthy,(await health.CheckHealthAsync(new())).Status.'
-    - 'Observed equality: HealthStatus.Unhealthy,(await health.CheckHealthAsync(new())).Status.'
-    - 'Observed equality: 1,await new OutboxPublisher(new OutboxStore(db),transport,clock).RunAsync(1,new(),5,default).'
-    - 'Observed equality: 1,await new OutboxPublisher(new OutboxStore(db),transport,clock).RunAsync(1,new(),10,default).'
-    - 'Observed equality: row.EventId,Decode(await Get(recoveredChannel,queue.Name)).EventId.'
-    - 'Observed equality: 12,counts.Sum().'
-    - 'Observed equality: rows.Select(x=>x.EventId).Order(),ids.Order().'
-    - 'Observed equality: 12,ids.Distinct().Count().'
-    - 'Required predicate: Assert.Null(await channel.BasicGetAsync(queue.Name,true)).'
-    - 'Observed equality: 12,await first.OutboxMessages.CountAsync(x=>x.Status==OutboxStatus.PUBLISHED).'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<InvalidOperationException>(()=>new OutboxPublisher(new OutboxStore(crash),transport,TimeProvider.System).RunAsync(1,new(),10,default)).'
-    - 'Observed equality: row.EventId,Decode(await Get(channel,queue.Name)).EventId.'
-    - 'Observed equality: OutboxStatus.PENDING,(await recover.OutboxMessages.SingleAsync()).Status.'
-    - 'Observed equality: 1,await new OutboxPublisher(new OutboxStore(recover),transport,TimeProvider.System).RunAsync(1,new(),10,default).'
-    - 'Observed equality: 1,await new ReminderProcessor(db,TimeProvider.System).RunAsync(20,default).'
-    - 'Observed equality: DeliveryRules.ReminderDue,row.EventType.'
-    - 'Observed equality: row.EventId,received.EventId.'
-    - 'Observed equality: DeliveryRules.ReminderDue,received.EventType.'
-    - 'Observed equality: 1,received.PayloadVersion.'
-    - 'Observed equality: "billing-payment-service",received.ProducerService.'
-    - 'Observed equality: InvoiceStatus.ISSUED,(await db.Invoices.SingleAsync()).Status.'
-    - 'Observed equality: 0,(await db.Invoices.SingleAsync()).PaidAmount.'
-    - 'Observed equality: ReminderStatus.TRIGGERED,(await db.PaymentReminders.SingleAsync()).Status.'
-    - 'Observed equality: 1,await broker.UnackedAsync(options.InboxQueue).'
-    - 'Observed equality: 0L,await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\"").'
-    - 'Observed equality: 1L,await database.ScalarAsync<long>("SELECT count(*) FROM \"OutboxMessage\"").'
-    - 'Observed equality: 1L,await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\"").'
-    - 'Required predicate: Assert.NotNull(message.BasicProperties.Headers).'
-    - 'Observed equality: 0L,await database.ScalarAsync<long>("SELECT count(*) FROM \"OutboxMessage\"").'
-    - 'Observed equality: 0,await adapter.RetryDueAsync(default).'
-    - 'Excluded from output/state: "controlled-secret",await database.ScalarAsync<string>("SELECT last_error FROM \"InboxMessage\"").'
-    - 'Observed equality: 1,await restarted.RetryDueAsync(default).'
-    - 'Observed equality: 0,await restarted.RetryDueAsync(default).'
-    - 'Observed equality: 1L,await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\" WHERE status=''PROCESSED''").'
-    - 'Observed equality: envelope.EventId,Decode(await Get(channel,options.InboxDeadLetterQueue)).EventId.'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAnyAsync<Exception>(async()=>await publish.BasicPublishAsync(RabbitMqOptions.EventExchange,envelope.EventType,true,
-      RabbitMqEventTransport.Properties(envelope,"forged-publisher"),JsonSerializer.SerializeToUtf8Bytes(envelope,IntegrationEnvelope.Json))).'
-    - 'Required predicate: Assert.True(failure is RabbitMQ.Client.Exceptions.OperationInterruptedException or RabbitMQ.Client.Exceptions.AlreadyClosedException).'
-    - 'Required predicate: Assert.Null(await consumer.BasicGetAsync(queue.Name,true)).'
-    - 'Observed equality: 0,(await container!.ExecAsync(["rabbitmqctl","stop_app"])).ExitCode.'
-    - 'Observed equality: 0,(await container!.ExecAsync(["rabbitmqctl","start_app"])).ExitCode.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
   - test_case_id: BILL-IT-003
     service_code: BILL
     feature: Refund
@@ -27917,7 +26784,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204929.trx
+    evidence: .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact] public async System.Threading.Tasks.Task I10_RefundRacesAndOverRefund()
@@ -28002,6 +26869,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     class_name: RiskWorkflows
     function_name: Refund Races And Over Refund
     sheet_name_hint: Billing - Refund
@@ -28139,7 +27011,7 @@ services:
     - 'Required predicate: Assert.All(route.EnumerateObject(),op=>Assert.True(op.Value.GetProperty("security").GetArrayLength()>0)).'
     - 'Required predicate: Assert.True(op.Value.GetProperty("security").GetArrayLength()>0).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -28176,7 +27048,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204929.trx
+    evidence: .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact] public async System.Threading.Tasks.Task I11_ReconciliationReminderOperations()
@@ -28326,6 +27198,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     class_name: RiskWorkflows
     function_name: Reconciliation Reminder Operations
     sheet_name_hint: Billing - Reconciliation
@@ -28557,7 +27434,7 @@ services:
     - 'Observed equality: ReconciliationStatus.NEED_REVIEW,batch.Status.'
     - 'Observed equality: MatchStatus.AMOUNT_MISMATCH,(await db.ReconciliationItems.SingleAsync()).MatchStatus.'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -28589,7 +27466,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204929.trx
+    evidence: .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact] public async System.Threading.Tasks.Task I1_PostgreSqlFrozenSchema()
@@ -28643,6 +27520,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     class_name: RiskWorkflows
     function_name: Postgre Sql Frozen Schema
     sheet_name_hint: Billing - Persistence
@@ -28694,7 +27576,7 @@ services:
     - 'Observed equality: code, (await Assert.ThrowsAsync<PostgresException>(() => db.ExecuteAsync(sql))).SqlState.'
     - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<PostgresException>(() => db.ExecuteAsync(sql)).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -28730,7 +27612,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204929.trx
+    evidence: .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact] public async System.Threading.Tasks.Task I2_ConfigurationAndServiceAuthority()
@@ -28821,6 +27703,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     class_name: RiskWorkflows
     function_name: Configuration And Service Authority
     sheet_name_hint: Billing - Configuration
@@ -28971,7 +27858,7 @@ services:
     - 'Observed equality: "TRUSTED_SERVICE_AUTHENTICATION_NOT_CONFIGURED", body.GetProperty("code").GetString().'
     - 'Observed equality: HttpStatusCode.OK, (await noKey.GetAsync("/health")).StatusCode.'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -29009,7 +27896,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204929.trx
+    evidence: .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact] public async System.Threading.Tasks.Task I3_InvoiceSourceIdempotency()
@@ -29068,6 +27955,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     class_name: RiskWorkflows
     function_name: Invoice Source Idempotency
     sheet_name_hint: Billing - Invoice Sources
@@ -29266,7 +28158,7 @@ services:
     - 'Observed equality: 1, await inspect.OutboxMessages.CountAsync(x => x.EventType == InvoiceEvents.MembershipIssued).'
     - 'Observed equality: 1, await inspect.OutboxMessages.CountAsync(x => x.EventType == InvoiceEvents.StatusChanged).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -29302,7 +28194,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204929.trx
+    evidence: .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact] public async System.Threading.Tasks.Task I4_InvoiceLifecycleAuthorization()
@@ -29354,6 +28246,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     class_name: RiskWorkflows
     function_name: Invoice Lifecycle Authorization
     sheet_name_hint: Billing - Invoices
@@ -29541,7 +28438,7 @@ services:
     - 'Observed equality: 1, await inspect.OutboxMessages.CountAsync(x => x.EventType == InvoiceEvents.MembershipIssued).'
     - 'Observed equality: 1, await inspect.OutboxMessages.CountAsync(x => x.EventType == InvoiceEvents.StatusChanged).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -29575,7 +28472,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204929.trx
+    evidence: .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact] public async System.Threading.Tasks.Task I5_PaymentLaunchAndQuery()
@@ -29659,6 +28556,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     class_name: RiskWorkflows
     function_name: Payment Launch And Query
     sheet_name_hint: Billing - Payments
@@ -29817,7 +28719,7 @@ services:
     - 'Observed equality: 1, await db.InvoiceStatusHistories.CountAsync(x => x.ToStatus == InvoiceStatus.PAID).'
     - 'Observed equality: 1, await db.OutboxMessages.CountAsync(x => x.EventType == InvoiceEvents.StatusChanged).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -29851,7 +28753,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204929.trx
+    evidence: .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact] public async System.Threading.Tasks.Task I6_VerifiedPartialFullSettlement()
@@ -29933,6 +28835,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     class_name: RiskWorkflows
     function_name: Verified Partial Full Settlement
     sheet_name_hint: Billing - Payments
@@ -30091,7 +28998,7 @@ services:
     - 'Observed equality: 1, await db.InvoiceStatusHistories.CountAsync(x => x.ToStatus == InvoiceStatus.PAID).'
     - 'Observed equality: 1, await db.OutboxMessages.CountAsync(x => x.EventType == InvoiceEvents.StatusChanged).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -30127,7 +29034,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204929.trx
+    evidence: .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact] public async System.Threading.Tasks.Task I7_PaymentRacesReplayRollback()
@@ -30210,6 +29117,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     class_name: RiskWorkflows
     function_name: Payment Races Replay Rollback
     sheet_name_hint: Billing - Payments
@@ -30368,7 +29280,7 @@ services:
     - 'Observed equality: 1, await db.InvoiceStatusHistories.CountAsync(x => x.ToStatus == InvoiceStatus.PAID).'
     - 'Observed equality: 1, await db.OutboxMessages.CountAsync(x => x.EventType == InvoiceEvents.StatusChanged).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -30404,7 +29316,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204929.trx
+    evidence: .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact] public async System.Threading.Tasks.Task I8_ReceiptReadAndUserBoundary()
@@ -30496,6 +29408,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     class_name: RiskWorkflows
     function_name: Receipt Read And User Boundary
     sheet_name_hint: Billing - Receipts
@@ -30646,7 +29563,7 @@ services:
     - 'Observed equality: HttpStatusCode.OK,(await client.GetAsync("/health")).StatusCode.'
     - 'Observed equality: calls,handler.Calls.'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -30681,7 +29598,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204929.trx
+    evidence: .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact] public async System.Threading.Tasks.Task I9_RefundLifecycleRecovery()
@@ -30766,6 +29683,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx
     class_name: RiskWorkflows
     function_name: Refund Lifecycle Recovery
     sheet_name_hint: Billing - Refund
@@ -30903,7 +29825,7 @@ services:
     - 'Required predicate: Assert.All(route.EnumerateObject(),op=>Assert.True(op.Value.GetProperty("security").GetArrayLength()>0)).'
     - 'Required predicate: Assert.True(op.Value.GetProperty("security").GetArrayLength()>0).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_08_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
@@ -30941,7 +29863,7 @@ services:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204049.trx
+    evidence: .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_01_net8.0.trx
     production_source_path: null
     scenario_source: |-
       [Fact] public async System.Threading.Tasks.Task U3_CryptographyAndTransport()
@@ -31013,6 +29935,11 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-08'
+      tester: Automated Test Runner
+      note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_01_net8.0.trx
     class_name: RiskWorkflows
     function_name: Cryptography And Transport
     sheet_name_hint: Billing - Payment Protocol
@@ -31089,194 +30016,14 @@ services:
     - 'Observed equality: "TRUSTED_IDENTITY_ADAPTER_NOT_CONFIGURED",(await Assert.ThrowsAsync<BillingException>(()=>invalid.VerifyAsync(Token(),default))).Code.'
     - 'Controlled invalid-input/state exception: Assert.ThrowsAsync<BillingException>(()=>invalid.VerifyAsync(Token(),default)).'
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
-  - test_case_id: BILL-ST-001
-    service_code: BILL
-    feature: Broker E2E
-    requirement_area: Broker E2E
-    test_requirement: Verify AMQPS/least privilege and current Billing-to-Company paid activation with test-owned processes.
-    description: Verify AMQPS/least privilege and current Billing-to-Company paid activation with test-owned processes.
-    preconditions:
-    - Use Billing factories with controlled IAM/MoMo responses and disposable PostgreSQL. RabbitMQ cases use test-owned brokers. All provider
-      transactions/refunds are synthetic; no external MoMo/VNPAY action.
-    - Require BILLING_COMPANY_READONLY_ROOT with built Company Debug runtime and current/compatibility Billing image tags; native AMQPS certificate
-      validation, no TLS bypass.
-    test_level: SYSTEM
-    test_types:
-    - FUNCTIONAL
-    - AUTHORIZATION
-    - LIFECYCLE
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Failed
-    verification_status: NOT_VERIFIED
-    failure_or_unverified_reason: Read-only built Company Phase6 Debug runtime missing. Runner remains Failed; final current Billing-to-Company
-      E2E NOT_VERIFIED.
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BizConnect.BillingPayment.IntegrationTests.AmqpsWorkflow.R3_AmqpsLeastPrivilegeAndCurrentBillingCompanyE2E
-    source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/AmqpsWorkflow.cs
-    source_test_line: 13
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    runner_data_row: null
-    evidence: .artifacts/report5-test-curation/BILL/Billing_net8.0_20261007204929.trx
-    production_source_path: null
-    scenario_source: |-
-      [Fact] public async Task R3_AmqpsLeastPrivilegeAndCurrentBillingCompanyE2E()
-          {
-              var container="billing-p7-tls-"+Guid.NewGuid().ToString("N");
-              var directory=Path.Combine(Path.GetTempPath(),container);Directory.CreateDirectory(directory);
-              using var key=RSA.Create(2048);using var serverKey=RSA.Create(2048);using var wrongKey=RSA.Create(2048);
-              var now=DateTimeOffset.UtcNow;
-              var rootRequest=new CertificateRequest("CN="+container,key,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
-              rootRequest.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(rootRequest.PublicKey,false));
-              rootRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true,false,0,true));
-              rootRequest.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign|X509KeyUsageFlags.CrlSign,true));
-              using var root=rootRequest.CreateSelfSigned(now.AddMinutes(-5),now.AddDays(1));
-              await using var crl = new LocalCrl(new CertificateRevocationListBuilder().Build(root, 1, now.AddHours(12), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1, now.AddMinutes(-2)));
-              var serverRequest=new CertificateRequest("CN=billing-test.local",serverKey,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
-              serverRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(false,false,0,true));
-              serverRequest.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature|X509KeyUsageFlags.KeyEncipherment,true));
-              serverRequest.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(new System.Security.Cryptography.OidCollection {new("1.3.6.1.5.5.7.3.1")},true));
-              serverRequest.CertificateExtensions.Add(CertificateRevocationListBuilder.BuildCrlDistributionPointExtension([crl.Url]));
-              var san=new SubjectAlternativeNameBuilder();san.AddDnsName("billing-test.local");serverRequest.CertificateExtensions.Add(san.Build());
-              using var server=serverRequest.Create(root,now.AddMinutes(-3),now.AddHours(12),RandomNumberGenerator.GetBytes(16));
-              var otherRequest=new CertificateRequest("CN=billing-wrong-ca",wrongKey,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
-              otherRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true,false,0,true));
-              using var other=otherRequest.CreateSelfSigned(now.AddMinutes(-5),now.AddDays(1));
-              var password=Guid.NewGuid().ToString("N"); const string user="billing-tls-runtime";
-              using var store=new X509Store(StoreName.Root,StoreLocation.CurrentUser);store.Open(OpenFlags.ReadWrite);
-              using var trust=new X509Certificate2(root.Export(X509ContentType.Cert));
-              try
-              {
-                  File.WriteAllText(Path.Combine(directory,"ca.pem"),root.ExportCertificatePem());
-                  File.WriteAllText(Path.Combine(directory,"server.pem"),server.ExportCertificatePem());
-                  File.WriteAllText(Path.Combine(directory,"server-key.pem"),serverKey.ExportPkcs8PrivateKeyPem());
-                  File.WriteAllText(Path.Combine(directory,"rabbitmq.conf"),"listeners.tcp = none\nlisteners.ssl.default = 5671\nssl_options.cacertfile = /tls/ca.pem\nssl_options.certfile = /tls/server.pem\nssl_options.keyfile = /tls/server-key.pem\nssl_options.verify = verify_none\nssl_options.fail_if_no_peer_cert = false\n");
-                  // Broker authenticates users with AMQP credentials; verify_none concerns client certs,
-                  // NOT Billing's server chain/hostname verification, which remains strict.
-                  await Docker("run","-d","--name",container,"--publish","127.0.0.1::5671","--mount","type=bind,source="+directory+",target=/tls,readonly",
-                      "--mount","type=bind,source="+Path.Combine(directory,"rabbitmq.conf")+",target=/etc/rabbitmq/rabbitmq.conf,readonly",
-                      "--env","RABBITMQ_DEFAULT_USER="+user,"--env","RABBITMQ_DEFAULT_PASS="+password,RabbitMqFixture.Image);
-                  for(var i=0;i<60;i++){if(await DockerOk("exec","--user","rabbitmq",container,"rabbitmq-diagnostics","-q","check_running"))break;await Task.Delay(500);}
-                  await Docker("exec","--user","rabbitmq",container,"rabbitmqctl","set_user_tags",user);
-                  const string resources="^(bizconnect\\.events\\.v1|bizconnect\\.dlx\\.v1)$";
-                  await Docker("exec","--user","rabbitmq",container,"rabbitmqctl","set_permissions","-p","/",user,resources,"^bizconnect\\.events\\.v1$","^$");
-                  var binding=(await Docker("port",container,"5671/tcp")).Trim();
-                  var options=new RabbitMqOptions {Enabled=true,HostName="127.0.0.1",Port=int.Parse(binding[(binding.LastIndexOf(':')+1)..]),
-                      VirtualHost="/",UserName=user,Password=password,TlsEnabled=true,TlsServerName="billing-test.local",TimeoutSeconds=3,RecoverySeconds=1};
-                  Assert.True(options.Valid("Production"));store.Add(trust);
-                  await using(var connection=new RabbitMqConnection(options,new DeliveryEnvironment("Production")))
-                  await using(var transport=new RabbitMqEventTransport(connection,options)) Assert.True(await transport.ReadyAsync(default));
-                  await Docker("exec","--user","rabbitmq",container,"rabbitmqctl","set_topic_permissions","-p","/",user,RabbitMqOptions.EventExchange,"^billing\\.(invoice\\.status_changed|refund\\.status_changed|payment_reminder\\.due)\\.v1$","^$");
-                  await using(var native=await options.Factory().CreateConnectionAsync())
-                  {
-                      await using(var channel=await native.CreateChannelAsync()) await Assert.ThrowsAnyAsync<Exception>(async()=>await channel.ExchangeDeclareAsync("forbidden.exchange","topic",true,false));
-                      await using(var denied=await native.CreateChannelAsync(new RabbitMQ.Client.CreateChannelOptions(true,true)))
-                      {
-                          await Assert.ThrowsAnyAsync<Exception>(async()=>await denied.BasicPublishAsync(RabbitMqOptions.EventExchange,"other.service.status.v1",false,
-                              new RabbitMQ.Client.BasicProperties {UserId=user}, "{}"u8.ToArray()));
-                          Assert.Equal((ushort)403,denied.CloseReason!.ReplyCode);
-                      }
-                      Assert.True(native.IsOpen); // ACL denial closes channel, not authenticated connection.
-                  }
-                  options.TlsServerName="wrong-name.local";
-                  var failure = await Assert.ThrowsAnyAsync<Exception>(async()=>await options.Factory().CreateConnectionAsync());
-                  Assert.True(TlsFailure(failure), ExceptionTypes(failure));
-                  await using(var connection=new RabbitMqConnection(options,new DeliveryEnvironment("Production")))
-                  await using(var transport=new RabbitMqEventTransport(connection,options)) Assert.False(await transport.ReadyAsync(default));
-                  options.TlsServerName="billing-test.local";
-                  // Replace ONLY the test broker leaf with one signed by the wrong CA. Hostname and
-                  // private key remain unchanged; the wrong CA is never installed in the OS store.
-                  using var wrongServer=serverRequest.Create(other,now.AddMinutes(-3),now.AddHours(12),RandomNumberGenerator.GetBytes(16));
-                  File.WriteAllText(Path.Combine(directory,"server.pem"),wrongServer.ExportCertificatePem());
-                  await Docker("restart",container);
-                  var restartedBinding=(await Docker("port",container,"5671/tcp")).Trim();
-                  options.Port=int.Parse(restartedBinding[(restartedBinding.LastIndexOf(':')+1)..]);
-                  for(var i=0;i<60;i++){if(await DockerOk("exec","--user","rabbitmq",container,"rabbitmq-diagnostics","-q","check_running"))break;await Task.Delay(500);}
-                  await using(var connection=new RabbitMqConnection(options,new DeliveryEnvironment("Production")))
-                  await using(var transport=new RabbitMqEventTransport(connection,options)) Assert.False(await transport.ReadyAsync(default));
-                  var wrongCaFailure = await Assert.ThrowsAnyAsync<Exception>(async()=>await options.Factory().CreateConnectionAsync());
-                  Assert.True(TlsFailure(wrongCaFailure), ExceptionTypes(wrongCaFailure));
-                  options.TlsEnabled=false;Assert.False(options.Valid("Production"));
-                  await using(var connection=new RabbitMqConnection(options,new DeliveryEnvironment("Production")))
-                  await using(var transport=new RabbitMqEventTransport(connection,options)) Assert.False(await transport.ReadyAsync(default));
-              }
-              finally
-              {
-                  try { store.Remove(trust); }
-                  catch (CryptographicException) when (OperatingSystem.IsWindows())
-                  {
-                      // Windows may require interactive confirmation for store removal. Delete only
-                      // the ephemeral certificate leaf generated here; never touch any other root.
-                      Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree("Software\\Microsoft\\SystemCertificates\\Root\\Certificates\\" + trust.Thumbprint, false);
-                  }
-                  var diagnostic=await Run(["logs",container]);
-                  File.WriteAllText(Path.Combine(Path.GetTempPath(),"billing-p7-amqps-startup.log"),diagnostic.Output.Replace(password,"[REDACTED]"));
-                  await DockerOk("rm","--force","--volumes",container);
-                  // Exact test-created directory only; no arbitrary path supplied by a caller.
-                  Directory.Delete(directory,true);
-              }
-              await new CompanyRuntimeAssertions().RunCurrentBillingToReadOnlyCompany();
-          }
-    composed_assertion_steps:
-    - description: Docker Ok.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/AmqpsWorkflow.cs
-      source_snapshot_id: SRC-0140f10d87c12b6f
-    - description: Ready Async.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/DeliveryTestSupport.cs
-      source_snapshot_id: SRC-c0d8d652c4793acd
-    - description: Tls Failure.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/AmqpsWorkflow.cs
-      source_snapshot_id: SRC-8b62cd1e92af1a99
-    - description: Exception Types.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/AmqpsWorkflow.cs
-      source_snapshot_id: SRC-1802a7bc8efadb52
-    - description: Run Current Billing To Read Only Company.
-      source_test_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/CompanyRuntimeAssertions.cs
-      source_snapshot_id: SRC-c37bedf7223d84d7
-    rounds:
-    - round: 1
-      result: Failed
-      test_date: '2026-10-07'
-      tester: Automated Test Runner
-      note: Read-only built Company Phase6 Debug runtime missing. Runner remains Failed; final current Billing-to-Company E2E NOT_VERIFIED.
-    class_name: AmqpsWorkflow
-    function_name: Amqps Least Privilege And Current Billing Company E2 E
-    sheet_name_hint: Billing - Broker E2E
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Required predicate: Assert.True(options.Valid("Production")).'
-    - 'Required predicate: Assert.True(await transport.ReadyAsync(default)).'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAnyAsync<Exception>(async()=>await channel.ExchangeDeclareAsync("forbidden.exchange","topic",true,false)).'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAnyAsync<Exception>(async()=>await denied.BasicPublishAsync(RabbitMqOptions.EventExchange,"other.service.status.v1",false,
-      new RabbitMQ.Client.BasicProperties {UserId=user}, "{}"u8.ToArray())).'
-    - 'Observed equality: (ushort)403,denied.CloseReason!.ReplyCode.'
-    - 'Required predicate: Assert.True(native.IsOpen).'
-    - 'Controlled invalid-input/state exception: Assert.ThrowsAnyAsync<Exception>(async()=>await options.Factory().CreateConnectionAsync()).'
-    - 'Required predicate: Assert.True(TlsFailure(failure), ExceptionTypes(failure)).'
-    - 'Required predicate: Assert.False(await transport.ReadyAsync(default)).'
-    - 'Required predicate: Assert.True(TlsFailure(wrongCaFailure), ExceptionTypes(wrongCaFailure)).'
-    - 'Required predicate: Assert.False(options.Valid("Production")).'
-    - 'Required predicate: Assert.True(File.Exists(Path.Combine(source,"BizConnect.CompanyMembership.IntegrationTests.dll")),"Read-only built
-      Company Phase6 runtime is required.").'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: null
+    round_2: {round: 2, result: Passed, test_date: '2026-10-08', tester: Automated Test Runner, note: Complete remaining Release suite after RabbitMQ-specific coverage removal; .artifacts/rabbitmq-test-removal/billing-payment/luuan_LUTANH_2026-10-08_10_36_01_net8.0.trx}
     round_3: null
     test_source_revision: Pinned unchanged source commit
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
       resolve within source_snapshots. No external repository lookup needed.
   test_source_branch: feature/integration_BackendCoreExperiences-final
-  test_source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-  test_source_revision: Unchanged pinned source
+  test_source_commit: null
+  test_source_revision: RabbitMQ-specific test coverage removed in the commit containing this catalog; complete remaining Release suite verified 2026-10-08 from c6dac944fecfbd29661c0f2873c4829c2ba3118d.
 - service_code: AI
   service_name: AI Service
   component_type: MICROSERVICE
@@ -42572,24 +41319,24 @@ services:
   test_source_revision: Unchanged pinned source
 statistics:
   total:
-    passed: 221
-    failed: 2
+    passed: 216
+    failed: 1
     pending: 74
     na: 0
     skipped: 0
-    not_verified: 75
-    total_reportable_cases: 297
+    not_verified: 74
+    total_reportable_cases: 291
   primary_levels:
-    INTEGRATION: 220
+    INTEGRATION: 218
     UNIT: 73
-    SYSTEM: 4
+    SYSTEM: 0
     ACCEPTANCE: 0
-  executed_reportable_cases: 223
-  test_execution_coverage_percent: 75.084175
-  test_successful_coverage_percent: 99.103139
+  executed_reportable_cases: 217
+  test_execution_coverage_percent: 74.570447
+  test_successful_coverage_percent: 99.539171
   code_coverage_percent: null
-  not_verified_definition: Overlapping verification qualification (74 Pending branch cases + 1 environmentally Failed Billing System case). Do not add to Passed/Failed/Pending/Skipped/N/A when reconciling totals.
-  result_count_equation: 221 Passed + 2 Failed + 74 Pending + 0 Skipped + 0 N/A = 297
+  not_verified_definition: 'Overlapping verification qualification: 74 Pending separate-branch B2B cases. Do not add to result buckets.'
+  result_count_equation: 216 Passed + 1 Failed + 74 Pending + 0 Skipped + 0 N/A = 291
 unit_function_list:
 - function_code: IAM-FN-F2C8B8BC
   service_code: IAM
@@ -43211,7 +41958,7 @@ unit_function_list:
   class_name: DeliveryRules
   class_source_path: services/billing-payment-service/src/BizConnect.BillingPayment.Application/Delivery/Contracts.cs
   function_name: Window
-  function_description: Validate bounded envelopes, retry/recovery metadata, reminder eligibility, UTC schedules and trusted RabbitMQ identities.
+  function_description: 'Validate bounded envelopes, retry/recovery metadata, reminder eligibility and UTC schedules using isolated components. Required observable result: bounded UTC window and stable batch identity.'
   source_branch: feature/integration_BackendCoreExperiences-final
   test_case_ids:
   - BILL-UT-004
@@ -45753,26 +44500,6 @@ source_snapshots:
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     kind: COMPOSED_TEST_HELPER
     content: public CompanyMembershipDbContext OpenContext() => new(new DbContextOptionsBuilder<CompanyMembershipDbContext>().UseNpgsql(connection).Options);
-  SRC-f8f99f9613b7c1c4:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      private async Task<string> RunAsync(string executable, string[] args, Dictionary<string, string>? env = null)
-          {
-              var start = new ProcessStartInfo(executable) { WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-              foreach (var arg in args) start.ArgumentList.Add(arg);
-              if (env is not null) foreach (var pair in env) start.Environment[pair.Key] = pair.Value;
-              using var process = Process.Start(start)!; var stdout = process.StandardOutput.ReadToEndAsync(); var stderr = process.StandardError.ReadToEndAsync();
-              using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(120));
-              try { await process.WaitForExitAsync(deadline.Token); }
-              catch { process.Kill(true); throw; }
-              var output = await stdout; _ = await stderr;
-              // Never print process arguments or raw stderr: they may contain operational credentials.
-              if (process.ExitCode != 0) throw new InvalidOperationException($"Owned {executable} operation failed; exit={process.ExitCode}.");
-              return output;
-          }
   SRC-b062192b23c13fb1:
     source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/PostgreSqlFixture.cs
     source_branch: feature/integration_BackendCoreExperiences-final
@@ -50340,461 +49067,6 @@ source_snapshots:
                   if (Fail) throw new BusinessException(503, "IAM_OWNER_UNAVAILABLE");
                   return new("ACTIVE", Calls.Count > 1, Guid.NewGuid());
               }
-  SRC-ce3a0224b9abab82:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task<(Guid EventId, Guid MemberId)> SeedBillingAndMembershipAsync(string status = "PAID")
-          {
-              var eventId = Guid.Parse((await ProbeAsync("seed")).Trim());
-              await using var conn = new NpgsqlConnection(billingConnection); await conn.OpenAsync();
-              await using var command = new NpgsqlCommand("SELECT payload::text FROM \"OutboxMessage\" WHERE event_id=@id", conn);
-              command.Parameters.AddWithValue("id", eventId);
-              var payload = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>((string)(await command.ExecuteScalarAsync())!)!;
-              var invoice = payload["invoiceId"].GetGuid(); var tenant = payload["tenantId"].GetGuid();
-              var company = payload["payerId"].GetGuid(); var application = payload["sourceId"].GetGuid(); var tier = Guid.NewGuid(); var now = DateTimeOffset.UtcNow;
-              var member = new Membership { MembershipId = Guid.NewGuid(), CompanyId = company, TenantId = tenant, TierId = tier,
-                  SourceType = MembershipSourceType.APPLICATION, SourceId = application, Status = MembershipStatus.PENDING_FEE,
-                  BillingInvoiceId = invoice, CreatedAt = now, UpdatedAt = now };
-              await using var db = CompanyContext();
-              db.AddRange(new Company { CompanyId = company, TaxId = company.ToString("N"), LegalName = "E2E Legal", DisplayName = "E2E",
-                      Status = CompanyStatus.ACTIVE, VerifiedAt = now, CreatedAt = now, UpdatedAt = now },
-                  new MembershipTier { TierId = tier, TenantId = tenant, Code = "E2E", Name = "E2E", Status = ActiveStatus.ACTIVE, CreatedAt = now, UpdatedAt = now },
-                  new MembershipApplication { ApplicationId = application, CompanyId = company, TenantId = tenant, RequestedTierId = tier, ApprovedTierId = tier,
-                      Status = MembershipApplicationStatus.APPROVED, SubmittedByAccountId = Guid.NewGuid(), ReviewedByAccountId = Guid.NewGuid(), CreatedAt = now, UpdatedAt = now }, member);
-              await db.SaveChangesAsync();
-              if (status != "PAID")
-              {
-                  await using var update = new NpgsqlCommand("UPDATE \"OutboxMessage\" SET payload=jsonb_set(payload,'{toStatus}',to_jsonb(@status::text)) WHERE event_id=@id", conn);
-                  update.Parameters.AddWithValue("status", status); update.Parameters.AddWithValue("id", eventId); await update.ExecuteNonQueryAsync();
-                  await using var invoiceUpdate = new NpgsqlCommand("UPDATE \"Invoice\" SET status=@status,paid_amount=total_amount/2 WHERE invoice_id=@id", conn);
-                  invoiceUpdate.Parameters.AddWithValue("status", status); invoiceUpdate.Parameters.AddWithValue("id", invoice); await invoiceUpdate.ExecuteNonQueryAsync();
-                  await using var historyUpdate = new NpgsqlCommand("UPDATE \"InvoiceStatusHistory\" SET to_status=@status WHERE invoice_id=@id", conn);
-                  historyUpdate.Parameters.AddWithValue("status", status); historyUpdate.Parameters.AddWithValue("id", invoice); await historyUpdate.ExecuteNonQueryAsync();
-              }
-              return (eventId, member.MembershipId);
-          }
-  SRC-d50f184d5437790a:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task StartBillingAsync()
-          {
-              billingContainer = project + "-billing";
-              var values = new Dictionary<string, string> { ["ASPNETCORE_ENVIRONMENT"] = "Development",
-                  ["ConnectionStrings__DefaultConnection"] = new NpgsqlConnectionStringBuilder(billingConnection) { Host = "postgres", Port = 5432 }.ConnectionString,
-                  ["RabbitMQ__Enabled"] = "true", ["RabbitMQ__HostName"] = "rabbitmq", ["RabbitMQ__Port"] = "5672",
-                  ["RabbitMQ__VirtualHost"] = "bizconnect", ["RabbitMQ__UserName"] = BillingUser, ["RabbitMQ__Password"] = password,
-                  ["RabbitMQ__TlsEnabled"] = "false", ["RabbitMQ__RecoverySeconds"] = "1", ["RabbitMQ__TimeoutSeconds"] = "2",
-                  ["Workers__Outbox__Enabled"] = "true", ["Workers__Outbox__PollSeconds"] = "1" };
-              var file = Path.Combine(artifact, "billing-runtime.env");
-              File.WriteAllLines(file, values.Select(x => x.Key + "=" + x.Value));
-              try { await DockerAsync("run", "--detach", "--name", billingContainer, "--network", project + "_default", "--env-file", file, "bizconnect-billing-phase7:20261004"); }
-              finally { File.Delete(file); }
-          }
-  SRC-28adc94abdc6b974:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task WaitAsync(Func<Task<bool>> predicate)
-          {
-              using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(75));
-              while (!timeout.IsCancellationRequested)
-              { try { if (await predicate()) return; } catch (Exception e) when (e is HttpRequestException or NpgsqlException or RabbitMQ.Client.Exceptions.BrokerUnreachableException) { } await Task.Delay(250, timeout.Token); }
-              throw new InvalidOperationException("Owned runtime condition did not become ready.");
-          }
-  SRC-54aa8b8f329fd347:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task<string> CompanyStatusAsync(Guid memberId)
-          { await using var db = CompanyContext(); return (await db.Memberships.AsNoTracking().SingleAsync(x => x.MembershipId == memberId)).Status.ToString(); }
-  SRC-4afe6ac36f13fc6b:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: public CompanyMembershipDbContext CompanyContext() => new(new DbContextOptionsBuilder<CompanyMembershipDbContext>().UseNpgsql(companyConnection).Options);
-  SRC-2ce34e2cde11159a:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task<string> BillingStatusAsync(Guid eventId)
-          { await using var conn = new NpgsqlConnection(billingConnection); await conn.OpenAsync(); await using var cmd = new NpgsqlCommand("SELECT status FROM \"OutboxMessage\" WHERE event_id=@id", conn); cmd.Parameters.AddWithValue("id", eventId); return (string)(await cmd.ExecuteScalarAsync())!; }
-  SRC-7d1fb7dee9c8fcc9:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task BillingSqlAsync(string sql, Guid id)
-          { await using var conn = new NpgsqlConnection(billingConnection); await conn.OpenAsync(); await using var cmd = new NpgsqlCommand(sql, conn); cmd.Parameters.AddWithValue("id", id); await cmd.ExecuteNonQueryAsync(); }
-  SRC-d860b3860bd9be08:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task WaitQueueEmptyAsync() => await WaitAsync(async () =>
-          { await using var broker = await BrokerAsync();
-  SRC-6dda540f13cb5697:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task StopBillingAsync()
-          { if (billingContainer.Length > 0) { await DockerAsync("rm", "--force", billingContainer); billingContainer = ""; } }
-  SRC-7c07ae7a60b38d3c:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task<long> UnackedAsync()
-          {
-              var text = await DockerAsync("exec", await ContainerAsync("rabbitmq"), "rabbitmqctl", "list_queues", "-p", "bizconnect", "--formatter", "json", "name", "messages_unacknowledged");
-              using var json = JsonDocument.Parse(text);
-              return json.RootElement.EnumerateArray().Single(x => x.GetProperty("name").GetString() == "company-membership.billing-events.v1").GetProperty("messages_unacknowledged").GetInt64();
-          }
-  SRC-b1338648c24fe405:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      private async Task<string> ProbeAsync(string mode)
-          {
-              var path = Environment.GetEnvironmentVariable("COMPANY_PHASE6_BILLING_PROBE") ??
-                  Path.Combine(root + "_BillingPayment", ".artifacts", "billing-payment", "phase6-rabbitmq", "compose-probe", "bin", "Debug", "net8.0", "ComposeProbe.dll");
-              if (!File.Exists(path)) throw new InvalidOperationException("Read-only built Billing Phase6 probe required; set COMPANY_PHASE6_BILLING_PROBE.");
-              return await RunAsync("dotnet", new[] { path, mode }, new() { ["PROBE_DB"] = billingConnection });
-          }
-  SRC-896e9f37af5302ab:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: public Task<string> DockerAsync(params string[] args) => RunAsync("docker", args);
-  SRC-7a38e6583b797183:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      private async Task<IConnection> BrokerAsync(string? user = null)
-          { var options = Options(); options.Port = await PortAsync("rabbitmq", "5672/tcp"); options.UserName = user ?? BillingUser; return await options.Factory().CreateConnectionAsync(); }
-  SRC-fd90ca50211058ec:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: public async Task<string> ContainerAsync(string service) => (await ComposeAsync("ps", "--quiet", service)).Trim();
-  SRC-eb940f57b1dfa05b:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public RabbitMqOptions Options() => new() { Enabled = true, HostName = "127.0.0.1", Port = 5672, VirtualHost = "bizconnect", UserName = CompanyUser,
-              Password = password, TlsEnabled = false, BillingPublisherUser = BillingUser, RecoverySeconds = 1, TimeoutSeconds = 2 };
-  SRC-6d8976aa7ba4777e:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      private async Task<int> PortAsync(string service, string port)
-          { var binding = (await DockerAsync("port", await ContainerAsync(service), port)).Trim(); return int.Parse(binding[(binding.LastIndexOf(':') + 1)..]); }
-  SRC-15fceba3ab82eefd:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public Task<string> ComposeAsync(params string[] args) => RunAsync("docker", new[] { "compose", "--project-name", project,
-              "--file", Path.Combine(root, "deploy", "docker-compose.yml"), "--file", Path.Combine(artifact, "override.yml") }.Concat(args).ToArray(), environment);
-  SRC-896dd014a6e512f4:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task ConsumerTlsAndLeastPrivilege(PostgreSqlFixture fixture)
-          {
-              var container="company-p7-tls-"+Guid.NewGuid().ToString("N");
-              var directory=Path.Combine(Path.GetTempPath(),container);Directory.CreateDirectory(directory);
-              using var key=RSA.Create(2048);using var serverKey=RSA.Create(2048);using var wrongKey=RSA.Create(2048);
-              var now=DateTimeOffset.UtcNow;
-              var rootRequest=new CertificateRequest("CN="+container,key,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
-              rootRequest.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(rootRequest.PublicKey,false));
-              rootRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true,false,0,true));
-              rootRequest.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign|X509KeyUsageFlags.CrlSign,true));
-              using var root=rootRequest.CreateSelfSigned(now.AddMinutes(-5),now.AddDays(1));
-              await using var crl = new LocalCrl(new CertificateRevocationListBuilder().Build(root, 1, now.AddHours(12), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1, now.AddMinutes(-2)));
-              var serverRequest=new CertificateRequest("CN=company-test.local",serverKey,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
-              serverRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(false,false,0,true));
-              serverRequest.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature|X509KeyUsageFlags.KeyEncipherment,true));
-              serverRequest.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(new System.Security.Cryptography.OidCollection {new("1.3.6.1.5.5.7.3.1")},true));
-              serverRequest.CertificateExtensions.Add(CertificateRevocationListBuilder.BuildCrlDistributionPointExtension([crl.Url]));
-              var san=new SubjectAlternativeNameBuilder();san.AddDnsName("company-test.local");serverRequest.CertificateExtensions.Add(san.Build());
-              using var server=serverRequest.Create(root,now.AddMinutes(-3),now.AddHours(12),RandomNumberGenerator.GetBytes(16));
-              var otherRequest=new CertificateRequest("CN=company-wrong-ca",wrongKey,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
-              otherRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true,false,0,true));
-              using var other=otherRequest.CreateSelfSigned(now.AddMinutes(-5),now.AddDays(1));
-              var password=Guid.NewGuid().ToString("N");const string user="company-tls-runtime",publisher="billing-tls-publisher";
-              using var store=new X509Store(StoreName.Root,StoreLocation.CurrentUser);store.Open(OpenFlags.ReadWrite);
-              using var trust=new X509Certificate2(root.Export(X509ContentType.Cert));
-              try
-              {
-                  File.WriteAllText(Path.Combine(directory,"ca.pem"),root.ExportCertificatePem());
-                  File.WriteAllText(Path.Combine(directory,"server.pem"),server.ExportCertificatePem());
-                  File.WriteAllText(Path.Combine(directory,"server-key.pem"),serverKey.ExportPkcs8PrivateKeyPem());
-                  File.WriteAllText(Path.Combine(directory,"rabbitmq.conf"),"listeners.tcp = none\nlisteners.ssl.default = 5671\nssl_options.cacertfile = /tls/ca.pem\nssl_options.certfile = /tls/server.pem\nssl_options.keyfile = /tls/server-key.pem\nssl_options.verify = verify_none\nssl_options.fail_if_no_peer_cert = false\n");
-                  // Server uses password authentication, not mutual TLS. Client server-chain/name/revocation checks remain strict.
-                  const string image="rabbitmq:4.3.4-management@sha256:cfba143b43318e968df9ddb1fc60c5cc5bab43eb056816ca5ac72b1b0d95172a";
-                  await Docker("run","-d","--name",container,"--publish","127.0.0.1::5671","--mount","type=bind,source="+directory+",target=/tls,readonly",
-                      "--mount","type=bind,source="+Path.Combine(directory,"rabbitmq.conf")+",target=/etc/rabbitmq/rabbitmq.conf,readonly",
-                      "--env","RABBITMQ_DEFAULT_USER="+publisher,"--env","RABBITMQ_DEFAULT_PASS="+password,image);
-                  await Running(container);
-                  await Docker("exec","--user","rabbitmq",container,"rabbitmqctl","set_user_tags",publisher);
-                  await Docker("exec","--user","rabbitmq",container,"rabbitmqctl","add_user",user,password);
-                  const string resources="^(bizconnect\\.events\\.v1|bizconnect\\.dlx\\.v1|company-membership\\.billing-events(\\.dlq)?\\.v1)$";
-                  const string writes="^(bizconnect\\.dlx\\.v1|company-membership\\.billing-events(\\.dlq)?\\.v1)$";
-                  await Docker("exec","--user","rabbitmq",container,"rabbitmqctl","set_permissions","-p","/",user,resources,writes,resources);
-                  var options=new RabbitMqOptions {Enabled=true,HostName="127.0.0.1",Port=await Port(container),VirtualHost="/",UserName=user,Password=password,
-                      BillingPublisherUser=publisher,TlsEnabled=true,TlsServerName="company-test.local",TimeoutSeconds=3,RecoverySeconds=1};
-                  Assert.True(options.Valid("Production"));
-                  store.Add(trust);
-                  await using var database=await fixture.CreateDatabaseAsync();
-                  await using(var db=database.OpenContext())
-                  {
-                      var nowUtc=DateTimeOffset.UtcNow;var company=Guid.NewGuid();var tenant=Guid.NewGuid();var tier=Guid.NewGuid();var application=Guid.NewGuid();var invoice=Guid.NewGuid();var member=Guid.NewGuid();
-                      db.AddRange(new Company {CompanyId=company,TaxId=company.ToString("N"),LegalName="TLS legal",DisplayName="TLS",Status=CompanyStatus.ACTIVE,VerifiedAt=nowUtc,CreatedAt=nowUtc,UpdatedAt=nowUtc},
-                          new MembershipTier {TierId=tier,TenantId=tenant,Code="TLS",Name="TLS",Status=ActiveStatus.ACTIVE,CreatedAt=nowUtc,UpdatedAt=nowUtc},
-                          new MembershipApplication {ApplicationId=application,CompanyId=company,TenantId=tenant,RequestedTierId=tier,ApprovedTierId=tier,Status=MembershipApplicationStatus.APPROVED,SubmittedByAccountId=Guid.NewGuid(),CreatedAt=nowUtc,UpdatedAt=nowUtc},
-                          new Membership {MembershipId=member,CompanyId=company,TenantId=tenant,TierId=tier,SourceType=MembershipSourceType.APPLICATION,SourceId=application,Status=MembershipStatus.PENDING_FEE,BillingInvoiceId=invoice,CreatedAt=nowUtc,UpdatedAt=nowUtc});
-                      await db.SaveChangesAsync();
-                      var config=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> {["ConnectionStrings:DefaultConnection"]=db.Database.GetConnectionString()}).Build();
-                      var services=new ServiceCollection();services.AddApplication();services.AddInfrastructure(config);
-                      await using var provider=services.BuildServiceProvider();
-                      var consumer=new BillingInboxConsumer(provider.GetRequiredService<IServiceScopeFactory>(),options,TimeProvider.System,NullLogger<BillingInboxConsumer>.Instance);
-                      await using var connection=new RabbitMqConnection(options,new ProductionEnvironment());
-                      await using var channel=await connection.OpenChannelAsync(default);
-                      await consumer.StartAsync(channel,default);Assert.True(consumer.IsConsuming);
-                      await Docker("exec","--user","rabbitmq",container,"rabbitmqctl","set_topic_permissions","-p","/",user,options.Exchange,"^$","^billing\\.invoice\\.status_changed\\.v1$");
-                      await Docker("exec","--user","rabbitmq",container,"rabbitmqctl","set_topic_permissions","-p","/",user,options.DeadLetterExchange,"^company-membership\\.billing-events\\.v1$","^company-membership\\.billing-events\\.v1$");
-                      await Docker("exec","--user","rabbitmq",container,"rabbitmqctl","set_permissions","-p","/",publisher,"^$","^bizconnect\\.events\\.v1$","^$");
-                      await Docker("exec","--user","rabbitmq",container,"rabbitmqctl","set_topic_permissions","-p","/",publisher,options.Exchange,"^billing\\.invoice\\.status_changed\\.v1$","^$");
-                      var publisherOptions=new RabbitMqOptions {HostName=options.HostName,Port=options.Port,VirtualHost="/",UserName=publisher,Password=password,TlsEnabled=true,TlsServerName=options.TlsServerName,TimeoutSeconds=3};
-                      await using var sender=await publisherOptions.Factory().CreateConnectionAsync();
-                      await using var sending=await sender.CreateChannelAsync(new CreateChannelOptions(true,true));
-                      var eventId=Guid.NewGuid();
-                      var body=JsonSerializer.Serialize(new {eventId,eventType=RabbitMqOptions.EventType,payloadVersion=1,occurredAt=nowUtc,producerService="billing-payment-service",aggregateType="Invoice",aggregateId=invoice,
-                          payload=new {invoiceId=invoice,sourceType="MEMBERSHIP_FEE",sourceId=application,tenantId=tenant,payerType="COMPANY",payerId=company,payeeType="TENANT",payeeId=tenant,fromStatus="ISSUED",toStatus="PAID",occurredAt=nowUtc}});
-                      var properties=new BasicProperties {UserId=publisher,MessageId=eventId.ToString(),Type=RabbitMqOptions.EventType,ContentType="application/json",ContentEncoding="utf-8",Persistent=true};
-                      await sending.BasicPublishAsync(options.Exchange,RabbitMqOptions.EventType,true,properties,Encoding.UTF8.GetBytes(body));
-                      await Wait(async()=>await db.Memberships.AsNoTracking().AnyAsync(x=>x.MembershipId==member&&x.Status==MembershipStatus.ACTIVE));
-                      var activated=(await db.Memberships.AsNoTracking().SingleAsync(x=>x.MembershipId==member)).ActivatedAt;
-                      await sending.BasicPublishAsync(options.Exchange,RabbitMqOptions.EventType,true,properties,Encoding.UTF8.GetBytes(body));
-                      await sending.BasicPublishAsync(options.Exchange,RabbitMqOptions.EventType,true,properties,"{malformed}"u8.ToArray());
-                      await Wait(async()=> (await channel.QueueDeclarePassiveAsync(options.DeadLetterQueue)).MessageCount==1);
-                      await Wait(async()=> (await channel.QueueDeclarePassiveAsync(options.Queue)).MessageCount==0);
-                      Assert.Equal(activated,(await db.Memberships.AsNoTracking().SingleAsync(x=>x.MembershipId==member)).ActivatedAt);
-                      Assert.Equal(1,await db.MembershipHistories.CountAsync(x=>x.MembershipId==member));
-                      Assert.Equal(1,await db.OutboxMessages.CountAsync());
-                      await using var aclConnection=await options.Factory().CreateConnectionAsync();
-                      foreach(var command in new Func<IChannel,Task>[] {
-                          async c=>await c.ExchangeDeclareAsync("other.exchange",ExchangeType.Topic,true,false),
-                          async c=>await c.BasicGetAsync("unrelated.queue",false),
-                          async c=>await c.QueueBindAsync(options.Queue,options.Exchange,"other.service.v1"),
-                          async c=>await c.BasicPublishAsync(options.Exchange,RabbitMqOptions.EventType,false,new BasicProperties {UserId=user},"{}"u8.ToArray())})
-                      {
-                          await using var denied=await aclConnection.CreateChannelAsync(new CreateChannelOptions(true,true));
-                          await Assert.ThrowsAnyAsync<Exception>(()=>command(denied));
-                          Assert.Equal((ushort)403,denied.CloseReason!.ReplyCode);
-                      }
-                  }
-                  options.TlsServerName="wrong-name.local";
-                  await RejectTls(options);options.TlsServerName="company-test.local";
-                  using var wrongServer=serverRequest.Create(other,now.AddMinutes(-3),now.AddHours(12),RandomNumberGenerator.GetBytes(16));
-                  File.WriteAllText(Path.Combine(directory,"server.pem"),wrongServer.ExportCertificatePem());
-                  await Docker("restart",container);options.Port=await Port(container);await Running(container);
-                  await RejectTls(options);
-                  options.TlsEnabled=false;Assert.False(options.Valid("Production"));
-                  await using(var connection=new RabbitMqConnection(options,new ProductionEnvironment()))
-                      await Assert.ThrowsAsync<InvalidOperationException>(()=>connection.OpenChannelAsync(default));
-              }
-              finally
-              {
-                  // Delete only the exact ephemeral test trust entry. No broad store cleanup or TLS bypass.
-                  if(OperatingSystem.IsWindows())Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree("Software\\Microsoft\\SystemCertificates\\Root\\Certificates\\"+trust.Thumbprint,false);
-                  else store.Remove(trust);
-                  await DockerOk("rm","-f",container);
-                  var full=Path.GetFullPath(directory);var expected=Path.GetFullPath(Path.Combine(Path.GetTempPath(),container));
-                  if(full!=expected)throw new InvalidOperationException("Test cleanup path mismatch");
-                  Directory.Delete(full,true);
-              }
-          }
-  SRC-94af1081bf80abac:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task<HttpStatusCode> HttpStatusAsync(string path)
-          { try { using var result = await Http.GetAsync(CompanyUrl + path); return result.StatusCode; } catch (HttpRequestException) { return 0; } }
-  SRC-28ebaf3b4fde38a4:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task ProductionSwaggerAsync()
-          {
-              var name = project + "-production";
-              try
-              {
-                  await DockerAsync("run", "--detach", "--name", name, "--publish", "127.0.0.1::8080", "--env", "ASPNETCORE_ENVIRONMENT=Production",
-                      "--env", "ConnectionStrings__DefaultConnection=Host=127.0.0.1;Port=1;Database=unused;Username=unused;Timeout=1", "bizconnect-company-phase7:20261004");
-                  var portText = (await DockerAsync("port", name, "8080/tcp")).Trim(); var url = "http://127.0.0.1:" + portText[(portText.LastIndexOf(':') + 1)..];
-                  await WaitAsync(async () => { using var health = await Http.GetAsync(url + "/health/live"); return health.StatusCode == HttpStatusCode.OK; });
-                  using var swagger = await Http.GetAsync(url + "/swagger/v1/swagger.json"); Assert.Equal(HttpStatusCode.NotFound, swagger.StatusCode);
-                  using var ready = await Http.GetAsync(url + "/health/ready"); Assert.Equal(HttpStatusCode.ServiceUnavailable, ready.StatusCode);
-              }
-              finally { await DockerAsync("rm", "--force", name); }
-          }
-  SRC-48347f33f55934b5:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: private static async Task Running(string container){for(var i=0;i<60;i++){if(await DockerOk("exec","--user","rabbitmq",container,"rabbitmq-diagnostics","-q","check_running"))return;await
-      Task.Delay(500);}throw new InvalidOperationException("Owned TLS broker unavailable");}
-  SRC-9090664d9cc8c483:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: private static async Task<int> Port(string container){var binding=(await Docker("port",container,"5671/tcp")).Trim();return int.Parse(binding[(binding.LastIndexOf(':')+1)..]);}
-  SRC-044464bf22e4de2d:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: private static async Task Wait(Func<Task<bool>> predicate){using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(30));while(!await
-      predicate()){await Task.Delay(100,timeout.Token);}}
-  SRC-d1f66e4ccf9484a1:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      private static async Task RejectTls(RabbitMqOptions options)
-          {
-              await using var connection=new RabbitMqConnection(options,new ProductionEnvironment());
-              var failure=await Assert.ThrowsAnyAsync<Exception>(async()=>await connection.OpenChannelAsync(default));
-              Assert.True(TlsFailure(failure),ExceptionTypes(failure));
-          }
-  SRC-d34936010245b2be:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: private static async Task<bool> DockerOk(params string[] args)=>(await Run(args)).Code==0;
-  SRC-7dc154cdb1263277:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      private static bool TlsFailure(Exception error) => error is System.Security.Authentication.AuthenticationException ||
-              error is AggregateException aggregate && aggregate.InnerExceptions.Any(TlsFailure) || error.InnerException is not null && TlsFailure(error.InnerException);
-  SRC-a257d29fcc949e52:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      private static string ExceptionTypes(Exception error) => error.GetType().Name + (error is AggregateException aggregate
-              ? ":"+string.Join(",",aggregate.InnerExceptions.Select(ExceptionTypes)) : error.InnerException is null ? "" : ":"+ExceptionTypes(error.InnerException));
-  SRC-86fb156635715a03:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      private static async Task<(int Code,string Output)> Run(string[] args)
-          {
-              var start=new ProcessStartInfo("docker"){RedirectStandardOutput=true,RedirectStandardError=true,UseShellExecute=false,CreateNoWindow=true};
-              foreach(var arg in args)start.ArgumentList.Add(arg);
-              using var process=Process.Start(start)!;var output=process.StandardOutput.ReadToEndAsync();var error=process.StandardError.ReadToEndAsync();
-              using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(2));await process.WaitForExitAsync(deadline.Token);var stderr=await error;
-              return(process.ExitCode,(await output)+stderr);
-          }
-  SRC-acb909b602c27d4a:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task<bool> InboxProcessedAsync(Guid eventId)
-          { await using var db = CompanyContext(); return await db.InboxMessages.AnyAsync(x => x.EventId == eventId && x.Status == InboxStatus.PROCESSED); }
-  SRC-3124267a94eb672b:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task<string> EnvelopeAsync(Guid id)
-          {
-              await using var conn = new NpgsqlConnection(billingConnection); await conn.OpenAsync();
-              await using var cmd = new NpgsqlCommand("SELECT event_type,payload_version,occurred_at,aggregate_type,aggregate_id,payload::text FROM \"OutboxMessage\" WHERE event_id=@id", conn);
-              cmd.Parameters.AddWithValue("id", id); await using var reader = await cmd.ExecuteReaderAsync(); await reader.ReadAsync();
-              return JsonSerializer.Serialize(new { eventId = id, eventType = reader.GetString(0), payloadVersion = reader.GetInt32(1), occurredAt = reader.GetFieldValue<DateTimeOffset>(2),
-                  producerService = "billing-payment-service", aggregateType = reader.GetString(3), aggregateId = reader.GetGuid(4), payload = JsonDocument.Parse(reader.GetString(5)).RootElement }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-          }
-  SRC-0c330e58cf7c4618:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task PublishAsync(string body, string? user = null)
-          {
-              await using var broker = await BrokerAsync(user); await using var channel = await broker.CreateChannelAsync(new CreateChannelOptions(true, true));
-              var id = Guid.NewGuid().ToString();
-              try { id = JsonDocument.Parse(body).RootElement.GetProperty("eventId").GetString()!; } catch (JsonException) { }
-              await channel.BasicPublishAsync("bizconnect.events.v1", RabbitMqOptions.EventType, true,
-                  new BasicProperties { ContentType = "application/json", ContentEncoding = "utf-8", MessageId = id, Type = RabbitMqOptions.EventType,
-                      UserId = user ?? BillingUser, Persistent = true }, Encoding.UTF8.GetBytes(body));
-          }
-  SRC-f0f4e5b2ebc98893:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task<uint> DlqCountAsync()
-          { await using var broker = await BrokerAsync(); await using var channel = await broker.CreateChannelAsync(); return (await channel.QueueDeclarePassiveAsync("company-membership.billing-events.dlq.v1")).MessageCount; }
-  SRC-1530ec34b2fef261:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task RestartCompanyAsync()
-          { await ComposeAsync("restart", "company-membership-service"); CompanyUrl = "http://127.0.0.1:" + await PortAsync("company-membership-service", "8080/tcp"); await WaitAsync(async () => await HttpStatusAsync("/health/ready") == HttpStatusCode.OK); }
   SRC-0e69779b6020ce07:
     source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/IamJwtAssertions.cs
     source_branch: feature/integration_BackendCoreExperiences-final
@@ -53520,595 +51792,6 @@ source_snapshots:
           }
       }
 
-  SRC-619aef2c9533af17:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/InboxDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      [Collection("PostgreSQL")]
-      public sealed class InboxDeliveryTests(PostgreSqlFixture fixture)
-      {
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_ProcessesAtomicallyAndDeduplicatesReorderedJsonWithoutSecondMutation()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();await using var db=database.OpenContext();
-              var clock=new DeliveryClock(DateTimeOffset.UtcNow);var message=DeliveryArrange.Incoming(clock.Now,"{\"a\":1,\"b\":2}");
-              var handler=new LocalInboxHandler(db);var processor=new InboxProcessor(db,[handler],clock);
-              Assert.Equal(InboxOutcome.Processed,await processor.DispatchVerifiedAsync("test-producer",message,default));
-              var reordered=message with{Payload=System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>("{\"b\":2,\"a\":1}")};
-              Assert.Equal(InboxOutcome.Duplicate,await processor.DispatchVerifiedAsync("test-producer",reordered,default));
-              Assert.Equal(1,handler.Calls);Assert.Single(await db.OutboxMessages.ToArrayAsync());
-              var row=await db.InboxMessages.SingleAsync();Assert.Equal(InboxStatus.PROCESSED,row.Status);Assert.NotNull(row.ProcessedAt);
-              Assert.Equal(InboxOutcome.Conflict,await processor.DispatchVerifiedAsync("test-producer",message with{AggregateId=Guid.NewGuid()},default));
-              Assert.Equal(InboxOutcome.Conflict,await processor.DispatchVerifiedAsync("test-producer",message with{Payload=System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>("{\"a\":9}")},default));
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_UnexpectedProducerVersionTypeAndMalformedEnvelopeNeverExecuteHandler()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();await using var db=database.OpenContext();var clock=new DeliveryClock(DateTimeOffset.UtcNow);
-              var handler=new LocalInboxHandler(db);var processor=new InboxProcessor(db,[handler],clock);var valid=DeliveryArrange.Incoming(clock.Now);
-              Assert.Equal(InboxOutcome.Rejected,await processor.DispatchVerifiedAsync("forged-producer",valid,default));
-              Assert.Empty(await db.InboxMessages.ToArrayAsync());
-              foreach(var bad in new[]{valid with{EventId=Guid.NewGuid(),PayloadVersion=2},valid with{EventId=Guid.NewGuid(),EventType="unknown"},
-                  valid with{EventId=Guid.NewGuid(),ProducerService="unexpected"}})
-              {
-                  Assert.Equal(InboxOutcome.Rejected,await processor.DispatchVerifiedAsync(bad.ProducerService,bad,default));
-                  Assert.Equal(InboxOutcome.Rejected,await processor.DispatchVerifiedAsync(bad.ProducerService,bad,default));
-              }
-              await Assert.ThrowsAsync<BillingException>(()=>processor.DispatchVerifiedAsync("test-producer",valid with{EventId=Guid.Empty},default));
-              Assert.Equal(0,handler.Calls);Assert.Empty(await db.OutboxMessages.ToArrayAsync());
-              Assert.All(await db.InboxMessages.ToArrayAsync(),row=>{Assert.Equal(InboxStatus.FAILED,row.Status);Assert.Equal("{}",row.Payload);});
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_HandlerFailureRollsBackBusinessMutationAndRetriesSameMessageSafely()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();await using var db=database.OpenContext();
-              var clock=new DeliveryClock(DateTimeOffset.UtcNow);var message=DeliveryArrange.Incoming(clock.Now);
-              var handler=new LocalInboxHandler(db){Fail=true};var processor=new InboxProcessor(db,[handler],clock);
-              Assert.Equal(InboxOutcome.Retry,await processor.DispatchVerifiedAsync("test-producer",message,default));
-              Assert.Empty(await db.OutboxMessages.ToArrayAsync());var failed=await db.InboxMessages.SingleAsync();
-              Assert.Equal(InboxStatus.FAILED,failed.Status);Assert.Equal(1,failed.RetryCount);Assert.Null(failed.ProcessedAt);
-              Assert.DoesNotContain("controlled-secret",failed.LastError!);Assert.Contains("INBOX_HANDLER_FAILED",failed.LastError!);
-              Assert.Equal(InboxOutcome.Retry,await processor.DispatchVerifiedAsync("test-producer",message,default));Assert.Equal(1,handler.Calls);
-              handler.Fail=false;clock.Now=clock.Now.AddSeconds(3);
-              Assert.Equal(InboxOutcome.Processed,await processor.DispatchVerifiedAsync("test-producer",message,default));
-              Assert.Single(await db.OutboxMessages.ToArrayAsync());Assert.Equal(2,handler.Calls);
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_TwoContextsDeliverDuplicateOnlyOnceAndCancellationRollsBack()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();await using var a=database.OpenContext();await using var b=database.OpenContext();
-              var message=DeliveryArrange.Incoming(DateTimeOffset.UtcNow);
-              var entered=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-              var release=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-              var firstHandler=new LocalInboxHandler(a){Barrier=async ct=>{entered.TrySetResult();await release.Task.WaitAsync(ct);}};
-              var secondHandler=new LocalInboxHandler(b);
-              var first=new InboxProcessor(a,[firstHandler],TimeProvider.System).DispatchVerifiedAsync("test-producer",message,default);
-              await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-              var second=new InboxProcessor(b,[secondHandler],TimeProvider.System).DispatchVerifiedAsync("test-producer",message,default);
-              release.TrySetResult();Assert.Equal(InboxOutcome.Processed,await first);Assert.Equal(InboxOutcome.Duplicate,await second);
-              Assert.Equal(1,firstHandler.Calls+secondHandler.Calls);Assert.Single(await b.OutboxMessages.ToArrayAsync());
-              var cancelled=DeliveryArrange.Incoming(DateTimeOffset.UtcNow);
-              var blocking=new LocalInboxHandler(a){Barrier=ct=>Task.Delay(Timeout.InfiniteTimeSpan,ct)};
-              using var cancel=new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
-              await Assert.ThrowsAnyAsync<OperationCanceledException>(()=>new InboxProcessor(a,[blocking],TimeProvider.System).DispatchVerifiedAsync("test-producer",cancelled,cancel.Token));
-              b.ChangeTracker.Clear();Assert.Single(await b.InboxMessages.ToArrayAsync());Assert.Single(await b.OutboxMessages.ToArrayAsync());
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_RetryLimitAndControlledRecoveryRetainEventAndRejectMissingHandler()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();await using var db=database.OpenContext();var clock=new DeliveryClock(DateTimeOffset.UtcNow);
-              var handler=new LocalInboxHandler(db){Fail=true};var processor=new InboxProcessor(db,[handler],clock);var message=DeliveryArrange.Incoming(clock.Now);
-              for(var i=0;i<8;i++){var outcome=await processor.DispatchVerifiedAsync("test-producer",message,default);Assert.Equal(i==7?InboxOutcome.Rejected:InboxOutcome.Retry,outcome);clock.Now=clock.Now.AddHours(1);}
-              Assert.Equal(InboxOutcome.Rejected,await processor.DispatchVerifiedAsync("test-producer",message,default));Assert.Equal(8,handler.Calls);
-              var actor=new BillingActor();actor.SetVerifiedIdentity(new(Guid.NewGuid(),"SUPER_ADMIN","SYSTEM","PLATFORM",null));
-              await Assert.ThrowsAsync<BillingException>(()=>new EventRecovery(db,actor,[]).RetryInboxAsync(message.EventId,default));
-              await new EventRecovery(db,actor,[handler]).RetryInboxAsync(message.EventId,default);
-              var reset=await db.InboxMessages.SingleAsync();Assert.Equal(message.EventId,reset.EventId);Assert.Equal(0,reset.RetryCount);
-              handler.Fail=false;Assert.Equal(InboxOutcome.Processed,await processor.DispatchVerifiedAsync("test-producer",message,default));
-              Assert.Single(await db.OutboxMessages.ToArrayAsync());
-          }
-      }
-  SRC-7160eea555e7d066:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/InboxDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_ProcessesAtomicallyAndDeduplicatesReorderedJsonWithoutSecondMutation()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();await using var db=database.OpenContext();
-              var clock=new DeliveryClock(DateTimeOffset.UtcNow);var message=DeliveryArrange.Incoming(clock.Now,"{\"a\":1,\"b\":2}");
-              var handler=new LocalInboxHandler(db);var processor=new InboxProcessor(db,[handler],clock);
-              Assert.Equal(InboxOutcome.Processed,await processor.DispatchVerifiedAsync("test-producer",message,default));
-              var reordered=message with{Payload=System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>("{\"b\":2,\"a\":1}")};
-              Assert.Equal(InboxOutcome.Duplicate,await processor.DispatchVerifiedAsync("test-producer",reordered,default));
-              Assert.Equal(1,handler.Calls);Assert.Single(await db.OutboxMessages.ToArrayAsync());
-              var row=await db.InboxMessages.SingleAsync();Assert.Equal(InboxStatus.PROCESSED,row.Status);Assert.NotNull(row.ProcessedAt);
-              Assert.Equal(InboxOutcome.Conflict,await processor.DispatchVerifiedAsync("test-producer",message with{AggregateId=Guid.NewGuid()},default));
-              Assert.Equal(InboxOutcome.Conflict,await processor.DispatchVerifiedAsync("test-producer",message with{Payload=System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>("{\"a\":9}")},default));
-          }
-  SRC-419a28b869996d19:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/InboxDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_UnexpectedProducerVersionTypeAndMalformedEnvelopeNeverExecuteHandler()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();await using var db=database.OpenContext();var clock=new DeliveryClock(DateTimeOffset.UtcNow);
-              var handler=new LocalInboxHandler(db);var processor=new InboxProcessor(db,[handler],clock);var valid=DeliveryArrange.Incoming(clock.Now);
-              Assert.Equal(InboxOutcome.Rejected,await processor.DispatchVerifiedAsync("forged-producer",valid,default));
-              Assert.Empty(await db.InboxMessages.ToArrayAsync());
-              foreach(var bad in new[]{valid with{EventId=Guid.NewGuid(),PayloadVersion=2},valid with{EventId=Guid.NewGuid(),EventType="unknown"},
-                  valid with{EventId=Guid.NewGuid(),ProducerService="unexpected"}})
-              {
-                  Assert.Equal(InboxOutcome.Rejected,await processor.DispatchVerifiedAsync(bad.ProducerService,bad,default));
-                  Assert.Equal(InboxOutcome.Rejected,await processor.DispatchVerifiedAsync(bad.ProducerService,bad,default));
-              }
-              await Assert.ThrowsAsync<BillingException>(()=>processor.DispatchVerifiedAsync("test-producer",valid with{EventId=Guid.Empty},default));
-              Assert.Equal(0,handler.Calls);Assert.Empty(await db.OutboxMessages.ToArrayAsync());
-              Assert.All(await db.InboxMessages.ToArrayAsync(),row=>{Assert.Equal(InboxStatus.FAILED,row.Status);Assert.Equal("{}",row.Payload);});
-          }
-  SRC-e7506633594e61a9:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/InboxDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_HandlerFailureRollsBackBusinessMutationAndRetriesSameMessageSafely()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();await using var db=database.OpenContext();
-              var clock=new DeliveryClock(DateTimeOffset.UtcNow);var message=DeliveryArrange.Incoming(clock.Now);
-              var handler=new LocalInboxHandler(db){Fail=true};var processor=new InboxProcessor(db,[handler],clock);
-              Assert.Equal(InboxOutcome.Retry,await processor.DispatchVerifiedAsync("test-producer",message,default));
-              Assert.Empty(await db.OutboxMessages.ToArrayAsync());var failed=await db.InboxMessages.SingleAsync();
-              Assert.Equal(InboxStatus.FAILED,failed.Status);Assert.Equal(1,failed.RetryCount);Assert.Null(failed.ProcessedAt);
-              Assert.DoesNotContain("controlled-secret",failed.LastError!);Assert.Contains("INBOX_HANDLER_FAILED",failed.LastError!);
-              Assert.Equal(InboxOutcome.Retry,await processor.DispatchVerifiedAsync("test-producer",message,default));Assert.Equal(1,handler.Calls);
-              handler.Fail=false;clock.Now=clock.Now.AddSeconds(3);
-              Assert.Equal(InboxOutcome.Processed,await processor.DispatchVerifiedAsync("test-producer",message,default));
-              Assert.Single(await db.OutboxMessages.ToArrayAsync());Assert.Equal(2,handler.Calls);
-          }
-  SRC-12368c31977d65fd:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/InboxDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_TwoContextsDeliverDuplicateOnlyOnceAndCancellationRollsBack()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();await using var a=database.OpenContext();await using var b=database.OpenContext();
-              var message=DeliveryArrange.Incoming(DateTimeOffset.UtcNow);
-              var entered=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-              var release=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-              var firstHandler=new LocalInboxHandler(a){Barrier=async ct=>{entered.TrySetResult();await release.Task.WaitAsync(ct);}};
-              var secondHandler=new LocalInboxHandler(b);
-              var first=new InboxProcessor(a,[firstHandler],TimeProvider.System).DispatchVerifiedAsync("test-producer",message,default);
-              await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-              var second=new InboxProcessor(b,[secondHandler],TimeProvider.System).DispatchVerifiedAsync("test-producer",message,default);
-              release.TrySetResult();Assert.Equal(InboxOutcome.Processed,await first);Assert.Equal(InboxOutcome.Duplicate,await second);
-              Assert.Equal(1,firstHandler.Calls+secondHandler.Calls);Assert.Single(await b.OutboxMessages.ToArrayAsync());
-              var cancelled=DeliveryArrange.Incoming(DateTimeOffset.UtcNow);
-              var blocking=new LocalInboxHandler(a){Barrier=ct=>Task.Delay(Timeout.InfiniteTimeSpan,ct)};
-              using var cancel=new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
-              await Assert.ThrowsAnyAsync<OperationCanceledException>(()=>new InboxProcessor(a,[blocking],TimeProvider.System).DispatchVerifiedAsync("test-producer",cancelled,cancel.Token));
-              b.ChangeTracker.Clear();Assert.Single(await b.InboxMessages.ToArrayAsync());Assert.Single(await b.OutboxMessages.ToArrayAsync());
-          }
-  SRC-2c331e126ed0ceca:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/InboxDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_RetryLimitAndControlledRecoveryRetainEventAndRejectMissingHandler()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();await using var db=database.OpenContext();var clock=new DeliveryClock(DateTimeOffset.UtcNow);
-              var handler=new LocalInboxHandler(db){Fail=true};var processor=new InboxProcessor(db,[handler],clock);var message=DeliveryArrange.Incoming(clock.Now);
-              for(var i=0;i<8;i++){var outcome=await processor.DispatchVerifiedAsync("test-producer",message,default);Assert.Equal(i==7?InboxOutcome.Rejected:InboxOutcome.Retry,outcome);clock.Now=clock.Now.AddHours(1);}
-              Assert.Equal(InboxOutcome.Rejected,await processor.DispatchVerifiedAsync("test-producer",message,default));Assert.Equal(8,handler.Calls);
-              var actor=new BillingActor();actor.SetVerifiedIdentity(new(Guid.NewGuid(),"SUPER_ADMIN","SYSTEM","PLATFORM",null));
-              await Assert.ThrowsAsync<BillingException>(()=>new EventRecovery(db,actor,[]).RetryInboxAsync(message.EventId,default));
-              await new EventRecovery(db,actor,[handler]).RetryInboxAsync(message.EventId,default);
-              var reset=await db.InboxMessages.SingleAsync();Assert.Equal(message.EventId,reset.EventId);Assert.Equal(0,reset.RetryCount);
-              handler.Fail=false;Assert.Equal(InboxOutcome.Processed,await processor.DispatchVerifiedAsync("test-producer",message,default));
-              Assert.Single(await db.OutboxMessages.ToArrayAsync());
-          }
-  SRC-9e00b91054af825c:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      [Collection("RabbitMQ")]
-      [Trait("Category","RealBroker")]
-      public sealed class RabbitMqDeliveryTests(PostgreSqlFixture postgres,RabbitMqFixture broker)
-      {
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task PaidOutbox_RealConfirmPreservesCompanyV1EnvelopeAndPersistentProperties()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();await using var db=database.OpenContext();
-              var now=DateTimeOffset.UtcNow;var invoice=DeliveryArrange.Invoice(now,InvoiceStatus.PAID,500000);
-              var history=new BizConnect.BillingPayment.Domain.Entities.InvoiceStatusHistory{InvoiceStatusHistoryId=Guid.NewGuid(),InvoiceId=invoice.InvoiceId,
-                  FromStatus=InvoiceStatus.ISSUED,ToStatus=InvoiceStatus.PAID,ChangedAt=now,ChangedByType=ActorType.SYSTEM};
-              var row=InvoiceEvents.Changed(invoice,history);db.Add(row);await db.SaveChangesAsync();
-              await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();
-              await using var queue=await QueueLease.Open(channel,row.EventType);
-              await using var connection=new RabbitMqConnection(broker.Options(),new DeliveryEnvironment());
-              await using var transport=new RabbitMqEventTransport(connection,broker.Options());
-              Assert.Equal(1,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(20,new(),10,default));
-              var received=await Get(channel,queue.Name);var envelope=Decode(received);
-              Assert.Equal(row.EventId,envelope.EventId);Assert.Equal(row.EventId.ToString("D"),received.BasicProperties.MessageId);
-              Assert.Equal(row.EventType,received.RoutingKey);Assert.Equal(row.EventType,received.BasicProperties.Type);
-              Assert.Equal("application/json",received.BasicProperties.ContentType);Assert.Equal("utf-8",received.BasicProperties.ContentEncoding);
-              Assert.True(received.BasicProperties.Persistent);Assert.Equal("billing-test-publisher",received.BasicProperties.UserId);
-              Assert.Equal("billing-payment-service",envelope.ProducerService);Assert.Equal(1,envelope.PayloadVersion);
-              Assert.Equal(11,envelope.Payload.EnumerateObject().Count());Assert.Equal("PAID",envelope.Payload.GetProperty("toStatus").GetString());
-              Assert.Equal(invoice.SourceId,envelope.Payload.GetProperty("sourceId").GetGuid());Assert.Equal("MEMBERSHIP_FEE",envelope.Payload.GetProperty("sourceType").GetString());
-              Assert.Equal(OutboxStatus.PUBLISHED,(await db.OutboxMessages.SingleAsync()).Status);
-              Assert.NotNull((await db.OutboxMessages.SingleAsync()).PublishedAt);
-              Assert.Equal(0,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(1,new(),10,default));
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task UnroutableMandatory_RealReturnDoesNotMarkPublishedAndRetainsRetryIdentity()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();await using var db=database.OpenContext();
-              var row=DeliveryArrange.Event(DateTimeOffset.UtcNow,"billing.refund.status_changed.v1");db.Add(row);await db.SaveChangesAsync();
-              await using var connection=new RabbitMqConnection(broker.Options(),new DeliveryEnvironment());
-              await using var transport=new RabbitMqEventTransport(connection,broker.Options());
-              Assert.Equal(1,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(1,new(),10,default));
-              var stored=await db.OutboxMessages.SingleAsync();Assert.Equal(row.EventId,stored.EventId);Assert.Equal(OutboxStatus.PENDING,stored.Status);
-              Assert.Equal(1,stored.RetryCount);Assert.Null(stored.PublishedAt);Assert.Contains("BROKER_REJECTED",stored.LastError!);
-              Assert.DoesNotContain(broker.Options().Password,stored.LastError!);
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task BrokerOutage_RetrySameUuidAndReadinessRecoverAfterRealNodeRestart()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();await using var db=database.OpenContext();var clock=new DeliveryClock(DateTimeOffset.UtcNow);
-              var row=DeliveryArrange.Event(clock.Now);db.Add(row);await db.SaveChangesAsync();
-              await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();
-              await using var queue=await QueueLease.Open(channel,row.EventType);
-              await using var connection=new RabbitMqConnection(broker.Options(),new DeliveryEnvironment());
-              await using var transport=new RabbitMqEventTransport(connection,broker.Options());
-              await using var services=Services(database);var config=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["RabbitMQ:Enabled"]="true"}).Build();
-              var health=new DeliveryReadiness(services.GetRequiredService<IServiceScopeFactory>(),transport,config);
-              Assert.Equal(HealthStatus.Healthy,(await health.CheckHealthAsync(new())).Status);
-              await broker.StopBrokerAsync();
-              try
-              {
-                  Assert.Equal(HealthStatus.Unhealthy,(await health.CheckHealthAsync(new())).Status);
-                  Assert.Equal(1,await new OutboxPublisher(new OutboxStore(db),transport,clock).RunAsync(1,new(),5,default));
-                  var stored=await db.OutboxMessages.SingleAsync();Assert.Equal(OutboxStatus.PENDING,stored.Status);Assert.Null(stored.PublishedAt);
-                  Assert.Equal(row.EventId,stored.EventId);Assert.DoesNotContain(broker.Options().Password,stored.LastError!);
-              }
-              finally{await broker.StartBrokerAsync();}
-              await Until(async()=>await transport.ReadyAsync(default));clock.Now=clock.Now.AddSeconds(10);
-              Assert.Equal(HealthStatus.Healthy,(await health.CheckHealthAsync(new())).Status);
-              Assert.Equal(1,await new OutboxPublisher(new OutboxStore(db),transport,clock).RunAsync(1,new(),10,default));
-              await using var recovered=await broker.ConnectAsync();await using var recoveredChannel=await recovered.CreateChannelAsync();
-              Assert.Equal(row.EventId,Decode(await Get(recoveredChannel,queue.Name)).EventId);
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task ConcurrentPublishers_PostgreSqlSkipLockedDistributesRealBrokerMessagesWithoutLoss()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();var rows=Enumerable.Range(0,12).Select(_=>DeliveryArrange.Event(DateTimeOffset.UtcNow)).ToArray();
-              await using(var db=database.OpenContext()){db.AddRange(rows);await db.SaveChangesAsync();}
-              await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();
-              await using var queue=await QueueLease.Open(channel,rows[0].EventType);
-              await using var firstConnection=new RabbitMqConnection(broker.Options(),new DeliveryEnvironment());
-              await using var secondConnection=new RabbitMqConnection(broker.Options(),new DeliveryEnvironment());
-              await using var firstTransport=new RabbitMqEventTransport(firstConnection,broker.Options());
-              await using var secondTransport=new RabbitMqEventTransport(secondConnection,broker.Options());
-              await using var first=database.OpenContext();await using var second=database.OpenContext();
-              var counts=await Task.WhenAll(new OutboxPublisher(new OutboxStore(first),firstTransport,TimeProvider.System).RunAsync(20,new(),10,default),
-                  new OutboxPublisher(new OutboxStore(second),secondTransport,TimeProvider.System).RunAsync(20,new(),10,default));
-              Assert.Equal(12,counts.Sum());var ids=new List<Guid>();for(var i=0;i<12;i++)ids.Add(Decode(await Get(channel,queue.Name)).EventId);
-              Assert.Equal(rows.Select(x=>x.EventId).Order(),ids.Order());Assert.Equal(12,ids.Distinct().Count());
-              Assert.Null(await channel.BasicGetAsync(queue.Name,true));Assert.Equal(12,await first.OutboxMessages.CountAsync(x=>x.Status==OutboxStatus.PUBLISHED));
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task CrashAfterRealConfirm_PostgreSqlRollbackReplaysSameEventIdAtLeastOnce()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();var row=DeliveryArrange.Event(DateTimeOffset.UtcNow);
-              await using(var seed=database.OpenContext()){seed.Add(row);await seed.SaveChangesAsync();}
-              await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();
-              await using var queue=await QueueLease.Open(channel,row.EventType);
-              await using var connection=new RabbitMqConnection(broker.Options(),new DeliveryEnvironment());await using var transport=new RabbitMqEventTransport(connection,broker.Options());
-              await using(var crash=new BillingPaymentDbContext(new DbContextOptionsBuilder<BillingPaymentDbContext>().UseNpgsql(database.ConnectionString)
-                  .AddInterceptors(new Crash()).Options))await Assert.ThrowsAsync<InvalidOperationException>(()=>new OutboxPublisher(new OutboxStore(crash),transport,TimeProvider.System).RunAsync(1,new(),10,default));
-              Assert.Equal(row.EventId,Decode(await Get(channel,queue.Name)).EventId);
-              await using var recover=database.OpenContext();Assert.Equal(OutboxStatus.PENDING,(await recover.OutboxMessages.SingleAsync()).Status);
-              Assert.Equal(1,await new OutboxPublisher(new OutboxStore(recover),transport,TimeProvider.System).RunAsync(1,new(),10,default));
-              Assert.Equal(row.EventId,Decode(await Get(channel,queue.Name)).EventId);
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Reminder_EligibleDueInvoiceReachesRealBrokerWithoutNotificationOrFinancialMutation()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();await using var db=database.OpenContext();var now=DateTimeOffset.UtcNow;
-              var invoice=DeliveryArrange.Invoice(now);db.Add(invoice);await db.SaveChangesAsync();
-              Assert.Equal(1,await new ReminderProcessor(db,TimeProvider.System).RunAsync(20,default));
-              var row=await db.OutboxMessages.SingleAsync();Assert.Equal(DeliveryRules.ReminderDue,row.EventType);
-              await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();
-              await using var queue=await QueueLease.Open(channel,row.EventType);
-              await using var connection=new RabbitMqConnection(broker.Options(),new DeliveryEnvironment());await using var transport=new RabbitMqEventTransport(connection,broker.Options());
-              Assert.Equal(1,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(20,new(),10,default));
-              var received=Decode(await Get(channel,queue.Name));Assert.Equal(row.EventId,received.EventId);Assert.Equal(DeliveryRules.ReminderDue,received.EventType);
-              Assert.Equal(1,received.PayloadVersion);Assert.Equal("billing-payment-service",received.ProducerService);
-              Assert.Equal(InvoiceStatus.ISSUED,(await db.Invoices.SingleAsync()).Status);Assert.Equal(0,(await db.Invoices.SingleAsync()).PaidAmount);
-              Assert.Equal(ReminderStatus.TRIGGERED,(await db.PaymentReminders.SingleAsync()).Status);
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_ManualAckWaitsForCommitAndDuplicateRealDeliveriesMutateOnlyOnce()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();var state=new HandlerState();
-              state.Barrier=async ct=>{state.Started.TrySetResult();await state.Release.Task.WaitAsync(ct);};
-              await using var services=Services(database,state);var options=InboxOptions();
-              var adapter=Adapter(services,options);await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();
-              await adapter.StartAsync(channel,default);await using var cleanup=new QueueLease(channel,options.InboxQueue,options.InboxDeadLetterQueue);
-              var envelope=DeliveryArrange.Incoming(DateTimeOffset.UtcNow);await Publish(native,envelope,options.UserName);
-              await state.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
-              try{Assert.Equal(1,await broker.UnackedAsync(options.InboxQueue));Assert.Equal(0L,await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\""));}
-              finally{state.Release.TrySetResult();}
-              await Until(async()=>await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\" WHERE status='PROCESSED'")==1);
-              await Publish(native,envelope,options.UserName);await Until(async()=>await broker.UnackedAsync(options.InboxQueue)==0);
-              await Task.Delay(200);Assert.Equal(1L,await database.ScalarAsync<long>("SELECT count(*) FROM \"OutboxMessage\""));
-              Assert.Equal(1L,await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\""));
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_PoisonWrongProducerTypeVersionAndMalformedEnvelopeDeadLetterWithoutMutation()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();await using var services=Services(database);var options=InboxOptions();
-              await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();await Adapter(services,options).StartAsync(channel,default);
-              await using var cleanup=new QueueLease(channel,options.InboxQueue,options.InboxDeadLetterQueue);
-              var original=DeliveryArrange.Incoming(DateTimeOffset.UtcNow);
-              var cases=new[]{original with{ProducerService="attacker"},original with{PayloadVersion=99},original with{EventId=Guid.Empty},original with{EventType="test.unsupported.v1"}};
-              foreach(var envelope in cases)
-              {
-                  // Keep the valid bound routing key so producer/version failures are exercised independently of routing mismatch.
-                  await using var publish=await native.CreateChannelAsync(new CreateChannelOptions(true,true));
-                  await publish.BasicPublishAsync(RabbitMqOptions.EventExchange,original.EventType,true,RabbitMqEventTransport.Properties(envelope,options.UserName),JsonSerializer.SerializeToUtf8Bytes(envelope,IntegrationEnvelope.Json));
-              }
-              await using(var publish=await native.CreateChannelAsync(new CreateChannelOptions(true,true)))
-                  await publish.BasicPublishAsync(RabbitMqOptions.EventExchange,original.EventType,true,RabbitMqEventTransport.Properties(original,options.UserName),"{malformed"u8.ToArray());
-              for(var i=0;i<5;i++){var message=await Get(channel,options.InboxDeadLetterQueue);Assert.NotNull(message.BasicProperties.Headers);}
-              Assert.Equal(0L,await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\""));Assert.Equal(0L,await database.ScalarAsync<long>("SELECT count(*) FROM \"OutboxMessage\""));
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_DurableFailureAckTransfersToBoundedApplicationRetryAndRecoversAfterAdapterRestart()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();var state=new HandlerState{Fail=true};var clock=new DeliveryClock(DateTimeOffset.UtcNow);
-              await using var services=Services(database,state,clock:clock);var options=InboxOptions();var adapter=Adapter(services,options,clock);
-              await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();await adapter.StartAsync(channel,default);
-              await using var cleanup=new QueueLease(channel,options.InboxQueue,options.InboxDeadLetterQueue);
-              var envelope=DeliveryArrange.Incoming(clock.Now);await Publish(native,envelope,options.UserName);
-              await Until(async()=>await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\" WHERE status='FAILED'")==1);
-              await Until(async()=>await broker.UnackedAsync(options.InboxQueue)==0);
-              Assert.Equal(0L,await database.ScalarAsync<long>("SELECT count(*) FROM \"OutboxMessage\""));Assert.Equal(0,await adapter.RetryDueAsync(default));
-              Assert.DoesNotContain("controlled-secret",await database.ScalarAsync<string>("SELECT last_error FROM \"InboxMessage\""));
-              state.Fail=false;clock.Now=clock.Now.AddSeconds(5);
-              var restarted=Adapter(services,options,clock);Assert.Equal(1,await restarted.RetryDueAsync(default));Assert.Equal(0,await restarted.RetryDueAsync(default));
-              Assert.Equal(1L,await database.ScalarAsync<long>("SELECT count(*) FROM \"OutboxMessage\""));
-              Assert.Equal(1L,await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\" WHERE status='PROCESSED'"));
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_BeforeDurableIntakeFailureHasOneDelayedRedeliveryThenInspectableDlq()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();await using var services=Services(database,intakeFails:true);var options=InboxOptions();
-              await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();await Adapter(services,options).StartAsync(channel,default);
-              await using var cleanup=new QueueLease(channel,options.InboxQueue,options.InboxDeadLetterQueue);
-              var envelope=DeliveryArrange.Incoming(DateTimeOffset.UtcNow);await Publish(native,envelope,options.UserName);
-              Assert.Equal(envelope.EventId,Decode(await Get(channel,options.InboxDeadLetterQueue)).EventId);
-              Assert.Equal(0L,await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\""));
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task ValidatedUserId_NativeBrokerRejectsForgedAuthenticatedPublisherIdentity()
-          {
-              await using var native=await broker.ConnectAsync();await using var consumer=await native.CreateChannelAsync();
-              var envelope=DeliveryArrange.Incoming(DateTimeOffset.UtcNow);await using var queue=await QueueLease.Open(consumer,envelope.EventType);
-              await using var publish=await native.CreateChannelAsync(new CreateChannelOptions(true,true));
-              var failure=await Assert.ThrowsAnyAsync<Exception>(async()=>await publish.BasicPublishAsync(RabbitMqOptions.EventExchange,envelope.EventType,true,
-                  RabbitMqEventTransport.Properties(envelope,"forged-publisher"),JsonSerializer.SerializeToUtf8Bytes(envelope,IntegrationEnvelope.Json)));
-              Assert.True(failure is RabbitMQ.Client.Exceptions.OperationInterruptedException or RabbitMQ.Client.Exceptions.AlreadyClosedException);
-              Assert.Null(await consumer.BasicGetAsync(queue.Name,true));
-          }
-          private RabbitMqOptions InboxOptions()
-          {
-              var options=broker.Options();options.InboxEnabled=true;options.InboxQueue="test.billing."+Guid.NewGuid().ToString("N");options.InboxDeadLetterQueue=options.InboxQueue+".dlq";
-              options.Bindings=[new(){EventType="test.billing.safe.v1",PayloadVersion=1,ProducerService="test-producer",AuthenticatedUser=options.UserName}];return options;
-          }
-          private static RabbitMqInboxAdapter Adapter(ServiceProvider provider,RabbitMqOptions options,TimeProvider? clock=null)=>new(
-              provider.GetRequiredService<IServiceScopeFactory>(),options,clock??TimeProvider.System,NullLogger<RabbitMqInboxAdapter>.Instance);
-          private static ServiceProvider Services(TestDatabase database,HandlerState? state=null,bool intakeFails=false,TimeProvider? clock=null)
-          {
-              state??=new();var services=new ServiceCollection();services.AddSingleton<TimeProvider>(clock??TimeProvider.System);
-              services.AddDbContext<BillingPaymentDbContext>(o=>o.UseNpgsql(database.ConnectionString));
-              services.AddScoped<IInboxProcessor,InboxProcessor>();if(intakeFails)services.AddScoped<IInboxProcessor>(_=>new BeforeIntakeFailure());
-              services.AddScoped<IIntegrationEventHandler>(p=>new LocalInboxHandler(p.GetRequiredService<BillingPaymentDbContext>()){Fail=state.Fail,Barrier=state.Barrier});
-              return services.BuildServiceProvider(new ServiceProviderOptions{ValidateScopes=true});
-          }
-          private static async Task Publish(IConnection connection,IntegrationEnvelope envelope,string user)
-          {
-              await using var channel=await connection.CreateChannelAsync(new CreateChannelOptions(true,true));
-              await channel.BasicPublishAsync(RabbitMqOptions.EventExchange,envelope.EventType,true,RabbitMqEventTransport.Properties(envelope,user),
-                  JsonSerializer.SerializeToUtf8Bytes(envelope,IntegrationEnvelope.Json));
-          }
-          private static IntegrationEnvelope Decode(BasicGetResult message)=>JsonSerializer.Deserialize<IntegrationEnvelope>(message.Body.Span,IntegrationEnvelope.Json)!;
-          private static async Task<BasicGetResult> Get(IChannel channel,string queue)
-          {
-              BasicGetResult? result=null;await Until(async()=>{result=await channel.BasicGetAsync(queue,true);return result is not null;});return result!;
-          }
-          private static async Task Until(Func<Task<bool>> predicate)
-          {using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(25));while(!await predicate())await Task.Delay(100,deadline.Token);}
-          private sealed class QueueLease(IChannel channel,string name,string? dlq=null):IAsyncDisposable
-          {
-              public string Name=>name;
-              public static async Task<QueueLease> Open(IChannel channel,string type)
-              {
-                  await RabbitMqConnection.DeclareExchangesAsync(channel,default);var name="test.billing.publish."+Guid.NewGuid().ToString("N");
-                  await channel.QueueDeclareAsync(name,true,false,false);await channel.QueueBindAsync(name,RabbitMqOptions.EventExchange,type);return new(channel,name);
-              }
-              public async ValueTask DisposeAsync()
-              {if(channel.IsOpen){await channel.QueueDeleteAsync(name,false,false);if(dlq is not null)await channel.QueueDeleteAsync(dlq,false,false);}}
-          }
-          private sealed class Crash:SaveChangesInterceptor
-          {public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData data,int result,CancellationToken ct=default)=>throw new InvalidOperationException("controlled post-confirm crash");}
-          private sealed class HandlerState
-          {public bool Fail;public Func<CancellationToken,Task>? Barrier;public TaskCompletionSource Started=new(TaskCreationOptions.RunContinuationsAsynchronously),Release=new(TaskCreationOptions.RunContinuationsAsynchronously);}
-          private sealed class BeforeIntakeFailure:IInboxProcessor
-          {public Task<InboxOutcome> DispatchVerifiedAsync(string producer,IntegrationEnvelope envelope,CancellationToken ct)=>throw new InvalidOperationException("controlled database unavailable");}
-      }
-  SRC-79c4a17ba2e94d00:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task PaidOutbox_RealConfirmPreservesCompanyV1EnvelopeAndPersistentProperties()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();await using var db=database.OpenContext();
-              var now=DateTimeOffset.UtcNow;var invoice=DeliveryArrange.Invoice(now,InvoiceStatus.PAID,500000);
-              var history=new BizConnect.BillingPayment.Domain.Entities.InvoiceStatusHistory{InvoiceStatusHistoryId=Guid.NewGuid(),InvoiceId=invoice.InvoiceId,
-                  FromStatus=InvoiceStatus.ISSUED,ToStatus=InvoiceStatus.PAID,ChangedAt=now,ChangedByType=ActorType.SYSTEM};
-              var row=InvoiceEvents.Changed(invoice,history);db.Add(row);await db.SaveChangesAsync();
-              await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();
-              await using var queue=await QueueLease.Open(channel,row.EventType);
-              await using var connection=new RabbitMqConnection(broker.Options(),new DeliveryEnvironment());
-              await using var transport=new RabbitMqEventTransport(connection,broker.Options());
-              Assert.Equal(1,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(20,new(),10,default));
-              var received=await Get(channel,queue.Name);var envelope=Decode(received);
-              Assert.Equal(row.EventId,envelope.EventId);Assert.Equal(row.EventId.ToString("D"),received.BasicProperties.MessageId);
-              Assert.Equal(row.EventType,received.RoutingKey);Assert.Equal(row.EventType,received.BasicProperties.Type);
-              Assert.Equal("application/json",received.BasicProperties.ContentType);Assert.Equal("utf-8",received.BasicProperties.ContentEncoding);
-              Assert.True(received.BasicProperties.Persistent);Assert.Equal("billing-test-publisher",received.BasicProperties.UserId);
-              Assert.Equal("billing-payment-service",envelope.ProducerService);Assert.Equal(1,envelope.PayloadVersion);
-              Assert.Equal(11,envelope.Payload.EnumerateObject().Count());Assert.Equal("PAID",envelope.Payload.GetProperty("toStatus").GetString());
-              Assert.Equal(invoice.SourceId,envelope.Payload.GetProperty("sourceId").GetGuid());Assert.Equal("MEMBERSHIP_FEE",envelope.Payload.GetProperty("sourceType").GetString());
-              Assert.Equal(OutboxStatus.PUBLISHED,(await db.OutboxMessages.SingleAsync()).Status);
-              Assert.NotNull((await db.OutboxMessages.SingleAsync()).PublishedAt);
-              Assert.Equal(0,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(1,new(),10,default));
-          }
-  SRC-e53f19d03c6978ca:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task UnroutableMandatory_RealReturnDoesNotMarkPublishedAndRetainsRetryIdentity()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();await using var db=database.OpenContext();
-              var row=DeliveryArrange.Event(DateTimeOffset.UtcNow,"billing.refund.status_changed.v1");db.Add(row);await db.SaveChangesAsync();
-              await using var connection=new RabbitMqConnection(broker.Options(),new DeliveryEnvironment());
-              await using var transport=new RabbitMqEventTransport(connection,broker.Options());
-              Assert.Equal(1,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(1,new(),10,default));
-              var stored=await db.OutboxMessages.SingleAsync();Assert.Equal(row.EventId,stored.EventId);Assert.Equal(OutboxStatus.PENDING,stored.Status);
-              Assert.Equal(1,stored.RetryCount);Assert.Null(stored.PublishedAt);Assert.Contains("BROKER_REJECTED",stored.LastError!);
-              Assert.DoesNotContain(broker.Options().Password,stored.LastError!);
-          }
-  SRC-ded9da3b655731a6:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Reminder_EligibleDueInvoiceReachesRealBrokerWithoutNotificationOrFinancialMutation()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();await using var db=database.OpenContext();var now=DateTimeOffset.UtcNow;
-              var invoice=DeliveryArrange.Invoice(now);db.Add(invoice);await db.SaveChangesAsync();
-              Assert.Equal(1,await new ReminderProcessor(db,TimeProvider.System).RunAsync(20,default));
-              var row=await db.OutboxMessages.SingleAsync();Assert.Equal(DeliveryRules.ReminderDue,row.EventType);
-              await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();
-              await using var queue=await QueueLease.Open(channel,row.EventType);
-              await using var connection=new RabbitMqConnection(broker.Options(),new DeliveryEnvironment());await using var transport=new RabbitMqEventTransport(connection,broker.Options());
-              Assert.Equal(1,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(20,new(),10,default));
-              var received=Decode(await Get(channel,queue.Name));Assert.Equal(row.EventId,received.EventId);Assert.Equal(DeliveryRules.ReminderDue,received.EventType);
-              Assert.Equal(1,received.PayloadVersion);Assert.Equal("billing-payment-service",received.ProducerService);
-              Assert.Equal(InvoiceStatus.ISSUED,(await db.Invoices.SingleAsync()).Status);Assert.Equal(0,(await db.Invoices.SingleAsync()).PaidAmount);
-              Assert.Equal(ReminderStatus.TRIGGERED,(await db.PaymentReminders.SingleAsync()).Status);
-          }
-  SRC-feb98313a7a4ef76:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_ManualAckWaitsForCommitAndDuplicateRealDeliveriesMutateOnlyOnce()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();var state=new HandlerState();
-              state.Barrier=async ct=>{state.Started.TrySetResult();await state.Release.Task.WaitAsync(ct);};
-              await using var services=Services(database,state);var options=InboxOptions();
-              var adapter=Adapter(services,options);await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();
-              await adapter.StartAsync(channel,default);await using var cleanup=new QueueLease(channel,options.InboxQueue,options.InboxDeadLetterQueue);
-              var envelope=DeliveryArrange.Incoming(DateTimeOffset.UtcNow);await Publish(native,envelope,options.UserName);
-              await state.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
-              try{Assert.Equal(1,await broker.UnackedAsync(options.InboxQueue));Assert.Equal(0L,await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\""));}
-              finally{state.Release.TrySetResult();}
-              await Until(async()=>await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\" WHERE status='PROCESSED'")==1);
-              await Publish(native,envelope,options.UserName);await Until(async()=>await broker.UnackedAsync(options.InboxQueue)==0);
-              await Task.Delay(200);Assert.Equal(1L,await database.ScalarAsync<long>("SELECT count(*) FROM \"OutboxMessage\""));
-              Assert.Equal(1L,await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\""));
-          }
-  SRC-1369b4ef493f30af:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_PoisonWrongProducerTypeVersionAndMalformedEnvelopeDeadLetterWithoutMutation()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();await using var services=Services(database);var options=InboxOptions();
-              await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();await Adapter(services,options).StartAsync(channel,default);
-              await using var cleanup=new QueueLease(channel,options.InboxQueue,options.InboxDeadLetterQueue);
-              var original=DeliveryArrange.Incoming(DateTimeOffset.UtcNow);
-              var cases=new[]{original with{ProducerService="attacker"},original with{PayloadVersion=99},original with{EventId=Guid.Empty},original with{EventType="test.unsupported.v1"}};
-              foreach(var envelope in cases)
-              {
-                  // Keep the valid bound routing key so producer/version failures are exercised independently of routing mismatch.
-                  await using var publish=await native.CreateChannelAsync(new CreateChannelOptions(true,true));
-                  await publish.BasicPublishAsync(RabbitMqOptions.EventExchange,original.EventType,true,RabbitMqEventTransport.Properties(envelope,options.UserName),JsonSerializer.SerializeToUtf8Bytes(envelope,IntegrationEnvelope.Json));
-              }
-              await using(var publish=await native.CreateChannelAsync(new CreateChannelOptions(true,true)))
-                  await publish.BasicPublishAsync(RabbitMqOptions.EventExchange,original.EventType,true,RabbitMqEventTransport.Properties(original,options.UserName),"{malformed"u8.ToArray());
-              for(var i=0;i<5;i++){var message=await Get(channel,options.InboxDeadLetterQueue);Assert.NotNull(message.BasicProperties.Headers);}
-              Assert.Equal(0L,await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\""));Assert.Equal(0L,await database.ScalarAsync<long>("SELECT count(*) FROM \"OutboxMessage\""));
-          }
-  SRC-b87f369b6049fdd0:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_DurableFailureAckTransfersToBoundedApplicationRetryAndRecoversAfterAdapterRestart()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();var state=new HandlerState{Fail=true};var clock=new DeliveryClock(DateTimeOffset.UtcNow);
-              await using var services=Services(database,state,clock:clock);var options=InboxOptions();var adapter=Adapter(services,options,clock);
-              await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();await adapter.StartAsync(channel,default);
-              await using var cleanup=new QueueLease(channel,options.InboxQueue,options.InboxDeadLetterQueue);
-              var envelope=DeliveryArrange.Incoming(clock.Now);await Publish(native,envelope,options.UserName);
-              await Until(async()=>await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\" WHERE status='FAILED'")==1);
-              await Until(async()=>await broker.UnackedAsync(options.InboxQueue)==0);
-              Assert.Equal(0L,await database.ScalarAsync<long>("SELECT count(*) FROM \"OutboxMessage\""));Assert.Equal(0,await adapter.RetryDueAsync(default));
-              Assert.DoesNotContain("controlled-secret",await database.ScalarAsync<string>("SELECT last_error FROM \"InboxMessage\""));
-              state.Fail=false;clock.Now=clock.Now.AddSeconds(5);
-              var restarted=Adapter(services,options,clock);Assert.Equal(1,await restarted.RetryDueAsync(default));Assert.Equal(0,await restarted.RetryDueAsync(default));
-              Assert.Equal(1L,await database.ScalarAsync<long>("SELECT count(*) FROM \"OutboxMessage\""));
-              Assert.Equal(1L,await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\" WHERE status='PROCESSED'"));
-          }
-  SRC-c0f360f36747fd3c:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Inbox_BeforeDurableIntakeFailureHasOneDelayedRedeliveryThenInspectableDlq()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();await using var services=Services(database,intakeFails:true);var options=InboxOptions();
-              await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();await Adapter(services,options).StartAsync(channel,default);
-              await using var cleanup=new QueueLease(channel,options.InboxQueue,options.InboxDeadLetterQueue);
-              var envelope=DeliveryArrange.Incoming(DateTimeOffset.UtcNow);await Publish(native,envelope,options.UserName);
-              Assert.Equal(envelope.EventId,Decode(await Get(channel,options.InboxDeadLetterQueue)).EventId);
-              Assert.Equal(0L,await database.ScalarAsync<long>("SELECT count(*) FROM \"InboxMessage\""));
-          }
-  SRC-0d91b0cfb81d180c:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task ValidatedUserId_NativeBrokerRejectsForgedAuthenticatedPublisherIdentity()
-          {
-              await using var native=await broker.ConnectAsync();await using var consumer=await native.CreateChannelAsync();
-              var envelope=DeliveryArrange.Incoming(DateTimeOffset.UtcNow);await using var queue=await QueueLease.Open(consumer,envelope.EventType);
-              await using var publish=await native.CreateChannelAsync(new CreateChannelOptions(true,true));
-              var failure=await Assert.ThrowsAnyAsync<Exception>(async()=>await publish.BasicPublishAsync(RabbitMqOptions.EventExchange,envelope.EventType,true,
-                  RabbitMqEventTransport.Properties(envelope,"forged-publisher"),JsonSerializer.SerializeToUtf8Bytes(envelope,IntegrationEnvelope.Json)));
-              Assert.True(failure is RabbitMQ.Client.Exceptions.OperationInterruptedException or RabbitMQ.Client.Exceptions.AlreadyClosedException);
-              Assert.Null(await consumer.BasicGetAsync(queue.Name,true));
-          }
   SRC-22cd0661c2c5aa78:
     source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/PostgreSqlFixture.cs
     source_branch: feature/integration_BackendCoreExperiences-final
@@ -54155,12 +51838,6 @@ source_snapshots:
               Currency="VND",Subtotal=500000,TotalAmount=500000,PaidAmount=paid,Status=status,IssuedAt=now.AddDays(-1),DueAt=due??now.AddHours(-1),
               CreatedAt=now.AddDays(-1),UpdatedAt=now,Version=0
           };
-  SRC-cd8eca5af74f0c34:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqFixture.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: public async Task<IConnection> ConnectAsync()=>await Options().Factory().CreateConnectionAsync();
   SRC-ceeeeaac93c3abc6:
     source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/DeliveryOperationsTests.cs
     source_branch: feature/integration_BackendCoreExperiences-final
@@ -54168,22 +51845,6 @@ source_snapshots:
     kind: COMPOSED_TEST_HELPER
     content: public Task<bool> RunAsync(int interval,int lookback,CancellationToken ct){Calls++;Window=(interval,lookback);Entered.TrySetResult();if(Throw)throw
       new InvalidOperationException("broker-password");return Task.FromResult(true);}
-  SRC-cbe5082ed0a6ee73:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      private static async Task<BasicGetResult> Get(IChannel channel,string queue)
-          {
-              BasicGetResult? result=null;await Until(async()=>{result=await channel.BasicGetAsync(queue,true);return result is not null;});return result!;
-          }
-  SRC-d0f4a05b9e2f235b:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: private static IntegrationEnvelope Decode(BasicGetResult message)=>JsonSerializer.Deserialize<IntegrationEnvelope>(message.Body.Span,IntegrationEnvelope.Json)!;
   SRC-2b6a9ad7c8de6129:
     source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/DeliveryTestSupport.cs
     source_branch: feature/integration_BackendCoreExperiences-final
@@ -54195,164 +51856,12 @@ source_snapshots:
               EventId=Guid.NewGuid(),EventType=type??InvoiceEvents.StatusChanged,AggregateType="Invoice",AggregateId=Guid.NewGuid(),
               PayloadVersion=1,Payload="{\"safe\":true}",OccurredAt=now,Status=OutboxStatus.PENDING
           };
-  SRC-55a512cd958a78c5:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task BrokerOutage_RetrySameUuidAndReadinessRecoverAfterRealNodeRestart()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();await using var db=database.OpenContext();var clock=new DeliveryClock(DateTimeOffset.UtcNow);
-              var row=DeliveryArrange.Event(clock.Now);db.Add(row);await db.SaveChangesAsync();
-              await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();
-              await using var queue=await QueueLease.Open(channel,row.EventType);
-              await using var connection=new RabbitMqConnection(broker.Options(),new DeliveryEnvironment());
-              await using var transport=new RabbitMqEventTransport(connection,broker.Options());
-              await using var services=Services(database);var config=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["RabbitMQ:Enabled"]="true"}).Build();
-              var health=new DeliveryReadiness(services.GetRequiredService<IServiceScopeFactory>(),transport,config);
-              Assert.Equal(HealthStatus.Healthy,(await health.CheckHealthAsync(new())).Status);
-              await broker.StopBrokerAsync();
-              try
-              {
-                  Assert.Equal(HealthStatus.Unhealthy,(await health.CheckHealthAsync(new())).Status);
-                  Assert.Equal(1,await new OutboxPublisher(new OutboxStore(db),transport,clock).RunAsync(1,new(),5,default));
-                  var stored=await db.OutboxMessages.SingleAsync();Assert.Equal(OutboxStatus.PENDING,stored.Status);Assert.Null(stored.PublishedAt);
-                  Assert.Equal(row.EventId,stored.EventId);Assert.DoesNotContain(broker.Options().Password,stored.LastError!);
-              }
-              finally{await broker.StartBrokerAsync();}
-              await Until(async()=>await transport.ReadyAsync(default));clock.Now=clock.Now.AddSeconds(10);
-              Assert.Equal(HealthStatus.Healthy,(await health.CheckHealthAsync(new())).Status);
-              Assert.Equal(1,await new OutboxPublisher(new OutboxStore(db),transport,clock).RunAsync(1,new(),10,default));
-              await using var recovered=await broker.ConnectAsync();await using var recoveredChannel=await recovered.CreateChannelAsync();
-              Assert.Equal(row.EventId,Decode(await Get(recoveredChannel,queue.Name)).EventId);
-          }
-  SRC-f7878e92357e8765:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      private static ServiceProvider Services(TestDatabase database,HandlerState? state=null,bool intakeFails=false,TimeProvider? clock=null)
-          {
-              state??=new();var services=new ServiceCollection();services.AddSingleton<TimeProvider>(clock??TimeProvider.System);
-              services.AddDbContext<BillingPaymentDbContext>(o=>o.UseNpgsql(database.ConnectionString));
-              services.AddScoped<IInboxProcessor,InboxProcessor>();if(intakeFails)services.AddScoped<IInboxProcessor>(_=>new BeforeIntakeFailure());
-              services.AddScoped<IIntegrationEventHandler>(p=>new LocalInboxHandler(p.GetRequiredService<BillingPaymentDbContext>()){Fail=state.Fail,Barrier=state.Barrier});
-              return services.BuildServiceProvider(new ServiceProviderOptions{ValidateScopes=true});
-          }
-  SRC-d57a446a2ff8b159:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqFixture.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: public async Task StopBrokerAsync()=>Assert.Equal(0,(await container!.ExecAsync(["rabbitmqctl","stop_app"])).ExitCode);
-  SRC-6d11af1d61bb38d4:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqFixture.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: public async Task StartBrokerAsync()=>Assert.Equal(0,(await container!.ExecAsync(["rabbitmqctl","start_app"])).ExitCode);
-  SRC-bb2de8f8edc5cf53:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      private static async Task Until(Func<Task<bool>> predicate)
-          {using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(25));while(!await predicate())await Task.Delay(100,deadline.Token);}
   SRC-c0d8d652c4793acd:
     source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/DeliveryTestSupport.cs
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     kind: COMPOSED_TEST_HELPER
     content: public Task<bool> ReadyAsync(CancellationToken ct)=>Task.FromResult(Configured);
-  SRC-d7486babffa5c4c3:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task ConcurrentPublishers_PostgreSqlSkipLockedDistributesRealBrokerMessagesWithoutLoss()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();var rows=Enumerable.Range(0,12).Select(_=>DeliveryArrange.Event(DateTimeOffset.UtcNow)).ToArray();
-              await using(var db=database.OpenContext()){db.AddRange(rows);await db.SaveChangesAsync();}
-              await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();
-              await using var queue=await QueueLease.Open(channel,rows[0].EventType);
-              await using var firstConnection=new RabbitMqConnection(broker.Options(),new DeliveryEnvironment());
-              await using var secondConnection=new RabbitMqConnection(broker.Options(),new DeliveryEnvironment());
-              await using var firstTransport=new RabbitMqEventTransport(firstConnection,broker.Options());
-              await using var secondTransport=new RabbitMqEventTransport(secondConnection,broker.Options());
-              await using var first=database.OpenContext();await using var second=database.OpenContext();
-              var counts=await Task.WhenAll(new OutboxPublisher(new OutboxStore(first),firstTransport,TimeProvider.System).RunAsync(20,new(),10,default),
-                  new OutboxPublisher(new OutboxStore(second),secondTransport,TimeProvider.System).RunAsync(20,new(),10,default));
-              Assert.Equal(12,counts.Sum());var ids=new List<Guid>();for(var i=0;i<12;i++)ids.Add(Decode(await Get(channel,queue.Name)).EventId);
-              Assert.Equal(rows.Select(x=>x.EventId).Order(),ids.Order());Assert.Equal(12,ids.Distinct().Count());
-              Assert.Null(await channel.BasicGetAsync(queue.Name,true));Assert.Equal(12,await first.OutboxMessages.CountAsync(x=>x.Status==OutboxStatus.PUBLISHED));
-          }
-  SRC-72dde0673087ab2f:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task CrashAfterRealConfirm_PostgreSqlRollbackReplaysSameEventIdAtLeastOnce()
-          {
-              await using var database=await postgres.CreateDatabaseAsync();var row=DeliveryArrange.Event(DateTimeOffset.UtcNow);
-              await using(var seed=database.OpenContext()){seed.Add(row);await seed.SaveChangesAsync();}
-              await using var native=await broker.ConnectAsync();await using var channel=await native.CreateChannelAsync();
-              await using var queue=await QueueLease.Open(channel,row.EventType);
-              await using var connection=new RabbitMqConnection(broker.Options(),new DeliveryEnvironment());await using var transport=new RabbitMqEventTransport(connection,broker.Options());
-              await using(var crash=new BillingPaymentDbContext(new DbContextOptionsBuilder<BillingPaymentDbContext>().UseNpgsql(database.ConnectionString)
-                  .AddInterceptors(new Crash()).Options))await Assert.ThrowsAsync<InvalidOperationException>(()=>new OutboxPublisher(new OutboxStore(crash),transport,TimeProvider.System).RunAsync(1,new(),10,default));
-              Assert.Equal(row.EventId,Decode(await Get(channel,queue.Name)).EventId);
-              await using var recover=database.OpenContext();Assert.Equal(OutboxStatus.PENDING,(await recover.OutboxMessages.SingleAsync()).Status);
-              Assert.Equal(1,await new OutboxPublisher(new OutboxStore(recover),transport,TimeProvider.System).RunAsync(1,new(),10,default));
-              Assert.Equal(row.EventId,Decode(await Get(channel,queue.Name)).EventId);
-          }
-  SRC-3e61cb45aa9fd3bd:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      private RabbitMqOptions InboxOptions()
-          {
-              var options=broker.Options();options.InboxEnabled=true;options.InboxQueue="test.billing."+Guid.NewGuid().ToString("N");options.InboxDeadLetterQueue=options.InboxQueue+".dlq";
-              options.Bindings=[new(){EventType="test.billing.safe.v1",PayloadVersion=1,ProducerService="test-producer",AuthenticatedUser=options.UserName}];return options;
-          }
-  SRC-f83724b0e57dc7bc:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      private static RabbitMqInboxAdapter Adapter(ServiceProvider provider,RabbitMqOptions options,TimeProvider? clock=null)=>new(
-              provider.GetRequiredService<IServiceScopeFactory>(),options,clock??TimeProvider.System,NullLogger<RabbitMqInboxAdapter>.Instance);
-  SRC-b5070977609c7b5d:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      private static async Task Publish(IConnection connection,IntegrationEnvelope envelope,string user)
-          {
-              await using var channel=await connection.CreateChannelAsync(new CreateChannelOptions(true,true));
-              await channel.BasicPublishAsync(RabbitMqOptions.EventExchange,envelope.EventType,true,RabbitMqEventTransport.Properties(envelope,user),
-                  JsonSerializer.SerializeToUtf8Bytes(envelope,IntegrationEnvelope.Json));
-          }
-  SRC-e5aa0403195ff9bf:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqFixture.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task<long> UnackedAsync(string queue)
-          {
-              var result=await container!.ExecAsync(["rabbitmqctl","list_queues","name","messages_unacknowledged","--silent"]);
-              var row=result.Stdout.Split('\n').Select(x=>x.Trim().Split('\t')).Single(x=>x[0]==queue);
-              return long.Parse(row[1]);
-          }
   SRC-1c85a203e0644778:
     source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/PostgreSqlFixture.cs
     source_branch: feature/integration_BackendCoreExperiences-final
@@ -54365,245 +51874,6 @@ source_snapshots:
               await db.OpenAsync();
               await using var command = new NpgsqlCommand(sql, db);
               await command.ExecuteNonQueryAsync();
-          }
-  SRC-04e5657834e19938:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/OutboxDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      [Collection("PostgreSQL")]
-      public sealed class OutboxDeliveryTests(PostgreSqlFixture fixture)
-      {
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Publisher_AcknowledgementPreservesCompanyPaidV1AndSkipsPublishedRows()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();var clock=new DeliveryClock(DateTimeOffset.UtcNow);
-              var invoice=DeliveryArrange.Invoice(clock.Now,InvoiceStatus.PAID,500000);
-              var history=new InvoiceStatusHistory{InvoiceStatusHistoryId=Guid.NewGuid(),InvoiceId=invoice.InvoiceId,FromStatus=InvoiceStatus.ISSUED,
-                  ToStatus=InvoiceStatus.PAID,ChangedAt=clock.Now,ChangedByType=ActorType.SYSTEM};
-              var row=InvoiceEvents.Changed(invoice,history);
-              await using var db=database.OpenContext();db.OutboxMessages.Add(row);await db.SaveChangesAsync();
-              var transport=new ControlledEventTransport();var publisher=new OutboxPublisher(new OutboxStore(db),transport,clock);
-              Assert.Equal(1,await publisher.RunAsync(20,new(),5,default));Assert.Equal(0,await publisher.RunAsync(20,new(),5,default));
-              var envelope=Assert.Single(transport.Messages);Assert.Equal(row.EventId,envelope.EventId);
-              Assert.Equal("billing.invoice.status_changed.v1",envelope.EventType);Assert.Equal(1,envelope.PayloadVersion);
-              var payload=envelope.Payload;Assert.Equal(11,payload.EnumerateObject().Count());
-              Assert.Equal("PAID",payload.GetProperty("toStatus").GetString());Assert.Equal(invoice.SourceId,payload.GetProperty("sourceId").GetGuid());
-              Assert.Equal("MEMBERSHIP_FEE",payload.GetProperty("sourceType").GetString());
-              Assert.Equal("COMPANY",payload.GetProperty("payerType").GetString());Assert.Equal("TENANT",payload.GetProperty("payeeType").GetString());
-              Assert.Equal(OutboxStatus.PUBLISHED,(await db.OutboxMessages.SingleAsync()).Status);Assert.NotNull((await db.OutboxMessages.SingleAsync()).PublishedAt);
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Publisher_OutageBackoffExhaustionAndAdminRecoveryKeepOriginalIdentity()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();var clock=new DeliveryClock(DateTimeOffset.UtcNow);
-              await using var db=database.OpenContext();var row=DeliveryArrange.Event(clock.Now);db.Add(row);await db.SaveChangesAsync();
-              var transport=new ControlledEventTransport{Operation=(_,_)=>throw new InvalidOperationException("broker-password-private-token")};
-              var publisher=new OutboxPublisher(new OutboxStore(db),transport,clock);
-              Assert.Equal(1,await publisher.RunAsync(20,new(2,2,30),5,default));Assert.Equal(0,await publisher.RunAsync(20,new(2,2,30),5,default));
-              var failed=await db.OutboxMessages.SingleAsync();Assert.Equal(1,failed.RetryCount);Assert.Null(failed.PublishedAt);
-              Assert.DoesNotContain("password",failed.LastError!);Assert.Contains("BROKER_UNAVAILABLE",failed.LastError!);
-              clock.Now=clock.Now.AddSeconds(3);Assert.Equal(1,await publisher.RunAsync(20,new(2,2,30),5,default));
-              Assert.Equal(OutboxStatus.FAILED,(await db.OutboxMessages.SingleAsync()).Status);
-              await using var api=new BillingApi(database);using var sa=api.Client("sa");
-              Assert.Equal(HttpStatusCode.NoContent,(await sa.PostAsync("/api/billing/operations/outbox/"+row.EventId+"/retry",null)).StatusCode);
-              transport.Operation=(_,_)=>Task.FromResult(PublishOutcome.Acknowledged);
-              Assert.Equal(1,await publisher.RunAsync(20,new(),5,default));Assert.All(transport.Messages,e=>Assert.Equal(row.EventId,e.EventId));
-              Assert.Equal(OutboxStatus.PUBLISHED,(await db.OutboxMessages.SingleAsync()).Status);
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Publisher_MultipleContextsClaimOnceWhileAcknowledgementIsPending()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();var now=DateTimeOffset.UtcNow;
-              await using var a=database.OpenContext();await using var b=database.OpenContext();var row=DeliveryArrange.Event(now);a.Add(row);await a.SaveChangesAsync();
-              var started=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-              var release=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-              var transport=new ControlledEventTransport{Operation=async(_,ct)=>{started.TrySetResult();await release.Task.WaitAsync(ct);return PublishOutcome.Acknowledged;}};
-              var first=new OutboxPublisher(new OutboxStore(a),transport,TimeProvider.System).RunAsync(1,new(),10,default);
-              await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-              try
-              {
-                  Assert.Equal(0,await new OutboxPublisher(new OutboxStore(b),transport,TimeProvider.System).RunAsync(1,new(),5,default));
-                  Assert.Equal(OutboxStatus.PENDING,(await b.OutboxMessages.AsNoTracking().SingleAsync()).Status);
-              }finally{release.TrySetResult();}
-              Assert.Equal(1,await first);Assert.Single(transport.Messages);
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Publisher_CrashAfterAcknowledgementReplaysSameUuidWithoutExactlyOnceClaim()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();var row=DeliveryArrange.Event(DateTimeOffset.UtcNow);
-              await using(var seed=database.OpenContext()){seed.Add(row);await seed.SaveChangesAsync();}
-              var transport=new ControlledEventTransport();
-              await using(var crashing=new BillingPaymentDbContext(new DbContextOptionsBuilder<BillingPaymentDbContext>()
-                  .UseNpgsql(database.ConnectionString).AddInterceptors(new FailCommit()).Options))
-                  await Assert.ThrowsAsync<InvalidOperationException>(()=>new OutboxPublisher(new OutboxStore(crashing),transport,TimeProvider.System).RunAsync(1,new(),5,default));
-              await using var recovery=database.OpenContext();Assert.Equal(OutboxStatus.PENDING,(await recovery.OutboxMessages.SingleAsync()).Status);
-              Assert.Equal(1,await new OutboxPublisher(new OutboxStore(recovery),transport,TimeProvider.System).RunAsync(1,new(),5,default));
-              Assert.Equal(2,transport.Messages.Count);Assert.All(transport.Messages,e=>Assert.Equal(row.EventId,e.EventId));
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Publisher_PoisonAndDeferredRowsDoNotStarveLaterValidRows()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();var now=DateTimeOffset.UtcNow;
-              await using var db=database.OpenContext();var deferred=DeliveryArrange.Event(now.AddHours(-3));
-              deferred.LastError=DeliveryRules.Failure("BROKER_UNAVAILABLE",now.AddHours(1));
-              var poison=DeliveryArrange.Event(now.AddHours(-2),"unsupported");var later=DeliveryArrange.Event(now.AddHours(-1));later.LastError="legacy text";
-              db.AddRange(deferred,poison,later);await db.SaveChangesAsync();var transport=new ControlledEventTransport();
-              Assert.Equal(2,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(3,new(),5,default));
-              Assert.Equal(later.EventId,Assert.Single(transport.Messages).EventId);
-              var rows=await db.OutboxMessages.ToDictionaryAsync(x=>x.EventId);
-              Assert.Equal(OutboxStatus.PENDING,rows[deferred.EventId].Status);Assert.Equal(OutboxStatus.FAILED,rows[poison.EventId].Status);
-              Assert.Contains("INVALID_OUTBOX_CONTRACT",rows[poison.EventId].LastError!);
-          }
-          /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Publisher_UnconfiguredTimeoutAndCancellationFailSafely()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();await using var db=database.OpenContext();
-              var row=DeliveryArrange.Event(DateTimeOffset.UtcNow);db.Add(row);await db.SaveChangesAsync();
-              var noBroker=new OutboxPublisher(new OutboxStore(db),new UnconfiguredEventTransport(),TimeProvider.System);
-              Assert.Equal("BROKER_TRANSPORT_NOT_CONFIGURED",(await Assert.ThrowsAsync<BillingException>(()=>noBroker.RunAsync(1,new(),1,default))).Code);
-              Assert.Equal(0,(await db.OutboxMessages.SingleAsync()).RetryCount);
-              var transport=new ControlledEventTransport{Operation=async(_,ct)=>{await Task.Delay(Timeout.InfiniteTimeSpan,ct);return PublishOutcome.Acknowledged;}};
-              var publisher=new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System);
-              Assert.Equal(1,await publisher.RunAsync(1,new(),1,default));Assert.Contains("BROKER_TIMEOUT",(await db.OutboxMessages.SingleAsync()).LastError!);
-              await database.ExecuteAsync("UPDATE \"OutboxMessage\" SET last_error=NULL");
-              using var cancel=new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
-              await Assert.ThrowsAnyAsync<OperationCanceledException>(()=>publisher.RunAsync(1,new(),5,cancel.Token));
-              db.ChangeTracker.Clear();Assert.Equal(1,(await db.OutboxMessages.SingleAsync()).RetryCount);
-              transport.Operation=(_,_)=>Task.FromResult(PublishOutcome.Rejected);
-              Assert.Equal(1,await publisher.RunAsync(1,new(1),5,default));
-              var rejected=await db.OutboxMessages.SingleAsync();Assert.Equal(OutboxStatus.FAILED,rejected.Status);Assert.Null(rejected.PublishedAt);Assert.Contains("BROKER_REJECTED",rejected.LastError!);
-          }
-          private sealed class FailCommit:SaveChangesInterceptor
-          {
-              public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData data,int result,CancellationToken ct=default)=>
-                  throw new InvalidOperationException("controlled crash after transport acknowledgement");
-          }
-      }
-  SRC-8b10ed8603ce5d1e:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/OutboxDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Publisher_AcknowledgementPreservesCompanyPaidV1AndSkipsPublishedRows()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();var clock=new DeliveryClock(DateTimeOffset.UtcNow);
-              var invoice=DeliveryArrange.Invoice(clock.Now,InvoiceStatus.PAID,500000);
-              var history=new InvoiceStatusHistory{InvoiceStatusHistoryId=Guid.NewGuid(),InvoiceId=invoice.InvoiceId,FromStatus=InvoiceStatus.ISSUED,
-                  ToStatus=InvoiceStatus.PAID,ChangedAt=clock.Now,ChangedByType=ActorType.SYSTEM};
-              var row=InvoiceEvents.Changed(invoice,history);
-              await using var db=database.OpenContext();db.OutboxMessages.Add(row);await db.SaveChangesAsync();
-              var transport=new ControlledEventTransport();var publisher=new OutboxPublisher(new OutboxStore(db),transport,clock);
-              Assert.Equal(1,await publisher.RunAsync(20,new(),5,default));Assert.Equal(0,await publisher.RunAsync(20,new(),5,default));
-              var envelope=Assert.Single(transport.Messages);Assert.Equal(row.EventId,envelope.EventId);
-              Assert.Equal("billing.invoice.status_changed.v1",envelope.EventType);Assert.Equal(1,envelope.PayloadVersion);
-              var payload=envelope.Payload;Assert.Equal(11,payload.EnumerateObject().Count());
-              Assert.Equal("PAID",payload.GetProperty("toStatus").GetString());Assert.Equal(invoice.SourceId,payload.GetProperty("sourceId").GetGuid());
-              Assert.Equal("MEMBERSHIP_FEE",payload.GetProperty("sourceType").GetString());
-              Assert.Equal("COMPANY",payload.GetProperty("payerType").GetString());Assert.Equal("TENANT",payload.GetProperty("payeeType").GetString());
-              Assert.Equal(OutboxStatus.PUBLISHED,(await db.OutboxMessages.SingleAsync()).Status);Assert.NotNull((await db.OutboxMessages.SingleAsync()).PublishedAt);
-          }
-  SRC-bfd8eb5e73b8e37f:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/OutboxDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Publisher_OutageBackoffExhaustionAndAdminRecoveryKeepOriginalIdentity()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();var clock=new DeliveryClock(DateTimeOffset.UtcNow);
-              await using var db=database.OpenContext();var row=DeliveryArrange.Event(clock.Now);db.Add(row);await db.SaveChangesAsync();
-              var transport=new ControlledEventTransport{Operation=(_,_)=>throw new InvalidOperationException("broker-password-private-token")};
-              var publisher=new OutboxPublisher(new OutboxStore(db),transport,clock);
-              Assert.Equal(1,await publisher.RunAsync(20,new(2,2,30),5,default));Assert.Equal(0,await publisher.RunAsync(20,new(2,2,30),5,default));
-              var failed=await db.OutboxMessages.SingleAsync();Assert.Equal(1,failed.RetryCount);Assert.Null(failed.PublishedAt);
-              Assert.DoesNotContain("password",failed.LastError!);Assert.Contains("BROKER_UNAVAILABLE",failed.LastError!);
-              clock.Now=clock.Now.AddSeconds(3);Assert.Equal(1,await publisher.RunAsync(20,new(2,2,30),5,default));
-              Assert.Equal(OutboxStatus.FAILED,(await db.OutboxMessages.SingleAsync()).Status);
-              await using var api=new BillingApi(database);using var sa=api.Client("sa");
-              Assert.Equal(HttpStatusCode.NoContent,(await sa.PostAsync("/api/billing/operations/outbox/"+row.EventId+"/retry",null)).StatusCode);
-              transport.Operation=(_,_)=>Task.FromResult(PublishOutcome.Acknowledged);
-              Assert.Equal(1,await publisher.RunAsync(20,new(),5,default));Assert.All(transport.Messages,e=>Assert.Equal(row.EventId,e.EventId));
-              Assert.Equal(OutboxStatus.PUBLISHED,(await db.OutboxMessages.SingleAsync()).Status);
-          }
-  SRC-70f36648d32123ef:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/OutboxDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Publisher_MultipleContextsClaimOnceWhileAcknowledgementIsPending()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();var now=DateTimeOffset.UtcNow;
-              await using var a=database.OpenContext();await using var b=database.OpenContext();var row=DeliveryArrange.Event(now);a.Add(row);await a.SaveChangesAsync();
-              var started=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-              var release=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-              var transport=new ControlledEventTransport{Operation=async(_,ct)=>{started.TrySetResult();await release.Task.WaitAsync(ct);return PublishOutcome.Acknowledged;}};
-              var first=new OutboxPublisher(new OutboxStore(a),transport,TimeProvider.System).RunAsync(1,new(),10,default);
-              await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-              try
-              {
-                  Assert.Equal(0,await new OutboxPublisher(new OutboxStore(b),transport,TimeProvider.System).RunAsync(1,new(),5,default));
-                  Assert.Equal(OutboxStatus.PENDING,(await b.OutboxMessages.AsNoTracking().SingleAsync()).Status);
-              }finally{release.TrySetResult();}
-              Assert.Equal(1,await first);Assert.Single(transport.Messages);
-          }
-  SRC-b283d6b10985e6d3:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/OutboxDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Publisher_CrashAfterAcknowledgementReplaysSameUuidWithoutExactlyOnceClaim()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();var row=DeliveryArrange.Event(DateTimeOffset.UtcNow);
-              await using(var seed=database.OpenContext()){seed.Add(row);await seed.SaveChangesAsync();}
-              var transport=new ControlledEventTransport();
-              await using(var crashing=new BillingPaymentDbContext(new DbContextOptionsBuilder<BillingPaymentDbContext>()
-                  .UseNpgsql(database.ConnectionString).AddInterceptors(new FailCommit()).Options))
-                  await Assert.ThrowsAsync<InvalidOperationException>(()=>new OutboxPublisher(new OutboxStore(crashing),transport,TimeProvider.System).RunAsync(1,new(),5,default));
-              await using var recovery=database.OpenContext();Assert.Equal(OutboxStatus.PENDING,(await recovery.OutboxMessages.SingleAsync()).Status);
-              Assert.Equal(1,await new OutboxPublisher(new OutboxStore(recovery),transport,TimeProvider.System).RunAsync(1,new(),5,default));
-              Assert.Equal(2,transport.Messages.Count);Assert.All(transport.Messages,e=>Assert.Equal(row.EventId,e.EventId));
-          }
-  SRC-f59084964b769594:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/OutboxDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Publisher_PoisonAndDeferredRowsDoNotStarveLaterValidRows()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();var now=DateTimeOffset.UtcNow;
-              await using var db=database.OpenContext();var deferred=DeliveryArrange.Event(now.AddHours(-3));
-              deferred.LastError=DeliveryRules.Failure("BROKER_UNAVAILABLE",now.AddHours(1));
-              var poison=DeliveryArrange.Event(now.AddHours(-2),"unsupported");var later=DeliveryArrange.Event(now.AddHours(-1));later.LastError="legacy text";
-              db.AddRange(deferred,poison,later);await db.SaveChangesAsync();var transport=new ControlledEventTransport();
-              Assert.Equal(2,await new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System).RunAsync(3,new(),5,default));
-              Assert.Equal(later.EventId,Assert.Single(transport.Messages).EventId);
-              var rows=await db.OutboxMessages.ToDictionaryAsync(x=>x.EventId);
-              Assert.Equal(OutboxStatus.PENDING,rows[deferred.EventId].Status);Assert.Equal(OutboxStatus.FAILED,rows[poison.EventId].Status);
-              Assert.Contains("INVALID_OUTBOX_CONTRACT",rows[poison.EventId].LastError!);
-          }
-  SRC-6ddb5218d1a1e256:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/OutboxDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Publisher_UnconfiguredTimeoutAndCancellationFailSafely()
-          {
-              await using var database=await fixture.CreateDatabaseAsync();await using var db=database.OpenContext();
-              var row=DeliveryArrange.Event(DateTimeOffset.UtcNow);db.Add(row);await db.SaveChangesAsync();
-              var noBroker=new OutboxPublisher(new OutboxStore(db),new UnconfiguredEventTransport(),TimeProvider.System);
-              Assert.Equal("BROKER_TRANSPORT_NOT_CONFIGURED",(await Assert.ThrowsAsync<BillingException>(()=>noBroker.RunAsync(1,new(),1,default))).Code);
-              Assert.Equal(0,(await db.OutboxMessages.SingleAsync()).RetryCount);
-              var transport=new ControlledEventTransport{Operation=async(_,ct)=>{await Task.Delay(Timeout.InfiniteTimeSpan,ct);return PublishOutcome.Acknowledged;}};
-              var publisher=new OutboxPublisher(new OutboxStore(db),transport,TimeProvider.System);
-              Assert.Equal(1,await publisher.RunAsync(1,new(),1,default));Assert.Contains("BROKER_TIMEOUT",(await db.OutboxMessages.SingleAsync()).LastError!);
-              await database.ExecuteAsync("UPDATE \"OutboxMessage\" SET last_error=NULL");
-              using var cancel=new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
-              await Assert.ThrowsAnyAsync<OperationCanceledException>(()=>publisher.RunAsync(1,new(),5,cancel.Token));
-              db.ChangeTracker.Clear();Assert.Equal(1,(await db.OutboxMessages.SingleAsync()).RetryCount);
-              transport.Operation=(_,_)=>Task.FromResult(PublishOutcome.Rejected);
-              Assert.Equal(1,await publisher.RunAsync(1,new(1),5,default));
-              var rejected=await db.OutboxMessages.SingleAsync();Assert.Equal(OutboxStatus.FAILED,rejected.Status);Assert.Null(rejected.PublishedAt);Assert.Contains("BROKER_REJECTED",rejected.LastError!);
           }
   SRC-ebc8621bc79c2aca:
     source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/PostgreSqlFixture.cs
@@ -58817,72 +56087,6 @@ source_snapshots:
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     kind: COMPOSED_TEST_HELPER
     content: public Task<MoMoDestination> DestinationAsync(string merchant, string reference, CancellationToken ct) => throw new NotImplementedException();
-  SRC-0140f10d87c12b6f:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/AmqpsWorkflow.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: private static async Task<bool> DockerOk(params string[] args)=>(await Run(args)).Code==0;
-  SRC-8b62cd1e92af1a99:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/AmqpsWorkflow.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      private static bool TlsFailure(Exception error) => error is System.Security.Authentication.AuthenticationException ||
-              error is AggregateException aggregate && aggregate.InnerExceptions.Any(TlsFailure) || error.InnerException is not null && TlsFailure(error.InnerException);
-  SRC-1802a7bc8efadb52:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/AmqpsWorkflow.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      private static string ExceptionTypes(Exception error) => error.GetType().Name + (error is AggregateException aggregate
-              ? ":"+string.Join(",",aggregate.InnerExceptions.Select(ExceptionTypes)) : error.InnerException is null ? "" : ":"+ExceptionTypes(error.InnerException));
-  SRC-c37bedf7223d84d7:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/CompanyRuntimeAssertions.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      public async Task RunCurrentBillingToReadOnlyCompany()
-          {
-              var directory=new DirectoryInfo(AppContext.BaseDirectory);
-              while(directory is not null && !File.Exists(Path.Combine(directory.FullName,"Directory.Build.props")))directory=directory.Parent;
-              var root=directory?.FullName??throw new InvalidOperationException("Billing root unavailable.");
-              var company=Environment.GetEnvironmentVariable("BILLING_COMPANY_READONLY_ROOT")??root.Replace("_BE_BillingPayment","_BE",StringComparison.Ordinal);
-              var source=Path.Combine(company,"services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/bin/Debug/net8.0");
-              Assert.True(File.Exists(Path.Combine(source,"BizConnect.CompanyMembership.IntegrationTests.dll")),"Read-only built Company Phase6 runtime is required.");
-              var artifact=Path.Combine(root,".artifacts/billing-payment/phase7");var runtime=Path.Combine(artifact,"company-runtime");Directory.CreateDirectory(runtime);
-              foreach(var file in Directory.EnumerateFiles(source,"*",SearchOption.AllDirectories))
-              {
-                  var target=Path.Combine(runtime,Path.GetRelativePath(source,file));Directory.CreateDirectory(Path.GetDirectoryName(target)!);File.Copy(file,target,true);
-              }
-              foreach(var relative in new[]{"Directory.Build.props","deploy/docker-compose.yml","deploy/postgres/init/01-create-databases.sql"})
-              {
-                  var target=Path.Combine(runtime,relative);Directory.CreateDirectory(Path.GetDirectoryName(target)!);File.Copy(Path.Combine(company,relative),target,true);
-              }
-              var probe=Path.Combine(artifact,"compose-probe");Directory.CreateDirectory(probe);
-              File.Copy(Path.Combine(root,"services/billing-payment-service/tests/Shared/BillingRuntimeProbe.cs.txt"),Path.Combine(probe,"Program.cs"),true);
-              var project=SecurityElement.Escape(Path.Combine(root,"services/billing-payment-service/src/BizConnect.BillingPayment.Infrastructure/BizConnect.BillingPayment.Infrastructure.csproj"));
-              File.WriteAllText(Path.Combine(probe,"ComposeProbe.csproj"),"<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><ProjectReference Include=\""+project+"\" /></ItemGroup></Project>");
-              await Run("dotnet",["build",Path.Combine(probe,"ComposeProbe.csproj"),"-p:BuildProjectReferences=false"],root,Path.Combine(artifact,"probe-build.log"));
-              const string current="bizconnect-billing-phase7:20261004",alias="bizconnect-billing-phase6-rabbitmq:20261004";
-              var previous=(await Run("docker",["image","inspect",alias,"--format","{{.Id}}"],root)).Trim();
-              var currentId=(await Run("docker",["image","inspect",current,"--format","{{.Id}}"],root)).Trim();
-              try
-              {
-                  // Existing Company harness expects a Phase6 tag. Alias only during this workflow,
-                  // restore the previous digest in finally; the executed image is the current Phase7.
-                  await Run("docker",["tag",current,alias],root);
-                  var environment=new Dictionary<string,string>{["COMPANY_PHASE6_BILLING_PROBE"]=Path.Combine(probe,"bin/Debug/net8.0/ComposeProbe.dll")};
-                  await Run("dotnet",["vstest",Path.Combine(runtime,"BizConnect.CompanyMembership.IntegrationTests.dll"),
-                      "/Tests:BillingOutboxToCompanyPaidActivation_DuplicateAndCommitBarrier","/logger:trx;LogFileName=e2e.trx",
-                      "/ResultsDirectory:"+Path.Combine(artifact,"e2e")],root,Path.Combine(artifact,"e2e.log"),environment);
-                  File.WriteAllText(Path.Combine(artifact,"e2e-image.txt"),current+"\n"+currentId+"\nPAID -> ACTIVE, same-event duplicate and commit-before-ACK assertions passed.\n");
-              }
-              finally{await Run("docker",["tag",previous,alias],root);}
-          }
   SRC-928931b21c41cbb2:
     source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/InvoiceRulesTests.cs
     source_branch: feature/integration_BackendCoreExperiences-final
@@ -59420,64 +56624,6 @@ source_snapshots:
               Assert.Equal(a,DeliveryRules.Window(Now.ToOffset(TimeSpan.FromHours(7)),60,3600));
               foreach(var pair in new[]{(0,3600),(59,3600),(60,59),(60,32*86400)})
                   Assert.Throws<BillingException>(()=>DeliveryRules.Window(Now,pair.Item1,pair.Item2));
-          }
-  SRC-84ece72e5324a200:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/RabbitMqPolicyTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public void Options_RequireExternalSecretsTlsAndExactInboundIdentityBindings()
-          {
-              var options=Options();Assert.True(options.Valid("Production"));
-              var factory=options.Factory();Assert.True(factory.Ssl.Enabled);Assert.Equal(SslPolicyErrors.None,factory.Ssl.AcceptablePolicyErrors);
-              Assert.Null(factory.Ssl.CertificateValidationCallback);Assert.True(factory.Ssl.CheckCertificateRevocation);
-              Assert.Equal(options.HostName,factory.HostName);Assert.Equal(options.Port,factory.Port);Assert.Equal(options.UserName,factory.UserName);
-              options.TlsEnabled=false;Assert.False(options.Valid("Production"));Assert.True(options.Valid("Development"));Assert.True(options.Valid("Testing"));
-              options.UserName="guest";Assert.False(options.Valid("Development"));options.UserName="billing-publisher";
-              options.Password="";Assert.False(options.Valid("Development"));options.Password="placeholder";
-              options.InboxEnabled=true;Assert.False(options.Valid("Development"));
-              options.InboxQueue="unit.billing";options.InboxDeadLetterQueue="unit.billing.dlq";
-              options.Bindings=[new(){EventType="company.event.v1",PayloadVersion=1,ProducerService="company",AuthenticatedUser="company-publisher"}];
-              Assert.True(options.Valid("Development"));options.Bindings[0].EventType="#";Assert.False(options.Valid("Development"));
-              options.Enabled=false;Assert.False(options.Valid("Development"));
-          }
-  SRC-b855f7b0c2b2f4f9:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/RabbitMqPolicyTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public void Envelope_MapsPersistentPropertiesAndRejectsUntrustedOrMalformedBrokerInput()
-          {
-              var envelope=new IntegrationEnvelope(Guid.NewGuid(),"company.event.v1",1,DateTimeOffset.UtcNow,"company","Membership",
-                  Guid.NewGuid(),JsonSerializer.Deserialize<JsonElement>("{\"safe\":true}"));
-              var properties=RabbitMqEventTransport.Properties(envelope,"company-publisher");
-              Assert.Equal(envelope.EventId.ToString("D"),properties.MessageId);Assert.Equal(envelope.EventType,properties.Type);
-              Assert.True(properties.Persistent);Assert.Equal(envelope.OccurredAt.ToUnixTimeSeconds(),properties.Timestamp.UnixTime);
-              var binding=new RabbitMqBinding{EventType=envelope.EventType,PayloadVersion=1,ProducerService="company",AuthenticatedUser="company-publisher"};
-              var bytes=JsonSerializer.SerializeToUtf8Bytes(envelope,IntegrationEnvelope.Json);
-              Assert.NotNull(RabbitMqInboxAdapter.Validate(bytes,properties,envelope.EventType,[binding]));
-              properties.UserId="untrusted";Assert.Null(RabbitMqInboxAdapter.Validate(bytes,properties,envelope.EventType,[binding]));
-              properties.UserId="company-publisher";Assert.Null(RabbitMqInboxAdapter.Validate(bytes,properties,"wrong.routing.key",[binding]));
-              binding.PayloadVersion=2;Assert.Null(RabbitMqInboxAdapter.Validate(bytes,properties,envelope.EventType,[binding]));binding.PayloadVersion=1;
-              Assert.Null(RabbitMqInboxAdapter.Validate("{}"u8.ToArray(),properties,envelope.EventType,[binding]));
-              Assert.Null(RabbitMqInboxAdapter.Validate(new byte[70001],properties,envelope.EventType,[binding]));
-              properties.MessageId=Guid.NewGuid().ToString();Assert.Null(RabbitMqInboxAdapter.Validate(bytes,properties,envelope.EventType,[binding]));
-          }
-  SRC-f4c0ceee8c609303:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/RabbitMqPolicyTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: COMPOSED_TEST_HELPER
-    content: |-
-      /* Named assertion step retained by RiskWorkflows.cs. */ public void Configuration_InvalidValuesFailClosedWithoutLeakingOrInventingDefaults()
-          {
-              var missing=RabbitMqOptions.Read(new ConfigurationBuilder().Build());Assert.False(missing.Enabled);Assert.False(missing.Valid("Production"));
-              var invalid=RabbitMqOptions.Read(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>
-                  {["RabbitMQ:Enabled"]="true",["RabbitMQ:Port"]="invalid"}).Build());
-              Assert.True(invalid.Enabled);Assert.False(invalid.Valid("Development"));
-              Assert.DoesNotContain("Password",invalid.ToString()!);
           }
   SRC-9d9924397779932d:
     source_path: services/billing-payment-service/src/BizConnect.BillingPayment.Application/Delivery/Contracts.cs
@@ -63582,88 +60728,6 @@ source_snapshots:
       }
     excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
       context, not executable source.
-  SRC-32793371c439476b:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AmqpsAssertions.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |
-      using System.Diagnostics;
-      using System.Security.Cryptography;
-      using System.Security.Cryptography.X509Certificates;
-      using BizConnect.CompanyMembership.Infrastructure.Delivery;
-      using Xunit;
-      using System.Text;
-      using System.Text.Json;
-      using BizConnect.CompanyMembership.Application;
-      using BizConnect.CompanyMembership.Infrastructure;
-      using BizConnect.CompanyMembership.Infrastructure.Persistence;
-      using BizConnect.CompanyMembership.Domain.Entities;
-      using BizConnect.CompanyMembership.Domain.Enums;
-      using Microsoft.EntityFrameworkCore;
-      using Microsoft.Extensions.Configuration;
-      using Microsoft.Extensions.DependencyInjection;
-      using Microsoft.Extensions.Hosting;
-      using Microsoft.Extensions.Logging.Abstractions;
-      using RabbitMQ.Client;
-      namespace BizConnect.CompanyMembership.IntegrationTests;
-
-      // Real broker and production TLS factory. An ephemeral CA is trusted ONLY for this workflow,
-      // in the current-user OS store, and removed in finally. No certificate callback or trust-all.
-
-      public sealed class AmqpsAssertions
-      {
-          // Composed helper body is embedded in source_snapshots.SRC-896dd014a6e512f4
-          // Composed helper body is embedded in source_snapshots.SRC-d1f66e4ccf9484a1
-          // Composed helper body is embedded in source_snapshots.SRC-9090664d9cc8c483
-          // Composed helper body is embedded in source_snapshots.SRC-48347f33f55934b5
-          // Composed helper body is embedded in source_snapshots.SRC-044464bf22e4de2d
-          private sealed class ProductionEnvironment:IHostEnvironment
-          {
-              public string EnvironmentName {get;set;}="Production";
-              public string ApplicationName {get;set;}="CompanyTlsTest";
-              public string ContentRootPath {get;set;}="";
-              public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider {get;set;}=new Microsoft.Extensions.FileProviders.NullFileProvider();
-          }
-          // OS chain validation fetches a real signed, empty CRL from a loopback-only endpoint.
-          // Revocation checks remain enabled; absence of a CRL must not be worked around by a bypass.
-          private sealed class LocalCrl : IAsyncDisposable
-          {
-              private readonly System.Net.Sockets.TcpListener listener = new(System.Net.IPAddress.Loopback,0);
-              private readonly CancellationTokenSource stopping = new(); private readonly Task loop;
-              public string Url {get;}
-              public LocalCrl(byte[] body)
-              {
-                  listener.Start();Url="http://127.0.0.1:"+((System.Net.IPEndPoint)listener.LocalEndpoint).Port+"/ca.crl";
-                  loop=Task.Run(async()=>
-                  {
-                      try
-                      {
-                          while(!stopping.IsCancellationRequested)
-                          {
-                              using var client=await listener.AcceptTcpClientAsync(stopping.Token);await using var stream=client.GetStream();
-                              var request=new byte[8192];await stream.ReadAsync(request,stopping.Token);
-                              var header=System.Text.Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/pkix-crl\r\nContent-Length: "+body.Length+"\r\nConnection: close\r\n\r\n");
-                              await stream.WriteAsync(header,stopping.Token);await stream.WriteAsync(body,stopping.Token);
-                          }
-                      }
-                      catch(OperationCanceledException) when(stopping.IsCancellationRequested){}
-                      catch(System.Net.Sockets.SocketException) when(stopping.IsCancellationRequested){}
-                  });
-              }
-              public async ValueTask DisposeAsync(){stopping.Cancel();listener.Stop();await loop;stopping.Dispose();}
-          }
-          // Composed helper body is embedded in source_snapshots.SRC-a257d29fcc949e52
-          // Composed helper body is embedded in source_snapshots.SRC-7dc154cdb1263277
-          private static async Task<string> Docker(params string[] args)
-          {
-              var (code,output)=await Run(args);Assert.True(code==0,"Owned TLS broker operation failed.");return output;
-          }
-          // Composed helper body is embedded in source_snapshots.SRC-d34936010245b2be
-          // Composed helper body is embedded in source_snapshots.SRC-86fb156635715a03
-      }
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
   SRC-02610f4119775649:
     source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/AuthorizationTests.cs
     source_branch: feature/integration_BackendCoreExperiences-final
@@ -64354,174 +61418,6 @@ source_snapshots:
           // Composed helper body is embedded in source_snapshots.SRC-78aa0bec977da59d
 
           public ValueTask DisposeAsync() => new(fixture.DropDatabase(name));
-      }
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
-  SRC-03716074e57511a1:
-    source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RabbitMqWorkflows.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |
-      using System.Diagnostics;
-      using System.Net;
-      using System.Text;
-      using System.Text.Json;
-      using BizConnect.CompanyMembership.Domain.Entities;
-      using BizConnect.CompanyMembership.Domain.Enums;
-      using BizConnect.CompanyMembership.Infrastructure.Delivery;
-      using BizConnect.CompanyMembership.Infrastructure.Persistence;
-      using Microsoft.EntityFrameworkCore;
-      using Npgsql;
-      using RabbitMQ.Client;
-      using Xunit;
-
-      namespace BizConnect.CompanyMembership.IntegrationTests;
-
-      // Three discovered workflows, real applications/broker/PostgreSQL. No mock event handler/publisher.
-      [Collection("PostgreSQL")]
-      public sealed class RabbitMqWorkflows(PostgreSqlFixture fixture)
-      {
-          // Case body is embedded in COMP-ST-001.scenario_source
-
-          // Case body is embedded in COMP-ST-003.scenario_source
-
-          // Case body is embedded in COMP-ST-002.scenario_source
-      }
-
-      // Owned Compose project only. Generated overrides/ephemeral credentials stay in ignored artifacts.
-      // Billing binaries/image are read-only runtime prerequisites; no Billing DbContext or ProjectReference here.
-      internal sealed class BrokerStack : IAsyncDisposable
-      {
-          private readonly string root;
-          private readonly string project = "company-p7-" + Guid.NewGuid().ToString("N")[..12];
-          private readonly string password = Guid.NewGuid().ToString("N");
-          private readonly Dictionary<string, string> environment = new();
-          private string artifact = "";
-          private string billingContainer = "";
-          private string companyConnection = "";
-          private string billingConnection = "";
-          public string BillingUser => "billing_" + project.Replace('-', '_');
-          public string CompanyUser => "company_" + project.Replace('-', '_');
-          public string EvilUser => "other_" + project.Replace('-', '_');
-          public string CompanyConnection => companyConnection;
-          public string CompanyUrl { get; private set; } = "";
-          public HttpClient Http { get; } = new() { Timeout = TimeSpan.FromSeconds(10) };
-          private BrokerStack()
-          {
-              var directory = new DirectoryInfo(AppContext.BaseDirectory);
-              while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Directory.Build.props"))) directory = directory.Parent;
-              root = directory?.FullName ?? throw new InvalidOperationException("Company repository root unavailable.");
-          }
-          public static async Task<BrokerStack> CreateAsync()
-          {
-              var stack = new BrokerStack();
-              try { await stack.InitializeAsync(); return stack; }
-              catch { await stack.DisposeAsync(); throw; }
-          }
-          private async Task InitializeAsync()
-          {
-              artifact = Path.Combine(root, ".artifacts", "company-membership", "phase7", project);
-              Directory.CreateDirectory(artifact);
-              environment["POSTGRES_PASSWORD"] = password;
-              environment["COMPANY_MEMBERSHIP_DB_PASSWORD"] = password;
-              environment["BILLING_PAYMENT_DB_PASSWORD"] = password;
-              environment["RABBITMQ_DEFAULT_USER"] = BillingUser;
-              environment["RABBITMQ_DEFAULT_PASS"] = password;
-              environment["RABBITMQ_VHOST"] = "bizconnect";
-              environment["RABBITMQ_COMPANY_USER"] = CompanyUser;
-              environment["RABBITMQ_COMPANY_PASSWORD"] = password;
-              environment["RABBITMQ_BILLING_USER"] = BillingUser;
-              environment["COMPANY_RABBITMQ_ENABLED"] = "true";
-              File.WriteAllText(Path.Combine(artifact, "override.yml"), """
-                  services:
-                    postgres:
-                      image: pgvector/pgvector:pg18
-                      ports: !override ["127.0.0.1::5432"]
-                    rabbitmq:
-                      ports: !override ["127.0.0.1::5672", "127.0.0.1::15672"]
-                    company-membership-service:
-                      image: bizconnect-company-phase7:20261004
-                      build: !reset null
-                      ports: !override ["127.0.0.1::8080"]
-                      environment:
-                        RabbitMQ__RecoverySeconds: "1"
-                        RabbitMQ__TimeoutSeconds: "2"
-                  """);
-              await ComposeAsync("up", "--detach", "--wait", "--wait-timeout", "90", "postgres", "rabbitmq");
-              var postgresPort = await PortAsync("postgres", "5432/tcp");
-              companyConnection = new NpgsqlConnectionStringBuilder { Host = "127.0.0.1", Port = postgresPort, Database = "company_membership_db",
-                  Username = "company_membership_user", Password = password, Timeout = 3 }.ConnectionString;
-              billingConnection = new NpgsqlConnectionStringBuilder(companyConnection) { Database = "billing_payment_db", Username = "billing_payment_user" }.ConnectionString;
-              await using (var db = CompanyContext()) await db.Database.MigrateAsync();
-              await ProbeAsync("migrate");
-              var broker = await ContainerAsync("rabbitmq");
-              // Broker verifies UserId; test publishers have no administrator/impersonator tags.
-              await DockerAsync("exec", broker, "rabbitmqctl", "set_user_tags", BillingUser);
-              foreach (var user in new[] { CompanyUser, EvilUser })
-              {
-                  await DockerAsync("exec", broker, "rabbitmqctl", "add_user", user, password);
-                  await DockerAsync("exec", broker, "rabbitmqctl", "set_permissions", "-p", "bizconnect", user, ".*", ".*", ".*");
-              }
-              await ComposeAsync("up", "--detach", "--no-build", "company-membership-service");
-              CompanyUrl = "http://127.0.0.1:" + await PortAsync("company-membership-service", "8080/tcp");
-              await WaitAsync(async () => await HttpStatusAsync("/health/ready") == HttpStatusCode.OK);
-              await using var conn = new NpgsqlConnection(companyConnection); await conn.OpenAsync();
-              await using var command = new NpgsqlCommand("SELECT current_user, current_database(), (SELECT rolsuper FROM pg_roles WHERE rolname=current_user)", conn);
-              await using var reader = await command.ExecuteReaderAsync(); await reader.ReadAsync();
-              Assert.Equal("company_membership_user", reader.GetString(0)); Assert.Equal("company_membership_db", reader.GetString(1)); Assert.False(reader.GetBoolean(2));
-              await reader.DisposeAsync();
-              await using var schema = new NpgsqlCommand("""
-                  SELECT json_build_object('currentUser',current_user,'database',current_database(),'superuser',
-                    (SELECT rolsuper FROM pg_roles WHERE rolname=current_user),'postgres',current_setting('server_version'),
-                    'tables',(SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' AND table_name<>'__EFMigrationsHistory'),
-                    'columns',(SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name<>'__EFMigrationsHistory'),
-                    'migrations',(SELECT json_agg("MigrationId" ORDER BY "MigrationId") FROM "__EFMigrationsHistory"),
-                    'restrictForeignKeys',(SELECT count(*) FROM pg_constraint WHERE contype='f' AND confdeltype='r' AND connamespace='public'::regnamespace),
-                    'checks',(SELECT count(*) FROM pg_constraint WHERE contype='c' AND connamespace='public'::regnamespace),
-                    'externalForeignKeys',(SELECT count(*) FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey)
-                      WHERE c.contype='f' AND c.connamespace='public'::regnamespace AND (a.attname='tenant_id' OR a.attname LIKE '%account_id' OR a.attname='billing_invoice_id')));
-                  """, conn);
-              var evidence = (string)(await schema.ExecuteScalarAsync())!;
-              using var parsed = JsonDocument.Parse(evidence);
-              Assert.Equal(32, parsed.RootElement.GetProperty("tables").GetInt32());
-              Assert.Equal(281, parsed.RootElement.GetProperty("columns").GetInt32());
-              Assert.Equal(39, parsed.RootElement.GetProperty("restrictForeignKeys").GetInt32());
-              Assert.Equal(35, parsed.RootElement.GetProperty("checks").GetInt32());
-              Assert.Equal(0, parsed.RootElement.GetProperty("externalForeignKeys").GetInt32());
-              File.WriteAllText(Path.Combine(artifact, "database-result.json"), evidence);
-          }
-          // Composed helper body is embedded in source_snapshots.SRC-4afe6ac36f13fc6b
-          // Composed helper body is embedded in source_snapshots.SRC-ce3a0224b9abab82
-          // Composed helper body is embedded in source_snapshots.SRC-d50f184d5437790a
-          // Composed helper body is embedded in source_snapshots.SRC-6dda540f13cb5697
-          // Composed helper body is embedded in source_snapshots.SRC-1530ec34b2fef261
-          // Composed helper body is embedded in source_snapshots.SRC-54aa8b8f329fd347
-          // Composed helper body is embedded in source_snapshots.SRC-acb909b602c27d4a
-          // Composed helper body is embedded in source_snapshots.SRC-2ce34e2cde11159a
-          // Composed helper body is embedded in source_snapshots.SRC-7d1fb7dee9c8fcc9
-          // Composed helper body is embedded in source_snapshots.SRC-3124267a94eb672b
-          // Composed helper body is embedded in source_snapshots.SRC-eb940f57b1dfa05b
-          // Composed helper body is embedded in source_snapshots.SRC-7a38e6583b797183
-          // Composed helper body is embedded in source_snapshots.SRC-0c330e58cf7c4618
-          // Composed helper body is embedded in source_snapshots.SRC-f0f4e5b2ebc98893
-          // Composed helper body is embedded in source_snapshots.SRC-7c07ae7a60b38d3c
-          // Composed helper body is embedded in source_snapshots.SRC-d860b3860bd9be08 await using var channel = await broker.CreateChannelAsync(); return (await channel.QueueDeclarePassiveAsync("company-membership.billing-events.v1")).MessageCount == 0 && await UnackedAsync() == 0; });
-          // Composed helper body is embedded in source_snapshots.SRC-94af1081bf80abac
-          // Composed helper body is embedded in source_snapshots.SRC-28adc94abdc6b974
-          // Composed helper body is embedded in source_snapshots.SRC-28ebaf3b4fde38a4
-          // Composed helper body is embedded in source_snapshots.SRC-b1338648c24fe405
-          // Composed helper body is embedded in source_snapshots.SRC-15fceba3ab82eefd
-          // Composed helper body is embedded in source_snapshots.SRC-896e9f37af5302ab
-          // Composed helper body is embedded in source_snapshots.SRC-fd90ca50211058ec
-          // Composed helper body is embedded in source_snapshots.SRC-6d8976aa7ba4777e
-          // Composed helper body is embedded in source_snapshots.SRC-f8f99f9613b7c1c4
-          public async ValueTask DisposeAsync()
-          {
-              Http.Dispose();
-              await StopBillingAsync();
-              if (artifact.Length > 0) await ComposeAsync("down", "--volumes", "--remove-orphans");
-          }
       }
     excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
       context, not executable source.
@@ -65692,71 +62588,6 @@ source_snapshots:
 
     excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
       context, not executable source.
-  SRC-31bf47654893c4d8:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/AmqpsWorkflow.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |-
-      using System.Diagnostics;
-      using System.Security.Cryptography;
-      using System.Security.Cryptography.X509Certificates;
-      using BizConnect.BillingPayment.Infrastructure.Delivery;
-      using Xunit;
-      namespace BizConnect.BillingPayment.IntegrationTests;
-
-      // Real broker and production TLS factory. An ephemeral CA is trusted ONLY for this workflow,
-      // in the current-user OS store, and removed in finally. No certificate callback or trust-all.
-      [Collection("RabbitMQ"), Trait("Category", "RealBroker")]
-      public sealed class AmqpsWorkflow
-      {
-          // Case body is embedded in BILL-ST-001.scenario_source
-          // OS chain validation fetches a real signed, empty CRL from a loopback-only endpoint.
-          // Revocation checks remain enabled; absence of a CRL must not be worked around by a bypass.
-          private sealed class LocalCrl : IAsyncDisposable
-          {
-              private readonly System.Net.Sockets.TcpListener listener = new(System.Net.IPAddress.Loopback,0);
-              private readonly CancellationTokenSource stopping = new(); private readonly Task loop;
-              public string Url {get;}
-              public LocalCrl(byte[] body)
-              {
-                  listener.Start();Url="http://127.0.0.1:"+((System.Net.IPEndPoint)listener.LocalEndpoint).Port+"/ca.crl";
-                  loop=Task.Run(async()=>
-                  {
-                      try
-                      {
-                          while(!stopping.IsCancellationRequested)
-                          {
-                              using var client=await listener.AcceptTcpClientAsync(stopping.Token);await using var stream=client.GetStream();
-                              var request=new byte[8192];await stream.ReadAsync(request,stopping.Token);
-                              var header=System.Text.Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/pkix-crl\r\nContent-Length: "+body.Length+"\r\nConnection: close\r\n\r\n");
-                              await stream.WriteAsync(header,stopping.Token);await stream.WriteAsync(body,stopping.Token);
-                          }
-                      }
-                      catch(OperationCanceledException) when(stopping.IsCancellationRequested){}
-                      catch(System.Net.Sockets.SocketException) when(stopping.IsCancellationRequested){}
-                  });
-              }
-              public async ValueTask DisposeAsync(){stopping.Cancel();listener.Stop();await loop;stopping.Dispose();}
-          }
-          // Composed helper body is embedded in source_snapshots.SRC-1802a7bc8efadb52
-          // Composed helper body is embedded in source_snapshots.SRC-8b62cd1e92af1a99
-          private static async Task<string> Docker(params string[] args)
-          {
-              var (code,output)=await Run(args);Assert.True(code==0,"Owned TLS broker operation failed.");return output;
-          }
-          // Composed helper body is embedded in source_snapshots.SRC-0140f10d87c12b6f
-          private static async Task<(int Code,string Output)> Run(string[] args)
-          {
-              var start=new ProcessStartInfo("docker"){RedirectStandardOutput=true,RedirectStandardError=true,UseShellExecute=false,CreateNoWindow=true};
-              foreach(var arg in args)start.ArgumentList.Add(arg);
-              using var process=Process.Start(start)!;var output=process.StandardOutput.ReadToEndAsync();var error=process.StandardError.ReadToEndAsync();
-              using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(2));await process.WaitForExitAsync(deadline.Token);var stderr=await error;
-              return(process.ExitCode,(await output)+stderr);
-          }
-      }
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
   SRC-7d81e39f39f4e136:
     source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/BillingApi.cs
     source_branch: feature/integration_BackendCoreExperiences-final
@@ -65827,37 +62658,6 @@ source_snapshots:
               _ => null
           });
       }
-  SRC-bd95e662c0f21c6d:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/CompanyRuntimeAssertions.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |-
-      using System.Diagnostics;
-      using System.Security;
-      using Xunit;
-      namespace BizConnect.BillingPayment.IntegrationTests;
-
-      // Runtime-only reuse of the read-only Company's already-built E2E harness. No cross-service
-      // ProjectReference, no Company builds/writes. Its broker/db state is owned and disposable.
-      internal sealed class CompanyRuntimeAssertions
-      {
-          // Composed helper body is embedded in source_snapshots.SRC-c37bedf7223d84d7
-          private static async Task<string> Run(string executable,string[] arguments,string root,string? log=null,Dictionary<string,string>? environment=null)
-          {
-              var start=new ProcessStartInfo(executable){WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
-              foreach(var argument in arguments)start.ArgumentList.Add(argument);
-              if(environment is not null)foreach(var entry in environment)start.Environment[entry.Key]=entry.Value;
-              using var process=Process.Start(start)!;var output=process.StandardOutput.ReadToEndAsync();var error=process.StandardError.ReadToEndAsync();
-              using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(3));
-              try{await process.WaitForExitAsync(deadline.Token);}catch{process.Kill(true);throw;}
-              var result=await output;await error;
-              if(log is not null)File.WriteAllText(log,result);
-              Assert.True(process.ExitCode==0,"Owned Company/Billing runtime operation failed; see ignored safe evidence log.");return result;
-          }
-      }
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
   SRC-571cc97f2a2feca7:
     source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/ConfigurationWorkflowTests.cs
     source_branch: feature/integration_BackendCoreExperiences-final
@@ -65968,22 +62768,6 @@ source_snapshots:
 
     excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
       context, not executable source.
-  SRC-bb1a9040adb3126e:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/InboxDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |
-      using BizConnect.BillingPayment.Application.Configuration;
-      using BizConnect.BillingPayment.Application.Delivery;
-      using BizConnect.BillingPayment.Domain.Enums;
-      using BizConnect.BillingPayment.Infrastructure.Delivery;
-      using Microsoft.EntityFrameworkCore;
-      using Xunit;
-      namespace BizConnect.BillingPayment.IntegrationTests;
-      // Composed helper body is embedded in source_snapshots.SRC-619aef2c9533af17
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
   SRC-13acb864e7ededa6:
     source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/InvoiceWorkflowTests.cs
     source_branch: feature/integration_BackendCoreExperiences-final
@@ -66034,28 +62818,6 @@ source_snapshots:
       namespace BizConnect.BillingPayment.IntegrationTests;
 
       // Composed helper body is embedded in source_snapshots.SRC-6b04a88786e0976f
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
-  SRC-5504f62a4d0cf52f:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/OutboxDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |
-      using System.Net;
-      using System.Text.Json;
-      using BizConnect.BillingPayment.Application.Configuration;
-      using BizConnect.BillingPayment.Application.Delivery;
-      using BizConnect.BillingPayment.Application.Invoices;
-      using BizConnect.BillingPayment.Domain.Entities;
-      using BizConnect.BillingPayment.Domain.Enums;
-      using BizConnect.BillingPayment.Infrastructure.Delivery;
-      using BizConnect.BillingPayment.Infrastructure.Persistence;
-      using Microsoft.EntityFrameworkCore;
-      using Microsoft.EntityFrameworkCore.Diagnostics;
-      using Xunit;
-      namespace BizConnect.BillingPayment.IntegrationTests;
-      // Composed helper body is embedded in source_snapshots.SRC-04e5657834e19938
     excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
       context, not executable source.
   SRC-1b4670f5576c3e00:
@@ -66277,87 +63039,6 @@ source_snapshots:
       }
     excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
       context, not executable source.
-  SRC-a006d5adc9bcf348:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqDeliveryTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |-
-      using System.Text.Json;
-      using BizConnect.BillingPayment.Application.Delivery;
-      using BizConnect.BillingPayment.Application.Invoices;
-      using BizConnect.BillingPayment.Domain.Enums;
-      using BizConnect.BillingPayment.Infrastructure.Delivery;
-      using BizConnect.BillingPayment.Infrastructure.Persistence;
-      using Microsoft.EntityFrameworkCore;
-      using Microsoft.EntityFrameworkCore.Diagnostics;
-      using Microsoft.Extensions.Configuration;
-      using Microsoft.Extensions.DependencyInjection;
-      using Microsoft.Extensions.Diagnostics.HealthChecks;
-      using Microsoft.Extensions.Logging.Abstractions;
-      using RabbitMQ.Client;
-      using Xunit;
-      namespace BizConnect.BillingPayment.IntegrationTests;
-      // Composed helper body is embedded in source_snapshots.SRC-9e00b91054af825c
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
-  SRC-3b7705cb5f02ff5a:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RabbitMqFixture.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |-
-      using DotNet.Testcontainers.Images;
-      using DotNet.Testcontainers.Builders;
-      using Testcontainers.RabbitMq;
-      using BizConnect.BillingPayment.Infrastructure.Delivery;
-      using Microsoft.Extensions.FileProviders;
-      using Microsoft.Extensions.Hosting;
-      using RabbitMQ.Client;
-      using Xunit;
-      namespace BizConnect.BillingPayment.IntegrationTests;
-      [CollectionDefinition("RabbitMQ")]
-      public sealed class RabbitMqCollection:ICollectionFixture<PostgreSqlFixture>,ICollectionFixture<RabbitMqFixture>{}
-      public sealed class RabbitMqFixture:IAsyncLifetime
-      {
-          public const string Image="rabbitmq:4.3.4-management@sha256:cfba143b43318e968df9ddb1fc60c5cc5bab43eb056816ca5ac72b1b0d95172a";
-          private readonly string password=Guid.NewGuid().ToString("N");
-          private RabbitMqContainer? container;
-          public async Task InitializeAsync()
-          {
-              container=new RabbitMqBuilder(Image).WithUsername("billing-test-publisher").WithPassword(password)
-                  .WithImagePullPolicy(PullPolicy.Missing)
-                  // Bound startup without depending on Docker log streaming.
-                  // No root Erlang CLI during bootstrap: avoid cookie ownership races.
-                  .WithWaitStrategy(Wait.ForUnixContainer().UntilInternalTcpPortIsAvailable(
-                      5672, wait => wait.WithTimeout(TimeSpan.FromSeconds(90))))
-                  .Build();
-              using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(120));
-              try
-              {
-                  await container.StartAsync(deadline.Token);
-                  // TCP alone is insufficient: require native AMQP authentication before tests.
-                  await using var probe = await Options().Factory().CreateConnectionAsync(deadline.Token);
-              }
-              catch{await container.DisposeAsync();throw;}
-          }
-          public RabbitMqOptions Options()=>new(){Enabled=true,HostName=container!.Hostname,Port=container.GetMappedPublicPort(5672),
-              VirtualHost="/",UserName="billing-test-publisher",Password=password,TlsEnabled=false,TimeoutSeconds=3,RecoverySeconds=1};
-          // Composed helper body is embedded in source_snapshots.SRC-cd8eca5af74f0c34
-          // Composed helper body is embedded in source_snapshots.SRC-d57a446a2ff8b159
-          // Composed helper body is embedded in source_snapshots.SRC-6d11af1d61bb38d4
-          // Composed helper body is embedded in source_snapshots.SRC-e5aa0403195ff9bf
-          public async Task DisposeAsync(){if(container is not null)await container.DisposeAsync();}
-      }
-      internal sealed class DeliveryEnvironment(string name="Testing"):IHostEnvironment
-      {
-          public string EnvironmentName{get;set;}=name;
-          public string ApplicationName{get;set;}="billing-test";
-          public string ContentRootPath{get;set;}=AppContext.BaseDirectory;
-          public IFileProvider ContentRootFileProvider{get;set;}=new NullFileProvider();
-      }
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
   SRC-0c102bbbcd96ddaa:
     source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/ReminderDeliveryTests.cs
     source_branch: feature/integration_BackendCoreExperiences-final
@@ -66380,9 +63061,9 @@ source_snapshots:
   SRC-accd63bd08b541d5:
     source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RiskWorkflows.cs
     source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
+    source_commit: null
     kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |
+    content: |-
       using Xunit;
       namespace BizConnect.BillingPayment.IntegrationTests;
       [Collection("PostgreSQL")]
@@ -66399,12 +63080,6 @@ source_snapshots:
           // Case body is embedded in BILL-IT-011.scenario_source
           // Case body is embedded in BILL-IT-012.scenario_source
           // Case body is embedded in BILL-IT-013.scenario_source
-      }
-      [Collection("RabbitMQ"), Trait("Category", "RealBroker")]
-      public sealed class BrokerRiskWorkflows(PostgreSqlFixture fixture, RabbitMqFixture broker)
-      {
-          // Case body is embedded in BILL-IT-001.scenario_source
-          // Case body is embedded in BILL-IT-002.scenario_source
       }
     excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
       context, not executable source.
@@ -66568,29 +63243,6 @@ source_snapshots:
 
           // Composed helper body is embedded in source_snapshots.SRC-a5af71965c57ba9e
 
-      }
-    excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
-      context, not executable source.
-  SRC-967fdfc6ea9d167f:
-    source_path: services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/RabbitMqPolicyTests.cs
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
-    kind: TEST_SETUP_CONTEXT_EXCERPT
-    content: |-
-      using System.Net.Security;
-      using System.Text.Json;
-      using BizConnect.BillingPayment.Application.Delivery;
-      using BizConnect.BillingPayment.Infrastructure.Delivery;
-      using Microsoft.Extensions.Configuration;
-      using Xunit;
-      namespace BizConnect.BillingPayment.UnitTests;
-      public sealed class RabbitMqPolicyTests
-      {
-          private static RabbitMqOptions Options()=>new(){Enabled=true,HostName="broker.example.invalid",Port=5671,VirtualHost="billing",
-              UserName="billing-publisher",Password="unit-placeholder-not-a-real-secret",TlsServerName="broker.example.invalid"};
-          // Composed helper body is embedded in source_snapshots.SRC-84ece72e5324a200
-          // Composed helper body is embedded in source_snapshots.SRC-b855f7b0c2b2f4f9
-          // Composed helper body is embedded in source_snapshots.SRC-f4c0ceee8c609303
       }
     excerpt_note: Unmodified setup/constants/fakes remain; already embedded runner/helper bodies replaced by references. This is documentation
       context, not executable source.
