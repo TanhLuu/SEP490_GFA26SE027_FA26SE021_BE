@@ -37,6 +37,7 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
 
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.CompanyMembership.API.Security.B2BLookupAuthentication>(BizConnect.CompanyMembership.API.Security.B2BLookupAuthentication.SchemeName, _ => { });
 
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,BizConnect.CompanyMembership.API.Security.InsightsReadAuthentication>("InsightsRead",_=>{});
 var app = builder.Build();
 
 // Operator-only bootstrap/reconciliation mode. No HTTP export endpoint or end-user auth bypass.

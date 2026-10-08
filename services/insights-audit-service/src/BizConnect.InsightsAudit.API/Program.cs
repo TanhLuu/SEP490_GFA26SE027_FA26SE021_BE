@@ -1,36 +1,55 @@
+using BizConnect.InsightsAudit.API;
+using BizConnect.InsightsAudit.API.Security;
 using BizConnect.InsightsAudit.Application;
+using BizConnect.InsightsAudit.Domain;
 using BizConnect.InsightsAudit.Infrastructure;
-
-var builder = WebApplication.CreateBuilder(args);
-
-builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-builder.Services.AddProblemDetails();
-builder.Services.AddHealthChecks();
-builder.Services.AddApplication();
-builder.Services.AddInfrastructure(builder.Configuration);
-
-var app = builder.Build();
-
-app.UseExceptionHandler();
-app.UseStatusCodePages();
-
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
+using BizConnect.InsightsAudit.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.EntityFrameworkCore;
+var builder=WebApplication.CreateBuilder(args.Where(x=>x!="--sync-insights").ToArray());
+builder.WebHost.ConfigureKestrel(k=>k.Limits.MaxRequestBodySize=65536);
+builder.Services.AddControllers().AddJsonOptions(o=>o.JsonSerializerOptions.UnmappedMemberHandling=System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow);builder.Services.AddEndpointsApiExplorer();builder.Services.AddSwaggerGen(o=>{
+    o.AddSecurityDefinition("Bearer",new Microsoft.OpenApi.Models.OpenApiSecurityScheme{Type=Microsoft.OpenApi.Models.SecuritySchemeType.Http,Scheme="bearer",BearerFormat="JWT"});
+    o.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement{{new Microsoft.OpenApi.Models.OpenApiSecurityScheme{Reference=new(){Type=Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,Id="Bearer"}},Array.Empty<string>()}});
+});builder.Services.AddProblemDetails();
+builder.Services.AddApplication();builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddTrustedAuthentication();builder.Services.AddHostedService<ExportWorker>();
+builder.Services.AddHealthChecks().AddCheck<DatabaseReadiness>("owned_database",tags:["ready"]);
+var app=builder.Build();
+if(args.Contains("database-migrate",StringComparer.Ordinal)) {
+    using var scope=app.Services.CreateScope();await scope.ServiceProvider.GetRequiredService<InsightsAuditDbContext>().Database.MigrateAsync();await ((ReportingStore)scope.ServiceProvider.GetRequiredService<IReportingStore>()).SeedCatalogAsync(CancellationToken.None);return;
 }
-
-// Enable only when an HTTPS endpoint or trusted TLS proxy is configured.
-if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
-{
-    app.UseHttpsRedirection();
+// Operator-only reconciliation: no HTTP listener, public ingest or raw payload intake.
+if(args.Contains("--sync-insights",StringComparer.Ordinal)){
+    try{
+        using var scope=app.Services.CreateScope();var cfg=app.Configuration;
+        Guid? tenant=null;
+        if(cfg["tenant"] is { } tenantText){
+            ReportingRules.Require(Guid.TryParse(tenantText,out var parsed)&&parsed!=Guid.Empty,"INVALID_TENANT_SCOPE");
+            tenant=Guid.Parse(tenantText);
+        }
+        var start=DateTimeOffset.Parse(cfg["start"]!,System.Globalization.CultureInfo.InvariantCulture);
+        var end=DateTimeOffset.Parse(cfg["end"]!,System.Globalization.CultureInfo.InvariantCulture);
+        var result=await scope.ServiceProvider.GetRequiredService<BizConnect.InsightsAudit.Infrastructure.Integration.OwnerProjectionSync>().RunAsync(cfg["source"]!,tenant,start,end,cfg.GetValue("max-pages",100),CancellationToken.None);
+        Console.WriteLine($"INSIGHTS_SYNC_OK Snapshots={result.Snapshots} Evidence={result.Evidence}");
+    }catch(InsightsFailure error){Console.Error.WriteLine(error.Code);Environment.ExitCode=1;}
+    catch{Console.Error.WriteLine("INSIGHTS_SYNC_FAILED");Environment.ExitCode=1;}
+    await app.DisposeAsync();return;
 }
-
-app.MapControllers();
-app.MapHealthChecks("/health");
-app.Run();
-
-public partial class Program { }
-
+app.Use(async(context,next)=>{
+    var incoming=context.Request.Headers["X-Correlation-Id"];
+    context.TraceIdentifier=incoming.Count==1 && Guid.TryParse(incoming[0],out var id)&&id!=Guid.Empty?id.ToString("D"):Guid.NewGuid().ToString("D");
+    context.Response.OnStarting(()=>{context.Response.Headers["X-Correlation-Id"]=context.TraceIdentifier;return Task.CompletedTask;});await next();
+});
+app.UseExceptionHandler(error=>error.Run(async context=>{
+    var exception=context.Features.Get<IExceptionHandlerFeature>()?.Error;
+    var failure=exception as InsightsFailure;var status=failure?.Status??500;var code=failure?.Code??"INTERNAL_ERROR";
+    await Results.Problem(statusCode:status,title:code,extensions:new Dictionary<string,object?>{{"code",code}}).ExecuteAsync(context);
+}));
+if(app.Environment.IsDevelopment()){app.UseSwagger();app.UseSwaggerUI();}
+if(app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))app.UseHttpsRedirection();
+app.UseAuthentication();app.UseAuthorization();app.MapControllers();
+app.MapHealthChecks("/health/live",new(){Predicate=_=>false});
+app.MapHealthChecks("/health/ready",new(){Predicate=x=>x.Tags.Contains("ready")});
+app.MapHealthChecks("/health");app.Run();
+public partial class Program{}

@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Integration.IInboxRepository>(sp => sp.GetRequiredService<IntegrationRepository>());
         services.AddScoped<Application.Integration.IOutboxRepository>(sp => sp.GetRequiredService<IntegrationRepository>());
         services.AddScoped<Application.Integration.ICommunityUnitOfWork>(sp => sp.GetRequiredService<CommunityEventDbContext>());
+        services.AddScoped<BizConnect.CommunityEvent.Application.Insights.IInsightsReader,Persistence.InsightsReader>();
         return services;
     }
 }

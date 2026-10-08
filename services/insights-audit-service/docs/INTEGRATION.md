@@ -1,0 +1,62 @@
+# Insights integration contract and limits
+
+## Identity and scope
+
+End users present the same IAM RS256 token through Gateway. Insights verifies pinned RSA trust, issuer/audience/kid/lifetime and the session-shaped token, then calls IAM `api/accounts/me` and `api/accounts/me/permissions` with the original token and correlation. No authority comes from X-Role/X-Tenant/X-Permission. IAM outage yields 503; revoked/invalid identity yields 401; insufficient role/permission/scope yields 403. No cached authorization fallback.
+
+Only current SUPER_ADMIN, tenant ASSOCIATION_ADMIN with MFA, or explicitly granted CUSTOM tenant roles can report. BUSINESS_OWNER gains no administrative reporting access. Finance is a separate permission. Four new IAM catalog permissions are custom-assignable at PLATFORM/TENANT scope; this does not automatically create a staff role or assignment. Tenant URL scope is route-bound, never overridden by a query parameter. SuperAdmin platform reports do not implicitly union every tenant's private evidence.
+
+## Owner-private read contract
+
+Six owners expose GET `api/internal/insights/snapshot` and GET `api/internal/insights/evidence`. Gateway blocks those paths. They use a dedicated independent machine scheme: fixed subject/service `insights-audit-service`, RS256 >=2048-bit pinned key, exact owner audience, `insights.read`, UUID jti, bounded token lifetime and signed `tenant` UUID (or PLATFORM for IAM/Platform global reads). No end-user token conversion. Only Insights holds the external private key; owners receive public trust.
+
+Snapshot query: tenantId when scoped, start/end UTC midnight for one day. Rows contain producer/code/tenant, typed dimension, numeric value/currency and period/capture times. Evidence query: tenantId, allowlisted channel, original UUID `after`, size <=100. The response carries a bounded items list and next cursor. No arbitrary metadata bag, raw SQL/query language or public ingest API exists.
+
+| Owner | Metrics | Evidence channels / actual source |
+| --- | --- | --- |
+| Company | ACTIVE, SUSPENDED, CREATED membership; active tier breakdown | membership-history; actual immutable MembershipHistory identity/type/time/actor |
+| Community | created events, confirmed registrations, attendance, published content, survey response counts | event-created and attendance; no response contents, ballots or voter identity |
+| B2B | needs, opportunities, connected connections, meetings, outcomes | connection-history / meeting-history, scoped through explicit tenant contexts existing at history time; no private messages, files or contract values |
+| Billing | PAID/unpaid invoice counts; successful PAYMENT allocations grouped by currency | invoice-history, minimized status/time; actor unavailable is SYSTEM; no provider payload, refund or revenue inference |
+| Platform | ACTIVE tenants/current ACTIVE subscriptions | tenant-history, original tenant/actor/status/time |
+| IAM | no speculative metric | allowlisted existing immutable outbox security/admin evidence; only declared tenant scopes, no raw secret-bearing payload |
+
+Current-state metrics are captured only for the current day; past current-state gauges are not reconstructed from today's state. Daily flow counts sum across observed periods; gauges select latest observed capture per dimension. CapturedAt is source database transaction time; stale snapshots cannot replace newer ones, contradictory equal capture conflicts. Missing historical observations are not proof of zero activity. PAYMENT_COLLECTED is gross verified local payment allocations, **not** company revenue or refund-adjusted cashflow.
+
+Evidence is pulled from existing canonical owner history/outbox rows. Source event IDs and original version/type are preserved where available; history channels have fixed v1 envelopes. There are no new business mutation paths, source migrations or broker consumers. Not every lifecycle action is covered: Community publish/cancel transitions, B2B referral/intro actions, Billing payment-actor history and all Notification delivery events are not claimed as complete audit coverage. Existing rows discarded by owner retention cannot be recovered by Insights.
+
+## Explicit reconciliation operator
+
+Configure Insights environment keys:
+
+- ConnectionStrings__DefaultConnection: normal role owned insights_audit_db.
+- InsightsUserAuthentication__Issuer/Audience/KeyId/PublicKeyPem: real IAM end-user trust.
+- InsightsUserAuthentication__IamBaseUrl/AllowedAuthority: exact trusted HTTPS IAM authority.
+- OwnerSync__Issuer/KeyId/PrivateKeyPath: dedicated external Insights machine key.
+- OwnerSync__<producer>__BaseUrl/AllowedAuthority: exact owner HTTPS address/authority.
+- Each owner's InsightsReadAuthentication__Issuer/KeyId/PublicKeyPem: matching dedicated machine public trust.
+- Exports__Root: external writable directory, not repository or database; LifetimeMinutes defaults 60, permitted 1..10080; MaxOutstandingPerAccount defaults 10, permitted 1..1000; WorkerEnabled defaults true; PdfFontFamily defaults Arial on Windows / DejaVu Sans on Linux.
+
+```powershell
+dotnet run --project services/insights-audit-service/src/BizConnect.InsightsAudit.API -c Release --no-build -- --sync-insights --source=company-membership-service --tenant=<tenant-uuid> --start=2026-10-08T00:00:00Z --end=2026-10-09T00:00:00Z --max-pages=100
+```
+
+Use each listed producer and tenant explicitly. Only IAM/Platform allow omitted tenant. Operator mode opens no HTTP listener. Daily periods <=366 days, at most 120 metric rows per source response, evidence page100, max-pages1..10000, 512KiB response bound. It scans original UUID keysets from the beginning each run to recover late committed rows; Inbox performs durable dedup. An exhausted page limit fails SOURCE_SCAN_INCOMPLETE rather than silently asserting complete coverage. No application retry is added. Schedule and monitor explicit reconciliation runs per tenant/source; no automatic scheduler is deployed by this task. Partial successful captures remain durable if a later source/page fails; rerunning is safe.
+
+Production requires HTTPS and exact configured authority, no redirects. Development HTTP requires explicit AllowLocalHttp and loopback or the fixed owner DNS. Configure TLS/keys via external environment/secret mounts; do not write signing material into appsettings or commit it. Native source DNS and Docker container DNS differ. Existing Compose network/ports remain; Insights is optional until full integration gates pass.
+
+## Append-only and exports
+
+Inbox ingestion and AuditEvent insertion share a transaction; concurrent identical event replay yields one row, conflicting same event fails409. AuditEvent update/delete/truncate are rejected by PostgreSQL triggers and EF mutation guards. This protects normal DML, not a malicious database owner capable of changing DDL. No audit deletion/retention policy is guessed. Minimized typed envelopes exclude passwords, tokens, private chat, survey answers, ballots and raw provider payloads.
+
+Exports QUEUED -> PROCESSING -> READY or FAILED run every5 seconds in a background worker. A PostgreSQL session advisory lock holds job ownership across generation; PROCESSING jobs recover after crash. Authorization and requester/tenant matching apply at queue/status/download; downloads recheck family finance permissions and current IAM authority. SHA256 and expiry are checked. Expired files are denied immediately; the worker removes them and marks EXPIRED. Filesystem failures mark FAILED, never false READY. CSV escapes formulas; XLSX uses text cells; PDF embeds supported Unicode font. Docker installs DejaVu Sans. Stored keys are generated GUIDs with closed extensions; path traversal and reparse ancestors/files are rejected. Local storage is a real external filesystem adapter, not S3/cloud storage or shared multi-host HA storage. Production workers/API require the same durable mounted directory.
+
+Queueing exports and SuperAdmin sensitive audit searches record minimized privileged-access evidence. Reads do not recursively ingest their own evidence. Outbox table is reserved infrastructure: no invented export notification is emitted. Current Notification lacks an agreed ready/failed export template contract; DEFERRED, polling works.
+
+## AI contract blocker
+
+Current AI `POST /internal/ai/engagement/analyze` returns advisory text such as engagement_level; it does not provide the required authoritative numeric score, LOW/MEDIUM/HIGH risk, company/membership/source calculation identity and ordered read projection contract. Matching/RAG score fields belong to other functions and are not engagement risk. The internal AiRiskFact persistence port and tenant-filtered query are implemented/tested, but **no AI adapter or fake score conversion is implemented**. Upstream truth must be agreed before production ingestion or final merge.
+
+## Verification boundaries
+
+19 actual cases:6 Unit,13 Integration (11 dedicated PostgreSQL workflows and two HTTP/PG boundary workflows); no filters/skips or real-broker workflow test. Native verification runs real owner APIs with isolated source-domain fixtures, signed sync, real IAM sessions/MFA/live permissions and real Gateway. Fixtures do not prove complete public owner lifecycle or external payment settlement. No MoMo/VNPAY/refund provider calls are made. Report5 preserves all unrelated historical results, including the previous AI failed case; these runtime sanity checks are separate evidence, not invented System runner cases.

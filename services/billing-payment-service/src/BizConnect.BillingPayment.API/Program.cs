@@ -27,6 +27,7 @@ builder.Services.AddAuthentication("Billing").AddScheme<AuthenticationSchemeOpti
     .AddScheme<AuthenticationSchemeOptions,BillingServiceAuthentication>(BillingServiceAuthentication.SchemeName,_=>{});
 builder.Services.AddAuthorization();
 
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,BizConnect.BillingPayment.API.Security.InsightsReadAuthentication>("InsightsRead",_=>{});
 var app=builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();

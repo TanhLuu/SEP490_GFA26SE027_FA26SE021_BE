@@ -55,6 +55,7 @@ public static class DependencyInjection
             services.AddSingleton<Microsoft.Extensions.Hosting.IHostedService>(provider => new Delivery.BillingDeliveryWorker(lane,
                 provider.GetRequiredService<IServiceScopeFactory>(), configuration, provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Delivery.BillingDeliveryWorker>>()));
+        services.AddScoped<BizConnect.BillingPayment.Application.Insights.IInsightsReader,Persistence.InsightsReader>();
         return services;
     }
 }

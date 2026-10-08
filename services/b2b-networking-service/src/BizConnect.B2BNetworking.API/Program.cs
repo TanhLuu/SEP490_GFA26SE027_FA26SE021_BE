@@ -40,6 +40,7 @@ builder.Services.AddHealthChecks();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,BizConnect.B2BNetworking.API.Security.InsightsReadAuthentication>("InsightsRead",_=>{});
 var app = builder.Build();
 
 app.Use(async (context, next) =>

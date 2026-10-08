@@ -1,46 +1,41 @@
-# InsightsAudit Service
+# Insights & Audit Service
 
-- Responsibility: Insights, reporting projections and audit records.
-- Database: `insights_audit_db` (exclusive ownership).
-- Technology: .NET 8, ASP.NET Core controllers, EF Core 8, PostgreSQL 18.
-- Status: foundation only; business behavior is not implemented.
+Implemented audit evidence, fixed metric projections, authorized reports and asynchronous report/audit exports on the separate Insights integration branch. **Backend final integration remains blocked by the missing compatible AI numeric score/risk contract.** Do not interpret core verification as complete production deployment.
 
-## Layers
+.NET 8, ASP.NET Core, MediatR 12.5, EF Core 8 and PostgreSQL. Four independent layers, no cross-service ProjectReference or database access. Owned `insights_audit_db`: 8 business tables / 86 columns / one initial migration. Source adapters query each owner's private HTTP API; those owners read only their own database.
 
-Domain contains domain code only, with no framework dependencies.
-Application references Domain. Infrastructure references Application and Domain.
-API composes Application and Infrastructure.
-UnitTests reference Domain and Application; IntegrationTests reference API and Infrastructure.
-No project or database dependencies on other services are permitted.
+## Run and verify
 
-## Local commands
-
-Run from this service directory:
+From repository root, inject the normal owned connection through the environment or a secret store, then run the explicit operator:
 
 ```powershell
-dotnet restore BizConnect.InsightsAudit.sln
-dotnet build BizConnect.InsightsAudit.sln --no-restore
-dotnet test BizConnect.InsightsAudit.sln --no-build
-dotnet run --project src/BizConnect.InsightsAudit.API -- --environment Development --urls http://localhost:5107
+dotnet build services/insights-audit-service/BizConnect.InsightsAudit.sln -c Release
+dotnet run --project services/insights-audit-service/src/BizConnect.InsightsAudit.API -c Release --no-build -- database-migrate
+dotnet run --project services/insights-audit-service/src/BizConnect.InsightsAudit.API -c Release --no-build -- --urls https://localhost:5107
+# INSIGHTS_TEST_DB_CONNECTION must identify a disposable normal-role owned DB.
+dotnet test services/insights-audit-service/BizConnect.InsightsAudit.sln -c Release
 ```
 
-Endpoints: `/health`, `/api/system/info`, and `/swagger` (Development only).
-The health endpoint is a process liveness check and does not check PostgreSQL.
-Tests require no running database.
-Development credentials are local placeholders. In other environments set
-`ConnectionStrings__DefaultConnection` through environment variables or a secret store.
-No startup database creation or migrations run. HTTPS redirection is opt-in via
-`HttpsRedirection__Enabled=true` when TLS is configured.
+API startup does not migrate. The migration operator also seeds the 18 controlled catalog definitions with stable IDs and an advisory lock; reruns do not duplicate rows. Capture retains deterministic registration as a fallback, never arbitrary metric codes. No credentials or private keys are checked in.
 
-## Docker
+Local Gateway prefix `/insights-audit/{path}` forwards to `https://localhost:5107/{path}`; Docker downstream is `insights-audit-service:8080`, host port 5107. Configure trusted TLS for native operation. Existing Gateway internal-path blocking applies. AI internal routes remain private. The completed-services Compose still treats Insights as optional until final gates pass.
 
-Run from the repository root:
+`/health/live` checks the process; `/health/ready` and `/health` check owned DB connectivity and presence of the eight tables. Development Swagger only; Production Swagger/OpenAPI/ReDoc return 404. Actual Development surface: 18 paths / 18 controller operations; health endpoints are additional.
 
-```powershell
-docker build -f services/insights-audit-service/Dockerfile -t bizconnect-insights-audit .
-```
+## Public routes
 
-The build context is the repository root to include Directory.Build.props.
-The image builds only this service and listens on port 8080.
-The root .dockerignore controls this build context.
+All routes require genuine IAM identity and live authorization. Tenant prefix is `/api/insights/tenants/{tenantId}`; SuperAdmin prefix is `/api/admin/insights`.
 
+| Method | Suffix | Permission / behavior |
+| --- | --- | --- |
+| GET | `/reports/{code}` | INSIGHTS_REPORT_READ; PAYMENT uses INSIGHTS_FINANCIAL_READ; PLATFORM is SuperAdmin only |
+| GET | `/audit` | INSIGHTS_AUDIT_READ; exact tenant, bounded filters/paging |
+| POST | `/report-exports` | INSIGHTS_EXPORT plus report/finance permission; 202 QUEUED |
+| POST | `/audit-exports` | INSIGHTS_EXPORT plus INSIGHTS_AUDIT_READ; 202 QUEUED |
+| GET | `/report-exports/{id}` or `/audit-exports/{id}` | Current export permission, matching requester and scope |
+| GET | `/report-exports/{id}/download` or `/audit-exports/{id}/download` | Recheck current family/finance permission, requester/scope, READY, checksum and expiry |
+| GET | tenant-only `/engagement` | INSIGHTS_REPORT_READ, paging and optional exact LOW/MEDIUM/HIGH `riskLevel` |
+
+Fixed codes: MEMBERSHIP, EVENT_AND_COMMUNICATION, TRADE_PROMOTION, PAYMENT, ENGAGEMENT, PLATFORM. Periods are UTC half-open intervals, maximum 366 days. Audit pages at most 100, reports/exports at most 5000 rows. Unsupported codes/filters reject; absent observations report NOT_AVAILABLE. ENGAGEMENT reports UPSTREAM_CONTRACT_GAP, never a fabricated score. `/api/system/info` is authenticated static service metadata.
+
+See [integration contract](docs/INTEGRATION.md) for source mappings, deployment trust, reconciliation, export safety and known gaps.

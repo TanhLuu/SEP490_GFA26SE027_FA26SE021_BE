@@ -9,5 +9,9 @@
     <ProjectReference Include="../BizConnect.InsightsAudit.Application/BizConnect.InsightsAudit.Application.csproj" />
     <ProjectReference Include="../BizConnect.InsightsAudit.Infrastructure/BizConnect.InsightsAudit.Infrastructure.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.14.0" />
+  </ItemGroup>
 </Project>
 
