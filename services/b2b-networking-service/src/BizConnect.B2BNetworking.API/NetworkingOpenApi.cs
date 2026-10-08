@@ -1,0 +1,35 @@
+using BizConnect.B2BNetworking.Domain;
+using Microsoft.OpenApi.Any;
+using Microsoft.OpenApi.Models;
+using Swashbuckle.AspNetCore.SwaggerGen;
+
+namespace BizConnect.B2BNetworking.API;
+
+public sealed class NetworkingSchemaFilter : ISchemaFilter
+{
+    public void Apply(OpenApiSchema schema, SchemaFilterContext context)
+    {
+        if (context.Type.Name is "ConnectionRequestInput" or "ConnectionContextView")
+            Enum(schema, "sourceType", NetworkingPolicy.SourceTypes);
+        if (context.Type.Name == "ConnectionView")
+            Enum(schema, "status", NetworkingPolicy.ConnectionStatuses);
+        if (context.Type.Name == "IntroductionView")
+        {
+            Enum(schema, "status", NetworkingPolicy.IntroductionStatuses);
+            Enum(schema, "introducerType", NetworkingPolicy.IntroducerTypes);
+        }
+        foreach (var name in new[] { "message", "reason" })
+            if (schema.Properties.TryGetValue(name, out var text))
+            { text.MaxLength = 4000; text.Description = "Optional descriptive text. Do not include private contact, bank, payment or contract data."; }
+        if (context.Type.Name == "ConnectionTransitionInput" && schema.Properties.TryGetValue("expectedVersion", out var version))
+        { version.Minimum = 0; version.Description = "Required last-read Connection Version; stale values return 409."; }
+        if (context.Type.Name == "InteractionView")
+            schema.Description = "Own Company history, partial Phase 4: introductions, requests, contexts and transitions; no meetings/outcomes.";
+    }
+    private static void Enum(OpenApiSchema schema, string name, IEnumerable<string> values)
+    {
+        if (schema.Properties.TryGetValue(name, out var property))
+            property.Enum = values.Order().Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
+    }
+}
+

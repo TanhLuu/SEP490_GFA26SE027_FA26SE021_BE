@@ -1,0 +1,72 @@
+using BizConnect.B2BNetworking.Domain;
+
+namespace BizConnect.B2BNetworking.Application.BusinessNeeds;
+
+public sealed record BusinessNeedView(Guid BusinessNeedId, Guid CompanyId, Guid CreatedByAccountId,
+    string Title, string Description, string NeedType, string Visibility, string Status,
+    DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
+    long Version, IReadOnlyList<Guid> AssociationScopeTenantIds)
+{
+    public static BusinessNeedView From(BusinessNeed need) => new(need.BusinessNeedId, need.CompanyId,
+        need.CreatedByAccountId, need.Title, need.Description, need.NeedType, need.Visibility, need.Status,
+        need.ValidFrom, need.ValidUntil, need.CreatedAt, need.UpdatedAt, need.Version,
+        need.Scopes.Select(x => x.TenantId).Order().ToArray());
+}
+
+public interface IBusinessNeedRepository
+{
+    Task<bool> IsCompanyActiveAsync(Guid companyId, CancellationToken cancellationToken);
+    Task<bool> AreScopesEligibleAsync(Guid companyId, IReadOnlyCollection<Guid> tenantIds, CancellationToken cancellationToken);
+    Task<BusinessNeed?> GetForMutationAsync(Guid companyId, Guid needId, CancellationToken cancellationToken);
+    void Add(BusinessNeed need);
+    Task<PagedResult<BusinessNeedView>> GetMineAsync(GetMyBusinessNeedsQuery query, CancellationToken cancellationToken);
+    Task<BusinessNeedView?> GetOwnedAsync(Guid companyId, Guid needId, CancellationToken cancellationToken);
+    Task<PagedResult<BusinessNeedView>> SearchAsync(SearchBusinessNeedsQuery query, Guid callerCompanyId,
+        DateTimeOffset now, CancellationToken cancellationToken);
+    Task<BusinessNeedView?> GetDiscoverableAsync(Guid tenantId, Guid needId, Guid callerCompanyId,
+        DateTimeOffset now, CancellationToken cancellationToken);
+}
+
+public interface IBusinessNeedUnitOfWork
+{
+    Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken cancellationToken);
+}
+
+public static class BusinessNeedAuthorization
+{
+    public static Guid RequireCompanyOwner(ICurrentActor actor, Guid companyId)
+    {
+        if (actor.AccountId is null || actor.AccountId == Guid.Empty) throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
+        if (companyId == Guid.Empty) throw new RequestFailure(400, "INVALID_COMPANY");
+        if (actor.Role != "BUSINESS_OWNER" || actor.ScopeType != "COMPANY" || actor.CompanyId != companyId)
+            throw new RequestFailure(403, "BUSINESS_NEED_OWNER_REQUIRED");
+        return actor.AccountId.Value;
+    }
+
+    public static async Task RequireActiveCompanyAsync(IBusinessNeedRepository repository, Guid companyId, CancellationToken ct)
+    {
+        if (!await repository.IsCompanyActiveAsync(companyId, ct))
+            throw new RequestFailure(403, "ACTIVE_COMPANY_PROJECTION_REQUIRED");
+    }
+    public static async Task RequireScopesAsync(IBusinessNeedRepository repository, Guid companyId,
+        IReadOnlyCollection<Guid> scopes, CancellationToken ct)
+    {
+        if (!await repository.AreScopesEligibleAsync(companyId, scopes, ct))
+            throw new RequestFailure(403, "ELIGIBLE_SCOPE_MEMBERSHIP_REQUIRED");
+    }
+}
+
+// These locally owned v1 payloads contain no descriptions, credentials or transport DTOs.
+public sealed record BusinessNeedChangedV1(Guid BusinessNeedId, Guid CompanyId, long Version,
+    string Status, string Visibility, DateTimeOffset UpdatedAt);
+
+public static class BusinessNeedExecution
+{
+    public static async Task<T> RunAsync<T>(Func<Task<T>> operation)
+    {
+        try { return await operation(); }
+        catch (BusinessNeedRuleViolation failure)
+        { throw new RequestFailure(failure.Conflict ? 409 : 400, failure.Message); }
+    }
+}
+

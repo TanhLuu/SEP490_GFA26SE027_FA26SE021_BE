@@ -1,0 +1,54 @@
+using BizConnect.B2BNetworking.Domain;
+using Microsoft.OpenApi.Any;
+using Microsoft.OpenApi.Models;
+using Swashbuckle.AspNetCore.SwaggerGen;
+
+namespace BizConnect.B2BNetworking.API;
+
+public sealed class BusinessNeedSchemaFilter : ISchemaFilter
+{
+    public void Apply(OpenApiSchema schema, SchemaFilterContext context)
+    {
+        if (context.Type.Name is not ("BusinessNeedInput" or "UpdateBusinessNeedInput" or "BusinessNeedView" or "BusinessNeedVersionInput")) return;
+        SetEnum(schema, "needType", BusinessNeedPolicy.NeedTypes);
+        SetEnum(schema, "visibility", BusinessNeedPolicy.Visibilities);
+        SetEnum(schema, "status", BusinessNeedPolicy.Statuses);
+        if (schema.Properties.TryGetValue("expectedVersion", out var expected))
+        {
+            expected.Minimum = 0;
+            expected.Description = "Required optimistic concurrency version returned by the latest read; stale version returns 409.";
+        }
+        if (schema.Properties.TryGetValue("version", out var version))
+            version.Description = "Optimistic concurrency token; starts at 0 and increments on every successful mutation.";
+        if (schema.Properties.TryGetValue("associationScopeTenantIds", out var scopes))
+        {
+            scopes.MaxItems = 100;
+            scopes.Description = "Explicit association scopes, each requiring ACTIVE owner membership. Duplicate IDs normalize; no global visibility is implied.";
+        }
+    }
+    private static void SetEnum(OpenApiSchema schema, string property, IEnumerable<string> values)
+    {
+        if (schema.Properties.TryGetValue(property, out var field))
+            field.Enum = values.Order().Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
+    }
+}
+
+public sealed class PaginationOperationFilter : IOperationFilter
+{
+    public void Apply(OpenApiOperation operation, OperationFilterContext context)
+    {
+        foreach (var parameter in operation.Parameters)
+        {
+            if (parameter.Name == "page") { parameter.Schema.Minimum = 1; parameter.Description = "One-based page (default 1)."; }
+            if (parameter.Name == "pageSize")
+            {
+                parameter.Schema.Minimum = 1; parameter.Schema.Maximum = 100;
+                parameter.Description = "Page size from 1 to 100 (default 20).";
+            }
+            if (parameter.Name == "needType")
+                parameter.Schema.Enum = BusinessNeedPolicy.NeedTypes.Order().Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
+            if (parameter.Name == "status" && context.MethodInfo.DeclaringType?.Name == "BusinessNeedsController")
+                parameter.Schema.Enum = BusinessNeedPolicy.Statuses.Order().Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
+        }
+    }
+}
