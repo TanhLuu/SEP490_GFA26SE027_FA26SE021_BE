@@ -215,7 +215,7 @@ internal sealed class OutcomeCardPolicies
                 Card = BusinessCard.Issue(company, Guid.NewGuid(), "Owner", "Director", BusinessCardTokens.Hash(token), Now, null),
                 Company = new CompanySearchProjection { CompanyId = company, DisplayName = "Public company", Status = "ACTIVE", ProfileVisibility = "PUBLIC", LogoObjectKey = "secret-object-key" }
             };
-            var resolver = new BusinessCardResolver(repo, new Actor(Guid.NewGuid()), new Clock());
+            var resolver = new BusinessCardResolver(repo, new Actor(Guid.NewGuid()), new Clock(), new CardAuthority(repo));
             var view = await resolver.ResolveAsync(token, null, default); Assert.Equal(company, view.CompanyId);
             Assert.DoesNotContain(typeof(BusinessCardQrView).GetProperties(), x => x.Name is "OwnerAccountId" or "QrTokenHash" or "QrToken" or "LogoObjectKey");
             repo.Company.ProfileVisibility = "PRIVATE"; Assert.Equal(404, (await Assert.ThrowsAsync<RequestFailure>(() => resolver.ResolveAsync(token, null, default))).Status);
@@ -258,6 +258,12 @@ internal sealed class OutcomeCardPolicies
         public Task<BusinessCard?> OwnAsync(Guid company, Guid account, Guid id, CancellationToken ct) => throw new InvalidOperationException("Query attempted owner mutation path");
         public Task<PagedResult<BusinessCardView>> OwnListAsync(Guid company, Guid account, int page, int size, CancellationToken ct) => throw new NotSupportedException();
     }
+    private sealed class CardAuthority(CardRepository repo) : ICompanyAuthority
+    {
+        public Task<bool> RefreshAsync(Guid company, CancellationToken ct) => Task.FromResult(repo.Company?.CompanyId == company && repo.Company.Status == "ACTIVE");
+        public Task RefreshDirectoryAsync(CancellationToken ct) => Task.CompletedTask;
+    }
+
 }
 
 internal sealed class MatchingPolicies
@@ -370,4 +376,6 @@ internal sealed class MatchingPolicies
         }
         public Task<AiMatchingResult> RecommendCompaniesForOpportunityAsync(MatchingContext context, CancellationToken ct) => RecommendCompaniesForNeedAsync(context, ct);
     }
+
+
 }

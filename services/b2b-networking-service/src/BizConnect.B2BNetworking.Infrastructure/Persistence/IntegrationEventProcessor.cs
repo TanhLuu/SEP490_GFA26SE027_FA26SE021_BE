@@ -13,6 +13,7 @@ public sealed class IntegrationEventProcessor(B2BNetworkingDbContext db, IClock 
     public async Task<ProjectionResult> ProcessAsync(IntegrationEnvelope envelope,
         Func<CancellationToken, Task> mutation, CancellationToken cancellationToken)
     {
+        envelope = envelope with { OccurredAt = new DateTimeOffset(envelope.OccurredAt.UtcTicks - envelope.OccurredAt.UtcTicks % 10, TimeSpan.Zero) };
         if (db.ChangeTracker.HasChanges() || db.Database.CurrentTransaction is not null)
             throw new RequestFailure(409, "INTEGRATION_UNIT_OF_WORK_REQUIRED");
         for (var attempt = 0; attempt < 3; attempt++)
@@ -20,8 +21,7 @@ public sealed class IntegrationEventProcessor(B2BNetworkingDbContext db, IClock 
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
             try
             {
-                if (await db.Inbox.AsNoTracking().AnyAsync(x => x.EventId == envelope.EventId, cancellationToken))
-                    return ProjectionResult.Duplicate;
+                if (await DuplicateAsync(envelope, cancellationToken)) return ProjectionResult.Duplicate;
                 var message = new InboxMessage
                 {
                     EventId = envelope.EventId,
@@ -49,8 +49,7 @@ public sealed class IntegrationEventProcessor(B2BNetworkingDbContext db, IClock 
                 await PostgresFailure.RollbackIfActiveAsync(transaction, cancellationToken);
                 await transaction.DisposeAsync();
                 db.ChangeTracker.Clear();
-                if (await db.Inbox.AsNoTracking().AnyAsync(x => x.EventId == envelope.EventId, cancellationToken))
-                    return ProjectionResult.Duplicate;
+                if (await DuplicateAsync(envelope, cancellationToken)) return ProjectionResult.Duplicate;
                 logger.LogWarning("Projection event {EventId} retry {Attempt}", envelope.EventId, attempt + 1);
                 if (attempt == 2) throw new RequestFailure(409, "PROJECTION_CONCURRENCY_CONFLICT");
             }
@@ -62,6 +61,17 @@ public sealed class IntegrationEventProcessor(B2BNetworkingDbContext db, IClock 
             }
         }
         throw new RequestFailure(409, "PROJECTION_CONCURRENCY_CONFLICT");
+    }
+    private async Task<bool> DuplicateAsync(IntegrationEnvelope incoming, CancellationToken ct)
+    {
+        var stored = await db.Inbox.AsNoTracking().SingleOrDefaultAsync(x => x.EventId == incoming.EventId, ct);
+        if (stored is null) return false;
+        if (stored.EventType != incoming.EventType || stored.ProducerService != incoming.ProducerService ||
+            stored.AggregateType != incoming.AggregateType || stored.AggregateId != incoming.AggregateId ||
+            stored.PayloadVersion != incoming.PayloadVersion || stored.OccurredAt != incoming.OccurredAt ||
+            !System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(stored.Payload), System.Text.Json.Nodes.JsonNode.Parse(incoming.Payload)))
+            throw new RequestFailure(409, "PROJECTION_EVENT_ID_COLLISION");
+        return true;
     }
     private static bool Retryable(Exception exception)
     {

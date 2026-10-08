@@ -48,6 +48,11 @@ public static class DependencyInjection
         services.AddScoped<Application.Messaging.IRealtimeMessagePublisher, Realtime.SignalRMessagePublisher>();
         services.AddScoped<Application.Messaging.IRealtimeDeliveryDiagnostics, Realtime.RealtimeDeliveryDiagnostics>();
         services.AddHealthChecks().AddCheck<DatabaseReadinessCheck>("b2b_database", tags: ["ready"]);
+        services.AddHttpClient<Integration.PrivateAuthorityClient>(client => client.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<ICompanyAuthority, Integration.CompanyAuthority>();
+        services.AddScoped<Application.Meetings.IMeetingParticipantVerifier, Integration.MeetingParticipantVerifier>();
+        services.AddScoped<Application.Networking.IMemberReferralFeatureGate, Integration.MemberReferralFeatureGate>();
         return services;
     }
 }

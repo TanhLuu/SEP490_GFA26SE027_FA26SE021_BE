@@ -73,29 +73,11 @@ public sealed class UpsertCompanySearchProjectionHandler(IProjectionRepository r
     }
 }
 
-public sealed class ReplaceCompanyIndustryProjectionHandler(IProjectionRepository repository, IIntegrationEventProcessor processor)
-    : IRequestHandler<ReplaceCompanyIndustryProjectionCommand, ProjectionResult>
+// Replaced by the owner-issued full Company snapshot, which orders Industry with Company.Version.
+public sealed class ReplaceCompanyIndustryProjectionHandler : IRequestHandler<ReplaceCompanyIndustryProjectionCommand, ProjectionResult>
 {
-    public Task<ProjectionResult> Handle(ReplaceCompanyIndustryProjectionCommand request, CancellationToken cancellationToken)
-    {
-        ProjectionValidation.Envelope(request.Event);
-        ProjectionValidation.Require(request.CompanyId != Guid.Empty && request.Industries.Count <= 100 &&
-            request.Industries.Select(x => x.IndustryId).Distinct().Count() == request.Industries.Count);
-        foreach (var industry in request.Industries)
-        {
-            ProjectionValidation.Require(industry.IndustryId != Guid.Empty);
-            ProjectionValidation.Text(industry.IndustryName, 200);
-        }
-        var industries = request.Industries.Select(x => new CompanyIndustryProjection
-        {
-            CompanyId = request.CompanyId,
-            IndustryId = x.IndustryId,
-            IndustryName = x.IndustryName,
-            IsPrimary = x.IsPrimary
-        }).ToArray();
-        return processor.ProcessAsync(request.Event,
-            ct => repository.ReplaceIndustriesAsync(request.CompanyId, industries, ct), cancellationToken);
-    }
+    public Task<ProjectionResult> Handle(ReplaceCompanyIndustryProjectionCommand request, CancellationToken cancellationToken) =>
+        throw new RequestFailure(400, "VERSIONED_COMPANY_SNAPSHOT_REQUIRED");
 }
 
 public sealed class UpsertCompanyCapabilityProjectionHandler(IProjectionRepository repository, IIntegrationEventProcessor processor)

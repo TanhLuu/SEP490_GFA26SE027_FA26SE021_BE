@@ -4,7 +4,7 @@ using BizConnect.B2BNetworking.Application.BusinessNeeds;
 namespace BizConnect.B2BNetworking.Application.Networking;
 
 public interface IAssociationIntroductionAccess { Guid RequireManager(Guid tenant); }
-public sealed class DeferredAssociationIntroductionAccess(ICurrentActor actor) : IAssociationIntroductionAccess
+public sealed class AssociationIntroductionAccess(ICurrentActor actor) : IAssociationIntroductionAccess
 {
     public Guid RequireManager(Guid tenant)
     {
@@ -12,7 +12,9 @@ public sealed class DeferredAssociationIntroductionAccess(ICurrentActor actor) :
         if (tenant == Guid.Empty) throw new RequestFailure(400, "INVALID_TENANT");
         if (actor.ScopeType != "TENANT" || actor.TenantId != tenant || actor.Role == "BUSINESS_OWNER")
             throw new RequestFailure(403, "ASSOCIATION_TENANT_ACTOR_REQUIRED");
-        throw new RequestFailure(503, "B2B_PERMISSION_CATALOG_DEPENDENCY");
+        if (actor.Role is not ("ASSOCIATION_ADMIN" or "CUSTOM") || !actor.Permissions.Contains("B2B_INTRODUCTION_MANAGE"))
+            throw new RequestFailure(403, "B2B_PERMISSION_REQUIRED");
+        return actor.AccountId.Value;
     }
 }
 public interface IMemberReferralFeatureGate { Task RequireEnabledAsync(Guid tenant, Guid company, CancellationToken ct); }

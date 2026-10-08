@@ -8,7 +8,7 @@ public sealed class CompanyDirectoryRepository(B2BNetworkingDbContext db) : ICom
 {
     public Task<bool> HasEligibleMembershipAsync(Guid tenantId, Guid companyId, CancellationToken cancellationToken) =>
         db.Memberships.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && x.CompanyId == companyId &&
-            x.Status == "ACTIVE", cancellationToken);
+            x.Status == "ACTIVE" && db.Companies.Any(c => c.CompanyId == companyId && c.Status == "ACTIVE"), cancellationToken);
     private IQueryable<CompanySearchProjection> Visible(DirectoryAccess access) =>
         db.Companies.AsNoTracking().Where(x => x.Status == "ACTIVE" &&
             db.Memberships.Any(m => m.TenantId == access.TenantId && m.CompanyId == x.CompanyId && m.Status == "ACTIVE") &&

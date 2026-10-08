@@ -20,8 +20,10 @@ public sealed class NetworkingTests
         // Introduction Authorization: Production Catalog And Feature Fail Closed
         {
             var tenant = Guid.NewGuid(); var actor = new Actor { TenantId = tenant };
-            var access = new DeferredAssociationIntroductionAccess(actor);
-            Assert.Equal(503, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status);
+            var access = new AssociationIntroductionAccess(actor);
+            Assert.Equal(403, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status);
+            ((HashSet<string>)actor.Permissions).Add("B2B_INTRODUCTION_MANAGE");
+            Assert.Equal(actor.AccountId, access.RequireManager(tenant));
             Assert.Equal(403, Assert.Throws<RequestFailure>(() => access.RequireManager(Guid.NewGuid())).Status);
             actor.Role = "BUSINESS_OWNER";
             Assert.Equal(403, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status);

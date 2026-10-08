@@ -31,19 +31,21 @@ public sealed class GetMyBusinessNeedsHandler(ICurrentActor actor, IBusinessNeed
     }
 }
 public sealed class SearchBusinessNeedsHandler(ICurrentActor actor, IBusinessNeedRepository repository,
-    ICompanyDirectoryRepository directory, IClock clock) : IRequestHandler<SearchBusinessNeedsQuery, PagedResult<BusinessNeedView>>
+    IClock clock) : IRequestHandler<SearchBusinessNeedsQuery, PagedResult<BusinessNeedView>>
 {
     public async Task<PagedResult<BusinessNeedView>> Handle(SearchBusinessNeedsQuery request, CancellationToken ct)
     {
         BusinessNeedQueryValidation.Validate(request.Keyword, request.NeedType, request.Page, request.PageSize);
         if (request.CompanyId == Guid.Empty) throw new RequestFailure(400, "INVALID_NEED_SEARCH_FILTER");
-        var access = await new DirectoryAuthorization(actor, directory).AuthorizeAsync(request.TenantId, ct);
+        var access = new DirectoryAccess(request.TenantId, actor.CompanyId, false);
+        BusinessNeedAuthorization.RequireCompanyOwner(actor, actor.CompanyId ?? Guid.Empty);
+        if (request.TenantId == Guid.Empty) throw new RequestFailure(400, "INVALID_TENANT");
         await BusinessNeedAuthorization.RequireActiveCompanyAsync(repository, access.CompanyId!.Value, ct);
         return await repository.SearchAsync(request, access.CompanyId.Value, clock.UtcNow, ct);
     }
 }
 public sealed class GetBusinessNeedHandler(ICurrentActor actor, IBusinessNeedRepository repository,
-    ICompanyDirectoryRepository directory, IClock clock) : IRequestHandler<GetBusinessNeedQuery, BusinessNeedView>
+    IClock clock) : IRequestHandler<GetBusinessNeedQuery, BusinessNeedView>
 {
     public async Task<BusinessNeedView> Handle(GetBusinessNeedQuery request, CancellationToken ct)
     {
@@ -55,7 +57,9 @@ public sealed class GetBusinessNeedHandler(ICurrentActor actor, IBusinessNeedRep
         }
         else if (request.TenantId is { } tenant && request.OwnerCompanyId is null)
         {
-            var access = await new DirectoryAuthorization(actor, directory).AuthorizeAsync(tenant, ct);
+            var access = new DirectoryAccess(tenant, actor.CompanyId, false);
+            BusinessNeedAuthorization.RequireCompanyOwner(actor, actor.CompanyId ?? Guid.Empty);
+            if (tenant == Guid.Empty) throw new RequestFailure(400, "INVALID_TENANT");
             await BusinessNeedAuthorization.RequireActiveCompanyAsync(repository, access.CompanyId!.Value, ct);
             need = await repository.GetDiscoverableAsync(tenant, request.BusinessNeedId, access.CompanyId.Value, clock.UtcNow, ct);
         }

@@ -18,19 +18,21 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace BizConnect.B2BNetworking.IntegrationTests;
 
-// Explicitly synthetic test mappings, never a claim contract attributed to IAM.
+// RS256 session JWTs plus a controlled HTTP implementation of the current live IAM contract.
 public sealed class FoundationFactory : WebApplicationFactory<Program>
 {
-    public const string Key = "test-only-signing-key-at-least-32-bytes-long";
+    // Variant marker only; RSA keys are generated in IamContractFixture.
+    public const string Key = "trusted-rsa-variant";
     private readonly SqliteConnection connection = new("Data Source=:memory:");
+    public IamContractFixture Iam { get; } = new();
     public SqlCapture Sql { get; } = new();
+    public CompanyAuthorityTestState Authority { get; } = new();
     public MessagingTestState Messaging { get; } = new();
     public MeetingTestState Meetings { get; } = new();
     public MatchingTestState Matching { get; } = new();
     private readonly bool verifiedMatching;
     private readonly bool verifiedMeetingAccounts;
     private readonly IClock? clock;
-    private readonly bool associationTestBoundary;
     private readonly bool memberReferralEnabled;
     private readonly bool eventVerificationEnabled;
     private readonly bool verifiedStorage;
@@ -40,7 +42,7 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
         bool memberReferralEnabled = false, bool eventVerificationEnabled = false, bool verifiedStorage = false, bool verifiedMeetingAccounts = false,
         bool verifiedMatching = false, string? postgresConnectionString = null, IInterceptor[]? postgresInterceptors = null)
     {
-        this.clock = clock; this.associationTestBoundary = associationTestBoundary;
+        this.clock = clock;
         this.memberReferralEnabled = memberReferralEnabled; this.eventVerificationEnabled = eventVerificationEnabled;
         this.verifiedStorage = verifiedStorage;
         this.verifiedMeetingAccounts = verifiedMeetingAccounts;
@@ -57,22 +59,22 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
         foreach (var pair in new Dictionary<string, string>
         {
             ["ConnectionStrings:DefaultConnection"] = "Host=localhost;Database=b2b_networking_db",
-            ["Jwt:Enabled"] = "true",
-            ["Jwt:Issuer"] = "test-issuer",
-            ["Jwt:Audience"] = "test-b2b",
-            ["Jwt:SigningKey"] = Key,
-            ["ActorContract:Verified"] = "true",
-            ["ActorContract:AccountIdClaim"] = "test.account",
-            ["ActorContract:RoleClaim"] = "test.role",
-            ["ActorContract:ScopeTypeClaim"] = "test.scope",
-            ["ActorContract:CompanyIdClaim"] = "test.company",
-            ["ActorContract:TenantIdClaim"] = "test.tenant",
-            ["ActorContract:PermissionClaim"] = "test.permission",
+            ["B2BUserAuthentication:Issuer"] = "test-issuer",
+            ["B2BUserAuthentication:Audience"] = "test-b2b",
+            ["B2BUserAuthentication:KeyId"] = "test-iam-key",
+            ["B2BUserAuthentication:PublicKeyPem"] = IamContractFixture.PublicKey,
+            ["B2BUserAuthentication:IamBaseUrl"] = "https://localhost:5100/",
+            ["B2BUserAuthentication:AllowedAuthority"] = "localhost:5100",
             ["Logging:LogLevel:Default"] = "Warning"
         }) builder.UseSetting(pair.Key, pair.Value);
         if (verifiedMatching) builder.UseSetting("Matching:TimeoutSeconds", "1");
         builder.ConfigureServices(services =>
         {
+            services.AddHttpClient<BizConnect.B2BNetworking.API.Security.IamUserAuthority>()
+                .ConfigurePrimaryHttpMessageHandler(() => Iam);
+            services.RemoveAll<ICompanyAuthority>();
+            services.AddScoped<ICompanyAuthority, TestCompanyAuthority>();
+            services.AddSingleton(Authority);
             services.RemoveAll<DbContextOptions<B2BNetworkingDbContext>>();
             services.RemoveAll<B2BNetworkingDbContext>();
             if (postgresConnectionString is null)
@@ -81,13 +83,6 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
             else
                 services.AddDbContext<B2BNetworkingDbContext>(options => options.UseNpgsql(postgresConnectionString).AddInterceptors(postgresInterceptors));
             if (clock is not null) { services.RemoveAll<IClock>(); services.AddSingleton(clock); }
-            if (associationTestBoundary)
-            {
-                services.RemoveAll<Application.Opportunities.IAssociationOpportunityAccess>();
-                services.AddScoped<Application.Opportunities.IAssociationOpportunityAccess, TestAssociationOpportunityAccess>();
-                services.RemoveAll<Application.Networking.IAssociationIntroductionAccess>();
-                services.AddScoped<Application.Networking.IAssociationIntroductionAccess, TestAssociationIntroductionAccess>();
-            }
             if (memberReferralEnabled)
             {
                 services.RemoveAll<Application.Networking.IMemberReferralFeatureGate>();
@@ -143,18 +138,8 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
         string key = Key, bool expired = false, string role = "BUSINESS_OWNER", bool includeAccount = true,
         Guid? tenantId = null, bool staffPermission = false, Guid? accountId = null)
     {
-        var claims = new List<Claim>
-        {
-            new("test.company", companyId.ToString()), new("test.role", role),
-            new("test.scope", role == "BUSINESS_OWNER" ? "COMPANY" : "TENANT")
-        };
-        if (includeAccount) claims.Add(new Claim("test.account", (accountId ?? Guid.NewGuid()).ToString()));
-        if (tenantId.HasValue) claims.Add(new Claim("test.tenant", tenantId.Value.ToString()));
-        if (staffPermission) claims.Add(new Claim("test.permission", "test.opportunity.manage"));
-        var token = new JwtSecurityToken(issuer, audience, claims,
-            notBefore: DateTime.UtcNow.AddHours(-2), expires: expired ? DateTime.UtcNow.AddHours(-1) : DateTime.UtcNow.AddHours(1),
-            signingCredentials: new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)), SecurityAlgorithms.HmacSha256));
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        return IamContractFixture.Token(companyId, accountId ?? Guid.NewGuid(), role, tenantId, staffPermission,
+            issuer, audience, key != Key, expired, includeAccount);
     }
 
     public static IntegrationEnvelope Event(Guid? eventId = null) =>
@@ -187,7 +172,7 @@ public sealed class TestAssociationIntroductionAccess(ICurrentActor actor) : App
     {
         if (actor.AccountId is null) throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
         if (tenant == Guid.Empty || actor.ScopeType != "TENANT" || actor.TenantId != tenant ||
-            !(actor.Role == "ASSOCIATION_ADMIN" || actor.Role == "TEST_ASSOCIATION_STAFF" && actor.Permissions.Contains("test.opportunity.manage")))
+            !(actor.Role == "ASSOCIATION_ADMIN" || actor.Role == "CUSTOM" && actor.Permissions.Contains("B2B_OPPORTUNITY_MANAGE")))
             throw new RequestFailure(403, "ASSOCIATION_TENANT_ACTOR_REQUIRED");
         return actor.AccountId.Value;
     }
@@ -259,7 +244,7 @@ public sealed class TestAssociationOpportunityAccess(ICurrentActor actor) : Appl
         if (actor.AccountId is null || actor.AccountId == Guid.Empty) throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
         if (actor.ScopeType != "TENANT" || actor.TenantId != tenantId ||
             !(actor.Role == "ASSOCIATION_ADMIN" ||
-              actor.Role == "TEST_ASSOCIATION_STAFF" && actor.Permissions.Contains("test.opportunity.manage")))
+              actor.Role == "CUSTOM" && actor.Permissions.Contains("B2B_OPPORTUNITY_MANAGE")))
             throw new RequestFailure(403, "ASSOCIATION_TENANT_ACTOR_REQUIRED");
         return actor.AccountId.Value;
     }

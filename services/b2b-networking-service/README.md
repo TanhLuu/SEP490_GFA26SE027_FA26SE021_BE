@@ -13,6 +13,8 @@ Phase 7 adds high-level outcomes, bilateral responses and secure digital busines
 completing the 26-table canonical business schema. Phase 8 adds the AI matching
 boundary and privacy/tenant hardening; production AI transport remains deferred.
 
+> Current Backend integration: [INTEGRATION.md](docs/INTEGRATION.md) is authoritative for identity, projection transport and runtime configuration. The phase notes below retain historical design context.
+
 ## Architecture
 
 API controllers send queries through MediatR `ISender`. Commands, queries, handlers,
@@ -80,73 +82,13 @@ Company/Product/Capability/Industry/Membership masters and MemberOffer are absen
 
 ## Authentication and authorization boundary
 
-**IAM in this checkout is a skeleton. No authoritative JWT claims or B2B permission
-catalog exist. Production authentication is disabled by default.**
-
-The JWT adapter validates issuer, audience, signature, expiration and signed tokens
-when enabled. It disables inbound claim renaming and token error details. Configure
-`Jwt:Enabled`, `Jwt:Issuer`, `Jwt:Audience`, and trusted HTTPS `Jwt:Authority`
-(or an issuer-approved `Jwt:SigningKey`, at least 32 UTF-8 bytes, supplied as a secret).
-No issuer, audience, claim names or signing secrets are guessed or seeded.
-
-Before enabling discovery, confirm IAM's actual scoped token contract and set
-`ActorContract:Verified=true` with its exact claim mappings:
-
-- `AccountIdClaim`
-- `RoleClaim`
-- `ScopeTypeClaim`
-- `TenantIdClaim`
-- `CompanyIdClaim`
-- `PermissionClaim`
-
-These are configuration keys, not invented JWT claim names. Missing or unverified
-mappings do not produce a trusted actor. Account/company IDs must be nonempty UUIDs;
-ambiguous identity/role/scope claims fail closed. Arbitrary identity headers, body
-fields and route IDs cannot provide an actor identity. The test-only `test.*` claims
-and signing key are synthetic and never production defaults.
-
-The local authorization policy accepts BUSINESS_OWNER at COMPANY scope with an
-ACTIVE projected membership in the requested tenant. Other roles, including
-ASSOCIATION_ADMIN and custom TENANT roles, fail closed with
-`B2B_PERMISSION_CATALOG_DEPENDENCY` until IAM defines the required permission and
-scoped role contract. No new IAM roles or permissions are created.
+IAM is the current RS256/session authority. B2B verifies pinned RSA trust and calls live IAM account/session/context APIs on each authenticated HTTP request. JWT role/scope claims and X-Role/X-Tenant/X-Permission are ignored. BUSINESS_OWNER uses the IAM-derived COMPANY scope. Association operations require current exact TENANT scope plus B2B_OPPORTUNITY_MANAGE or B2B_INTRODUCTION_MANAGE; CUSTOM role names confer no authority. UNIT-only grants do not grant whole-Tenant operations.
 
 ## Trusted projection boundary
 
-`COMPANY_MEMBERSHIP_PROJECTION_TRANSPORT = DEFERRED`.
+B2B uses private signed read-only Company snapshots, never sibling SQL or browser-supplied projection/status data. Discovery reconciles bounded keyset pages; mutations refresh own/target Company state before entering a local transaction. Industry/capability/profile share Company.Version, membership uses Membership.Version. The existing Inbox applies full snapshots atomically; equal/older versions do not replace newer data. PRIVATE/CONNECTED_ONLY capability contents are redacted. Replay conflicts are rejected and failed writes roll back. Six PostgreSQL cases verify durable invariants; see current integration documentation for configuration and limits.
 
-Both contract directories are placeholders and Company & Membership contains no
-producer events. There is no production HTTP mutation endpoint, broker consumer,
-fake producer or sample projection seed. Internal Application commands can be invoked
-through MediatR by tests; a future trusted adapter must validate/map the authoritative
-producer contract before invoking them. Transport DTOs never enter Domain.
-
-Each command runs in a dedicated scoped DbContext and a SERIALIZABLE transaction:
-insert PENDING Inbox (EventId uniqueness guard), apply projection mutation, mark
-PROCESSED, save, commit. Industry deletion and replacement are within this same
-transaction. On failure everything rolls back; no PENDING/FAILED row is separately
-committed by this synchronous implementation. The source transport must redeliver a
-failed event. On PostgreSQL serialization/deadlock/unique conflicts the processor rolls
-back, clears tracking, checks the committed EventId and retries up to three attempts.
-Duplicate EventId returns Duplicate without a second effect; exhausted concurrency
-maps to a sanitized 409. Real PostgreSQL races remain unverified.
-
-For company, capability and membership projections only a higher source version
-applies; equal/lower versions have no semantic effect. B2B never allocates a source
-version. Unknown membership status is retained as source data but grants no eligibility.
-Industry replacement is bounded to 100 distinct industries; no SourceVersion is
-invented and different events can still arrive out of order.
-
-Capability PRIVATE/CONNECTED_ONLY/unknown visibility is stored as an ARCHIVED,
-redacted marker with only required identity/version metadata and no private contents.
-This prevents an older public update from resurrecting content. Producer permission
-to retain private capability content is absent. A future adapter must map its actual
-visibility/status literals to the local policy.
-
-Outbox supports staged insertion (caller commits with its mutation), bounded pending
-reads, published/failed state transitions, retry count and sanitized errors.
-There is no dispatcher or publisher registration, no claim/lease columns, and no
-production business events in Phase 1. Dispatch and multi-instance claiming are deferred.
+Outbox remains atomic local business intent; production dispatch is not implemented here.
 
 ## Read-only discovery
 
@@ -322,7 +264,9 @@ match these .NET names). Payloads omit descriptions and creator identity. Each s
 mutation stages exactly one PENDING row atomically; no publisher/consumer transport
 or fake Published state is introduced. Outbox dispatch remains deferred.
 
-## Deferred decisions
+## Historical deferred decisions
+
+Resolved by current integration: IAM trust/permissions, Company projection transport/Industry ordering, public/cross-association Need discovery, member-referral gate, Meeting/Card representation. Other items below are historical phase notes; current remaining limitations are listed in INTEGRATION.md.
 
 - IAM_JWT_CONTRACT_DEPENDENCY
 - B2B_PERMISSION_CATALOG_DEPENDENCY
@@ -425,7 +369,7 @@ cancel only PENDING. Own invitation history returns bounded invitation metadata;
 it does not reveal hidden opportunity contents. Accepting creates no Connection.
 
 Management conceptually requires an Association Admin or appropriately permitted
-Staff at the exact Tenant. Production `DeferredAssociationOpportunityAccess` denies
+Staff at the exact Tenant. Current `AssociationOpportunityAccess` requires live scoped permission; historical implementation denied
 wrong scope/Tenant/Business Owner and returns `B2B_PERMISSION_CATALOG_DEPENDENCY`
 for an otherwise scoped actor until IAM supplies its real catalog. It never guesses
 staff roles or permission strings. The accepting manager adapter exists only in tests.
@@ -553,7 +497,7 @@ ConnectionRequested/Connected/Declined/Closed/Blocked, prefixed
 `BizConnect.B2BNetworking.` and suffixed `.v1`.
 Introduction payload contains IntroductionId/Status; Connection payload contains
 ConnectionId/Status/Version. No full Message/Reason/private Company data.
-Outbox dispatch and production IAM/projection integration remain deferred.
+Outbox dispatch remains deferred; production IAM and Company snapshot integration is documented in docs/INTEGRATION.md.
 
 ## Private messaging — Phase 5
 

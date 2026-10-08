@@ -32,7 +32,9 @@ public sealed class OpportunityTests
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(Route(Guid.NewGuid()))).StatusCode);
         var invitedOnly = await OpenAsync(admin, tenant, Input("INVITED_ONLY"));
         Assert.Equal(HttpStatusCode.NotFound, (await viewer.GetAsync(Route(tenant) + "/" + invitedOnly.TradeOpportunityId)).StatusCode);
+        factory.Authority.RefreshedCompanies.Clear();
         var invitation = await InviteAsync(admin, tenant, invitedOnly, company);
+        Assert.Contains(company, factory.Authority.RefreshedCompanies);
         Assert.Equal(HttpStatusCode.OK, (await viewer.GetAsync(Route(tenant) + "/" + invitedOnly.TradeOpportunityId)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync(Route(tenant) + "/" + invitedOnly.TradeOpportunityId)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync(Route(tenant) + "/" + invitedOnly.TradeOpportunityId + "/invitations", new InviteCompanyInput(company))).StatusCode);

@@ -6,9 +6,8 @@ public interface IAssociationOpportunityAccess
 {
     Guid RequireManager(Guid tenantId);
 }
-// No IAM Association permission/scoped-role contract is available in this checkout.
-// Tests replace this boundary explicitly, rather than installing a production bypass.
-public sealed class DeferredAssociationOpportunityAccess(ICurrentActor actor) : IAssociationOpportunityAccess
+// Authority is populated only by uncached live IAM permission evaluation.
+public sealed class AssociationOpportunityAccess(ICurrentActor actor) : IAssociationOpportunityAccess
 {
     public Guid RequireManager(Guid tenantId)
     {
@@ -16,7 +15,9 @@ public sealed class DeferredAssociationOpportunityAccess(ICurrentActor actor) : 
         if (tenantId == Guid.Empty) throw new RequestFailure(400, "INVALID_TENANT");
         if (actor.ScopeType != "TENANT" || actor.TenantId != tenantId || actor.Role == "BUSINESS_OWNER")
             throw new RequestFailure(403, "ASSOCIATION_TENANT_ACTOR_REQUIRED");
-        throw new RequestFailure(503, "B2B_PERMISSION_CATALOG_DEPENDENCY");
+        if (actor.Role is not ("ASSOCIATION_ADMIN" or "CUSTOM") || !actor.Permissions.Contains("B2B_OPPORTUNITY_MANAGE"))
+            throw new RequestFailure(403, "B2B_PERMISSION_REQUIRED");
+        return actor.AccountId.Value;
     }
 }
 public static class OpportunityActor

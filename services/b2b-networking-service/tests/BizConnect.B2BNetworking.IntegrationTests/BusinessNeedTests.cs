@@ -27,6 +27,24 @@ public sealed class BusinessNeedTests
         var owner = Guid.NewGuid(); var member = Guid.NewGuid(); var tenant = Guid.NewGuid(); var second = Guid.NewGuid(); var wrong = Guid.NewGuid();
         await SeedAsync(factory, owner, tenant, second); await SeedAsync(factory, member, tenant, second, wrong);
         using var client = Client(factory, owner); using var viewer = Client(factory, member);
+        var correlation = Guid.NewGuid().ToString("D");
+        client.DefaultRequestHeaders.Add("X-Correlation-Id", correlation);
+        using (var invalid = factory.CreateClient())
+        {
+            invalid.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FoundationFactory.Token(owner, key: "wrong-key"));
+            invalid.DefaultRequestHeaders.Add("X-Role", "BUSINESS_OWNER");
+            invalid.DefaultRequestHeaders.Add("X-Company", owner.ToString());
+            Assert.Equal(HttpStatusCode.Unauthorized, (await invalid.GetAsync(OwnerRoute(owner))).StatusCode);
+            invalid.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FoundationFactory.Token(owner, expired: true));
+            Assert.Equal(HttpStatusCode.Unauthorized, (await invalid.GetAsync(OwnerRoute(owner))).StatusCode);
+        }
+        factory.Iam.Unavailable = true;
+        using (var unavailable = await client.GetAsync(OwnerRoute(owner)))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+            Assert.Equal(correlation, unavailable.Headers.GetValues("X-Correlation-Id").Single());
+        }
+        factory.Iam.Unavailable = false;
         var need = await CreateAsync(client, owner, Input("ASSOCIATION_SCOPED", [tenant, tenant]));
         Assert.Equal("DRAFT", need.Status); Assert.Equal(0, need.Version); Assert.Single(need.AssociationScopeTenantIds);
         Assert.Empty((await viewer.GetFromJsonAsync<PagedResult<BusinessNeedView>>(TenantRoute(tenant)))!.Items);
@@ -61,6 +79,18 @@ public sealed class BusinessNeedTests
             Assert.Equal(4, await db.Outbox.CountAsync());
             Assert.All(await db.Outbox.ToListAsync(), x => { Assert.Equal("PENDING", x.Status); Assert.DoesNotContain("Business need description", x.Payload); });
         });
+        var external = Guid.NewGuid(); await SeedAsync(factory, external, Guid.NewGuid());
+        using var outside = Client(factory, external);
+        var scoped = await CreateActiveAsync(client, owner, Input("ASSOCIATION_SCOPED", [tenant]));
+        Assert.DoesNotContain((await outside.GetFromJsonAsync<PagedResult<BusinessNeedView>>(TenantRoute(second)))!.Items, x => x.BusinessNeedId == scoped.BusinessNeedId);
+        var cross = await CreateActiveAsync(client, owner, Input("CROSS_ASSOCIATION_OPT_IN", [tenant]));
+        var publicNeed = await CreateActiveAsync(client, owner, Input("PUBLIC"));
+        var visible = (await outside.GetFromJsonAsync<PagedResult<BusinessNeedView>>(TenantRoute(second)))!.Items;
+        Assert.Contains(visible, x => x.BusinessNeedId == cross.BusinessNeedId);
+        Assert.Contains(visible, x => x.BusinessNeedId == publicNeed.BusinessNeedId);
+        Assert.DoesNotContain(visible, x => x.BusinessNeedId == scoped.BusinessNeedId);
+        Assert.Equal(HttpStatusCode.Forbidden, (await outside.PostAsJsonAsync(OwnerRoute(owner) + "/" + publicNeed.BusinessNeedId + "/close", new BusinessNeedVersionInput(publicNeed.Version))).StatusCode);
+
     }
 
 

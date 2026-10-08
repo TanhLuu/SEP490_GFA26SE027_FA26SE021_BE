@@ -53,7 +53,9 @@ public sealed class MessagingTests
         Assert.Equal("MessageSent", push.GetProperty("target").GetString());
         var payload = push.GetProperty("arguments")[0];
         Assert.Equal(text.MessageId, payload.GetProperty("messageId").GetGuid());
-        Assert.Equal("Realtime private", payload.GetProperty("content").GetString());
+        Assert.Equal(text.ConversationId, payload.GetProperty("conversationId").GetGuid());
+        Assert.False(payload.TryGetProperty("content", out _));
+        Assert.False(payload.TryGetProperty("attachment", out _));
         await f.InspectAsync(async db =>
         {
             Assert.Equal(text.MessageId, (await db.Messages.SingleAsync()).MessageId);
@@ -84,6 +86,10 @@ public sealed class MessagingTests
         Assert.Equal(1, (await b.GetFromJsonAsync<UnreadCountView>(Unread(pair.B)))!.Count);
         using var anotherAccount = Client(f, pair.B);
         Assert.Equal(2, (await anotherAccount.GetFromJsonAsync<UnreadCountView>(Unread(pair.B)))!.Count);
+        await f.SendAsync(FoundationFactory.Company(pair.A, version: 2, status: "SUSPENDED"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await a.PostAsJsonAsync(Messages(pair.A, c.ConversationId), new SendMessageInput("TEXT", "Suspended send"))).StatusCode);
+        Assert.Equal(3, (await a.GetFromJsonAsync<PagedResult<MessageView>>(Messages(pair.A, c.ConversationId)))!.TotalCount);
+        await f.SendAsync(FoundationFactory.Company(pair.A, version: 3));
         await Read<ConnectionView>(await a.PostAsJsonAsync(ConnectionRoute(pair.A, pair.Connection.ConnectionId) + "/close", new ConnectionTransitionInput(1)));
         Assert.Equal(HttpStatusCode.Conflict, (await a.PostAsJsonAsync(Messages(pair.A, c.ConversationId), new SendMessageInput("TEXT", "Denied"))).StatusCode);
         Assert.Equal(3, (await b.GetFromJsonAsync<PagedResult<MessageView>>(Messages(pair.B, c.ConversationId)))!.TotalCount);

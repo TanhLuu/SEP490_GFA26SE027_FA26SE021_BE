@@ -71,6 +71,32 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
                 Assert.Equal(10, (await read.Memberships.SingleAsync()).SourceVersion);
             }
         }
+        // Real PostgreSQL full owner snapshot: Industry ordering, redaction, replay, collision and rollback.
+        {
+            await using var database = await fixture.DatabaseAsync(); await using var db = database.Context();
+            var inbox = new IntegrationEventProcessor(db, new Clock(), NullLogger<IntegrationEventProcessor>.Instance);
+            var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build();
+            var authority = new BizConnect.B2BNetworking.Infrastructure.Integration.CompanyAuthority(
+                new(new HttpClient(), config), db, inbox, new ProjectionRepository(db), config);
+            var company = Guid.NewGuid(); var industry = Guid.NewGuid(); var capability = Guid.NewGuid(); var member = Guid.NewGuid(); var tenant = Guid.NewGuid();
+            var snapshot = new CompanySnapshot(company, "Current company", "Permitted profile", null, "PUBLIC", "ACTIVE", 10, Now,
+                [new(industry, "New industry", true)], [new(capability, "Private capability", "Secret marker", "PRIVATE", "ACTIVE")],
+                [new(member, tenant, Guid.NewGuid(), "ACTIVE", 10, Now)]);
+            Assert.Equal(ProjectionResult.Processed, await authority.ApplyAsync(snapshot, default));
+            Assert.Equal(ProjectionResult.Duplicate, await authority.ApplyAsync(snapshot, default));
+            await authority.ApplyAsync(snapshot with { SourceVersion = 9, Industries = [new(industry, "Stale industry", true)] }, default);
+            Assert.Equal("New industry", (await db.Industries.SingleAsync()).IndustryName);
+            Assert.Equal("[redacted]", (await db.Capabilities.SingleAsync()).Name);
+            Assert.Equal("", (await db.Capabilities.SingleAsync()).Description);
+            await authority.ApplyAsync(snapshot with { SourceVersion = 11, Status = "SUSPENDED", Industries = [] }, default);
+            Assert.Empty(await db.Industries.ToListAsync());
+            await authority.ApplyAsync(snapshot, default);
+            Assert.Equal("SUSPENDED", (await db.Companies.SingleAsync()).Status);
+            var envelope = FoundationFactory.Event();
+            await inbox.ProcessAsync(envelope, _ => Task.CompletedTask, default);
+            var collision = await Assert.ThrowsAsync<RequestFailure>(() => inbox.ProcessAsync(envelope with { Payload = "{\"changed\":true}" }, _ => Task.CompletedTask, default));
+            Assert.Equal(409, collision.Status);
+        }
         // Business Need: Version Race: Has Single Winner And Version Increment
         {
             await using var database = await fixture.DatabaseAsync(); var w = await Seed(database); var gate = new SaveRaceGate();

@@ -129,7 +129,7 @@ public sealed class MeetingMutations(IMeetingRepository repository, IMeetingUnit
     }
     private async Task<Connection> RequireConnectionAsync(Guid company, Guid id, bool connected, CancellationToken ct)
     {
-        var connection = await repository.ConnectionAsync(company, id, ct) ?? throw new RequestFailure(404, "CONNECTION_NOT_FOUND");
+        var connection = await repository.ConnectionAsync(company, id, ct) ?? throw new RequestFailure(connected ? 403 : 404, connected ? "MEETING_CONNECTION_PARTICIPANT_REQUIRED" : "CONNECTION_NOT_FOUND");
         if (connected) MeetingPolicy.AuthorizeCreation(actor, company, connection);
         return connection;
     }

@@ -33,6 +33,7 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 builder.Services.AddProblemDetails();
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddTrustedAuthentication(builder.Configuration);
 builder.Services.AddHealthChecks();
@@ -41,6 +42,17 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
+app.Use(async (context, next) =>
+{
+    var supplied = context.Request.Headers["X-Correlation-Id"];
+    context.TraceIdentifier = supplied.Count == 1 && Guid.TryParse(supplied[0], out var id) && id != Guid.Empty ? id.ToString("D") : Guid.NewGuid().ToString("D");
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers["X-Correlation-Id"] = context.TraceIdentifier;
+        return Task.CompletedTask;
+    });
+    await next();
+});
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 

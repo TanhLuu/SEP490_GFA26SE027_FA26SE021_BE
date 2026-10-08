@@ -19,10 +19,11 @@ public sealed class B2BMessagesHub(RealtimeConversationAccess access, IRealtimeA
     public Task Unsubscribe(Guid conversationId) =>
         Groups.RemoveFromGroupAsync(Context.ConnectionId, Group(conversationId), Context.ConnectionAborted);
 }
+// Notifications contain no message body or attachment. Clients fetch through fresh IAM authorization.
 public sealed class SignalRMessagePublisher(IHubContext<B2BMessagesHub> hub) : IRealtimeMessagePublisher
 {
     public Task PublishAsync(MessageView message, CancellationToken ct) =>
-        hub.Clients.Group(B2BMessagesHub.Group(message.ConversationId)).SendAsync("MessageSent", message, ct);
+        hub.Clients.Group(B2BMessagesHub.Group(message.ConversationId)).SendAsync("MessageSent", new { message.MessageId, message.ConversationId, message.SentAt }, ct);
 }
 public sealed class RealtimeDeliveryDiagnostics(ILogger<RealtimeDeliveryDiagnostics> logger) : IRealtimeDeliveryDiagnostics
 {

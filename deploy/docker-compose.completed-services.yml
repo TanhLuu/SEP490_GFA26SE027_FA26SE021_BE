@@ -64,6 +64,9 @@ services:
     volumes:
       - ${COMMUNITY_RUNTIME_SECRETS_DIR:?Select the Community TLS/trust directory}:/run/secrets:ro
   b2b-networking-service:
-    profiles: [unfinished]
+    environment: !reset {}
+    env_file: ${B2B_RUNTIME_ENV_FILE:?Select the B2B IAM trust and dedicated private lookup signer environment file}
+    volumes:
+      - ${B2B_RUNTIME_SECRETS_DIR:?Select the B2B TLS and public trust directory}:/run/secrets:ro
   insights-audit-service:
     profiles: [optional-insights]
