@@ -43,6 +43,7 @@ public static class DependencyInjection
             new Identity.IamHttpIdentity(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 262144 }, configuration["IamApi:BaseUrl"], configuration));
         services.AddScoped<BizConnect.CompanyMembership.Application.Features.B2B.IB2BSnapshotReader, BizConnect.CompanyMembership.Infrastructure.Business.B2BSnapshotReader>();
+        services.AddScoped<BizConnect.CompanyMembership.Application.Insights.IInsightsReader,Persistence.InsightsReader>();
         return services;
     }
 }

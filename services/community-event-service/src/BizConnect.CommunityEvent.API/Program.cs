@@ -35,6 +35,7 @@ builder.Services.AddMediatR(configuration =>
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddCommunityIntegrations();
 
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,BizConnect.CommunityEvent.API.Security.InsightsReadAuthentication>("InsightsRead",_=>{});
 var app = builder.Build();
 
 app.UseExceptionHandler();

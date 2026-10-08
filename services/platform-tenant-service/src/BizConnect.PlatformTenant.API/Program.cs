@@ -22,6 +22,7 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
 
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.PlatformTenant.API.Authentication.B2BLookupAuthentication>(BizConnect.PlatformTenant.API.Authentication.B2BLookupAuthentication.SchemeName, _ => { });
 
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,BizConnect.PlatformTenant.API.Security.InsightsReadAuthentication>("InsightsRead",_=>{});
 var app = builder.Build();
 
 // Operator mode only: no listener, no caller-supplied claims, no hosted workers.

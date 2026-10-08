@@ -28,6 +28,7 @@ class ServiceCall:
     subject: str
     correlation_id: str
     idempotency_key: str | None
+    tenant_id: str | None = None
 
 
 def single_header(request, name, required=False):
@@ -58,6 +59,24 @@ async def require_service_call(request: Request, credentials: HTTPAuthorizationC
             raise AuthError("AI_AUTH_CONFIGURATION_INVALID", 503)
         if jwt.get_unverified_header(credentials.credentials).get("kid") != kid:
             raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403)
+    trusted_tenant = None
+    if request.url.path == "/internal/ai/engagement/risk":
+        import jwt
+        from uuid import UUID
+        kid = request.app.state.settings.insights_engagement_key_id
+        if not kid or kid not in request.app.state.service_verifier.keys:
+            raise AuthError("AI_AUTH_CONFIGURATION_INVALID", 503)
+        if subject != "insights-audit-service" or jwt.get_unverified_header(credentials.credentials).get("kid") != kid:
+            raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403)
+        # Token was fully verified above. Decode only to bind its signed scope/tenant.
+        claims = jwt.decode(credentials.credentials, options={"verify_signature": False})
+        try:
+            trusted_tenant = str(UUID(claims["tenant"]))
+            if UUID(trusted_tenant).int == 0 or claims.get("scope") != "ai.engagement.analyze":
+                raise ValueError("Invalid scope")
+        except (KeyError, ValueError, TypeError, AttributeError):
+            raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403) from None
+        single_header(request, "Idempotency-Key", True)
     if request.url.path.startswith("/internal/ai/admin/"):
         require_admin_subject(request, subject)
     correlation = single_header(request, "X-Correlation-Id", True)
@@ -68,5 +87,5 @@ async def require_service_call(request: Request, credentials: HTTPAuthorizationC
     types = request.headers.getlist("content-type")
     if request.method not in {"GET", "HEAD"} and (len(types) != 1 or types[0].split(";", 1)[0].strip().lower() != required_type):
         raise BoundaryError("AI_MULTIPART_REQUIRED" if is_upload else "AI_JSON_REQUIRED", 415)
-    request.state.service_call = ServiceCall(subject, correlation, key)
+    request.state.service_call = ServiceCall(subject, correlation, key, trusted_tenant)
     return request.state.service_call

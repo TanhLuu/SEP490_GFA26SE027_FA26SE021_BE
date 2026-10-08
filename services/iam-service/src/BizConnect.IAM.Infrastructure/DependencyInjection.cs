@@ -128,6 +128,7 @@ public static class DependencyInjection
         services.AddScoped<OutboxDispatcher>();
         services.AddHostedService<OutboxWorker>();
         services.AddScoped<BizConnect.IAM.Application.Features.B2B.ICompanyRepresentationReader, BizConnect.IAM.Infrastructure.Persistence.CompanyRepresentationReader>();
+        services.AddScoped<BizConnect.IAM.Application.Insights.IInsightsReader, InsightsReader>();
         return services;
     }
 }

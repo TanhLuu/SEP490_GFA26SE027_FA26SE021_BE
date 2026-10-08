@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<ICompanyAuthority, Integration.CompanyAuthority>();
         services.AddScoped<Application.Meetings.IMeetingParticipantVerifier, Integration.MeetingParticipantVerifier>();
         services.AddScoped<Application.Networking.IMemberReferralFeatureGate, Integration.MemberReferralFeatureGate>();
+        services.AddScoped<BizConnect.B2BNetworking.Application.Insights.IInsightsReader,Persistence.InsightsReader>();
         return services;
     }
 }

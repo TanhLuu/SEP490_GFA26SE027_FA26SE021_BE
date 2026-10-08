@@ -24,6 +24,7 @@ INTERNAL_PATHS = {
     "/internal/ai/recommendations/explain":"post",
     "/internal/ai/assistant/answer":"post",
     "/internal/ai/engagement/analyze":"post",
+    "/internal/ai/engagement/risk":"post",
 }
 
 ADMIN_PATHS = {

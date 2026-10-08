@@ -13,6 +13,7 @@ from app.application.features.integration.commands import (
     CreateConversationCommand,
     DeactivateConversationCommand,
     AnalyzeCommand,
+    AnalyzeRiskCommand,
 )
 from app.application.features.integration.handlers import (
     SyncEntitlementCommandHandler,
@@ -29,6 +30,7 @@ from app.application.features.integration.handlers import (
     CreateConversationCommandHandler,
     DeactivateConversationCommandHandler,
     AnalyzeCommandHandler,
+    AnalyzeRiskCommandHandler,
 )
 from typing import Annotated
 from uuid import UUID
@@ -48,6 +50,7 @@ from app.schemas.integration import ConversationBody, ConversationCreateBody
 from app.schemas.event_planning import EventPlanningBody, EventPlanningResponse
 from app.schemas.company_membership import CompanyMembershipSnapshot
 from app.schemas.entitlement import EntitlementSnapshot
+from app.schemas.engagement_risk import EngagementRiskBody
 
 DESCRIPTION = "Internal service-to-service: requires trusted-authority service JWT. Not for browser/frontend. Upstream owning service enforces end-user and tenant authorization."
 router = APIRouter(prefix="/internal/ai", tags=["Internal / service-to-service"], dependencies=[Depends(require_service_call)])
@@ -167,3 +170,12 @@ async def analyze(body: EngagementBody, request: Request, call: Call):
     return response(request, call, {**jsonable_encoder(result), "subject_type":body.subject_type,
         "external_subject_id":body.external_subject_id, "subject_version":body.subject_version,
         "prompt_key":prompt.key, "prompt_version":prompt.version})
+
+
+@router.post("/engagement/risk", description=DESCRIPTION + " Insights-only, signed-tenant metadata scoring; engagement-risk-v1, 0..100. No LLM/provider/token charge.")
+async def analyze_risk(body: EngagementRiskBody, request: Request, call: Call):
+    if call.tenant_id != str(body.tenant_id):
+        raise BoundaryError("AI_AUTH_CALLER_FORBIDDEN", 403)
+    result = await AnalyzeRiskCommandHandler(request.app.state.database, request.app.state.settings).handle(
+        AnalyzeRiskCommand(body, call.correlation_id, call.idempotency_key))
+    return response(request, call, result)
