@@ -63,6 +63,7 @@ public interface IOpportunityRepository
     Task<TradeOpportunityView?> GetManagedAsync(Guid tenantId, Guid opportunityId, CancellationToken ct);
     Task<PagedResult<TradeOpportunityView>> SearchAsync(SearchAvailableTradeOpportunitiesQuery query, Guid companyId, DateTimeOffset now, CancellationToken ct);
     Task<TradeOpportunityView?> GetVisibleAsync(Guid tenantId, Guid opportunityId, Guid companyId, DateTimeOffset now, CancellationToken ct);
+    Task<PagedResult<InvitationView>> GetSentInvitationsAsync(Guid tenantId, Guid? opportunityId, string? status, int page, int pageSize, CancellationToken ct);
     Task<PagedResult<InvitationView>> GetInvitationsAsync(Guid companyId, int page, int pageSize, CancellationToken ct);
     Task<bool> HasSavedAsync(Guid accountId, Guid companyId, string type, Guid objectId, CancellationToken ct);
     void Add(SavedOpportunity bookmark);

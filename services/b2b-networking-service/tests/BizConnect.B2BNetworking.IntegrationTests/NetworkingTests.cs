@@ -25,6 +25,13 @@ public sealed class NetworkingTests
         await Seed(f, t, a, b, third); await Seed(f, t2, a, b);
         using var admin = Manager(f, t); using var from = Business(f, a); using var to = Business(f, b); using var stranger = Business(f, third);
         var introduction = await Send(admin, t, a, b);
+        var sent = await admin.GetFromJsonAsync<PagedResult<IntroductionView>>(Assoc(t) + "?page=1&pageSize=1&status=SENT");
+        Assert.Equal(introduction.IntroductionId, Assert.Single(sent!.Items).IntroductionId);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync(Assoc(t2))).StatusCode);
+        using var otherAdmin = Manager(f, t2);
+        Assert.Empty((await otherAdmin.GetFromJsonAsync<PagedResult<IntroductionView>>(Assoc(t2)))!.Items);
+        Assert.Equal(HttpStatusCode.Forbidden, (await from.GetAsync(Assoc(t))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(Assoc(t) + "?status=INVENTED")).StatusCode);
         Assert.Equal("ASSOCIATION", introduction.IntroducerType); Assert.Equal(t, introduction.IntroducerId);
         Assert.Equal("ACCEPTED", (await Read<IntroductionView>(await to.PostAsync(Intros(b) + "/" + introduction.IntroductionId + "/accept", null))).Status);
         await f.InspectAsync(async db => Assert.Empty(await db.Connections.ToListAsync()));

@@ -32,6 +32,12 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
         x => new(x.ConnectionId, x.CompanyAId, x.CompanyBId, x.RequestedByCompanyId, x.Status, x.RequestedAt, x.ConnectedAt, x.ClosedAt, x.Version);
     public Task<IntroductionView?> GetIntroductionViewAsync(Guid company, Guid id, CancellationToken ct) =>
         OwnIntroductions(company).Where(x => x.IntroductionId == id).Select(IntroductionProjection).SingleOrDefaultAsync(ct);
+    public Task<PagedResult<IntroductionView>> ListSentIntroductionsAsync(Guid tenant, string? status, int page, int size, CancellationToken ct)
+    {
+        var query = db.BusinessIntroductions.AsNoTracking().Where(x => x.IntroducerType == "ASSOCIATION" && x.IntroducerId == tenant);
+        if (status is not null) query = query.Where(x => x.Status == status);
+        return PageAsync(query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.IntroductionId).Select(IntroductionProjection), page, size, ct);
+    }
     public Task<PagedResult<IntroductionView>> ListIntroductionsAsync(Guid company, string? status, int page, int size, CancellationToken ct)
     {
         var query = OwnIntroductions(company);

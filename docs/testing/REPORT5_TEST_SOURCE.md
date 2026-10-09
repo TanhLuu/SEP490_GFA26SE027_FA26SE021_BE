@@ -12,6 +12,8 @@ Treat `null`/`TBD` as intentionally blank metadata. Use one row per runner case,
 
 Current Test Baseline
 
+2026-10-09 stabilization: IAM 51/51, B2B 18/18 and Insights 23/23 verified in isolated databases. Only changed cases are refreshed below; unchanged service histories, including the unrelated AI failure, remain. Three actual ENGAGEMENT format cases were added. Real Gateway/browser evidence is supplementary and does not increase runner totals.
+
 | Component | Source | Total | Passed | Failed | Skipped | Status |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
 | IAM Service | Backend final | 51 | 51 | 0 | 0 | VERIFIED |
@@ -22,12 +24,12 @@ Current Test Baseline
 | Billing & Payment Service | Backend final; RabbitMQ tests removed | 16 | 16 | 0 | 0 | VERIFIED (2026-10-08) |
 | AI Service | Backend final + engagement delta | 34 | 33 | 1 | 0 | Focused7/7; unrelated historical failure retained |
 | Notification Service | Backend final | 27 | 27 | 0 | 0 | VERIFIED |
-| Insights & Audit Service | Backend final integration | 20 | 20 | 0 | 0 | VERIFIED; real AI engagement chain |
+| Insights & Audit Service | Final gap closure | 23 | 23 | 0 | 0 | VERIFIED (2026-10-09); real CSV/XLSX/PDF |
 | API Gateway | Backend final | 20 | 20 | 0 | 0 | VERIFIED |
 
 Base: `feature/integration_BackendCoreExperiences-final` at `6e07ce759653a6a2b3b1506dc5e8c36992b605b7`; local/origin matched at entry. Work branch: `chore/report5-test-curation`. Community production stays at the base; curated test source belongs to the same local commit as this catalog, not the unmodified backend-final ref. Historical B2B inventory was two scaffold cases plus 74 separate-branch pending cases. Current source merges audited `d89c991` into Backend final baseline `ebb0d896` and remediates the compact 18-case suite on `feature/integration_B2BNetworkingService`. Source/test commit means the commit containing this catalog; no self-referential commit hash is fabricated. Insights has20 verified cases on `feature/integration_InsightsAuditService`; real owner reads, IAM/Gateway authorization and actual AI-owned engagement scoring from public Community activity passed. Runtime proof is separate evidence, not an extra runner case. AI uses the explicit engagement-risk-v1 metadata formula; no provider call or private chat is claimed.
 
-Overall: **253 reportable cases = 252 Passed + 1 Failed + 0 Pending; 0 Skipped, 0 N/A**. Primary levels: **49 Unit / 204 Integration / 0 System / 0 Acceptance**. Execution coverage **100%**; successful execution **99.604743%**; measured code coverage unavailable. Existing unrelated AI failure remains unchanged.
+Overall: **256 reportable cases = 255 Passed + 1 Failed + 0 Pending; 0 Skipped, 0 N/A**. Primary levels: **49 Unit / 207 Integration / 0 System / 0 Acceptance**. Execution coverage **100%**; successful execution **99.609375%**; measured code coverage unavailable. Existing unrelated AI failure remains unchanged.
 
 2026-10-08: removed six RabbitMQ workflow runner cases (Company 28 ? 25; Billing 19 ? 16), dedicated helpers/fixtures and three RabbitMQ-specific Unit assertion steps. Both remaining Release suites pass. Main service CI/image workflows remain; obsolete broker test preparation is removed. Production RabbitMQ behavior is unchanged. No current System case remains in this catalog. The existing AI Windows loopback failure is preserved; AI was not rerun. B2B is now replaced by the actually executed 18-case current suite, not relabeled old Pending cases.
 
@@ -5369,13 +5371,14 @@ services:
     service_code: IAM
     feature: Authorization
     requirement_area: Authorization
-    test_requirement: 'Verify association role workflow enforces delegation live revocation and idor. Required observable result: Observed equality:
-      HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/permissions")).StatusCode.'
-    description: 'Verify association role workflow enforces delegation live revocation and idor. Required observable result: Observed equality:
-      HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/permissions")).StatusCode.'
+    test_requirement: Resolve AA and tenant-owned CUSTOM staff through self-only live IAM assignment discovery; reject
+      spoofed tenant hints and return no context after revocation or inactive permissions.
+    description: Resolve AA and tenant-owned CUSTOM staff through self-only live IAM assignment discovery; reject
+      spoofed tenant hints and return no context after revocation or inactive permissions.
     preconditions:
-    - Use IAM TestServer factories with generated test RSA trust and controlled clock/identity/email dependencies. PostgreSQL workflows require
-      IAM_TEST_DB_CONNECTION targeting disposable iam_db owned by a normal role; each fixture owns a random schema.
+    - Use IAM TestServer factories with generated test RSA trust and controlled clock/identity/email dependencies.
+      PostgreSQL workflows require IAM_TEST_DB_CONNECTION targeting disposable iam_db owned by a normal role; each
+      fixture owns a random schema.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
@@ -5389,92 +5392,169 @@ services:
     result: Passed
     verification_status: VERIFIED
     failure_or_unverified_reason: null
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
+    notes: Final gap closure verified; real runtime/browser proof is separate supplementary evidence, not an additional
+      runner case.
     source_test_name: BizConnect.IAM.IntegrationTests.Authorization.AuthorizationWorkflowTests.Association_role_workflow_enforces_delegation_live_revocation_and_idor
     source_test_path: services/iam-service/tests/BizConnect.IAM.IntegrationTests/Authorization/AuthorizationWorkflowTests.cs
     source_test_line: 170
-    source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
+    source_branch: feature/final-gap-closure
+    source_commit: null
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/IAM/IAM_net8.0_20261007203943.trx
+    evidence: .artifacts/final-gap-closure/iam-final.log
     production_source_path: null
-    scenario_source: |-
-      [Fact]
-          [Trait("Suite", "API")]
-          public async Task Association_role_workflow_enforces_delegation_live_revocation_and_idor()
-          {
-              const string code = "ASSOCIATION_ADMIN";
-              await AssertActorCannotDelegateUnownedAuthority();
-              await AssertSuperAdminAndUnitScopes();
-              await AssertLegacyStaffCannotManageDefinitionsButCanManageStaff();
-
-              using var anonymous = api.CreateClient();
-              Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/permissions")).StatusCode);
-              var registered = await Register();
-              var staff = await Register();
-              var target = new Scope(code == "ASSOCIATION_ADMIN" ? ScopeType.TENANT : ScopeType.COMPANY, Guid.NewGuid());
-              await Service(sp => sp.GetRequiredService<ISystemRoleAssignmentService>().GrantAsync(new(registered.AccountId, code, target.Type, target.Id, RoleGrantSourceType.DOMAIN_EVENT)));
-              using var client = await Login(registered, code == "ASSOCIATION_ADMIN");
-              using var staffClient = await Login(staff);
-              var query = $"?scopeType={target.Type}&scopeId={target.Id}";
-              var catalog = await client.GetFromJsonAsync<PermissionView[]>("/api/permissions" + query, Json);
-              Assert.Equal(IamAuthorizationCatalog.Permissions.Count(p => p.CustomAssignable && p.Scopes.Contains(target.Type) && !ScopeRules.RoleDefinitionPermission(p.Code)), catalog!.Length);
-              Assert.All(catalog, p => Assert.True(p.IsCustomAssignable));
-              Assert.DoesNotContain(catalog, p => ScopeRules.RoleDefinitionPermission(p.Code));
-              var owner = code == "ASSOCIATION_ADMIN" ? "TENANT" : "COMPANY";
-              var create = await client.PostAsJsonAsync("/api/roles", new { code = "STAFF", name = "Staff", ownerScopeType = owner, ownerScopeId = target.Id });
-              Assert.Equal(HttpStatusCode.Created, create.StatusCode);
-              var role = (await create.Content.ReadFromJsonAsync<RoleView>(Json))!;
-              Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/roles/{role.RoleId}")).StatusCode);
-              var update = await client.PatchAsJsonAsync($"/api/roles/{role.RoleId}", new { name = "Staff updated", version = role.Version });
-              Assert.Equal(HttpStatusCode.OK, update.StatusCode);
-              role = (await update.Content.ReadFromJsonAsync<RoleView>(Json))!;
-              var set = await client.PutAsJsonAsync($"/api/roles/{role.RoleId}/permissions", new { permissionCodes = new[] { "iam.roles.read" }, version = role.Version });
-              Assert.Equal(HttpStatusCode.OK, set.StatusCode);
-              role = (await set.Content.ReadFromJsonAsync<RoleView>(Json))!;
-              Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/roles/{role.RoleId}/deactivate", new { })).StatusCode);
-              Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync($"/api/roles/{role.RoleId}/deactivate", new { version = role.Version - 1 })).StatusCode);
-              Assert.Equal(role, await client.GetFromJsonAsync<RoleView>($"/api/roles/{role.RoleId}", Json));
-              var rolePage = $"/api/roles?ownerScopeType={owner}&ownerScopeId={target.Id}";
-              Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(rolePage + "&page=1&pageSize=100")).StatusCode);
-              foreach (var (page, size) in new[] { (0, 20), (1, 101), (100001, 20), (1, 0) })
-                  Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(rolePage + $"&page={page}&pageSize={size}")).StatusCode);
-              Assert.Single((await client.GetFromJsonAsync<Page<RoleView>>($"/api/roles?ownerScopeType={owner}&ownerScopeId={target.Id}", Json))!.Items);
-              Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/roles", new { code = "OTHER", name = "Other", ownerScopeType = owner, ownerScopeId = Guid.NewGuid() })).StatusCode);
-              var grant = await client.PostAsJsonAsync("/api/role-assignments", new { staff.AccountId, role.RoleId, targetScopeType = target.Type.ToString(), targetScopeId = target.Id });
-              Assert.Equal(HttpStatusCode.Created, grant.StatusCode);
-              var assignment = (await grant.Content.ReadFromJsonAsync<AssignmentView>(Json))!;
-              Assert.Contains("iam.roles.read", (await staffClient.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/permissions" + query, Json))!.Permissions);
-              Assert.Empty((await staffClient.GetFromJsonAsync<EffectivePermissions>($"/api/accounts/me/permissions?scopeType={target.Type}&scopeId={Guid.NewGuid()}", Json))!.Permissions);
-              var other = await Admin(code);
-              var otherRole = await Create(other);
-              Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/roles/{otherRole.RoleId}")).StatusCode);
-              var otherAssignment = await Grant(other, otherRole, await Account());
-              Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync($"/api/role-assignments/{otherAssignment.AssignmentId}/revoke", new { version = 0 })).StatusCode);
-              await using (var db = fixture.CreateContext())
-              {
-                  var systemId = (await db.Roles.SingleAsync(r => r.Code == code)).RoleId;
-                  var forbidden = await client.PostAsJsonAsync("/api/role-assignments", new { staff.AccountId, roleId = systemId, targetScopeType = target.Type.ToString(), targetScopeId = target.Id });
-                  Assert.Contains(forbidden.StatusCode, new[] { HttpStatusCode.Forbidden, HttpStatusCode.NotFound });
-              }
-
-              Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/role-assignments/{assignment.AssignmentId}/revoke", new { version = assignment.Version, reason = "Removed" })).StatusCode);
-              Assert.Empty((await staffClient.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/permissions" + query, Json))!.Permissions);
-              var again = await client.PostAsJsonAsync("/api/role-assignments", new { staff.AccountId, role.RoleId, targetScopeType = target.Type.ToString(), targetScopeId = target.Id });
-              Assert.Equal(HttpStatusCode.Created, again.StatusCode);
-              Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/roles/{role.RoleId}/deactivate", new { version = role.Version })).StatusCode);
-              Assert.Empty((await staffClient.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/permissions" + query, Json))!.Permissions);
-              var reactivate = await client.PostAsJsonAsync($"/api/roles/{role.RoleId}/activate", new { version = role.Version + 1 });
-              Assert.Equal(HttpStatusCode.OK, reactivate.StatusCode);
-              await using (var db = fixture.CreateContext())
-              {
-                  (await db.Permissions.SingleAsync(p => p.Code == "iam.roles.read")).Status = PermissionStatus.INACTIVE;
-                  await db.SaveChangesAsync();
-              }
-
-              Assert.Empty((await staffClient.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/permissions" + query, Json))!.Permissions);
-          }
+    scenario_source: "using System.Net;\nusing System.Net.Http.Json;\nusing System.Text.Json;\nusing System.Text.Json.Serialization;\n\
+      using BizConnect.IAM.Application.Abstractions;\nusing BizConnect.IAM.Application.Common;\nusing BizConnect.IAM.Application.Features.Accounts;\n\
+      using BizConnect.IAM.Application.Features.Authentication;\nusing BizConnect.IAM.Application.Features.Authorization;\n\
+      using BizConnect.IAM.Application.Features.Mfa;\nusing BizConnect.IAM.Domain.Entities;\nusing BizConnect.IAM.Domain.Enums;\n\
+      using BizConnect.IAM.Infrastructure.Persistence;\nusing BizConnect.IAM.IntegrationTests.Accounts;\nusing BizConnect.IAM.IntegrationTests.Fixtures;\n\
+      using BizConnect.IAM.IntegrationTests.Persistence;\nusing Microsoft.EntityFrameworkCore;\nusing Microsoft.Extensions.DependencyInjection;\n\
+      using OtpNet;\nusing Xunit;\n\nnamespace BizConnect.IAM.IntegrationTests.Authorization;\n[Trait(\"Category\"\
+      , \"Persistence\")]\npublic sealed partial class AuthorizationWorkflowTests : IAsyncLifetime\n{\n    private\
+      \ readonly PostgresFixture fixture = new();\n    private AccountApiFactory api = null!;\n    private static\
+      \ readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)\n    {\n        Converters =\n     \
+      \   {\n            new JsonStringEnumConverter()\n        }\n    };\n    private const string Password = \"\
+      AuthorizationPass42!\";\n    public async Task InitializeAsync()\n    {\n        await fixture.InitializeAsync();\n\
+      \        api = new(fixture, authorizationSeed: true);\n        using var client = api.CreateClient();\n    }\n\
+      \n    public async Task DisposeAsync()\n    {\n        await api.DisposeAsync();\n        await fixture.DisposeAsync();\n\
+      \    }\n\n    private async Task<T> Service<T>(Func<IServiceProvider, Task<T>> action)\n    {\n        using\
+      \ var scope = api.Services.CreateScope();\n        return await action(scope.ServiceProvider);\n    }\n\n  \
+      \  private async Task Seed() => await Service(async sp =>\n    {\n        await sp.GetRequiredService<IAuthorizationSeeder>().SeedAsync();\n\
+      \        return true;\n    });\n    private async Task<Account> Account()\n    {\n        await using var db\
+      \ = fixture.CreateContext();\n        var account = TestData.Account();\n        account.EmailVerifiedAt = api.Clock.GetUtcNow();\n\
+      \        db.Accounts.Add(account);\n        db.AccountSecurityStates.Add(new() { AccountId = account.AccountId,\
+      \ SecurityStamp = Guid.NewGuid(), UpdatedAt = api.Clock.GetUtcNow() });\n        await db.SaveChangesAsync();\n\
+      \        return account;\n    }\n\n    private async Task<Session> Session(Account account, bool mfa = false)\n\
+      \    {\n        await using var db = fixture.CreateContext();\n        var session = TestData.Session(account.AccountId);\n\
+      \        var now = api.Clock.GetUtcNow();\n        session.CreatedAt = now;\n        session.LastSeenAt = now;\n\
+      \        session.IdleExpiresAt = now.AddHours(1);\n        session.AbsoluteExpiresAt = now.AddDays(1);\n   \
+      \     session.MfaVerifiedAt = mfa ? now : null;\n        db.Sessions.Add(session);\n        db.RefreshTokens.Add(TestData.RefreshToken(session.SessionId));\n\
+      \        await db.SaveChangesAsync();\n        return session;\n    }\n\n    private Task<AssignmentView> GrantSystem(Account\
+      \ account, string code, Scope scope) => Service(sp => sp.GetRequiredService<ISystemRoleAssignmentService>().GrantAsync(new(account.AccountId,\
+      \ code, scope.Type, scope.Id, RoleGrantSourceType.DOMAIN_EVENT)));\n    private sealed record Actor(Guid AccountId,\
+      \ Guid SessionId) : ICurrentAccount\n    {\n        public bool IsAuthenticated => true;\n    }\n\n    private\
+      \ async Task<T> As<T>(Account account, Session session, Func<RoleManagementService, Task<T>> work)\n    {\n\
+      \        using var scope = api.Services.CreateScope();\n        var sp = scope.ServiceProvider;\n        return\
+      \ await work(new(sp.GetRequiredService<IAuthorizationStore>(), sp.GetRequiredService<IAccountLifecycleStore>(),\
+      \ sp.GetRequiredService<IScopedAuthorizationService>(), new Actor(account.AccountId, session.SessionId), sp.GetRequiredService<ScopeRules>(),\
+      \ api.Clock));\n    }\n\n    private async Task<(Account Account, Session Session, Scope Scope)> Admin(string\
+      \ code = \"ASSOCIATION_ADMIN\")\n    {\n        var account = await Account();\n        var target = new Scope(code\
+      \ == \"SUPER_ADMIN\" ? ScopeType.PLATFORM : code == \"BUSINESS_OWNER\" ? ScopeType.COMPANY : ScopeType.TENANT,\
+      \ code == \"SUPER_ADMIN\" ? null : Guid.NewGuid());\n        await GrantSystem(account, code, target);\n   \
+      \     return (account, await Session(account, code != \"BUSINESS_OWNER\"), target);\n    }\n\n    private Task<RoleView>\
+      \ Create((Account Account, Session Session, Scope Scope) actor, string code = \"STAFF\") => As(actor.Account,\
+      \ actor.Session, s => s.CreateAsync(new() { Code = code, Name = \"Staff\", OwnerScopeType = actor.Scope.Type\
+      \ == ScopeType.COMPANY ? OwnerScopeType.COMPANY : OwnerScopeType.TENANT, OwnerScopeId = actor.Scope.Id }));\n\
+      \    private Task<RoleView> Permissions((Account Account, Session Session, Scope Scope) actor, RoleView role,\
+      \ params string[] codes) => As(actor.Account, actor.Session, s => s.ReplacePermissionsAsync(role.RoleId, new()\
+      \ { Version = role.Version, PermissionCodes = codes.ToList() }));\n    private Task<AssignmentView> Grant((Account\
+      \ Account, Session Session, Scope Scope) actor, RoleView role, Account staff, Scope? target = null) => As(actor.Account,\
+      \ actor.Session, s => s.GrantAsync(new() { AccountId = staff.AccountId, RoleId = role.RoleId, TargetScopeType\
+      \ = (target ?? actor.Scope).Type, TargetScopeId = (target ?? actor.Scope).Id }));\n    private Task<AuthorizationDecision>\
+      \ Can(Account account, Session session, Scope scope, string permission = \"iam.roles.read\") => Service(sp =>\
+      \ sp.GetRequiredService<IScopedAuthorizationService>().AuthorizeAsync(account.AccountId, session.SessionId,\
+      \ permission, scope));\n    private static async Task<IamException> Reject(Func<Task> work, string? code = null)\n\
+      \    {\n        var error = await Assert.ThrowsAsync<IamException>(work);\n        if (code is not null)\n \
+      \           Assert.Equal(code, error.Code);\n        return error;\n    }\n\n    private async Task AssertActorCannotDelegateUnownedAuthority()\n\
+      \    {\n        var admin = await Admin();\n        var manager = await Account();\n        var session = await\
+      \ Session(manager);\n        var limited = await Permissions(admin, await Create(admin, \"LIMITED\"), \"iam.roles.read\"\
+      , \"iam.role_assignments.manage\");\n        await Grant(admin, limited, manager);\n        var strong = await\
+      \ Permissions(admin, await Create(admin, \"STRONG\"), \"iam.permissions.read\");\n        await Reject(() =>\
+      \ As(manager, session, s => s.ReplacePermissionsAsync(strong.RoleId, new() { Version = strong.Version, PermissionCodes\
+      \ = new() { \"iam.permissions.read\" } })), \"FORBIDDEN\");\n        await Reject(() => As(manager, session,\
+      \ s => s.GrantAsync(new() { AccountId = manager.AccountId, RoleId = strong.RoleId, TargetScopeType = ScopeType.TENANT,\
+      \ TargetScopeId = admin.Scope.Id })), \"FORBIDDEN\");\n    }\n\n    private sealed class Relationships(Guid\
+      \ tenant, Guid unit) : IScopeRelationshipValidator\n    {\n        public Task<bool> IsUnitWithinTenantAsync(Guid\
+      \ u, Guid t, CancellationToken ct) => Task.FromResult(u == unit && t == tenant);\n    }\n\n    private async\
+      \ Task<RegisteredAccount> Register()\n    {\n        using var client = api.CreateClient();\n        var email\
+      \ = $\"{Guid.NewGuid():N}@example.test\";\n        var response = await client.PostAsJsonAsync(\"/api/auth/register\"\
+      , new { email, password = Password, displayName = \"RBAC test\" });\n        Assert.Equal(HttpStatusCode.Created,\
+      \ response.StatusCode);\n        var account = (await response.Content.ReadFromJsonAsync<RegisteredAccount>())!;\n\
+      \        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync(\"/api/auth/verify-email\", new\
+      \ { token = api.Sender.LastToken(email, AccountActionTokenPurpose.EMAIL_VERIFICATION) })).StatusCode);\n   \
+      \     return account;\n    }\n\n    private async Task<HttpClient> Login(RegisteredAccount account, bool mandatory\
+      \ = false)\n    {\n        var client = api.CreateClient();\n        var response = await client.PostAsJsonAsync(\"\
+      /api/auth/login\", new { account.Email, password = Password });\n        Assert.Equal(HttpStatusCode.OK, response.StatusCode);\n\
+      \        TokenPair pair;\n        if (mandatory)\n        {\n            var challenge = (await response.Content.ReadFromJsonAsync<MfaChallengeResult>())!;\n\
+      \            var setupResponse = await client.PostAsJsonAsync(\"/api/auth/mfa/enroll/totp/setup\", new { challengeToken\
+      \ = challenge.MfaChallengeToken });\n            Assert.Equal(HttpStatusCode.OK, setupResponse.StatusCode);\n\
+      \            var setup = (await setupResponse.Content.ReadFromJsonAsync<MfaSetupResult>())!;\n            var\
+      \ code = new Totp(Base32Encoding.ToBytes(setup.ManualKey)).ComputeTotp(api.Clock.GetUtcNow().UtcDateTime);\n\
+      \            var completed = await client.PostAsJsonAsync(\"/api/auth/mfa/enroll/totp/confirm\", new { challengeToken\
+      \ = challenge.MfaChallengeToken, setup.FactorId, code });\n            Assert.Equal(HttpStatusCode.OK, completed.StatusCode);\n\
+      \            pair = (await completed.Content.ReadFromJsonAsync<MfaEnrollmentResult>())!.Tokens;\n        }\n\
+      \        else\n            pair = (await response.Content.ReadFromJsonAsync<TokenPair>())!;\n        client.DefaultRequestHeaders.Authorization\
+      \ = new(\"Bearer\", pair.AccessToken);\n        return client;\n    }\n\n    [Fact]\n    [Trait(\"Suite\", \"\
+      API\")]\n    public async Task Association_role_workflow_enforces_delegation_live_revocation_and_idor()\n  \
+      \  {\n        const string code = \"ASSOCIATION_ADMIN\";\n        await AssertActorCannotDelegateUnownedAuthority();\n\
+      \        await AssertSuperAdminAndUnitScopes();\n        await AssertLegacyStaffCannotManageDefinitionsButCanManageStaff();\n\
+      \n        using var anonymous = api.CreateClient();\n        Assert.Equal(HttpStatusCode.Unauthorized, (await\
+      \ anonymous.GetAsync(\"/api/permissions\")).StatusCode);\n        var registered = await Register();\n     \
+      \   var staff = await Register();\n        var target = new Scope(code == \"ASSOCIATION_ADMIN\" ? ScopeType.TENANT\
+      \ : ScopeType.COMPANY, Guid.NewGuid());\n        await Service(sp => sp.GetRequiredService<ISystemRoleAssignmentService>().GrantAsync(new(registered.AccountId,\
+      \ code, target.Type, target.Id, RoleGrantSourceType.DOMAIN_EVENT)));\n        using var client = await Login(registered,\
+      \ code == \"ASSOCIATION_ADMIN\");\n        using var staffClient = await Login(staff);\n        var query =\
+      \ $\"?scopeType={target.Type}&scopeId={target.Id}\";\n        var catalog = await client.GetFromJsonAsync<PermissionView[]>(\"\
+      /api/permissions\" + query, Json);\n        Assert.Equal(IamAuthorizationCatalog.Permissions.Count(p => p.CustomAssignable\
+      \ && p.Scopes.Contains(target.Type) && !ScopeRules.RoleDefinitionPermission(p.Code)), catalog!.Length);\n  \
+      \      Assert.All(catalog, p => Assert.True(p.IsCustomAssignable));\n        Assert.DoesNotContain(catalog,\
+      \ p => ScopeRules.RoleDefinitionPermission(p.Code));\n        var owner = code == \"ASSOCIATION_ADMIN\" ? \"\
+      TENANT\" : \"COMPANY\";\n        var create = await client.PostAsJsonAsync(\"/api/roles\", new { code = \"STAFF\"\
+      , name = \"Staff\", ownerScopeType = owner, ownerScopeId = target.Id });\n        Assert.Equal(HttpStatusCode.Created,\
+      \ create.StatusCode);\n        var role = (await create.Content.ReadFromJsonAsync<RoleView>(Json))!;\n     \
+      \   Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($\"/api/roles/{role.RoleId}\")).StatusCode);\n  \
+      \      var update = await client.PatchAsJsonAsync($\"/api/roles/{role.RoleId}\", new { name = \"Staff updated\"\
+      , version = role.Version });\n        Assert.Equal(HttpStatusCode.OK, update.StatusCode);\n        role = (await\
+      \ update.Content.ReadFromJsonAsync<RoleView>(Json))!;\n        var set = await client.PutAsJsonAsync($\"/api/roles/{role.RoleId}/permissions\"\
+      , new { permissionCodes = new[] { \"iam.roles.read\" }, version = role.Version });\n        Assert.Equal(HttpStatusCode.OK,\
+      \ set.StatusCode);\n        role = (await set.Content.ReadFromJsonAsync<RoleView>(Json))!;\n        Assert.Equal(HttpStatusCode.BadRequest,\
+      \ (await client.PostAsJsonAsync($\"/api/roles/{role.RoleId}/deactivate\", new { })).StatusCode);\n        Assert.Equal(HttpStatusCode.Conflict,\
+      \ (await client.PostAsJsonAsync($\"/api/roles/{role.RoleId}/deactivate\", new { version = role.Version - 1 })).StatusCode);\n\
+      \        Assert.Equal(role, await client.GetFromJsonAsync<RoleView>($\"/api/roles/{role.RoleId}\", Json));\n\
+      \        var rolePage = $\"/api/roles?ownerScopeType={owner}&ownerScopeId={target.Id}\";\n        Assert.Equal(HttpStatusCode.OK,\
+      \ (await client.GetAsync(rolePage + \"&page=1&pageSize=100\")).StatusCode);\n        foreach (var (page, size)\
+      \ in new[] { (0, 20), (1, 101), (100001, 20), (1, 0) })\n            Assert.Equal(HttpStatusCode.BadRequest,\
+      \ (await client.GetAsync(rolePage + $\"&page={page}&pageSize={size}\")).StatusCode);\n        Assert.Single((await\
+      \ client.GetFromJsonAsync<Page<RoleView>>($\"/api/roles?ownerScopeType={owner}&ownerScopeId={target.Id}\", Json))!.Items);\n\
+      \        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(\"/api/roles\", new { code = \"\
+      OTHER\", name = \"Other\", ownerScopeType = owner, ownerScopeId = Guid.NewGuid() })).StatusCode);\n        var\
+      \ grant = await client.PostAsJsonAsync(\"/api/role-assignments\", new { staff.AccountId, role.RoleId, targetScopeType\
+      \ = target.Type.ToString(), targetScopeId = target.Id });\n        Assert.Equal(HttpStatusCode.Created, grant.StatusCode);\n\
+      \        var assignment = (await grant.Content.ReadFromJsonAsync<AssignmentView>(Json))!;\n        Assert.Contains(\"\
+      iam.roles.read\", (await staffClient.GetFromJsonAsync<EffectivePermissions>(\"/api/accounts/me/permissions\"\
+      \ + query, Json))!.Permissions);\n        if (code == \"ASSOCIATION_ADMIN\") {\n            var adminDiscovery\
+      \ = (await client.GetFromJsonAsync<EffectivePermissions>(\"/api/accounts/me/tenant-access\", Json))!;\n    \
+      \        Assert.Equal(target.Id,adminDiscovery.ScopeId);Assert.Equal(ScopeType.TENANT,adminDiscovery.ScopeType);\n\
+      \            Assert.Contains(adminDiscovery.Roles,x=>x.Code==\"ASSOCIATION_ADMIN\"&&x.Type==\"SYSTEM\");\n \
+      \           staffClient.DefaultRequestHeaders.Add(\"X-Tenant\",Guid.NewGuid().ToString());\n            staffClient.DefaultRequestHeaders.Add(\"\
+      X-Role\",\"SUPER_ADMIN\");\n            var discovery=(await staffClient.GetFromJsonAsync<EffectivePermissions>(\"\
+      /api/accounts/me/tenant-access?tenantId=\"+Guid.NewGuid(),Json))!;\n            Assert.Equal(target.Id,discovery.ScopeId);Assert.Contains(discovery.Roles,x=>x.Code==role.Code&&x.Type==\"\
+      CUSTOM\");\n            Assert.Contains(\"iam.roles.read\",discovery.Permissions);\n        } else Assert.Equal(HttpStatusCode.NoContent,(await\
+      \ staffClient.GetAsync(\"/api/accounts/me/tenant-access\")).StatusCode);\n        Assert.Empty((await staffClient.GetFromJsonAsync<EffectivePermissions>($\"\
+      /api/accounts/me/permissions?scopeType={target.Type}&scopeId={Guid.NewGuid()}\", Json))!.Permissions);\n   \
+      \     var other = await Admin(code);\n        var otherRole = await Create(other);\n        Assert.Equal(HttpStatusCode.NotFound,\
+      \ (await client.GetAsync($\"/api/roles/{otherRole.RoleId}\")).StatusCode);\n        var otherAssignment = await\
+      \ Grant(other, otherRole, await Account());\n        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync($\"\
+      /api/role-assignments/{otherAssignment.AssignmentId}/revoke\", new { version = 0 })).StatusCode);\n        await\
+      \ using (var db = fixture.CreateContext())\n        {\n            var systemId = (await db.Roles.SingleAsync(r\
+      \ => r.Code == code)).RoleId;\n            var forbidden = await client.PostAsJsonAsync(\"/api/role-assignments\"\
+      , new { staff.AccountId, roleId = systemId, targetScopeType = target.Type.ToString(), targetScopeId = target.Id\
+      \ });\n            Assert.Contains(forbidden.StatusCode, new[] { HttpStatusCode.Forbidden, HttpStatusCode.NotFound\
+      \ });\n        }\n\n        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($\"/api/role-assignments/{assignment.AssignmentId}/revoke\"\
+      , new { version = assignment.Version, reason = \"Removed\" })).StatusCode);\n        Assert.Empty((await staffClient.GetFromJsonAsync<EffectivePermissions>(\"\
+      /api/accounts/me/permissions\" + query, Json))!.Permissions);\n        Assert.Equal(HttpStatusCode.NoContent,(await\
+      \ staffClient.GetAsync(\"/api/accounts/me/tenant-access\")).StatusCode);\n        var again = await client.PostAsJsonAsync(\"\
+      /api/role-assignments\", new { staff.AccountId, role.RoleId, targetScopeType = target.Type.ToString(), targetScopeId\
+      \ = target.Id });\n        Assert.Equal(HttpStatusCode.Created, again.StatusCode);\n        Assert.Equal(HttpStatusCode.OK,\
+      \ (await client.PostAsJsonAsync($\"/api/roles/{role.RoleId}/deactivate\", new { version = role.Version })).StatusCode);\n\
+      \        Assert.Empty((await staffClient.GetFromJsonAsync<EffectivePermissions>(\"/api/accounts/me/permissions\"\
+      \ + query, Json))!.Permissions);\n        Assert.Equal(HttpStatusCode.NoContent,(await staffClient.GetAsync(\"\
+      /api/accounts/me/tenant-access\")).StatusCode);\n        var reactivate = await client.PostAsJsonAsync($\"/api/roles/{role.RoleId}/activate\"\
+      , new { version = role.Version + 1 });\n        Assert.Equal(HttpStatusCode.OK, reactivate.StatusCode);\n  \
+      \      await using (var db = fixture.CreateContext())\n        {\n            (await db.Permissions.SingleAsync(p\
+      \ => p.Code == \"iam.roles.read\")).Status = PermissionStatus.INACTIVE;\n            await db.SaveChangesAsync();\n\
+      \        }\n\n        Assert.Empty((await staffClient.GetFromJsonAsync<EffectivePermissions>(\"/api/accounts/me/permissions\"\
+      \ + query, Json))!.Permissions);\n        Assert.Equal(HttpStatusCode.NoContent,(await staffClient.GetAsync(\"\
+      /api/accounts/me/tenant-access\")).StatusCode);\n    }\n}\n"
     composed_assertion_steps:
     - description: Assert Actor Cannot Delegate Unowned Authority.
       source_test_path: services/iam-service/tests/BizConnect.IAM.IntegrationTests/Authorization/AuthorizationWorkflowTests.cs
@@ -5524,34 +5604,44 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: null
+    - round: 2
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final gap closure full-service verification.
     class_name: AuthorizationWorkflowTests
     function_name: Association role workflow enforces delegation live revocation and idor
     sheet_name_hint: IAM - Authorization
     procedure:
     - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: var create = await client.PostAsJsonAsync("/api/roles", new { code = "STAFF", name = "Staff",
-      ownerScopeType = owner, ownerScopeId = target.Id });'
-    - 'Send backend request with stated route/payload: var set = await client.PutAsJsonAsync($"/api/roles/{role.RoleId}/permissions", new { permissionCodes
-      = new[] { "iam.roles.read" }, version = role.Version });'
-    - 'Send backend request with stated route/payload: var grant = await client.PostAsJsonAsync("/api/role-assignments", new { staff.AccountId,
-      role.RoleId, targetScopeType = target.Type.ToString(), targetScopeId = target.Id });'
-    - 'Send backend request with stated route/payload: var forbidden = await client.PostAsJsonAsync("/api/role-assignments", new { staff.AccountId,
-      roleId = systemId, targetScopeType = target.Type.ToString(), targetScopeId = target.Id });'
-    - 'Send backend request with stated route/payload: var again = await client.PostAsJsonAsync("/api/role-assignments", new { staff.AccountId,
-      role.RoleId, targetScopeType = target.Type.ToString(), targetScopeId = target.Id });'
-    - 'Send backend request with stated route/payload: var reactivate = await client.PostAsJsonAsync($"/api/roles/{role.RoleId}/activate", new
-      { version = role.Version + 1 });'
+    - 'Send backend request with stated route/payload: var create = await client.PostAsJsonAsync("/api/roles", new
+      { code = "STAFF", name = "Staff", ownerScopeType = owner, ownerScopeId = target.Id });'
+    - 'Send backend request with stated route/payload: var set = await client.PutAsJsonAsync($"/api/roles/{role.RoleId}/permissions",
+      new { permissionCodes = new[] { "iam.roles.read" }, version = role.Version });'
+    - 'Send backend request with stated route/payload: var grant = await client.PostAsJsonAsync("/api/role-assignments",
+      new { staff.AccountId, role.RoleId, targetScopeType = target.Type.ToString(), targetScopeId = target.Id });'
+    - 'Send backend request with stated route/payload: var forbidden = await client.PostAsJsonAsync("/api/role-assignments",
+      new { staff.AccountId, roleId = systemId, targetScopeType = target.Type.ToString(), targetScopeId = target.Id
+      });'
+    - 'Send backend request with stated route/payload: var again = await client.PostAsJsonAsync("/api/role-assignments",
+      new { staff.AccountId, role.RoleId, targetScopeType = target.Type.ToString(), targetScopeId = target.Id });'
+    - 'Send backend request with stated route/payload: var reactivate = await client.PostAsJsonAsync($"/api/roles/{role.RoleId}/activate",
+      new { version = role.Version + 1 });'
     - 'Persist the arranged aggregate and inspect transaction effects: await db.SaveChangesAsync();'
     - 'Read backend result: await Reject(() => As(owner.Account, owner.Session, s => s.GetAsync(role.RoleId)), "RESOURCE_NOT_FOUND");'
     - 'Persist the arranged aggregate and inspect transaction effects: await setup.SaveChangesAsync();'
-    - 'Send backend request with stated route/payload: var granted = await client.PostAsJsonAsync("/api/role-assignments", new'
-    - 'Send backend request with stated route/payload: var invitation = await client.PostAsJsonAsync("/api/access-invitations", new'
+    - 'Send backend request with stated route/payload: var granted = await client.PostAsJsonAsync("/api/role-assignments",
+      new'
+    - 'Send backend request with stated route/payload: var invitation = await client.PostAsJsonAsync("/api/access-invitations",
+      new'
     - 'Persist the arranged aggregate and inspect transaction effects: await db.SaveChangesAsync(ct);'
     - Read response and, for writes, persisted rows; check expected observations below.
+    - Call /api/accounts/me/tenant-access as AA and active CUSTOM tenant staff.
+    - Supply fake role/tenant headers and a foreign tenant query; then revoke assignments and deactivate permissions.
     expected_results:
     - 'Observed equality: HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/permissions")).StatusCode.'
-    - 'Observed equality: IamAuthorizationCatalog.Permissions.Count(p => p.CustomAssignable && p.Scopes.Contains(target.Type) && !ScopeRules.RoleDefinitionPermission(p.Code)),
-      catalog!.Length.'
+    - 'Observed equality: IamAuthorizationCatalog.Permissions.Count(p => p.CustomAssignable && p.Scopes.Contains(target.Type)
+      && !ScopeRules.RoleDefinitionPermission(p.Code)), catalog!.Length.'
     - 'Required predicate: Assert.All(catalog, p => Assert.True(p.IsCustomAssignable)).'
     - 'Required predicate: Assert.True(p.IsCustomAssignable).'
     - 'Excluded from output/state: catalog, p => ScopeRules.RoleDefinitionPermission(p.Code).'
@@ -5559,16 +5649,17 @@ services:
     - 'Observed equality: HttpStatusCode.OK, (await client.GetAsync($"/api/roles/{role.RoleId}")).StatusCode.'
     - 'Observed equality: HttpStatusCode.OK, update.StatusCode.'
     - 'Observed equality: HttpStatusCode.OK, set.StatusCode.'
-    - 'Observed equality: HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/roles/{role.RoleId}/deactivate", new { })).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Conflict, (await client.PostAsJsonAsync($"/api/roles/{role.RoleId}/deactivate", new { version = role.Version
-      - 1 })).StatusCode.'
+    - 'Observed equality: HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/roles/{role.RoleId}/deactivate",
+      new { })).StatusCode.'
+    - 'Observed equality: HttpStatusCode.Conflict, (await client.PostAsJsonAsync($"/api/roles/{role.RoleId}/deactivate",
+      new { version = role.Version - 1 })).StatusCode.'
     - 'Observed equality: role, await client.GetFromJsonAsync<RoleView>($"/api/roles/{role.RoleId}", Json).'
     - 'Observed equality: HttpStatusCode.OK, (await client.GetAsync(rolePage + "&page=1&pageSize=100")).StatusCode.'
     - 'Observed equality: HttpStatusCode.BadRequest, (await client.GetAsync(rolePage + $"&page={page}&pageSize={size}")).StatusCode.'
     - 'Exactly one matching record/value: (await client.GetFromJsonAsync<Page<RoleView>>($"/api/roles?ownerScopeType={owner}&ownerScopeId={target.Id}",
       Json))!.Items.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/roles", new { code = "OTHER", name = "Other", ownerScopeType
-      = owner, ownerScopeId = Guid.NewGuid() })).StatusCode.'
+    - 'Observed equality: HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/roles", new { code = "OTHER",
+      name = "Other", ownerScopeType = owner, ownerScopeId = Guid.NewGuid() })).StatusCode.'
     - 'Observed equality: HttpStatusCode.Created, grant.StatusCode.'
     - 'Required predicate: Assert.Contains("iam.roles.read", (await staffClient.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/permissions"
       + query, Json))!.Permissions).'
@@ -5577,51 +5668,65 @@ services:
     - 'Observed equality: HttpStatusCode.NotFound, (await client.GetAsync($"/api/roles/{otherRole.RoleId}")).StatusCode.'
     - 'Observed equality: HttpStatusCode.NotFound, (await client.PostAsJsonAsync($"/api/role-assignments/{otherAssignment.AssignmentId}/revoke",
       new { version = 0 })).StatusCode.'
-    - 'Required predicate: Assert.Contains(forbidden.StatusCode, new[] { HttpStatusCode.Forbidden, HttpStatusCode.NotFound }).'
-    - 'Observed equality: HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/role-assignments/{assignment.AssignmentId}/revoke", new { version
-      = assignment.Version, reason = "Removed" })).StatusCode.'
-    - 'No matching records/values: (await staffClient.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/permissions" + query, Json))!.Permissions.'
+    - 'Required predicate: Assert.Contains(forbidden.StatusCode, new[] { HttpStatusCode.Forbidden, HttpStatusCode.NotFound
+      }).'
+    - 'Observed equality: HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/role-assignments/{assignment.AssignmentId}/revoke",
+      new { version = assignment.Version, reason = "Removed" })).StatusCode.'
+    - 'No matching records/values: (await staffClient.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/permissions"
+      + query, Json))!.Permissions.'
     - 'Observed equality: HttpStatusCode.Created, again.StatusCode.'
-    - 'Observed equality: HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/roles/{role.RoleId}/deactivate", new { version = role.Version
-      })).StatusCode.'
+    - 'Observed equality: HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/roles/{role.RoleId}/deactivate",
+      new { version = role.Version })).StatusCode.'
     - 'Observed equality: HttpStatusCode.OK, reactivate.StatusCode.'
     - 'Observed equality: role.RoleId, (await As(super.Account, super.Session, s => s.GetAsync(role.RoleId))).RoleId.'
     - 'Observed equality: ScopeType.UNIT, grant.TargetScopeType.'
     - 'Required predicate: Assert.True((await Can(staff, await Session(staff), new(ScopeType.UNIT, unit), "iam.role_assignments.read")).Allowed).'
-    - 'Required predicate: Assert.False(await db.Roles.AnyAsync(r => r.RoleType == RoleType.CUSTOM && r.OwnerScopeType != OwnerScopeType.TENANT)).'
+    - 'Required predicate: Assert.False(await db.Roles.AnyAsync(r => r.RoleType == RoleType.CUSTOM && r.OwnerScopeType
+      != OwnerScopeType.TENANT)).'
     - 'Excluded from output/state: "iam.roles.manage", effective.Permissions.'
     - 'Excluded from output/state: "iam.role_permissions.manage", effective.Permissions.'
     - 'Required predicate: Assert.Contains("iam.access_invitations.manage", effective.Permissions).'
     - 'Required predicate: Assert.Contains("iam.role_assignments.manage", effective.Permissions).'
     - 'Observed equality: HttpStatusCode.OK, (await client.GetAsync($"/api/roles/{viewer.RoleId}")).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/roles", new { code = "STAFF_CANNOT_CREATE", name = "Denied",
-      ownerScopeType = "TENANT", ownerScopeId = admin.Scope.Id })).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await client.PatchAsJsonAsync($"/api/roles/{viewer.RoleId}", new { name = "Denied", version
-      = viewer.Version })).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/roles/{viewer.RoleId}/{action}", new { version = viewer.Version
-      })).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/roles/{viewer.RoleId}/permissions", new { permissionCodes
-      = Array.Empty<string>(), version = viewer.Version })).StatusCode.'
+    - 'Observed equality: HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/roles", new { code = "STAFF_CANNOT_CREATE",
+      name = "Denied", ownerScopeType = "TENANT", ownerScopeId = admin.Scope.Id })).StatusCode.'
+    - 'Observed equality: HttpStatusCode.Forbidden, (await client.PatchAsJsonAsync($"/api/roles/{viewer.RoleId}",
+      new { name = "Denied", version = viewer.Version })).StatusCode.'
+    - 'Observed equality: HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/roles/{viewer.RoleId}/{action}",
+      new { version = viewer.Version })).StatusCode.'
+    - 'Observed equality: HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/roles/{viewer.RoleId}/permissions",
+      new { permissionCodes = Array.Empty<string>(), version = viewer.Version })).StatusCode.'
     - 'Observed equality: events, await after.OutboxMessages.CountAsync().'
     - 'Observed equality: roles, await after.Roles.CountAsync().'
     - 'Observed equality: mappings, await after.RolePermissions.CountAsync().'
     - 'Observed equality: viewer, await client.GetFromJsonAsync<RoleView>($"/api/roles/{viewer.RoleId}", Json).'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/access-invitations", new { inviteeEmail = recipient.Email,
-      managerRole.RoleId, targetScopeType = "TENANT", targetScopeId = admin.Scope.Id })).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Created, granted.StatusCode.'
-    - 'Observed equality: HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/role-assignments/{assignment.AssignmentId}/revoke", new { version
-      = assignment.Version, reason = "Manager workflow" })).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Created, invitation.StatusCode.'
-    - 'Observed equality: HttpStatusCode.OK, (await recipientClient.PostAsJsonAsync("/api/access-invitations/accept", new { token = api.Invitations.LastToken(recipient.Email)
+    - 'Observed equality: HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/access-invitations", new {
+      inviteeEmail = recipient.Email, managerRole.RoleId, targetScopeType = "TENANT", targetScopeId = admin.Scope.Id
       })).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/access-invitations", new { inviteeEmail = recipient.Email,
-      foreignRole.RoleId, targetScopeType = "TENANT", targetScopeId = foreign.Scope.Id })).StatusCode.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+    - 'Observed equality: HttpStatusCode.Created, granted.StatusCode.'
+    - 'Observed equality: HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/role-assignments/{assignment.AssignmentId}/revoke",
+      new { version = assignment.Version, reason = "Manager workflow" })).StatusCode.'
+    - 'Observed equality: HttpStatusCode.Created, invitation.StatusCode.'
+    - 'Observed equality: HttpStatusCode.OK, (await recipientClient.PostAsJsonAsync("/api/access-invitations/accept",
+      new { token = api.Invitations.LastToken(recipient.Email) })).StatusCode.'
+    - 'Observed equality: HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/access-invitations", new {
+      inviteeEmail = recipient.Email, foreignRole.RoleId, targetScopeType = "TENANT", targetScopeId = foreign.Scope.Id
+      })).StatusCode.'
+    - Discovery returns only the caller actual TENANT permissions; caller input cannot select a tenant. Missing/revoked/ineligible
+      authority yields 204.
+    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple
+      functions/invariants.
     round_2: null
     round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    test_source_revision: Commit containing this catalog
+    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source
+      and called helpers resolve within source_snapshots. No external repository lookup needed.
+    executed_date: '2026-10-09'
+    verification_runs:
+    - date: '2026-10-09'
+      result: Passed
+      source_revision: Commit containing this catalog
+      note: Full changed-service Release regression on isolated PostgreSQL; no external provider.
   - test_case_id: IAM-IT-024
     service_code: IAM
     feature: Authorization
@@ -19036,12 +19141,16 @@ services:
     service_code: B2B
     feature: Opportunities
     requirement_area: Opportunities
-    test_requirement: Scoped opportunity management, invitations and bookmarks protect ownership, visibility and atomic persistence.
-    description: Scoped opportunity management, invitations and bookmarks protect ownership, visibility and atomic persistence.
+    test_requirement: Scoped opportunity management, invitations and bookmarks protect ownership, visibility and atomic
+      persistence. Tenant manager sees only its invitations; foreign tenant is forbidden and invalid status returns
+      400.
+    description: Scoped opportunity management, invitations and bookmarks protect ownership, visibility and atomic
+      persistence. Tenant manager sees only its invitations; foreign tenant is forbidden and invalid status returns
+      400.
     preconditions:
     - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
-    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
-      skips.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN;
+      no silent skips.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
@@ -19051,44 +19160,150 @@ services:
     result: Passed
     verification_status: VERIFIED
     failure_or_unverified_reason: null
-    notes: One actual runner case containing grouped representative checks. Controlled test authority is not live runtime
-      proof; actual-service proof is separately recorded.
+    notes: Final gap closure verified; real runtime/browser proof is separate supplementary evidence, not an additional
+      runner case.
     source_test_name: BizConnect.B2BNetworking.IntegrationTests.OpportunityTests.TradeOpportunity_FullFlow_InvitationBookmarkAndVisibility
     source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/OpportunityTests.cs
     source_test_line: null
-    source_branch: feature/integration_B2BNetworkingService
+    source_branch: feature/final-gap-closure
     source_commit: null
     source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    evidence: .artifacts/final-gap-closure/b2b-verified.log
     production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Opportunities/Commands.cs
     procedure:
     - Authenticate current controlled AA/CUSTOM/business identities with exact Tenant permissions.
     - Create/open an opportunity, invite an eligible company and respond/bookmark through HTTP.
     - Attempt foreign scope/role/resource mutations, duplicate invitations and injected write failures.
+    - Retrieve persisted sent opportunity invitations using page/status/opportunity filters and reject foreign tenant
+      or invalid filter.
     expected_results:
-    - Only the exact permitted Tenant manager administers; business visibility/invitations/bookmarks follow eligible context;
-      duplicates and failed writes preserve integrity.
+    - Only the exact permitted Tenant manager administers; business visibility/invitations/bookmarks follow eligible
+      context; duplicates and failed writes preserve integrity.
+    - Tenant manager sees only its invitations; foreign tenant is forbidden and invalid status returns 400.
     rounds:
     - round: 1
       result: Passed
       test_date: '2026-10-08'
       tester: Automated Test Runner
       note: Current remediation verification; historical source suite not reused.
+    - round: 2
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final gap closure full-service verification.
     round_2: null
     round_3: null
     function_name: CreateAsync
     sheet_name_hint: B2B - Opportunities
+    test_source_revision: Commit containing this catalog
+    scenario_source: "using System.Net;\nusing System.Net.Http.Headers;\nusing System.Net.Http.Json;\nusing BizConnect.B2BNetworking.API.Controllers;\n\
+      using BizConnect.B2BNetworking.Application;\nusing BizConnect.B2BNetworking.Application.Opportunities;\nusing\
+      \ BizConnect.B2BNetworking.Domain;\nusing BizConnect.B2BNetworking.Infrastructure.Persistence;\nusing Microsoft.EntityFrameworkCore;\n\
+      using Microsoft.EntityFrameworkCore.Infrastructure;\nusing Microsoft.EntityFrameworkCore.Migrations;\nusing\
+      \ Microsoft.EntityFrameworkCore.Migrations.Operations;\nusing Xunit;\n\nnamespace BizConnect.B2BNetworking.IntegrationTests;\n\
+      \npublic sealed class OpportunityTests\n{\n    [Fact]\n    public async Task TradeOpportunity_FullFlow_InvitationBookmarkAndVisibility()\n\
+      \    {\n        await using var factory = Factory(); await factory.InitializeAsync();\n        var tenant =\
+      \ Guid.NewGuid(); var company = Guid.NewGuid(); var other = Guid.NewGuid();\n        await SeedAsync(factory,\
+      \ company, tenant); await SeedAsync(factory, other, tenant);\n        using var admin = Manager(factory, tenant);\
+      \ using var viewer = Business(factory, company); using var owner = Business(factory, other);\n        var opportunity\
+      \ = await CreateAsync(admin, tenant, Input() with { Requirements = [new(\"CAPABILITY\", \"CNC\", true)] });\n\
+      \        Assert.Equal(\"DRAFT\", opportunity.Status);\n        await factory.InspectAsync(async db => Assert.NotEmpty(await\
+      \ db.TradeOpportunityRequirements.ToListAsync()));\n        opportunity = await ReadAsync<TradeOpportunityView>(await\
+      \ ChangeAsync(admin, tenant, opportunity, \"open\"));\n        Assert.Equal(\"OPEN\", opportunity.Status);\n\
+      \        Assert.Equal(opportunity.TradeOpportunityId, Assert.Single((await viewer.GetFromJsonAsync<PagedResult<TradeOpportunityView>>(Route(tenant)))!.Items).TradeOpportunityId);\n\
+      \        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(Route(Guid.NewGuid()))).StatusCode);\n\
+      \        var invitedOnly = await OpenAsync(admin, tenant, Input(\"INVITED_ONLY\"));\n        Assert.Equal(HttpStatusCode.NotFound,\
+      \ (await viewer.GetAsync(Route(tenant) + \"/\" + invitedOnly.TradeOpportunityId)).StatusCode);\n        factory.Authority.RefreshedCompanies.Clear();\n\
+      \        var invitation = await InviteAsync(admin, tenant, invitedOnly, company);\n        var sent = await\
+      \ admin.GetFromJsonAsync<PagedResult<InvitationView>>(Route(tenant) + \"/invitations?opportunityId=\" + invitedOnly.TradeOpportunityId\
+      \ + \"&status=PENDING&pageSize=1\");\n        Assert.Equal(invitation.OpportunityInvitationId, Assert.Single(sent!.Items).OpportunityInvitationId);\n\
+      \        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync(Route(Guid.NewGuid()) + \"/invitations\"\
+      )).StatusCode);\n        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(Route(tenant) + \"/invitations\"\
+      )).StatusCode);\n        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(Route(tenant) + \"/invitations?status=INVALID\"\
+      )).StatusCode);\n        Assert.Empty((await admin.GetFromJsonAsync<PagedResult<InvitationView>>(Route(tenant)\
+      \ + \"/invitations?opportunityId=\" + Guid.NewGuid()))!.Items);\n        Assert.Contains(company, factory.Authority.RefreshedCompanies);\n\
+      \        Assert.Equal(HttpStatusCode.OK, (await viewer.GetAsync(Route(tenant) + \"/\" + invitedOnly.TradeOpportunityId)).StatusCode);\n\
+      \        Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync(Route(tenant) + \"/\" + invitedOnly.TradeOpportunityId)).StatusCode);\n\
+      \        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync(Route(tenant) + \"/\" + invitedOnly.TradeOpportunityId\
+      \ + \"/invitations\", new InviteCompanyInput(company))).StatusCode);\n        Assert.Equal(HttpStatusCode.NotFound,\
+      \ (await RespondAsync(owner, other, invitation, \"accept\")).StatusCode);\n        Assert.Equal(HttpStatusCode.Forbidden,\
+      \ (await RespondAsync(owner, company, invitation, \"decline\")).StatusCode);\n        Assert.Equal(\"ACCEPTED\"\
+      , (await ReadAsync<InvitationView>(await RespondAsync(viewer, company, invitation, \"accept\"))).Status);\n\
+      \        Assert.Equal(HttpStatusCode.Conflict, (await RespondAsync(viewer, company, invitation, \"decline\"\
+      )).StatusCode);\n        var declinedOpportunity = await OpenAsync(admin, tenant, Input(\"INVITED_ONLY\"));\n\
+      \        var declined = await InviteAsync(admin, tenant, declinedOpportunity, company);\n        Assert.Equal(\"\
+      DECLINED\", (await ReadAsync<InvitationView>(await RespondAsync(viewer, company, declined, \"decline\"))).Status);\n\
+      \        Assert.Equal(HttpStatusCode.NotFound, (await viewer.GetAsync(Route(tenant) + \"/\" + declinedOpportunity.TradeOpportunityId)).StatusCode);\n\
+      \n        await SaveAsync(viewer, company, \"TRADE_OPPORTUNITY\", opportunity.TradeOpportunityId);\n       \
+      \ var duplicate = await viewer.PostAsJsonAsync(Saved(company), new SavedOpportunityInput(\"TRADE_OPPORTUNITY\"\
+      , opportunity.TradeOpportunityId));\n        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);\n\
+      \        var needResponse = await owner.PostAsJsonAsync($\"/api/companies/{other}/b2b/needs\",\n           \
+      \ new BusinessNeedInput(\"Shared need\", \"Description\", \"BUY\", \"ASSOCIATION_SCOPED\", AssociationScopeTenantIds:\
+      \ [tenant]));\n        Assert.Equal(HttpStatusCode.Created, needResponse.StatusCode);\n        var need = (await\
+      \ needResponse.Content.ReadFromJsonAsync<Application.BusinessNeeds.BusinessNeedView>())!;\n        await ReadAsync<Application.BusinessNeeds.BusinessNeedView>(await\
+      \ owner.PostAsJsonAsync($\"/api/companies/{other}/b2b/needs/{need.BusinessNeedId}/activate\", new BusinessNeedVersionInput(need.Version)));\n\
+      \        await SaveAsync(viewer, company, \"BUSINESS_NEED\", need.BusinessNeedId);\n        Assert.Equal(HttpStatusCode.Conflict,\
+      \ (await viewer.PostAsJsonAsync(Saved(company), new SavedOpportunityInput(\"BUSINESS_NEED\", need.BusinessNeedId))).StatusCode);\n\
+      \        Assert.Equal(2, (await viewer.GetFromJsonAsync<PagedResult<SavedOpportunityView>>(Saved(company)))!.TotalCount);\n\
+      \        await factory.InspectAsync(async db =>\n        {\n            Assert.Empty(await db.Connections.ToListAsync());\n\
+      \            Assert.Equal(2, await db.SavedOpportunities.CountAsync());\n            Assert.Equal(2, await db.OpportunityInvitations.CountAsync());\n\
+      \            Assert.Equal(\"OPEN\", (await db.TradeOpportunities.SingleAsync(x => x.TradeOpportunityId == opportunity.TradeOpportunityId)).Status);\n\
+      \            Assert.DoesNotContain(db.Model.GetEntityTypes(), x => x.GetTableName() == \"OpportunityInterest\"\
+      );\n        });\n    }\n\n\n    private static TradeOpportunityInput Input(string visibility = \"MEMBERS_ONLY\"\
+      ) =>\n        new(\"Opportunity title\", \"Sanitized public context\", \"EXTERNAL_BUYER\", visibility);\n  \
+      \  private static FoundationFactory Factory(TestClock? clock = null) => new(clock ?? new TestClock(), associationTestBoundary:\
+      \ true);\n    private static string Route(Guid tenant) => $\"/api/tenants/{tenant}/b2b/opportunities\";\n  \
+      \  private static string Invitations(Guid company) => $\"/api/companies/{company}/b2b/opportunity-invitations\"\
+      ;\n    private static string Saved(Guid company) => $\"/api/companies/{company}/b2b/saved-opportunities\";\n\
+      \    private static HttpClient Business(FoundationFactory factory, Guid company)\n    {\n        var client\
+      \ = factory.CreateClient();\n        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(\"\
+      Bearer\", FoundationFactory.Token(company));\n        return client;\n    }\n    private static HttpClient Manager(FoundationFactory\
+      \ factory, Guid tenant, bool staff = false, bool permission = true)\n    {\n        var client = factory.CreateClient();\n\
+      \        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(\"Bearer\",\n          \
+      \  FoundationFactory.Token(Guid.NewGuid(), role: staff ? \"TEST_ASSOCIATION_STAFF\" : \"ASSOCIATION_ADMIN\"\
+      , tenantId: tenant, staffPermission: staff && permission));\n        return client;\n    }\n    private static\
+      \ async Task SeedAsync(FoundationFactory factory, Guid company, Guid tenant)\n    {\n        await factory.SendAsync(FoundationFactory.Company(company));\
+      \ await factory.SendAsync(FoundationFactory.Membership(tenant, company));\n    }\n    private static async Task<TradeOpportunityView>\
+      \ CreateAsync(HttpClient client, Guid tenant, TradeOpportunityInput input)\n    {\n        var response = await\
+      \ client.PostAsJsonAsync(Route(tenant), input);\n        Assert.Equal(HttpStatusCode.Created, response.StatusCode);\n\
+      \        return (await response.Content.ReadFromJsonAsync<TradeOpportunityView>())!;\n    }\n    private static\
+      \ async Task<TradeOpportunityView> OpenAsync(HttpClient client, Guid tenant, TradeOpportunityInput input)\n\
+      \    {\n        var opportunity = await CreateAsync(client, tenant, input);\n        return await ReadAsync<TradeOpportunityView>(await\
+      \ ChangeAsync(client, tenant, opportunity, \"open\"));\n    }\n    private static Task<HttpResponseMessage>\
+      \ ChangeAsync(HttpClient client, Guid tenant, TradeOpportunityView opportunity, string action) =>\n        client.PostAsync(Route(tenant)\
+      \ + \"/\" + opportunity.TradeOpportunityId + \"/\" + action, null);\n    private static async Task<InvitationView>\
+      \ InviteAsync(HttpClient client, Guid tenant, TradeOpportunityView opportunity, Guid company) =>\n        await\
+      \ ReadAsync<InvitationView>(await client.PostAsJsonAsync(Route(tenant) + \"/\" + opportunity.TradeOpportunityId\
+      \ + \"/invitations\", new InviteCompanyInput(company)));\n    private static Task<HttpResponseMessage> RespondAsync(HttpClient\
+      \ client, Guid company, InvitationView invitation, string response) =>\n        client.PostAsync(Invitations(company)\
+      \ + \"/\" + invitation.OpportunityInvitationId + \"/\" + response, null);\n    private static async Task<SavedOpportunityView>\
+      \ SaveAsync(HttpClient client, Guid company, string type, Guid objectId)\n    {\n        var response = await\
+      \ client.PostAsJsonAsync(Saved(company), new SavedOpportunityInput(type, objectId));\n        Assert.Equal(HttpStatusCode.Created,\
+      \ response.StatusCode);\n        return (await response.Content.ReadFromJsonAsync<SavedOpportunityView>())!;\n\
+      \    }\n    private static async Task<T> ReadAsync<T>(HttpResponseMessage response)\n    {\n        Assert.Equal(HttpStatusCode.OK,\
+      \ response.StatusCode);\n        return (await response.Content.ReadFromJsonAsync<T>())!;\n    }\n    private\
+      \ sealed class TestClock : IClock\n    {\n        public DateTimeOffset Now { get; set; } = new(2026, 10, 7,\
+      \ 11, 0, 0, TimeSpan.Zero);\n        public DateTimeOffset UtcNow => Now;\n    }\n}\n"
+    executed_date: '2026-10-09'
+    verification_runs:
+    - date: '2026-10-09'
+      result: Passed
+      source_revision: Commit containing this catalog
+      note: Full changed-service Release regression on isolated PostgreSQL; no external provider.
   - test_case_id: B2B-IT-003
     service_code: B2B
     feature: Introductions and connections
     requirement_area: Introductions and connections
-    test_requirement: Explicit introductions and canonical connections preserve feature/tenant/reference guards and consent.
+    test_requirement: Explicit introductions and canonical connections preserve feature/tenant/reference guards and
+      consent. Only introductions owned by the authorized association are returned; tenant B cannot read tenant A
+      records.
     description: Explicit introductions and canonical connections preserve feature/tenant/reference guards and consent.
+      Only introductions owned by the authorized association are returned; tenant B cannot read tenant A records.
     preconditions:
     - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
-    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
-      skips.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN;
+      no silent skips.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
@@ -19096,47 +19311,146 @@ services:
     result: Passed
     verification_status: VERIFIED
     failure_or_unverified_reason: null
-    notes: One actual runner case containing grouped representative checks. Controlled test authority is not live runtime
-      proof; actual-service proof is separately recorded.
+    notes: Final gap closure verified; real runtime/browser proof is separate supplementary evidence, not an additional
+      runner case.
     source_test_name: BizConnect.B2BNetworking.IntegrationTests.NetworkingTests.Introduction_AndConnection_FullFlow
     source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/NetworkingTests.cs
     source_test_line: null
-    source_branch: feature/integration_B2BNetworkingService
+    source_branch: feature/final-gap-closure
     source_commit: null
     source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    evidence: .artifacts/final-gap-closure/b2b-verified.log
     production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Networking/Commands.cs
     procedure:
     - Seed eligible Companies and controlled referral/association/event authority ports.
     - Send/respond to introductions and request/accept a connection from both pair directions.
     - Attempt wrong actor, permission, source/reference, version and terminal-state operations.
     - Read histories and verify retained connection contexts and atomic Outbox intents.
+    - Retrieve persisted association introductions after creation; filter SENT and paginate; probe foreign tenant.
     expected_results:
-    - Only actual owner/scoped manager acts; disabled/unavailable authority rejects; reverse requests reuse the same pair;
-      valid consent transitions retain history and deny outsider operations.
+    - Only actual owner/scoped manager acts; disabled/unavailable authority rejects; reverse requests reuse the same
+      pair; valid consent transitions retain history and deny outsider operations.
+    - Only introductions owned by the authorized association are returned; tenant B cannot read tenant A records.
     rounds:
     - round: 1
       result: Passed
       test_date: '2026-10-08'
       tester: Automated Test Runner
       note: Current remediation verification; historical source suite not reused.
+    - round: 2
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final gap closure full-service verification.
     round_2: null
     round_3: null
     function_name: RequestAsync
     sheet_name_hint: B2B - Introductions and connections
+    test_source_revision: Commit containing this catalog
+    scenario_source: "using System.Net;\nusing System.Net.Http.Headers;\nusing System.Net.Http.Json;\nusing BizConnect.B2BNetworking.API.Controllers;\n\
+      using BizConnect.B2BNetworking.Application;\nusing BizConnect.B2BNetworking.Application.Networking;\nusing BizConnect.B2BNetworking.Application.BusinessNeeds;\n\
+      using BizConnect.B2BNetworking.Application.Opportunities;\nusing BizConnect.B2BNetworking.Domain;\nusing BizConnect.B2BNetworking.Infrastructure.Persistence;\n\
+      using Microsoft.EntityFrameworkCore;\nusing Microsoft.EntityFrameworkCore.Infrastructure;\nusing Microsoft.EntityFrameworkCore.Migrations;\n\
+      using Microsoft.EntityFrameworkCore.Migrations.Operations;\nusing Xunit;\nnamespace BizConnect.B2BNetworking.IntegrationTests;\n\
+      \npublic sealed class NetworkingTests\n{\n    [Fact]\n    public async Task Introduction_AndConnection_FullFlow()\n\
+      \    {\n        await using var f = Factory(); await f.InitializeAsync();\n        var t = Guid.NewGuid(); var\
+      \ t2 = Guid.NewGuid(); var a = Guid.NewGuid(); var b = Guid.NewGuid(); var third = Guid.NewGuid();\n       \
+      \ await Seed(f, t, a, b, third); await Seed(f, t2, a, b);\n        using var admin = Manager(f, t); using var\
+      \ from = Business(f, a); using var to = Business(f, b); using var stranger = Business(f, third);\n        var\
+      \ introduction = await Send(admin, t, a, b);\n        var sent = await admin.GetFromJsonAsync<PagedResult<IntroductionView>>(Assoc(t)\
+      \ + \"?page=1&pageSize=1&status=SENT\");\n        Assert.Equal(introduction.IntroductionId, Assert.Single(sent!.Items).IntroductionId);\n\
+      \        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync(Assoc(t2))).StatusCode);\n        using\
+      \ var otherAdmin = Manager(f, t2);\n        Assert.Empty((await otherAdmin.GetFromJsonAsync<PagedResult<IntroductionView>>(Assoc(t2)))!.Items);\n\
+      \        Assert.Equal(HttpStatusCode.Forbidden, (await from.GetAsync(Assoc(t))).StatusCode);\n        Assert.Equal(HttpStatusCode.BadRequest,\
+      \ (await admin.GetAsync(Assoc(t) + \"?status=INVENTED\")).StatusCode);\n        Assert.Equal(\"ASSOCIATION\"\
+      , introduction.IntroducerType); Assert.Equal(t, introduction.IntroducerId);\n        Assert.Equal(\"ACCEPTED\"\
+      , (await Read<IntroductionView>(await to.PostAsync(Intros(b) + \"/\" + introduction.IntroductionId + \"/accept\"\
+      , null))).Status);\n        await f.InspectAsync(async db => Assert.Empty(await db.Connections.ToListAsync()));\n\
+      \        f.Sql.FailOutboxWrites = true;\n        Assert.Equal(HttpStatusCode.InternalServerError, (await Request(from,\
+      \ a, b, t, \"INTRODUCTION\", introduction.IntroductionId)).StatusCode);\n        f.Sql.FailOutboxWrites = false;\n\
+      \        await f.InspectAsync(async db =>\n        {\n            Assert.Empty(await db.Connections.ToListAsync());\
+      \ Assert.Empty(await db.ConnectionContexts.ToListAsync()); Assert.Empty(await db.ConnectionHistories.ToListAsync());\n\
+      \            Assert.Equal(2, await db.Outbox.CountAsync());\n        });\n        var connection = await Read<ConnectionView>(await\
+      \ Request(from, a, b, t, \"INTRODUCTION\", introduction.IntroductionId));\n        Assert.Equal(\"PENDING\"\
+      , connection.Status); Assert.Equal(0, connection.Version);\n        var pair = CompanyPair.Create(a, b);\n \
+      \       Assert.Equal(pair.CompanyAId, connection.CompanyAId); Assert.Equal(pair.CompanyBId, connection.CompanyBId);\n\
+      \        Assert.Equal(HttpStatusCode.Forbidden, (await Change(from, a, connection, \"accept\", 0)).StatusCode);\n\
+      \        Assert.Equal(HttpStatusCode.NotFound, (await Change(stranger, third, connection, \"accept\", 0)).StatusCode);\n\
+      \        connection = await Read<ConnectionView>(await Change(to, b, connection, \"accept\", 0));\n        Assert.Equal(\"\
+      CONNECTED\", connection.Status); Assert.Equal(1, connection.Version);\n        var reused = await Read<ConnectionView>(await\
+      \ Request(to, b, a, t2));\n        Assert.Equal(connection, reused);\n        Assert.Equal(HttpStatusCode.Forbidden,\
+      \ (await Request(from, a, b, Guid.NewGuid())).StatusCode);\n        var need = await Read<BusinessNeedView>(await\
+      \ to.PostAsJsonAsync($\"/api/companies/{b}/b2b/needs\",\n            new BusinessNeedInput(\"Need context\"\
+      , \"Description\", \"BUY\", \"ASSOCIATION_SCOPED\", AssociationScopeTenantIds: [t])), HttpStatusCode.Created);\n\
+      \        await Read<BusinessNeedView>(await to.PostAsJsonAsync($\"/api/companies/{b}/b2b/needs/{need.BusinessNeedId}/activate\"\
+      , new BusinessNeedVersionInput(0)));\n        Assert.Equal(connection, await Read<ConnectionView>(await Request(from,\
+      \ a, b, t, \"BUSINESS_NEED\", need.BusinessNeedId)));\n        Assert.Equal(HttpStatusCode.NotFound, (await\
+      \ Request(to, b, a, t, \"BUSINESS_NEED\", need.BusinessNeedId)).StatusCode);\n        var opportunity = await\
+      \ Read<TradeOpportunityView>(await admin.PostAsJsonAsync($\"/api/tenants/{t}/b2b/opportunities\",\n        \
+      \    new TradeOpportunityInput(\"Opportunity context\", \"Description\", \"OTHER\", \"MEMBERS_ONLY\")), HttpStatusCode.Created);\n\
+      \        await Read<TradeOpportunityView>(await admin.PostAsync($\"/api/tenants/{t}/b2b/opportunities/{opportunity.TradeOpportunityId}/open\"\
+      , null));\n        Assert.Equal(connection, await Read<ConnectionView>(await Request(from, a, b, t, \"TRADE_OPPORTUNITY\"\
+      , opportunity.TradeOpportunityId)));\n        var eventDenied = await Request(from, a, b, t, \"EVENT\", Guid.NewGuid());\n\
+      \        Assert.Equal(HttpStatusCode.ServiceUnavailable, eventDenied.StatusCode);\n        Assert.Contains(\"\
+      EVENT_CONNECTION_CONTEXT_VERIFICATION_DEFERRED\", await eventDenied.Content.ReadAsStringAsync());\n        foreach\
+      \ (var invented in new[] { \"AI\", \"QR\" })\n            Assert.Equal(HttpStatusCode.BadRequest, (await Request(from,\
+      \ a, b, t, invented, Guid.NewGuid())).StatusCode);\n        await f.InspectAsync(async db =>\n        {\n  \
+      \          Assert.Single(await db.Connections.ToListAsync()); Assert.Equal(4, await db.ConnectionContexts.CountAsync());\n\
+      \            Assert.Equal(2, await db.ConnectionHistories.CountAsync()); Assert.Empty(await db.Conversations.ToListAsync());\n\
+      \        });\n        Assert.Equal(HttpStatusCode.Conflict, (await Change(from, a, connection, \"close\", 0)).StatusCode);\n\
+      \        connection = await Read<ConnectionView>(await Change(from, a, connection, \"close\", 1));\n       \
+      \ Assert.Equal(\"CLOSED\", connection.Status); Assert.Equal(2, connection.Version);\n        Assert.Equal(HttpStatusCode.Conflict,\
+      \ (await Request(to, b, a, t)).StatusCode);\n        var another = await Read<ConnectionView>(await Request(from,\
+      \ a, third, t));\n        Assert.Equal(\"BLOCKED\", (await Read<ConnectionView>(await Change(from, a, another,\
+      \ \"block\", 0))).Status);\n        Assert.Equal(HttpStatusCode.Conflict, (await Request(from, a, third, t)).StatusCode);\n\
+      \        await f.InspectAsync(async db =>\n        {\n            Assert.Equal(5, await db.ConnectionHistories.CountAsync());\n\
+      \            Assert.Equal(11, await db.Outbox.CountAsync()); Assert.Empty(await db.Conversations.ToListAsync());\n\
+      \        });\n    }\n\n\n    private static FoundationFactory Factory(bool feature = false, bool events = false)\
+      \ => new(new Clock(), true, feature, events);\n    private static async Task Seed(FoundationFactory f, Guid\
+      \ tenant, params Guid[] companies)\n    { foreach (var c in companies) { await f.SendAsync(FoundationFactory.Company(c));\
+      \ await f.SendAsync(FoundationFactory.Membership(tenant, c)); } }\n    private static HttpClient Business(FoundationFactory\
+      \ f, Guid company)\n    { var client = f.CreateClient(); client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(\"\
+      Bearer\", FoundationFactory.Token(company)); return client; }\n    private static HttpClient Manager(FoundationFactory\
+      \ f, Guid tenant, string role = \"ASSOCIATION_ADMIN\", bool permission = false)\n    { var client = f.CreateClient();\
+      \ client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(\"Bearer\", FoundationFactory.Token(Guid.NewGuid(),\
+      \ role: role, tenantId: tenant, staffPermission: permission)); return client; }\n    private static string Assoc(Guid\
+      \ t) => $\"/api/tenants/{t}/b2b/introductions\";\n    private static string Intros(Guid c) => $\"/api/companies/{c}/b2b/introductions\"\
+      ;\n    private static string Conns(Guid c) => $\"/api/companies/{c}/b2b/connections\";\n    private static string\
+      \ Interactions(Guid c) => $\"/api/companies/{c}/b2b/interactions\";\n    private static Task<IntroductionView>\
+      \ Send(HttpClient admin, Guid tenant, Guid a, Guid b) =>\n        SendCore(admin, tenant, new IntroductionInput(a,\
+      \ b, Message: \" Public message \"));\n    private static async Task<IntroductionView> SendCore(HttpClient admin,\
+      \ Guid tenant, IntroductionInput input) =>\n        await Read<IntroductionView>(await admin.PostAsJsonAsync(Assoc(tenant),\
+      \ input), HttpStatusCode.Created);\n    private static Task<HttpResponseMessage> Request(HttpClient client,\
+      \ Guid from, Guid target, Guid tenant,\n        string source = \"DIRECT\", Guid? reference = null, string?\
+      \ reason = null) =>\n        client.PostAsJsonAsync(Conns(from), new ConnectionRequestInput(target, tenant,\
+      \ source, reference, reason));\n    private static Task<HttpResponseMessage> Change(HttpClient client, Guid\
+      \ company, ConnectionView c, string action, long version) =>\n        client.PostAsJsonAsync(Conns(company)\
+      \ + \"/\" + c.ConnectionId + \"/\" + action, new ConnectionTransitionInput(version, \" Human reason \"));\n\
+      \    private static async Task<T> Read<T>(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)\n\
+      \    { Assert.Equal(expected, response.StatusCode); return (await response.Content.ReadFromJsonAsync<T>())!;\
+      \ }\n    private sealed class Clock : IClock\n    { public DateTimeOffset UtcNow => new(2026, 10, 7, 12, 0,\
+      \ 0, TimeSpan.Zero); }\n}\n"
+    executed_date: '2026-10-09'
+    verification_runs:
+    - date: '2026-10-09'
+      result: Passed
+      source_revision: Commit containing this catalog
+      note: Full changed-service Release regression on isolated PostgreSQL; no external provider.
   - test_case_id: B2B-IT-004
     service_code: B2B
     feature: Private chat
     requirement_area: Private chat
-    test_requirement: Connected owners exchange messages while outsiders/admins, stale relationships and suspended senders
-      remain denied.
-    description: Connected owners exchange messages while outsiders/admins, stale relationships and suspended senders remain
-      denied.
+    test_requirement: Connected owners exchange messages while outsiders/admins, stale relationships and suspended
+      senders remain denied. Only actual sender receives partner aggregate timestamps; no recipient identity; own
+      recipient receipt remains; admin cannot read private chat.
+    description: Connected owners exchange messages while outsiders/admins, stale relationships and suspended senders
+      remain denied. Only actual sender receives partner aggregate timestamps; no recipient identity; own recipient
+      receipt remains; admin cannot read private chat.
     preconditions:
     - .NET 8; xUnit; TestServer/SQLite controlled IAM RS256/live lookup and dependency ports for eight HTTP workflows.
-    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN; no silent
-      skips.
+    - Six PostgreSQL cases require B2B_POSTGRES_TEST_ADMIN for disposable localhost/postgres or B2B_POSTGRES_BIN;
+      no silent skips.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
@@ -19146,36 +19460,171 @@ services:
     result: Passed
     verification_status: VERIFIED
     failure_or_unverified_reason: null
-    notes: One actual runner case containing grouped representative checks. Controlled test authority is not live runtime
-      proof; actual-service proof is separately recorded.
+    notes: Final gap closure verified; real runtime/browser proof is separate supplementary evidence, not an additional
+      runner case.
     source_test_name: BizConnect.B2BNetworking.IntegrationTests.MessagingTests.Messaging_FullFlow_PrivateChatReplyReceiptUnreadAndRealtime
     source_test_path: services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/MessagingTests.cs
     source_test_line: null
-    source_branch: feature/integration_B2BNetworkingService
+    source_branch: feature/final-gap-closure
     source_commit: null
     source_test_revision: Same commit as this catalog
     runner_data_row: null
-    evidence: Final TRX from .artifacts/b2b-remediation; 18 Passed, zero Failed/Skipped; 2026-10-08
+    evidence: .artifacts/final-gap-closure/b2b-verified.log
     production_source_path: services/b2b-networking-service/src/BizConnect.B2BNetworking.Application/Messaging/Commands.cs
     procedure:
     - Open a connected conversation; authenticate participant SignalR clients and HTTP owners.
     - Send text, replies and verified attachment metadata; mark delivered/read and check unread values.
     - Receive MessageSent and verify ID metadata without message content/attachment.
     - Suspend the existing sender Company projection and attempt another send; inspect retained messages.
+    - Read sender message list before and after partner delivery/read acknowledgement; probe another sender-company
+      account and Association admin.
     expected_results:
     - Correct sender identities are derived from authority; outsider/admin cannot read private content.
-    - Realtime notification contains no message body; suspended sender returns 403 without new message while history remains.
+    - Realtime notification contains no message body; suspended sender returns 403 without new message while history
+      remains.
     - Receipt/unread and atomic message/Outbox behavior remain consistent.
+    - Only actual sender receives partner aggregate timestamps; no recipient identity; own recipient receipt remains;
+      admin cannot read private chat.
     rounds:
     - round: 1
       result: Passed
       test_date: '2026-10-08'
       tester: Automated Test Runner
       note: Current remediation verification; historical source suite not reused.
+    - round: 2
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final gap closure full-service verification.
     round_2: null
     round_3: null
     function_name: SendAsync
     sheet_name_hint: B2B - Private chat
+    test_source_revision: Commit containing this catalog
+    scenario_source: "using System.Net;\nusing System.Net.Http.Headers;\nusing System.Net.Http.Json;\nusing System.Net.WebSockets;\n\
+      using System.Text;\nusing System.Text.Json;\nusing BizConnect.B2BNetworking.API.Controllers;\nusing BizConnect.B2BNetworking.Application;\n\
+      using BizConnect.B2BNetworking.Application.Messaging;\nusing BizConnect.B2BNetworking.Application.Networking;\n\
+      using BizConnect.B2BNetworking.Domain;\nusing BizConnect.B2BNetworking.Infrastructure.Persistence;\nusing Microsoft.EntityFrameworkCore;\n\
+      using Microsoft.EntityFrameworkCore.Infrastructure;\nusing Microsoft.EntityFrameworkCore.Migrations;\nusing\
+      \ Microsoft.EntityFrameworkCore.Migrations.Operations;\nusing Xunit;\n\nnamespace BizConnect.B2BNetworking.IntegrationTests;\n\
+      \npublic sealed class MessagingTests\n{\n    [Fact]\n    public async Task Messaging_FullFlow_PrivateChatReplyReceiptUnreadAndRealtime()\n\
+      \    {\n        await using var f = Factory(storage: true); await f.InitializeAsync(); var pair = await Connected(f);\n\
+      \        var account = Guid.NewGuid(); using var a = Client(f, pair.A, account); using var b = Client(f, pair.B);\n\
+      \        var c = await Open(a, pair.A, pair.Connection.ConnectionId);\n        Assert.Equal(c, await Open(b,\
+      \ pair.B, pair.Connection.ConnectionId));\n        await f.InspectAsync(async db => Assert.Single(await db.Conversations.ToListAsync()));\n\
+      \        using var recipient = await Socket(f, pair.B); using var stranger = await Socket(f, Guid.NewGuid());\n\
+      \        Assert.True((await Subscribe(stranger, c.ConversationId)).TryGetProperty(\"error\", out _));\n    \
+      \    foreach (var role in new[] { \"ASSOCIATION_ADMIN\", \"SUPER_ADMIN\" })\n        {\n            using var\
+      \ adminSocket = await Socket(f, pair.A, role);\n            Assert.True((await Subscribe(adminSocket, c.ConversationId)).TryGetProperty(\"\
+      error\", out _));\n            using var admin = Client(f, pair.A, role: role);\n            Assert.Equal(HttpStatusCode.Forbidden,\
+      \ (await admin.GetAsync(Messages(pair.A, c.ConversationId))).StatusCode);\n        }\n        Assert.False((await\
+      \ Subscribe(recipient, c.ConversationId)).TryGetProperty(\"error\", out _));\n        f.Sql.FailOutboxWrites\
+      \ = true;\n        Assert.Equal(HttpStatusCode.InternalServerError, (await a.PostAsJsonAsync(Messages(pair.A,\
+      \ c.ConversationId), new SendMessageInput(\"TEXT\", \"Rolled back\"))).StatusCode);\n        f.Sql.FailOutboxWrites\
+      \ = false;\n        var text = await Read<MessageView>(await a.PostAsJsonAsync(Messages(pair.A, c.ConversationId),\
+      \ new\n        {\n            messageType = \"TEXT\",\n            content = \"Realtime private\",\n       \
+      \     senderCompanyId = Guid.NewGuid(),\n            senderAccountId = Guid.NewGuid()\n        }), HttpStatusCode.Created);\n\
+      \        Assert.Equal(pair.A, text.SenderCompanyId); Assert.Equal(account, text.SenderAccountId);\n        var\
+      \ push = await Receive(recipient);\n        Assert.Equal(\"MessageSent\", push.GetProperty(\"target\").GetString());\n\
+      \        var payload = push.GetProperty(\"arguments\")[0];\n        Assert.Equal(text.MessageId, payload.GetProperty(\"\
+      messageId\").GetGuid());\n        Assert.Equal(text.ConversationId, payload.GetProperty(\"conversationId\").GetGuid());\n\
+      \        Assert.False(payload.TryGetProperty(\"content\", out _));\n        Assert.False(payload.TryGetProperty(\"\
+      attachment\", out _));\n        await f.InspectAsync(async db =>\n        {\n            Assert.Equal(text.MessageId,\
+      \ (await db.Messages.SingleAsync()).MessageId);\n            Assert.Empty(await db.MessageReceipts.ToListAsync());\n\
+      \            Assert.DoesNotContain(\"Realtime private\", (await db.Outbox.SingleAsync(x => x.AggregateId ==\
+      \ text.MessageId)).Payload);\n        });\n        var upload = Guid.NewGuid(); f.Messaging.Upload(upload, account,\
+      \ pair.A);\n        Assert.Equal(HttpStatusCode.BadRequest, (await a.PostAsJsonAsync(Messages(pair.A, c.ConversationId),\
+      \ new SendMessageInput(\"FILE\", UploadIds: [Guid.NewGuid()]))).StatusCode);\n        var file = await Read<MessageView>(await\
+      \ a.PostAsJsonAsync(Messages(pair.A, c.ConversationId),\n            new SendMessageInput(\"FILE\", \"Caption\"\
+      , UploadIds: [upload])), HttpStatusCode.Created);\n        Assert.Single(file.Attachments); Assert.DoesNotContain(\"\
+      ObjectKey\", JsonSerializer.Serialize(file));\n        var reply = await Read<MessageView>(await b.PostAsJsonAsync(Messages(pair.B,\
+      \ c.ConversationId), new SendMessageInput(\"TEXT\", \"Reply\", text.MessageId)), HttpStatusCode.Created);\n\
+      \        Assert.Equal(text.MessageId, reply.ReplyToMessageId);\n        // A separate conversation supplies\
+      \ an actual inaccessible reference, rather than only an unknown ID.\n        var otherPair = await Connected(f);\
+      \ using var other = Client(f, otherPair.A);\n        var otherChat = await Open(other, otherPair.A, otherPair.Connection.ConnectionId);\n\
+      \        var hidden = await Send(other, otherPair.A, otherChat.ConversationId, \"Hidden\");\n        Assert.Equal(HttpStatusCode.BadRequest,\
+      \ (await b.PostAsJsonAsync(Messages(pair.B, c.ConversationId), new SendMessageInput(\"TEXT\", \"Invalid\", hidden.MessageId))).StatusCode);\n\
+      \        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(Messages(otherPair.A, c.ConversationId))).StatusCode);\n\
+      \        Assert.Equal(3, (await b.GetFromJsonAsync<PagedResult<MessageView>>(Messages(pair.B, c.ConversationId)))!.TotalCount);\n\
+      \        Assert.Equal(2, (await b.GetFromJsonAsync<UnreadCountView>(Unread(pair.B)))!.Count);\n        var delivered\
+      \ = await Ack(b, pair.B, c.ConversationId, text.MessageId, \"delivered\");\n        Assert.Equal(delivered,\
+      \ await Ack(b, pair.B, c.ConversationId, text.MessageId, \"delivered\"));\n        Assert.Equal(2, (await b.GetFromJsonAsync<UnreadCountView>(Unread(pair.B)))!.Count);\n\
+      \        var senderDelivered = (await a.GetFromJsonAsync<PagedResult<MessageView>>(Messages(pair.A, c.ConversationId)))!.Items.Single(x\
+      \ => x.MessageId == text.MessageId);\n        Assert.Equal(delivered, senderDelivered.PartnerReceipt); Assert.Null(senderDelivered.OwnReceipt);\n\
+      \        Assert.Equal(HttpStatusCode.Forbidden, (await a.PostAsync(AckRoute(pair.A, c.ConversationId, text.MessageId,\
+      \ \"read\"), null)).StatusCode);\n        var read = await Ack(b, pair.B, c.ConversationId, text.MessageId,\
+      \ \"read\");\n        Assert.Equal(delivered.DeliveredAt, read.DeliveredAt); Assert.True(read.DeliveredAt <=\
+      \ read.ReadAt);\n        Assert.Equal(read, await Ack(b, pair.B, c.ConversationId, text.MessageId, \"read\"\
+      ));\n        var senderRead = (await a.GetFromJsonAsync<PagedResult<MessageView>>(Messages(pair.A, c.ConversationId)))!.Items.Single(x\
+      \ => x.MessageId == text.MessageId);\n        Assert.Equal(read, senderRead.PartnerReceipt);\n        var recipientRead\
+      \ = (await b.GetFromJsonAsync<PagedResult<MessageView>>(Messages(pair.B, c.ConversationId)))!.Items.Single(x\
+      \ => x.MessageId == text.MessageId);\n        Assert.Equal(read, recipientRead.OwnReceipt); Assert.Null(recipientRead.PartnerReceipt);\n\
+      \        using var otherSender = Client(f, pair.A);\n        Assert.Null((await otherSender.GetFromJsonAsync<PagedResult<MessageView>>(Messages(pair.A,\
+      \ c.ConversationId)))!.Items.Single(x => x.MessageId == text.MessageId).PartnerReceipt);\n        Assert.Equal(1,\
+      \ (await b.GetFromJsonAsync<UnreadCountView>(Unread(pair.B)))!.Count);\n        using var anotherAccount = Client(f,\
+      \ pair.B);\n        Assert.Equal(2, (await anotherAccount.GetFromJsonAsync<UnreadCountView>(Unread(pair.B)))!.Count);\n\
+      \        await f.SendAsync(FoundationFactory.Company(pair.A, version: 2, status: \"SUSPENDED\"));\n        Assert.Equal(HttpStatusCode.Forbidden,\
+      \ (await a.PostAsJsonAsync(Messages(pair.A, c.ConversationId), new SendMessageInput(\"TEXT\", \"Suspended send\"\
+      ))).StatusCode);\n        Assert.Equal(3, (await a.GetFromJsonAsync<PagedResult<MessageView>>(Messages(pair.A,\
+      \ c.ConversationId)))!.TotalCount);\n        await f.SendAsync(FoundationFactory.Company(pair.A, version: 3));\n\
+      \        await Read<ConnectionView>(await a.PostAsJsonAsync(ConnectionRoute(pair.A, pair.Connection.ConnectionId)\
+      \ + \"/close\", new ConnectionTransitionInput(1)));\n        Assert.Equal(HttpStatusCode.Conflict, (await a.PostAsJsonAsync(Messages(pair.A,\
+      \ c.ConversationId), new SendMessageInput(\"TEXT\", \"Denied\"))).StatusCode);\n        Assert.Equal(3, (await\
+      \ b.GetFromJsonAsync<PagedResult<MessageView>>(Messages(pair.B, c.ConversationId)))!.TotalCount);\n        var\
+      \ unavailable = new DeferredPrivateMessageAttachmentStore();\n        Assert.Equal(503, (await Assert.ThrowsAsync<RequestFailure>(()\
+      \ => unavailable.GetAccessAsync(f.Messaging.Uploads[upload].Metadata, Now.AddMinutes(1), default))).Status);\n\
+      \    }\n\n\n    private static readonly DateTimeOffset Now = new(2026, 10, 7, 13, 0, 0, TimeSpan.Zero);\n  \
+      \  private static FoundationFactory Factory(bool storage = false) => new(new Clock(), verifiedStorage: storage);\n\
+      \    private sealed class Clock : IClock { public DateTimeOffset UtcNow => Now; }\n    private static HttpClient\
+      \ Client(FoundationFactory f, Guid company, Guid? account = null, string role = \"BUSINESS_OWNER\")\n    { var\
+      \ c = f.CreateClient(); c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(\"Bearer\", FoundationFactory.Token(company,\
+      \ role: role, accountId: account)); return c; }\n    private static async Task<(Guid A, Guid B, ConnectionView\
+      \ Connection)> Connected(FoundationFactory f, bool accept = true)\n    {\n        var a = Guid.NewGuid(); var\
+      \ b = Guid.NewGuid(); var tenant = Guid.NewGuid();\n        foreach (var company in new[] { a, b }) { await\
+      \ f.SendAsync(FoundationFactory.Company(company)); await f.SendAsync(FoundationFactory.Membership(tenant, company));\
+      \ }\n        using var from = Client(f, a); using var to = Client(f, b);\n        var connection = await Read<ConnectionView>(await\
+      \ from.PostAsJsonAsync($\"/api/companies/{a}/b2b/connections\", new ConnectionRequestInput(b, tenant, \"DIRECT\"\
+      )));\n        if (accept) connection = await Read<ConnectionView>(await to.PostAsJsonAsync(ConnectionRoute(b,\
+      \ connection.ConnectionId) + \"/accept\", new ConnectionTransitionInput(0)));\n        return (a, b, connection);\n\
+      \    }\n    private static string Base(Guid company) => $\"/api/companies/{company}/b2b\";\n    private static\
+      \ string ConnectionRoute(Guid company, Guid connection) => Base(company) + \"/connections/\" + connection;\n\
+      \    private static string ByConnection(Guid company, Guid connection) => ConnectionRoute(company, connection)\
+      \ + \"/conversation\";\n    private static string Chat(Guid company, Guid conversation) => Base(company) + \"\
+      /conversations/\" + conversation;\n    private static string Messages(Guid company, Guid conversation) => Chat(company,\
+      \ conversation) + \"/messages\";\n    private static string Unread(Guid company) => Base(company) + \"/messages/unread-count\"\
+      ;\n    private static string Access(Guid company, Guid attachment) => Base(company) + \"/attachments/\" + attachment\
+      \ + \"/access\";\n    private static string AckRoute(Guid company, Guid conversation, Guid message, string action)\
+      \ => Messages(company, conversation) + \"/\" + message + \"/\" + action;\n    private static async Task<ConversationView>\
+      \ Open(HttpClient client, Guid company, Guid connection) => await Read<ConversationView>(await client.PostAsync(ByConnection(company,\
+      \ connection), null));\n    private static async Task<MessageView> Send(HttpClient client, Guid company, Guid\
+      \ conversation, string content) =>\n        await Read<MessageView>(await client.PostAsJsonAsync(Messages(company,\
+      \ conversation), new SendMessageInput(\"TEXT\", content)), HttpStatusCode.Created);\n    private static async\
+      \ Task<ReceiptView> Ack(HttpClient client, Guid company, Guid conversation, Guid message, string action) =>\n\
+      \        await Read<ReceiptView>(await client.PostAsync(AckRoute(company, conversation, message, action), null));\n\
+      \    private static async Task<T> Read<T>(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)\n\
+      \    { Assert.Equal(expected, response.StatusCode); return (await response.Content.ReadFromJsonAsync<T>())!;\
+      \ }\n    private static async Task<WebSocket> Socket(FoundationFactory f, Guid company, string role = \"BUSINESS_OWNER\"\
+      )\n    {\n        var client = f.Server.CreateWebSocketClient();\n        client.ConfigureRequest = request\
+      \ => request.Headers.Authorization = \"Bearer \" + FoundationFactory.Token(company, role: role);\n        var\
+      \ socket = await client.ConnectAsync(new Uri(\"ws://localhost/hubs/b2b-messages?transport=WebSockets\"), CancellationToken.None);\n\
+      \        await Write(socket, new { protocol = \"json\", version = 1 });\n        _ = await Receive(socket);\
+      \ return socket;\n    }\n    private static async Task<JsonElement> Subscribe(WebSocket socket, Guid conversation)\n\
+      \    {\n        await Write(socket, new { type = 1, invocationId = \"1\", target = \"Subscribe\", arguments\
+      \ = new[] { conversation } });\n        return await Receive(socket);\n    }\n    private static Task Write(WebSocket\
+      \ socket, object value) => socket.SendAsync(\n        new ArraySegment<byte>(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value)\
+      \ + \"\\u001e\")), WebSocketMessageType.Text, true, CancellationToken.None);\n    private static async Task<JsonElement>\
+      \ Receive(WebSocket socket)\n    {\n        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));\n\
+      \        var buffer = new byte[16384]; using var stream = new MemoryStream(); WebSocketReceiveResult result;\n\
+      \        do { result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), deadline.Token); stream.Write(buffer,\
+      \ 0, result.Count); } while (!result.EndOfMessage);\n        var json = Encoding.UTF8.GetString(stream.ToArray()).Split('\\\
+      u001e', StringSplitOptions.RemoveEmptyEntries)[0];\n        return JsonDocument.Parse(json).RootElement.Clone();\n\
+      \    }\n}\n"
+    executed_date: '2026-10-09'
+    verification_runs:
+    - date: '2026-10-09'
+      result: Passed
+      source_revision: Commit containing this catalog
+      note: Full changed-service Release regression on isolated PostgreSQL; no external provider.
   - test_case_id: B2B-IT-005
     service_code: B2B
     feature: Meetings
@@ -31503,13 +31952,13 @@ services:
   - Arial on Windows or DejaVu Sans on Linux for Unicode PDF tests.
   - No real broker workflow tests or provider payments.
   summary:
-    passed: 20
+    passed: 23
     failed: 0
     skipped: 0
     pending: 0
     na: 0
     not_verified: 0
-    total_reportable_cases: 20
+    total_reportable_cases: 23
   unit_tests:
   - test_case_id: INS-UT-001
     service_code: INS
@@ -32899,7 +33348,8 @@ services:
     function_name: Export recovery
     sheet_name_hint: Insights - Export recovery
     description: Recover a PROCESSING audit export safely across two workers and preserve FAILED when storage is unavailable.
-    test_requirement: Recover a PROCESSING audit export safely across two workers and preserve FAILED when storage is unavailable.
+    test_requirement: Recover a PROCESSING audit export safely across two workers and preserve FAILED when storage
+      is unavailable.
     preconditions:
     - Use the isolated Insights-owned PostgreSQL normal-role connection in INSIGHTS_TEST_DB_CONNECTION.
     - Use generated synthetic IDs; no external payment provider.
@@ -32909,8 +33359,12 @@ services:
     - Run two independent worker contexts concurrently.
     - Download the resulting CSV.
     - Queue another audit job with an unavailable storage adapter.
+    - Queue ENGAGEMENT with no risk rows and process it.
+    - Persist a risk row then process another ENGAGEMENT export with a genuinely unavailable file store.
     expected_results:
-    - Exactly one worker completes recovery. CSV includes the permitted resource. Unavailable storage leaves the second job FAILED.
+    - Exactly one worker completes recovery. CSV includes the permitted resource. Unavailable storage leaves the second
+      job FAILED.
+    - Missing data and real storage exceptions produce FAILED, and download stays unavailable.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
@@ -32931,77 +33385,118 @@ services:
       test_date: '2026-10-09'
       tester: Automated Test Runner
       note: Engagement integration focused verification; unrelated history preserved.
-    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
-      score/risk source remains unavailable.
+    - round: 3
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final gap closure full-service verification.
+    notes: Final gap closure verified; real runtime/browser proof is separate supplementary evidence, not an additional
+      runner case.
     source_test_name: BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable
     source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
     source_test_line: 90
-    source_branch: feature/integration_InsightsAuditService
+    source_branch: feature/final-gap-closure
     source_commit: null
     production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
-    evidence: .artifacts/insights-audit-integration/engagement-insights-tests.log
-    scenario_source: "using System.Security.Cryptography;\nusing BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\n\
-      using BizConnect.InsightsAudit.Infrastructure.Exports;\nusing Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
-      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n\
-      \    {\n        await using var db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\
-      \" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
-      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await db.MetricDefinitions.CountAsync());\n\
-      \        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n\
-      \        Assert.False(await db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
-      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n        foreach(var sql in new[]{\"\
-      UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n\
-      \            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
-      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"TRUNCATE \\\"AuditEvent\\\
-      \"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n\
-      \    }\n    [Fact] public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
-      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return await f.Store(db).IngestAsync(e,default);}));\n\
-      \        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await\
-      \ check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n\
-      \    {\n        var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
-      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n        var rejected=e with{EventId=Guid.NewGuid(),Action=\"\
-      Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
-      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n        Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
-      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n    {\n        var tenant=Guid.NewGuid();var\
-      \ m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m\
-      \ with{Producer=\"billing-payment-service\"},default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n\
-      \        await store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n\
-      \        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
-      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
-      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n\
-      \    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n    {\n        var fact=new\
-      \ AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,123.4567m,\"HIGH\",null,f.Clock.Current);await using var db=f.Open();var store=f.Store(db);\n\
-      \        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"REPLAY\",await store.RiskAsync(fact,default));\n \
-      \       Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
-      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n        Assert.Equal(123.4567m,Assert.Single((await\
-      \ store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n\
-      \        Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
-      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"UNKNOWN\"));\n    }\n\
-      \    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n    {\n        var tenant=Guid.NewGuid();var\
-      \ e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid())\
-      \ with{CorrelationId=e.CorrelationId},default);\n        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+    evidence: .artifacts/final-gap-closure/insights-final.log
+    scenario_source: "using System.Security.Cryptography;\nusing System.IO.Compression;\nusing System.Text;\nusing\
+      \ BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Infrastructure.Exports;\n\
+      using Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public\
+      \ async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n    {\n        await using var\
+      \ db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\"\
+      \ FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await\
+      \ db.MetricDefinitions.CountAsync());\n        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await\
+      \ db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n        Assert.False(await\
+      \ db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n    \
+      \    foreach(var sql in new[]{\"UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"\
+      DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"\
+      TRUNCATE \\\"AuditEvent\\\"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"\
+      FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n    }\n    [Fact]\
+      \ public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return\
+      \ await f.Store(db).IngestAsync(e,default);}));\n        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await\
+      \ check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n\
+      \    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n    {\n   \
+      \     var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n\
+      \        var rejected=e with{EventId=Guid.NewGuid(),Action=\"Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n\
+      \        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n  \
+      \      Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n\
+      \    {\n        var tenant=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m with{Producer=\"billing-payment-service\"\
+      },default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n        await\
+      \ store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m\
+      \ with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n\
+      \        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"\
+      MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n\
+      \    {\n        var fact=new AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,23.4567m,\"HIGH\",null,f.Clock.Current);await\
+      \ using var db=f.Open();var store=f.Store(db);\n        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"\
+      REPLAY\",await store.RiskAsync(fact,default));\n        Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n     \
+      \   await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=101,SourceCalculatedAt=fact.SourceCalculatedAt.AddSeconds(1)},default));\n\
+      \        Assert.Equal(23.4567m,Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n\
+      \        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n        Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"\
+      UNKNOWN\"));\n    }\n    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n\
+      \    {\n        var tenant=Guid.NewGuid();var e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n\
+      \        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid()) with{CorrelationId=e.CorrelationId},default);\n\
+      \        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
       \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
-      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n        Assert.Equal(2,(await\
-      \ store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total); //\
-      \ Reading never recursively appends.\n    }\n    [Theory][InlineData(\"CSV\")][InlineData(\"XLSX\")][InlineData(\"PDF\")]\n    public async\
-      \ Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format)\n    {\n        var tenant=Guid.NewGuid();var\
-      \ actor=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);await store.CaptureAsync(m,default);\n \
-      \       var queued=await store.QueueAsync(tenant,actor,new(\"MEMBERSHIP\",format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n\
+      \        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total); // Reading never recursively appends.\n    }\n    [Theory][InlineData(\"\
+      CSV\",\"MEMBERSHIP\")][InlineData(\"XLSX\",\"MEMBERSHIP\")][InlineData(\"PDF\",\"MEMBERSHIP\")]\n    [InlineData(\"\
+      CSV\",\"ENGAGEMENT\")][InlineData(\"XLSX\",\"ENGAGEMENT\")][InlineData(\"PDF\",\"ENGAGEMENT\")]\n    public\
+      \ async Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format,string reportCode)\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();var m=f.Metric(tenant);var company=Guid.NewGuid();await\
+      \ using var db=f.Open();var store=f.Store(db);\n        if(reportCode==\"ENGAGEMENT\")await store.RiskAsync(new(tenant,company,Guid.NewGuid(),80,\"\
+      LOW\",\"Observed participation\",f.Clock.Current),default);\n        else await store.CaptureAsync(m,default);\n\
+      \        var queued=await store.QueueAsync(tenant,actor,new(reportCode,format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
       QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
       READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
-      \        Assert.Null(await store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
-      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await\
-      \ Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
-      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string key,byte[] bytes,CancellationToken\
-      \ ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]> ReadAsync(string key,CancellationToken ct)=>throw new\
-      \ IOException(\"Storage unavailable.\");\n        public void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
-      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n        var e=f.Evidence(tenant);await\
-      \ store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
-      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\";await db.SaveChangesAsync();\n\
-      \        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n\
-      \        Assert.Equal(1,counts.Sum());var bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
-      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n   \
-      \     await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n        Assert.Equal(\"\
-      FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n    }\n}\n"
+      \        if(format==\"CSV\") {\n            var text=Encoding.UTF8.GetString(file.Bytes);Assert.Contains(\"\
+      Metric\",text);\n            if(reportCode==\"ENGAGEMENT\"){Assert.Contains(company.ToString(),text);Assert.Contains(\"\
+      LOW\",text);Assert.Contains(\"80\",text);Assert.Contains(\"LATEST_AI_CALCULATION_NOT_PERIOD_SUM\",text);}\n\
+      \        } else if(format==\"XLSX\") {\n            using var zip=new ZipArchive(new MemoryStream(file.Bytes));\n\
+      \            using var reader=new StreamReader(zip.GetEntry(\"xl/worksheets/sheet1.xml\")!.Open());\n      \
+      \      var text=await reader.ReadToEndAsync();Assert.Contains(\"Metric\",text);\n            if(reportCode==\"\
+      ENGAGEMENT\"){Assert.Contains(company.ToString(),text);Assert.Contains(\"LOW\",text);Assert.Contains(\"80\"\
+      ,text);}\n        } else Assert.StartsWith(\"%PDF\",Encoding.ASCII.GetString(file.Bytes));\n        Assert.Null(await\
+      \ store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await\
+      \ store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await\
+      \ store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string\
+      \ key,byte[] bytes,CancellationToken ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]>\
+      \ ReadAsync(string key,CancellationToken ct)=>throw new IOException(\"Storage unavailable.\");\n        public\
+      \ void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n\
+      \        var e=f.Evidence(tenant);await store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\"\
+      ;await db.SaveChangesAsync();\n        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await\
+      \ using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n        Assert.Equal(1,counts.Sum());var\
+      \ bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n\
+      \        await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n\
+      \        Assert.Equal(\"FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n\
+      \        var period=new PeriodFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1));\n        var absentTenant=Guid.NewGuid();var\
+      \ absent=await store.QueueAsync(absentTenant,actor,new(\"ENGAGEMENT\",\"CSV\",period),null,default);\n     \
+      \   await store.ProcessExportsAsync(default);Assert.Equal(\"FAILED\",(await store.StatusAsync(absent.Id,false,absentTenant,actor,default))!.Status);\n\
+      \        await store.RiskAsync(new(tenant,Guid.NewGuid(),Guid.NewGuid(),80,\"LOW\",null,f.Clock.Current),default);\n\
+      \        var storageFailure=await store.QueueAsync(tenant,actor,new(\"ENGAGEMENT\",\"CSV\",period),null,default);\n\
+      \        await using var failureDb=f.Open();await f.Store(failureDb,new UnavailableFiles()).ProcessExportsAsync(default);\n\
+      \        Assert.Equal(\"FAILED\",(await store.StatusAsync(storageFailure.Id,false,tenant,actor,default))!.Status);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(storageFailure.Id,false,tenant,actor,default));\n\
+      \    }\n}\n"
     source_context_snapshot_id: INS-SRC-c72be4574697d1ad
     round_2:
       round: 2
@@ -33011,6 +33506,11 @@ services:
       note: Engagement integration focused verification; unrelated history preserved.
     round_3: null
     test_source_revision: Commit containing this catalog
+    verification_runs:
+    - date: '2026-10-09'
+      result: Passed
+      source_revision: Commit containing this catalog
+      note: Full changed-service Release regression on isolated PostgreSQL; no external provider.
   - test_case_id: INS-IT-007
     service_code: INS
     feature: Owned schema
@@ -33146,8 +33646,8 @@ services:
     - Compare SHA-256; query another tenant/requester.
     - Advance the controlled clock to exact expiry and run cleanup.
     expected_results:
-    - Real nonempty file is READY with a matching checksum. Other scope/requester cannot retrieve it. Exact expiry blocks download and owned file
-      is removed.
+    - Real nonempty file is READY with a matching checksum. Other scope/requester cannot retrieve it. Exact expiry
+      blocks download and owned file is removed.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
@@ -33169,78 +33669,119 @@ services:
       test_date: '2026-10-09'
       tester: Automated Test Runner
       note: Engagement integration focused verification; unrelated history preserved.
-    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
-      score/risk source remains unavailable.
+    - round: 3
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final gap closure full-service verification.
+    notes: Final gap closure verified; real runtime/browser proof is separate supplementary evidence, not an additional
+      runner case.
     source_test_name: 'BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(format:
-      "CSV")'
+      "CSV", reportCode: "MEMBERSHIP")'
     source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
     source_test_line: 75
-    source_branch: feature/integration_InsightsAuditService
+    source_branch: feature/final-gap-closure
     source_commit: null
     production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
-    evidence: .artifacts/insights-audit-integration/engagement-insights-tests.log
-    scenario_source: "using System.Security.Cryptography;\nusing BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\n\
-      using BizConnect.InsightsAudit.Infrastructure.Exports;\nusing Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
-      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n\
-      \    {\n        await using var db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\
-      \" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
-      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await db.MetricDefinitions.CountAsync());\n\
-      \        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n\
-      \        Assert.False(await db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
-      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n        foreach(var sql in new[]{\"\
-      UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n\
-      \            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
-      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"TRUNCATE \\\"AuditEvent\\\
-      \"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n\
-      \    }\n    [Fact] public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
-      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return await f.Store(db).IngestAsync(e,default);}));\n\
-      \        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await\
-      \ check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n\
-      \    {\n        var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
-      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n        var rejected=e with{EventId=Guid.NewGuid(),Action=\"\
-      Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
-      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n        Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
-      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n    {\n        var tenant=Guid.NewGuid();var\
-      \ m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m\
-      \ with{Producer=\"billing-payment-service\"},default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n\
-      \        await store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n\
-      \        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
-      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
-      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n\
-      \    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n    {\n        var fact=new\
-      \ AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,123.4567m,\"HIGH\",null,f.Clock.Current);await using var db=f.Open();var store=f.Store(db);\n\
-      \        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"REPLAY\",await store.RiskAsync(fact,default));\n \
-      \       Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
-      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n        Assert.Equal(123.4567m,Assert.Single((await\
-      \ store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n\
-      \        Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
-      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"UNKNOWN\"));\n    }\n\
-      \    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n    {\n        var tenant=Guid.NewGuid();var\
-      \ e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid())\
-      \ with{CorrelationId=e.CorrelationId},default);\n        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+    evidence: .artifacts/final-gap-closure/insights-final.log
+    scenario_source: "using System.Security.Cryptography;\nusing System.IO.Compression;\nusing System.Text;\nusing\
+      \ BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Infrastructure.Exports;\n\
+      using Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public\
+      \ async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n    {\n        await using var\
+      \ db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\"\
+      \ FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await\
+      \ db.MetricDefinitions.CountAsync());\n        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await\
+      \ db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n        Assert.False(await\
+      \ db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n    \
+      \    foreach(var sql in new[]{\"UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"\
+      DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"\
+      TRUNCATE \\\"AuditEvent\\\"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"\
+      FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n    }\n    [Fact]\
+      \ public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return\
+      \ await f.Store(db).IngestAsync(e,default);}));\n        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await\
+      \ check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n\
+      \    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n    {\n   \
+      \     var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n\
+      \        var rejected=e with{EventId=Guid.NewGuid(),Action=\"Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n\
+      \        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n  \
+      \      Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n\
+      \    {\n        var tenant=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m with{Producer=\"billing-payment-service\"\
+      },default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n        await\
+      \ store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m\
+      \ with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n\
+      \        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"\
+      MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n\
+      \    {\n        var fact=new AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,23.4567m,\"HIGH\",null,f.Clock.Current);await\
+      \ using var db=f.Open();var store=f.Store(db);\n        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"\
+      REPLAY\",await store.RiskAsync(fact,default));\n        Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n     \
+      \   await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=101,SourceCalculatedAt=fact.SourceCalculatedAt.AddSeconds(1)},default));\n\
+      \        Assert.Equal(23.4567m,Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n\
+      \        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n        Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"\
+      UNKNOWN\"));\n    }\n    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n\
+      \    {\n        var tenant=Guid.NewGuid();var e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n\
+      \        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid()) with{CorrelationId=e.CorrelationId},default);\n\
+      \        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
       \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
-      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n        Assert.Equal(2,(await\
-      \ store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total); //\
-      \ Reading never recursively appends.\n    }\n    [Theory][InlineData(\"CSV\")][InlineData(\"XLSX\")][InlineData(\"PDF\")]\n    public async\
-      \ Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format)\n    {\n        var tenant=Guid.NewGuid();var\
-      \ actor=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);await store.CaptureAsync(m,default);\n \
-      \       var queued=await store.QueueAsync(tenant,actor,new(\"MEMBERSHIP\",format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n\
+      \        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total); // Reading never recursively appends.\n    }\n    [Theory][InlineData(\"\
+      CSV\",\"MEMBERSHIP\")][InlineData(\"XLSX\",\"MEMBERSHIP\")][InlineData(\"PDF\",\"MEMBERSHIP\")]\n    [InlineData(\"\
+      CSV\",\"ENGAGEMENT\")][InlineData(\"XLSX\",\"ENGAGEMENT\")][InlineData(\"PDF\",\"ENGAGEMENT\")]\n    public\
+      \ async Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format,string reportCode)\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();var m=f.Metric(tenant);var company=Guid.NewGuid();await\
+      \ using var db=f.Open();var store=f.Store(db);\n        if(reportCode==\"ENGAGEMENT\")await store.RiskAsync(new(tenant,company,Guid.NewGuid(),80,\"\
+      LOW\",\"Observed participation\",f.Clock.Current),default);\n        else await store.CaptureAsync(m,default);\n\
+      \        var queued=await store.QueueAsync(tenant,actor,new(reportCode,format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
       QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
       READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
-      \        Assert.Null(await store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
-      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await\
-      \ Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
-      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string key,byte[] bytes,CancellationToken\
-      \ ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]> ReadAsync(string key,CancellationToken ct)=>throw new\
-      \ IOException(\"Storage unavailable.\");\n        public void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
-      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n        var e=f.Evidence(tenant);await\
-      \ store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
-      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\";await db.SaveChangesAsync();\n\
-      \        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n\
-      \        Assert.Equal(1,counts.Sum());var bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
-      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n   \
-      \     await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n        Assert.Equal(\"\
-      FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n    }\n}\n"
+      \        if(format==\"CSV\") {\n            var text=Encoding.UTF8.GetString(file.Bytes);Assert.Contains(\"\
+      Metric\",text);\n            if(reportCode==\"ENGAGEMENT\"){Assert.Contains(company.ToString(),text);Assert.Contains(\"\
+      LOW\",text);Assert.Contains(\"80\",text);Assert.Contains(\"LATEST_AI_CALCULATION_NOT_PERIOD_SUM\",text);}\n\
+      \        } else if(format==\"XLSX\") {\n            using var zip=new ZipArchive(new MemoryStream(file.Bytes));\n\
+      \            using var reader=new StreamReader(zip.GetEntry(\"xl/worksheets/sheet1.xml\")!.Open());\n      \
+      \      var text=await reader.ReadToEndAsync();Assert.Contains(\"Metric\",text);\n            if(reportCode==\"\
+      ENGAGEMENT\"){Assert.Contains(company.ToString(),text);Assert.Contains(\"LOW\",text);Assert.Contains(\"80\"\
+      ,text);}\n        } else Assert.StartsWith(\"%PDF\",Encoding.ASCII.GetString(file.Bytes));\n        Assert.Null(await\
+      \ store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await\
+      \ store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await\
+      \ store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string\
+      \ key,byte[] bytes,CancellationToken ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]>\
+      \ ReadAsync(string key,CancellationToken ct)=>throw new IOException(\"Storage unavailable.\");\n        public\
+      \ void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n\
+      \        var e=f.Evidence(tenant);await store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\"\
+      ;await db.SaveChangesAsync();\n        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await\
+      \ using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n        Assert.Equal(1,counts.Sum());var\
+      \ bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n\
+      \        await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n\
+      \        Assert.Equal(\"FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n\
+      \        var period=new PeriodFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1));\n        var absentTenant=Guid.NewGuid();var\
+      \ absent=await store.QueueAsync(absentTenant,actor,new(\"ENGAGEMENT\",\"CSV\",period),null,default);\n     \
+      \   await store.ProcessExportsAsync(default);Assert.Equal(\"FAILED\",(await store.StatusAsync(absent.Id,false,absentTenant,actor,default))!.Status);\n\
+      \        await store.RiskAsync(new(tenant,Guid.NewGuid(),Guid.NewGuid(),80,\"LOW\",null,f.Clock.Current),default);\n\
+      \        var storageFailure=await store.QueueAsync(tenant,actor,new(\"ENGAGEMENT\",\"CSV\",period),null,default);\n\
+      \        await using var failureDb=f.Open();await f.Store(failureDb,new UnavailableFiles()).ProcessExportsAsync(default);\n\
+      \        Assert.Equal(\"FAILED\",(await store.StatusAsync(storageFailure.Id,false,tenant,actor,default))!.Status);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(storageFailure.Id,false,tenant,actor,default));\n\
+      \    }\n}\n"
     source_context_snapshot_id: INS-SRC-c72be4574697d1ad
     round_2:
       round: 2
@@ -33250,7 +33791,12 @@ services:
       note: Engagement integration focused verification; unrelated history preserved.
     round_3: null
     test_source_revision: Commit containing this catalog
-    runner_data_row: 'format: "CSV"'
+    runner_data_row: 'format: "CSV", reportCode: "MEMBERSHIP"'
+    verification_runs:
+    - date: '2026-10-09'
+      result: Passed
+      source_revision: Commit containing this catalog
+      note: Full changed-service Release regression on isolated PostgreSQL; no external provider.
   - test_case_id: INS-IT-009
     service_code: INS
     feature: Report export
@@ -33269,8 +33815,8 @@ services:
     - Compare SHA-256; query another tenant/requester.
     - Advance the controlled clock to exact expiry and run cleanup.
     expected_results:
-    - Real nonempty file is READY with a matching checksum. Other scope/requester cannot retrieve it. Exact expiry blocks download and owned file
-      is removed.
+    - Real nonempty file is READY with a matching checksum. Other scope/requester cannot retrieve it. Exact expiry
+      blocks download and owned file is removed.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
@@ -33292,78 +33838,119 @@ services:
       test_date: '2026-10-09'
       tester: Automated Test Runner
       note: Engagement integration focused verification; unrelated history preserved.
-    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
-      score/risk source remains unavailable.
+    - round: 3
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final gap closure full-service verification.
+    notes: Final gap closure verified; real runtime/browser proof is separate supplementary evidence, not an additional
+      runner case.
     source_test_name: 'BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(format:
-      "PDF")'
+      "PDF", reportCode: "MEMBERSHIP")'
     source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
     source_test_line: 75
-    source_branch: feature/integration_InsightsAuditService
+    source_branch: feature/final-gap-closure
     source_commit: null
     production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
-    evidence: .artifacts/insights-audit-integration/engagement-insights-tests.log
-    scenario_source: "using System.Security.Cryptography;\nusing BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\n\
-      using BizConnect.InsightsAudit.Infrastructure.Exports;\nusing Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
-      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n\
-      \    {\n        await using var db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\
-      \" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
-      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await db.MetricDefinitions.CountAsync());\n\
-      \        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n\
-      \        Assert.False(await db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
-      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n        foreach(var sql in new[]{\"\
-      UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n\
-      \            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
-      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"TRUNCATE \\\"AuditEvent\\\
-      \"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n\
-      \    }\n    [Fact] public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
-      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return await f.Store(db).IngestAsync(e,default);}));\n\
-      \        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await\
-      \ check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n\
-      \    {\n        var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
-      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n        var rejected=e with{EventId=Guid.NewGuid(),Action=\"\
-      Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
-      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n        Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
-      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n    {\n        var tenant=Guid.NewGuid();var\
-      \ m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m\
-      \ with{Producer=\"billing-payment-service\"},default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n\
-      \        await store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n\
-      \        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
-      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
-      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n\
-      \    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n    {\n        var fact=new\
-      \ AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,123.4567m,\"HIGH\",null,f.Clock.Current);await using var db=f.Open();var store=f.Store(db);\n\
-      \        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"REPLAY\",await store.RiskAsync(fact,default));\n \
-      \       Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
-      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n        Assert.Equal(123.4567m,Assert.Single((await\
-      \ store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n\
-      \        Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
-      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"UNKNOWN\"));\n    }\n\
-      \    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n    {\n        var tenant=Guid.NewGuid();var\
-      \ e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid())\
-      \ with{CorrelationId=e.CorrelationId},default);\n        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+    evidence: .artifacts/final-gap-closure/insights-final.log
+    scenario_source: "using System.Security.Cryptography;\nusing System.IO.Compression;\nusing System.Text;\nusing\
+      \ BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Infrastructure.Exports;\n\
+      using Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public\
+      \ async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n    {\n        await using var\
+      \ db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\"\
+      \ FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await\
+      \ db.MetricDefinitions.CountAsync());\n        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await\
+      \ db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n        Assert.False(await\
+      \ db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n    \
+      \    foreach(var sql in new[]{\"UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"\
+      DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"\
+      TRUNCATE \\\"AuditEvent\\\"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"\
+      FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n    }\n    [Fact]\
+      \ public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return\
+      \ await f.Store(db).IngestAsync(e,default);}));\n        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await\
+      \ check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n\
+      \    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n    {\n   \
+      \     var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n\
+      \        var rejected=e with{EventId=Guid.NewGuid(),Action=\"Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n\
+      \        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n  \
+      \      Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n\
+      \    {\n        var tenant=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m with{Producer=\"billing-payment-service\"\
+      },default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n        await\
+      \ store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m\
+      \ with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n\
+      \        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"\
+      MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n\
+      \    {\n        var fact=new AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,23.4567m,\"HIGH\",null,f.Clock.Current);await\
+      \ using var db=f.Open();var store=f.Store(db);\n        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"\
+      REPLAY\",await store.RiskAsync(fact,default));\n        Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n     \
+      \   await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=101,SourceCalculatedAt=fact.SourceCalculatedAt.AddSeconds(1)},default));\n\
+      \        Assert.Equal(23.4567m,Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n\
+      \        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n        Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"\
+      UNKNOWN\"));\n    }\n    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n\
+      \    {\n        var tenant=Guid.NewGuid();var e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n\
+      \        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid()) with{CorrelationId=e.CorrelationId},default);\n\
+      \        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
       \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
-      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n        Assert.Equal(2,(await\
-      \ store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total); //\
-      \ Reading never recursively appends.\n    }\n    [Theory][InlineData(\"CSV\")][InlineData(\"XLSX\")][InlineData(\"PDF\")]\n    public async\
-      \ Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format)\n    {\n        var tenant=Guid.NewGuid();var\
-      \ actor=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);await store.CaptureAsync(m,default);\n \
-      \       var queued=await store.QueueAsync(tenant,actor,new(\"MEMBERSHIP\",format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n\
+      \        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total); // Reading never recursively appends.\n    }\n    [Theory][InlineData(\"\
+      CSV\",\"MEMBERSHIP\")][InlineData(\"XLSX\",\"MEMBERSHIP\")][InlineData(\"PDF\",\"MEMBERSHIP\")]\n    [InlineData(\"\
+      CSV\",\"ENGAGEMENT\")][InlineData(\"XLSX\",\"ENGAGEMENT\")][InlineData(\"PDF\",\"ENGAGEMENT\")]\n    public\
+      \ async Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format,string reportCode)\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();var m=f.Metric(tenant);var company=Guid.NewGuid();await\
+      \ using var db=f.Open();var store=f.Store(db);\n        if(reportCode==\"ENGAGEMENT\")await store.RiskAsync(new(tenant,company,Guid.NewGuid(),80,\"\
+      LOW\",\"Observed participation\",f.Clock.Current),default);\n        else await store.CaptureAsync(m,default);\n\
+      \        var queued=await store.QueueAsync(tenant,actor,new(reportCode,format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
       QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
       READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
-      \        Assert.Null(await store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
-      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await\
-      \ Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
-      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string key,byte[] bytes,CancellationToken\
-      \ ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]> ReadAsync(string key,CancellationToken ct)=>throw new\
-      \ IOException(\"Storage unavailable.\");\n        public void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
-      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n        var e=f.Evidence(tenant);await\
-      \ store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
-      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\";await db.SaveChangesAsync();\n\
-      \        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n\
-      \        Assert.Equal(1,counts.Sum());var bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
-      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n   \
-      \     await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n        Assert.Equal(\"\
-      FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n    }\n}\n"
+      \        if(format==\"CSV\") {\n            var text=Encoding.UTF8.GetString(file.Bytes);Assert.Contains(\"\
+      Metric\",text);\n            if(reportCode==\"ENGAGEMENT\"){Assert.Contains(company.ToString(),text);Assert.Contains(\"\
+      LOW\",text);Assert.Contains(\"80\",text);Assert.Contains(\"LATEST_AI_CALCULATION_NOT_PERIOD_SUM\",text);}\n\
+      \        } else if(format==\"XLSX\") {\n            using var zip=new ZipArchive(new MemoryStream(file.Bytes));\n\
+      \            using var reader=new StreamReader(zip.GetEntry(\"xl/worksheets/sheet1.xml\")!.Open());\n      \
+      \      var text=await reader.ReadToEndAsync();Assert.Contains(\"Metric\",text);\n            if(reportCode==\"\
+      ENGAGEMENT\"){Assert.Contains(company.ToString(),text);Assert.Contains(\"LOW\",text);Assert.Contains(\"80\"\
+      ,text);}\n        } else Assert.StartsWith(\"%PDF\",Encoding.ASCII.GetString(file.Bytes));\n        Assert.Null(await\
+      \ store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await\
+      \ store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await\
+      \ store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string\
+      \ key,byte[] bytes,CancellationToken ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]>\
+      \ ReadAsync(string key,CancellationToken ct)=>throw new IOException(\"Storage unavailable.\");\n        public\
+      \ void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n\
+      \        var e=f.Evidence(tenant);await store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\"\
+      ;await db.SaveChangesAsync();\n        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await\
+      \ using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n        Assert.Equal(1,counts.Sum());var\
+      \ bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n\
+      \        await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n\
+      \        Assert.Equal(\"FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n\
+      \        var period=new PeriodFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1));\n        var absentTenant=Guid.NewGuid();var\
+      \ absent=await store.QueueAsync(absentTenant,actor,new(\"ENGAGEMENT\",\"CSV\",period),null,default);\n     \
+      \   await store.ProcessExportsAsync(default);Assert.Equal(\"FAILED\",(await store.StatusAsync(absent.Id,false,absentTenant,actor,default))!.Status);\n\
+      \        await store.RiskAsync(new(tenant,Guid.NewGuid(),Guid.NewGuid(),80,\"LOW\",null,f.Clock.Current),default);\n\
+      \        var storageFailure=await store.QueueAsync(tenant,actor,new(\"ENGAGEMENT\",\"CSV\",period),null,default);\n\
+      \        await using var failureDb=f.Open();await f.Store(failureDb,new UnavailableFiles()).ProcessExportsAsync(default);\n\
+      \        Assert.Equal(\"FAILED\",(await store.StatusAsync(storageFailure.Id,false,tenant,actor,default))!.Status);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(storageFailure.Id,false,tenant,actor,default));\n\
+      \    }\n}\n"
     source_context_snapshot_id: INS-SRC-c72be4574697d1ad
     round_2:
       round: 2
@@ -33373,7 +33960,12 @@ services:
       note: Engagement integration focused verification; unrelated history preserved.
     round_3: null
     test_source_revision: Commit containing this catalog
-    runner_data_row: 'format: "PDF"'
+    runner_data_row: 'format: "PDF", reportCode: "MEMBERSHIP"'
+    verification_runs:
+    - date: '2026-10-09'
+      result: Passed
+      source_revision: Commit containing this catalog
+      note: Full changed-service Release regression on isolated PostgreSQL; no external provider.
   - test_case_id: INS-IT-010
     service_code: INS
     feature: Report export
@@ -33392,8 +33984,8 @@ services:
     - Compare SHA-256; query another tenant/requester.
     - Advance the controlled clock to exact expiry and run cleanup.
     expected_results:
-    - Real nonempty file is READY with a matching checksum. Other scope/requester cannot retrieve it. Exact expiry blocks download and owned file
-      is removed.
+    - Real nonempty file is READY with a matching checksum. Other scope/requester cannot retrieve it. Exact expiry
+      blocks download and owned file is removed.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
@@ -33415,78 +34007,119 @@ services:
       test_date: '2026-10-09'
       tester: Automated Test Runner
       note: Engagement integration focused verification; unrelated history preserved.
-    notes: Current-source regression verified. Real owner API and real IAM/Gateway fixture proof is separately recorded; a compatible AI numeric
-      score/risk source remains unavailable.
+    - round: 3
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: Final gap closure full-service verification.
+    notes: Final gap closure verified; real runtime/browser proof is separate supplementary evidence, not an additional
+      runner case.
     source_test_name: 'BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(format:
-      "XLSX")'
+      "XLSX", reportCode: "MEMBERSHIP")'
     source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
     source_test_line: 75
-    source_branch: feature/integration_InsightsAuditService
+    source_branch: feature/final-gap-closure
     source_commit: null
     production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
-    evidence: .artifacts/insights-audit-integration/engagement-insights-tests.log
-    scenario_source: "using System.Security.Cryptography;\nusing BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\n\
-      using BizConnect.InsightsAudit.Infrastructure.Exports;\nusing Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
-      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n\
-      \    {\n        await using var db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\
-      \" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
-      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await db.MetricDefinitions.CountAsync());\n\
-      \        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n\
-      \        Assert.False(await db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
-      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n        foreach(var sql in new[]{\"\
-      UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n\
-      \            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
-      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"TRUNCATE \\\"AuditEvent\\\
-      \"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n\
-      \    }\n    [Fact] public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
-      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return await f.Store(db).IngestAsync(e,default);}));\n\
-      \        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await\
-      \ check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n\
-      \    {\n        var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
-      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n        var rejected=e with{EventId=Guid.NewGuid(),Action=\"\
-      Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
-      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n        Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
-      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n    {\n        var tenant=Guid.NewGuid();var\
-      \ m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m\
-      \ with{Producer=\"billing-payment-service\"},default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n\
-      \        await store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n\
-      \        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
-      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
-      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n\
-      \    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n    {\n        var fact=new\
-      \ AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,123.4567m,\"HIGH\",null,f.Clock.Current);await using var db=f.Open();var store=f.Store(db);\n\
-      \        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"REPLAY\",await store.RiskAsync(fact,default));\n \
-      \       Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
-      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n        Assert.Equal(123.4567m,Assert.Single((await\
-      \ store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n\
-      \        Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
-      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"UNKNOWN\"));\n    }\n\
-      \    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n    {\n        var tenant=Guid.NewGuid();var\
-      \ e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid())\
-      \ with{CorrelationId=e.CorrelationId},default);\n        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+    evidence: .artifacts/final-gap-closure/insights-final.log
+    scenario_source: "using System.Security.Cryptography;\nusing System.IO.Compression;\nusing System.Text;\nusing\
+      \ BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Infrastructure.Exports;\n\
+      using Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public\
+      \ async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n    {\n        await using var\
+      \ db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\"\
+      \ FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await\
+      \ db.MetricDefinitions.CountAsync());\n        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await\
+      \ db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n        Assert.False(await\
+      \ db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n    \
+      \    foreach(var sql in new[]{\"UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"\
+      DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"\
+      TRUNCATE \\\"AuditEvent\\\"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"\
+      FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n    }\n    [Fact]\
+      \ public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return\
+      \ await f.Store(db).IngestAsync(e,default);}));\n        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await\
+      \ check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n\
+      \    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n    {\n   \
+      \     var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n\
+      \        var rejected=e with{EventId=Guid.NewGuid(),Action=\"Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n\
+      \        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n  \
+      \      Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n\
+      \    {\n        var tenant=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m with{Producer=\"billing-payment-service\"\
+      },default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n        await\
+      \ store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m\
+      \ with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n\
+      \        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"\
+      MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n\
+      \    {\n        var fact=new AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,23.4567m,\"HIGH\",null,f.Clock.Current);await\
+      \ using var db=f.Open();var store=f.Store(db);\n        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"\
+      REPLAY\",await store.RiskAsync(fact,default));\n        Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n     \
+      \   await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=101,SourceCalculatedAt=fact.SourceCalculatedAt.AddSeconds(1)},default));\n\
+      \        Assert.Equal(23.4567m,Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n\
+      \        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n        Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"\
+      UNKNOWN\"));\n    }\n    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n\
+      \    {\n        var tenant=Guid.NewGuid();var e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n\
+      \        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid()) with{CorrelationId=e.CorrelationId},default);\n\
+      \        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
       \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
-      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n        Assert.Equal(2,(await\
-      \ store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total); //\
-      \ Reading never recursively appends.\n    }\n    [Theory][InlineData(\"CSV\")][InlineData(\"XLSX\")][InlineData(\"PDF\")]\n    public async\
-      \ Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format)\n    {\n        var tenant=Guid.NewGuid();var\
-      \ actor=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);await store.CaptureAsync(m,default);\n \
-      \       var queued=await store.QueueAsync(tenant,actor,new(\"MEMBERSHIP\",format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n\
+      \        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total); // Reading never recursively appends.\n    }\n    [Theory][InlineData(\"\
+      CSV\",\"MEMBERSHIP\")][InlineData(\"XLSX\",\"MEMBERSHIP\")][InlineData(\"PDF\",\"MEMBERSHIP\")]\n    [InlineData(\"\
+      CSV\",\"ENGAGEMENT\")][InlineData(\"XLSX\",\"ENGAGEMENT\")][InlineData(\"PDF\",\"ENGAGEMENT\")]\n    public\
+      \ async Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format,string reportCode)\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();var m=f.Metric(tenant);var company=Guid.NewGuid();await\
+      \ using var db=f.Open();var store=f.Store(db);\n        if(reportCode==\"ENGAGEMENT\")await store.RiskAsync(new(tenant,company,Guid.NewGuid(),80,\"\
+      LOW\",\"Observed participation\",f.Clock.Current),default);\n        else await store.CaptureAsync(m,default);\n\
+      \        var queued=await store.QueueAsync(tenant,actor,new(reportCode,format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
       QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
       READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
-      \        Assert.Null(await store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
-      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await\
-      \ Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
-      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string key,byte[] bytes,CancellationToken\
-      \ ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]> ReadAsync(string key,CancellationToken ct)=>throw new\
-      \ IOException(\"Storage unavailable.\");\n        public void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
-      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n        var e=f.Evidence(tenant);await\
-      \ store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
-      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\";await db.SaveChangesAsync();\n\
-      \        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n\
-      \        Assert.Equal(1,counts.Sum());var bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
-      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n   \
-      \     await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n        Assert.Equal(\"\
-      FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n    }\n}\n"
+      \        if(format==\"CSV\") {\n            var text=Encoding.UTF8.GetString(file.Bytes);Assert.Contains(\"\
+      Metric\",text);\n            if(reportCode==\"ENGAGEMENT\"){Assert.Contains(company.ToString(),text);Assert.Contains(\"\
+      LOW\",text);Assert.Contains(\"80\",text);Assert.Contains(\"LATEST_AI_CALCULATION_NOT_PERIOD_SUM\",text);}\n\
+      \        } else if(format==\"XLSX\") {\n            using var zip=new ZipArchive(new MemoryStream(file.Bytes));\n\
+      \            using var reader=new StreamReader(zip.GetEntry(\"xl/worksheets/sheet1.xml\")!.Open());\n      \
+      \      var text=await reader.ReadToEndAsync();Assert.Contains(\"Metric\",text);\n            if(reportCode==\"\
+      ENGAGEMENT\"){Assert.Contains(company.ToString(),text);Assert.Contains(\"LOW\",text);Assert.Contains(\"80\"\
+      ,text);}\n        } else Assert.StartsWith(\"%PDF\",Encoding.ASCII.GetString(file.Bytes));\n        Assert.Null(await\
+      \ store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await\
+      \ store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await\
+      \ store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string\
+      \ key,byte[] bytes,CancellationToken ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]>\
+      \ ReadAsync(string key,CancellationToken ct)=>throw new IOException(\"Storage unavailable.\");\n        public\
+      \ void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n\
+      \        var e=f.Evidence(tenant);await store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\"\
+      ;await db.SaveChangesAsync();\n        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await\
+      \ using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n        Assert.Equal(1,counts.Sum());var\
+      \ bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n\
+      \        await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n\
+      \        Assert.Equal(\"FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n\
+      \        var period=new PeriodFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1));\n        var absentTenant=Guid.NewGuid();var\
+      \ absent=await store.QueueAsync(absentTenant,actor,new(\"ENGAGEMENT\",\"CSV\",period),null,default);\n     \
+      \   await store.ProcessExportsAsync(default);Assert.Equal(\"FAILED\",(await store.StatusAsync(absent.Id,false,absentTenant,actor,default))!.Status);\n\
+      \        await store.RiskAsync(new(tenant,Guid.NewGuid(),Guid.NewGuid(),80,\"LOW\",null,f.Clock.Current),default);\n\
+      \        var storageFailure=await store.QueueAsync(tenant,actor,new(\"ENGAGEMENT\",\"CSV\",period),null,default);\n\
+      \        await using var failureDb=f.Open();await f.Store(failureDb,new UnavailableFiles()).ProcessExportsAsync(default);\n\
+      \        Assert.Equal(\"FAILED\",(await store.StatusAsync(storageFailure.Id,false,tenant,actor,default))!.Status);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(storageFailure.Id,false,tenant,actor,default));\n\
+      \    }\n}\n"
     source_context_snapshot_id: INS-SRC-c72be4574697d1ad
     round_2:
       round: 2
@@ -33496,7 +34129,12 @@ services:
       note: Engagement integration focused verification; unrelated history preserved.
     round_3: null
     test_source_revision: Commit containing this catalog
-    runner_data_row: 'format: "XLSX"'
+    runner_data_row: 'format: "XLSX", reportCode: "MEMBERSHIP"'
+    verification_runs:
+    - date: '2026-10-09'
+      result: Passed
+      source_revision: Commit containing this catalog
+      note: Full changed-service Release regression on isolated PostgreSQL; no external provider.
   - test_case_id: INS-IT-011
     service_code: INS
     feature: Risk persistence port
@@ -33829,6 +34467,474 @@ services:
       note: Engagement integration focused verification; unrelated history preserved.
     round_3: null
     test_source_revision: Commit containing this catalog
+  - test_case_id: INS-IT-015
+    service_code: INS
+    feature: Report export
+    requirement_area: Report export
+    function_name: Report export
+    sheet_name_hint: Insights - Report export
+    description: Export authoritative latest ENGAGEMENT score/risk as real CSV; preserve company identity, tenant/requester
+      isolation, checksum and exact expiry.
+    test_requirement: Export authoritative latest ENGAGEMENT score/risk as real CSV; preserve company identity, tenant/requester
+      isolation, checksum and exact expiry.
+    preconditions:
+    - Use the isolated Insights-owned PostgreSQL normal-role connection in INSIGHTS_TEST_DB_CONNECTION.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Persist one authoritative-style AI engagement projection for Tenant A and its company.
+    - Request ENGAGEMENT CSV and verify QUEUED.
+    - Invoke the actual worker port and download READY output.
+    - Verify format structure, score 80, LOW risk, company UUID (CSV/XLSX), and checksum.
+    - Probe foreign tenant/requester, then advance to expiry and run cleanup.
+    expected_results:
+    - Actual rendered file is nonempty and checksum matches. CSV/XLSX preserve company UUID, score and risk; PDF has
+      a valid PDF header. Unauthorized or expired retrieval is denied.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
+    - DATA_INTEGRITY
+    - AUTHORIZATION
+    - TENANT_ISOLATION
+    - LIFECYCLE
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: 'Final full Insights suite: 23 passed, no failures/skips.'
+    notes: Final gap closure verified; real runtime/browser proof is separate supplementary evidence, not an additional
+      runner case.
+    source_test_name: 'BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(format:
+      "CSV", reportCode: "ENGAGEMENT")'
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
+    source_test_line: 75
+    source_branch: feature/final-gap-closure
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
+    evidence: .artifacts/final-gap-closure/insights-final.log
+    scenario_source: "using System.Security.Cryptography;\nusing System.IO.Compression;\nusing System.Text;\nusing\
+      \ BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Infrastructure.Exports;\n\
+      using Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public\
+      \ async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n    {\n        await using var\
+      \ db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\"\
+      \ FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await\
+      \ db.MetricDefinitions.CountAsync());\n        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await\
+      \ db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n        Assert.False(await\
+      \ db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n    \
+      \    foreach(var sql in new[]{\"UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"\
+      DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"\
+      TRUNCATE \\\"AuditEvent\\\"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"\
+      FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n    }\n    [Fact]\
+      \ public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return\
+      \ await f.Store(db).IngestAsync(e,default);}));\n        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await\
+      \ check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n\
+      \    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n    {\n   \
+      \     var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n\
+      \        var rejected=e with{EventId=Guid.NewGuid(),Action=\"Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n\
+      \        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n  \
+      \      Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n\
+      \    {\n        var tenant=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m with{Producer=\"billing-payment-service\"\
+      },default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n        await\
+      \ store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m\
+      \ with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n\
+      \        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"\
+      MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n\
+      \    {\n        var fact=new AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,23.4567m,\"HIGH\",null,f.Clock.Current);await\
+      \ using var db=f.Open();var store=f.Store(db);\n        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"\
+      REPLAY\",await store.RiskAsync(fact,default));\n        Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n     \
+      \   await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=101,SourceCalculatedAt=fact.SourceCalculatedAt.AddSeconds(1)},default));\n\
+      \        Assert.Equal(23.4567m,Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n\
+      \        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n        Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"\
+      UNKNOWN\"));\n    }\n    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n\
+      \    {\n        var tenant=Guid.NewGuid();var e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n\
+      \        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid()) with{CorrelationId=e.CorrelationId},default);\n\
+      \        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+      \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n\
+      \        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total); // Reading never recursively appends.\n    }\n    [Theory][InlineData(\"\
+      CSV\",\"MEMBERSHIP\")][InlineData(\"XLSX\",\"MEMBERSHIP\")][InlineData(\"PDF\",\"MEMBERSHIP\")]\n    [InlineData(\"\
+      CSV\",\"ENGAGEMENT\")][InlineData(\"XLSX\",\"ENGAGEMENT\")][InlineData(\"PDF\",\"ENGAGEMENT\")]\n    public\
+      \ async Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format,string reportCode)\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();var m=f.Metric(tenant);var company=Guid.NewGuid();await\
+      \ using var db=f.Open();var store=f.Store(db);\n        if(reportCode==\"ENGAGEMENT\")await store.RiskAsync(new(tenant,company,Guid.NewGuid(),80,\"\
+      LOW\",\"Observed participation\",f.Clock.Current),default);\n        else await store.CaptureAsync(m,default);\n\
+      \        var queued=await store.QueueAsync(tenant,actor,new(reportCode,format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
+      READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
+      \        if(format==\"CSV\") {\n            var text=Encoding.UTF8.GetString(file.Bytes);Assert.Contains(\"\
+      Metric\",text);\n            if(reportCode==\"ENGAGEMENT\"){Assert.Contains(company.ToString(),text);Assert.Contains(\"\
+      LOW\",text);Assert.Contains(\"80\",text);Assert.Contains(\"LATEST_AI_CALCULATION_NOT_PERIOD_SUM\",text);}\n\
+      \        } else if(format==\"XLSX\") {\n            using var zip=new ZipArchive(new MemoryStream(file.Bytes));\n\
+      \            using var reader=new StreamReader(zip.GetEntry(\"xl/worksheets/sheet1.xml\")!.Open());\n      \
+      \      var text=await reader.ReadToEndAsync();Assert.Contains(\"Metric\",text);\n            if(reportCode==\"\
+      ENGAGEMENT\"){Assert.Contains(company.ToString(),text);Assert.Contains(\"LOW\",text);Assert.Contains(\"80\"\
+      ,text);}\n        } else Assert.StartsWith(\"%PDF\",Encoding.ASCII.GetString(file.Bytes));\n        Assert.Null(await\
+      \ store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await\
+      \ store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await\
+      \ store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string\
+      \ key,byte[] bytes,CancellationToken ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]>\
+      \ ReadAsync(string key,CancellationToken ct)=>throw new IOException(\"Storage unavailable.\");\n        public\
+      \ void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n\
+      \        var e=f.Evidence(tenant);await store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\"\
+      ;await db.SaveChangesAsync();\n        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await\
+      \ using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n        Assert.Equal(1,counts.Sum());var\
+      \ bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n\
+      \        await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n\
+      \        Assert.Equal(\"FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n\
+      \        var period=new PeriodFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1));\n        var absentTenant=Guid.NewGuid();var\
+      \ absent=await store.QueueAsync(absentTenant,actor,new(\"ENGAGEMENT\",\"CSV\",period),null,default);\n     \
+      \   await store.ProcessExportsAsync(default);Assert.Equal(\"FAILED\",(await store.StatusAsync(absent.Id,false,absentTenant,actor,default))!.Status);\n\
+      \        await store.RiskAsync(new(tenant,Guid.NewGuid(),Guid.NewGuid(),80,\"LOW\",null,f.Clock.Current),default);\n\
+      \        var storageFailure=await store.QueueAsync(tenant,actor,new(\"ENGAGEMENT\",\"CSV\",period),null,default);\n\
+      \        await using var failureDb=f.Open();await f.Store(failureDb,new UnavailableFiles()).ProcessExportsAsync(default);\n\
+      \        Assert.Equal(\"FAILED\",(await store.StatusAsync(storageFailure.Id,false,tenant,actor,default))!.Status);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(storageFailure.Id,false,tenant,actor,default));\n\
+      \    }\n}\n"
+    source_context_snapshot_id: INS-SRC-c72be4574697d1ad
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+    runner_data_row: 'format: "CSV", reportCode: "ENGAGEMENT"'
+    verification_runs:
+    - date: '2026-10-09'
+      result: Passed
+      source_revision: Commit containing this catalog
+      note: Full changed-service Release regression on isolated PostgreSQL; no external provider.
+  - test_case_id: INS-IT-016
+    service_code: INS
+    feature: Report export
+    requirement_area: Report export
+    function_name: Report export
+    sheet_name_hint: Insights - Report export
+    description: Export authoritative latest ENGAGEMENT score/risk as real PDF; preserve company identity, tenant/requester
+      isolation, checksum and exact expiry.
+    test_requirement: Export authoritative latest ENGAGEMENT score/risk as real PDF; preserve company identity, tenant/requester
+      isolation, checksum and exact expiry.
+    preconditions:
+    - Use the isolated Insights-owned PostgreSQL normal-role connection in INSIGHTS_TEST_DB_CONNECTION.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Persist one authoritative-style AI engagement projection for Tenant A and its company.
+    - Request ENGAGEMENT PDF and verify QUEUED.
+    - Invoke the actual worker port and download READY output.
+    - Verify format structure, score 80, LOW risk, company UUID (CSV/XLSX), and checksum.
+    - Probe foreign tenant/requester, then advance to expiry and run cleanup.
+    expected_results:
+    - Actual rendered file is nonempty and checksum matches. CSV/XLSX preserve company UUID, score and risk; PDF has
+      a valid PDF header. Unauthorized or expired retrieval is denied.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
+    - DATA_INTEGRITY
+    - AUTHORIZATION
+    - TENANT_ISOLATION
+    - LIFECYCLE
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: 'Final full Insights suite: 23 passed, no failures/skips.'
+    notes: Final gap closure verified; real runtime/browser proof is separate supplementary evidence, not an additional
+      runner case.
+    source_test_name: 'BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(format:
+      "PDF", reportCode: "ENGAGEMENT")'
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
+    source_test_line: 75
+    source_branch: feature/final-gap-closure
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
+    evidence: .artifacts/final-gap-closure/insights-final.log
+    scenario_source: "using System.Security.Cryptography;\nusing System.IO.Compression;\nusing System.Text;\nusing\
+      \ BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Infrastructure.Exports;\n\
+      using Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public\
+      \ async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n    {\n        await using var\
+      \ db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\"\
+      \ FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await\
+      \ db.MetricDefinitions.CountAsync());\n        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await\
+      \ db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n        Assert.False(await\
+      \ db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n    \
+      \    foreach(var sql in new[]{\"UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"\
+      DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"\
+      TRUNCATE \\\"AuditEvent\\\"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"\
+      FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n    }\n    [Fact]\
+      \ public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return\
+      \ await f.Store(db).IngestAsync(e,default);}));\n        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await\
+      \ check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n\
+      \    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n    {\n   \
+      \     var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n\
+      \        var rejected=e with{EventId=Guid.NewGuid(),Action=\"Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n\
+      \        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n  \
+      \      Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n\
+      \    {\n        var tenant=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m with{Producer=\"billing-payment-service\"\
+      },default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n        await\
+      \ store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m\
+      \ with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n\
+      \        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"\
+      MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n\
+      \    {\n        var fact=new AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,23.4567m,\"HIGH\",null,f.Clock.Current);await\
+      \ using var db=f.Open();var store=f.Store(db);\n        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"\
+      REPLAY\",await store.RiskAsync(fact,default));\n        Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n     \
+      \   await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=101,SourceCalculatedAt=fact.SourceCalculatedAt.AddSeconds(1)},default));\n\
+      \        Assert.Equal(23.4567m,Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n\
+      \        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n        Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"\
+      UNKNOWN\"));\n    }\n    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n\
+      \    {\n        var tenant=Guid.NewGuid();var e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n\
+      \        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid()) with{CorrelationId=e.CorrelationId},default);\n\
+      \        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+      \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n\
+      \        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total); // Reading never recursively appends.\n    }\n    [Theory][InlineData(\"\
+      CSV\",\"MEMBERSHIP\")][InlineData(\"XLSX\",\"MEMBERSHIP\")][InlineData(\"PDF\",\"MEMBERSHIP\")]\n    [InlineData(\"\
+      CSV\",\"ENGAGEMENT\")][InlineData(\"XLSX\",\"ENGAGEMENT\")][InlineData(\"PDF\",\"ENGAGEMENT\")]\n    public\
+      \ async Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format,string reportCode)\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();var m=f.Metric(tenant);var company=Guid.NewGuid();await\
+      \ using var db=f.Open();var store=f.Store(db);\n        if(reportCode==\"ENGAGEMENT\")await store.RiskAsync(new(tenant,company,Guid.NewGuid(),80,\"\
+      LOW\",\"Observed participation\",f.Clock.Current),default);\n        else await store.CaptureAsync(m,default);\n\
+      \        var queued=await store.QueueAsync(tenant,actor,new(reportCode,format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
+      READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
+      \        if(format==\"CSV\") {\n            var text=Encoding.UTF8.GetString(file.Bytes);Assert.Contains(\"\
+      Metric\",text);\n            if(reportCode==\"ENGAGEMENT\"){Assert.Contains(company.ToString(),text);Assert.Contains(\"\
+      LOW\",text);Assert.Contains(\"80\",text);Assert.Contains(\"LATEST_AI_CALCULATION_NOT_PERIOD_SUM\",text);}\n\
+      \        } else if(format==\"XLSX\") {\n            using var zip=new ZipArchive(new MemoryStream(file.Bytes));\n\
+      \            using var reader=new StreamReader(zip.GetEntry(\"xl/worksheets/sheet1.xml\")!.Open());\n      \
+      \      var text=await reader.ReadToEndAsync();Assert.Contains(\"Metric\",text);\n            if(reportCode==\"\
+      ENGAGEMENT\"){Assert.Contains(company.ToString(),text);Assert.Contains(\"LOW\",text);Assert.Contains(\"80\"\
+      ,text);}\n        } else Assert.StartsWith(\"%PDF\",Encoding.ASCII.GetString(file.Bytes));\n        Assert.Null(await\
+      \ store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await\
+      \ store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await\
+      \ store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string\
+      \ key,byte[] bytes,CancellationToken ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]>\
+      \ ReadAsync(string key,CancellationToken ct)=>throw new IOException(\"Storage unavailable.\");\n        public\
+      \ void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n\
+      \        var e=f.Evidence(tenant);await store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\"\
+      ;await db.SaveChangesAsync();\n        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await\
+      \ using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n        Assert.Equal(1,counts.Sum());var\
+      \ bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n\
+      \        await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n\
+      \        Assert.Equal(\"FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n\
+      \        var period=new PeriodFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1));\n        var absentTenant=Guid.NewGuid();var\
+      \ absent=await store.QueueAsync(absentTenant,actor,new(\"ENGAGEMENT\",\"CSV\",period),null,default);\n     \
+      \   await store.ProcessExportsAsync(default);Assert.Equal(\"FAILED\",(await store.StatusAsync(absent.Id,false,absentTenant,actor,default))!.Status);\n\
+      \        await store.RiskAsync(new(tenant,Guid.NewGuid(),Guid.NewGuid(),80,\"LOW\",null,f.Clock.Current),default);\n\
+      \        var storageFailure=await store.QueueAsync(tenant,actor,new(\"ENGAGEMENT\",\"CSV\",period),null,default);\n\
+      \        await using var failureDb=f.Open();await f.Store(failureDb,new UnavailableFiles()).ProcessExportsAsync(default);\n\
+      \        Assert.Equal(\"FAILED\",(await store.StatusAsync(storageFailure.Id,false,tenant,actor,default))!.Status);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(storageFailure.Id,false,tenant,actor,default));\n\
+      \    }\n}\n"
+    source_context_snapshot_id: INS-SRC-c72be4574697d1ad
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+    runner_data_row: 'format: "PDF", reportCode: "ENGAGEMENT"'
+    verification_runs:
+    - date: '2026-10-09'
+      result: Passed
+      source_revision: Commit containing this catalog
+      note: Full changed-service Release regression on isolated PostgreSQL; no external provider.
+  - test_case_id: INS-IT-017
+    service_code: INS
+    feature: Report export
+    requirement_area: Report export
+    function_name: Report export
+    sheet_name_hint: Insights - Report export
+    description: Export authoritative latest ENGAGEMENT score/risk as real XLSX; preserve company identity, tenant/requester
+      isolation, checksum and exact expiry.
+    test_requirement: Export authoritative latest ENGAGEMENT score/risk as real XLSX; preserve company identity, tenant/requester
+      isolation, checksum and exact expiry.
+    preconditions:
+    - Use the isolated Insights-owned PostgreSQL normal-role connection in INSIGHTS_TEST_DB_CONNECTION.
+    - Use generated synthetic IDs; no external payment provider.
+    procedure:
+    - Persist one authoritative-style AI engagement projection for Tenant A and its company.
+    - Request ENGAGEMENT XLSX and verify QUEUED.
+    - Invoke the actual worker port and download READY output.
+    - Verify format structure, score 80, LOW risk, company UUID (CSV/XLSX), and checksum.
+    - Probe foreign tenant/requester, then advance to expiry and run cleanup.
+    expected_results:
+    - Actual rendered file is nonempty and checksum matches. CSV/XLSX preserve company UUID, score and risk; PDF has
+      a valid PDF header. Unauthorized or expired retrieval is denied.
+    test_level: INTEGRATION
+    test_types:
+    - FUNCTIONAL
+    - DATA_INTEGRITY
+    - AUTHORIZATION
+    - TENANT_ISOLATION
+    - LIFECYCLE
+    result: Passed
+    executed_date: '2026-10-09'
+    executed_by: Automated Test Runner
+    rounds:
+    - round: 1
+      result: Passed
+      test_date: '2026-10-09'
+      tester: Automated Test Runner
+      note: 'Final full Insights suite: 23 passed, no failures/skips.'
+    notes: Final gap closure verified; real runtime/browser proof is separate supplementary evidence, not an additional
+      runner case.
+    source_test_name: 'BizConnect.InsightsAudit.IntegrationTests.PersistenceWorkflows.ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(format:
+      "XLSX", reportCode: "ENGAGEMENT")'
+    source_test_path: services/insights-audit-service/tests/BizConnect.InsightsAudit.IntegrationTests/PersistenceWorkflows.cs
+    source_test_line: 75
+    source_branch: feature/final-gap-closure
+    source_commit: null
+    production_source_path: services/insights-audit-service/src/BizConnect.InsightsAudit.Infrastructure/Persistence/ReportingStore.cs
+    evidence: .artifacts/final-gap-closure/insights-final.log
+    scenario_source: "using System.Security.Cryptography;\nusing System.IO.Compression;\nusing System.Text;\nusing\
+      \ BizConnect.InsightsAudit.Application;\nusing BizConnect.InsightsAudit.Domain;\nusing BizConnect.InsightsAudit.Infrastructure.Exports;\n\
+      using Microsoft.EntityFrameworkCore;\nusing Npgsql;\nusing Xunit;\nnamespace BizConnect.InsightsAudit.IntegrationTests;\n\
+      [Collection(\"PostgreSQL\")]\npublic sealed class PersistenceWorkflows(DatabaseFixture f)\n{\n    [Fact] public\
+      \ async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()\n    {\n        await using var\
+      \ db=f.Open();\n        var shape=await db.Database.SqlQueryRaw<int>(\"SELECT COUNT(*)::int AS \\\"Value\\\"\
+      \ FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'\").SingleAsync();Assert.Equal(86,shape);\n\
+      \        await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);\n        Assert.Equal(18,await\
+      \ db.MetricDefinitions.CountAsync());\n        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await\
+      \ db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());\n        Assert.False(await\
+      \ db.Database.SqlQueryRaw<bool>(\"SELECT rolsuper AS \\\"Value\\\" FROM pg_roles WHERE rolname=current_user\"\
+      ).SingleAsync());\n        var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);\n    \
+      \    foreach(var sql in new[]{\"UPDATE \\\"AuditEvent\\\" SET result='FAILURE' WHERE audit_event_id={0}\",\"\
+      DELETE FROM \\\"AuditEvent\\\" WHERE audit_event_id={0}\"})\n            Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(sql,e.EventId))).SqlState);\n\
+      \        Assert.Equal(\"55000\",(await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(\"\
+      TRUNCATE \\\"AuditEvent\\\"\"))).SqlState);\n        var row=await db.AuditEvents.SingleAsync(x=>x.AuditEventId==e.EventId);row.Result=\"\
+      FAILURE\";await Assert.ThrowsAsync<InvalidOperationException>(()=>db.SaveChangesAsync());\n    }\n    [Fact]\
+      \ public async Task ConcurrentInboxReplay_CommitsExactlyOneEvidence()\n    {\n        var e=f.Evidence(Guid.NewGuid());\n\
+      \        var results=await Task.WhenAll(Enumerable.Range(0,4).Select(async _=>{await using var db=f.Open();return\
+      \ await f.Store(db).IngestAsync(e,default);}));\n        Assert.Single(results,x=>x);await using var check=f.Open();Assert.Equal(1,await\
+      \ check.AuditEvents.CountAsync(x=>x.AuditEventId==e.EventId));Assert.Equal(1,await check.Inbox.CountAsync(x=>x.EventId==e.EventId));\n\
+      \    }\n    [Fact] public async Task ConflictingReplayAndUnsafeEvidence_StoreNoPrivatePayload()\n    {\n   \
+      \     var e=f.Evidence(Guid.NewGuid());await using var db=f.Open();var store=f.Store(db);await store.IngestAsync(e,default);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result=\"FAILURE\"},default));\n\
+      \        var rejected=e with{EventId=Guid.NewGuid(),Action=\"Bearer private-token\"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));\n\
+      \        var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain(\"\
+      private-token\",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));\n  \
+      \      Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);\n\
+      \    }\n    [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()\n\
+      \    {\n        var tenant=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.CaptureAsync(m with{Producer=\"billing-payment-service\"\
+      },default));\n        await store.CaptureAsync(m,default);await store.CaptureAsync(m,default);\n        await\
+      \ store.CaptureAsync(m with{Value=5,CapturedAt=m.CapturedAt.AddSeconds(1)},default);\n        await store.CaptureAsync(m\
+      \ with{Value=99,CapturedAt=m.CapturedAt.AddMinutes(-1)},default);\n        await store.CaptureAsync(m with{Value=2,PeriodStart=m.PeriodStart.AddDays(-1),PeriodEnd=m.PeriodEnd.AddDays(-1),CapturedAt=m.CapturedAt.AddDays(-1)},default);\n\
+      \        var report=await store.ReportAsync(tenant,\"MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default);\n\
+      \        Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await\
+      \ db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));\n        Assert.Empty((await store.ReportAsync(Guid.NewGuid(),\"\
+      MEMBERSHIP\",new(m.PeriodStart,m.PeriodEnd),default)).Current);\n    }\n    [Fact] public async Task RiskProjection_RejectsStaleAndConflictingTimestampWithoutRecomputingScore()\n\
+      \    {\n        var fact=new AiRiskFact(Guid.NewGuid(),Guid.NewGuid(),null,23.4567m,\"HIGH\",null,f.Clock.Current);await\
+      \ using var db=f.Open();var store=f.Store(db);\n        Assert.Equal(\"APPLIED\",await store.RiskAsync(fact,default));Assert.Equal(\"\
+      REPLAY\",await store.RiskAsync(fact,default));\n        Assert.Equal(\"STALE\",await store.RiskAsync(fact with{Score=1,SourceCalculatedAt=fact.SourceCalculatedAt.AddMinutes(-1)},default));\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=1},default));\n     \
+      \   await Assert.ThrowsAsync<InsightsFailure>(()=>store.RiskAsync(fact with{Score=101,SourceCalculatedAt=fact.SourceCalculatedAt.AddSeconds(1)},default));\n\
+      \        Assert.Equal(23.4567m,Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default)).Items).Score);\n\
+      \        Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);\n        Assert.Single((await\
+      \ store.RisksAsync(fact.TenantId,1,50,default,\"HIGH\")).Items);\n        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,\"\
+      LOW\")).Items);\n        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,\"\
+      UNKNOWN\"));\n    }\n    [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()\n\
+      \    {\n        var tenant=Guid.NewGuid();var e=f.Evidence(tenant);await using var db=f.Open();var store=f.Store(db);\n\
+      \        await store.IngestAsync(e,default);await store.IngestAsync(f.Evidence(Guid.NewGuid()) with{CorrelationId=e.CorrelationId},default);\n\
+      \        var filter=new AuditFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId,Size:1);\n\
+      \        var result=await store.SearchAsync(tenant,filter,default);Assert.Equal(1,result.Total);Assert.Equal(e.EventId,Assert.Single(result.Items).AuditEventId);\n\
+      \        await store.PrivilegedAsync(Guid.NewGuid(),tenant,\"AUDIT_SEARCH\",null,e.CorrelationId,default);\n\
+      \        Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total);\n        Assert.Equal(2,(await\
+      \ store.SearchAsync(tenant,filter,default)).Total); // Reading never recursively appends.\n    }\n    [Theory][InlineData(\"\
+      CSV\",\"MEMBERSHIP\")][InlineData(\"XLSX\",\"MEMBERSHIP\")][InlineData(\"PDF\",\"MEMBERSHIP\")]\n    [InlineData(\"\
+      CSV\",\"ENGAGEMENT\")][InlineData(\"XLSX\",\"ENGAGEMENT\")][InlineData(\"PDF\",\"ENGAGEMENT\")]\n    public\
+      \ async Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format,string reportCode)\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();var m=f.Metric(tenant);var company=Guid.NewGuid();await\
+      \ using var db=f.Open();var store=f.Store(db);\n        if(reportCode==\"ENGAGEMENT\")await store.RiskAsync(new(tenant,company,Guid.NewGuid(),80,\"\
+      LOW\",\"Observed participation\",f.Clock.Current),default);\n        else await store.CaptureAsync(m,default);\n\
+      \        var queued=await store.QueueAsync(tenant,actor,new(reportCode,format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(\"\
+      QUEUED\",queued.Status);\n        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(\"\
+      READY\",ready!.Status);\n        var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());\n\
+      \        if(format==\"CSV\") {\n            var text=Encoding.UTF8.GetString(file.Bytes);Assert.Contains(\"\
+      Metric\",text);\n            if(reportCode==\"ENGAGEMENT\"){Assert.Contains(company.ToString(),text);Assert.Contains(\"\
+      LOW\",text);Assert.Contains(\"80\",text);Assert.Contains(\"LATEST_AI_CALCULATION_NOT_PERIOD_SUM\",text);}\n\
+      \        } else if(format==\"XLSX\") {\n            using var zip=new ZipArchive(new MemoryStream(file.Bytes));\n\
+      \            using var reader=new StreamReader(zip.GetEntry(\"xl/worksheets/sheet1.xml\")!.Open());\n      \
+      \      var text=await reader.ReadToEndAsync();Assert.Contains(\"Metric\",text);\n            if(reportCode==\"\
+      ENGAGEMENT\"){Assert.Contains(company.ToString(),text);Assert.Contains(\"LOW\",text);Assert.Contains(\"80\"\
+      ,text);}\n        } else Assert.StartsWith(\"%PDF\",Encoding.ASCII.GetString(file.Bytes));\n        Assert.Null(await\
+      \ store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));\n\
+      \        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(\"EXPIRED\",(await\
+      \ store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await\
+      \ store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}\n\
+      \    }\n    private sealed class UnavailableFiles:IExportFiles\n    {\n        public Task WriteAsync(string\
+      \ key,byte[] bytes,CancellationToken ct)=>throw new IOException(\"Storage unavailable.\");\n        public Task<byte[]>\
+      \ ReadAsync(string key,CancellationToken ct)=>throw new IOException(\"Storage unavailable.\");\n        public\
+      \ void Delete(string key){}\n    }\n    [Fact] public async Task ExportWorkers_RecoverProcessingAndFailClosedWhenStorageUnavailable()\n\
+      \    {\n        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);\n\
+      \        var e=f.Evidence(tenant);await store.IngestAsync(e,default);\n        var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);\n\
+      \        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=\"PROCESSING\"\
+      ;await db.SaveChangesAsync();\n        var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await\
+      \ using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));\n        Assert.Equal(1,counts.Sum());var\
+      \ bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));\n\
+      \        var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);\n\
+      \        await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);\n\
+      \        Assert.Equal(\"FAILED\",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);\n\
+      \        var period=new PeriodFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1));\n        var absentTenant=Guid.NewGuid();var\
+      \ absent=await store.QueueAsync(absentTenant,actor,new(\"ENGAGEMENT\",\"CSV\",period),null,default);\n     \
+      \   await store.ProcessExportsAsync(default);Assert.Equal(\"FAILED\",(await store.StatusAsync(absent.Id,false,absentTenant,actor,default))!.Status);\n\
+      \        await store.RiskAsync(new(tenant,Guid.NewGuid(),Guid.NewGuid(),80,\"LOW\",null,f.Clock.Current),default);\n\
+      \        var storageFailure=await store.QueueAsync(tenant,actor,new(\"ENGAGEMENT\",\"CSV\",period),null,default);\n\
+      \        await using var failureDb=f.Open();await f.Store(failureDb,new UnavailableFiles()).ProcessExportsAsync(default);\n\
+      \        Assert.Equal(\"FAILED\",(await store.StatusAsync(storageFailure.Id,false,tenant,actor,default))!.Status);\n\
+      \        await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(storageFailure.Id,false,tenant,actor,default));\n\
+      \    }\n}\n"
+    source_context_snapshot_id: INS-SRC-c72be4574697d1ad
+    round_2: null
+    round_3: null
+    test_source_revision: Commit containing this catalog
+    runner_data_row: 'format: "XLSX", reportCode: "ENGAGEMENT"'
+    verification_runs:
+    - date: '2026-10-09'
+      result: Passed
+      source_revision: Commit containing this catalog
+      note: Full changed-service Release regression on isolated PostgreSQL; no external provider.
   - test_case_id: INS-IT-014
     service_code: INS
     feature: AI Engagement Risk
@@ -36384,24 +37490,25 @@ services:
   test_source_revision: Unchanged pinned source
 statistics:
   total:
-    passed: 252
+    passed: 255
     failed: 1
     pending: 0
     na: 0
     skipped: 0
     not_verified: 0
-    total_reportable_cases: 253
+    total_reportable_cases: 256
   primary_levels:
     UNIT: 49
-    INTEGRATION: 204
+    INTEGRATION: 207
     SYSTEM: 0
     ACCEPTANCE: 0
-  executed_reportable_cases: 253
+  executed_reportable_cases: 256
   test_execution_coverage_percent: 100.0
-  test_successful_coverage_percent: 99.604743
+  test_successful_coverage_percent: 99.609375
   code_coverage_percent: null
-  not_verified_definition: Overlapping qualification; zero unverified current catalog cases. Existing unrelated failed AI result retained.
-  result_count_equation: 252 Passed + 1 Failed + 0 Pending + 0 Skipped + 0 N/A = 253
+  not_verified_definition: Overlapping qualification; zero unverified current catalog cases. Existing unrelated
+    failed AI result retained.
+  result_count_equation: 255 Passed + 1 Failed + 0 Pending + 0 Skipped + 0 N/A = 256
 unit_function_list:
 - function_code: IAM-FN-F2C8B8BC
   service_code: IAM

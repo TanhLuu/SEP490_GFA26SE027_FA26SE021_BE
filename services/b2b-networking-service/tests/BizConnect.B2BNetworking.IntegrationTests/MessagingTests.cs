@@ -80,9 +80,18 @@ public sealed class MessagingTests
         var delivered = await Ack(b, pair.B, c.ConversationId, text.MessageId, "delivered");
         Assert.Equal(delivered, await Ack(b, pair.B, c.ConversationId, text.MessageId, "delivered"));
         Assert.Equal(2, (await b.GetFromJsonAsync<UnreadCountView>(Unread(pair.B)))!.Count);
+        var senderDelivered = (await a.GetFromJsonAsync<PagedResult<MessageView>>(Messages(pair.A, c.ConversationId)))!.Items.Single(x => x.MessageId == text.MessageId);
+        Assert.Equal(delivered, senderDelivered.PartnerReceipt); Assert.Null(senderDelivered.OwnReceipt);
+        Assert.Equal(HttpStatusCode.Forbidden, (await a.PostAsync(AckRoute(pair.A, c.ConversationId, text.MessageId, "read"), null)).StatusCode);
         var read = await Ack(b, pair.B, c.ConversationId, text.MessageId, "read");
         Assert.Equal(delivered.DeliveredAt, read.DeliveredAt); Assert.True(read.DeliveredAt <= read.ReadAt);
         Assert.Equal(read, await Ack(b, pair.B, c.ConversationId, text.MessageId, "read"));
+        var senderRead = (await a.GetFromJsonAsync<PagedResult<MessageView>>(Messages(pair.A, c.ConversationId)))!.Items.Single(x => x.MessageId == text.MessageId);
+        Assert.Equal(read, senderRead.PartnerReceipt);
+        var recipientRead = (await b.GetFromJsonAsync<PagedResult<MessageView>>(Messages(pair.B, c.ConversationId)))!.Items.Single(x => x.MessageId == text.MessageId);
+        Assert.Equal(read, recipientRead.OwnReceipt); Assert.Null(recipientRead.PartnerReceipt);
+        using var otherSender = Client(f, pair.A);
+        Assert.Null((await otherSender.GetFromJsonAsync<PagedResult<MessageView>>(Messages(pair.A, c.ConversationId)))!.Items.Single(x => x.MessageId == text.MessageId).PartnerReceipt);
         Assert.Equal(1, (await b.GetFromJsonAsync<UnreadCountView>(Unread(pair.B)))!.Count);
         using var anotherAccount = Client(f, pair.B);
         Assert.Equal(2, (await anotherAccount.GetFromJsonAsync<UnreadCountView>(Unread(pair.B)))!.Count);

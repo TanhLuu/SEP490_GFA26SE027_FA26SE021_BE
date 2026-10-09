@@ -66,6 +66,7 @@ public interface INetworkingRepository
     void Add(ConnectionContext context);
     void Add(ConnectionHistory history);
     Task<IntroductionView?> GetIntroductionViewAsync(Guid company, Guid id, CancellationToken ct);
+    Task<PagedResult<IntroductionView>> ListSentIntroductionsAsync(Guid tenant, string? status, int page, int size, CancellationToken ct);
     Task<PagedResult<IntroductionView>> ListIntroductionsAsync(Guid company, string? status, int page, int size, CancellationToken ct);
     Task<ConnectionDetailView?> GetConnectionViewAsync(Guid company, Guid id, int page, int size, CancellationToken ct);
     Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct);

@@ -92,3 +92,17 @@ public sealed class GetSavedOpportunitiesHandler(ICurrentActor actor, IOpportuni
         return repository.GetSavedAsync(account, request.CompanyId, request.ObjectType, request.Page, request.PageSize, clock.UtcNow, ct);
     }
 }
+
+public sealed record GetSentOpportunityInvitationsQuery(Guid TenantId, Guid? OpportunityId = null, string? Status = null, int Page = 1, int PageSize = 20) : IRequest<PagedResult<InvitationView>>;
+public sealed class GetSentOpportunityInvitationsHandler(IAssociationOpportunityAccess access, IOpportunityRepository repository)
+    : IRequestHandler<GetSentOpportunityInvitationsQuery, PagedResult<InvitationView>>
+{
+    public Task<PagedResult<InvitationView>> Handle(GetSentOpportunityInvitationsQuery r, CancellationToken ct)
+    {
+        access.RequireManager(r.TenantId);
+        _ = new Pagination(r.Page, r.PageSize).Offset;
+        if (r.OpportunityId == Guid.Empty || r.Status is not null && !new[] { "PENDING", "ACCEPTED", "DECLINED", "CANCELLED" }.Contains(r.Status))
+            throw new RequestFailure(400, "INVALID_INVITATION_FILTER");
+        return repository.GetSentInvitationsAsync(r.TenantId, r.OpportunityId, r.Status, r.Page, r.PageSize, ct);
+    }
+}

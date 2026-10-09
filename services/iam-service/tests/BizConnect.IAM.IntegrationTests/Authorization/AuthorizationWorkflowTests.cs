@@ -214,6 +214,16 @@ public sealed partial class AuthorizationWorkflowTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, grant.StatusCode);
         var assignment = (await grant.Content.ReadFromJsonAsync<AssignmentView>(Json))!;
         Assert.Contains("iam.roles.read", (await staffClient.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/permissions" + query, Json))!.Permissions);
+        if (code == "ASSOCIATION_ADMIN") {
+            var adminDiscovery = (await client.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/tenant-access", Json))!;
+            Assert.Equal(target.Id,adminDiscovery.ScopeId);Assert.Equal(ScopeType.TENANT,adminDiscovery.ScopeType);
+            Assert.Contains(adminDiscovery.Roles,x=>x.Code=="ASSOCIATION_ADMIN"&&x.Type=="SYSTEM");
+            staffClient.DefaultRequestHeaders.Add("X-Tenant",Guid.NewGuid().ToString());
+            staffClient.DefaultRequestHeaders.Add("X-Role","SUPER_ADMIN");
+            var discovery=(await staffClient.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/tenant-access?tenantId="+Guid.NewGuid(),Json))!;
+            Assert.Equal(target.Id,discovery.ScopeId);Assert.Contains(discovery.Roles,x=>x.Code==role.Code&&x.Type=="CUSTOM");
+            Assert.Contains("iam.roles.read",discovery.Permissions);
+        } else Assert.Equal(HttpStatusCode.NoContent,(await staffClient.GetAsync("/api/accounts/me/tenant-access")).StatusCode);
         Assert.Empty((await staffClient.GetFromJsonAsync<EffectivePermissions>($"/api/accounts/me/permissions?scopeType={target.Type}&scopeId={Guid.NewGuid()}", Json))!.Permissions);
         var other = await Admin(code);
         var otherRole = await Create(other);
@@ -229,10 +239,12 @@ public sealed partial class AuthorizationWorkflowTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/role-assignments/{assignment.AssignmentId}/revoke", new { version = assignment.Version, reason = "Removed" })).StatusCode);
         Assert.Empty((await staffClient.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/permissions" + query, Json))!.Permissions);
+        Assert.Equal(HttpStatusCode.NoContent,(await staffClient.GetAsync("/api/accounts/me/tenant-access")).StatusCode);
         var again = await client.PostAsJsonAsync("/api/role-assignments", new { staff.AccountId, role.RoleId, targetScopeType = target.Type.ToString(), targetScopeId = target.Id });
         Assert.Equal(HttpStatusCode.Created, again.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/roles/{role.RoleId}/deactivate", new { version = role.Version })).StatusCode);
         Assert.Empty((await staffClient.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/permissions" + query, Json))!.Permissions);
+        Assert.Equal(HttpStatusCode.NoContent,(await staffClient.GetAsync("/api/accounts/me/tenant-access")).StatusCode);
         var reactivate = await client.PostAsJsonAsync($"/api/roles/{role.RoleId}/activate", new { version = role.Version + 1 });
         Assert.Equal(HttpStatusCode.OK, reactivate.StatusCode);
         await using (var db = fixture.CreateContext())
@@ -242,5 +254,6 @@ public sealed partial class AuthorizationWorkflowTests : IAsyncLifetime
         }
 
         Assert.Empty((await staffClient.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/permissions" + query, Json))!.Permissions);
+        Assert.Equal(HttpStatusCode.NoContent,(await staffClient.GetAsync("/api/accounts/me/tenant-access")).StatusCode);
     }
 }
