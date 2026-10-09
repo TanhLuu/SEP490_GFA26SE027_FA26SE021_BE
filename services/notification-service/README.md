@@ -42,13 +42,13 @@ POST /api/admin/email-configuration/test kiểm tra saved config, connect/TLS/au
 
 ## Chạy Development
 
-Local Development: `https://localhost:5800`; Swagger UI: `https://localhost:5800/swagger/index.html`; JSON: `https://localhost:5800/swagger/v1/swagger.json`, chỉ Development.
+Local Development: `https://localhost:5700`; Swagger UI: `https://localhost:5700/swagger/index.html`; JSON: `https://localhost:5700/swagger/v1/swagger.json`, chỉ Development.
 
-Docker HTTPS opt-in: `deploy/docker-compose.notification-https.yml`, host `5800` → HTTPS `8081` (`5800:8081`); internal HTTP `8080` stays available at `http://notification-service:8080`. Base Compose without the override retains HTTP-only `5800:8080` when no external certificate is supplied; it is a fallback, not the canonical manual Swagger setup. No redirect added: local profile has only HTTPS, and conditional HttpsRedirection remains disabled for internal Docker traffic. Gateway local target is HTTPS localhost:5800; Docker override explicitly keeps HTTP notification-service:8080. No Gateway5000/IAM5100 port change.
+Docker HTTPS opt-in: `deploy/docker-compose.notification-https.yml`, host `5700` → HTTPS `8081` (`5700:8081`); internal HTTP `8080` stays available at `http://notification-service:8080`. Base Compose without the override retains HTTP-only `5701:8080` when no external certificate is supplied; it is a fallback, not the canonical manual Swagger setup. No redirect added: local profile has only HTTPS, and conditional HttpsRedirection remains disabled for internal Docker traffic. Gateway local target is HTTPS localhost:5700; Docker override explicitly keeps HTTP notification-service:8080. No Gateway5000/IAM5100 port change.
 
 Local prerequisite: `dotnet dev-certs https --check --trust` checks only; if needed, the developer runs `dotnet dev-certs https --trust` to install trust. This audit found an already trusted certificate and did not install trust/export a private key. Docker requires an externally supplied readable PFX and password: NOTIFICATION_HTTPS_CERT_PATH / NOTIFICATION_HTTPS_CERT_PASSWORD, represented in docs only as <NOTIFICATION_HTTPS_CERT_PATH> / <NOTIFICATION_HTTPS_CERT_PASSWORD>. Mount read-only at /https/notification.pfx, grant container app least-privilege read access; never put key/password in image, source, appsettings or report. **Docker HTTPS runtime: BLOCKED — DEVELOPMENT CERTIFICATE NOT SUPPLIED.** No TLS-validation bypass.
 
-Container health probe http://localhost:8080/health; host probes use https://localhost:5800/health, /health/live, /health/ready. Public inventory10 paths/12 operations; health riêng /health, /health/live, /health/ready. Live không phụ thuộc DB/SMTP; readiness kiểm tra DB/migrations, không SMTP/key/IAM Internet.
+Container health probe http://localhost:8080/health; host probes use https://localhost:5700/health, /health/live, /health/ready. Public inventory10 paths/12 operations; health riêng /health, /health/live, /health/ready. Live không phụ thuộc DB/SMTP; readiness kiểm tra DB/migrations, không SMTP/key/IAM Internet.
 
 Supply ngoài source qua environment, Development user-secrets (API ID BizConnect-Notification-LocalDevelopment) hoặc deployment secret store:
 

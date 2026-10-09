@@ -2,7 +2,7 @@
 
 Mở **https://localhost:5100/swagger/index.html**. Chọn API → **Try it out** → điền body/query → **Execute**. Làm bước `NEXT` sau khi nhận đúng kết quả.
 
-**URL đã đối chiếu:** attachment ghi HTTP5100 nhưng `launchSettings.json`, Ocelot local và [checklist hiện tại](IAM-SWAGGER-TEST-GUIDE.md) dùng **HTTPS5100**. Swagger JSON: `https://localhost:5100/swagger/v1/swagger.json`. Docker vẫn publish `5100:8080`, HTTP bên trong container; runbook này dùng profile Visual Studio/CLI local, không đổi port.
+**URL đã đối chiếu:** attachment ghi HTTP5100 nhưng `launchSettings.json`, Ocelot local và [checklist hiện tại](IAM-SWAGGER-TEST-GUIDE.md) dùng **HTTPS5100**. Swagger JSON: `https://localhost:5100/swagger/v1/swagger.json`. Docker vẫn publish `5101:8080`, HTTP bên trong container; runbook này dùng profile Visual Studio/CLI local, không đổi port.
 
 ## Working Values — lưu tạm khi thao tác
 

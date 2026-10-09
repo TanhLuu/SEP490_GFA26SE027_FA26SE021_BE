@@ -37,20 +37,20 @@ No startup database creation or migrations run. HTTPS redirection is opt-in via
 
 ## Local Development
 
-Profile `BizConnect.IAM.API` trong `Properties/launchSettings.json` chạy Development với các URL cố định:
+Profile `https` trong `Properties/launchSettings.json` chạy Development với các URL cố định:
 
 | Mục đích | URL |
 | --- | --- |
 | Direct API / debug backend | https://localhost:5100 |
 | Swagger | https://localhost:5100/swagger/index.html |
 | HTTPS local / Gateway downstream | https://localhost:5100 |
-| Gateway cho Web/Mobile | http://localhost:5000/iam |
-| Docker host IAM (Compose) | http://localhost:5100 |
+| Gateway cho Web/Mobile | http://localhost:5001/iam |
+| Docker host IAM (Compose) | http://localhost:5101 |
 | Docker internal IAM | http://iam-service:8080 |
 
 Visual Studio mở `https://localhost:5100/swagger/index.html` khi F5 với profile này. OpenAPI JSON: `https://localhost:5100/swagger/v1/swagger.json`. HTTPS dùng ASP.NET Core development certificate mặc định; nếu máy chưa trust, chạy `dotnet dev-certs https --trust`. Không export/commit certificate hoặc private key. Kiểm tra `GET https://localhost:5100/health` và `GET https://localhost:5100/api/system/info`.
 
-Gateway local dùng `DownstreamScheme=https`, target `localhost:5100`; public route `/iam/{everything}` không đổi. Compose ghi đè scheme thành HTTP và target thành `iam-service:8080`, port publish giữ `5100:8080`. Chạy IAM local hoặc Docker từng mode một vì cùng dùng host port5100. FE dùng Gateway; direct IAM dành cho backend development/debugging. `GlobalConfiguration:BaseUrl` mô tả URL Gateway; lệnh chạy Gateway phải bind `--urls http://localhost:5000`.
+Gateway local dùng `DownstreamScheme=https`, target `localhost:5100`; public route `/iam/{everything}` không đổi. Compose ghi đè scheme thành HTTP và target thành `iam-service:8080`, port publish giữ `5101:8080`. Chạy IAM local hoặc Docker từng mode một vì cùng dùng host port5100. FE dùng Gateway; direct IAM dành cho backend development/debugging. `GlobalConfiguration:BaseUrl` mô tả URL Gateway; lệnh chạy Gateway phải bind `--urls http://localhost:5001`.
 
 `Jwt:Issuer` Development là `https://localhost:5100`, một định danh để ký/validate token, không phải cấu hình listener hoặc target Gateway. Đổi issuer local làm token phát hành với issuer cũ không còn hợp lệ; login lại. Environment/user-secrets có thể override issuer, cần dùng cùng giá trị cho bên ký và validate.
 

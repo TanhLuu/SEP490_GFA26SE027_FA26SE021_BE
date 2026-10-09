@@ -8,7 +8,7 @@ dotnet dev-certs https --check --trust
 dotnet run --project src/BizConnect.Notification.API --no-build --launch-profile https
 ```
 
-Swagger: `https://localhost:5800/swagger/index.html`; JSON: `https://localhost:5800/swagger/v1/swagger.json`. Docker HTTPS host5800/container8081 khi có external PFX; internal HTTP8080. Không chạy local và Docker cùng lúc trên5800. Nếu chưa build/migrate, dùng sequence bên dưới.
+Swagger: `https://localhost:5700/swagger/index.html`; JSON: `https://localhost:5700/swagger/v1/swagger.json`. Docker HTTPS host5700/container8081 khi có external PFX; internal HTTP8080. Không chạy local và Docker cùng lúc trên5700. Nếu chưa build/migrate, dùng sequence bên dưới.
 
 Sequence này là hướng dẫn manual, không phải evidence human UAT. SMTP và Notification-side HTTP adapters đã triển khai; IAM caller adapter là external dependency, không thuộc branch này; **external SMTP BLOCKED — CREDENTIAL NOT SUPPLIED**, mailbox NOT VERIFIED và **frontend route BLOCKED / NOT FOUND IN REPOSITORY**. Automated evidence nằm trong master source.
 
@@ -35,7 +35,7 @@ External settings: ConnectionStrings__DefaultConnection, CredentialEncryption__C
 
 1. Start PostgreSQL hiện có, kiểm tra5432/application identities; không recreate public DB.
 2. Cấp IamIdentity__BaseUrl của IAM được triển khai riêng (local HTTP5100 theo convention; HTTPS ngoài Development). Scaffold IAM trong branch này không chứa login/caller implementation; không build/copy IAM để chạy Notification tests.
-3. Từ Notification service: restore/build, áp dụng ba migrations bằng application identity nếu cần, rồi start HTTPS5800. Không startup auto-migration.
+3. Từ Notification service: restore/build, áp dụng ba migrations bằng application identity nếu cần, rồi start HTTPS5700. Không startup auto-migration.
 
 ```powershell
 dotnet restore BizConnect.Notification.sln
@@ -47,7 +47,7 @@ dotnet dev-certs https --check --trust
 dotnet run --project src/BizConnect.Notification.API --no-build --launch-profile https
 ```
 
-4. Mở https://localhost:5800/swagger/index.html và https://localhost:5800/swagger/v1/swagger.json. GET https://localhost:5800/health, https://localhost:5800/health/live, https://localhost:5800/health/ready của Notification; live không SMTP/DB, ready cần schema/DB. Notification SystemInfo trả SMTP_TRANSPORT_IMPLEMENTED và externalSmtpVerification=NOT_VERIFIED.
+4. Mở https://localhost:5700/swagger/index.html và https://localhost:5700/swagger/v1/swagger.json. GET https://localhost:5700/health, https://localhost:5700/health/live, https://localhost:5700/health/ready của Notification; live không SMTP/DB, ready cần schema/DB. Notification SystemInfo trả SMTP_TRANSPORT_IMPLEMENTED và externalSmtpVerification=NOT_VERIFIED.
 5. Login IAM bằng account SUPER_ADMIN hợp lệ.
 6. Hoàn thành MFA theo challenge IAM trả về; không bỏ qua enrollment/challenge.
 7. Lấy accessToken, không copy vào report/log; vào Notification /swagger/index.html →Authorize bằng JWT.
@@ -101,8 +101,8 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.external.ym
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.external.yml -f deploy/docker-compose.notification-https.yml up -d --no-deps notification-service
 ```
 
-Chỉ start Notification, không tạo DB hoặc start IAM/service khác. HTTPS host5800:8081; internal HTTP8080, http://notification-service:8080. Canonical browser https://localhost:5800/swagger/index.html; host health https://localhost:5800/health. Container probe dùng http://localhost:8080/health; Dockerfile/Compose chưa khai báo HEALTHCHECK tự động. Gateway Docker dùng HTTP notification-service:8080; Gateway local dùng HTTPS localhost:5800. Conditional HTTPS redirection vẫn tắt cho internal HTTP, không tạo redirect loop.
+Chỉ start Notification, không tạo DB hoặc start IAM/service khác. HTTPS host5700:8081; internal HTTP8080, http://notification-service:8080. Canonical browser https://localhost:5700/swagger/index.html; host health https://localhost:5700/health. Container probe dùng http://localhost:8080/health; Dockerfile/Compose chưa khai báo HEALTHCHECK tự động. Gateway Docker dùng HTTP notification-service:8080; Gateway local dùng HTTPS localhost:5700. Conditional HTTPS redirection vẫn tắt cho internal HTTP, không tạo redirect loop.
 
-Không có external PFX/password: bỏ HTTPS override để base Compose vẫn chạy HTTP8080 với mapping5800:8080; đó là HTTP fallback, không bằng chứng HTTPS. Current Docker HTTPS configuration CONFIGURED, runtime **BLOCKED — DEVELOPMENT CERTIFICATE NOT SUPPLIED**. Local Development certificate trong Windows store không tự xuất hiện trong container; không bypass validation. Fresh local HTTPS validation và fresh Docker internal HTTP results nằm ở master §6. Dừng owned local process trước khi Docker bind5800.
+Không có external PFX/password: bỏ HTTPS override để base Compose vẫn chạy HTTP8080 với mapping5700:8080; đó là HTTP fallback, không bằng chứng HTTPS. Current Docker HTTPS configuration CONFIGURED, runtime **BLOCKED — DEVELOPMENT CERTIFICATE NOT SUPPLIED**. Local Development certificate trong Windows store không tự xuất hiện trong container; không bypass validation. Fresh local HTTPS validation và fresh Docker internal HTTP results nằm ở master §6. Dừng owned local process trước khi Docker bind5700.
 
 **Notification uses gRPC with IAM: NO.** Source/project/generated-package audit finds no gRPC packages, .proto, AddGrpc/MapGrpcService, GrpcChannel/CallInvoker or application/grpc configuration. Admin authority: HttpClient JSON GET `/api/accounts/me` and GET `/api/accounts/me/permissions?scopeType=PLATFORM`; inbound delivery: protected controller POST `/api/internal/email-deliveries`, hidden from Swagger. Both boundaries are REST/HTTP(S), not gRPC. HTTPS required outside Development by existing auth policy. IAM caller remains external; no IAM implementation, project reference or direct iam_db access.

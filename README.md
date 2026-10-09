@@ -57,25 +57,25 @@ README.md
 
 ## Services and routes
 
-| Service | Database | Database role | Docker published port | Gateway prefix |
+| Service | Database | Database role | Docker published HTTP port | Gateway prefix |
 | --- | --- | --- | --- | --- |
-| IAM | iam_db | iam_user | 5100 | /iam |
-| PlatformTenant | platform_tenant_db | platform_tenant_user | 5101 | /platform-tenant |
-| CompanyMembership | company_membership_db | company_membership_user | 5102 | /company-membership |
-| CommunityEvent | community_event_db | community_event_user | 5103 | /community-event |
-| B2BNetworking | b2b_networking_db | b2b_networking_user | 5104 | /b2b-networking |
-| BillingPayment | billing_payment_db | billing_payment_user | 5105 | /billing-payment |
-| Notification | notification_db | notification_user | 5800 | /notification |
-| InsightsAudit | insights_audit_db | insights_audit_user | 5107 | /insights-audit |
+| IAM | iam_db | iam_user | 5101 | /iam |
+| PlatformTenant | platform_tenant_db | platform_tenant_user | 5201 | /platform-tenant |
+| CompanyMembership | company_membership_db | company_membership_user | 5301 | /company-membership |
+| CommunityEvent | community_event_db | community_event_user | 5401 | /community-event |
+| B2BNetworking | b2b_networking_db | b2b_networking_user | 5501 | /b2b-networking |
+| BillingPayment | billing_payment_db | billing_payment_user | 5601 | /billing-payment |
+| Notification | notification_db | notification_user | 5701 | /notification |
+| InsightsAudit | insights_audit_db | insights_audit_user | 5801 | /insights-audit |
 | AI (private service) | ai_db | ai_user | - | Internal only; no public Gateway route |
 
 Gateway local development uses `https://localhost:5000` (HTTPS launch profile).
-Docker uses HTTP `5000:8080`. For example, `/iam/api/system/info` forwards to IAM
+Docker uses HTTP `5001:8080`. For example, `/iam/api/system/info` forwards to IAM
 `/api/system/info`, and `/iam/health` forwards to IAM `/health`.
 Gateway `/health` reports its own process health.
 Direct IAM Development and Swagger use HTTPS `https://localhost:5100`.
 Local Ocelot targets IAM over HTTPS `localhost:5100`; Compose overrides the scheme to HTTP and target to `iam-service:8080`.
-Docker publishes IAM on HTTP `localhost:5100`; local IAM and Docker share the host port and run separately.
+Docker publishes IAM on HTTP `localhost:5101`; native and Docker deployments run separately.
 Gateway health reports process state; completed services expose separate database readiness checks.
 Gateway forwards Authorization and X-Correlation-ID; downstream services authorize requests.
 Public internal paths for all service families return 404 before proxying.
@@ -83,7 +83,7 @@ CORS uses exact configured origins with an empty default; the frontend origin is
 Gateway rate limiting and downstream timeout overrides are opt-in configuration facilities;
 production business numeric values are not defined. Rate limiting defaults disabled.
 Automatic retries, circuit breakers and Swagger aggregation are not implemented.
-Local downstreams use HTTPS on ports 5100-5107, except Notification on 5800.
+Native downstream HTTPS ports are 5100,5200,5300,5400,5500,5600,5700,5800; their HTTP ports are HTTPS+1.
 Docker uses HTTP service DNS on port 8080. Completed IAM/Platform/Company/Notification/Billing/AI
 integration settings are supplied through `deploy/docker-compose.completed-services.yml`.
 See [Gateway documentation](gateway/README.md) for evidence and current test results.
@@ -138,8 +138,8 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.yml down
 
 Copy the example only if `deploy/.env` does not already exist. The example values are local
 development placeholders. Supply real credentials outside source control for other environments.
-PostgreSQL is exposed only on `127.0.0.1:5432`; Gateway is on 5000;
-API host mappings are 5100-5107 except Notification on 5800.
+PostgreSQL is exposed only on `127.0.0.1:5432`; Gateway HTTP is on5001;
+API published HTTP ports are5101,5201,5301,5401,5501,5601,5701,5801.
 AI runs privately via the completed-services Compose overlay; no public Gateway route.
 
 PostgreSQL 18 stores data in the named `postgres18-data` volume mounted at
@@ -184,7 +184,7 @@ IAM requires its [local secrets configuration](services/iam-service/README.md#lo
 Direct IAM Swagger: `https://localhost:5100/swagger/index.html`; health: `https://localhost:5100/health`.
 The profile binds HTTPS `localhost:5100` for Swagger and Gateway routing. If needed, trust the standard
 ASP.NET Core development certificate with `dotnet dev-certs https --trust`; do not commit certificates.
-Frontend uses the Gateway base URL `http://localhost:5000/iam` for IAM routes.
+Frontend uses the Gateway base URL `http://localhost:5001/iam` for IAM routes.
 Run IAM through Visual Studio/CLI or Docker at a time: both execution modes use host port 5100.
 
 Start other APIs on their listed ports as needed. Local `ocelot.json` targets localhost;

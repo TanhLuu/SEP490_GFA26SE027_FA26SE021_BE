@@ -11859,7 +11859,7 @@ services:
       - await new FeePolicyTests().Policy_ExactZeroOneDto_RejectsContradictionsMalformedFieldsAndFailureStatuses();
       - new MembershipBillingRulesTests().OnlyActiveMembershipSatisfiesActiveCapabilities_AndClosedFinancialStatusesAreRecognized();
       - new MembershipBillingRulesTests().InvoiceCorrelationRejectsEveryMaterialMismatchWithoutFinancialAuthority();
-      - using var handler = new Response(); using var client = new BillingMembershipFeeClient(new HttpClient(handler), new Credentials(), "https://localhost:5105");
+      - using var handler = new Response(); using var client = new BillingMembershipFeeClient(new HttpClient(handler), new Credentials(), "https://localhost:5600");
       - var tenant = Guid.NewGuid(); var tier = Guid.NewGuid(); var now = DateTimeOffset.UtcNow;
       - handler.Body = new { feeRequired = true, chargeRuleId = Guid.NewGuid(), evaluatedAt = now }; Assert.Equal(1, await client.ApplicableRuleCountAsync(tenant,
         tier, now, default));
@@ -12582,7 +12582,7 @@ services:
           {
               using var rsa = RSA.Create(2048); using var wire = new Wire(rsa);
               var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> {
-                  ["AiContext:BaseUrl"]="https://localhost:58080",["AiContext:AllowedAuthority"]="localhost:58080",
+                  ["AiContext:BaseUrl"]="https://localhost:5901",["AiContext:AllowedAuthority"]="localhost:5901",
                   ["AiServiceAuthentication:Issuer"]="controlled-company-authority",["AiServiceAuthentication:Audience"]="ai-service",
                   ["AiServiceAuthentication:KeyId"]="controlled",["AiServiceAuthentication:PrivateKeyPem"]=rsa.ExportPkcs8PrivateKeyPem() }).Build();
               using var client = new AiMembershipProjectionClient(new HttpClient(wire),config,TimeProvider.System);
@@ -12590,9 +12590,9 @@ services:
               await client.SendAsync(row,default); Assert.Equal(1,wire.Calls);
               config["AiContext:BaseUrl"]="https://unapproved.invalid";
               Assert.Equal("AI_SYNC_NOT_CONFIGURED",(await Assert.ThrowsAsync<BusinessException>(()=>client.SendAsync(row,default))).Code);
-              config["AiContext:BaseUrl"]="http://localhost:58080";
+              config["AiContext:BaseUrl"]="http://localhost:5901";
               await Assert.ThrowsAsync<BusinessException>(()=>client.SendAsync(row,default));
-              config["AiContext:BaseUrl"]="https://localhost:58080"; config["AiServiceAuthentication:PrivateKeyPem"]=rsa.ExportSubjectPublicKeyInfoPem();
+              config["AiContext:BaseUrl"]="https://localhost:5901"; config["AiServiceAuthentication:PrivateKeyPem"]=rsa.ExportSubjectPublicKeyInfoPem();
               await Assert.ThrowsAsync<BusinessException>(()=>client.SendAsync(row,default)); Assert.Equal(1,wire.Calls);
           }
     composed_assertion_steps: []
@@ -35243,8 +35243,8 @@ services:
                   Assert.Contains($"Routes__{i}__DownstreamHostAndPorts__0__Port: \"8080\"", compose);
                   Assert.Contains("ENV ASPNETCORE_HTTP_PORTS=8080", RepositoryFiles.Read($"services/{services[i]}/Dockerfile"));
               }
-              Assert.Contains("\"5000:8080\"", compose);
-              Assert.Contains("\"5800:8080\"", compose);
+              Assert.Contains("\"5001:8080\"", compose);
+              Assert.Contains("\"5700:8080\"", compose);
               Assert.DoesNotContain("  ai-service:", compose);
               Assert.Contains("ENV ASPNETCORE_HTTP_PORTS=8080", RepositoryFiles.Read("gateway/src/BizConnect.Gateway/Dockerfile"));
           }
@@ -35339,7 +35339,7 @@ services:
             Routes__7__DownstreamHostAndPorts__0__Host: insights-audit-service
             Routes__7__DownstreamHostAndPorts__0__Port: "8080"
           ports:
-            - "5000:8080"
+            - "5001:8080"
           depends_on:
             - iam-service
             - platform-tenant-service
@@ -35379,7 +35379,7 @@ services:
             Jwt__PublicKeyPem: "${IAM_JWT_PUBLIC_KEY_PEM:-}"
             Jwt__IamBaseUrl: "${IAM_HTTPS_BASE_URL:-}"
           ports:
-            - "5101:8080"
+            - "5200:8080"
           depends_on:
             postgres:
               condition: service_healthy
@@ -35403,7 +35403,7 @@ services:
             RabbitMQ__BillingPublisherUser: ${RABBITMQ_BILLING_USER:-}
             RabbitMQ__TlsEnabled: "false"
           ports:
-            - "5102:8080"
+            - "5300:8080"
           depends_on:
             rabbitmq:
               condition: service_healthy
@@ -35439,7 +35439,7 @@ services:
             AiServiceAuthentication__KeyId: "${COMMUNITY_AI_SERVICE_KEY_ID:-}"
             AiServiceAuthentication__PrivateKeyPem: "${COMMUNITY_AI_SERVICE_PRIVATE_KEY_PEM:-}"
           ports:
-            - "5103:8080"
+            - "5400:8080"
           depends_on:
             postgres:
               condition: service_healthy
@@ -35452,7 +35452,7 @@ services:
             ASPNETCORE_ENVIRONMENT: Development
             ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=b2b_networking_db;Username=b2b_networking_user;Password=${B2B_NETWORKING_DB_PASSWORD:-b2b_networking_dev_password}"
           ports:
-            - "5104:8080"
+            - "5500:8080"
           depends_on:
             postgres:
               condition: service_healthy
@@ -35474,7 +35474,7 @@ services:
             Workers__Outbox__Enabled: ${BILLING_OUTBOX_ENABLED:-false}
             ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=billing_payment_db;Username=billing_payment_user;Password=${BILLING_PAYMENT_DB_PASSWORD:-billing_payment_dev_password}"
           ports:
-            - "5105:8080"
+            - "5600:8080"
           depends_on:
             rabbitmq:
               condition: service_healthy
@@ -35489,7 +35489,7 @@ services:
             ASPNETCORE_ENVIRONMENT: Development
             ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=notification_db;Username=notification_user;Password=${NOTIFICATION_DB_PASSWORD:-notification_dev_password}"
           ports:
-            - "5800:8080"
+            - "5700:8080"
           depends_on:
             postgres:
               condition: service_healthy
@@ -35502,7 +35502,7 @@ services:
             ASPNETCORE_ENVIRONMENT: Development
             ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=insights_audit_db;Username=insights_audit_user;Password=${INSIGHTS_AUDIT_DB_PASSWORD:-insights_audit_dev_password}"
           ports:
-            - "5107:8080"
+            - "5800:8080"
           depends_on:
             postgres:
               condition: service_healthy
@@ -35525,8 +35525,8 @@ services:
     - 'Required predicate: Assert.Contains($"Routes__{i}__DownstreamScheme: http", compose).'
     - 'Required predicate: Assert.Contains($"Routes__{i}__DownstreamHostAndPorts__0__Port: \"8080\"", compose).'
     - 'Required predicate: Assert.Contains("ENV ASPNETCORE_HTTP_PORTS=8080", RepositoryFiles.Read($"services/{services[i]}/Dockerfile")).'
-    - 'Required predicate: Assert.Contains("\"5000:8080\"", compose).'
-    - 'Required predicate: Assert.Contains("\"5800:8080\"", compose).'
+    - 'Required predicate: Assert.Contains("\"5001:8080\"", compose).'
+    - 'Required predicate: Assert.Contains("\"5700:8080\"", compose).'
     - 'Excluded from output/state: " ai-service:", compose.'
     - 'Required predicate: Assert.Contains("ENV ASPNETCORE_HTTP_PORTS=8080", RepositoryFiles.Read("gateway/src/BizConnect.Gateway/Dockerfile")).'
     test_case_type: ABNORMAL
@@ -35673,7 +35673,7 @@ services:
               var routes = json.RootElement.GetProperty("Routes").EnumerateArray().ToArray();
               string[] prefixes = ["iam", "platform-tenant", "company-membership", "community-event",
                   "b2b-networking", "billing-payment", "notification", "insights-audit"];
-              int[] ports = [5100, 5101, 5102, 5103, 5104, 5105, 5800, 5107];
+              int[] ports = [5100, 5200, 5300, 5400, 5500, 5600, 5700, 5800];
               Assert.Equal(prefixes.Length, routes.Length);
               Assert.Equal(routes.Length, routes.Select(r => r.GetProperty("UpstreamPathTemplate").GetString())
                   .Distinct(StringComparer.OrdinalIgnoreCase).Count());
@@ -35729,7 +35729,7 @@ services:
             "DownstreamHostAndPorts": [
               {
                 "Host": "localhost",
-                "Port": 5101
+                "Port": 5200
               }
             ]
           },
@@ -35741,7 +35741,7 @@ services:
             "DownstreamHostAndPorts": [
               {
                 "Host": "localhost",
-                "Port": 5102
+                "Port": 5300
               }
             ]
           },
@@ -35753,7 +35753,7 @@ services:
             "DownstreamHostAndPorts": [
               {
                 "Host": "localhost",
-                "Port": 5103
+                "Port": 5400
               }
             ]
           },
@@ -35765,7 +35765,7 @@ services:
             "DownstreamHostAndPorts": [
               {
                 "Host": "localhost",
-                "Port": 5104
+                "Port": 5500
               }
             ]
           },
@@ -35777,7 +35777,7 @@ services:
             "DownstreamHostAndPorts": [
               {
                 "Host": "localhost",
-                "Port": 5105
+                "Port": 5600
               }
             ]
           },
@@ -35789,7 +35789,7 @@ services:
             "DownstreamHostAndPorts": [
               {
                 "Host": "localhost",
-                "Port": 5800
+                "Port": 5700
               }
             ]
           },
@@ -35801,7 +35801,7 @@ services:
             "DownstreamHostAndPorts": [
               {
                 "Host": "localhost",
-                "Port": 5107
+                "Port": 5800
               }
             ]
           }
@@ -45850,9 +45850,9 @@ source_snapshots:
           public async Task RuntimeCredentialAndDestinationBoundaries_FailClosedWithoutSending()
           {
               using var handler = new ControlledBilling(); var request = Request();
-              using var missing = new BillingMembershipFeeClient(new HttpClient(handler, false), new UnconfiguredBillingCallCredentials(), "https://localhost:5105");
+              using var missing = new BillingMembershipFeeClient(new HttpClient(handler, false), new UnconfiguredBillingCallCredentials(), "https://localhost:5600");
               Assert.Equal("BILLING_TRUSTED_AUTHENTICATION_NOT_CONFIGURED", (await Assert.ThrowsAsync<BusinessException>(() => missing.CreateAsync(request, default))).Code);
-              foreach (var destination in new[] { "http://localhost:5105", "https://example.invalid:5105", "https://localhost:5105/path", "https://localhost:5105/?q=value" })
+              foreach (var destination in new[] { "http://localhost:5600", "https://example.invalid:5600", "https://localhost:5600/path", "https://localhost:5600/?q=value" })
               {
                   using var invalid = new BillingMembershipFeeClient(new HttpClient(handler, false), handler.Auth, destination);
                   Assert.Equal("BILLING_DEPENDENCY_NOT_CONFIGURED", (await Assert.ThrowsAsync<BusinessException>(() => invalid.CreateAsync(request, default))).Code);
@@ -45962,7 +45962,7 @@ source_snapshots:
     source_branch: feature/integration_BackendCoreExperiences-final
     source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
     kind: COMPOSED_TEST_HELPER
-    content: internal HttpClient Http() { var http = server.CreateClient(); http.BaseAddress = new Uri("https://localhost:5105"); return http;
+    content: internal HttpClient Http() { var http = server.CreateClient(); http.BaseAddress = new Uri("https://localhost:5600"); return http;
       }
   SRC-9744ff2ff405837a:
     source_path: services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/TrustedBillingTests.cs
@@ -46208,7 +46208,7 @@ source_snapshots:
       // Assertion step composed by a named risk workflow; not independently discovered.
           public async Task Policy_ExactZeroOneDto_RejectsContradictionsMalformedFieldsAndFailureStatuses()
           {
-              using var handler = new Response(); using var client = new BillingMembershipFeeClient(new HttpClient(handler), new Credentials(), "https://localhost:5105");
+              using var handler = new Response(); using var client = new BillingMembershipFeeClient(new HttpClient(handler), new Credentials(), "https://localhost:5600");
               var tenant = Guid.NewGuid(); var tier = Guid.NewGuid(); var now = DateTimeOffset.UtcNow;
               Assert.Equal(0, await client.ApplicableRuleCountAsync(tenant, tier, now, default));
               handler.Body = new { feeRequired = true, chargeRuleId = Guid.NewGuid(), evaluatedAt = now }; Assert.Equal(1, await client.ApplicableRuleCountAsync(tenant, tier, now, default));
@@ -53171,7 +53171,7 @@ source_snapshots:
             Routes__7__DownstreamHostAndPorts__0__Host: insights-audit-service
             Routes__7__DownstreamHostAndPorts__0__Port: "8080"
           ports:
-            - "5000:8080"
+            - "5001:8080"
           depends_on:
             - iam-service
             - platform-tenant-service
@@ -53211,7 +53211,7 @@ source_snapshots:
             Jwt__PublicKeyPem: "${IAM_JWT_PUBLIC_KEY_PEM:-}"
             Jwt__IamBaseUrl: "${IAM_HTTPS_BASE_URL:-}"
           ports:
-            - "5101:8080"
+            - "5200:8080"
           depends_on:
             postgres:
               condition: service_healthy
@@ -53235,7 +53235,7 @@ source_snapshots:
             RabbitMQ__BillingPublisherUser: ${RABBITMQ_BILLING_USER:-}
             RabbitMQ__TlsEnabled: "false"
           ports:
-            - "5102:8080"
+            - "5300:8080"
           depends_on:
             rabbitmq:
               condition: service_healthy
@@ -53271,7 +53271,7 @@ source_snapshots:
             AiServiceAuthentication__KeyId: "${COMMUNITY_AI_SERVICE_KEY_ID:-}"
             AiServiceAuthentication__PrivateKeyPem: "${COMMUNITY_AI_SERVICE_PRIVATE_KEY_PEM:-}"
           ports:
-            - "5103:8080"
+            - "5400:8080"
           depends_on:
             postgres:
               condition: service_healthy
@@ -53284,7 +53284,7 @@ source_snapshots:
             ASPNETCORE_ENVIRONMENT: Development
             ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=b2b_networking_db;Username=b2b_networking_user;Password=${B2B_NETWORKING_DB_PASSWORD:-b2b_networking_dev_password}"
           ports:
-            - "5104:8080"
+            - "5500:8080"
           depends_on:
             postgres:
               condition: service_healthy
@@ -53306,7 +53306,7 @@ source_snapshots:
             Workers__Outbox__Enabled: ${BILLING_OUTBOX_ENABLED:-false}
             ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=billing_payment_db;Username=billing_payment_user;Password=${BILLING_PAYMENT_DB_PASSWORD:-billing_payment_dev_password}"
           ports:
-            - "5105:8080"
+            - "5600:8080"
           depends_on:
             rabbitmq:
               condition: service_healthy
@@ -53321,7 +53321,7 @@ source_snapshots:
             ASPNETCORE_ENVIRONMENT: Development
             ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=notification_db;Username=notification_user;Password=${NOTIFICATION_DB_PASSWORD:-notification_dev_password}"
           ports:
-            - "5800:8080"
+            - "5700:8080"
           depends_on:
             postgres:
               condition: service_healthy
@@ -53334,7 +53334,7 @@ source_snapshots:
             ASPNETCORE_ENVIRONMENT: Development
             ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=insights_audit_db;Username=insights_audit_user;Password=${INSIGHTS_AUDIT_DB_PASSWORD:-insights_audit_dev_password}"
           ports:
-            - "5107:8080"
+            - "5800:8080"
           depends_on:
             postgres:
               condition: service_healthy
@@ -53409,7 +53409,7 @@ source_snapshots:
             "DownstreamHostAndPorts": [
               {
                 "Host": "localhost",
-                "Port": 5101
+                "Port": 5200
               }
             ]
           },
@@ -53421,7 +53421,7 @@ source_snapshots:
             "DownstreamHostAndPorts": [
               {
                 "Host": "localhost",
-                "Port": 5102
+                "Port": 5300
               }
             ]
           },
@@ -53433,7 +53433,7 @@ source_snapshots:
             "DownstreamHostAndPorts": [
               {
                 "Host": "localhost",
-                "Port": 5103
+                "Port": 5400
               }
             ]
           },
@@ -53445,7 +53445,7 @@ source_snapshots:
             "DownstreamHostAndPorts": [
               {
                 "Host": "localhost",
-                "Port": 5104
+                "Port": 5500
               }
             ]
           },
@@ -53457,7 +53457,7 @@ source_snapshots:
             "DownstreamHostAndPorts": [
               {
                 "Host": "localhost",
-                "Port": 5105
+                "Port": 5600
               }
             ]
           },
@@ -53469,7 +53469,7 @@ source_snapshots:
             "DownstreamHostAndPorts": [
               {
                 "Host": "localhost",
-                "Port": 5800
+                "Port": 5700
               }
             ]
           },
@@ -53481,7 +53481,7 @@ source_snapshots:
             "DownstreamHostAndPorts": [
               {
                 "Host": "localhost",
-                "Port": 5107
+                "Port": 5800
               }
             ]
           }
@@ -56472,7 +56472,7 @@ source_snapshots:
                       { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 262144 }, "https://localhost:5100", Iam.Configuration()));
                   });
               });
-              Client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost:5102") });
+              Client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost:5300") });
           }
           public async Task<string> SendAsync(HttpMethod method, string path, object? input, string? token, HttpStatusCode status)
           {
@@ -56621,7 +56621,7 @@ source_snapshots:
           public bool WrongCorrelation { get; set; }
           public Guid InvoiceId { get; } = Guid.NewGuid();
           public MembershipFeeInvoiceRequestV1? Original { get; private set; }
-          public BillingMembershipFeeClient Client() => new(new HttpClient(this, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(2) }, Auth, "https://localhost:5105");
+          public BillingMembershipFeeClient Client() => new(new HttpClient(this, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(2) }, Auth, "https://localhost:5600");
           public object Invoice(MembershipFeeInvoiceRequestV1 request) => new
           {
               invoiceId = InvoiceId, invoiceNumber = "controlled-reference", tenantId = request.TenantId,
@@ -57108,7 +57108,7 @@ source_snapshots:
           { ["BillingServiceAuthentication:Issuer"] = Issuer, ["BillingServiceAuthentication:KeyId"] = Kid,
               ["BillingServiceAuthentication:PrivateKeyPem"] = Key.ExportPkcs8PrivateKeyPem() }).Build();
           // Composed helper body is embedded in source_snapshots.SRC-905e0a0c41177061
-          internal BillingMembershipFeeClient Client() => new(Http(), new JwtBillingCallCredentials(Configuration(), TimeProvider.System), "https://localhost:5105");
+          internal BillingMembershipFeeClient Client() => new(Http(), new JwtBillingCallCredentials(Configuration(), TimeProvider.System), "https://localhost:5600");
           private async Task Handle(HttpContext context)
           {
               var bearer = context.Request.Headers.Authorization.ToString();

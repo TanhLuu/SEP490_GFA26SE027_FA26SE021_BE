@@ -1,6 +1,6 @@
 # Billing & Payment — FE Integration
 
-API local Development:https://localhost:5105;Swagger41paths45operations. ProductionSwagger404. Browser chỉ gọi public user APIs bằng IAM access token;không giữ private signing key/serviceJWT/merchant/broker credential,không gọi internal billing APIs hoặc broker.
+API local Development:https://localhost:5600;Swagger41paths45operations. ProductionSwagger404. Browser chỉ gọi public user APIs bằng IAM access token;không giữ private signing key/serviceJWT/merchant/broker credential,không gọi internal billing APIs hoặc broker.
 
 ## Authentication và context
 

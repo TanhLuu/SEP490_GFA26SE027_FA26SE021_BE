@@ -66,7 +66,7 @@ Run from this service directory:
 dotnet restore BizConnect.CommunityEvent.sln
 dotnet build BizConnect.CommunityEvent.sln --no-restore
 dotnet test BizConnect.CommunityEvent.sln --no-build
-dotnet run --project src/BizConnect.CommunityEvent.API -- --environment Development --urls http://localhost:5103
+dotnet run --project src/BizConnect.CommunityEvent.API -- --environment Development --urls http://localhost:5401
 ```
 
 Endpoints: anonymous `/health` (process liveness), anonymous `/health/ready`

@@ -16,7 +16,7 @@ public sealed class GrpcReconciliationTests
     {
         var tenant=Guid.NewGuid();var company=Guid.NewGuid();var obligation=Guid.NewGuid();var due=DateTimeOffset.UtcNow.AddDays(1);
         using var wire=new Wire(_=>Task.FromResult(Wire.Rpc(new MembershipFeeInvoiceResponse {InvoiceId=Guid.NewGuid().ToString("D"),TenantId=tenant.ToString("D"),SourceType="MEMBERSHIP_FEE",SourceId=obligation.ToString("D"),PayerType="COMPANY",PayerId=company.ToString("D"),PayeeType="TENANT",PayeeId=tenant.ToString("D"),DueAt=due.ToString("O"),Status=status})));
-        using var client=new BillingMembershipFeeClient(new HttpClient(wire),new Credentials(),"https://localhost:5105/");
+        using var client=new BillingMembershipFeeClient(new HttpClient(wire),new Credentials(),"https://localhost:5600/");
         var request=new MembershipFeeInvoiceRequestV1(obligation,tenant,company,Guid.NewGuid(),due);
         if(status=="UNKNOWN")await Assert.ThrowsAsync<BusinessException>(()=>client.CreateAsync(request,default));
         else {var result=await client.CreateAsync(request,default);Assert.Equal(status,result.Status);Assert.Equal(obligation,result.SourceId);Assert.Equal(company,result.PayerId);}
@@ -26,7 +26,7 @@ public sealed class GrpcReconciliationTests
     public async Task Billing_policy_rejection_is_terminal(StatusCode rejection)
     {
         using var wire=new Wire(_=>Task.FromResult(Wire.Rpc(code:rejection)));
-        using var client=new BillingMembershipFeeClient(new HttpClient(wire),new Credentials(),"https://localhost:5105/");
+        using var client=new BillingMembershipFeeClient(new HttpClient(wire),new Credentials(),"https://localhost:5600/");
         var error=await Assert.ThrowsAsync<BusinessException>(()=>client.ApplicableRuleCountAsync(Guid.NewGuid(),Guid.NewGuid(),DateTimeOffset.UtcNow,default));
         Assert.Equal(rejection == StatusCode.InvalidArgument ? 400 : rejection == StatusCode.FailedPrecondition ? 409 : 503,error.Status);Assert.Single(wire.Paths);
     }
@@ -34,7 +34,7 @@ public sealed class GrpcReconciliationTests
     public async Task Billing_rule_unavailable_preserves_422_without_rest_downgrade()
     {
         using var wire=new Wire(_=> {var response=Wire.Rpc(code:StatusCode.InvalidArgument); response.TrailingHeaders.Add("http-status","422");return Task.FromResult(response);});
-        using var client=new BillingMembershipFeeClient(new HttpClient(wire),new Credentials(),"https://localhost:5105/");
+        using var client=new BillingMembershipFeeClient(new HttpClient(wire),new Credentials(),"https://localhost:5600/");
         var error=await Assert.ThrowsAsync<BusinessException>(()=>client.ApplicableRuleCountAsync(Guid.NewGuid(),Guid.NewGuid(),DateTimeOffset.UtcNow,default));
         Assert.Equal(422,error.Status);Assert.Equal("BILLING_RULE_UNAVAILABLE",error.Code);Assert.Single(wire.Paths);
     }

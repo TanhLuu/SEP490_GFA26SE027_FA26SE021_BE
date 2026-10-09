@@ -20,7 +20,7 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
 {
     private Uri Destination(string path = "")
     {
-        var authority = allowedAuthority ?? "localhost:5105";
+        var authority = allowedAuthority ?? "localhost:5600";
         if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
             !string.Equals(uri.Authority, authority, StringComparison.OrdinalIgnoreCase) ||
             uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)

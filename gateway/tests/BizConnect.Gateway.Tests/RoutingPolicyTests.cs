@@ -61,11 +61,11 @@ public sealed class RoutingPolicyTests
     [Fact]
     public void LocalRoutes_MatchServiceEvidence_AndAiRemainsInternal()
     {
-        using var json = JsonDocument.Parse(RepositoryFiles.Read("gateway/src/BizConnect.Gateway/ocelot.json"));
+        using var json = JsonDocument.Parse(RepositoryFiles.Read("gateway/src/BizConnect.Gateway/ocelot.Development.json"));
         var routes = json.RootElement.GetProperty("Routes").EnumerateArray().ToArray();
         string[] prefixes = ["iam", "platform-tenant", "company-membership", "community-event",
             "b2b-networking", "billing-payment", "notification", "insights-audit"];
-        int[] ports = [5100, 5101, 5102, 5103, 5104, 5105, 5800, 5107];
+        int[] ports = [5100, 5200, 5300, 5400, 5500, 5600, 5700, 5800];
         Assert.Equal(prefixes.Length, routes.Length);
         Assert.Equal(routes.Length, routes.Select(r => r.GetProperty("UpstreamPathTemplate").GetString())
             .Distinct(StringComparer.OrdinalIgnoreCase).Count());
@@ -77,14 +77,17 @@ public sealed class RoutingPolicyTests
             var address = routes[i].GetProperty("DownstreamHostAndPorts")[0];
             Assert.Equal("localhost", address.GetProperty("Host").GetString());
             Assert.Equal(ports[i], address.GetProperty("Port").GetInt32());
-            // README establishes the base port; HTTPS is the explicitly chosen
-            // development contract, not evidence of an existing HTTPS listener.
-            Assert.Contains($"localhost:{ports[i]}", RepositoryFiles.Read($"services/{prefixes[i]}-service/README.md"));
+            var projects = new[] { "IAM", "PlatformTenant", "CompanyMembership", "CommunityEvent",
+                "B2BNetworking", "BillingPayment", "Notification", "InsightsAudit" };
+            using var serviceLaunch = JsonDocument.Parse(RepositoryFiles.Read(
+                $"services/{prefixes[i]}-service/src/BizConnect.{projects[i]}.API/Properties/launchSettings.json"));
+            Assert.Equal($"https://localhost:{ports[i]};http://localhost:{ports[i] + 1}",
+                serviceLaunch.RootElement.GetProperty("profiles").GetProperty("https").GetProperty("applicationUrl").GetString());
         }
         Assert.Contains("/internal/ai", RepositoryFiles.Read("services/ai-service/app/api/routes/integration.py"));
         Assert.DoesNotContain(routes, r => r.GetProperty("UpstreamPathTemplate").GetString()!.StartsWith("/ai/"));
         using var launch = JsonDocument.Parse(RepositoryFiles.Read("gateway/src/BizConnect.Gateway/Properties/launchSettings.json"));
-        Assert.Equal("https://localhost:5000", launch.RootElement.GetProperty("profiles").GetProperty("https")
+        Assert.Equal("https://localhost:5000;http://localhost:5001", launch.RootElement.GetProperty("profiles").GetProperty("https")
             .GetProperty("applicationUrl").GetString());
     }
 
@@ -94,16 +97,21 @@ public sealed class RoutingPolicyTests
         var compose = RepositoryFiles.Read("deploy/docker-compose.yml");
         string[] services = ["iam-service", "platform-tenant-service", "company-membership-service",
             "community-event-service", "b2b-networking-service", "billing-payment-service", "notification-service", "insights-audit-service"];
+        using var defaults = JsonDocument.Parse(RepositoryFiles.Read("gateway/src/BizConnect.Gateway/ocelot.json"));
+        var routes = defaults.RootElement.GetProperty("Routes").EnumerateArray().ToArray();
         for (var i = 0; i < services.Length; i++)
         {
+            Assert.Equal("http", routes[i].GetProperty("DownstreamScheme").GetString());
+            Assert.Equal(services[i], routes[i].GetProperty("DownstreamHostAndPorts")[0].GetProperty("Host").GetString());
+            Assert.Equal(8080, routes[i].GetProperty("DownstreamHostAndPorts")[0].GetProperty("Port").GetInt32());
             Assert.Contains($"  {services[i]}:", compose);
             Assert.Contains($"Routes__{i}__DownstreamHostAndPorts__0__Host: {services[i]}", compose);
             Assert.Contains($"Routes__{i}__DownstreamScheme: http", compose);
             Assert.Contains($"Routes__{i}__DownstreamHostAndPorts__0__Port: \"8080\"", compose);
             Assert.Contains("ENV ASPNETCORE_HTTP_PORTS=8080", RepositoryFiles.Read($"services/{services[i]}/Dockerfile"));
         }
-        Assert.Contains("\"5000:8080\"", compose);
-        Assert.Contains("\"5800:8080\"", compose);
+        Assert.Contains("\"5001:8080\"", compose);
+        Assert.Contains("\"5701:8080\"", compose);
         Assert.DoesNotContain("  ai-service:", compose);
         Assert.Contains("ENV ASPNETCORE_HTTP_PORTS=8080", RepositoryFiles.Read("gateway/src/BizConnect.Gateway/Dockerfile"));
     }

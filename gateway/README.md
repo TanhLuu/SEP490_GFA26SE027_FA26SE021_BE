@@ -8,20 +8,20 @@ authoritative for authentication, live sessions, permissions and business rules.
 ## Routes and addresses
 
 Local: **https://localhost:5000**, launch profile `https`. Docker:
-**http://localhost:5000**, host/container **5000:8080**. TLS ingress is a deployment
+**http://localhost:5001**, host/container **5001:8080**. TLS ingress is a deployment
 responsibility. There is no configured trusted upstream proxy or forwarded-header
 identity. Caller Host cannot choose a downstream; Ocelot uses configured addresses.
 
 | Public prefix | Docker destination | Local HTTPS port | Destination path | Caller / authorization | Status |
 |---|---|---:|---|---|---|
 | `/iam/*` | `iam-service:8080` | 5100 | `/*` | Browser/mobile login/MFA/recovery; protected APIs use IAM session | Completed |
-| `/platform-tenant/*` | `platform-tenant-service:8080` | 5101 | `/*` | Verified applicant, SUPER_ADMIN or scoped operator; live IAM and subscription gate | Completed |
-| `/company-membership/*` | `company-membership-service:8080` | 5102 | `/*` | Applicant/company/tenant operator or SUPER_ADMIN; live IAM | Completed |
-| `/billing-payment/*` | `billing-payment-service:8080` | 5105 | `/*` | Authorized payer/financial operator; signed MoMo IPN verified by Billing | Completed |
-| `/notification/*` | `notification-service:8080` | **5800** | `/*` | SUPER_ADMIN administration; live IAM | Completed |
-| `/community-event/*` | `community-event-service:8080` | 5103 | `/*` | Downstream decides | CONFIGURED ? BACKEND NOT PART OF CURRENT COMPLETED-SERVICE SMOKE |
-| `/b2b-networking/*` | `b2b-networking-service:8080` | 5104 | `/*` | Downstream decides | CONFIGURED ? BACKEND NOT PART OF CURRENT COMPLETED-SERVICE SMOKE |
-| `/insights-audit/*` | `insights-audit-service:8080` | 5107 | `/*` | Downstream decides | Optional, outside completed-service smoke |
+| `/platform-tenant/*` | `platform-tenant-service:8080` | 5200 | `/*` | Verified applicant, SUPER_ADMIN or scoped operator; live IAM and subscription gate | Completed |
+| `/company-membership/*` | `company-membership-service:8080` | 5300 | `/*` | Applicant/company/tenant operator or SUPER_ADMIN; live IAM | Completed |
+| `/billing-payment/*` | `billing-payment-service:8080` | 5600 | `/*` | Authorized payer/financial operator; signed MoMo IPN verified by Billing | Completed |
+| `/notification/*` | `notification-service:8080` | **5700** | `/*` | SUPER_ADMIN administration; live IAM | Completed |
+| `/community-event/*` | `community-event-service:8080` | 5400 | `/*` | Downstream decides | CONFIGURED ? BACKEND NOT PART OF CURRENT COMPLETED-SERVICE SMOKE |
+| `/b2b-networking/*` | `b2b-networking-service:8080` | 5500 | `/*` | Downstream decides | CONFIGURED ? BACKEND NOT PART OF CURRENT COMPLETED-SERVICE SMOKE |
+| `/insights-audit/*` | `insights-audit-service:8080` | 5800 | `/*` | Downstream decides | Optional, outside completed-service smoke |
 | No `/ai/*` route | `ai-service:8080` in private network | None | `/internal/ai/**` | Existing service JWT contract | Internal only |
 
 The eight Ocelot catchalls strip exactly one family prefix. Query, method, body,
@@ -78,8 +78,8 @@ Ocelot logging remains disabled to avoid logging sensitive forwarded URI queries
 
 ## Docker deployment
 
-Base Compose retains container HTTP 8080, Gateway host 5000 and Notification host
-5800. Gateway does not depend on unfinished Community/Event, B2B or Insights.
+Base Compose retains container HTTP 8080, Gateway host 5001 and Notification host
+5701. Gateway does not depend on unfinished Community/Event, B2B or Insights.
 `deploy/docker-compose.completed-services.yml` adds private AI and external
 completed-service runtime configuration. Compose 2.24+ is required for `!reset`.
 

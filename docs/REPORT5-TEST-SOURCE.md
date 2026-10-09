@@ -181,10 +181,10 @@ The following 7 services have completed development, undergone CQRS refactoring,
 | :--- | :--- | :--- | :--- | :--- |
 | **BizConnect.Gateway** | `5000` | Public Boundary | Windows Host / Kestrel | Ocelot 24.0.1, Strict CORS, Opt-in Rate Limiting |
 | **BizConnect.IAM** | `5100` | Internal Service | Windows Host / Kestrel | .NET 8, PostgreSQL, JWT Token Provider, MediatR |
-| **BizConnect.PlatformTenant** | `5101` | Internal Service | Windows Host / Kestrel | .NET 8, PostgreSQL, SQLite In-Memory Fixture, MediatR |
-| **BizConnect.CompanyMembership** | `5102` | Internal Service | Windows Host / Kestrel | .NET 8, PostgreSQL, RabbitMQ Client, MediatR |
-| **BizConnect.BillingPayment** | `5105` | Internal Service | Windows Host / Kestrel | .NET 8, PostgreSQL, MoMo Sandbox Client, MediatR |
-| **BizConnect.Notification** | `5800` | Internal Service | Windows Host / Kestrel | .NET 8, PostgreSQL, MailKit SMTP Client, MediatR |
+| **BizConnect.PlatformTenant** | `5200` | Internal Service | Windows Host / Kestrel | .NET 8, PostgreSQL, SQLite In-Memory Fixture, MediatR |
+| **BizConnect.CompanyMembership** | `5300` | Internal Service | Windows Host / Kestrel | .NET 8, PostgreSQL, RabbitMQ Client, MediatR |
+| **BizConnect.BillingPayment** | `5600` | Internal Service | Windows Host / Kestrel | .NET 8, PostgreSQL, MoMo Sandbox Client, MediatR |
+| **BizConnect.Notification** | `5700` | Internal Service | Windows Host / Kestrel | .NET 8, PostgreSQL, MailKit SMTP Client, MediatR |
 | **BizConnect.AI** | `8000` | Internal Service | Windows Host / Uvicorn | Python 3.12, SQLite Fixture, Pytest Runner |
 | **PostgreSQL Database** | `5432` | Infrastructure | Docker Container / Local | PostgreSQL 18.4 Server |
 | **RabbitMQ Message Broker** | `5672` / `15672` | Infrastructure | Docker Container / Local | RabbitMQ 4.3.4 with Management UI |

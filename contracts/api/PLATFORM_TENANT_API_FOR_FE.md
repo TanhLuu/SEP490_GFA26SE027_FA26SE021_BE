@@ -130,7 +130,7 @@ No tables, migrations, IAM records, custom-role APIs or revocation semantics are
 Baseline Phase 7 — 2026-10-01. Routes, DTO fields, enum values and success codes below are taken from the implementation's generated OpenAPI contract. Examples are mock fixtures, not real accounts or objects.
 
 Service owns plan catalog, association registration, tenant lifecycle/workspace, subscription periods, entitlements, support metadata and export metadata.
-Direct local base: `http://localhost:5101`; routes begin with `/api`.
+Direct local base: `http://localhost:5201`; routes begin with `/api`.
 Gateway route: `{gateway-base}/platform-tenant/api/...` (Ocelot removes `/platform-tenant`).
 Swagger is available in Development at `/swagger`; health routes are `/health`, `/health/live`, `/health/ready`.
 

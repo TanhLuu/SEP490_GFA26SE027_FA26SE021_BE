@@ -61,9 +61,9 @@ public sealed class BillingContractTests
     public async Task RuntimeCredentialAndDestinationBoundaries_FailClosedWithoutSending()
     {
         using var handler = new ControlledBilling(); var request = Request();
-        using var missing = new BillingMembershipFeeClient(new HttpClient(handler, false), new UnconfiguredBillingCallCredentials(), "https://localhost:5105");
+        using var missing = new BillingMembershipFeeClient(new HttpClient(handler, false), new UnconfiguredBillingCallCredentials(), "https://localhost:5600");
         Assert.Equal("BILLING_TRUSTED_AUTHENTICATION_NOT_CONFIGURED", (await Assert.ThrowsAsync<BusinessException>(() => missing.CreateAsync(request, default))).Code);
-        foreach (var destination in new[] { "http://localhost:5105", "https://example.invalid:5105", "https://localhost:5105/path", "https://localhost:5105/?q=value" })
+        foreach (var destination in new[] { "http://localhost:5600", "https://example.invalid:5105", "https://localhost:5600/path", "https://localhost:5600/?q=value" })
         {
             using var invalid = new BillingMembershipFeeClient(new HttpClient(handler, false), handler.Auth, destination);
             Assert.Equal("BILLING_DEPENDENCY_NOT_CONFIGURED", (await Assert.ThrowsAsync<BusinessException>(() => invalid.CreateAsync(request, default))).Code);

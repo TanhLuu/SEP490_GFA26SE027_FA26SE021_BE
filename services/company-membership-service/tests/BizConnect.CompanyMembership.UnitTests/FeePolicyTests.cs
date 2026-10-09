@@ -25,7 +25,7 @@ public sealed class FeePolicyTests
     // Assertion step composed by a named risk workflow; not independently discovered.
     public async Task Policy_ExactZeroOneDto_RejectsContradictionsMalformedFieldsAndFailureStatuses()
     {
-        using var handler = new Response(); using var client = new BillingMembershipFeeClient(new HttpClient(handler), new Credentials(), "https://localhost:5105");
+        using var handler = new Response(); using var client = new BillingMembershipFeeClient(new HttpClient(handler), new Credentials(), "https://localhost:5600");
         var tenant = Guid.NewGuid(); var tier = Guid.NewGuid(); var now = DateTimeOffset.UtcNow;
         Assert.Equal(0, await client.ApplicableRuleCountAsync(tenant, tier, now, default));
         handler.Body = new { feeRequired = true, chargeRuleId = Guid.NewGuid(), evaluatedAt = now }; Assert.Equal(1, await client.ApplicableRuleCountAsync(tenant, tier, now, default));

@@ -31,7 +31,7 @@ Supply externally; no credentials or keys are committed:
   allowed subject `community-event-service` and matching issuer/audience. End-user IAM private key
   is not needed by Community and must not be reused for this service credential.
 
-Base Compose exposes Community on localhost:5103 (container 8080); Gateway uses the existing
+Base Compose exposes Community on localhost:5400 (container 8080); Gateway uses the existing
 Community DNS route. Compose forwards the shared IAM public trust and external Community AI signer
 variables documented in `deploy/.env.example`. Local private HTTP is opt-in, not a Production
 exception. The completed-services overlay now includes Community and requires its external runtime environment

@@ -73,7 +73,7 @@ Billing GET /api/internal/billing/membership-fee-policy?tenantId=UUID&membership
 
 Production Company→Billing RS256 signer đã triển khai. Service identity/sub=company-membership-service; audience=billing-payment-service; typ=JWT; kid/issuer lấy external config. Mỗi call chỉ một scope: billing.membership-fee.policy.read, billing.membership-fee.create hoặc billing.membership-fee.read. Không impersonate AA/public ChargeRule API. Default TTL120s, configurable60..300s; iat=nbf, UUID jti, tenant_id; cache thread-safe tối đa32 entries, refresh15s trước expiry, rotate config/kid/key có hiệu lực lần gọi tiếp. Missing/invalid key→503 BILLING_TRUSTED_AUTHENTICATION_NOT_CONFIGURED, không gửi anonymous.
 
-Deployment cung cấp BillingServiceAuthentication:Issuer, :KeyId, :PrivateKeyPem, :TokenLifetimeSeconds từ secret store/environment, ví dụ tên biến BillingServiceAuthentication__PrivateKeyPem; không đưa giá trị private key vào source/Markdown/log/DB/image. Billing chỉ nhận matching PUBLIC KEY/kid/issuer external. BillingApi:BaseUrl=https://localhost:5105 mặc định approved; deployment khác phải cấu hình cả BillingApi:AllowedAuthority khớp authority HTTPS chính xác. Không redirect/certificate bypass; timeout10s, buffer262144bytes, cancellation. Package mới Microsoft.IdentityModel.JsonWebTokens8.14.0. Ephemeral-key test host kiểm tra wire/trust contract thật; HTTP host chưa chứng minh deployed Billing/MoMo; broker E2E riêng được kiểm chứng trong Phase6.
+Deployment cung cấp BillingServiceAuthentication:Issuer, :KeyId, :PrivateKeyPem, :TokenLifetimeSeconds từ secret store/environment, ví dụ tên biến BillingServiceAuthentication__PrivateKeyPem; không đưa giá trị private key vào source/Markdown/log/DB/image. Billing chỉ nhận matching PUBLIC KEY/kid/issuer external. BillingApi:BaseUrl=https://localhost:5600 mặc định approved; deployment khác phải cấu hình cả BillingApi:AllowedAuthority khớp authority HTTPS chính xác. Không redirect/certificate bypass; timeout10s, buffer262144bytes, cancellation. Package mới Microsoft.IdentityModel.JsonWebTokens8.14.0. Ephemeral-key test host kiểm tra wire/trust contract thật; HTTP host chưa chứng minh deployed Billing/MoMo; broker E2E riêng được kiểm chứng trong Phase6.
 
 Company không query billing_payment_db, không financial engine, cross-database FK, MoMo call hoặc real payment credential. Renewal dùng obligation UUID riêng trong phase tương lai.
 
@@ -97,7 +97,7 @@ dotnet dev-certs https --trust
 dotnet run --project services/company-membership-service/src/BizConnect.CompanyMembership.API --launch-profile https
 ```
 
-Local https://localhost:5102/swagger; Development only, **110 paths /145 operations**. /health200 là liveness, không gọi DB/IAM/Billing kể cả có Bearer. API không tự migrate DB.
+Local https://localhost:5300/swagger; Development only, **110 paths /145 operations**. /health200 là liveness, không gọi DB/IAM/Billing kể cả có Bearer. API không tự migrate DB.
 
 ```powershell
 $taskEf = '.artifacts/company-membership/tools/dotnet-ef'

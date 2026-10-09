@@ -4,7 +4,7 @@ Run only in the intended Billing worktree/branch;Company and IAM remain read-onl
 
 ## Local HTTPS and model
 
-Supply ConnectionStrings__DefaultConnection externally without printing its value. Ensure the local ASP.NET certificate is trusted through the normal developer certificate procedure. launch profile https serves https://localhost:5105/swagger;no certificate-validation bypass.
+Supply ConnectionStrings__DefaultConnection externally without printing its value. Ensure the local ASP.NET certificate is trusted through the normal developer certificate procedure. launch profile https serves https://localhost:5600/swagger;no certificate-validation bypass.
 
 ```powershell
 dotnet restore services/billing-payment-service/BizConnect.BillingPayment.sln

@@ -8,7 +8,8 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Path: /https/notification.pfx
       ASPNETCORE_Kestrel__Certificates__Default__Password: ${NOTIFICATION_HTTPS_CERT_PASSWORD:?Supply external Notification HTTPS certificate password}
     ports: !override
-      - "5800:8081"
+      - "5700:8081"
+      - "5701:8080"
     volumes:
       - type: bind
         source: ${NOTIFICATION_HTTPS_CERT_PATH:?Supply absolute external Notification PFX path}

@@ -32,7 +32,7 @@ public sealed class ControlledBilling : HttpMessageHandler
     public string InvoiceStatus { get; set; } = "ISSUED";
     public Guid InvoiceId { get; } = Guid.NewGuid();
     public MembershipFeeInvoiceRequestV1? Original { get; private set; }
-    public BillingMembershipFeeClient Client() => new(new HttpClient(this, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(2) }, Auth, "https://localhost:5105");
+    public BillingMembershipFeeClient Client() => new(new HttpClient(this, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(2) }, Auth, "https://localhost:5600");
     public object Invoice(MembershipFeeInvoiceRequestV1 request) => new
     {
         invoiceId = InvoiceId, invoiceNumber = "controlled-reference", tenantId = request.TenantId,

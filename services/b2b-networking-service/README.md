@@ -15,7 +15,7 @@ boundary and privacy/tenant hardening; production AI transport remains deferred.
 
 > Current Backend integration: [INTEGRATION.md](docs/INTEGRATION.md) is authoritative for identity, projection transport and runtime configuration. The phase notes below retain historical design context.
 
-Gateway native downstream address: `https://localhost:5104`; Docker uses `b2b-networking-service:8080`. Configure the native HTTPS listener and certificate explicitly as described in the integration guide.
+Gateway native downstream address: `https://localhost:5500`; Docker uses `b2b-networking-service:8080`. Configure the native HTTPS listener and certificate explicitly as described in the integration guide.
 
 ## Architecture
 

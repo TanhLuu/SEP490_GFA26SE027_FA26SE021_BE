@@ -21,10 +21,10 @@ dotnet restore services/platform-tenant-service/BizConnect.PlatformTenant.sln
 dotnet build services/platform-tenant-service/BizConnect.PlatformTenant.sln --no-restore
 dotnet test services/platform-tenant-service/BizConnect.PlatformTenant.sln --no-build
 dotnet ef database update --project services/platform-tenant-service/src/BizConnect.PlatformTenant.Infrastructure --startup-project services/platform-tenant-service/src/BizConnect.PlatformTenant.Infrastructure
-dotnet run --project services/platform-tenant-service/src/BizConnect.PlatformTenant.API -- --environment Development --urls http://localhost:5101
+dotnet run --project services/platform-tenant-service/src/BizConnect.PlatformTenant.API -- --environment Development --urls http://localhost:5201
 ```
 
-Swagger: `http://localhost:5101/swagger` (Development only).
+Swagger: `http://localhost:5201/swagger` (Development only).
 Gateway routes prepend `/platform-tenant`. Health: `/health/live`, `/health/ready`, `/health`.
 Readiness includes the owned database. No automatic migration or production data seeding.
 

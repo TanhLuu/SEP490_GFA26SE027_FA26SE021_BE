@@ -127,11 +127,11 @@ The documentation intentionally contains no database credential, signing key or 
 ```powershell
 dotnet restore services/platform-tenant-service/BizConnect.PlatformTenant.sln
 dotnet ef database update --project services/platform-tenant-service/src/BizConnect.PlatformTenant.Infrastructure --startup-project services/platform-tenant-service/src/BizConnect.PlatformTenant.Infrastructure
-dotnet run --project services/platform-tenant-service/src/BizConnect.PlatformTenant.API -- --environment Development --urls http://localhost:5101
+dotnet run --project services/platform-tenant-service/src/BizConnect.PlatformTenant.API -- --environment Development --urls http://localhost:5201
 ```
 
-Direct Swagger: `http://localhost:5101/swagger`; OpenAPI: `/swagger/v1/swagger.json` (Development only).
-Direct API base: `http://localhost:5101`. Gateway routes prepend `/platform-tenant` to the same path; inspect gateway host/port in your deployment.
+Direct Swagger: `http://localhost:5201/swagger`; OpenAPI: `/swagger/v1/swagger.json` (Development only).
+Direct API base: `http://localhost:5201`. Gateway routes prepend `/platform-tenant` to the same path; inspect gateway host/port in your deployment.
 Check `/health/live` then `/health/ready`. No automatic startup migration or business seed data is performed.
 
 Real PostgreSQL verification for this delivery: **NOT RUN — ConnectionStrings__DefaultConnection absent**.

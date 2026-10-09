@@ -1,7 +1,7 @@
 # Gateway FE integration
 
 Use `https://localhost:5000` with the native HTTPS profile, or
-`http://localhost:5000` with the local Docker deployment. See the canonical
+`http://localhost:5001` with the local Docker deployment. See the canonical
 [route and deployment matrix](../README.md). Public families: `/iam`,
 `/platform-tenant`, `/company-membership`, `/billing-payment`, `/notification`.
 Community/Event, B2B and Insights remain configured optional families. AI is

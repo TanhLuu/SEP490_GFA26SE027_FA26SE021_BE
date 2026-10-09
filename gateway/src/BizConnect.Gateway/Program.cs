@@ -5,6 +5,7 @@ using BizConnect.Gateway.Security;
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration
     .AddJsonFile("ocelot.json", optional: false, reloadOnChange: false)
+    .AddJsonFile($"ocelot.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: false)
     .AddEnvironmentVariables()
     .AddCommandLine(args);
 builder.Services.AddOcelot(builder.Configuration);

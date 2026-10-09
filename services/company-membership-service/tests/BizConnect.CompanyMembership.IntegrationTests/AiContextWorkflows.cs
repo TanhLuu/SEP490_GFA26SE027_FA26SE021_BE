@@ -82,7 +82,7 @@ public sealed class AiContextWorkflows(PostgreSqlFixture fixture)
     {
         using var rsa = RSA.Create(2048); using var wire = new Wire(rsa);
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> {
-            ["AiContext:BaseUrl"]="https://localhost:58080",["AiContext:AllowedAuthority"]="localhost:58080",
+            ["AiContext:BaseUrl"]="https://localhost:5901",["AiContext:AllowedAuthority"]="localhost:5901",
             ["AiServiceAuthentication:Issuer"]="controlled-company-authority",["AiServiceAuthentication:Audience"]="ai-service",
             ["AiServiceAuthentication:KeyId"]="controlled",["AiServiceAuthentication:PrivateKeyPem"]=rsa.ExportPkcs8PrivateKeyPem() }).Build();
         using var client = new AiMembershipProjectionClient(new HttpClient(wire),config,TimeProvider.System);
@@ -90,9 +90,9 @@ public sealed class AiContextWorkflows(PostgreSqlFixture fixture)
         await client.SendAsync(row,default); Assert.Equal(1,wire.Calls);
         config["AiContext:BaseUrl"]="https://unapproved.invalid";
         Assert.Equal("AI_SYNC_NOT_CONFIGURED",(await Assert.ThrowsAsync<BusinessException>(()=>client.SendAsync(row,default))).Code);
-        config["AiContext:BaseUrl"]="http://localhost:58080";
+        config["AiContext:BaseUrl"]="http://localhost:5901";
         await Assert.ThrowsAsync<BusinessException>(()=>client.SendAsync(row,default));
-        config["AiContext:BaseUrl"]="https://localhost:58080"; config["AiServiceAuthentication:PrivateKeyPem"]=rsa.ExportSubjectPublicKeyInfoPem();
+        config["AiContext:BaseUrl"]="https://localhost:5901"; config["AiServiceAuthentication:PrivateKeyPem"]=rsa.ExportSubjectPublicKeyInfoPem();
         await Assert.ThrowsAsync<BusinessException>(()=>client.SendAsync(row,default)); Assert.Equal(1,wire.Calls);
     }
 }

@@ -1,9 +1,9 @@
 # AI Service Swagger Test Guide (Development only)
 
-Canonical port is unresolved; use an available temporary host port such as 18080.
+Local HTTP API uses port5901; private gRPC uses port5900. No public Gateway AI route exists.
 Start with external ai_db connection and trust configured per runbook:
-`python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18080 --no-access-log --no-server-header`.
-Open http://127.0.0.1:18080/swagger; JSON /swagger/v1/swagger.json.
+`python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 5901 --no-access-log --no-server-header`.
+Open http://127.0.0.1:5901/swagger; JSON /swagger/v1/swagger.json.
 Current inventory: **22 paths / 23 operations**, including **20 internal operations**
 (13 business,7 admin), plus3 health/system operations.
 Production /swagger, /swagger/v1/swagger.json, /redoc, /docs, /openapi.json: **404**.

@@ -6,7 +6,7 @@ Implemented:own-Tenant ChargeRule/MoMo receiving configuration,read-only Members
 
 Persistence:17business tables/164columns;one frozen migration20261003152741_InitialBillingPaymentSchema;17internalRESTRICTFKs;40CHECKs. PostgreSQL18.4 application identity billing_payment_user,NOSUPERUSER. No Phase8 production/model change;one bounded broker test-fixture readiness fix retains19 discoveries/all assertions.
 
-Runtime:https://localhost:5105/swagger (Development),41paths45operations. ProductionSwaggerUI/JSON404. DockerHTTP8080,USERapp UID1654;RabbitMQ separatecontainer,DNSrabbitmq. /health liveness remains200 during DB/broker outage;/health/ready returns503 when DB or required enabled broker unavailable and recovers200. MoMo reachability is not liveness.
+Runtime:https://localhost:5600/swagger (Development),41paths45operations. ProductionSwaggerUI/JSON404. DockerHTTP8080,USERapp UID1654;RabbitMQ separatecontainer,DNSrabbitmq. /health liveness remains200 during DB/broker outage;/health/ready returns503 when DB or required enabled broker unavailable and recovers200. MoMo reachability is not liveness.
 
 ```powershell
 dotnet restore services/billing-payment-service/BizConnect.BillingPayment.sln

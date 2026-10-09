@@ -1,6 +1,6 @@
 # Gateway route test guide
 
-Native HTTPS `https://localhost:5000`; local Docker HTTP `http://localhost:5000`.
+Native HTTPS `https://localhost:5000`; local Docker HTTP `http://localhost:5001`.
 Use real IAM tokens for business checks; controlled Gateway tests only prove proxy
 behavior. No public AI route exists. See [canonical matrix](../README.md).
 

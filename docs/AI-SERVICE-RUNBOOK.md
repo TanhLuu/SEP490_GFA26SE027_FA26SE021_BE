@@ -7,8 +7,7 @@ PostgreSQL 18 and Docker are the verified stack. Windows host Python was unavail
 during the final audit; Linux Python 3.12 in Docker executed installation/tests.
 AI is advisory; owning services retain identity, authorization and domain truth.
 
-Canonical host port **UNRESOLVED**; gateway **NOT ROUTED YET**. Example host 18080
-is temporary. Container HTTP 8080 requires external ingress/TLS/network controls.
+Local HTTP port **5901**, private gRPC **5900**; neither is publicly routed by Gateway. Container HTTP 8080 requires external ingress/TLS/network controls.
 
 ## Install and database
 
@@ -124,7 +123,7 @@ fails without overwriting data. See the separate guide before enabling it.
 $env:AI_ENVIRONMENT = "Development"
 $env:DevelopmentSeed__Enabled = "true" # optional
 .venv\Scripts\python -m app.db.seed
-.venv\Scripts\python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18080 --no-access-log --no-server-header
+.venv\Scripts\python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 5901 --no-access-log --no-server-header
 ```
 
 Liveness `/health` 200; readiness `/health/ready` 200 when PostgreSQL answers,
@@ -235,7 +234,7 @@ From repository root:
 
 ```powershell
 docker build -t bizconnect-ai services/ai-service
-docker run --rm --env-file <EXTERNAL_ENV_FILE> --mount type=bind,source=<PUBLIC_KEY_DIRECTORY>,target=/keys,readonly -p 127.0.0.1:18080:8080 bizconnect-ai
+docker run --rm --env-file <EXTERNAL_ENV_FILE> --mount type=bind,source=<PUBLIC_KEY_DIRECTORY>,target=/keys,readonly -p 127.0.0.1:5901:8080 bizconnect-ai
 ```
 
 Use Docker-network DB hostname, not host loopback from inside container. External
@@ -423,8 +422,8 @@ Source compile and dependency `pip check` pass.
 Build `docker build -t bizconnect-ai:event-planning-dev services/ai-service`.
 Container contract remains app/UID1654/HTTP8080; no Ollama/database server is bundled.
 Existing Development Docker network and external trust setup remain applicable.
-Local verification URL: http://127.0.0.1:58080, Swagger `/swagger`; canonical host port
-still unresolved and gateway not routed. Health/readiness do not probe Ollama.
+Local verification URL: http://127.0.0.1:5901, Swagger `/swagger`; canonical host port
+is5901 and private gRPC is5900; Gateway intentionally does not route AI. Health/readiness do not probe Ollama.
 
 With the existing ignored Development environment/public-key files and the
 AI-owned PostgreSQL/Ollama containers already on bizconnect-local, the tested
@@ -437,7 +436,7 @@ docker rm -f bizconnect-ai-ollama-dev
 docker run -d --name bizconnect-ai-ollama-dev --network bizconnect-local `
   --env-file "$service/.local/ollama-dev.env" `
   --mount "type=bind,source=$service/.local/iam/public.pem,target=/keys/public.pem,readonly" `
-  -p 127.0.0.1:58080:8080 bizconnect-ai:event-planning-dev
+  -p 127.0.0.1:5901:8080 bizconnect-ai:event-planning-dev
 # Development signing tool; never print the token or mount private.pem into AI.
 docker run --rm --user 0 -e AI_ENVIRONMENT=Development `
   --mount "type=bind,source=$service,target=/workspace" -w /workspace `

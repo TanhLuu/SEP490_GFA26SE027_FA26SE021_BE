@@ -12,8 +12,8 @@ DB AI Development riêng: `bizconnect-ai-ollama-dev-db`, image `postgres:18`, vo
 cùng tên, `ai_db`/`ai_user` (NOSUPERUSER/NOCREATEDB/NOCREATEROLE). PostgreSQL có sẵn
 `postgres-pgvector` chỉ inspect, không sửa dữ liệu. AI/Ollama/DB AI cùng network.
 AI image `bizconnect-ai:admin-token-dev`, container `bizconnect-ai-ollama-dev`,
-URL `http://127.0.0.1:58080`, Swagger `http://127.0.0.1:58080/swagger`.
-Port58080 chỉ Development; canonical host port vẫn **UNRESOLVED**.
+URL `http://127.0.0.1:5901`, Swagger `http://127.0.0.1:5901/swagger`.
+Port5901 chỉ Development; canonical host port vẫn **UNRESOLVED**.
 Fallback `host.docker.internal` không cần dùng và chưa được kiểm chứng.
 
 Transport HTTPX `OPENAI_COMPATIBLE` được giữ nguyên. Ollama hỗ trợ
@@ -176,7 +176,7 @@ không sửa display name/budget khác. Không có migration mới hay model aut
 ```powershell
 # Nếu AI này đang chạy sau kiểm chứng, dùng luôn. Nếu đã xóa, recreate:
 if (-not (docker ps -a --filter "name=^/$AiName$" --format '{{.Names}}')) {
-    docker run -d --name $AiName --network $Network -p '127.0.0.1:58080:8080' --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" bizconnect-ai:admin-token-dev
+    docker run -d --name $AiName --network $Network -p '127.0.0.1:5901:8080' --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" bizconnect-ai:admin-token-dev
     if ($LASTEXITCODE -ne 0) { throw 'AI startup failed' }
 } else { docker start $AiName | Out-Null }
 $HostPort = ((docker port $AiName 8080/tcp).Trim() -split ':')[-1]
@@ -400,7 +400,7 @@ $Local = Join-Path $Service '.local'
 $EnvFile = Join-Path $Local 'ollama-dev.env'
 $Public = Join-Path $Local 'iam\public.pem'
 $AiName = 'bizconnect-ai-ollama-dev'
-$AiUrl = 'http://127.0.0.1:58080'
+$AiUrl = 'http://127.0.0.1:5901'
 $Tenant = '11111111-1111-4111-8111-111111111111'
 docker start ollama
 docker exec ollama ollama list # model hiện tại qwen2.5:3b; không tự tải model khác
@@ -416,7 +416,7 @@ if (docker ps -a --filter "name=^/$AiName$" --format '{{.Names}}') {
     docker stop $AiName
     docker rm $AiName
 }
-docker run -d --name $AiName --network bizconnect-local -p '127.0.0.1:58080:8080' --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" bizconnect-ai:admin-token-dev
+docker run -d --name $AiName --network bizconnect-local -p '127.0.0.1:5901:8080' --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" bizconnect-ai:admin-token-dev
 if ($LASTEXITCODE -ne 0) { throw 'AI startup failed' }
 Invoke-RestMethod "$AiUrl/health"
 Invoke-RestMethod "$AiUrl/health/ready"
@@ -426,7 +426,7 @@ $Schema = Invoke-RestMethod "$AiUrl/swagger/v1/swagger.json"
 ```
 
 App/UID1654, containerHTTP8080; network `bizconnect-local`, provider
-`http://ollama:11434`. Host58080 chỉ Development, canonical port vẫn unresolved.
+`http://ollama:11434`. Host5901 chỉ Development, canonical port vẫn unresolved.
 JWT tool là Development riêng; chưa phải IAM issuer Production.
 
 ### 2. Tạo samples an toàn và refresh JWT
@@ -622,15 +622,15 @@ docker run --rm --network bizconnect-local --env-file $EnvFile bizconnect-ai:adm
 docker run --rm --network bizconnect-local --env-file $EnvFile bizconnect-ai:admin-token-dev python -m alembic check
 docker stop bizconnect-ai-ollama-dev
 docker rm bizconnect-ai-ollama-dev
-docker run -d --name bizconnect-ai-ollama-dev --network bizconnect-local -p '127.0.0.1:58080:8080' --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" bizconnect-ai:admin-token-dev
+docker run -d --name bizconnect-ai-ollama-dev --network bizconnect-local -p '127.0.0.1:5901:8080' --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" bizconnect-ai:admin-token-dev
 ```
 
 Token và private key chỉ trong ignored Development tooling; không in ra terminal.
-Swagger: `http://127.0.0.1:58080/swagger`. Host58080 chỉ là local test port.
+Swagger: `http://127.0.0.1:5901/swagger`. Host5901 chỉ là local test port.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$AiUrl = 'http://127.0.0.1:58080'
+$AiUrl = 'http://127.0.0.1:5901'
 $Tenant = '11111111-1111-4111-8111-111111111111'
 $Run = [guid]::NewGuid().ToString('N')
 function New-Token {
@@ -739,7 +739,7 @@ Real IAM service-token issuance vẫn unresolved; local signer không thay thế
 
 Các lệnh PowerShell 5.1 dưới đây đã được chạy trong lượt audit admin/token.
 Prerequisite: phần setup ở trên đã có AI DB riêng, Ollama `qwen2.5:3b`, public
-trust và `.local/ollama-dev.env`. Không in file env/key/JWT. Port58080 chỉ Development.
+trust và `.local/ollama-dev.env`. Không in file env/key/JWT. Port5901 chỉ Development.
 Không phải direct Super Admin user API: upstream service phải xác thực/authorize
 admin người dùng. JWT chỉ nhận diện backend service; quota đếm **model input+output**.
 
@@ -763,7 +763,7 @@ docker run --rm --network bizconnect-local --env-file $EnvFile bizconnect-ai:adm
 if ($LASTEXITCODE -ne 0) { throw 'AI schema drift' }
 $Public = Join-Path $Service '.local\iam\public.pem'
 docker rm -f bizconnect-ai-ollama-dev | Out-Null
-docker run -d --name bizconnect-ai-ollama-dev --network bizconnect-local --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" -p 127.0.0.1:58080:8080 bizconnect-ai:admin-token-dev
+docker run -d --name bizconnect-ai-ollama-dev --network bizconnect-local --env-file $EnvFile --mount "type=bind,source=$Public,target=/keys/public.pem,readonly" -p 127.0.0.1:5901:8080 bizconnect-ai:admin-token-dev
 ```
 
 Không restart/xóa DB hoặc Ollama. Admin mặc định rỗng, không tự bật trong Production;
@@ -773,7 +773,7 @@ general allowlist, exact match, tối đa100, không wildcard/blank. Config sai 
 ### 2. Token Development và helper dùng chung
 
 ```powershell
-$Base = 'http://127.0.0.1:58080'
+$Base = 'http://127.0.0.1:5901'
 $Tenant = '11111111-1111-4111-8111-111111111111'
 $Run = [guid]::NewGuid().ToString('N')
 function New-Token($Subject) {

@@ -11,14 +11,14 @@ From repository root, inject the normal owned connection through the environment
 ```powershell
 dotnet build services/insights-audit-service/BizConnect.InsightsAudit.sln -c Release
 dotnet run --project services/insights-audit-service/src/BizConnect.InsightsAudit.API -c Release --no-build -- database-migrate
-dotnet run --project services/insights-audit-service/src/BizConnect.InsightsAudit.API -c Release --no-build -- --urls https://localhost:5107
+dotnet run --project services/insights-audit-service/src/BizConnect.InsightsAudit.API -c Release --no-build -- --urls https://localhost:5800
 # INSIGHTS_TEST_DB_CONNECTION must identify a disposable normal-role owned DB.
 dotnet test services/insights-audit-service/BizConnect.InsightsAudit.sln -c Release
 ```
 
 API startup does not migrate. The migration operator also seeds the 18 controlled catalog definitions with stable IDs and an advisory lock; reruns do not duplicate rows. Capture retains deterministic registration as a fallback, never arbitrary metric codes. No credentials or private keys are checked in.
 
-Local Gateway prefix `/insights-audit/{path}` forwards to `https://localhost:5107/{path}`; Docker downstream is `insights-audit-service:8080`, host port 5107. Configure trusted TLS for native operation. Existing Gateway internal-path blocking applies. AI internal routes remain private. The completed-services Compose still treats Insights as optional until final gates pass.
+Local Gateway prefix `/insights-audit/{path}` forwards to `https://localhost:5800/{path}`; Docker downstream is `insights-audit-service:8080`, host port 5800. Configure trusted TLS for native operation. Existing Gateway internal-path blocking applies. AI internal routes remain private. The completed-services Compose still treats Insights as optional until final gates pass.
 
 `/health/live` checks the process; `/health/ready` and `/health` check owned DB connectivity and presence of the eight tables. Development Swagger only; Production Swagger/OpenAPI/ReDoc return 404. Development controller surface: 19 paths / 19 operations; health endpoints are additional.
 

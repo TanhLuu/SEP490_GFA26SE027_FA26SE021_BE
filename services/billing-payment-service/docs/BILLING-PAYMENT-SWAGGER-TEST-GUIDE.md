@@ -1,6 +1,6 @@
 # Billing & Payment — Swagger Test Guide
 
-Development:https://localhost:5105/swagger;JSON /swagger/v1/swagger.json. Actual41paths45operations;ProductionUI/JSON404. Manual authorized calls require external IAM public trust and verified live identity. No test handle/X-Role bypass. Use `iamScopeType/iamScopeId` selectors;AA TENANT/ownUUID,BO COMPANY/ownUUID,SA PLATFORM/noUUID. Query selectors choose context only,not authority.
+Development:https://localhost:5600/swagger;JSON /swagger/v1/swagger.json. Actual41paths45operations;ProductionUI/JSON404. Manual authorized calls require external IAM public trust and verified live identity. No test handle/X-Role bypass. Use `iamScopeType/iamScopeId` selectors;AA TENANT/ownUUID,BO COMPANY/ownUUID,SA PLATFORM/noUUID. Query selectors choose context only,not authority.
 
 Anonymous/invalid401;foreign/forbidden403;unknown ID404;invalid/unknown fields400;state/version/idempotency conflict409;missing financial configuration/unsupported amount422;missing trust or dependency503. Keep logical source/clientRequestId/refundId when retrying;never infer PAID from redirect. OnlyMOMO;no manual/provider selection.
 

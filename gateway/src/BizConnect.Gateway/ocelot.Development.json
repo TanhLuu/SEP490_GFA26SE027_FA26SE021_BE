@@ -1,0 +1,103 @@
+{
+  "Routes": [
+    {
+      "UpstreamPathTemplate": "/iam/{everything}",
+      "UpstreamHttpMethod": [],
+      "DownstreamPathTemplate": "/{everything}",
+      "DownstreamScheme": "https",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "localhost",
+          "Port": 5100
+        }
+      ]
+    },
+    {
+      "UpstreamPathTemplate": "/platform-tenant/{everything}",
+      "UpstreamHttpMethod": [],
+      "DownstreamPathTemplate": "/{everything}",
+      "DownstreamScheme": "https",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "localhost",
+          "Port": 5200
+        }
+      ]
+    },
+    {
+      "UpstreamPathTemplate": "/company-membership/{everything}",
+      "UpstreamHttpMethod": [],
+      "DownstreamPathTemplate": "/{everything}",
+      "DownstreamScheme": "https",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "localhost",
+          "Port": 5300
+        }
+      ]
+    },
+    {
+      "UpstreamPathTemplate": "/community-event/{everything}",
+      "UpstreamHttpMethod": [],
+      "DownstreamPathTemplate": "/{everything}",
+      "DownstreamScheme": "https",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "localhost",
+          "Port": 5400
+        }
+      ]
+    },
+    {
+      "UpstreamPathTemplate": "/b2b-networking/{everything}",
+      "UpstreamHttpMethod": [],
+      "DownstreamPathTemplate": "/{everything}",
+      "DownstreamScheme": "https",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "localhost",
+          "Port": 5500
+        }
+      ]
+    },
+    {
+      "UpstreamPathTemplate": "/billing-payment/{everything}",
+      "UpstreamHttpMethod": [],
+      "DownstreamPathTemplate": "/{everything}",
+      "DownstreamScheme": "https",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "localhost",
+          "Port": 5600
+        }
+      ]
+    },
+    {
+      "UpstreamPathTemplate": "/notification/{everything}",
+      "UpstreamHttpMethod": [],
+      "DownstreamPathTemplate": "/{everything}",
+      "DownstreamScheme": "https",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "localhost",
+          "Port": 5700
+        }
+      ]
+    },
+    {
+      "UpstreamPathTemplate": "/insights-audit/{everything}",
+      "UpstreamHttpMethod": [],
+      "DownstreamPathTemplate": "/{everything}",
+      "DownstreamScheme": "https",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "localhost",
+          "Port": 5800
+        }
+      ]
+    }
+  ],
+  "GlobalConfiguration": {
+    "BaseUrl": "https://localhost:5000"
+  }
+}

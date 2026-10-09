@@ -17,7 +17,7 @@ Real IAM deployment/public trust, external Production AMQPS certificate/credenti
 **Report 5: canonical source được tổng hợp ở Phase 8; UAT/sign-off `<TBD>`.**
 
 
-Development: https://localhost:5102/swagger. JSON: /swagger/v1/swagger.json; **110 paths /145 operations**. /health200 ngoài Swagger. Authorize bằng access token thật của IAM, không role/account/company/tenant headers. Nếu IAM chưa chạy/không xác minh được →503; không bypass.
+Development: https://localhost:5300/swagger. JSON: /swagger/v1/swagger.json; **110 paths /145 operations**. /health200 ngoài Swagger. Authorize bằng access token thật của IAM, không role/account/company/tenant headers. Nếu IAM chưa chạy/không xác minh được →503; không bypass.
 
 Automated verification dùng controlled IAM HTTP contract và PostgreSQL thật disposable; kết quả không phải live deployed end-to-end. Owner token chỉ tồn tại sau IAM provisioning riêng; approval Outbox chưa tự cấp token/role.
 
@@ -271,7 +271,7 @@ Errors:400 invalid request;401 anonymous/invalid Bearer;403 actor/scope/owner/em
 
 Production Company→Billing RS256 signer đã triển khai. Service identity/sub=company-membership-service; audience=billing-payment-service; typ=JWT; kid/issuer lấy external config. Mỗi call chỉ một scope: billing.membership-fee.policy.read, billing.membership-fee.create hoặc billing.membership-fee.read. Không impersonate AA/public ChargeRule API. Default TTL120s, configurable60..300s; iat=nbf, UUID jti, tenant_id; cache thread-safe tối đa32 entries, refresh15s trước expiry, rotate config/kid/key có hiệu lực lần gọi tiếp. Missing/invalid key→503 BILLING_TRUSTED_AUTHENTICATION_NOT_CONFIGURED, không gửi anonymous.
 
-Deployment cung cấp BillingServiceAuthentication:Issuer, :KeyId, :PrivateKeyPem, :TokenLifetimeSeconds từ secret store/environment, ví dụ tên biến BillingServiceAuthentication__PrivateKeyPem; không đưa giá trị private key vào source/Markdown/log/DB/image. Billing chỉ nhận matching PUBLIC KEY/kid/issuer external. BillingApi:BaseUrl=https://localhost:5105 mặc định approved; deployment khác phải cấu hình cả BillingApi:AllowedAuthority khớp authority HTTPS chính xác. Không redirect/certificate bypass; timeout10s, buffer262144bytes, cancellation. Package mới Microsoft.IdentityModel.JsonWebTokens8.14.0. Ephemeral-key test host kiểm tra wire/trust contract thật; HTTP host chưa chứng minh deployed Billing/MoMo; broker E2E riêng được kiểm chứng trong Phase6.
+Deployment cung cấp BillingServiceAuthentication:Issuer, :KeyId, :PrivateKeyPem, :TokenLifetimeSeconds từ secret store/environment, ví dụ tên biến BillingServiceAuthentication__PrivateKeyPem; không đưa giá trị private key vào source/Markdown/log/DB/image. Billing chỉ nhận matching PUBLIC KEY/kid/issuer external. BillingApi:BaseUrl=https://localhost:5600 mặc định approved; deployment khác phải cấu hình cả BillingApi:AllowedAuthority khớp authority HTTPS chính xác. Không redirect/certificate bypass; timeout10s, buffer262144bytes, cancellation. Package mới Microsoft.IdentityModel.JsonWebTokens8.14.0. Ephemeral-key test host kiểm tra wire/trust contract thật; HTTP host chưa chứng minh deployed Billing/MoMo; broker E2E riêng được kiểm chứng trong Phase6.
 
 ## Membership management Phase 5
 

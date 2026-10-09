@@ -4,11 +4,11 @@
       "UpstreamPathTemplate": "/iam/{everything}",
       "UpstreamHttpMethod": [],
       "DownstreamPathTemplate": "/{everything}",
-      "DownstreamScheme": "https",
+      "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "localhost",
-          "Port": 5100
+          "Host": "iam-service",
+          "Port": 8080
         }
       ]
     },
@@ -16,11 +16,11 @@
       "UpstreamPathTemplate": "/platform-tenant/{everything}",
       "UpstreamHttpMethod": [],
       "DownstreamPathTemplate": "/{everything}",
-      "DownstreamScheme": "https",
+      "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "localhost",
-          "Port": 5101
+          "Host": "platform-tenant-service",
+          "Port": 8080
         }
       ]
     },
@@ -28,11 +28,11 @@
       "UpstreamPathTemplate": "/company-membership/{everything}",
       "UpstreamHttpMethod": [],
       "DownstreamPathTemplate": "/{everything}",
-      "DownstreamScheme": "https",
+      "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "localhost",
-          "Port": 5102
+          "Host": "company-membership-service",
+          "Port": 8080
         }
       ]
     },
@@ -40,11 +40,11 @@
       "UpstreamPathTemplate": "/community-event/{everything}",
       "UpstreamHttpMethod": [],
       "DownstreamPathTemplate": "/{everything}",
-      "DownstreamScheme": "https",
+      "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "localhost",
-          "Port": 5103
+          "Host": "community-event-service",
+          "Port": 8080
         }
       ]
     },
@@ -52,11 +52,11 @@
       "UpstreamPathTemplate": "/b2b-networking/{everything}",
       "UpstreamHttpMethod": [],
       "DownstreamPathTemplate": "/{everything}",
-      "DownstreamScheme": "https",
+      "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "localhost",
-          "Port": 5104
+          "Host": "b2b-networking-service",
+          "Port": 8080
         }
       ]
     },
@@ -64,11 +64,11 @@
       "UpstreamPathTemplate": "/billing-payment/{everything}",
       "UpstreamHttpMethod": [],
       "DownstreamPathTemplate": "/{everything}",
-      "DownstreamScheme": "https",
+      "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "localhost",
-          "Port": 5105
+          "Host": "billing-payment-service",
+          "Port": 8080
         }
       ]
     },
@@ -76,11 +76,11 @@
       "UpstreamPathTemplate": "/notification/{everything}",
       "UpstreamHttpMethod": [],
       "DownstreamPathTemplate": "/{everything}",
-      "DownstreamScheme": "https",
+      "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "localhost",
-          "Port": 5800
+          "Host": "notification-service",
+          "Port": 8080
         }
       ]
     },
@@ -88,16 +88,14 @@
       "UpstreamPathTemplate": "/insights-audit/{everything}",
       "UpstreamHttpMethod": [],
       "DownstreamPathTemplate": "/{everything}",
-      "DownstreamScheme": "https",
+      "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "localhost",
-          "Port": 5107
+          "Host": "insights-audit-service",
+          "Port": 8080
         }
       ]
     }
   ],
-  "GlobalConfiguration": {
-    "BaseUrl": "https://localhost:5000"
-  }
+  "GlobalConfiguration": {}
 }

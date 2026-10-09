@@ -4,7 +4,7 @@ This document supersedes the historical phase notes in README for identity and i
 
 ## Public routes and identity
 
-Gateway `/b2b-networking/{path}` forwards to B2B `/{path}` unchanged. Native defaults are Gateway 5000 and B2B 5104; Docker uses `b2b-networking-service:8080`. Existing Gateway sanitation and internal-path denial remain authoritative. Authorization, correlation, idempotency, request bodies and downstream error statuses retain existing forwarding behavior. B2B does not retry application mutations. It uses no X-Role, X-Tenant, X-Permission or caller-declared authority.
+Gateway `/b2b-networking/{path}` forwards to B2B `/{path}` unchanged. Native defaults are Gateway 5000 and B2B 5500; Docker uses `b2b-networking-service:8080`. Existing Gateway sanitation and internal-path denial remain authoritative. Authorization, correlation, idempotency, request bodies and downstream error statuses retain existing forwarding behavior. B2B does not retry application mutations. It uses no X-Role, X-Tenant, X-Permission or caller-declared authority.
 
 Configure external `B2BUserAuthentication:{Issuer,Audience,KeyId,PublicKeyPem,IamBaseUrl,AllowedAuthority}`. PublicKeyPem is IAM's RSA public key, at least 2048 bits. Only RS256, pinned kid and the IAM sub/sid/sst/jti/iat/nbf/exp contract are accepted. JWT roles and business scope are ignored. Each authenticated HTTP request calls live IAM `/api/accounts/me` and `/api/accounts/me/company-access`, or `/api/accounts/me/permissions?scopeType=TENANT&scopeId=...`. IAM validates the current session, security stamp and role assignments. Failure denies access; no authorization cache is used.
 
@@ -51,7 +51,7 @@ SignalR `/hubs/b2b-messages` uses the same IAM check on connection and closes on
 
 ## Deployment and verification
 
-Apply `deploy/docker-compose.completed-services.yml` after the base Compose. It now includes B2B by default with external `B2B_RUNTIME_ENV_FILE` and `B2B_RUNTIME_SECRETS_DIR`, keeping the existing host 5104/container 8080 mapping/network. Use private service DNS with configured TLS/trust; do not use container localhost for another service. Apply the seven existing migrations explicitly with the normal owned database role before API startup. Health is liveness; `/health/ready` checks owned DB connectivity. Startup does not migrate or seed projections.
+Apply `deploy/docker-compose.completed-services.yml` after the base Compose. It now includes B2B by default with external `B2B_RUNTIME_ENV_FILE` and `B2B_RUNTIME_SECRETS_DIR`, keeping the existing host 5500/container 8080 mapping/network. Use private service DNS with configured TLS/trust; do not use container localhost for another service. Apply the seven existing migrations explicitly with the normal owned database role before API startup. Health is liveness; `/health/ready` checks owned DB connectivity. Startup does not migrate or seed projections.
 
 Run the whole compact scope:
 

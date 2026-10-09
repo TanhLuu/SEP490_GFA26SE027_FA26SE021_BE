@@ -32,8 +32,8 @@ internal sealed class TrustedBillingHost : IDisposable
     internal IConfigurationRoot Configuration() => new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
     { ["BillingServiceAuthentication:Issuer"] = Issuer, ["BillingServiceAuthentication:KeyId"] = Kid,
         ["BillingServiceAuthentication:PrivateKeyPem"] = Key.ExportPkcs8PrivateKeyPem() }).Build();
-    internal HttpClient Http() { var http = server.CreateClient(); http.BaseAddress = new Uri("https://localhost:5105"); return http; }
-    internal BillingMembershipFeeClient Client() => new(Http(), new JwtBillingCallCredentials(Configuration(), TimeProvider.System), "https://localhost:5105");
+    internal HttpClient Http() { var http = server.CreateClient(); http.BaseAddress = new Uri("https://localhost:5600"); return http; }
+    internal BillingMembershipFeeClient Client() => new(Http(), new JwtBillingCallCredentials(Configuration(), TimeProvider.System), "https://localhost:5600");
     private async Task Handle(HttpContext context)
     {
         var bearer = context.Request.Headers.Authorization.ToString();

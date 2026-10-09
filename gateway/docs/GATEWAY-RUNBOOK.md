@@ -12,7 +12,7 @@ ports, routes and deployment requirements are in [README](../README.md).
 3. Run normal-role service migration operators on fresh owned databases. Platform
    uses `services/platform-tenant-service/ops/Initialize-OwnedDatabase.ps1` with
    external `PLATFORM_TENANT_DATABASE_CONNECTION` and an explicit EnvironmentName.
-4. Start completed services. Gateway uses Docker DNS on HTTP 8080 and host 5000.
+4. Start completed services. Gateway uses Docker DNS on HTTP 8080 and host 5001.
    Cross-service IAM/Billing live authorization requires configured trusted HTTPS,
    separate RSA keys and RabbitMQ credentials/bindings. Company uses its existing
    strict IAM loopback contract through the private TLS byte relay.

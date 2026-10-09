@@ -41,11 +41,10 @@ python -m venv .venv
 .\.venv\Scripts\python -m alembic upgrade head
 .\.venv\Scripts\python -m alembic check
 $env:AI_ENVIRONMENT = "Development"
-.\.venv\Scripts\python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18080 --no-access-log --no-server-header
+.\.venv\Scripts\python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 5901 --no-access-log --no-server-header
 ```
 
-18080 is a temporary example, not an assigned service port. Canonical host port:
-**UNRESOLVED**; gateway: **NOT ROUTED YET**; container HTTP: **8080**.
+Local HTTP API: **5901**; private gRPC: **5900**. Gateway intentionally has no public AI route; container HTTP remains **8080**.
 Production requires externally provisioned issuer/audience, exact service-subject
 allowlist and RSA PUBLIC keys; invalid trust fails before startup. Development
 without trust exposes health/docs but cannot authorize business calls. No automatic

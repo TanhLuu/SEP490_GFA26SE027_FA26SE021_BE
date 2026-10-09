@@ -10,9 +10,9 @@
 
 ## Base URL, headers và correlation
 
-Web/Mobile local dùng API Gateway `http://localhost:5000/iam`, ví dụ `GET http://localhost:5000/iam/api/accounts/me`. Production FE dùng HTTPS Gateway origin do deployment cấp.
+Web/Mobile local dùng API Gateway `http://localhost:5001/iam`, ví dụ `GET http://localhost:5001/iam/api/accounts/me`. Production FE dùng HTTPS Gateway origin do deployment cấp.
 
-Direct IAM `https://localhost:5100` dành cho backend development/debugging; Swagger `https://localhost:5100/swagger/index.html` chỉ trong Development. Profile Visual Studio và Ocelot local đều dùng HTTPS `localhost:5100`. Docker gọi `http://iam-service:8080`, publish host `http://localhost:5100`. Chạy một mode IAM local hoặc Docker tại một thời điểm vì dùng cùng host port5100. Path trong catalog tương đối với base URL; các API path qua Gateway có thêm `/iam`.
+Direct IAM `https://localhost:5100` dành cho backend development/debugging; Swagger `https://localhost:5100/swagger/index.html` chỉ trong Development. Profile Visual Studio và Ocelot local đều dùng HTTPS `localhost:5100`. Docker gọi `http://iam-service:8080`, publish host `http://localhost:5101`. Chạy một mode IAM local hoặc Docker tại một thời điểm vì dùng cùng host port5100. Path trong catalog tương đối với base URL; các API path qua Gateway có thêm `/iam`.
 
 JSON camelCase; Content-Type application/json. Bearer header chỉ nhận access JWT, không nhận refresh/MFA challenge. Không có X-Tenant-ID/X-Company-ID thay scope query/body. X-Correlation-ID tùy chọn, 1–64 ASCII chữ/số hoặc `-_.`; sai thì server tạo ID mới, luôn trả response header. CORS mặc định không cho cross-origin; cấu hình explicit allowed origins. Forwarded headers chỉ tin proxy IP khai báo. Các response identity đặt Cache-Control no-store, Pragma no-cache, nosniff và no-referrer.
 

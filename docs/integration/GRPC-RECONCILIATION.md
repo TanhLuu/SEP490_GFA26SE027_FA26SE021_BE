@@ -51,7 +51,7 @@ External provider HTTP remains intentionally separate: Billing MoMo/VNPAY provid
 
 .NET destinations preserve their existing `BaseUrl`, exact allowed authorities where configured, HTTPS requirements, redirect restrictions and explicitly gated local Development exceptions. gRPC requires HTTP/2 support at those private addresses; there is no new hardcoded destination or public Gateway route.
 
-AI has a distinct gRPC listener. It is disabled by default (`AI_GRPC_ENABLED=false`), port `AI_GRPC_PORT=50051`. Enabling it in Production requires external `AI_GRPC_TLS_CERT_PATH` and `AI_GRPC_TLS_KEY_PATH`; Development plaintext requires explicit `AI_GRPC_ALLOW_DEVELOPMENT_HTTP=true`. No certificate/private key is checked in.
+AI has a distinct gRPC listener. It is disabled by default (`AI_GRPC_ENABLED=false`), port `AI_GRPC_PORT=5900`. Enabling it in Production requires external `AI_GRPC_TLS_CERT_PATH` and `AI_GRPC_TLS_KEY_PATH`; Development plaintext requires explicit `AI_GRPC_ALLOW_DEVELOPMENT_HTTP=true`. No certificate/private key is checked in.
 
 Callers configure the separate AI gRPC address and exact authority with:
 

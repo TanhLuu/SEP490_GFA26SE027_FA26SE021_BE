@@ -77,7 +77,7 @@ services:
       Routes__7__DownstreamHostAndPorts__0__Host: insights-audit-service
       Routes__7__DownstreamHostAndPorts__0__Port: "8080"
     ports:
-      - "5000:8080"
+      - "5001:8080"
     depends_on:
       - iam-service
       - platform-tenant-service
@@ -96,7 +96,7 @@ services:
       CommunityLookupAuthentication__KeyId: "${COMMUNITY_LOOKUP_KEY_ID:-}"
       CommunityLookupAuthentication__PublicKeyPem: "${COMMUNITY_LOOKUP_PUBLIC_KEY_PEM:-}"
     ports:
-      - "5100:8080"
+      - "5101:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -117,7 +117,7 @@ services:
       Jwt__PublicKeyPem: "${IAM_JWT_PUBLIC_KEY_PEM:-}"
       Jwt__IamBaseUrl: "${IAM_HTTPS_BASE_URL:-}"
     ports:
-      - "5101:8080"
+      - "5201:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -141,7 +141,7 @@ services:
       RabbitMQ__BillingPublisherUser: ${RABBITMQ_BILLING_USER:-}
       RabbitMQ__TlsEnabled: "false"
     ports:
-      - "5102:8080"
+      - "5301:8080"
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -177,7 +177,7 @@ services:
       AiServiceAuthentication__KeyId: "${COMMUNITY_AI_SERVICE_KEY_ID:-}"
       AiServiceAuthentication__PrivateKeyPem: "${COMMUNITY_AI_SERVICE_PRIVATE_KEY_PEM:-}"
     ports:
-      - "5103:8080"
+      - "5401:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -190,7 +190,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=b2b_networking_db;Username=b2b_networking_user;Password=${B2B_NETWORKING_DB_PASSWORD:-b2b_networking_dev_password}"
     ports:
-      - "5104:8080"
+      - "5501:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -212,7 +212,7 @@ services:
       Workers__Outbox__Enabled: ${BILLING_OUTBOX_ENABLED:-false}
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=billing_payment_db;Username=billing_payment_user;Password=${BILLING_PAYMENT_DB_PASSWORD:-billing_payment_dev_password}"
     ports:
-      - "5105:8080"
+      - "5601:8080"
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -227,7 +227,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=notification_db;Username=notification_user;Password=${NOTIFICATION_DB_PASSWORD:-notification_dev_password}"
     ports:
-      - "5800:8080"
+      - "5701:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -240,7 +240,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=insights_audit_db;Username=insights_audit_user;Password=${INSIGHTS_AUDIT_DB_PASSWORD:-insights_audit_dev_password}"
     ports:
-      - "5107:8080"
+      - "5801:8080"
     depends_on:
       postgres:
         condition: service_healthy
