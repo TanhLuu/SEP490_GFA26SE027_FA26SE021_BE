@@ -37,13 +37,17 @@ builder.Services.AddHttpClient<ITrustedNotificationIdentity, IamNotificationIden
 }).RemoveAllLoggers();
 builder.Services.AddAuthentication(NotificationAuthentication.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, NotificationAuthentication>(NotificationAuthentication.SchemeName, _ => { })
-    .AddScheme<AuthenticationSchemeOptions, InternalDeliveryAuthentication>(InternalDeliveryAuthentication.SchemeName, _ => { });
+    .AddScheme<AuthenticationSchemeOptions, InternalDeliveryAuthentication>(InternalDeliveryAuthentication.SchemeName, _ => { })
+    .AddScheme<AuthenticationSchemeOptions, CompanyDeliveryAuthentication>(CompanyDeliveryAuthentication.SchemeName, _ => { });
 builder.Services.AddAuthorization(options => options.AddPolicy(NotificationAuthentication.AdminPolicy, policy =>
     policy.AddAuthenticationSchemes(NotificationAuthentication.SchemeName).RequireAuthenticatedUser()
         .RequireAssertion(context => NotificationAuthentication.IsPlatformAdmin(context.User))));
 builder.Services.AddAuthorization(options => options.AddPolicy(InternalDeliveryAuthentication.Policy, policy =>
     policy.AddAuthenticationSchemes(InternalDeliveryAuthentication.SchemeName).RequireAuthenticatedUser()
         .RequireClaim("producer", "iam-service")));
+builder.Services.AddAuthorization(options => options.AddPolicy(CompanyDeliveryAuthentication.Policy, policy =>
+    policy.AddAuthenticationSchemes(CompanyDeliveryAuthentication.SchemeName).RequireAuthenticatedUser()
+        .RequireClaim("producer", "company-membership-service")));
 builder.Services.AddHealthChecks();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);

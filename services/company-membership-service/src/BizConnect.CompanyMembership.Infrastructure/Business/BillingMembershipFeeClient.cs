@@ -75,7 +75,7 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
     {
         if (invoice.ValueKind != JsonValueKind.Object) throw Invalid();
         return new(Id(invoice, "invoiceId"), Id(invoice, "tenantId"), Text(invoice, "sourceType"), Id(invoice, "sourceId"),
-            Text(invoice, "payerType"), Id(invoice, "payerId"), Text(invoice, "payeeType"), Id(invoice, "payeeId"), At(invoice, "dueAt"));
+            Text(invoice, "payerType"), Id(invoice, "payerId"), Text(invoice, "payeeType"), Id(invoice, "payeeId"), At(invoice, "dueAt"), Text(invoice, "status"));
     }
     public async Task<BillingInvoiceReference> CreateAsync(MembershipFeeInvoiceRequestV1 request, CancellationToken ct)
     {

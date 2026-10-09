@@ -17,7 +17,7 @@ public sealed record MembershipInvoiceResult(Membership Membership, string Invoi
 public sealed record MembershipFeeInvoiceRequestV1(Guid MembershipFeeObligationId, Guid TenantId, Guid CompanyId,
     Guid MembershipTierId, DateTimeOffset DueAt);
 public sealed record BillingInvoiceReference(Guid InvoiceId, Guid TenantId, string SourceType, Guid SourceId,
-    string PayerType, Guid PayerId, string PayeeType, Guid? PayeeId, DateTimeOffset? DueAt);
+    string PayerType, Guid PayerId, string PayeeType, Guid? PayeeId, DateTimeOffset? DueAt, string? Status = null);
 public interface IBillingMembershipFeeClient
 {
     Task<int> ApplicableRuleCountAsync(Guid tenantId, Guid tierId, DateTimeOffset at, CancellationToken ct);

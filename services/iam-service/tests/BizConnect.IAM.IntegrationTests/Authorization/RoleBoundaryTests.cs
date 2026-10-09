@@ -86,6 +86,22 @@ public sealed partial class AuthorizationWorkflowTests
             { inviteeEmail = recipient.Email, foreignRole.RoleId, targetScopeType = "TENANT", targetScopeId = foreign.Scope.Id })).StatusCode);
     }
 
+    [Fact]
+    public async Task SuperAdmin_can_view_all_system_definitions_and_permissions_but_cannot_mutate_them()
+    {
+        var super = await Admin("SUPER_ADMIN");
+        var page = await As(super.Account, super.Session, s => s.ListAsync(OwnerScopeType.PLATFORM, null));
+        Assert.Equal(new[] { "ASSOCIATION_ADMIN", "BUSINESS_OWNER", "SUPER_ADMIN" }, page.Items.Select(x => x.Code).Order().ToArray());
+        foreach (var role in page.Items)
+        {
+            Assert.Equal("SYSTEM", role.RoleType);
+            Assert.Equal(role, await As(super.Account, super.Session, s => s.GetAsync(role.RoleId)));
+            await As(super.Account, super.Session, s => s.GetRolePermissionsAsync(role.RoleId));
+            await Reject(() => As(super.Account, super.Session, s => s.UpdateAsync(role.RoleId, new() { Version = role.Version, Name = "Cannot edit" })), "SYSTEM_ROLE_IMMUTABLE");
+            await Reject(() => As(super.Account, super.Session, s => s.SetActiveAsync(role.RoleId, new() { Version = role.Version }, false)), "SYSTEM_ROLE_IMMUTABLE");
+            await Reject(() => As(super.Account, super.Session, s => s.ReplacePermissionsAsync(role.RoleId, new() { Version = role.Version, PermissionCodes = [] })), "SYSTEM_ROLE_IMMUTABLE");
+        }
+    }
     private async Task AssertSuperAdminAndUnitScopes()
     {
         var super = await Admin("SUPER_ADMIN");

@@ -4,6 +4,7 @@ namespace BizConnect.CompanyMembership.Application.Business;
 
 public sealed class InvitationCreateInput
 {
+    public Guid? ClientRequestId { get; init; }
     public Guid CompanyId { get; init; }
     public Guid? ProposedTierId { get; init; }
     public DateTimeOffset? ExpiresAt { get; init; }
@@ -23,7 +24,7 @@ public static class InvitationRules
             MembershipInvitationStatus.DECLINED or MembershipInvitationStatus.CANCELLED or MembershipInvitationStatus.EXPIRED;
 }
 
-public sealed class MembershipInvitationService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, MembershipApplicationService applications)
+public sealed class MembershipInvitationService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, MembershipApplicationService applications, ICompanyOwnerLookup owners, IMembershipInvitationDelivery delivery)
 {
     private MembershipInvitationView View(MembershipInvitation invitation) => new(invitation, InvitationRules.EffectiveStatus(invitation, clock.GetUtcNow()));
     private async Task<Company> CompanyAsync(Guid id, CancellationToken ct) =>
@@ -34,7 +35,7 @@ public sealed class MembershipInvitationService(ICompanyStore store, IBusinessAc
         new(page.Items.Select(View).ToArray(), page.Page, page.PageSize, page.Total);
     /// <summary>
     /// Identifies invitable companies for the tenant's Association administrator. A search term is mandatory
-    /// (exact tax identifier or a name fragment of at least 2 characters) and pages are small, so this is a
+    /// (company name or owner email of at least 2 characters) and pages are small, so this is a
     /// lookup, not an enumeration. Only ACTIVE companies are returned, matching the invitation rule.
     /// </summary>
     public async Task<MembershipPage<CompanyLookupItem>> LookupCompaniesAsync(Guid tenantId, string? search, int page, int pageSize, CancellationToken ct)
@@ -43,14 +44,47 @@ public sealed class MembershipInvitationService(ICompanyStore store, IBusinessAc
         Rules.Require(page is >= 1 and <= 1000 && pageSize is >= 1 and <= 20, 400, "INVALID_PAGINATION");
         var term = search?.Trim() ?? "";
         Rules.Require(term.Length is >= 2 and <= 255 && !term.Any(char.IsControl), 400, "INVALID_SEARCH");
-        return await store.ActiveCompaniesAsync(term, page, pageSize, ct);
+        // Search only Company-owned ACTIVE identities, then intersect live IAM owner authority.
+        // Bounded pages protect the private contract; never query IAM persistence directly.
+        var matches = new List<CompanyLookupItem>(); var examined = 0;
+        for (var batch = 1; ; batch++)
+        {
+            var candidates = await store.PageAsync<Company>(x => x.Status == CompanyStatus.ACTIVE, x => x.CompanyId, batch, 100, ct);
+            examined += candidates.Items.Count;
+            Rules.Require(examined <= 10000, 503, "BUSINESS_LOOKUP_CAPACITY_EXCEEDED");
+            if (candidates.Items.Count == 0) break;
+            var live = await owners.LookupAsync(tenantId, candidates.Items.Select(x => x.CompanyId).ToArray(), ct);
+            foreach (var company in candidates.Items)
+            {
+                var activeOwners = live.Where(x => x.CompanyId == company.CompanyId).ToArray();
+                if (activeOwners.Length > 0 && (company.DisplayName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    company.LegalName.Contains(term, StringComparison.OrdinalIgnoreCase) || activeOwners.Any(x => x.Email.Contains(term, StringComparison.OrdinalIgnoreCase))))
+                    matches.Add(new(company.CompanyId, company.DisplayName));
+            }
+            if (examined >= candidates.Total) break;
+        }
+        var ordered = matches.OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.CompanyId).ToArray();
+        return new(ordered.Skip((page - 1) * pageSize).Take(pageSize).ToArray(), page, pageSize, ordered.Length);
     }
-    public Task<MembershipInvitationView> CreateAsync(Guid tenantId, InvitationCreateInput input, CancellationToken ct) => store.TransactionAsync(async () =>
+    public async Task<MembershipInvitationView> CreateAsync(Guid tenantId, InvitationCreateInput input, CancellationToken ct)
     {
         await actor.AssociationAsync(tenantId, ct);
+        Rules.Require(input.ClientRequestId != Guid.Empty, 400, "INVALID_CLIENT_REQUEST_ID");
+        var idBytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"membership-invitation:{tenantId:D}:{actor.AccountId:D}:{input.ClientRequestId:D}"));
+        var invitationId = input.ClientRequestId is null ? Guid.NewGuid() : new Guid(idBytes.AsSpan(0, 16));
+        var view = await store.SerializedAsync(invitationId, async () =>
+        {
+        var existing = await store.FindAsync<MembershipInvitation>(x => x.InvitationId == invitationId, ct);
+        if (existing is not null)
+        {
+            Rules.Require(existing.TenantId == tenantId && existing.CompanyId == input.CompanyId && existing.InvitedByAccountId == actor.AccountId &&
+                existing.ProposedTierId == input.ProposedTierId && existing.ExpiresAt == input.ExpiresAt?.ToUniversalTime(), 409, "INVITATION_REQUEST_ID_CONFLICT");
+            return View(existing);
+        }
         Rules.Require(input.CompanyId != Guid.Empty, 400, "INVALID_COMPANY_ID");
         var company = await CompanyAsync(input.CompanyId, ct);
         Rules.Require(company.Status == CompanyStatus.ACTIVE, 409, "COMPANY_NOT_ACTIVE");
+        Rules.Require((await owners.LookupAsync(tenantId, [company.CompanyId], ct)).Count > 0, 409, "BUSINESS_OWNER_REQUIRED");
         if (input.ProposedTierId is { } id)
         {
             var tier = await store.FindAsync<MembershipTier>(x => x.TierId == id && x.TenantId == tenantId, ct) ?? throw new BusinessException(404, "TIER_NOT_FOUND");
@@ -58,11 +92,21 @@ public sealed class MembershipInvitationService(ICompanyStore store, IBusinessAc
         }
         var now = clock.GetUtcNow();
         Rules.Require(input.ExpiresAt is null || input.ExpiresAt > now, 400, "INVALID_INVITATION_EXPIRY");
-        var invitation = new MembershipInvitation { InvitationId = Guid.NewGuid(), TenantId = tenantId, CompanyId = input.CompanyId,
+        var invitation = new MembershipInvitation { InvitationId = invitationId, TenantId = tenantId, CompanyId = input.CompanyId,
             ProposedTierId = input.ProposedTierId, ExpiresAt = input.ExpiresAt?.ToUniversalTime(),
             InvitedByAccountId = actor.AccountId, Status = MembershipInvitationStatus.PENDING, CreatedAt = now };
-        store.Add(invitation); await store.SaveAsync(ct); return View(invitation);
-    }, ct);
+        store.Add(invitation);
+        store.Add(new OutboxMessage { EventId = invitation.InvitationId, EventType = MembershipInvitationDelivery.EventType,
+            AggregateType = "MembershipInvitation", AggregateId = invitation.InvitationId, PayloadVersion = 1,
+            Payload = System.Text.Json.JsonSerializer.Serialize(new { invitationId = invitation.InvitationId }), OccurredAt = now, Status = OutboxStatus.PENDING });
+        await store.SaveAsync(ct); return View(invitation);
+        }, ct);
+        // Invitation is durable before any delivery. Failed delivery leaves it discoverable.
+        try { await delivery.DeliverAsync(view.Invitation.InvitationId, ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception) { /* Durable outbox retains the delivery intent; never roll back invitation. */ }
+        return view;
+    }
     public async Task<MembershipPage<MembershipInvitationView>> AssociationListAsync(Guid tenantId, MembershipInvitationStatus? status, int page, int size, CancellationToken ct)
     {
         await actor.AssociationAsync(tenantId, ct); Page(status, page, size);

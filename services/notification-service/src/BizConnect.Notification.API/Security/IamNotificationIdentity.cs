@@ -15,7 +15,7 @@ public sealed class IamNotificationIdentity(HttpClient client, IConfiguration co
     {
         // Internal producer authentication is independent: never forward a service credential/user token on this route to IAM.
         if (request.HttpContext.GetEndpoint()?.Metadata.GetOrderedMetadata<IAuthorizeData>()
-            .Any(rule => rule.Policy == InternalDeliveryAuthentication.Policy) == true) return null;
+            .Any(rule => rule.Policy == InternalDeliveryAuthentication.Policy || rule.Policy == CompanyDeliveryAuthentication.Policy) == true) return null;
         var header = request.Headers.Authorization;
         if (header.Count != 1 || header[0] is not { Length: > 7 and <= 8192 } value ||
             !AuthenticationHeaderValue.TryParse(value, out var bearer) || !bearer.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase) ||

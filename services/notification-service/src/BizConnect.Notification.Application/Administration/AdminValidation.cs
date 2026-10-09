@@ -62,6 +62,7 @@ public static class TemplatePolicy
         "EMAIL_VERIFICATION_EMAIL" or "PASSWORD_RESET_EMAIL" => (["displayName", "actionUrl", "expiresAt"], ["actionUrl", "expiresAt"]),
         // IAM owns inviter/role metadata, not Association names. Preserve legacy placeholders without inventing a name.
         "ASSOCIATION_STAFF_INVITATION_EMAIL" => (["displayName", "actionUrl", "expiresAt", "associationName", "roleName", "inviterDisplayName"], ["actionUrl", "expiresAt"]),
+        "MEMBERSHIP_INVITATION_EMAIL" => (["displayName", "actionUrl", "companyName"], ["actionUrl", "companyName"]),
         "DEMO_NOTICE" => (["displayName"], []),
         _ => ([], [])
     };

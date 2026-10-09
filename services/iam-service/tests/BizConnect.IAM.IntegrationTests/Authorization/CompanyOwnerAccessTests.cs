@@ -31,11 +31,11 @@ public sealed class CompanyOwnerAccessTests(PostgresFixture fixture) : IClassFix
             new { token = api.Sender.LastToken(email, AccountActionTokenPurpose.EMAIL_VERIFICATION) })).StatusCode);
         return body.GetProperty("accountId").GetGuid();
     }
-    private static string Token(RSA key, Guid company, string audience = "iam-service", string scope = "iam.company-owner.manage", string service = "company-membership-service")
+    private static string Token(RSA key, Guid company, string audience = "iam-service", string scope = "iam.company-owner.manage", string service = "company-membership-service", bool lookup = false)
     {
         var now = DateTime.UtcNow;
         return new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken("https://company.machine.test", audience,
-            [new("sub", service), new("service", service), new("scope", scope), new("company_id", company.ToString()),
+            [new("sub", service), new("service", service), new("scope", scope), new(lookup ? "tenant_id" : "company_id", company.ToString()),
                 new("jti", Guid.NewGuid().ToString()), new("iat", new DateTimeOffset(now).ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64)],
             now, now.AddMinutes(2), new(new RsaSecurityKey(key) { KeyId = "company-machine-tests" }, SecurityAlgorithms.RsaSha256)));
     }
@@ -127,4 +127,26 @@ public sealed class CompanyOwnerAccessTests(PostgresFixture fixture) : IClassFix
         Assert.Equal(HttpStatusCode.OK, (await Send(client, account, company, 1, id)).StatusCode);
         Assert.Single(await db.AccountRoleAssignments.Where(x => x.AccountId == account).ToArrayAsync());
     }
+    [Fact]
+    public async Task Owner_lookup_is_bounded_tenant_signed_live_and_inaccessible_to_management_credentials()
+    {
+        using var key = RSA.Create(2048); await using var api = Host(fixture, key);
+        var account = await Account(api); var company = Guid.NewGuid(); var tenant = Guid.NewGuid();
+        using var client = api.CreateClient(); client.DefaultRequestHeaders.Authorization = new("Bearer", Token(key, company));
+        Assert.Equal(HttpStatusCode.OK, (await Send(client, account, company, 1)).StatusCode);
+        var input = new { tenantId = tenant, companyIds = new[] { company } }; var path = "/api/internal/company/owner-lookup";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(path, input)).StatusCode);
+        client.DefaultRequestHeaders.Authorization = new("Bearer", Token(key, tenant, scope: "iam.company-owner.lookup", lookup: true));
+        var first = await client.PostAsJsonAsync(path, input); Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        var owners = (await first.Content.ReadFromJsonAsync<BizConnect.IAM.Application.Integration.CompanyOwnerRecipient[]>())!;
+        Assert.Equal(account, Assert.Single(owners).AccountId); Assert.Equal(company, owners[0].CompanyId);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(path, new { tenantId = Guid.NewGuid(), companyIds = new[] { company } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(path, new { tenantId = tenant, companyIds = Enumerable.Range(0,101).Select(_ => Guid.NewGuid()).ToArray() })).StatusCode);
+        Assert.Empty((await (await client.PostAsJsonAsync(path, new { tenantId = tenant, companyIds = new[] { Guid.NewGuid() } })).Content.ReadFromJsonAsync<BizConnect.IAM.Application.Integration.CompanyOwnerRecipient[]>())!);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(client, account, company, 2)).StatusCode);
+        await using var db = fixture.CreateContext(); var grant = await db.AccountRoleAssignments.SingleAsync(x => x.AccountId == account);
+        grant.Status = RoleAssignmentStatus.REVOKED; grant.RevokedAt = DateTimeOffset.UtcNow; await db.SaveChangesAsync();
+        Assert.Empty((await (await client.PostAsJsonAsync(path, input)).Content.ReadFromJsonAsync<BizConnect.IAM.Application.Integration.CompanyOwnerRecipient[]>())!);
+    }
+
 }

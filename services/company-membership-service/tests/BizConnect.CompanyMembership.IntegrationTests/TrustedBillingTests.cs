@@ -79,7 +79,7 @@ internal sealed class TrustedBillingHost : IDisposable
         await context.Response.WriteAsJsonAsync(new { invoice = Invoice(), lines = Array.Empty<object>(), history = Array.Empty<object>() });
     }
     private object Invoice() => new { invoiceId, tenantId = Original!.TenantId, sourceType = "MEMBERSHIP_FEE", sourceId = Original.MembershipFeeObligationId,
-        payerType = "COMPANY", payerId = Original.CompanyId, payeeType = "TENANT", payeeId = Original.TenantId, dueAt = Original.DueAt };
+        payerType = "COMPANY", payerId = Original.CompanyId, payeeType = "TENANT", payeeId = Original.TenantId, dueAt = Original.DueAt, status = "ISSUED" };
     internal string Mint(string service = "company-membership-service", string scope = "billing.membership-fee.policy.read", string issuer = Issuer,
         string audience = "billing-payment-service", string kid = Kid, int ttl = 120, RSA? key = null)
     {
@@ -129,7 +129,7 @@ public sealed class TrustedBillingTests
 public sealed class TrustedBillingApprovalTests(PostgreSqlFixture fixture)
 {
     // Assertion step composed by a named risk workflow; not independently discovered.
-    public async Task CompanyApproval_UsesProductionJwtAcrossHttp_FreeAndPaidPathsAndStableRecoverySource()
+    public async Task CompanyApproval_UsesProductionJwtAcrossHttp_RequiredFeeAndStableRecoverySource()
     {
         foreach (var rules in new[] { 0, 1 })
         {
@@ -137,11 +137,16 @@ public sealed class TrustedBillingApprovalTests(PostgreSqlFixture fixture)
             await using var api = new BusinessApi(db, billing: client); var s = new MembershipScenario(); await s.SeedAsync(db, api);
             var tier = await s.TierAsync(api); var app = await s.CreateAsync(api, tier.TierId);
             app = await api.PostAsync<MembershipApplicationView>(MembershipScenario.Application(app.Application.ApplicationId) + "/submit", new { version = app.Application.Version }, s.Owner);
+            if (rules == 0)
+            {
+                Assert.Contains("MEMBERSHIP_FEE_CONFIGURATION_REQUIRED", await api.SendAsync(HttpMethod.Post, s.Review(app.Application.ApplicationId) + "/approve",
+                    new { version = app.Application.Version, approvedTierId = tier.TierId }, s.Admin, HttpStatusCode.Conflict));
+                Assert.Null(host.Original); continue;
+            }
             var approved = await api.PostAsync<MembershipApprovalResult>(s.Review(app.Application.ApplicationId) + "/approve", new { version = app.Application.Version,
                 approvedTierId = tier.TierId, decisionReason = "Reviewed", membershipFeeDueAt = DateTimeOffset.UtcNow.AddDays(2) }, s.Admin);
-            Assert.Equal(rules == 0 ? MembershipStatus.ACTIVE : MembershipStatus.PENDING_FEE, approved.Membership.Status);
-            if (rules == 0) { Assert.Null(host.Original); Assert.Null(approved.Membership.BillingInvoiceId); }
-            else { Assert.Equal(app.Application.ApplicationId, host.Original!.MembershipFeeObligationId); Assert.NotNull(approved.Membership.BillingInvoiceId); Assert.Null(approved.Membership.ActivatedAt); }
+            Assert.Equal(MembershipStatus.PENDING_FEE, approved.Membership.Status);
+            { Assert.Equal(app.Application.ApplicationId, host.Original!.MembershipFeeObligationId); Assert.NotNull(approved.Membership.BillingInvoiceId); Assert.Null(approved.Membership.ActivatedAt); }
             Assert.True(host.VerifiedCalls > 0);
         }
     }

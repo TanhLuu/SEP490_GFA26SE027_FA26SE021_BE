@@ -130,12 +130,12 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
                 x.r.DecisionReason, x.r.SubmittedAt, x.r.ReviewedAt, x.r.CreatedAt, x.r.UpdatedAt, x.r.Version)).ToArrayAsync(ct);
         return new(items, page, pageSize, total);
     }
-    // Exact tax identifier or display/legal name fragment; returns only the public display identity of ACTIVE companies.
+    // Display/legal name fragment; returns only the public display identity of ACTIVE companies.
     public async Task<MembershipPage<CompanyLookupItem>> ActiveCompaniesAsync(string search, int page, int pageSize, CancellationToken ct)
     {
         var lowered = search.ToLowerInvariant();
         var query = db.Companies.AsNoTracking().Where(c => c.Status == CompanyStatus.ACTIVE &&
-            (c.TaxId == search || c.DisplayName.ToLower().Contains(lowered) || c.LegalName.ToLower().Contains(lowered)));
+            (c.DisplayName.ToLower().Contains(lowered) || c.LegalName.ToLower().Contains(lowered)));
         var total = await query.CountAsync(ct);
         var items = await query.OrderBy(c => c.DisplayName).ThenBy(c => c.CompanyId).Skip((page - 1) * pageSize).Take(pageSize)
             .Select(c => new CompanyLookupItem(c.CompanyId, c.DisplayName)).ToArrayAsync(ct);

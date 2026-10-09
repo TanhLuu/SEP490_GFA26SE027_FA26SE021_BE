@@ -11,10 +11,12 @@ namespace BizConnect.CompanyMembership.Infrastructure.Business;
 public sealed class JwtIamCompanyOwnerCredentials(IConfiguration configuration, TimeProvider clock)
 {
     private readonly object gate = new();
-    private readonly Dictionary<Guid, Entry> cache = new();
+    private readonly Dictionary<(Guid Id, bool Lookup), Entry> cache = new();
     private string? fingerprint;
     private sealed record Entry(string Token, long Issued, long Expires);
-    public Task<string> GetAsync(Guid companyId, CancellationToken ct)
+    public Task<string> GetAsync(Guid companyId, CancellationToken ct) => TokenAsync(companyId, false, ct);
+    public Task<string> GetLookupAsync(Guid tenantId, CancellationToken ct) => TokenAsync(tenantId, true, ct);
+    private Task<string> TokenAsync(Guid companyId, bool lookup, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         lock (gate)
@@ -30,9 +32,10 @@ public sealed class JwtIamCompanyOwnerCredentials(IConfiguration configuration, 
             { cache.Clear(); fingerprint = null; throw Missing(); }
             var current = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{issuer}\0{kid}\0{ttl}\0{pem}")));
             if (fingerprint != current) { cache.Clear(); fingerprint = current; }
-            const string scope = "iam.company-owner.manage";
+            var scope = lookup ? "iam.company-owner.lookup" : "iam.company-owner.manage";
+            var cacheKey = (companyId, lookup);
             var now = clock.GetUtcNow().ToUnixTimeSeconds();
-            if (cache.TryGetValue(companyId, out var old) && now >= old.Issued && now < old.Expires - 15)
+            if (cache.TryGetValue(cacheKey, out var old) && now >= old.Issued && now < old.Expires - 15)
                 return Task.FromResult(old.Token);
             using var rsa = RSA.Create();
             try
@@ -48,14 +51,14 @@ public sealed class JwtIamCompanyOwnerCredentials(IConfiguration configuration, 
                     Claims = new Dictionary<string, object>
                     {
                         ["sub"] = "company-membership-service", ["service"] = "company-membership-service",
-                        ["scope"] = scope, ["company_id"] = companyId.ToString("D"), ["jti"] = Guid.NewGuid().ToString("D"),
+                        ["scope"] = scope, [lookup ? "tenant_id" : "company_id"] = companyId.ToString("D"), ["jti"] = Guid.NewGuid().ToString("D"),
                         ["iat"] = now, ["nbf"] = now, ["exp"] = now + ttl
                     },
                     SigningCredentials = new SigningCredentials(new RsaSecurityKey(rsa)
                     { KeyId = kid, CryptoProviderFactory = new CryptoProviderFactory { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256)
                 });
                 if (cache.Count >= 32) cache.Clear(); // Bounded process-memory cache, not an authentication database.
-                cache[companyId] = new(token, now, now + ttl);
+                cache[cacheKey] = new(token, now, now + ttl);
                 return Task.FromResult(token);
             }
             catch (Exception error) when (error is ArgumentException or CryptographicException or SecurityTokenException)

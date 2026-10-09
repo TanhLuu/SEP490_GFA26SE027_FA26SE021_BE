@@ -54,9 +54,9 @@ public sealed class RiskWorkflowTests(PostgreSqlFixture fixture)
         await Task.CompletedTask;
     }
     [Fact]
-    public async Task FreeApprovalEligibilityFeePolicyAndConcurrentDecisions()
+    public async Task RequiredFeeEligibilityPolicyAndConcurrentDecisions()
     {
-        await new MembershipApprovalTests(fixture).FreeApproval_IsAtomicActive_AndDuplicatesOrExistingRelationshipCannotCreateSecondMembership();
+        await new MembershipApprovalTests(fixture).NoFeeConfiguration_AbortsApproval_AndPaidApprovalCannotCreateSecondMembership();
         await new MembershipApprovalTests(fixture).RuleOutageOrMultipleRules_AbortApprovalAndCannotGrantFreeMembership();
         await new MembershipApprovalTests(fixture).ApprovalRevalidatesRequiredSnapshotEvidence_CompanyAndApprovedTier();
         await new MembershipApprovalTests(fixture).ConcurrentApprovals_CommitOneMembershipAndOneDecisionOnly();
@@ -118,7 +118,7 @@ public sealed class RiskWorkflowTests(PostgreSqlFixture fixture)
         await new BillingContractTests().RuntimeCredentialAndDestinationBoundaries_FailClosedWithoutSending();
         await new TrustedBillingTests().ProductionClientAndSigner_AcceptedByBillingCompatibleHost_PolicyCreateRetryConflictRecoveryAnd422();
         await new TrustedBillingTests().TrustedHost_RejectsWrongSignatureKidIssuerAudienceLifetimeScopeServiceAndIdentityHeaders();
-        await new TrustedBillingApprovalTests(fixture).CompanyApproval_UsesProductionJwtAcrossHttp_FreeAndPaidPathsAndStableRecoverySource();
+        await new TrustedBillingApprovalTests(fixture).CompanyApproval_UsesProductionJwtAcrossHttp_RequiredFeeAndStableRecoverySource();
         await Task.CompletedTask;
     }
 
