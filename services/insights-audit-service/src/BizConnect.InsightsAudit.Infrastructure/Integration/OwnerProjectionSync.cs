@@ -5,81 +5,248 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using BizConnect.InsightsAudit.Application;
 using BizConnect.InsightsAudit.Domain;
+using BizConnect.Contracts.Insights.V1;
+using Grpc.Core;
+using Grpc.Net.Client;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+
 namespace BizConnect.InsightsAudit.Infrastructure.Integration;
-public sealed record EvidencePage(IReadOnlyList<OwnerEvidence> Items,Guid? Next);
-public sealed record SyncResult(int Snapshots,int Evidence);
-public sealed class OwnerProjectionSync(HttpClient http,IConfiguration config,IReportingStore store,TimeProvider clock)
+
+public sealed record EvidencePage(IReadOnlyList<OwnerEvidence> Items, Guid? Next);
+public sealed record SyncResult(int Snapshots, int Evidence);
+
+public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, IReportingStore store, TimeProvider clock)
 {
-    public static readonly IReadOnlyDictionary<string,string[]> Channels=new Dictionary<string,string[]>{
-        ["iam-service"]=["outbox"],
-        ["company-membership-service"]=["membership-history"],
-        ["community-event-service"]=["event-created","attendance"],
-        ["b2b-networking-service"]=["connection-history","meeting-history"],
-        ["billing-payment-service"]=["invoice-history"],
-        ["platform-tenant-service"]=["tenant-history"]
+    public static readonly IReadOnlyDictionary<string, string[]> Channels = new Dictionary<string, string[]>
+    {
+        ["iam-service"] = ["outbox"],
+        ["company-membership-service"] = ["membership-history"],
+        ["community-event-service"] = ["event-created", "attendance"],
+        ["b2b-networking-service"] = ["connection-history", "meeting-history"],
+        ["billing-payment-service"] = ["invoice-history"],
+        ["platform-tenant-service"] = ["tenant-history"]
     };
-    private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web){UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow,MaxDepth=16};
-    internal Uri Destination(string producer,string path)
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, MaxDepth = 16 };
+
+    internal Uri DestinationRoot(string producer)
     {
-        var prefix="OwnerSync:"+producer+":";var local=config["OwnerSync:AllowLocalHttp"]=="true"&&config["ASPNETCORE_ENVIRONMENT"]=="Development";
-        ReportingRules.Require(Uri.TryCreate(config[prefix+"BaseUrl"],UriKind.Absolute,out var root)&&root.AbsolutePath=="/"&&root.UserInfo.Length==0&&root.Query.Length==0&&root.Fragment.Length==0&&
-            string.Equals(root.Authority,config[prefix+"AllowedAuthority"],StringComparison.OrdinalIgnoreCase)&&
-            (root.Scheme=="https"||local&&root.Scheme=="http"&&(root.IsLoopback||root.Host==producer)),"SOURCE_TRANSPORT_NOT_CONFIGURED",503);
-        return new(root!,path);
+        var prefix = "OwnerSync:" + producer + ":";
+        var local = config["OwnerSync:AllowLocalHttp"] == "true" && config["ASPNETCORE_ENVIRONMENT"] == "Development";
+        ReportingRules.Require(Uri.TryCreate(config[prefix + "BaseUrl"], UriKind.Absolute, out var root) && root.AbsolutePath == "/" && root.UserInfo.Length == 0 && root.Query.Length == 0 && root.Fragment.Length == 0 &&
+            string.Equals(root.Authority, config[prefix + "AllowedAuthority"], StringComparison.OrdinalIgnoreCase) &&
+            (root.Scheme == "https" || local && root.Scheme == "http" && (root.IsLoopback || root.Host == producer)), "SOURCE_TRANSPORT_NOT_CONFIGURED", 503);
+        return root!;
     }
-    internal string Token(string producer,Guid? tenant,string scope="insights.read")
+
+    internal Uri AiGrpcRoot()
     {
-        var issuer=config["OwnerSync:Issuer"];var kid=config["OwnerSync:KeyId"];var path=config["OwnerSync:PrivateKeyPath"];
-        ReportingRules.Require(!string.IsNullOrWhiteSpace(issuer)&&!string.IsNullOrWhiteSpace(kid)&&!string.IsNullOrWhiteSpace(path),"SOURCE_SIGNING_NOT_CONFIGURED",503);
-        using var rsa=RSA.Create();
-        try{rsa.ImportFromPem(File.ReadAllText(path!));ReportingRules.Require(rsa.KeySize>=2048,"SOURCE_SIGNING_NOT_CONFIGURED",503);rsa.ExportParameters(true);}
-        catch(Exception e)when(e is IOException or ArgumentException or CryptographicException){throw new InsightsFailure(503,"SOURCE_SIGNING_NOT_CONFIGURED");}
-        var now=clock.GetUtcNow().ToUnixTimeSeconds();
-        return new JsonWebTokenHandler{SetDefaultTimesOnTokenCreation=false}.CreateToken(new SecurityTokenDescriptor{
-            Issuer=issuer,Audience=producer,SigningCredentials=new(new RsaSecurityKey(rsa){KeyId=kid,CryptoProviderFactory=new(){CacheSignatureProviders=false}},SecurityAlgorithms.RsaSha256),
-            Claims=new Dictionary<string,object>{{"sub","insights-audit-service"},{"service","insights-audit-service"},{"scope",scope},{"tenant",tenant?.ToString("D")??"PLATFORM"},{"jti",Guid.NewGuid().ToString("D")},{"iat",now},{"nbf",now},{"exp",now+120}}
+        var value = config["OwnerSync:ai-service:GrpcBaseUrl"];
+        if (string.IsNullOrWhiteSpace(value)) throw new RpcException(new Status(StatusCode.Unimplemented, "AI_GRPC_NOT_CONFIGURED"));
+        var local = config["OwnerSync:AllowLocalHttp"] == "true" && config["ASPNETCORE_ENVIRONMENT"] == "Development";
+        ReportingRules.Require(Uri.TryCreate(value, UriKind.Absolute, out var root) && root.AbsolutePath == "/" && root.UserInfo.Length == 0 && root.Query.Length == 0 && root.Fragment.Length == 0 &&
+            string.Equals(root.Authority, config["OwnerSync:ai-service:AllowedGrpcAuthority"], StringComparison.OrdinalIgnoreCase) &&
+            (root.Scheme == "https" || local && root.Scheme == "http" && (root.IsLoopback || root.Host == "ai-service")), "SOURCE_TRANSPORT_NOT_CONFIGURED", 503);
+        return root!;
+    }
+
+    internal Uri Destination(string producer, string path) => new(DestinationRoot(producer), path);
+
+    internal string Token(string producer, Guid? tenant, string scope = "insights.read")
+    {
+        var issuer = config["OwnerSync:Issuer"]; var kid = config["OwnerSync:KeyId"]; var path = config["OwnerSync:PrivateKeyPath"];
+        ReportingRules.Require(!string.IsNullOrWhiteSpace(issuer) && !string.IsNullOrWhiteSpace(kid) && !string.IsNullOrWhiteSpace(path), "SOURCE_SIGNING_NOT_CONFIGURED", 503);
+        using var rsa = RSA.Create();
+        try
+        {
+            rsa.ImportFromPem(File.ReadAllText(path!));
+            ReportingRules.Require(rsa.KeySize >= 2048, "SOURCE_SIGNING_NOT_CONFIGURED", 503);
+            rsa.ExportParameters(true);
+        }
+        catch (Exception e) when (e is IOException or ArgumentException or CryptographicException) { throw new InsightsFailure(503, "SOURCE_SIGNING_NOT_CONFIGURED"); }
+        var now = clock.GetUtcNow().ToUnixTimeSeconds();
+        return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = issuer,
+            Audience = producer,
+            SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256),
+            Claims = new Dictionary<string, object>
+            {
+                { "sub", "insights-audit-service" },
+                { "service", "insights-audit-service" },
+                { "scope", scope },
+                { "tenant", tenant?.ToString("D") ?? "PLATFORM" },
+                { "jti", Guid.NewGuid().ToString("D") },
+                { "iat", now },
+                { "nbf", now },
+                { "exp", now + 120 }
+            }
         });
     }
-    internal async Task<T> GetAsync<T>(string producer,Guid? tenant,string path,Guid correlation,CancellationToken ct)
+
+    internal async Task<T> GetAsync<T>(string producer, Guid? tenant, string path, Guid correlation, CancellationToken ct)
     {
-        using var request=new HttpRequestMessage(HttpMethod.Get,Destination(producer,path));
-        request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",Token(producer,tenant));
-        request.Headers.Add("X-Correlation-Id",correlation.ToString("D"));
-        try{
-            using var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct);
-            ReportingRules.Require(response.IsSuccessStatusCode&&response.Content.Headers.ContentType?.MediaType=="application/json","SOURCE_DEPENDENCY_UNAVAILABLE",503);
-            ReportingRules.Require(response.Content.Headers.ContentLength is null or <=524288,"SOURCE_CONTRACT_INVALID",503);
-            await using var source=await response.Content.ReadAsStreamAsync(ct);using var buffer=new MemoryStream();var block=new byte[8192];int read;
-            while((read=await source.ReadAsync(block,ct))>0){ReportingRules.Require(buffer.Length+read<=524288,"SOURCE_CONTRACT_INVALID",503);buffer.Write(block,0,read);}
-            return JsonSerializer.Deserialize<T>(buffer.ToArray(),Json)??throw new InsightsFailure(503,"SOURCE_CONTRACT_INVALID");
-        }catch(Exception e)when(e is HttpRequestException or JsonException){throw new InsightsFailure(503,"SOURCE_DEPENDENCY_UNAVAILABLE");}
-        catch(OperationCanceledException)when(!ct.IsCancellationRequested){throw new InsightsFailure(503,"SOURCE_DEPENDENCY_UNAVAILABLE");}
-    }
-    public async Task<SyncResult> RunAsync(string producer,Guid? tenant,DateTimeOffset start,DateTimeOffset end,int maxPages,CancellationToken ct)
-    {
-        ReportingRules.Require(Channels.ContainsKey(producer)&&maxPages is >=1 and <=10000,"INVALID_SYNC_SOURCE");
-        ReportingRules.Period(start,end);ReportingRules.Require(start.TimeOfDay==TimeSpan.Zero&&end.TimeOfDay==TimeSpan.Zero&&tenant!=Guid.Empty);
-        ReportingRules.Require(tenant is not null||producer is "platform-tenant-service" or "iam-service","TENANT_SCOPE_REQUIRED");
-        var correlation=Guid.NewGuid();var snapshots=0;var evidence=0;var scope=tenant is null?"":"tenantId="+tenant.Value.ToString("D")+"&";
-        for(var day=start;day<end;day=day.AddDays(1)){
-            var path="api/internal/insights/snapshot?"+scope+"start="+Uri.EscapeDataString(day.ToString("O",CultureInfo.InvariantCulture))+"&end="+Uri.EscapeDataString(day.AddDays(1).ToString("O",CultureInfo.InvariantCulture));
-            var metrics=await GetAsync<OwnerMetric[]>(producer,tenant,path,correlation,ct);ReportingRules.Require(metrics.Length<=120,"SOURCE_CONTRACT_INVALID",503);
-            foreach(var metric in metrics){ReportingRules.Require(metric.Producer==producer&&metric.TenantId==tenant&&metric.PeriodStart==day&&metric.PeriodEnd==day.AddDays(1),"SOURCE_SCOPE_MISMATCH",503);await store.CaptureAsync(metric,ct);snapshots++;}
-        }
-        foreach(var channel in Channels[producer]){
-            Guid? after=null;var complete=false;var visited=new HashSet<Guid>();
-            for(var page=0;page<maxPages;page++){
-                var path="api/internal/insights/evidence?"+scope+"channel="+channel+"&size=100"+(after is null?"":"&after="+after.Value.ToString("D"));
-                var batch=await GetAsync<EvidencePage>(producer,tenant,path,correlation,ct);ReportingRules.Require(batch.Items.Count<=100,"SOURCE_CONTRACT_INVALID",503);
-                foreach(var item in batch.Items){ReportingRules.Require(item.Producer==producer&&(item.TenantId==tenant||tenant is null&&producer=="platform-tenant-service")&&(producer=="iam-service"||item.EventType==producer+"."+channel+".v1"),"SOURCE_SCOPE_MISMATCH",503);if(await store.IngestAsync(item,ct))evidence++;}
-                if(batch.Next is null){complete=true;break;}
-                ReportingRules.Require(batch.Next!=Guid.Empty&&visited.Add(batch.Next.Value),"SOURCE_CURSOR_INVALID",503);after=batch.Next;
+        using var request = new HttpRequestMessage(HttpMethod.Get, Destination(producer, path));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(producer, tenant));
+        request.Headers.Add("X-Correlation-Id", correlation.ToString("D"));
+        try
+        {
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            ReportingRules.Require(response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType == "application/json", "SOURCE_DEPENDENCY_UNAVAILABLE", 503);
+            ReportingRules.Require(response.Content.Headers.ContentLength is null or <= 524288, "SOURCE_CONTRACT_INVALID", 503);
+            await using var source = await response.Content.ReadAsStreamAsync(ct);
+            using var buffer = new MemoryStream();
+            var block = new byte[8192];
+            int read;
+            while ((read = await source.ReadAsync(block, ct)) > 0)
+            {
+                ReportingRules.Require(buffer.Length + read <= 524288, "SOURCE_CONTRACT_INVALID", 503);
+                buffer.Write(block, 0, read);
             }
-            ReportingRules.Require(complete,"SOURCE_SCAN_INCOMPLETE",503); // Never announce success for truncated coverage.
+            return JsonSerializer.Deserialize<T>(buffer.ToArray(), Json) ?? throw new InsightsFailure(503, "SOURCE_CONTRACT_INVALID");
         }
-        return new(snapshots,evidence);
+        catch (Exception e) when (e is HttpRequestException or JsonException) { throw new InsightsFailure(503, "SOURCE_DEPENDENCY_UNAVAILABLE"); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new InsightsFailure(503, "SOURCE_DEPENDENCY_UNAVAILABLE"); }
+    }
+
+    internal async Task<OwnerMetric[]> GetSnapshotsGrpcAsync(string producer, Guid? tenant, DateTimeOffset day, Guid correlation, CancellationToken ct)
+    {
+        try
+        {
+            var root = DestinationRoot(producer);
+            using var channel = GrpcChannel.ForAddress(root, new GrpcChannelOptions { HttpClient = http, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(http.MaxResponseContentBufferSize, 1048576) });
+            var grpcClient = new InsightsSyncService.InsightsSyncServiceClient(channel);
+            var headers = new Metadata
+            {
+                { "Authorization", "Bearer " + Token(producer, tenant) },
+                { "x-correlation-id", correlation.ToString("D") }
+            };
+
+            var req = new GetDailySnapshotsRequest
+            {
+                TenantId = tenant?.ToString("D") ?? "PLATFORM",
+                Start = day.ToString("O", CultureInfo.InvariantCulture),
+                End = day.AddDays(1).ToString("O", CultureInfo.InvariantCulture)
+            };
+
+            var res = await grpcClient.GetDailySnapshotsAsync(req, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+            return res.Metrics.Select(m => new OwnerMetric(
+                m.Producer,
+                m.Code,
+                string.IsNullOrWhiteSpace(m.TenantId) ? null : Guid.Parse(m.TenantId),
+                m.DimensionType,
+                string.IsNullOrWhiteSpace(m.DimensionId) ? null : Guid.Parse(m.DimensionId),
+                string.IsNullOrEmpty(m.DimensionLabel) ? null : m.DimensionLabel,
+                decimal.Parse(m.Value, CultureInfo.InvariantCulture),
+                string.IsNullOrEmpty(m.Currency) ? null : m.Currency,
+                DateTimeOffset.Parse(m.PeriodStart, CultureInfo.InvariantCulture),
+                DateTimeOffset.Parse(m.PeriodEnd, CultureInfo.InvariantCulture),
+                DateTimeOffset.Parse(m.CapturedAt, CultureInfo.InvariantCulture)
+            )).ToArray();
+        }
+        catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+        {
+            var scope = tenant is null ? "" : "tenantId=" + tenant.Value.ToString("D") + "&";
+            var path = "api/internal/insights/snapshot?" + scope + "start=" + Uri.EscapeDataString(day.ToString("O", CultureInfo.InvariantCulture)) + "&end=" + Uri.EscapeDataString(day.AddDays(1).ToString("O", CultureInfo.InvariantCulture));
+            return await GetAsync<OwnerMetric[]>(producer, tenant, path, correlation, ct);
+        }
+        catch (RpcException error) { throw new InsightsFailure(error.StatusCode == StatusCode.Unauthenticated ? 401 : error.StatusCode == StatusCode.PermissionDenied ? 403 : 503, "GRPC_AUTHORITY_REJECTED"); }
+    }
+
+    internal async Task<EvidencePage> GetEvidenceGrpcAsync(string producer, Guid? tenant, string channelName, Guid? after, int size, Guid correlation, CancellationToken ct)
+    {
+        try
+        {
+            var root = DestinationRoot(producer);
+            using var channel = GrpcChannel.ForAddress(root, new GrpcChannelOptions { HttpClient = http, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(http.MaxResponseContentBufferSize, 1048576) });
+            var grpcClient = new InsightsSyncService.InsightsSyncServiceClient(channel);
+            var headers = new Metadata
+            {
+                { "Authorization", "Bearer " + Token(producer, tenant) },
+                { "x-correlation-id", correlation.ToString("D") }
+            };
+
+            var req = new GetEvidencePageRequest
+            {
+                TenantId = tenant?.ToString("D") ?? "PLATFORM",
+                Channel = channelName,
+                After = after?.ToString("D") ?? string.Empty,
+                Size = size
+            };
+
+            var res = await grpcClient.GetEvidencePageAsync(req, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+            var items = res.Items.Select(item => new OwnerEvidence(
+                Guid.Parse(item.EventId),
+                item.Producer,
+                item.EventType,
+                item.PayloadVersion,
+                string.IsNullOrWhiteSpace(item.TenantId) ? null : Guid.Parse(item.TenantId),
+                item.Category,
+                item.Action,
+                item.ResourceType,
+                string.IsNullOrWhiteSpace(item.ResourceId) ? null : Guid.Parse(item.ResourceId),
+                item.Result,
+                string.IsNullOrWhiteSpace(item.ActorId) ? null : Guid.Parse(item.ActorId),
+                string.IsNullOrWhiteSpace(item.CorrelationId) ? null : Guid.Parse(item.CorrelationId),
+                DateTimeOffset.Parse(item.OccurredAt, CultureInfo.InvariantCulture)
+            )).ToArray();
+
+            Guid? next = string.IsNullOrWhiteSpace(res.Next) ? null : Guid.Parse(res.Next);
+            return new EvidencePage(items, next);
+        }
+        catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+        {
+            var scope = tenant is null ? "" : "tenantId=" + tenant.Value.ToString("D") + "&";
+            var path = "api/internal/insights/evidence?" + scope + "channel=" + channelName + "&size=100" + (after is null ? "" : "&after=" + after.Value.ToString("D"));
+            return await GetAsync<EvidencePage>(producer, tenant, path, correlation, ct);
+        }
+        catch (RpcException error) { throw new InsightsFailure(error.StatusCode == StatusCode.Unauthenticated ? 401 : error.StatusCode == StatusCode.PermissionDenied ? 403 : 503, "GRPC_AUTHORITY_REJECTED"); }
+    }
+
+    public async Task<SyncResult> RunAsync(string producer, Guid? tenant, DateTimeOffset start, DateTimeOffset end, int maxPages, CancellationToken ct)
+    {
+        ReportingRules.Require(Channels.ContainsKey(producer) && maxPages is >= 1 and <= 10000, "INVALID_SYNC_SOURCE");
+        ReportingRules.Period(start, end);
+        ReportingRules.Require(start.TimeOfDay == TimeSpan.Zero && end.TimeOfDay == TimeSpan.Zero && tenant != Guid.Empty);
+        ReportingRules.Require(tenant is not null || producer is "platform-tenant-service" or "iam-service", "TENANT_SCOPE_REQUIRED");
+        var correlation = Guid.NewGuid();
+        var snapshots = 0;
+        var evidence = 0;
+
+        for (var day = start; day < end; day = day.AddDays(1))
+        {
+            var metrics = await GetSnapshotsGrpcAsync(producer, tenant, day, correlation, ct);
+            ReportingRules.Require(metrics.Length <= 120, "SOURCE_CONTRACT_INVALID", 503);
+            foreach (var metric in metrics)
+            {
+                ReportingRules.Require(metric.Producer == producer && metric.TenantId == tenant && metric.PeriodStart == day && metric.PeriodEnd == day.AddDays(1), "SOURCE_SCOPE_MISMATCH", 503);
+                await store.CaptureAsync(metric, ct);
+                snapshots++;
+            }
+        }
+
+        foreach (var channel in Channels[producer])
+        {
+            Guid? after = null;
+            var complete = false;
+            var visited = new HashSet<Guid>();
+            for (var page = 0; page < maxPages; page++)
+            {
+                var batch = await GetEvidenceGrpcAsync(producer, tenant, channel, after, 100, correlation, ct);
+                ReportingRules.Require(batch.Items.Count <= 100, "SOURCE_CONTRACT_INVALID", 503);
+                foreach (var item in batch.Items)
+                {
+                    ReportingRules.Require(item.Producer == producer && (item.TenantId == tenant || tenant is null && producer == "platform-tenant-service") && (producer == "iam-service" || item.EventType == producer + "." + channel + ".v1"), "SOURCE_SCOPE_MISMATCH", 503);
+                    if (await store.IngestAsync(item, ct)) evidence++;
+                }
+                if (batch.Next is null) { complete = true; break; }
+                ReportingRules.Require(batch.Next != Guid.Empty && visited.Add(batch.Next.Value), "SOURCE_CURSOR_INVALID", 503);
+                after = batch.Next;
+            }
+            ReportingRules.Require(complete, "SOURCE_SCAN_INCOMPLETE", 503); // Never announce success for truncated coverage.
+        }
+        return new(snapshots, evidence);
     }
 }

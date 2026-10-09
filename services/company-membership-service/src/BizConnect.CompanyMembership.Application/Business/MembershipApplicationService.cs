@@ -2,7 +2,7 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Business;
 
-public sealed class MembershipApplicationService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenantValidation)
+public sealed class MembershipApplicationService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenantValidation, IDocumentStorage storage)
 {
     private async Task<Company> OwnerCompanyAsync(Guid id, CancellationToken ct)
     {
@@ -117,6 +117,7 @@ public sealed class MembershipApplicationService(ICompanyStore store, IBusinessA
                 ?? throw new BusinessException(404, "APPLICATION_REQUIREMENT_NOT_FOUND");
             Rules.Require(requirement.RequirementTypeSnapshot == RequirementType.DOCUMENT, 400, "DOCUMENT_REQUIREMENT_REQUIRED");
         }
+        await storage.ReadAsync("membership", id, input.ObjectKey, input.ChecksumSha256, input.FileName, ct);
         var document = documentId is null ? new MembershipApplicationDocument { DocumentId = Guid.NewGuid(), ApplicationId = id, UploadedAt = clock.GetUtcNow() }
             : await store.FindAsync<MembershipApplicationDocument>(x => x.ApplicationId == id && x.DocumentId == documentId, ct)
                 ?? throw new BusinessException(404, "APPLICATION_DOCUMENT_NOT_FOUND");
@@ -140,6 +141,7 @@ public sealed class MembershipApplicationService(ICompanyStore store, IBusinessA
         var requirements = await store.ListAsync<MembershipApplicationRequirement>(x => x.ApplicationId == id, ct);
         var documents = await store.ListAsync<MembershipApplicationDocument>(x => x.ApplicationId == id, ct);
         MembershipRules.Complete(requirements, documents);
+        await DocumentEvidence.MembershipAsync(storage, id, documents, ct);
         if (resubmit)
         {
             var requests = await store.ListAsync<MembershipInformationRequest>(x => x.ApplicationId == id, ct);
@@ -177,6 +179,21 @@ public sealed class MembershipApplicationService(ICompanyStore store, IBusinessA
         request.Status = InformationRequestStatus.RESPONDED; request.ResponseMessage = input.ResponseMessage; request.RespondedAt = clock.GetUtcNow();
         await SaveAsync(application, ct); return request;
     }, ct);
+    public async Task<MembershipApplicationDocument> UploadAsync(Guid id, Guid? documentId, long? version, Guid? requirementId, string documentType, string fileName, string contentType, Stream content, CancellationToken ct)
+    {
+        await EditableAsync(id, version, ct);
+        Rules.Require(!string.IsNullOrWhiteSpace(documentType) && documentType.Length <= 80 && !string.IsNullOrWhiteSpace(fileName) && fileName.Length <= 255, 400, "INVALID_DOCUMENT_METADATA");
+        var stored = await storage.PutAsync("membership", id, content, contentType, ct);
+        try { return await WriteDocumentAsync(id, documentId, new ApplicationDocumentInput { Version = version, ApplicationRequirementId = requirementId, DocumentType = documentType,
+            FileName = Path.GetFileName(fileName.Replace('\\', '/')), ObjectKey = stored.ObjectKey, ChecksumSha256 = stored.ChecksumSha256 }, ct); }
+        catch { await storage.DeleteAsync("membership", id, stored.ObjectKey, CancellationToken.None); throw; }
+    }
+    public async Task<DocumentDownload> DownloadAsync(Guid id, Guid documentId, Guid? tenantId, CancellationToken ct)
+    {
+        if (tenantId is { } tenant) await ReviewApplicationAsync(tenant, id, ct); else await OwnerApplicationAsync(id, ct);
+        var doc = await store.FindAsync<MembershipApplicationDocument>(x => x.ApplicationId == id && x.DocumentId == documentId, ct) ?? throw new BusinessException(404, "DOCUMENT_NOT_FOUND");
+        return await storage.ReadAsync("membership", id, doc.ObjectKey, doc.ChecksumSha256, doc.FileName, ct);
+    }
     public Task<MembershipApplicationView> RejectAsync(Guid tenantId, Guid id, ApplicationRejectionInput input, CancellationToken ct) => store.TransactionAsync(async () =>
     {
         var application = await ReviewApplicationAsync(tenantId, id, ct);

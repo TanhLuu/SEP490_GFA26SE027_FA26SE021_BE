@@ -5,10 +5,14 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+    <PackageReference Include="Grpc.AspNetCore" Version="2.84.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../BizConnect.Notification.Application/BizConnect.Notification.Application.csproj" />
     <ProjectReference Include="../BizConnect.Notification.Infrastructure/BizConnect.Notification.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Protobuf Include="..\..\..\..\contracts\grpc\notification\v1\email_delivery.proto" GrpcServices="Server" Link="Protos\email_delivery.proto" />
   </ItemGroup>
 </Project>
 

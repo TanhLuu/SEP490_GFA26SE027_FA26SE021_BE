@@ -35,6 +35,7 @@ builder.Services.AddMediatR(configuration =>
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddCommunityIntegrations();
 
+builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.CommunityEvent.API.GrpcServices.GrpcFaultInterceptor>());
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,BizConnect.CommunityEvent.API.Security.InsightsReadAuthentication>("InsightsRead",_=>{});
 var app = builder.Build();
 
@@ -55,6 +56,8 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapGrpcService<BizConnect.CommunityEvent.API.GrpcServices.GrpcCommunityEngagementSourceService>();
+app.MapGrpcService<BizConnect.CommunityEvent.API.GrpcServices.GrpcInsightsSyncService>();
 app.MapControllers();
 app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();

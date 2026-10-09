@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package bizconnect.company.v1;
+
+option csharp_namespace = "BizConnect.Contracts.Company.V1";
+
+service CompanyEngagementSourceService {
+  rpc GetEngagementMembership (GetEngagementMembershipRequest) returns (EngagementMembershipResponse);
+}
+
+message GetEngagementMembershipRequest {
+  string tenant_id = 1;
+  string company_id = 2;
+}
+
+message EngagementMembershipResponse {
+  string tenant_id = 1;
+  string company_id = 2;
+  string membership_id = 3;
+  bool membership_active = 4;
+  string captured_at = 5;
+}

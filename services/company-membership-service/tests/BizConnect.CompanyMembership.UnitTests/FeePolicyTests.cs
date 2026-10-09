@@ -16,6 +16,8 @@ public sealed class FeePolicyTests
         public HttpStatusCode Status = HttpStatusCode.OK;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            if(request.Content?.Headers.ContentType?.MediaType=="application/grpc") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable){Version=HttpVersion.Version20});
+
             Assert.Equal("/api/internal/billing/membership-fee-policy", request.RequestUri!.AbsolutePath);
             return Task.FromResult(new HttpResponseMessage(Status) { Content = JsonContent.Create(Body) });
         }

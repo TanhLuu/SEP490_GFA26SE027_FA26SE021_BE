@@ -45,10 +45,11 @@ public sealed class CompanyOwnerDeliveryTests(PostgreSqlFixture fixture)
         await using var database = await fixture.CreateDatabaseAsync();
         var clock = new Clock(); var actor = new Actor(); var iam = new Iam { Fail = true };
         await using var db = database.OpenContext();
-        var registration = new RegistrationService(new CompanyStore(db), actor, clock);
+        var registration = new RegistrationService(new CompanyStore(db), actor, clock, TestDocuments.Shared);
         var view = await registration.CreateAsync(new() { TaxId = "owner-delivery", LegalName = "Legal", DisplayName = "Display" }, default);
         var dispatcher = new CompanyOwnerOutboxDispatcher(db, iam, clock);
         Assert.False(await dispatcher.DispatchOneAsync(default)); // Draft never provisions.
+        db.Add(await TestDocuments.LegalAsync(view.Registration.RegistrationId)); await db.SaveChangesAsync();
         foreach (var target in new[] { BusinessRegistrationStatus.SUBMITTED, BusinessRegistrationStatus.UNDER_REVIEW, BusinessRegistrationStatus.APPROVED })
             view = await registration.TransitionAsync(view.Registration.RegistrationId, target,
                 new() { Version = view.Registration.Version }, target != BusinessRegistrationStatus.SUBMITTED, false, default);

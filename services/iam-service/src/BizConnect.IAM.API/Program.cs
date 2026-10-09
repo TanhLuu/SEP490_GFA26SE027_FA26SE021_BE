@@ -7,6 +7,8 @@ using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.IAM.API.GrpcServices.GrpcFaultInterceptor>());
+
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
@@ -48,6 +50,7 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
 builder.Services.AddScoped<BizConnect.IAM.Infrastructure.Integration.PlatformTenantAccessProcessor>();
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, CompanyServiceAuthentication>(CompanyServiceAuthentication.SchemeName, _ => { });
 builder.Services.AddScoped<BizConnect.IAM.Infrastructure.Integration.CompanyOwnerAccessProcessor>();
+builder.Services.AddScoped<BizConnect.IAM.Application.Integration.ICompanyOwnerLookup, BizConnect.IAM.Infrastructure.Persistence.CompanyOwnerLookup>();
 builder.Services.AddOptions<AuthRateLimitOptions>().Bind(builder.Configuration.GetSection("AuthRateLimit"))
     .Validate(x => x.PermitLimit > 0 && x.PermitLimit <= 10000 && x.WindowSeconds > 0 && x.WindowSeconds <= 3600,
         "Auth rate limit configuration is invalid.").ValidateOnStart();
@@ -100,6 +103,10 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 }
 
 app.MapControllers();
+app.MapGrpcService<BizConnect.IAM.API.GrpcServices.GrpcAccountService>();
+app.MapGrpcService<BizConnect.IAM.API.GrpcServices.GrpcTenantAccessService>();
+app.MapGrpcService<BizConnect.IAM.API.GrpcServices.GrpcCompanyAccessService>();
+app.MapGrpcService<BizConnect.IAM.API.GrpcServices.GrpcInsightsSyncService>();
 app.MapHealthChecks("/health", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") });

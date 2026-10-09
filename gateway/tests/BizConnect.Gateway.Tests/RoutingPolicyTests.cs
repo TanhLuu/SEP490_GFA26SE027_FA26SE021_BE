@@ -10,6 +10,13 @@ namespace BizConnect.Gateway.Tests;
 public sealed class RoutingPolicyTests
 {
     [Fact]
+    public void Private_rpc_method_addresses_are_blocked_in_every_public_family()
+    {
+        foreach(var service in new[]{"iam","platform","company","community","b2b","billing","notification","insights","ai"})
+            Assert.True(PublicInternalApiBoundary.IsBlocked(new PathString("/"+service+"/bizconnect."+service+".v1.InternalService/Invoke")));
+        Assert.False(PublicInternalApiBoundary.IsBlocked(new PathString("/iam/api/auth/login")));
+    }
+    [Fact]
     public void TrafficPolicy_DefaultsInactive_AndRejectsInvalidEnabledConfiguration()
     {
         static GatewayTrafficPolicy Create(Dictionary<string, string?> values) =>

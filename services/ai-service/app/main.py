@@ -49,9 +49,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 logger.warning("startup_recovery_failed")
             if settings.maintenance_enabled:
                 application.state.maintenance_task = asyncio.create_task(maintenance_loop(database, settings, logger), name="ai-maintenance")
+            if settings.grpc_enabled and settings.environment != "Test":
+                from app.grpc_server import create_grpc_server
+                grpc_server = await create_grpc_server(database, settings, verifier)
+                await grpc_server.start()
+                application.state.grpc_server = grpc_server
+                logger.info("grpc_server_started port=%d", settings.grpc_port)
             logger.info("service_started")
             yield
         finally:
+            grpc_server = getattr(application.state, "grpc_server", None)
+            if grpc_server is not None:
+                await grpc_server.stop(grace=5)
+                logger.info("grpc_server_stopped")
             task = application.state.maintenance_task
             if task is not None:
                 task.cancel()

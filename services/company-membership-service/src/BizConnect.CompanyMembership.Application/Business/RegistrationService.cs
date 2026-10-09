@@ -4,7 +4,7 @@ using BizConnect.CompanyMembership.Domain.Enums;
 
 namespace BizConnect.CompanyMembership.Application.Business;
 
-public sealed class RegistrationService(ICompanyStore store, IBusinessActor actor, TimeProvider clock)
+public sealed class RegistrationService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, IDocumentStorage storage)
 {
     public async Task<RegistrationView> CreateAsync(RegistrationInput input, CancellationToken ct)
     {
@@ -77,6 +77,8 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
         Rules.Require(Rules.Transition(registration.Status, target), 409, "INVALID_REGISTRATION_TRANSITION");
         if (target is BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.REJECTED)
             Rules.Require(!string.IsNullOrWhiteSpace(input.Reason), 400, "REASON_REQUIRED");
+        if (target is BusinessRegistrationStatus.SUBMITTED or BusinessRegistrationStatus.APPROVED)
+            await DocumentEvidence.RegistrationAsync(store, storage, id, ct);
         var now = clock.GetUtcNow();
         var previous = registration.Status;
         registration.Status = target; registration.UpdatedAt = now;
@@ -119,12 +121,29 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
             var registration = await LoadAsync(id, false, ct);
             Rules.Version(registration.Version, input.Version);
             Rules.Require(Rules.Editable(registration.Status), 409, "REGISTRATION_NOT_EDITABLE");
+            await storage.ReadAsync("registration", id, input.ObjectKey, input.ChecksumSha256, input.FileName, ct);
             var document = new BusinessRegistrationDocument { DocumentId = Guid.NewGuid(), RegistrationId = id,
                 DocumentType = input.DocumentType, FileName = input.FileName, ObjectKey = input.ObjectKey,
                 ContentType = input.ContentType, ChecksumSha256 = input.ChecksumSha256, UploadedAt = clock.GetUtcNow() };
             registration.UpdatedAt = clock.GetUtcNow(); store.Touch(registration); store.Add(document);
             await store.SaveAsync(ct); return document;
         }, ct);
+    public async Task<BusinessRegistrationDocument> UploadAsync(Guid id, long? version, string documentType, string fileName, string contentType, Stream content, CancellationToken ct)
+    {
+        var registration = await LoadAsync(id, false, ct); Rules.Version(registration.Version, version);
+        Rules.Require(Rules.Editable(registration.Status), 409, "REGISTRATION_NOT_EDITABLE");
+        Rules.Require(!string.IsNullOrWhiteSpace(documentType) && documentType.Length <= 80 && !string.IsNullOrWhiteSpace(fileName) && fileName.Length <= 255, 400, "INVALID_DOCUMENT_METADATA");
+        var stored = await storage.PutAsync("registration", id, content, contentType, ct);
+        try { return await AddDocumentAsync(id, new DocumentInput { Version = version, DocumentType = documentType,
+            FileName = Path.GetFileName(fileName.Replace('\\', '/')), ObjectKey = stored.ObjectKey, ContentType = stored.ContentType, ChecksumSha256 = stored.ChecksumSha256 }, ct); }
+        catch { await storage.DeleteAsync("registration", id, stored.ObjectKey, CancellationToken.None); throw; }
+    }
+    public async Task<DocumentDownload> DownloadAsync(Guid id, Guid documentId, bool admin, CancellationToken ct)
+    {
+        await LoadAsync(id, admin, ct);
+        var doc = await store.FindAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id && x.DocumentId == documentId, ct) ?? throw new BusinessException(404, "DOCUMENT_NOT_FOUND");
+        return await storage.ReadAsync("registration", id, doc.ObjectKey, doc.ChecksumSha256, doc.FileName, ct);
+    }
     internal static void Apply(Company company, ProfileFields input)
     {
         company.DisplayName = input.DisplayName; company.FoundedDate = input.FoundedDate; company.WebsiteUrl = input.WebsiteUrl;

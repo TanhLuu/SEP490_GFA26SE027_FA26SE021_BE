@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package bizconnect.billing.v1;
+
+option csharp_namespace = "BizConnect.Contracts.Billing.V1";
+
+service BillingMembershipFeeService {
+  rpc GetMembershipFeePolicy (GetMembershipFeePolicyRequest) returns (MembershipFeePolicyResponse);
+  rpc CreateMembershipFeeInvoice (CreateMembershipFeeInvoiceRequest) returns (MembershipFeeInvoiceResponse);
+  rpc GetMembershipFeeInvoiceBySource (GetMembershipFeeInvoiceBySourceRequest) returns (MembershipFeeInvoiceDetailResponse);
+}
+
+message GetMembershipFeePolicyRequest {
+  string tenant_id = 1;
+  string membership_tier_id = 2;
+}
+
+message MembershipFeePolicyResponse {
+  bool fee_required = 1;
+  string charge_rule_id = 2;
+  string evaluated_at = 3;
+}
+
+message CreateMembershipFeeInvoiceRequest {
+  string tenant_id = 1;
+  string obligation_id = 2;
+  string company_id = 3;
+  string tier_id = 4;
+  string due_at = 5;
+}
+
+message GetMembershipFeeInvoiceBySourceRequest {
+  string source_id = 1;
+  string tenant_id = 2;
+}
+
+message MembershipFeeInvoiceLineItem {
+  string line_id = 1;
+  string description = 2;
+  string quantity = 3;
+  string unit_price = 4;
+  string line_total = 5;
+}
+
+message MembershipFeeInvoiceResponse {
+  bool created = 1;
+  string invoice_id = 2;
+  string invoice_number = 3;
+  string tenant_id = 4;
+  string source_type = 5;
+  string source_id = 6;
+  string payer_type = 7;
+  string payer_id = 8;
+  string payee_type = 9;
+  string payee_id = 10;
+  string due_at = 11;
+  string status = 12;
+  string currency = 13;
+  string total_amount = 14;
+}
+
+message MembershipFeeInvoiceDetailResponse {
+  MembershipFeeInvoiceResponse invoice = 1;
+  repeated MembershipFeeInvoiceLineItem lines = 2;
+}

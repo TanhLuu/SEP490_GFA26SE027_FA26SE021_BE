@@ -4,7 +4,7 @@ using BizConnect.CompanyMembership.Domain.Enums;
 
 namespace BizConnect.CompanyMembership.Application.Business;
 
-public sealed class MembershipApprovalService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, IBillingMembershipFeeClient billing)
+public sealed class MembershipApprovalService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, IBillingMembershipFeeClient billing, IDocumentStorage storage)
 {
     public async Task<MembershipApprovalResult> ApproveAsync(Guid tenantId, Guid applicationId, MembershipApprovalInput input, CancellationToken ct)
     {
@@ -25,6 +25,7 @@ public sealed class MembershipApprovalService(ICompanyStore store, IBusinessActo
             var requirements = await store.ListAsync<MembershipApplicationRequirement>(x => x.ApplicationId == applicationId, ct);
             var documents = await store.ListAsync<MembershipApplicationDocument>(x => x.ApplicationId == applicationId, ct);
             MembershipRules.Complete(requirements, documents);
+            await DocumentEvidence.MembershipAsync(storage, applicationId, documents, ct);
             Rules.Require(documents.All(x => !string.IsNullOrWhiteSpace(x.FileName) && !string.IsNullOrWhiteSpace(x.ObjectKey) &&
                 x.ChecksumSha256.Length == 64 && x.ChecksumSha256.All(Uri.IsHexDigit)), 409, "INVALID_DOCUMENT_EVIDENCE");
             Rules.Require(await store.FindAsync<Membership>(x => x.TenantId == tenantId && x.CompanyId == app.CompanyId, ct) is null,
@@ -33,8 +34,8 @@ public sealed class MembershipApprovalService(ICompanyStore store, IBusinessActo
             // Lookup failure aborts eligibility approval. An outage is never interpreted as free.
             var count = await billing.ApplicableRuleCountAsync(tenantId, tier.TierId, now, ct);
             Rules.Require(count is 0 or 1, 503, "BILLING_RULE_INVARIANT_FAILED");
-            if (count == 1)
-                Rules.Require(input.MembershipFeeDueAt is { Offset: var offset } due && offset == TimeSpan.Zero && due > now,
+            Rules.Require(count == 1, 409, "MEMBERSHIP_FEE_CONFIGURATION_REQUIRED");
+            Rules.Require(input.MembershipFeeDueAt is { Offset: var offset } due && offset == TimeSpan.Zero && due > now,
                     400, "MEMBERSHIP_FEE_DUE_AT_REQUIRED_UTC_FUTURE");
             app.Status = MembershipApplicationStatus.APPROVED; app.ApprovedTierId = tier.TierId;
             app.ReviewedByAccountId = actor.AccountId; app.ReviewedAt = now; app.DecisionReason = input.DecisionReason;
@@ -42,14 +43,11 @@ public sealed class MembershipApprovalService(ICompanyStore store, IBusinessActo
             // SourceId is always the linked application, including invitation-origin applications.
             var member = new Membership { MembershipId = Guid.NewGuid(), TenantId = tenantId, CompanyId = app.CompanyId,
                 TierId = tier.TierId, SourceType = MembershipSourceType.APPLICATION,
-                SourceId = app.ApplicationId, Status = count == 0 ? MembershipStatus.ACTIVE : MembershipStatus.PENDING_FEE,
-                StartsAt = count == 0 ? now : null, ActivatedAt = count == 0 ? now : null, CreatedAt = now, UpdatedAt = now };
+                SourceId = app.ApplicationId, Status = MembershipStatus.PENDING_FEE,
+                StartsAt = null, ActivatedAt = null, CreatedAt = now, UpdatedAt = now };
             store.Add(member);
-            store.Add(MembershipBillingRules.History(member, count == 0 ? "ACTIVATED" : "APPROVED_PENDING_FEE", null, actor.AccountId, now, input.DecisionReason));
+            store.Add(MembershipBillingRules.History(member, "APPROVED_PENDING_FEE", null, actor.AccountId, now, input.DecisionReason));
             store.Add(MembershipBillingRules.Fact(member, "company.membership.created.v1", new { member.MembershipId, member.TenantId, member.CompanyId, status = member.Status.ToString() }, now));
-            if (count == 0)
-                store.Add(MembershipBillingRules.Fact(member, "company.membership.activated.v1", new { member.MembershipId, member.TenantId, member.CompanyId }, now));
-            else
                 // Preserve the exact original obligation command for crash/timeout recovery in the
                 // existing outbox. This is Company-owned intent, not an authoritative invoice copy.
                 store.Add(MembershipBillingRules.Fact(member, MembershipBillingRules.FeeRequested,
@@ -57,7 +55,6 @@ public sealed class MembershipApprovalService(ICompanyStore store, IBusinessActo
             await store.SaveAsync(ct);
             return (App: app, Member: member);
         }, ct);
-        if (local.Member.Status == MembershipStatus.ACTIVE) return new(local.App, local.Member, "NOT_REQUIRED");
         // Invoice HTTP is AFTER local commit; failure cannot erase a durable approval or activate it.
         try
         {

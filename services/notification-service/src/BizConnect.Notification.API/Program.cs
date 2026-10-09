@@ -10,6 +10,8 @@ using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddGrpc();
+
 builder.Services.AddControllers().AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 builder.Services.Configure<ApiBehaviorOptions>(options => options.InvalidModelStateResponseFactory = _ =>
     new BadRequestObjectResult(new ProblemDetails { Status = 400, Title = "INVALID_REQUEST", Extensions = { ["code"] = "INVALID_REQUEST" } }));
@@ -37,13 +39,17 @@ builder.Services.AddHttpClient<ITrustedNotificationIdentity, IamNotificationIden
 }).RemoveAllLoggers();
 builder.Services.AddAuthentication(NotificationAuthentication.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, NotificationAuthentication>(NotificationAuthentication.SchemeName, _ => { })
-    .AddScheme<AuthenticationSchemeOptions, InternalDeliveryAuthentication>(InternalDeliveryAuthentication.SchemeName, _ => { });
+    .AddScheme<AuthenticationSchemeOptions, InternalDeliveryAuthentication>(InternalDeliveryAuthentication.SchemeName, _ => { })
+    .AddScheme<AuthenticationSchemeOptions, CompanyDeliveryAuthentication>(CompanyDeliveryAuthentication.SchemeName, _ => { });
 builder.Services.AddAuthorization(options => options.AddPolicy(NotificationAuthentication.AdminPolicy, policy =>
     policy.AddAuthenticationSchemes(NotificationAuthentication.SchemeName).RequireAuthenticatedUser()
         .RequireAssertion(context => NotificationAuthentication.IsPlatformAdmin(context.User))));
 builder.Services.AddAuthorization(options => options.AddPolicy(InternalDeliveryAuthentication.Policy, policy =>
     policy.AddAuthenticationSchemes(InternalDeliveryAuthentication.SchemeName).RequireAuthenticatedUser()
         .RequireClaim("producer", "iam-service")));
+builder.Services.AddAuthorization(options => options.AddPolicy(CompanyDeliveryAuthentication.Policy, policy =>
+    policy.AddAuthenticationSchemes(CompanyDeliveryAuthentication.SchemeName).RequireAuthenticatedUser()
+        .RequireClaim("producer", "company-membership-service")));
 builder.Services.AddHealthChecks();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -69,6 +75,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
+app.MapGrpcService<BizConnect.Notification.API.GrpcServices.GrpcNotificationEmailService>();
 app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });

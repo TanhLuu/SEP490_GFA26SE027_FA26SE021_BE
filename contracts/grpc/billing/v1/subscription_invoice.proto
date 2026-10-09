@@ -1,0 +1,72 @@
+syntax = "proto3";
+
+package bizconnect.billing.v1;
+
+option csharp_namespace = "BizConnect.Contracts.Billing.V1";
+
+service BillingSubscriptionInvoiceService {
+  rpc CreateSubscriptionInvoice (CreateSubscriptionInvoiceRequest) returns (SubscriptionInvoiceResponse);
+  rpc GetSubscriptionInvoiceBySource (GetSubscriptionInvoiceBySourceRequest) returns (SubscriptionInvoiceDetailResponse);
+  rpc CreateSubscriptionPaymentIntent (CreateSubscriptionPaymentIntentRequest) returns (SubscriptionPaymentIntentResponse);
+}
+
+message CreateSubscriptionInvoiceRequest {
+  string subscription_id = 1;
+  string tenant_id = 2;
+  string plan_version_id = 3;
+  string amount = 4;
+  string currency = 5;
+  string billing_period = 6;
+  string operation = 7;
+  string due_at = 8;
+}
+
+message GetSubscriptionInvoiceBySourceRequest {
+  string subscription_id = 1;
+  string tenant_id = 2;
+}
+
+message InvoiceLineItem {
+  string line_id = 1;
+  string description = 2;
+  string quantity = 3;
+  string unit_price = 4;
+  string line_total = 5;
+}
+
+message SubscriptionInvoiceResponse {
+  bool created = 1;
+  string invoice_id = 2;
+  string tenant_id = 3;
+  string source_type = 4;
+  string source_id = 5;
+  string payer_type = 6;
+  string payer_id = 7;
+  string payee_type = 8;
+  string payee_id = 9;
+  string due_at = 10;
+  string status = 11;
+  string amount = 12;
+  string currency = 13;
+}
+
+message SubscriptionInvoiceDetailResponse {
+  SubscriptionInvoiceResponse invoice = 1;
+  repeated InvoiceLineItem lines = 2;
+}
+
+message CreateSubscriptionPaymentIntentRequest {
+  string subscription_id = 1;
+  string tenant_id = 2;
+  string client_request_id = 3;
+}
+
+message SubscriptionPaymentIntentResponse {
+  string payment_intent_id = 1;
+  string invoice_id = 2;
+  string client_request_id = 3;
+  string requested_amount = 4;
+  string currency = 5;
+  string status = 6;
+  string pay_url = 7;
+}

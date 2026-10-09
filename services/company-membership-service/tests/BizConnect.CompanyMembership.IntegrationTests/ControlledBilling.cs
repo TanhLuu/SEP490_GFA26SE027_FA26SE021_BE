@@ -29,6 +29,7 @@ public sealed class ControlledBilling : HttpMessageHandler
     public bool TimeoutAll { get; set; }
     public bool Malformed { get; set; }
     public bool WrongCorrelation { get; set; }
+    public string InvoiceStatus { get; set; } = "ISSUED";
     public Guid InvoiceId { get; } = Guid.NewGuid();
     public MembershipFeeInvoiceRequestV1? Original { get; private set; }
     public BillingMembershipFeeClient Client() => new(new HttpClient(this, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(2) }, Auth, "https://localhost:5105");
@@ -37,11 +38,14 @@ public sealed class ControlledBilling : HttpMessageHandler
         invoiceId = InvoiceId, invoiceNumber = "controlled-reference", tenantId = request.TenantId,
         sourceType = "MEMBERSHIP_FEE", sourceId = WrongCorrelation ? Guid.NewGuid() : request.MembershipFeeObligationId,
         payerType = "COMPANY", payerId = request.CompanyId, payeeType = "TENANT", payeeId = request.TenantId,
-        currency = "VND", subtotal = 120000m, totalAmount = 120000m, paidAmount = 0m, status = "ISSUED",
+        currency = "VND", subtotal = 120000m, totalAmount = 120000m, paidAmount = 0m, status = InvoiceStatus,
         issuedAt = DateTimeOffset.UtcNow, dueAt = request.DueAt, version = 0
     };
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
+        // This controlled dependency implements REST only; exercise the permitted transport fallback.
+        if (request.Content?.Headers.ContentType?.MediaType == "application/grpc") return new(HttpStatusCode.ServiceUnavailable) { Version = HttpVersion.Version20 };
+
         var text = request.Content is null ? null : await request.Content.ReadAsStringAsync(ct);
         Calls.Enqueue((request.RequestUri!.PathAndQuery, text));
         Xunit.Assert.NotNull(request.Headers.Authorization);

@@ -40,6 +40,7 @@ builder.Services.AddHealthChecks();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
+builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.B2BNetworking.API.GrpcServices.GrpcFaultInterceptor>());
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,BizConnect.B2BNetworking.API.Security.InsightsReadAuthentication>("InsightsRead",_=>{});
 var app = builder.Build();
 
@@ -71,6 +72,7 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapGrpcService<BizConnect.B2BNetworking.API.GrpcServices.GrpcInsightsSyncService>();
 app.MapControllers();
 app.MapHub<BizConnect.B2BNetworking.Infrastructure.Realtime.B2BMessagesHub>("/hubs/b2b-messages",
     options => options.CloseOnAuthenticationExpiration = true);

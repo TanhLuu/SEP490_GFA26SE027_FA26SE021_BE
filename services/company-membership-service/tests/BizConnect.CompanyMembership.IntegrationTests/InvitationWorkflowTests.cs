@@ -65,7 +65,7 @@ public sealed class InvitationWorkflowTests(PostgreSqlFixture fixture)
         await using var db = database.OpenContext();
         Assert.Equal(2, await db.MembershipApplications.CountAsync());
         Assert.Single(await db.MembershipApplications.Where(x => x.InvitationId == id).ToArrayAsync());
-        Assert.Empty(await db.Memberships.ToArrayAsync()); Assert.Empty(await db.OutboxMessages.ToArrayAsync());
+        Assert.Empty(await db.Memberships.ToArrayAsync()); Assert.All(await db.OutboxMessages.ToArrayAsync(), x => Assert.Equal(MembershipInvitationDelivery.EventType, x.EventType));
     }
 
     // Assertion step composed by a named risk workflow; not independently discovered.
@@ -219,8 +219,8 @@ public sealed class InvitationWorkflowTests(PostgreSqlFixture fixture)
         await using (var db = new CompanyMembershipDbContext(options))
         {
             var store = new CompanyStore(db); var actor = new Owner(s.ApplicantId);
-            var applications = new MembershipApplicationService(store, actor, TimeProvider.System, new UnverifiedTargetTenantValidation());
-            var service = new MembershipInvitationService(store, actor, TimeProvider.System, applications);
+            var applications = new MembershipApplicationService(store, actor, TimeProvider.System, new UnverifiedTargetTenantValidation(), TestDocuments.Shared);
+            var service = new MembershipInvitationService(store, actor, TimeProvider.System, applications, new TestOwnerLookup(), new TestInvitationDelivery());
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.AcceptAsync(s.Company.CompanyId, id, default));
         }
         await using var verify = database.OpenContext();

@@ -10,6 +10,7 @@ builder.Services
     .AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(
         new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false)));
+builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.PlatformTenant.API.GrpcServices.GrpcFaultInterceptor>());
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddApplication();
@@ -60,6 +61,8 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapGrpcService<BizConnect.PlatformTenant.API.GrpcServices.GrpcPlatformCapabilityService>();
+app.MapGrpcService<BizConnect.PlatformTenant.API.GrpcServices.GrpcInsightsSyncService>();
 app.MapPlatformTenantHealthChecks();
 app.Run();
 

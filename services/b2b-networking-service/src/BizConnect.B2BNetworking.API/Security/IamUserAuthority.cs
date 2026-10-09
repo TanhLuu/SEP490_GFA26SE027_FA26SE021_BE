@@ -3,6 +3,9 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Json;
 using BizConnect.B2BNetworking.Application;
+using BizConnect.Contracts.Iam.V1;
+using Grpc.Core;
+using Grpc.Net.Client;
 
 namespace BizConnect.B2BNetworking.API.Security;
 
@@ -16,30 +19,125 @@ public sealed class IamUserAuthority(HttpClient http, IConfiguration config, IHt
     private async Task<IReadOnlyList<Claim>> ReadAsync(string token, PathString path, CancellationToken ct)
     {
         var account = await new IamTokenValidator(config).AccountAsync(token, ct);
-        using var profile = await GetAsync(token, "api/accounts/me", ct);
-        if (profile is null || profile.RootElement.GetProperty("accountId").GetGuid() != account ||
-            profile.RootElement.GetProperty("status").GetString() != "ACTIVE" ||
-            !profile.RootElement.GetProperty("emailVerifiedAt").TryGetDateTimeOffset(out _))
-            throw new RequestFailure(401, "UNAUTHORIZED");
-        var claims = new List<Claim> { new("sub", account.ToString("D")) };
-        using var company = await GetAsync(token, "api/accounts/me/company-access", ct);
-        if (company is not null)
+
+        try
         {
-            var root = company.RootElement;
+            var iamUrl = config["B2BUserAuthentication:IamBaseUrl"];
+            if (!string.IsNullOrWhiteSpace(iamUrl))
+            {
+                using var channel = GrpcChannel.ForAddress(iamUrl, new GrpcChannelOptions { HttpClient = http, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(http.MaxResponseContentBufferSize, 1048576) });
+                var iamClient = new IamAccountService.IamAccountServiceClient(channel);
+                var headers = new Metadata { { "Authorization", $"Bearer {token}" } };
+
+                var profile = await iamClient.GetAccountProfileAsync(new GetAccountProfileRequest(), headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+                if (Guid.Parse(profile.AccountId) != account || profile.Status != "ACTIVE" ||
+                    string.IsNullOrWhiteSpace(profile.EmailVerifiedAt) || !DateTimeOffset.TryParse(profile.EmailVerifiedAt, out _))
+                    throw new RequestFailure(401, "UNAUTHORIZED");
+
+                var claims = new List<Claim> { new("sub", account.ToString("D")) };
+
+                try
+                {
+                    var company = await iamClient.GetCompanyAccessAsync(new GetCompanyAccessRequest(), headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+                    if (!string.IsNullOrWhiteSpace(company.ScopeId))
+                    {
+                        var id = Guid.Parse(company.ScopeId);
+                        if (company.ScopeType != "COMPANY" || id == Guid.Empty || !ProjectGrpc(company, claims, "COMPANY", id))
+                            throw Unavailable();
+                        return claims;
+                    }
+                }
+                catch (RpcException ex) when (ex.StatusCode is StatusCode.NotFound or StatusCode.PermissionDenied) { }
+
+                var segments = path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
+                var position = Array.IndexOf(segments, "tenants");
+                if (position >= 0 && segments.Length > position + 1 && Guid.TryParse(segments[position + 1], out var tenant))
+                {
+                    try
+                    {
+                        var scope = await iamClient.GetEffectivePermissionsAsync(new GetEffectivePermissionsRequest
+                        {
+                            ScopeType = "TENANT",
+                            ScopeId = tenant.ToString("D")
+                        }, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+                        ProjectGrpc(scope, claims, "TENANT", tenant);
+                    }
+                    catch (RpcException ex) when (ex.StatusCode is StatusCode.NotFound or StatusCode.PermissionDenied) { }
+                }
+
+                return claims;
+            }
+        }
+        catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+        {
+            // Fallback to REST
+        }
+        catch (RpcException error) when (error.StatusCode == StatusCode.Unauthenticated) { throw new RequestFailure(401, "UNAUTHORIZED"); }
+        catch (RpcException) { throw new RequestFailure(503, "GRPC_AUTHORITY_REJECTED"); }
+
+        using var restProfile = await GetAsync(token, "api/accounts/me", ct);
+        if (restProfile is null || restProfile.RootElement.GetProperty("accountId").GetGuid() != account ||
+            restProfile.RootElement.GetProperty("status").GetString() != "ACTIVE" ||
+            !restProfile.RootElement.GetProperty("emailVerifiedAt").TryGetDateTimeOffset(out _))
+            throw new RequestFailure(401, "UNAUTHORIZED");
+        var restClaims = new List<Claim> { new("sub", account.ToString("D")) };
+        using var restCompany = await GetAsync(token, "api/accounts/me/company-access", ct);
+        if (restCompany is not null)
+        {
+            var root = restCompany.RootElement;
             if (root.GetProperty("scopeType").GetString() != "COMPANY" ||
                 !root.GetProperty("scopeId").TryGetGuid(out var id) || id == Guid.Empty ||
-                !Project(root, claims, "COMPANY", id)) throw Unavailable();
-            return claims;
+                !Project(root, restClaims, "COMPANY", id)) throw Unavailable();
+            return restClaims;
         }
-        var segments = path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
-        var position = Array.IndexOf(segments, "tenants");
-        if (position >= 0 && segments.Length > position + 1 && Guid.TryParse(segments[position + 1], out var tenant))
+        var restSegments = path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
+        var restPosition = Array.IndexOf(restSegments, "tenants");
+        if (restPosition >= 0 && restSegments.Length > restPosition + 1 && Guid.TryParse(restSegments[restPosition + 1], out var restTenant))
         {
-            using var scope = await GetAsync(token, "api/accounts/me/permissions?scopeType=TENANT&scopeId=" + tenant.ToString("D"), ct);
-            if (scope is not null) Project(scope.RootElement, claims, "TENANT", tenant);
+            using var scope = await GetAsync(token, "api/accounts/me/permissions?scopeType=TENANT&scopeId=" + restTenant.ToString("D"), ct);
+            if (scope is not null) Project(scope.RootElement, restClaims, "TENANT", restTenant);
         }
-        return claims;
+        return restClaims;
     }
+
+    private static bool ProjectGrpc(CompanyAccessResponse root, List<Claim> claims, string type, Guid id)
+    {
+        if (root.ScopeType != type || Guid.Parse(root.ScopeId) != id) throw Unavailable();
+        if (root.Roles.Count > 1) throw Unavailable();
+        if (root.Roles.Count == 0) return false;
+        var role = root.Roles[0]; var code = role.Code; var kind = role.Type;
+        var allowed = kind == "SYSTEM" && code == "BUSINESS_OWNER";
+        if (!allowed) return false;
+        claims.Add(new("b2b.role", kind == "CUSTOM" ? "CUSTOM" : code!));
+        claims.Add(new("b2b.scope", type));
+        claims.Add(new("b2b.company", id.ToString("D")));
+        foreach (var item in root.Permissions)
+        {
+            if (string.IsNullOrWhiteSpace(item) || item.Length > 100) throw Unavailable();
+            claims.Add(new("b2b.permission", item));
+        }
+        return true;
+    }
+
+    private static bool ProjectGrpc(EffectivePermissionsResponse root, List<Claim> claims, string type, Guid id)
+    {
+        if (root.ScopeType != type || Guid.Parse(root.ScopeId) != id) throw Unavailable();
+        if (root.Roles.Count > 1) throw Unavailable();
+        if (root.Roles.Count == 0) return false;
+        var role = root.Roles[0]; var code = role.Code; var kind = role.Type;
+        var allowed = kind == "CUSTOM" || (kind == "SYSTEM" && code == "ASSOCIATION_ADMIN" && root.MfaVerified);
+        if (!allowed) return false;
+        claims.Add(new("b2b.role", kind == "CUSTOM" ? "CUSTOM" : code!));
+        claims.Add(new("b2b.scope", type));
+        claims.Add(new(type == "COMPANY" ? "b2b.company" : "b2b.tenant", id.ToString("D")));
+        foreach (var item in root.Permissions)
+        {
+            if (string.IsNullOrWhiteSpace(item) || item.Length > 100) throw Unavailable();
+            claims.Add(new("b2b.permission", item));
+        }
+        return true;
+    }
+
     private static bool Project(JsonElement root, List<Claim> claims, string type, Guid id)
     {
         if (root.GetProperty("scopeType").GetString() != type || root.GetProperty("scopeId").GetGuid() != id) throw Unavailable();

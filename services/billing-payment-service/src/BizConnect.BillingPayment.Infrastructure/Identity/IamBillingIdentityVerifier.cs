@@ -3,6 +3,9 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using BizConnect.BillingPayment.Application.Configuration;
+using BizConnect.Contracts.Iam.V1;
+using Grpc.Core;
+using Grpc.Net.Client;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -57,6 +60,43 @@ public sealed class IamBillingIdentityVerifier(HttpClient http, IConfiguration c
         if (scopeType == "PLATFORM") { if (scopeText.Length != 0) return null; }
         else if (scopeType is "TENANT" or "COMPANY" or "UNIT" && Guid.TryParse(scopeText, out var selected) && selected != Guid.Empty) scopeId = selected;
         else return null;
+
+        try
+        {
+            using var channel = GrpcChannel.ForAddress(baseUri, new GrpcChannelOptions { HttpClient = http, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(http.MaxResponseContentBufferSize, 1048576) });
+            var iamClient = new IamAccountService.IamAccountServiceClient(channel);
+            var headers = new Metadata { { "Authorization", $"Bearer {bearer}" } };
+
+            var profile = await iamClient.GetAccountProfileAsync(new GetAccountProfileRequest(), headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+            if (Guid.Parse(profile.AccountId) != accountId || profile.Status != "ACTIVE" ||
+                string.IsNullOrWhiteSpace(profile.EmailVerifiedAt) ||
+                !DateTimeOffset.TryParse(profile.EmailVerifiedAt, out _)) return null;
+
+            var permReq = new GetEffectivePermissionsRequest
+            {
+                ScopeType = scopeType
+            };
+            if (scopeId is not null) permReq.ScopeId = scopeId.Value.ToString("D");
+
+            var permissions = await iamClient.GetEffectivePermissionsAsync(permReq, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+            if (permissions.ScopeType != scopeType ||
+                (scopeId is null ? !string.IsNullOrWhiteSpace(permissions.ScopeId) : Guid.Parse(permissions.ScopeId) != scopeId))
+                throw Dependency();
+
+            if (permissions.Roles.Count > 1) throw Dependency();
+            if (permissions.Roles.Count == 0) return new(accountId, "", "", scopeType, scopeId);
+
+            var role = permissions.Roles[0]; var code = role.Code; var kind = role.Type;
+            if (string.IsNullOrWhiteSpace(code) || code.Length > 100 || kind is not ("SYSTEM" or "CUSTOM")) throw Dependency();
+            return new(accountId, code, kind, scopeType, scopeId);
+        }
+        catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+        {
+            // Fallback to REST
+        }
+        catch (RpcException error) when (error.StatusCode is StatusCode.Unauthenticated or StatusCode.PermissionDenied) { return null; }
+        catch (RpcException) { throw Dependency(); }
+
         try
         {
             using var profile = await Get(baseUri, "api/accounts/me", bearer, ct);

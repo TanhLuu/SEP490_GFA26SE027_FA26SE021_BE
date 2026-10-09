@@ -31,6 +31,8 @@ public sealed class InternalEmailDeliveriesController(IMediator mediator, ILogge
     [HttpPost]
     public async Task<IActionResult> Deliver(InternalEmailDelivery request, CancellationToken ct)
     {
+        if (request.TemplateCode is not ("EMAIL_VERIFICATION" or "PASSWORD_RESET" or "ASSOCIATION_STAFF_INVITATION"))
+            throw new AdminFault(400, "EMAIL_TEMPLATE_NOT_SUPPORTED");
         if (request.CorrelationId is not { Length: > 0 and <= 64 } ||
             !request.CorrelationId.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.') ||
             Request.Headers.TryGetValue("X-Correlation-ID", out var header) && (header.Count != 1 || header[0] != request.CorrelationId))

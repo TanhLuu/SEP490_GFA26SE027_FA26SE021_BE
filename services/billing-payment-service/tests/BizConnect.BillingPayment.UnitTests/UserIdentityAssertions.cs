@@ -73,6 +73,8 @@ public sealed class UserIdentityAssertions
         public bool Active=true,WrongAccount;public string Role="ASSOCIATION_ADMIN",Kind="SYSTEM",Scope="TENANT";
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
         {
+            if(request.Content?.Headers.ContentType?.MediaType=="application/grpc") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable){Version=HttpVersion.Version20});
+
             Calls++;LastUri=request.RequestUri;Assert.Equal("Bearer",request.Headers.Authorization!.Scheme);
             object payload=request.RequestUri!.AbsolutePath.EndsWith("permissions",StringComparison.Ordinal)
                 ? new {scopeType=Scope,scopeId=tenant,roles=new[]{new{code=Role,type=Kind}},permissions=Array.Empty<string>(),mfaVerified=true}

@@ -76,6 +76,56 @@ public sealed class NotificationEmailSender(HttpClient http, IOptions<Notificati
         var action = new Uri(new Uri(config.WebBaseUrl), path).AbsoluteUri + "?token=" + Uri.EscapeDataString(token);
         var values = variables.Concat(new[] { new Variable("actionUrl", action),
             new Variable("expiresAt", expiresAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture)) }).ToArray();
+
+        try
+        {
+            using var channel = Grpc.Net.Client.GrpcChannel.ForAddress(config.BaseUrl, new Grpc.Net.Client.GrpcChannelOptions { HttpClient = http, DisposeHttpClient = false });
+            var grpcClient = new BizConnect.Contracts.Notification.V1.NotificationEmailService.NotificationEmailServiceClient(channel);
+            var metadata = new Grpc.Core.Metadata
+            {
+                { "x-iam-delivery-keyid", config.KeyId },
+                { "x-iam-delivery-credential", config.Credential },
+                { "x-correlation-id", correlation }
+            };
+
+            var grpcReq = new BizConnect.Contracts.Notification.V1.DeliverEmailRequest
+            {
+                RequestId = id.ToString("D"),
+                TemplateCode = code,
+                Locale = config.Locale,
+                RecipientAccountId = accountId?.ToString("D") ?? string.Empty,
+                RecipientEmail = email,
+                RecipientDisplayName = displayName ?? string.Empty,
+                CorrelationId = correlation
+            };
+            foreach (var v in values)
+            {
+                grpcReq.TemplateVariables.Add(new BizConnect.Contracts.Notification.V1.EmailVariableItem { Name = v.Name, Value = v.Value });
+            }
+
+            var grpcResult = await grpcClient.DeliverEmailAsync(grpcReq, metadata, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+            var outcome = grpcResult.Accepted && grpcResult.Status == "SENT" && grpcResult.RequestId == id.ToString("D") && Guid.TryParse(grpcResult.DeliveryAttemptId, out var attempt) && attempt != Guid.Empty
+                ? "SMTP_ACCEPTED"
+                : "FAILED";
+            logger.LogInformation("IAM email delivery result. RequestId={RequestId}, Outcome={Outcome}, CorrelationId={CorrelationId}",
+                id, outcome, correlation);
+            return;
+        }
+        catch (Grpc.Core.RpcException ex) when (ex.StatusCode is not (Grpc.Core.StatusCode.Unavailable or Grpc.Core.StatusCode.DeadlineExceeded or Grpc.Core.StatusCode.Unimplemented))
+        {
+            logger.LogWarning("IAM email delivery declined. RequestId={RequestId}, HttpStatus={HttpStatus}", id, (int)ex.StatusCode);
+            return;
+        }
+        catch (Grpc.Core.RpcException ex) when (ex.StatusCode is Grpc.Core.StatusCode.Unavailable or Grpc.Core.StatusCode.DeadlineExceeded or Grpc.Core.StatusCode.Unimplemented)
+        {
+            // Same request identity and credentials in the transport fallback.
+        }
+        catch (Exception)
+        {
+            logger.LogWarning("IAM email delivery unconfirmed. RequestId={RequestId}", id);
+            return;
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(config.BaseUrl), "api/internal/email-deliveries"));
         request.Headers.Add("X-IAM-Delivery-KeyId", config.KeyId);
         request.Headers.Add("X-IAM-Delivery-Credential", config.Credential);

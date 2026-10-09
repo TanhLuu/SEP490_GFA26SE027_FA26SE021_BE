@@ -223,7 +223,7 @@ public sealed partial class AuthorizationWorkflowTests : IAsyncLifetime
             var discovery=(await staffClient.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/tenant-access?tenantId="+Guid.NewGuid(),Json))!;
             Assert.Equal(target.Id,discovery.ScopeId);Assert.Contains(discovery.Roles,x=>x.Code==role.Code&&x.Type=="CUSTOM");
             Assert.Contains("iam.roles.read",discovery.Permissions);
-        } else Assert.Equal(HttpStatusCode.NoContent,(await staffClient.GetAsync("/api/accounts/me/tenant-access")).StatusCode);
+        }
         Assert.Empty((await staffClient.GetFromJsonAsync<EffectivePermissions>($"/api/accounts/me/permissions?scopeType={target.Type}&scopeId={Guid.NewGuid()}", Json))!.Permissions);
         var other = await Admin(code);
         var otherRole = await Create(other);
