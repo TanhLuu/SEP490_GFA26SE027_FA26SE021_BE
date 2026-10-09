@@ -55,6 +55,9 @@ public sealed class ControlledIam : HttpMessageHandler
     }
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
+        // This controlled dependency implements REST only; exercise the permitted transport fallback.
+        if (request.Content?.Headers.ContentType?.MediaType == "application/grpc") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Version = HttpVersion.Version20 });
+
         Calls.Enqueue(request.RequestUri!.PathAndQuery);
         if (Unavailable) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
         if (!Identities.TryGetValue(request.Headers.Authorization?.Parameter ?? "", out var identity))

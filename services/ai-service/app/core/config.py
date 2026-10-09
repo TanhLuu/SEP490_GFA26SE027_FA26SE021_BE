@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     development_seed_enabled: bool = Field(
         default=False, validation_alias="DevelopmentSeed__Enabled"
     )
+    grpc_enabled: bool = Field(default=False, validation_alias="AI_GRPC_ENABLED")
+    grpc_tls_cert_path: str | None = Field(default=None, validation_alias="AI_GRPC_TLS_CERT_PATH")
+    grpc_tls_key_path: str | None = Field(default=None, validation_alias="AI_GRPC_TLS_KEY_PATH")
+    grpc_allow_development_http: bool = Field(default=False, validation_alias="AI_GRPC_ALLOW_DEVELOPMENT_HTTP")
+    grpc_port: int = Field(default=50051, ge=1, le=65535, validation_alias="AI_GRPC_PORT")
     dev_ollama_enabled: bool = Field(default=False, validation_alias="AI_DEV_OLLAMA_ENABLED")
     dev_ollama_base_url: str | None = Field(default=None, max_length=512, repr=False, validation_alias="AI_DEV_OLLAMA_BASE_URL")
     dev_ollama_model: str | None = Field(default=None, max_length=128, validation_alias="AI_DEV_OLLAMA_MODEL")

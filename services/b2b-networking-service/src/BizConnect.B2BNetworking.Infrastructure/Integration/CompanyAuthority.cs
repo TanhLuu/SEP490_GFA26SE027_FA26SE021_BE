@@ -1,22 +1,58 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Domain;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
+using BizConnect.Contracts.Company.V1;
+using Grpc.Core;
+using Grpc.Net.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+
 namespace BizConnect.B2BNetworking.Infrastructure.Integration;
+
 public sealed class CompanyAuthority(PrivateAuthorityClient http, B2BNetworkingDbContext db,
     IIntegrationEventProcessor inbox, IProjectionRepository projections, IConfiguration config) : ICompanyAuthority
 {
+    private static CompanySnapshot MapSnapshot(B2BCompanySnapshotResponse res) => new(
+        Guid.Parse(res.CompanyId),
+        res.DisplayName,
+        string.IsNullOrEmpty(res.Description) ? null : res.Description,
+        string.IsNullOrEmpty(res.LogoObjectKey) ? null : res.LogoObjectKey,
+        res.ProfileVisibility,
+        res.Status,
+        res.SourceVersion,
+        DateTimeOffset.Parse(res.UpdatedAt, CultureInfo.InvariantCulture),
+        res.Industries.Select(i => new CompanySnapshotIndustry(Guid.Parse(i.IndustryId), i.IndustryName, i.IsPrimary)).ToArray(),
+        res.Capabilities.Select(c => new CompanySnapshotCapability(Guid.Parse(c.CapabilityId), c.Name, c.Description, c.VisibilityLevel, c.Status)).ToArray(),
+        res.Memberships.Select(m => new CompanySnapshotMembership(Guid.Parse(m.MembershipId), Guid.Parse(m.TenantId), Guid.Parse(m.TierId), m.Status, m.SourceVersion, DateTimeOffset.Parse(m.UpdatedAt, CultureInfo.InvariantCulture))).ToArray()
+    );
+
     public async Task<bool> RefreshAsync(Guid company, CancellationToken ct)
     {
-        var snapshot = await http.GetAsync<CompanySnapshot>("company-membership-service", $"api/internal/b2b/companies/{company:D}", null, null, ct);
+        CompanySnapshot snapshot;
+        try
+        {
+            var (endpoint, token) = http.GetGrpcContext("company-membership-service");
+            using var channel = http.Channel(endpoint);
+            var grpcClient = new CompanyB2BDirectoryService.CompanyB2BDirectoryServiceClient(channel);
+            var headers = new Metadata { { "Authorization", $"Bearer {token}" } };
+            var res = await grpcClient.GetCompanySnapshotAsync(new GetCompanySnapshotRequest { CompanyId = company.ToString("D") }, headers, deadline: http.Deadline, cancellationToken: ct);
+            snapshot = MapSnapshot(res);
+        }
+        catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+        {
+            snapshot = await http.GetAsync<CompanySnapshot>("company-membership-service", $"api/internal/b2b/companies/{company:D}", null, null, ct);
+        }
+        catch (RpcException) { throw new RequestFailure(503, "GRPC_AUTHORITY_REJECTED"); }
+
         if (snapshot.CompanyId != company) throw new RequestFailure(503, "COMPANY_INVALID_SNAPSHOT");
         await ApplyAsync(snapshot, ct);
         // The freshly received owner response is the current mutation decision, never a client/status claim.
         return snapshot.Status == "ACTIVE" && await db.Companies.AsNoTracking().AnyAsync(x => x.CompanyId == company && x.Status == "ACTIVE", ct);
     }
+
     public async Task RefreshDirectoryAsync(CancellationToken ct)
     {
         var pages = config.GetValue("B2BAuthorities:DirectoryMaxPages", 10);
@@ -24,8 +60,27 @@ public sealed class CompanyAuthority(PrivateAuthorityClient http, B2BNetworkingD
         Guid? after = null;
         for (var page = 0; page <= pages; page++)
         {
-            var snapshots = await http.GetAsync<CompanySnapshot[]>("company-membership-service", "api/internal/b2b/companies?size=100" +
-                (after is null ? "" : "&after=" + after.Value.ToString("D")), null, null, ct);
+            CompanySnapshot[] snapshots;
+            try
+            {
+                var (endpoint, token) = http.GetGrpcContext("company-membership-service");
+                using var channel = http.Channel(endpoint);
+                var grpcClient = new CompanyB2BDirectoryService.CompanyB2BDirectoryServiceClient(channel);
+                var headers = new Metadata { { "Authorization", $"Bearer {token}" } };
+                var res = await grpcClient.GetCompanyPageAsync(new GetCompanyPageRequest
+                {
+                    After = after?.ToString("D") ?? string.Empty,
+                    Size = 100
+                }, headers, deadline: http.Deadline, cancellationToken: ct);
+                snapshots = res.Snapshots.Select(MapSnapshot).ToArray();
+            }
+            catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+            {
+                snapshots = await http.GetAsync<CompanySnapshot[]>("company-membership-service", "api/internal/b2b/companies?size=100" +
+                    (after is null ? "" : "&after=" + after.Value.ToString("D")), null, null, ct);
+            }
+        catch (RpcException) { throw new RequestFailure(503, "GRPC_AUTHORITY_REJECTED"); }
+
             var ids = snapshots.Select(x => x.CompanyId).ToArray();
             if (ids.Length > 100 || ids.Contains(Guid.Empty) || ids.Distinct().Count() != ids.Length || ids.Any(x => after is not null && x.CompareTo(after.Value) <= 0))
                 throw new RequestFailure(503, "COMPANY_INVALID_PAGE");
@@ -36,6 +91,7 @@ public sealed class CompanyAuthority(PrivateAuthorityClient http, B2BNetworkingD
             if (ids.Length < 100) return;
         }
     }
+
     public async Task<ProjectionResult> ApplyAsync(CompanySnapshot s, CancellationToken ct)
     {
         if (s.CompanyId == Guid.Empty || s.SourceVersion < 0 || s.UpdatedAt == default ||

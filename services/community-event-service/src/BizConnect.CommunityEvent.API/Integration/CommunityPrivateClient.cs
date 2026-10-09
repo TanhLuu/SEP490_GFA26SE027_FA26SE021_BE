@@ -6,12 +6,17 @@ using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Security;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+
 namespace BizConnect.CommunityEvent.API.Integration;
+
 // Only the fixed owning-service audiences/routes are used by concrete ports below.
 public sealed class CommunityPrivateClient(HttpClient http, IHttpContextAccessor accessor, IConfiguration config,
     IHostEnvironment environment, ICurrentActor actor, TimeProvider clock)
 {
-    public async Task<JsonDocument> ReadAsync(Guid tenant, string audience, string path, object? body, CancellationToken ct, int maxBytes = 131072)
+    internal Grpc.Net.Client.GrpcChannel Channel(Uri endpoint) => Grpc.Net.Client.GrpcChannel.ForAddress(endpoint,
+        new Grpc.Net.Client.GrpcChannelOptions { HttpClient = http, DisposeHttpClient = false });
+    internal DateTime Deadline => DateTime.UtcNow.Add(http.Timeout);
+    public (Uri Endpoint, string Token) GetGrpcContext(Guid tenant, string audience)
     {
         if (tenant == Guid.Empty || actor.AccountId is null || actor.TenantId != tenant) throw new ForbiddenException();
         var endpoint = audience switch
@@ -21,6 +26,12 @@ public sealed class CommunityPrivateClient(HttpClient http, IHttpContextAccessor
             "iam-service" => new Uri(config["Jwt:IamBaseUrl"] ?? throw new ExternalDependencyUnavailableException()),
             _ => throw new ExternalDependencyUnavailableException()
         };
+        var token = CreateMachineToken(tenant, audience);
+        return (endpoint, token);
+    }
+
+    public string CreateMachineToken(Guid tenant, string audience)
+    {
         var issuer = config["CommunityLookupServiceAuthentication:Issuer"]; var kid = config["CommunityLookupServiceAuthentication:KeyId"];
         if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(kid)) throw new ExternalDependencyUnavailableException();
         using var rsa = RSA.Create();
@@ -32,13 +43,26 @@ public sealed class CommunityPrivateClient(HttpClient http, IHttpContextAccessor
         }
         catch (Exception e) when (e is ArgumentException or CryptographicException) { throw new ExternalDependencyUnavailableException(); }
         var now = clock.GetUtcNow().ToUnixTimeSeconds();
-        var token = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
+        return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
         {
             Issuer = issuer, Audience = audience, TokenType = "JWT",
             Claims = new Dictionary<string, object> { ["sub"] = "community-event-service", ["service"] = "community-event-service", ["scope"] = "community.lookup.read",
                 ["tenant_id"] = tenant.ToString("D"), ["jti"] = Guid.NewGuid().ToString("D"), ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120 },
             SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256)
         });
+    }
+
+    public async Task<JsonDocument> ReadAsync(Guid tenant, string audience, string path, object? body, CancellationToken ct, int maxBytes = 131072)
+    {
+        if (tenant == Guid.Empty || actor.AccountId is null || actor.TenantId != tenant) throw new ForbiddenException();
+        var endpoint = audience switch
+        {
+            "platform-tenant-service" => CommunityHttp.Endpoint(config, environment, "PlatformCapabilities"),
+            "company-membership-service" => CommunityHttp.Endpoint(config, environment, "CompanyMembership"),
+            "iam-service" => new Uri(config["Jwt:IamBaseUrl"] ?? throw new ExternalDependencyUnavailableException()),
+            _ => throw new ExternalDependencyUnavailableException()
+        };
+        var token = CreateMachineToken(tenant, audience);
         using var request = new HttpRequestMessage(body is null ? HttpMethod.Get : HttpMethod.Post, new Uri(endpoint, path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Add("X-Correlation-Id", CommunityHttp.Correlation(accessor));

@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package bizconnect.ai.v1;
+
+option csharp_namespace = "BizConnect.Contracts.Ai.V1";
+
+service AiInternalService {
+  rpc SyncEntitlements (SyncEntitlementsRequest) returns (SyncEntitlementsResponse);
+  rpc SyncCompanyMembership (SyncCompanyMembershipRequest) returns (SyncCompanyMembershipResponse);
+  rpc ProposeEventPlan (ProposeEventPlanRequest) returns (ProposeEventPlanResponse);
+  rpc AnalyzeEngagementRisk (AnalyzeEngagementRiskRequest) returns (AnalyzeEngagementRiskResponse);
+}
+
+message SyncEntitlementsRequest {
+  string tenant_id = 1;
+  string capability_code = 2;
+  bool is_entitled = 3;
+  string effective_from = 4;
+  string effective_until = 5;
+  string source_subscription_id = 6;
+  string source_plan_version_id = 7;
+  int64 source_revision = 8;
+  string source_evaluated_at = 9;
+}
+
+message SyncEntitlementsResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message SyncCompanyMembershipRequest {
+  string tenant_id = 1;
+  string company_id = 2;
+  string membership_id = 3;
+  int64 company_version = 4;
+  int64 membership_version = 5;
+  bool eligible = 6;
+  string display_name = 7;
+  string description = 8;
+  repeated string industries = 9;
+  repeated string capabilities = 10;
+  repeated string products = 11;
+}
+
+message SyncCompanyMembershipResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message ProposeEventPlanRequest {
+  string tenant_id = 1;
+  string objective = 2;
+  string event_format = 3;
+  string preferred_period = 4;
+  optional int32 expected_attendees = 5;
+  repeated string constraints = 6;
+  repeated string audience_hints = 7;
+  string correlation_id = 8;
+  string idempotency_key = 9;
+}
+
+message EventPlanAgendaItemMessage {
+  string title = 1;
+  string description = 2;
+  int32 duration_minutes = 3;
+}
+
+message TargetAudienceMessage {
+  string segment = 1;
+  string reason = 2;
+}
+
+message ProposeEventPlanResponse {
+  string execution_id = 1;
+  string status = 2;
+  bool duplicate = 3;
+  string proposal_title = 4;
+  string proposal_summary = 5;
+  repeated string recommended_topics = 6;
+  repeated string planning_checklist = 7;
+  repeated string risks = 8;
+  string proposal_rationale = 9;
+  string error_code = 10;
+  repeated EventPlanAgendaItemMessage agenda = 11;
+  repeated TargetAudienceMessage target_audience = 12;
+  string prompt_key = 13;
+  string prompt_version = 14;
+  bool advisory = 15;
+  bool human_review_required = 16;
+}
+
+message AnalyzeEngagementRiskRequest {
+  string tenant_id = 1;
+  string company_id = 2;
+  string membership_id = 3;
+  bool membership_active = 4;
+  int32 attended_events = 5;
+  int32 responded_surveys = 6;
+  string window_start = 7;
+  string window_end = 8;
+  string membership_captured_at = 9;
+  string activity_captured_at = 10;
+  string correlation_id = 11;
+  string idempotency_key = 12;
+}
+
+message AnalyzeEngagementRiskResponse {
+  string tenant_id = 1;
+  string company_id = 2;
+  string membership_id = 3;
+  double score = 4;
+  string risk_level = 5;
+  string explanation_summary = 6;
+  string calculated_at = 7;
+  string calculation_version = 8;
+  string analysis_id = 9;
+  bool duplicate = 10;
+}

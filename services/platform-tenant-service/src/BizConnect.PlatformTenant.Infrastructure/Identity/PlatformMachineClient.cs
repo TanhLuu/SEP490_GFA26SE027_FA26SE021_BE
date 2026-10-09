@@ -1,12 +1,13 @@
 using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.IdentityModel.Tokens.Jwt;
 using System.Text.Json;
+using BizConnect.Contracts.Iam.V1;
 using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Application.Integration;
+using Grpc.Core;
+using Grpc.Net.Client;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 
@@ -17,38 +18,104 @@ public sealed class PlatformMachineClient(HttpClient http, IConfiguration config
 {
     public Task PrepareAssociationAdminAccessAsync(Guid commandId, Guid accountId, Guid tenantId, CancellationToken ct) =>
         ExecuteAsync(new(commandId, accountId, tenantId), "PREPARE", ct);
+
     public Task ActivateAssociationAdminAccessAsync(Guid commandId, Guid accountId, Guid tenantId, CancellationToken ct) =>
         ExecuteAsync(new(commandId, accountId, tenantId), "ACTIVATE", ct);
-    public async Task ExecuteAsync(AssociationAdminAccessCommand command, string action, CancellationToken ct) =>
-        _ = await SendAsync("Iam", HttpMethod.Post, "api/internal/platform-tenant/access", command.TenantId,
-            "iam.tenant-access.manage", new { command.CommandId, command.AccountId, command.TenantId, command.LifecycleVersion, Action = action }, ct);
 
-    public async Task<JsonElement> SendAsync(string destination, HttpMethod method, string path, Guid tenantId,
-        string scope, object? body, CancellationToken ct)
+    public async Task ExecuteAsync(AssociationAdminAccessCommand command, string action, CancellationToken ct)
     {
-        if (tenantId == Guid.Empty || destination is not ("Iam" or "Billing")) throw new InvalidOperationException("Invalid service destination.");
+        if (action is not ("PREPARE" or "ACTIVATE" or "REVOKE")) throw new ArgumentException("Invalid tenant access action.", nameof(action));
+        var address = GetEndpoint("Iam");
+        var token = await CreateTokenAsync("Iam", command.TenantId, "iam.tenant-access.manage", ct);
+        using var channel = GrpcChannel.ForAddress(address, new GrpcChannelOptions { HttpClient = http, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(http.MaxResponseContentBufferSize, 1048576) });
+        var client = new IamTenantAccess.IamTenantAccessClient(channel);
+        var headers = new Metadata { { "Authorization", $"Bearer {token}" } };
+
+        var request = new BizConnect.Contracts.Iam.V1.AssociationAdminAccessRequest
+        {
+            CommandId = command.CommandId.ToString("D"),
+            AccountId = command.AccountId.ToString("D"),
+            TenantId = command.TenantId.ToString("D"),
+            LifecycleVersion = command.LifecycleVersion
+        };
+
+        try
+        {
+            AssociationAdminAccessResponse response = action switch
+            {
+                "PREPARE" => await client.PrepareAssociationAdminAccessAsync(request, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct),
+                "ACTIVATE" => await client.ActivateAssociationAdminAccessAsync(request, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct),
+                "REVOKE" => await client.RevokeAssociationAdminAccessAsync(request, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct),
+                _ => throw new ArgumentException($"Invalid action '{action}'.", nameof(action))
+            };
+
+            if (!response.Succeeded)
+            {
+                throw new BizConnect.PlatformTenant.Application.Common.IamCommandRejectedException(response.ErrorCode);
+            }
+        }
+        catch (RpcException ex) when (ex.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+        {
+            await SendAsync("Iam", HttpMethod.Post, "api/internal/platform-tenant/access", command.TenantId,
+                "iam.tenant-access.manage", new { command.CommandId, command.AccountId, command.TenantId, Action = action, command.LifecycleVersion }, ct);
+        }
+        catch (RpcException ex)
+        {
+            throw new HttpRequestException($"IAM gRPC error: {ex.StatusCode}", ex, ex.Status.StatusCode == StatusCode.Unavailable ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.BadRequest);
+        }
+    }
+
+    public Uri GetEndpoint(string destination)
+    {
         var root = configuration[$"PlatformIntegration:{destination}BaseUrl"];
         if (!Uri.TryCreate(root, UriKind.Absolute, out var address) || address.Scheme != "https"
             || address.AbsolutePath != "/" || address.Query.Length != 0 || address.Fragment.Length != 0 || address.UserInfo.Length != 0)
             throw new HttpRequestException("Service transport is not configured.", null, HttpStatusCode.ServiceUnavailable);
+        return address;
+    }
+
+    public async Task<string> CreateTokenAsync(string destination, Guid tenantId, string scope, CancellationToken ct)
+    {
         var issuer = configuration["PlatformServiceCredentials:Issuer"];
         var kid = configuration["PlatformServiceCredentials:KeyId"];
         var keyPath = configuration["PlatformServiceCredentials:PrivateKeyPath"];
         if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(kid) || string.IsNullOrWhiteSpace(keyPath))
             throw new HttpRequestException("Service credentials are not configured.", null, HttpStatusCode.ServiceUnavailable);
+
         using var rsa = RSA.Create();
         rsa.ImportFromPem(await File.ReadAllTextAsync(keyPath, ct));
         if (rsa.KeySize < 2048 || rsa.ExportParameters(true).D is null) throw new InvalidOperationException("Invalid machine signing key.");
+
         var now = DateTime.UtcNow;
-        var claims = new[] { new Claim("sub", "platform-tenant-service"), new Claim("service", "platform-tenant-service"),
-            new Claim("scope", scope), new Claim("tenant_id", tenantId.ToString()), new Claim("jti", Guid.NewGuid().ToString()),
-            new Claim("iat", new DateTimeOffset(now).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture), ClaimValueTypes.Integer64) };
+        var claims = new[] {
+            new Claim("sub", "platform-tenant-service"),
+            new Claim("service", "platform-tenant-service"),
+            new Claim("scope", scope),
+            new Claim("tenant_id", tenantId.ToString()),
+            new Claim("jti", Guid.NewGuid().ToString()),
+            new Claim("iat", new DateTimeOffset(now).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture), ClaimValueTypes.Integer64)
+        };
         var key = new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } };
-        var token = new JwtSecurityToken(issuer, destination == "Iam" ? "iam-service" : "billing-payment-service", claims,
-            now, now.AddMinutes(2), new SigningCredentials(key, SecurityAlgorithms.RsaSha256));
+        var audience = destination switch
+        {
+            "Iam" => "iam-service",
+            "Billing" => "billing-payment-service",
+            _ => destination
+        };
+        var token = new JwtSecurityToken(issuer, audience, claims, now, now.AddMinutes(2), new SigningCredentials(key, SecurityAlgorithms.RsaSha256));
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    public async Task<JsonElement> SendAsync(string destination, HttpMethod method, string path, Guid tenantId,
+        string scope, object? body, CancellationToken ct)
+    {
+        if (tenantId == Guid.Empty || destination is not ("Iam" or "Billing")) throw new InvalidOperationException("Invalid service destination.");
+        var address = GetEndpoint(destination);
+        var tokenString = await CreateTokenAsync(destination, tenantId, scope, ct);
+
         using var request = new HttpRequestMessage(method, new Uri(address, path));
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(token));
-        if (body is not null) request.Content = JsonContent.Create(body);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", tokenString);
+        if (body is not null) request.Content = System.Net.Http.Json.JsonContent.Create(body);
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         if (!response.IsSuccessStatusCode) throw new HttpRequestException($"Service returned {(int)response.StatusCode}.", null, response.StatusCode);
         await using var stream = await response.Content.ReadAsStreamAsync(ct);

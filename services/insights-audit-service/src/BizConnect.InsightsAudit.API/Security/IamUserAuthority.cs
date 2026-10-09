@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Json;
+using BizConnect.Contracts.Iam.V1;
 using BizConnect.InsightsAudit.Domain;
+using Grpc.Core;
+using Grpc.Net.Client;
 
 namespace BizConnect.InsightsAudit.API.Security;
 
@@ -11,29 +14,102 @@ public sealed class IamUserAuthority(HttpClient http, IConfiguration config, IHt
     public async Task<IReadOnlyList<Claim>> ProjectAsync(string token, PathString path, CancellationToken ct)
     {
         try { return await ReadAsync(token, path, ct); }
+        catch (InsightsFailure) { throw; }
         catch (Exception error) when (error is JsonException or InvalidOperationException or KeyNotFoundException or FormatException) { throw Unavailable(); }
     }
     private async Task<IReadOnlyList<Claim>> ReadAsync(string token, PathString path, CancellationToken ct)
     {
         var account = await new IamTokenValidator(config).AccountAsync(token, ct);
-        using var profile = await GetAsync(token, "api/accounts/me", ct);
-        if (profile is null || profile.RootElement.GetProperty("accountId").GetGuid() != account ||
-            profile.RootElement.GetProperty("status").GetString() != "ACTIVE" ||
-            !profile.RootElement.GetProperty("emailVerifiedAt").TryGetDateTimeOffset(out _))
-            throw new InsightsFailure(401, "UNAUTHORIZED");
-        var claims = new List<Claim> { new("sub", account.ToString("D")) };
-        var segments = path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
-        var position = Array.IndexOf(segments, "tenants");
-        if (position >= 0 && segments.Length > position + 1 && Guid.TryParse(segments[position + 1], out var tenant))
+
+        try
         {
-            using var scope = await GetAsync(token, "api/accounts/me/permissions?scopeType=TENANT&scopeId=" + tenant.ToString("D"), ct);
-            if (scope is not null) Project(scope.RootElement, claims, "TENANT", tenant);
+            var iamUrl = config["InsightsUserAuthentication:IamBaseUrl"];
+            if (!string.IsNullOrWhiteSpace(iamUrl))
+            {
+                using var channel = GrpcChannel.ForAddress(iamUrl, new GrpcChannelOptions { HttpClient = http, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(http.MaxResponseContentBufferSize, 1048576) });
+                var iamClient = new IamAccountService.IamAccountServiceClient(channel);
+                var headers = new Metadata { { "Authorization", $"Bearer {token}" } };
+
+                var profile = await iamClient.GetAccountProfileAsync(new GetAccountProfileRequest(), headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+                if (Guid.Parse(profile.AccountId) != account || profile.Status != "ACTIVE" ||
+                    string.IsNullOrWhiteSpace(profile.EmailVerifiedAt) || !DateTimeOffset.TryParse(profile.EmailVerifiedAt, out _))
+                    throw new InsightsFailure(401, "UNAUTHORIZED");
+
+                var claims = new List<Claim> { new("sub", account.ToString("D")) };
+                var segments = path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
+                var position = Array.IndexOf(segments, "tenants");
+                if (position >= 0 && segments.Length > position + 1 && Guid.TryParse(segments[position + 1], out var tenant))
+                {
+                    var scope = await iamClient.GetEffectivePermissionsAsync(new GetEffectivePermissionsRequest
+                    {
+                        ScopeType = "TENANT",
+                        ScopeId = tenant.ToString("D")
+                    }, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+                    ProjectGrpc(scope, claims, "TENANT", tenant);
+                }
+                else
+                {
+                    var scope = await iamClient.GetEffectivePermissionsAsync(new GetEffectivePermissionsRequest
+                    {
+                        ScopeType = "PLATFORM",
+                        ScopeId = ""
+                    }, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+                    ProjectGrpc(scope, claims, "PLATFORM", null);
+                }
+                return claims;
+            }
+        }
+        catch (InsightsFailure)
+        {
+            throw;
+        }
+        catch (RpcException ex) when (ex.StatusCode == StatusCode.Unauthenticated)
+        {
+            throw new InsightsFailure(401, "UNAUTHORIZED");
+        }
+        catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+        {
+            // Fallback to REST
+        }
+        catch (RpcException error) { throw new InsightsFailure(error.StatusCode == StatusCode.Unauthenticated ? 401 : error.StatusCode == StatusCode.PermissionDenied ? 403 : 503, "GRPC_AUTHORITY_REJECTED"); }
+
+        using var restProfile = await GetAsync(token, "api/accounts/me", ct);
+        if (restProfile is null || restProfile.RootElement.GetProperty("accountId").GetGuid() != account ||
+            restProfile.RootElement.GetProperty("status").GetString() != "ACTIVE" ||
+            !restProfile.RootElement.GetProperty("emailVerifiedAt").TryGetDateTimeOffset(out _))
+            throw new InsightsFailure(401, "UNAUTHORIZED");
+        var restClaims = new List<Claim> { new("sub", account.ToString("D")) };
+        var restSegments = path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
+        var restPosition = Array.IndexOf(restSegments, "tenants");
+        if (restPosition >= 0 && restSegments.Length > restPosition + 1 && Guid.TryParse(restSegments[restPosition + 1], out var restTenant))
+        {
+            using var scope = await GetAsync(token, "api/accounts/me/permissions?scopeType=TENANT&scopeId=" + restTenant.ToString("D"), ct);
+            if (scope is not null) Project(scope.RootElement, restClaims, "TENANT", restTenant);
         }
         else {
             using var scope=await GetAsync(token,"api/accounts/me/permissions?scopeType=PLATFORM",ct);
-            if(scope is not null)Project(scope.RootElement,claims,"PLATFORM",null);
+            if(scope is not null)Project(scope.RootElement,restClaims,"PLATFORM",null);
         }
-        return claims;
+        return restClaims;
+    }
+    private static bool ProjectGrpc(EffectivePermissionsResponse root, List<Claim> claims, string type, Guid? id)
+    {
+        var rootId = string.IsNullOrWhiteSpace(root.ScopeId) ? (Guid?)null : Guid.Parse(root.ScopeId);
+        if (root.ScopeType != type || rootId != id) throw Unavailable();
+        if (root.Roles.Count > 1) throw Unavailable();
+        if (root.Roles.Count == 0) return false;
+        var role = root.Roles[0]; var code = role.Code; var kind = role.Type;
+        var allowed = kind == "SYSTEM" && code == "SUPER_ADMIN" && root.MfaVerified ||
+            type == "TENANT" && (kind == "CUSTOM" || (kind == "SYSTEM" && code == "ASSOCIATION_ADMIN" && root.MfaVerified));
+        if (!allowed) return false;
+        claims.Add(new("insights.role", kind == "CUSTOM" ? "CUSTOM" : code!));
+        if (id is not null) claims.Add(new("insights.tenant", id.Value.ToString("D")));
+        foreach (var item in root.Permissions)
+        {
+            if (string.IsNullOrWhiteSpace(item) || item.Length > 100) throw Unavailable();
+            claims.Add(new("insights.permission", item));
+        }
+        return true;
     }
     private static bool Project(JsonElement root, List<Claim> claims, string type, Guid? id)
     {

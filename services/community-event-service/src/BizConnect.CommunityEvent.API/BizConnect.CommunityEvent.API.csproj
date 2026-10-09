@@ -3,6 +3,7 @@
     <TargetFramework>net8.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Grpc.AspNetCore" Version="2.84.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.18" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.18" PrivateAssets="all" />
@@ -10,6 +11,14 @@
   <ItemGroup>
     <ProjectReference Include="../BizConnect.CommunityEvent.Application/BizConnect.CommunityEvent.Application.csproj" />
     <ProjectReference Include="../BizConnect.CommunityEvent.Infrastructure/BizConnect.CommunityEvent.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Protobuf Include="..\..\..\..\contracts\grpc\community\v1\community_engagement_source.proto" GrpcServices="Server" Link="Protos\community_engagement_source.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\insights\v1\audit_sync.proto" GrpcServices="Server" Link="Protos\audit_sync.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\iam\v1\account_service.proto" GrpcServices="Client" Link="Protos\account_service.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\company\v1\membership_context.proto" GrpcServices="Client" Link="Protos\membership_context.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\platform\v1\platform_capability.proto" GrpcServices="Client" Link="Protos\platform_capability.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\ai\v1\ai_service.proto" GrpcServices="Client" Link="Protos\ai_service.proto" />
   </ItemGroup>
 </Project>
 

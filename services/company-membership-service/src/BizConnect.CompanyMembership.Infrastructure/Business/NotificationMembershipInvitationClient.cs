@@ -1,3 +1,6 @@
+using Grpc.Core;
+using Grpc.Net.Client;
+using BizConnect.Contracts.Notification.V1;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Security.Cryptography;
@@ -26,6 +29,29 @@ public sealed class NotificationMembershipInvitationClient(HttpClient client, IC
         {
             var bytes = SHA256.HashData(Encoding.UTF8.GetBytes($"membership-email:{invitation.InvitationId:D}:{owner.AccountId:D}"));
             var requestId = new Guid(bytes.AsSpan(0, 16));
+            try
+            {
+                using var channel = GrpcChannel.ForAddress(uri, new GrpcChannelOptions { HttpClient = client, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(client.MaxResponseContentBufferSize, 1048576) });
+                var notification = new NotificationEmailService.NotificationEmailServiceClient(channel);
+                var headers = new Metadata { { "x-company-delivery-keyid", key }, { "x-company-delivery-credential", credential },
+                    { "x-correlation-id", invitation.InvitationId.ToString("D") } };
+                var body = new DeliverEmailRequest { RequestId = requestId.ToString("D"), TemplateCode = "MEMBERSHIP_INVITATION", Locale = "vi-VN",
+                    RecipientAccountId = owner.AccountId.ToString("D"), RecipientEmail = owner.Email, RecipientDisplayName = owner.DisplayName,
+                    CorrelationId = invitation.InvitationId.ToString("D") };
+                body.TemplateVariables.Add(new EmailVariableItem { Name = "displayName", Value = owner.DisplayName });
+                body.TemplateVariables.Add(new EmailVariableItem { Name = "companyName", Value = company.DisplayName });
+                body.TemplateVariables.Add(new EmailVariableItem { Name = "actionUrl", Value = new Uri(web, "business/membership-invitations").AbsoluteUri });
+                var result = await notification.DeliverMembershipInvitationEmailAsync(body, headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);
+                Rules.Require(result.RequestId == requestId.ToString("D") && Guid.TryParse(result.DeliveryAttemptId, out var grpcAttempt) && grpcAttempt != Guid.Empty
+                    && result.Status is "SENT" or "FAILED" or "PENDING" && result.Accepted == (result.Status == "SENT"), 503, "MEMBERSHIP_EMAIL_INVALID_RESPONSE");
+                // A durable SMTP attempt, including FAILED/PENDING, keeps the original idempotency identity.
+                continue;
+            }
+            catch (RpcException transport) when (transport.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+            {
+                // Same Company credentials, template, recipient and request identity below.
+            }
+            catch (RpcException) { throw new BusinessException(503, "MEMBERSHIP_EMAIL_DELIVERY_REJECTED"); }
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, "/api/internal/company/membership-invitation-email"));
             request.Headers.Add("X-Company-Delivery-KeyId", key); request.Headers.Add("X-Company-Delivery-Credential", credential);
             request.Headers.Add("X-Correlation-ID", invitation.InvitationId.ToString("D"));

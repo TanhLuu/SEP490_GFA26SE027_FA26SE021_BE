@@ -3,6 +3,12 @@
     <TargetFramework>net8.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Google.Protobuf" Version="3.30.0" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.70.0" />
+    <PackageReference Include="Grpc.Tools" Version="2.68.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
     <PackageReference Include="RabbitMQ.Client" Version="7.2.2" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.14.0" />
@@ -12,5 +18,12 @@
   <ItemGroup>
     <ProjectReference Include="../BizConnect.CompanyMembership.Application/BizConnect.CompanyMembership.Application.csproj" />
     <ProjectReference Include="../BizConnect.CompanyMembership.Domain/BizConnect.CompanyMembership.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Protobuf Include="..\..\..\..\contracts\grpc\iam\v1\account_service.proto" GrpcServices="Client" Link="Protos\account_service.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\iam\v1\company_owner_access.proto" GrpcServices="Client" Link="Protos\company_owner_access.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\billing\v1\membership_fee.proto" GrpcServices="Client" Link="Protos\membership_fee.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\ai\v1\ai_service.proto" GrpcServices="Client" Link="Protos\ai_service.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\notification\v1\email_delivery.proto" GrpcServices="Client" Link="Protos\email_delivery.proto" />
   </ItemGroup>
 </Project>

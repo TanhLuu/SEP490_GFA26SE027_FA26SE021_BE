@@ -1,0 +1,60 @@
+syntax = "proto3";
+
+package bizconnect.company.v1;
+
+option csharp_namespace = "BizConnect.Contracts.Company.V1";
+
+service CompanyB2BDirectoryService {
+  rpc GetCompanySnapshot (GetCompanySnapshotRequest) returns (B2BCompanySnapshotResponse);
+  rpc GetCompanyPage (GetCompanyPageRequest) returns (B2BCompanyPageResponse);
+}
+
+message GetCompanySnapshotRequest {
+  string company_id = 1;
+}
+
+message GetCompanyPageRequest {
+  string after = 1;
+  optional int32 size = 2;
+}
+
+message B2BIndustryItem {
+  string industry_id = 1;
+  string industry_name = 2;
+  bool is_primary = 3;
+}
+
+message B2BCapabilityItem {
+  string capability_id = 1;
+  string name = 2;
+  string description = 3;
+  string visibility_level = 4;
+  string status = 5;
+}
+
+message B2BMembershipItem {
+  string membership_id = 1;
+  string tenant_id = 2;
+  string tier_id = 3;
+  string status = 4;
+  int64 source_version = 5;
+  string updated_at = 6;
+}
+
+message B2BCompanySnapshotResponse {
+  string company_id = 1;
+  string display_name = 2;
+  string description = 3;
+  string logo_object_key = 4;
+  string profile_visibility = 5;
+  string status = 6;
+  int64 source_version = 7;
+  string updated_at = 8;
+  repeated B2BIndustryItem industries = 9;
+  repeated B2BCapabilityItem capabilities = 10;
+  repeated B2BMembershipItem memberships = 11;
+}
+
+message B2BCompanyPageResponse {
+  repeated B2BCompanySnapshotResponse snapshots = 1;
+}

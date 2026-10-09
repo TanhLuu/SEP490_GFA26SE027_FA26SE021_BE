@@ -102,4 +102,32 @@ public sealed class PlatformTenantAccessTests(PostgresFixture fixture) : IClassF
         await using var db = fixture.CreateContext();
         Assert.False(await db.InboxMessages.AnyAsync(x => x.AggregateId == tenant));
     }
+    [Fact]
+    public async Task Grpc_prepare_activate_revoke_uses_same_authenticated_lifecycle_processor()
+    {
+        using var key=RSA.Create(2048);await using var api=Host(fixture,key);
+        var account=await Account(api);var tenant=Guid.NewGuid();using var http=api.CreateClient();
+        using var channel=Grpc.Net.Client.GrpcChannel.ForAddress(http.BaseAddress!,new Grpc.Net.Client.GrpcChannelOptions {HttpClient=http,DisposeHttpClient=false});
+        var invoker=channel.CreateCallInvoker();
+        var headers=new Grpc.Core.Metadata { {"authorization","Bearer "+Token(key,tenant)} };
+        var request=new BizConnect.Contracts.Iam.V1.AssociationAdminAccessRequest {CommandId=Guid.NewGuid().ToString("D"),AccountId=account.ToString("D"),TenantId=tenant.ToString("D"),LifecycleVersion=1};
+        async Task<BizConnect.Contracts.Iam.V1.AssociationAdminAccessResponse> Execute(string action,Grpc.Core.Metadata metadata)
+        {
+            var method=new Grpc.Core.Method<BizConnect.Contracts.Iam.V1.AssociationAdminAccessRequest,BizConnect.Contracts.Iam.V1.AssociationAdminAccessResponse>(Grpc.Core.MethodType.Unary,
+                "bizconnect.iam.v1.IamTenantAccess",action,
+                Grpc.Core.Marshallers.Create<BizConnect.Contracts.Iam.V1.AssociationAdminAccessRequest>(value=>Google.Protobuf.MessageExtensions.ToByteArray(value),BizConnect.Contracts.Iam.V1.AssociationAdminAccessRequest.Parser.ParseFrom),
+                Grpc.Core.Marshallers.Create<BizConnect.Contracts.Iam.V1.AssociationAdminAccessResponse>(value=>Google.Protobuf.MessageExtensions.ToByteArray(value),BizConnect.Contracts.Iam.V1.AssociationAdminAccessResponse.Parser.ParseFrom));
+            using var call=invoker.AsyncUnaryCall(method,null,new Grpc.Core.CallOptions(metadata,DateTime.UtcNow.AddSeconds(5)),request);
+            return await call.ResponseAsync;
+        }
+        Assert.True((await Execute("PrepareAssociationAdminAccess",headers)).Succeeded);
+        request.CommandId=Guid.NewGuid().ToString("D");request.LifecycleVersion=2;
+        Assert.True((await Execute("ActivateAssociationAdminAccess",headers)).Succeeded);
+        request.CommandId=Guid.NewGuid().ToString("D");request.LifecycleVersion=3;
+        Assert.True((await Execute("RevokeAssociationAdminAccess",headers)).Succeeded);
+        await using var db=fixture.CreateContext();Assert.False(await db.AccountRoleAssignments.AnyAsync(x=>x.AccountId==account && x.Status==RoleAssignmentStatus.ACTIVE));
+        var wrong=new Grpc.Core.Metadata { {"authorization","Bearer "+Token(key,Guid.NewGuid())} };
+        var error=await Assert.ThrowsAsync<Grpc.Core.RpcException>(async ()=>await Execute("ActivateAssociationAdminAccess",wrong));
+        Assert.Equal(Grpc.Core.StatusCode.PermissionDenied,error.StatusCode);
+    }
 }

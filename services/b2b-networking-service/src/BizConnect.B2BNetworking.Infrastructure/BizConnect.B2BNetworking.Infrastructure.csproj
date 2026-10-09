@@ -9,11 +9,19 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11" PrivateAssets="all" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.11" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.8" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.70.0" />
+    <PackageReference Include="Google.Protobuf" Version="3.30.0" />
+    <PackageReference Include="Grpc.Tools" Version="2.70.0" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../BizConnect.B2BNetworking.Application/BizConnect.B2BNetworking.Application.csproj" />
     <ProjectReference Include="../BizConnect.B2BNetworking.Domain/BizConnect.B2BNetworking.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Protobuf Include="..\..\..\..\contracts\grpc\company\v1\b2b_company_directory.proto" GrpcServices="Client" Link="Protos\b2b_company_directory.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\iam\v1\account_service.proto" GrpcServices="Client" Link="Protos\account_service.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\platform\v1\platform_capability.proto" GrpcServices="Client" Link="Protos\platform_capability.proto" />
   </ItemGroup>
 </Project>
 

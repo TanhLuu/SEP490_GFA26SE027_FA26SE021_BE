@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package bizconnect.platform.v1;
+
+option csharp_namespace = "BizConnect.Contracts.Platform.V1";
+
+service PlatformCapabilityService {
+  rpc GetVotingCapability (GetCapabilityRequest) returns (CapabilityResponse);
+  rpc GetMemberReferralCapability (GetCapabilityRequest) returns (CapabilityResponse);
+}
+
+message GetCapabilityRequest {
+  string tenant_id = 1;
+}
+
+message CapabilityResponse {
+  string tenant_id = 1;
+  string capability_code = 2;
+  bool is_enabled = 3;
+  string evaluated_at = 4;
+}

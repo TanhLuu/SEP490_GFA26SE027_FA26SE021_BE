@@ -6,6 +6,9 @@ using System.Text.Json;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.EventPlanning;
 using BizConnect.CommunityEvent.Application.External;
+using BizConnect.Contracts.Ai.V1;
+using Grpc.Core;
+using Grpc.Net.Client;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -43,12 +46,58 @@ public sealed class AiEventPlanningClient(HttpClient http, IHttpContextAccessor 
             Claims = new Dictionary<string, object> { ["sub"] = "community-event-service", ["service"] = "community-event-service", ["jti"] = Guid.NewGuid().ToString("D") },
             SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.RsaSha256), TokenType = "JWT"
         });
+
+        var period = context.Input.PreferredStartsAt is null ? null :
+            context.Input.PreferredStartsAt.Value.ToString("O", CultureInfo.InvariantCulture) + " / " + context.Input.PreferredEndsAt!.Value.ToString("O", CultureInfo.InvariantCulture);
+
+        try
+        {
+            var grpcRoot = config["AiPlanning:GrpcBaseUrl"];
+            if (string.IsNullOrWhiteSpace(grpcRoot)) throw new RpcException(new Status(StatusCode.Unimplemented, "AI_GRPC_NOT_CONFIGURED"));
+            if (!Uri.TryCreate(grpcRoot, UriKind.Absolute, out var grpcEndpoint) || grpcEndpoint.AbsolutePath != "/" || grpcEndpoint.UserInfo.Length != 0 || grpcEndpoint.Query.Length != 0 || grpcEndpoint.Fragment.Length != 0
+                || !string.Equals(grpcEndpoint.Authority, config["AiPlanning:AllowedGrpcAuthority"], StringComparison.OrdinalIgnoreCase)
+                || !(grpcEndpoint.Scheme == "https" || environment.IsDevelopment() && config["AiPlanning:AllowLocalHttp"] == "true" && grpcEndpoint.Scheme == "http" && (grpcEndpoint.IsLoopback || grpcEndpoint.Host == "ai-service")))
+                throw new ExternalDependencyUnavailableException();
+            using var channel = GrpcChannel.ForAddress(grpcEndpoint, new GrpcChannelOptions { HttpClient = http, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(http.MaxResponseContentBufferSize, 1048576) });
+            var grpcClient = new AiInternalService.AiInternalServiceClient(channel);
+            var metadata = new Metadata { { "Authorization", $"Bearer {token}" } };
+            if (correlation is not null) metadata.Add("x-correlation-id", correlation);
+            if (idempotency is not null) metadata.Add("idempotency-key", idempotency);
+
+            var grpcReq = new ProposeEventPlanRequest
+            {
+                TenantId = context.TenantId.ToString("D"),
+                Objective = context.Input.Goal,
+                EventFormat = format,
+                PreferredPeriod = period ?? string.Empty
+            };
+            if (context.Input.ExpectedAttendees is not null) grpcReq.ExpectedAttendees = context.Input.ExpectedAttendees.Value;
+            if (context.Input.Constraints is not null)
+            {
+                grpcReq.Constraints.AddRange(context.Input.Constraints);
+            }
+
+            var res = await grpcClient.ProposeEventPlanAsync(grpcReq, metadata, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+            using var grpcJson = JsonDocument.Parse(JsonSerializer.Serialize(new {
+                execution_id = res.ExecutionId, status = res.Status, duplicate = res.Duplicate,
+                prompt_key = res.PromptKey, prompt_version = res.PromptVersion, advisory = res.Advisory, human_review_required = res.HumanReviewRequired,
+                proposal = new { title = res.ProposalTitle, summary = res.ProposalSummary, rationale = res.ProposalRationale,
+                    recommended_topics = res.RecommendedTopics, planning_checklist = res.PlanningChecklist, risks = res.Risks,
+                    agenda = res.Agenda.Select(x => new { title = x.Title, description = x.Description.Length == 0 ? null : x.Description, duration_minutes = x.DurationMinutes == 0 ? (int?)null : x.DurationMinutes }),
+                    target_audience = res.TargetAudience.Select(x => new { segment = x.Segment, reason = x.Reason }) }
+            }));
+            return ReadProposal(grpcJson.RootElement);
+
+        }
+        catch (RpcException ex) when (ex.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+        {
+            // Fallback to REST
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(endpoint, "internal/ai/events/plan"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Add("X-Correlation-Id", correlation);
         if (idempotency is not null) request.Headers.Add("Idempotency-Key", idempotency);
-        var period = context.Input.PreferredStartsAt is null ? null :
-            context.Input.PreferredStartsAt.Value.ToString("O", CultureInfo.InvariantCulture) + " / " + context.Input.PreferredEndsAt!.Value.ToString("O", CultureInfo.InvariantCulture);
         request.Content = JsonContent.Create(new
         {
             tenant_id = context.TenantId, objective = context.Input.Goal, event_format = format, preferred_period = period,
@@ -59,9 +108,12 @@ public sealed class AiEventPlanningClient(HttpClient http, IHttpContextAccessor 
         catch (UnauthenticatedException) { throw new ExternalDependencyUnavailableException(); }
         catch (ForbiddenException) { throw new ExternalDependencyUnavailableException(); }
         using var json = document;
+        return ReadProposal(json.RootElement);
+    }
+    private static EventPlanProposal ReadProposal(JsonElement root)
+    {
         try
         {
-            var root = json.RootElement;
             if (root.GetProperty("execution_id").GetGuid() == Guid.Empty || root.GetProperty("prompt_key").GetString() != "event.planning"
                 || root.GetProperty("prompt_version").GetString() != "v1" || !root.GetProperty("advisory").GetBoolean()
                 || !root.GetProperty("human_review_required").GetBoolean()) throw new ExternalDependencyUnavailableException();

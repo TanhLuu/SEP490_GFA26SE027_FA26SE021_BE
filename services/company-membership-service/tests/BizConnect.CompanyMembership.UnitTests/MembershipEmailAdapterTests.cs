@@ -26,6 +26,8 @@ public sealed class MembershipEmailAdapterTests
         public bool InvalidResponse { get; set; }
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            if(request.Content?.Headers.ContentType?.MediaType=="application/grpc") return new(HttpStatusCode.ServiceUnavailable){Version=HttpVersion.Version20};
+
             Requests.Add((request.RequestUri!, request.Headers.GetValues("X-Company-Delivery-KeyId").Single(),
                 request.Headers.GetValues("X-Correlation-ID").Single(), await request.Content!.ReadAsStringAsync(ct)));
             Assert.False(request.Headers.Contains("X-IAM-Delivery-Credential"));

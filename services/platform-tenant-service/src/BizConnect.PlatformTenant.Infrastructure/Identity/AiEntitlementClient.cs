@@ -1,8 +1,12 @@
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using System.Security.Cryptography;
 using System.Text.Json;
+using System.Net.Http.Json;
+using System.Net.Http.Headers;
+using System.Net.Http;
+using System.Security.Cryptography;
+using BizConnect.Contracts.Ai.V1;
 using BizConnect.PlatformTenant.Application.Tenants;
+using Grpc.Core;
+using Grpc.Net.Client;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -12,15 +16,16 @@ namespace BizConnect.PlatformTenant.Infrastructure.Identity;
 public sealed class AiEntitlementClient(HttpClient client, IConfiguration config, TimeProvider clock) : IAiEntitlementClient
 {
     public const string Subject = "platform-tenant-service";
+
     public async Task SendAsync(AiEntitlementSnapshot snapshot, CancellationToken ct)
     {
-        // Exact outbound authority, no redirect, caller cannot supply URL/identity.
         var local = config.GetValue("AiEntitlement:AllowLocalHttp", false) && config["ASPNETCORE_ENVIRONMENT"] == "Development";
         if (!Uri.TryCreate(config["AiEntitlement:BaseUrl"], UriKind.Absolute, out var uri)
             || !string.Equals(uri.Authority, config["AiEntitlement:AllowedAuthority"], StringComparison.OrdinalIgnoreCase)
             || uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0
             || (uri.Scheme != "https" && !(uri.Scheme == "http" && local && (uri.IsLoopback || uri.Host == "ai-service"))))
             throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED");
+
         var issuer = config["AiServiceAuthentication:Issuer"];
         var audience = config["AiServiceAuthentication:Audience"];
         var kid = config["AiServiceAuthentication:KeyId"];
@@ -29,6 +34,7 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
             || string.IsNullOrWhiteSpace(audience) || audience.Length > 256 || audience.Any(char.IsControl)
             || string.IsNullOrWhiteSpace(kid) || !System.Text.RegularExpressions.Regex.IsMatch(kid, "^[A-Za-z0-9._:-]{1,128}$")
             || string.IsNullOrWhiteSpace(path)) throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED");
+
         try
         {
             using var rsa = RSA.Create();
@@ -38,25 +44,95 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
                 throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED");
             rsa.ImportFromPem(pem);
             if (rsa.KeySize < 2048) throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED");
+
             var now = clock.GetUtcNow().ToUnixTimeSeconds();
             var token = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
             {
-                Issuer = issuer, Audience = audience, TokenType = "JWT",
-                Claims = new Dictionary<string, object> { ["sub"] = Subject, ["service"] = Subject,
-                    ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") },
-                SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid,
-                    CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256)
+                Issuer = issuer,
+                Audience = audience,
+                TokenType = "JWT",
+                Claims = new Dictionary<string, object>
+                {
+                    ["sub"] = Subject,
+                    ["service"] = Subject,
+                    ["iat"] = now,
+                    ["nbf"] = now,
+                    ["exp"] = now + 120,
+                    ["jti"] = Guid.NewGuid().ToString("D")
+                },
+                SigningCredentials = new(new RsaSecurityKey(rsa)
+                {
+                    KeyId = kid,
+                    CryptoProviderFactory = new() { CacheSignatureProviders = false }
+                }, SecurityAlgorithms.RsaSha256)
             });
+
+            async Task RestAsync(string correlation)
+            {
             using var request = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, "/internal/ai/entitlements"));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            request.Headers.Add("X-Correlation-Id", Guid.NewGuid().ToString("D"));
+            request.Headers.Add("X-Correlation-Id", correlation);
             request.Content = JsonContent.Create(snapshot, options: new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower });
             using var response = await client.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode) throw new InvalidOperationException("AI_SYNC_REJECTED");
+            }
+            var correlation = Guid.NewGuid().ToString("D");
+            var grpcRoot = config["AiEntitlement:GrpcBaseUrl"];
+            if (string.IsNullOrWhiteSpace(grpcRoot)) { await RestAsync(correlation); return; }
+            if (!Uri.TryCreate(grpcRoot, UriKind.Absolute, out var grpcUri)
+                || !string.Equals(grpcUri.Authority, config["AiEntitlement:AllowedGrpcAuthority"], StringComparison.OrdinalIgnoreCase)
+                || grpcUri.AbsolutePath != "/" || grpcUri.UserInfo.Length != 0 || grpcUri.Query.Length != 0 || grpcUri.Fragment.Length != 0
+                || (grpcUri.Scheme != "https" && !(grpcUri.Scheme == "http" && local && (grpcUri.IsLoopback || grpcUri.Host == "ai-service"))))
+                throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED");
+            var channelOptions = new GrpcChannelOptions { HttpClient = client, DisposeHttpClient = false,
+                MaxReceiveMessageSize = (int)Math.Min(client.MaxResponseContentBufferSize, 1048576) };
+
+            using var channel = GrpcChannel.ForAddress(grpcUri, channelOptions);
+            var aiClient = new AiInternalService.AiInternalServiceClient(channel);
+            var headers = new Metadata
+            {
+                { "Authorization", $"Bearer {token}" },
+                { "X-Correlation-Id", correlation }
+            };
+
+            var request = new SyncEntitlementsRequest
+            {
+                TenantId = snapshot.TenantId.ToString("D"),
+                CapabilityCode = snapshot.CapabilityCode,
+                IsEntitled = snapshot.IsEntitled,
+                EffectiveFrom = snapshot.EffectiveFrom.ToString("O"),
+                EffectiveUntil = snapshot.EffectiveUntil.ToString("O"),
+                SourceSubscriptionId = snapshot.SourceSubscriptionId?.ToString("D") ?? string.Empty,
+                SourcePlanVersionId = snapshot.SourcePlanVersionId?.ToString("D") ?? string.Empty,
+                SourceRevision = snapshot.SourceRevision,
+                SourceEvaluatedAt = snapshot.SourceEvaluatedAt.ToString("O")
+            };
+
+            try
+            {
+            var response = await aiClient.SyncEntitlementsAsync(request, headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);
+            if (!response.Success)
+            {
+                throw new InvalidOperationException("AI_SYNC_REJECTED");
+            }
+            }
+            catch (RpcException error) when (error.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+            {
+                await RestAsync(correlation);
+            }
+
+        }
+        catch (RpcException ex)
+        {
+            throw new InvalidOperationException("AI_SYNC_REJECTED", ex);
         }
         catch (Exception e) when (e is CryptographicException or ArgumentException or SecurityTokenException or IOException)
-        { throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED"); }
-        catch (HttpRequestException) { throw new InvalidOperationException("AI_SYNC_UNAVAILABLE"); }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new InvalidOperationException("AI_SYNC_TIMEOUT"); }
+        {
+            throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED", e);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new InvalidOperationException("AI_SYNC_TIMEOUT");
+        }
     }
 }

@@ -26,7 +26,8 @@ public static class PublicInternalApiBoundary
         var segments = Segments(path);
         // All configured families are public client entry points. Machine APIs
         // remain on their private service addresses, including future families.
-        return segments.Count >= 2 && segments[1].Equals("internal", StringComparison.OrdinalIgnoreCase)
+        return segments.Any(segment => segment.StartsWith("bizconnect.", StringComparison.OrdinalIgnoreCase))
+            || segments.Count >= 2 && segments[1].Equals("internal", StringComparison.OrdinalIgnoreCase)
             || segments.Count >= 3 && segments[1].Equals("api", StringComparison.OrdinalIgnoreCase)
                && segments[2].Equals("internal", StringComparison.OrdinalIgnoreCase);
     }

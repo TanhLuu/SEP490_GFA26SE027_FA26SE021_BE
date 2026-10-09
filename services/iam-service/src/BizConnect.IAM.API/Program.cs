@@ -7,6 +7,8 @@ using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.IAM.API.GrpcServices.GrpcFaultInterceptor>());
+
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
@@ -101,6 +103,10 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 }
 
 app.MapControllers();
+app.MapGrpcService<BizConnect.IAM.API.GrpcServices.GrpcAccountService>();
+app.MapGrpcService<BizConnect.IAM.API.GrpcServices.GrpcTenantAccessService>();
+app.MapGrpcService<BizConnect.IAM.API.GrpcServices.GrpcCompanyAccessService>();
+app.MapGrpcService<BizConnect.IAM.API.GrpcServices.GrpcInsightsSyncService>();
 app.MapHealthChecks("/health", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") });

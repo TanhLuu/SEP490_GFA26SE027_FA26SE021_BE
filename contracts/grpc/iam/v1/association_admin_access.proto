@@ -7,6 +7,7 @@ option csharp_namespace = "BizConnect.Contracts.Iam.V1";
 service IamTenantAccess {
   rpc PrepareAssociationAdminAccess (AssociationAdminAccessRequest)
       returns (AssociationAdminAccessResponse);
+  rpc RevokeAssociationAdminAccess (AssociationAdminAccessRequest) returns (AssociationAdminAccessResponse);
   rpc ActivateAssociationAdminAccess (AssociationAdminAccessRequest)
       returns (AssociationAdminAccessResponse);
 }
@@ -15,6 +16,7 @@ message AssociationAdminAccessRequest {
   string command_id = 1;
   string account_id = 2;
   string tenant_id = 3;
+  int64 lifecycle_version = 4;
 }
 
 message AssociationAdminAccessResponse {

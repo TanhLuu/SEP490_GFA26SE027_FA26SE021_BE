@@ -6,6 +6,10 @@ using BizConnect.CommunityEvent.Domain.Content;
 using BizConnect.CommunityEvent.Application.Events;
 using BizConnect.CommunityEvent.Application.Security;
 using BizConnect.CommunityEvent.Application.Voting;
+using BizConnect.Contracts.Company.V1;
+using BizConnect.Contracts.Iam.V1;
+using Grpc.Core;
+using Grpc.Net.Client;
 
 namespace BizConnect.CommunityEvent.API.Integration;
 
@@ -26,18 +30,48 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
         if (companyId is null) return ContentReaderContext.AccountOnly(tenantId, accountId);
         var (usable, memberships) = await OwnedAsync(accountId, companyId.Value, ct);
         var member = One(memberships.Where(x => x.Tenant == tenantId));
-        using var json = await privateClient.ReadAsync(tenantId, "company-membership-service", $"api/internal/community/tenants/{tenantId:D}/companies/{companyId:D}/membership-context", null, ct);
+
         try
         {
-            var data = json.RootElement;
-            if (data.GetProperty("tenantId").GetGuid() != tenantId || data.GetProperty("companyId").GetGuid() != companyId
-                || (data.GetProperty("membershipId").ValueKind == JsonValueKind.Null ? (Guid?)null : data.GetProperty("membershipId").GetGuid()) != member?.Id)
+            var (endpoint, token) = privateClient.GetGrpcContext(tenantId, "company-membership-service");
+            using var channel = GrpcChannel.ForAddress(endpoint, new GrpcChannelOptions { HttpClient = http, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(http.MaxResponseContentBufferSize, 1048576) });
+            var grpcClient = new CompanyMembershipContextService.CompanyMembershipContextServiceClient(channel);
+            var headers = new Metadata { { "Authorization", $"Bearer {token}" } };
+
+            var res = await grpcClient.GetMembershipContextAsync(new GetMembershipContextRequest
+            {
+                TenantId = tenantId.ToString("D"),
+                CompanyId = companyId.Value.ToString("D")
+            }, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+
+            if (Guid.Parse(res.TenantId) != tenantId || Guid.Parse(res.CompanyId) != companyId.Value)
                 throw new ExternalDependencyUnavailableException();
-            var active = usable && data.GetProperty("companyUsable").GetBoolean() && data.GetProperty("activeMembership").GetBoolean();
-            return new(tenantId, accountId, companyId, usable && data.GetProperty("companyUsable").GetBoolean(), active,
-                Ids(data.GetProperty("membershipTierIds"), 1000), Ids(data.GetProperty("organizationUnitIds"), 1000));
+
+            Guid? resMemberId = string.IsNullOrWhiteSpace(res.MembershipId) ? null : Guid.Parse(res.MembershipId);
+            if (resMemberId != member?.Id) throw new ExternalDependencyUnavailableException();
+
+            var active = usable && res.CompanyUsable && res.ActiveMembership;
+            return new(tenantId, accountId, companyId, usable && res.CompanyUsable, active,
+                Ids(res.MembershipTierIds,1000),
+                Ids(res.OrganizationUnitIds,1000));
         }
-        catch (Exception e) when (Invalid(e)) { throw new ExternalDependencyUnavailableException(); }
+        catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+        {
+            // Fallback to REST
+            using var json = await privateClient.ReadAsync(tenantId, "company-membership-service", $"api/internal/community/tenants/{tenantId:D}/companies/{companyId:D}/membership-context", null, ct);
+            try
+            {
+                var data = json.RootElement;
+                if (data.GetProperty("tenantId").GetGuid() != tenantId || data.GetProperty("companyId").GetGuid() != companyId
+                    || (data.GetProperty("membershipId").ValueKind == JsonValueKind.Null ? (Guid?)null : data.GetProperty("membershipId").GetGuid()) != member?.Id)
+                    throw new ExternalDependencyUnavailableException();
+                var active = usable && data.GetProperty("companyUsable").GetBoolean() && data.GetProperty("activeMembership").GetBoolean();
+                return new(tenantId, accountId, companyId, usable && data.GetProperty("companyUsable").GetBoolean(), active,
+                    Ids(data.GetProperty("membershipTierIds"), 1000), Ids(data.GetProperty("organizationUnitIds"), 1000));
+            }
+            catch (Exception e) when (Invalid(e)) { throw new ExternalDependencyUnavailableException(); }
+        }
+        catch (RpcException) { throw new ExternalDependencyUnavailableException(); }
     }
     async Task<VotingMembershipIdentity?> IVotingMembershipResolver.ResolveAsync(Guid tenantId, Guid accountId, Guid companyId, CancellationToken ct)
     {
@@ -55,60 +89,158 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
         var companyTargets = targets.Where(x => x.AudienceType != "ACCOUNT").Select(x => (Type: x.AudienceType, Id: x.AudienceId)).Distinct().ToList();
         foreach (var accountTargets in accountIds.Chunk(100))
         {
-            using var json = await privateClient.ReadAsync(tenantId, "iam-service", $"api/internal/community/tenants/{tenantId:D}/account-targets/validate", accountTargets, ct);
+            var passedGrpc = false;
             try
             {
-                var data = json.RootElement;
-                if (data.GetProperty("tenantId").GetGuid() != tenantId) throw new ExternalDependencyUnavailableException();
-                var accounts = data.GetProperty("accounts");
-                if (accounts.GetArrayLength() != accountTargets.Length) throw new ExternalDependencyUnavailableException();
+                var (endpoint, token) = privateClient.GetGrpcContext(tenantId, "iam-service");
+                using var channel = GrpcChannel.ForAddress(endpoint, new GrpcChannelOptions { HttpClient = http, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(http.MaxResponseContentBufferSize, 1048576) });
+                var grpcClient = new IamAccountService.IamAccountServiceClient(channel);
+                var headers = new Metadata { { "Authorization", $"Bearer {token}" } };
+
+                var req = new ValidateAccountTargetsRequest { TenantId = tenantId.ToString("D") };
+                req.AccountIds.AddRange(accountTargets.Select(x => x.ToString("D")));
+                var res = await grpcClient.ValidateAccountTargetsAsync(req, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+
+                if (res.Targets.Count != accountTargets.Length)
+                    throw new ExternalDependencyUnavailableException();
+
                 var seen = new HashSet<Guid>();
-                foreach (var x in accounts.EnumerateArray())
+                foreach (var x in res.Targets)
                 {
-                    var id = x.GetProperty("accountId").GetGuid();
-                    if (x.GetProperty("tenantId").GetGuid() != tenantId || !accountTargets.Contains(id) || !seen.Add(id)) throw new ExternalDependencyUnavailableException();
-                    if (!x.GetProperty("isUsable").GetBoolean()) return false;
-                    if (x.GetProperty("tenantScoped").GetBoolean()) continue;
-                    if (x.GetProperty("companyId").ValueKind == JsonValueKind.Null) return false;
-                    var company = x.GetProperty("companyId").GetGuid(); if (company == Guid.Empty) throw new ExternalDependencyUnavailableException();
+                    var id = Guid.Parse(x.AccountId);
+                    if (Guid.Parse(x.TenantId) != tenantId || !accountTargets.Contains(id) || !seen.Add(id))
+                        throw new ExternalDependencyUnavailableException();
+                    if (!x.IsUsable) return false;
+                    if (x.TenantScoped) continue;
+                    if (string.IsNullOrWhiteSpace(x.CompanyId)) return false;
+                    var company = Guid.Parse(x.CompanyId);
+                    if (company == Guid.Empty) throw new ExternalDependencyUnavailableException();
                     companyTargets.Add(("COMPANY", company));
                 }
+                passedGrpc = true;
             }
-            catch (Exception e) when (Invalid(e)) { throw new ExternalDependencyUnavailableException(); }
+            catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+            {
+                // Fallback to REST
+            }
+        catch (RpcException) { throw new ExternalDependencyUnavailableException(); }
+
+            if (!passedGrpc)
+            {
+                using var json = await privateClient.ReadAsync(tenantId, "iam-service", $"api/internal/community/tenants/{tenantId:D}/account-targets/validate", accountTargets, ct);
+                try
+                {
+                    var data = json.RootElement;
+                    if (data.GetProperty("tenantId").GetGuid() != tenantId) throw new ExternalDependencyUnavailableException();
+                    var accounts = data.GetProperty("accounts");
+                    if (accounts.GetArrayLength() != accountTargets.Length) throw new ExternalDependencyUnavailableException();
+                    var seen = new HashSet<Guid>();
+                    foreach (var x in accounts.EnumerateArray())
+                    {
+                        var id = x.GetProperty("accountId").GetGuid();
+                        if (x.GetProperty("tenantId").GetGuid() != tenantId || !accountTargets.Contains(id) || !seen.Add(id)) throw new ExternalDependencyUnavailableException();
+                        if (!x.GetProperty("isUsable").GetBoolean()) return false;
+                        if (x.GetProperty("tenantScoped").GetBoolean()) continue;
+                        if (x.GetProperty("companyId").ValueKind == JsonValueKind.Null) return false;
+                        var company = x.GetProperty("companyId").GetGuid(); if (company == Guid.Empty) throw new ExternalDependencyUnavailableException();
+                        companyTargets.Add(("COMPANY", company));
+                    }
+                }
+                catch (Exception e) when (Invalid(e)) { throw new ExternalDependencyUnavailableException(); }
+            }
         }
         foreach (var chunk in companyTargets.Distinct().Chunk(100))
         {
-            using var json = await privateClient.ReadAsync(tenantId, "company-membership-service", $"api/internal/community/tenants/{tenantId:D}/targets/validate", chunk.Select(x => new { type = x.Type, id = x.Id }).ToArray(), ct);
+            var passedGrpc = false;
             try
             {
-                var data = json.RootElement;
-                if (data.GetProperty("tenantId").GetGuid() != tenantId) throw new ExternalDependencyUnavailableException();
-                var results = data.GetProperty("targets"); if (results.GetArrayLength() != chunk.Length) throw new ExternalDependencyUnavailableException();
-                var seen = new HashSet<(string, Guid)>();
-                foreach (var item in results.EnumerateArray())
+                var (endpoint, token) = privateClient.GetGrpcContext(tenantId, "company-membership-service");
+                using var channel = GrpcChannel.ForAddress(endpoint, new GrpcChannelOptions { HttpClient = http, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(http.MaxResponseContentBufferSize, 1048576) });
+                var grpcClient = new CompanyMembershipContextService.CompanyMembershipContextServiceClient(channel);
+                var headers = new Metadata { { "Authorization", $"Bearer {token}" } };
+
+                var req = new ValidateMembershipTargetsRequest { TenantId = tenantId.ToString("D") };
+                foreach (var item in chunk)
                 {
-                    var key = (item.GetProperty("type").GetString()!, item.GetProperty("id").GetGuid());
-                    if (!chunk.Contains(key) || !seen.Add(key)) throw new ExternalDependencyUnavailableException();
-                    if (!item.GetProperty("isValid").GetBoolean()) return false;
+                    req.Targets.Add(new TypedTargetItem { Type = item.Type, Id = item.Id.ToString("D") });
                 }
+                var res = await grpcClient.ValidateMembershipTargetsAsync(req, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+
+                if (Guid.Parse(res.TenantId) != tenantId || res.Targets.Count != chunk.Length)
+                    throw new ExternalDependencyUnavailableException();
+
+                var seen = new HashSet<(string, Guid)>();
+                foreach (var item in res.Targets)
+                {
+                    var key = (item.Type, Guid.Parse(item.Id));
+                    if (!chunk.Contains(key) || !seen.Add(key)) throw new ExternalDependencyUnavailableException();
+                    if (!item.IsValid) return false;
+                }
+                passedGrpc = true;
             }
-            catch (Exception e) when (Invalid(e)) { throw new ExternalDependencyUnavailableException(); }
+            catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+            {
+                // Fallback to REST
+            }
+        catch (RpcException) { throw new ExternalDependencyUnavailableException(); }
+
+            if (!passedGrpc)
+            {
+                using var json = await privateClient.ReadAsync(tenantId, "company-membership-service", $"api/internal/community/tenants/{tenantId:D}/targets/validate", chunk.Select(x => new { type = x.Type, id = x.Id }).ToArray(), ct);
+                try
+                {
+                    var data = json.RootElement;
+                    if (data.GetProperty("tenantId").GetGuid() != tenantId) throw new ExternalDependencyUnavailableException();
+                    var results = data.GetProperty("targets"); if (results.GetArrayLength() != chunk.Length) throw new ExternalDependencyUnavailableException();
+                    var seen = new HashSet<(string, Guid)>();
+                    foreach (var item in results.EnumerateArray())
+                    {
+                        var key = (item.GetProperty("type").GetString()!, item.GetProperty("id").GetGuid());
+                        if (!chunk.Contains(key) || !seen.Add(key)) throw new ExternalDependencyUnavailableException();
+                        if (!item.GetProperty("isValid").GetBoolean()) return false;
+                    }
+                }
+                catch (Exception e) when (Invalid(e)) { throw new ExternalDependencyUnavailableException(); }
+            }
         }
         return true;
     }
     public async Task<IReadOnlyList<Guid>> ResolveEligibleMembershipsAsync(Guid tenantId, VotingEligibilityRequest request, CancellationToken ct)
     {
         var copy = request.ValidatedCopy();
-        using var json = await privateClient.ReadAsync(tenantId, "company-membership-service", $"api/internal/community/tenants/{tenantId:D}/voting-eligibility",
-            new { membershipTierIds = copy.MembershipTierIds, organizationUnitIds = copy.OrganizationUnitIds }, ct, maxBytes: 524288);
+
         try
         {
-            var data = json.RootElement;
-            if (data.GetProperty("tenantId").GetGuid() != tenantId) throw new ExternalDependencyUnavailableException();
-            if (!data.GetProperty("criteriaValid").GetBoolean()) throw new ArgumentException("Invalid eligibility criteria.");
-            return Ids(data.GetProperty("membershipIds"), 10000);
+            var (endpoint, token) = privateClient.GetGrpcContext(tenantId, "company-membership-service");
+            using var channel = GrpcChannel.ForAddress(endpoint, new GrpcChannelOptions { HttpClient = http, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(http.MaxResponseContentBufferSize, 1048576) });
+            var grpcClient = new CompanyMembershipContextService.CompanyMembershipContextServiceClient(channel);
+            var headers = new Metadata { { "Authorization", $"Bearer {token}" } };
+
+            var req = new CheckVotingEligibilityRequest { TenantId = tenantId.ToString("D") };
+            if (copy.MembershipTierIds is not null) req.MembershipTierIds.AddRange(copy.MembershipTierIds.Select(x => x.ToString("D")));
+            if (copy.OrganizationUnitIds is not null) req.OrganizationUnitIds.AddRange(copy.OrganizationUnitIds.Select(x => x.ToString("D")));
+            var res = await grpcClient.CheckVotingEligibilityAsync(req, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+
+            if (Guid.Parse(res.TenantId) != tenantId) throw new ExternalDependencyUnavailableException();
+            if (!res.CriteriaValid) throw new ArgumentException("Invalid eligibility criteria.");
+
+            return Ids(res.MembershipIds,10000);
         }
-        catch (Exception e) when (Invalid(e)) { throw new ExternalDependencyUnavailableException(); }
+        catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+        {
+            // Fallback to REST
+            using var json = await privateClient.ReadAsync(tenantId, "company-membership-service", $"api/internal/community/tenants/{tenantId:D}/voting-eligibility",
+                new { membershipTierIds = copy.MembershipTierIds, organizationUnitIds = copy.OrganizationUnitIds }, ct, maxBytes: 524288);
+            try
+            {
+                var data = json.RootElement;
+                if (data.GetProperty("tenantId").GetGuid() != tenantId) throw new ExternalDependencyUnavailableException();
+                if (!data.GetProperty("criteriaValid").GetBoolean()) throw new ArgumentException("Invalid eligibility criteria.");
+                return Ids(data.GetProperty("membershipIds"), 10000);
+            }
+            catch (Exception e) when (Invalid(e)) { throw new ExternalDependencyUnavailableException(); }
+        }
+        catch (RpcException) { throw new ExternalDependencyUnavailableException(); }
     }
     private static Guid[] Ids(JsonElement data, int max)
     {
@@ -181,6 +313,14 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
         request.Headers.Authorization = auth;
         request.Headers.Add("X-Correlation-Id", CommunityHttp.Correlation(accessor));
         return await CommunityHttp.JsonAsync(http, request, ct, missing: true);
+    }
+    private static Guid[] Ids(IEnumerable<string> values,int max)
+    {
+        var rows=values.ToArray();
+        if(rows.Length>max || rows.Any(x=>!Guid.TryParse(x,out var id) || id==Guid.Empty)) throw new ExternalDependencyUnavailableException();
+        var ids=rows.Select(Guid.Parse).ToArray();
+        if(ids.Distinct().Count()!=ids.Length) throw new ExternalDependencyUnavailableException();
+        return ids;
     }
     private static bool Invalid(Exception e) => e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException;
 }

@@ -43,6 +43,9 @@ public sealed class ControlledBilling : HttpMessageHandler
     };
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
+        // This controlled dependency implements REST only; exercise the permitted transport fallback.
+        if (request.Content?.Headers.ContentType?.MediaType == "application/grpc") return new(HttpStatusCode.ServiceUnavailable) { Version = HttpVersion.Version20 };
+
         var text = request.Content is null ? null : await request.Content.ReadAsStringAsync(ct);
         Calls.Enqueue((request.RequestUri!.PathAndQuery, text));
         Xunit.Assert.NotNull(request.Headers.Authorization);

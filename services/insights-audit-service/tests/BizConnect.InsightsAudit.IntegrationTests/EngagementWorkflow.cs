@@ -14,13 +14,14 @@ public sealed class EngagementWorkflow(DatabaseFixture f)
     private sealed record Actor(Guid? AccountId,Guid? TenantId,string? Role,IReadOnlySet<string> Permissions):ICurrentActor;
     private sealed class Responses(Guid tenant,Guid company,Guid member,DateTimeOffset time):HttpMessageHandler
     {
-        public DateTimeOffset At=time;public decimal Score=70;public string Risk="LOW";public bool Invalid,Outage;public int Calls;
+        private readonly DateTimeOffset initialTime=time;public DateTimeOffset At=time;public decimal Score=70;public string Risk="LOW";public bool Invalid,Outage;public int Calls;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct){
+            if(request.Content?.Headers.ContentType?.MediaType=="application/grpc")return new(HttpStatusCode.ServiceUnavailable){Version=HttpVersion.Version20};
             Calls++;Assert.Single(request.Headers.GetValues("X-Correlation-Id"));
             Assert.StartsWith("Bearer ",request.Headers.Authorization!.ToString());
             if(request.Method==HttpMethod.Get){
-                if(request.RequestUri!.Host=="company.local")return new(HttpStatusCode.OK){Content=JsonContent.Create(new{tenantId=tenant,companyId=company,membershipId=member,membershipActive=true,capturedAt=time})};
-                return new(HttpStatusCode.OK){Content=JsonContent.Create(new{tenantId=tenant,companyId=company,attendedEvents=2,respondedSurveys=2,windowStart=time.AddDays(-30),windowEnd=time,capturedAt=time})};
+                if(request.RequestUri!.Host=="company.local")return new(HttpStatusCode.OK){Content=JsonContent.Create(new{tenantId=tenant,companyId=company,membershipId=member,membershipActive=true,capturedAt=initialTime})};
+                return new(HttpStatusCode.OK){Content=JsonContent.Create(new{tenantId=tenant,companyId=company,attendedEvents=2,respondedSurveys=2,windowStart=initialTime.AddDays(-30),windowEnd=initialTime,capturedAt=initialTime})};
             }
             Assert.Equal(HttpMethod.Post,request.Method);Assert.Equal("/internal/ai/engagement/risk",request.RequestUri!.AbsolutePath);
             Assert.Single(request.Headers.GetValues("Idempotency-Key"));

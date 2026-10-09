@@ -2,6 +2,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using BizConnect.CompanyMembership.Application.Business;
+using BizConnect.Contracts.Iam.V1;
+using Grpc.Core;
+using Grpc.Net.Client;
 using Microsoft.Extensions.Configuration;
 
 namespace BizConnect.CompanyMembership.Infrastructure.Business;
@@ -17,6 +20,57 @@ public sealed class IamCompanyOwnerClient(HttpClient client, JwtIamCompanyOwnerC
             || uri.Scheme != "https" || !string.Equals(uri.Authority, authority, StringComparison.OrdinalIgnoreCase)
             || uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
             throw new BusinessException(503, "IAM_OWNER_DESTINATION_NOT_CONFIGURED");
+
+        var useGrpc = configuration.GetValue("IamOwnerProvisioning:UseGrpc", false);
+        if (useGrpc)
+        {
+            try
+            {
+                var token = await credentials.GetAsync(command.CompanyId, ct);
+                using var channel = GrpcChannel.ForAddress(uri, new GrpcChannelOptions { HttpClient = client, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(client.MaxResponseContentBufferSize, 1048576) });
+                var iamClient = new IamCompanyAccess.IamCompanyAccessClient(channel);
+                var headers = new Metadata { { "Authorization", $"Bearer {token}" } };
+
+                var request = new CompanyOwnerAccessRequest
+                {
+                    CommandId = command.CommandId.ToString("D"),
+                    AccountId = command.AccountId.ToString("D"),
+                    CompanyId = command.CompanyId.ToString("D"),
+                    LifecycleVersion = command.LifecycleVersion,
+                    Action = command.Action
+                };
+
+                var response = await iamClient.AssignCompanyOwnerAccessAsync(request, headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);
+                if (response.State is not ("ACTIVE" or "INACTIVE")
+                    || response.State == "ACTIVE" && (string.IsNullOrWhiteSpace(response.AssignmentId) || !Guid.TryParse(response.AssignmentId, out var aid) || aid == Guid.Empty)
+                    || response.State == "INACTIVE" && (!response.AlreadyApplied || !string.IsNullOrWhiteSpace(response.AssignmentId)))
+                    throw new BusinessException(503, "IAM_OWNER_INVALID_RESPONSE");
+
+                Guid? assignmentGuid = Guid.TryParse(response.AssignmentId, out var parsedGuid) && parsedGuid != Guid.Empty ? parsedGuid : null;
+                return new CompanyOwnerAccessResult(response.State, response.AlreadyApplied, assignmentGuid);
+            }
+            catch (RpcException ex) when (ex.StatusCode is StatusCode.AlreadyExists or StatusCode.FailedPrecondition)
+            {
+                throw new BusinessException(503, "IAM_OWNER_HTTP_409");
+            }
+            catch (RpcException ex) when (ex.StatusCode == StatusCode.PermissionDenied)
+            {
+                throw new BusinessException(503, "IAM_OWNER_HTTP_403");
+            }
+            catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+            {
+                return await ExecuteRestAsync(uri, command, ct);
+            }
+        catch (RpcException error) when (error.StatusCode == StatusCode.Unauthenticated) { throw new BusinessException(503, "IAM_OWNER_HTTP_401"); }
+            catch (RpcException error) when (error.StatusCode == StatusCode.InvalidArgument) { throw new BusinessException(503, "IAM_OWNER_HTTP_400"); }
+            catch (RpcException) { throw new BusinessException(503, "IAM_OWNER_UNAVAILABLE"); }
+        }
+
+        return await ExecuteRestAsync(uri, command, ct);
+    }
+
+    private async Task<CompanyOwnerAccessResult> ExecuteRestAsync(Uri uri, CompanyOwnerAccessCommand command, CancellationToken ct)
+    {
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, "/api/internal/company/owner-access"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await credentials.GetAsync(command.CompanyId, ct));
         request.Content = JsonContent.Create(command);
@@ -36,5 +90,6 @@ public sealed class IamCompanyOwnerClient(HttpClient client, JwtIamCompanyOwnerC
         catch (HttpRequestException) { throw new BusinessException(503, "IAM_OWNER_UNAVAILABLE"); }
         catch (JsonException) { throw new BusinessException(503, "IAM_OWNER_INVALID_RESPONSE"); }
     }
+
     public void Dispose() => client.Dispose();
 }

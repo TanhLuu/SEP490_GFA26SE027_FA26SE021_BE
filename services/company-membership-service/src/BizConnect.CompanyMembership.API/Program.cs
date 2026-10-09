@@ -29,6 +29,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IBusinessActor, BusinessActor>();
 builder.Services.AddAuthentication("IAM").AddScheme<AuthenticationSchemeOptions, IamAuthentication>("IAM", _ => { });
 builder.Services.AddAuthorization();
+builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.CompanyMembership.API.GrpcServices.GrpcFaultInterceptor>());
 builder.Services.AddHealthChecks();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -77,6 +78,10 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapGrpcService<BizConnect.CompanyMembership.API.GrpcServices.GrpcCompanyMembershipContextService>();
+app.MapGrpcService<BizConnect.CompanyMembership.API.GrpcServices.GrpcCompanyB2BDirectoryService>();
+app.MapGrpcService<BizConnect.CompanyMembership.API.GrpcServices.GrpcCompanyEngagementSourceService>();
+app.MapGrpcService<BizConnect.CompanyMembership.API.GrpcServices.GrpcInsightsSyncService>();
 // Preserve /health liveness; readiness separately checks DB and the opt-in broker consumer.
 app.MapHealthChecks("/health", new() { Predicate = _ => false }).AllowAnonymous();
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false }).AllowAnonymous();
