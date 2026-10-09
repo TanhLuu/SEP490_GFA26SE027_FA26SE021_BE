@@ -48,6 +48,7 @@ public sealed class DiscoveryQueryTests(PostgreSqlFixture fixture)
         // Approve one company through the existing lifecycle so it becomes ACTIVE.
         var path = "/api/business-registrations/" + approved.Registration.RegistrationId;
         var adminPath = "/api/admin/business-registrations/" + approved.Registration.RegistrationId;
+        approved = await api.LegalAsync(approved, applicant);
         var view = await api.PostAsync<RegistrationView>(path + "/submit", new { version = approved.Registration.Version }, applicant);
         view = await api.PostAsync<RegistrationView>(adminPath + "/start-review", new { version = view.Registration.Version }, admin);
         view = await api.PostAsync<RegistrationView>(adminPath + "/approve", new { version = view.Registration.Version }, admin);
@@ -58,11 +59,12 @@ public sealed class DiscoveryQueryTests(PostgreSqlFixture fixture)
 
         // P1-2: AA lookup returns ACTIVE companies only, display identity only, and requires a search term.
         var lookup = "/api/association/tenants/" + tenant + "/company-lookup";
+        api.Iam.Add(Guid.NewGuid(), role: "BUSINESS_OWNER", companyId: view.Company.CompanyId);
         var found = await api.GetAsync<MembershipPage<CompanyLookupItem>>(lookup + "?search=Lookup", aa);
         var item = Assert.Single(found.Items);
         Assert.Equal(view.Company.CompanyId, item.CompanyId); Assert.Equal("Lookup Active Co", item.DisplayName);
         var byTax = await api.GetAsync<MembershipPage<CompanyLookupItem>>(lookup + "?search=disc-tax-2", aa);
-        Assert.Equal(view.Company.CompanyId, Assert.Single(byTax.Items).CompanyId);
+        Assert.Empty(byTax.Items);
         Assert.Empty((await api.GetAsync<MembershipPage<CompanyLookupItem>>(lookup + "?search=disc-tax-1", aa)).Items);
         await api.SendAsync(HttpMethod.Get, lookup + "?search=L", null, aa, HttpStatusCode.BadRequest);
         await api.SendAsync(HttpMethod.Get, lookup, null, aa, HttpStatusCode.BadRequest);
@@ -75,9 +77,11 @@ public sealed class DiscoveryQueryTests(PostgreSqlFixture fixture)
         var extra = await api.PostAsync<RegistrationView>("/api/business-registrations", Input("disc-tax-4", "Lookup Zeta Co"), other, HttpStatusCode.Created);
         var extraPath = "/api/business-registrations/" + extra.Registration.RegistrationId;
         var extraAdminPath = "/api/admin/business-registrations/" + extra.Registration.RegistrationId;
+        extra = await api.LegalAsync(extra, other);
         extra = await api.PostAsync<RegistrationView>(extraPath + "/submit", new { version = extra.Registration.Version }, other);
         extra = await api.PostAsync<RegistrationView>(extraAdminPath + "/start-review", new { version = extra.Registration.Version }, admin);
         extra = await api.PostAsync<RegistrationView>(extraAdminPath + "/approve", new { version = extra.Registration.Version }, admin);
+        api.Iam.Add(Guid.NewGuid(), role: "BUSINESS_OWNER", companyId: extra.Company.CompanyId);
         var lookupFirst = await api.GetAsync<MembershipPage<CompanyLookupItem>>(lookup + "?search=LOOKUP&page=1&pageSize=1", aa);
         var lookupSecond = await api.GetAsync<MembershipPage<CompanyLookupItem>>(lookup + "?search=LOOKUP&page=2&pageSize=1", aa);
         Assert.Equal(2, lookupFirst.Total); Assert.Equal(2, lookupSecond.Total);

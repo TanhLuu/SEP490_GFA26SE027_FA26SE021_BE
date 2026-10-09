@@ -112,11 +112,11 @@ public sealed class MembershipWorkflowTests(PostgreSqlFixture fixture)
             new { version = 1, responseText = "Meaningful information" }, s.Owner, HttpStatusCode.OK), BusinessApi.Json)!;
         Assert.NotNull(answer.CompletedAt);
         await api.SendAsync(HttpMethod.Put, path + "/requirements/" + doc.ApplicationRequirementId + "/response", new { version = 2, responseText = "not a document" }, s.Owner, HttpStatusCode.BadRequest);
-        await api.SendAsync(HttpMethod.Post, path + "/documents", Document(2, info.ApplicationRequirementId), s.Owner, HttpStatusCode.BadRequest);
-        await api.SendAsync(HttpMethod.Post, path + "/documents", Document(2, other.Requirements.Single(x => x.RequirementTypeSnapshot == RequirementType.DOCUMENT).ApplicationRequirementId), s.Owner, HttpStatusCode.NotFound);
-        var extra = await api.PostAsync<MembershipApplicationDocument>(path + "/documents", Document(2), s.Owner, HttpStatusCode.Created);
+        await api.SendDocumentAsync(HttpMethod.Post, path + "/documents", Document(2, info.ApplicationRequirementId), s.Owner, HttpStatusCode.BadRequest);
+        await api.SendDocumentAsync(HttpMethod.Post, path + "/documents", Document(2, other.Requirements.Single(x => x.RequirementTypeSnapshot == RequirementType.DOCUMENT).ApplicationRequirementId), s.Owner, HttpStatusCode.NotFound);
+        var extra = await api.PostDocumentAsync<MembershipApplicationDocument>(path + "/documents", Document(2), s.Owner, HttpStatusCode.Created);
         await api.SendAsync(HttpMethod.Post, path + "/submit", new { version = 3 }, s.Owner, HttpStatusCode.Conflict);
-        await api.SendAsync(HttpMethod.Put, path + "/documents/" + extra.DocumentId, Document(3, doc.ApplicationRequirementId), s.Owner, HttpStatusCode.OK);
+        await api.SendDocumentAsync(HttpMethod.Put, path + "/documents/" + extra.DocumentId, Document(3, doc.ApplicationRequirementId), s.Owner, HttpStatusCode.OK);
         await api.PostAsync<MembershipTier>(s.Catalog + "/membership-tiers/" + tier.TierId + "/deactivate", new { }, s.Admin);
         await api.SendAsync(HttpMethod.Post, path + "/submit", new { version = 4 }, s.Owner, HttpStatusCode.Conflict);
         Assert.Equal(tier.TierId, (await View(api, s, id)).Application.RequestedTierId);
@@ -127,8 +127,8 @@ public sealed class MembershipWorkflowTests(PostgreSqlFixture fixture)
         var v = app.Application.Version;
         await api.SendAsync(HttpMethod.Put, path, new { version = v }, s.Owner, HttpStatusCode.Conflict);
         await api.SendAsync(HttpMethod.Put, path + "/requirements/" + info.ApplicationRequirementId + "/response", new { version = v, responseText = "mutation" }, s.Owner, HttpStatusCode.Conflict);
-        await api.SendAsync(HttpMethod.Post, path + "/documents", Document(v), s.Owner, HttpStatusCode.Conflict);
-        await api.SendAsync(HttpMethod.Put, path + "/documents/" + extra.DocumentId, Document(v), s.Owner, HttpStatusCode.Conflict);
+        await api.SendDocumentAsync(HttpMethod.Post, path + "/documents", Document(v), s.Owner, HttpStatusCode.Conflict);
+        await api.SendDocumentAsync(HttpMethod.Put, path + "/documents/" + extra.DocumentId, Document(v), s.Owner, HttpStatusCode.Conflict);
         await api.SendAsync(HttpMethod.Delete, path + "/documents/" + extra.DocumentId, null, s.Owner, HttpStatusCode.MethodNotAllowed);
         Assert.Equal(3, (await api.GetAsync<MembershipApplicationRequirement[]>(path + "/requirements", s.Owner)).Length);
         Assert.Single(await api.GetAsync<MembershipApplicationDocument[]>(path + "/documents", s.Owner));
@@ -163,7 +163,7 @@ public sealed class MembershipWorkflowTests(PostgreSqlFixture fixture)
             await api.SendAsync(HttpMethod.Post, path + "/resubmit", new { version = v }, s.Owner, HttpStatusCode.Conflict);
             await api.SendAsync(HttpMethod.Put, path + "/requirements/" + req.ApplicationRequirementId + "/response", new { version = v, responseText = "Round correction" }, s.Owner, HttpStatusCode.OK);
             v = await s.VersionAsync(api, id);
-            await api.PostAsync<MembershipApplicationDocument>(path + "/documents", Document(v), s.Owner, HttpStatusCode.Created);
+            await api.PostDocumentAsync<MembershipApplicationDocument>(path + "/documents", Document(v), s.Owner, HttpStatusCode.Created);
             app = await api.PostAsync<MembershipApplicationView>(path + "/resubmit", new { version = await s.VersionAsync(api, id) }, s.Owner);
             Assert.Equal(MembershipApplicationStatus.SUBMITTED, app.Application.Status);
             Assert.All(app.InformationRequests, x => Assert.Equal(InformationRequestStatus.CLOSED, x.Status));
@@ -265,7 +265,7 @@ public sealed class MembershipWorkflowTests(PostgreSqlFixture fixture)
         async Task Fail(Func<MembershipApplicationService, Task> operation)
         {
             await using var db = new CompanyMembershipDbContext(options);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => operation(new MembershipApplicationService(new CompanyStore(db), new ControlledActor(s.ApplicantId), TimeProvider.System, new ControlledTarget())));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => operation(new MembershipApplicationService(new CompanyStore(db), new ControlledActor(s.ApplicantId), TimeProvider.System, new ControlledTarget(), TestDocuments.Shared)));
         }
         await Fail(service => service.CreateAsync(s.Company.CompanyId, new ApplicationCreateInput { TenantId = s.Tenant }, default));
         await using (var verify = database.OpenContext()) { Assert.Empty(await verify.MembershipApplications.ToArrayAsync()); Assert.Empty(await verify.MembershipApplicationRequirements.ToArrayAsync()); }

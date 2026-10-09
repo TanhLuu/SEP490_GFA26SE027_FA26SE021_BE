@@ -14,6 +14,7 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         services.AddDbContext<CompanyMembershipDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<Application.Business.ICompanyStore, Business.CompanyStore>();
+        services.AddSingleton<Application.Business.IDocumentStorage, Business.DevelopmentDocumentStorage>();
         services.AddScoped<Application.Features.Community.Queries.ICommunityLookupReader, Business.CommunityLookupReader>();
         services.AddScoped<Application.Business.IAiMembershipSnapshotSource, Business.AiMembershipSnapshotSource>();
         services.AddScoped<Application.Business.AiContextSync>();
@@ -30,6 +31,17 @@ public static class DependencyInjection
             new Business.IamCompanyOwnerClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 16384 },
             provider.GetRequiredService<Business.JwtIamCompanyOwnerCredentials>(), configuration));
+        services.AddScoped<Application.Business.ICompanyOwnerLookup>(provider =>
+            new Business.IamCompanyOwnerLookup(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+            { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 262144 },
+            provider.GetRequiredService<Business.JwtIamCompanyOwnerCredentials>(), configuration));
+        services.AddScoped<Application.Business.IMembershipInvitationEmail>(provider =>
+            new Business.NotificationMembershipInvitationClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+            { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 16384 }, configuration,
+                provider.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>()));
+        services.AddScoped<Delivery.MembershipInvitationEmailDispatcher>();
+        services.AddScoped<Application.Business.IMembershipInvitationDelivery>(provider => provider.GetRequiredService<Delivery.MembershipInvitationEmailDispatcher>());
+        services.AddHostedService<Delivery.MembershipInvitationEmailWorker>();
         services.AddScoped<Delivery.CompanyOwnerOutboxDispatcher>();
         services.AddHostedService<Delivery.CompanyOwnerOutboxWorker>();
         services.AddHealthChecks().AddCheck<Delivery.CompanyReadiness>("company_readiness", tags: ["ready"]);

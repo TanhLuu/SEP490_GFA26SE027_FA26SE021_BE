@@ -27,7 +27,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
         new { version = app.Version, approvedTierId = tier.TierId, decisionReason = "Eligibility reviewed", membershipFeeDueAt = due };
     private static string Retry(MembershipScenario s, Guid id) => s.Catalog + "/memberships/" + id + "/billing-invoice/retry";
     private static Task<MembershipApprovalResult> Approve(BusinessApi api, MembershipScenario s, MembershipTier tier, MembershipApplication app, DateTimeOffset? due = null) =>
-        api.PostAsync<MembershipApprovalResult>(s.Review(app.ApplicationId) + "/approve", Input(tier, app, due), s.Admin);
+        api.PostAsync<MembershipApprovalResult>(s.Review(app.ApplicationId) + "/approve", Input(tier, app, due ?? DateTimeOffset.UtcNow.AddDays(2)), s.Admin);
     private static BillingInvoiceEvent Event(Membership member, string status = "PAID")
     {
         var now = DateTimeOffset.UtcNow;
@@ -35,29 +35,28 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
             "COMPANY", member.CompanyId, "TENANT", member.TenantId, "ISSUED", status, now);
         return new(Guid.NewGuid(), MembershipBillingRules.StatusChanged, 1, JsonSerializer.Serialize(payload, BusinessApi.Json), now);
     }
-    private static async Task<BillingEventResult> Handle(TestDatabase db, BillingInvoiceEvent message)
+    private static async Task<BillingEventResult> Handle(TestDatabase db, IBillingMembershipFeeClient billing, BillingInvoiceEvent message)
     {
         await using var context = db.OpenContext();
-        return await new BillingInvoiceStatusHandler(new CompanyStore(context), TimeProvider.System).HandleVerifiedBillingAsync(message, default);
+        return await new BillingInvoiceStatusHandler(new CompanyStore(context), TimeProvider.System, billing).HandleVerifiedBillingAsync(message, default);
     }
 
     // Assertion step composed by a named risk workflow; not independently discovered.
-    public async Task FreeApproval_IsAtomicActive_AndDuplicatesOrExistingRelationshipCannotCreateSecondMembership()
+    public async Task NoFeeConfiguration_AbortsApproval_AndPaidApprovalCannotCreateSecondMembership()
     {
         await using var db = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling { RuleCount = 0 }; using var billing = handler.Client();
         await using var api = new BusinessApi(db, billing: billing); var (s, tier, app) = await Prepare(db, api);
+        Assert.Contains("MEMBERSHIP_FEE_CONFIGURATION_REQUIRED", await api.SendAsync(HttpMethod.Post,
+            s.Review(app.Application.ApplicationId) + "/approve", Input(tier, app.Application), s.Admin, HttpStatusCode.Conflict));
+        await using (var verify = db.OpenContext())
+        { Assert.Empty(await verify.Memberships.ToArrayAsync()); Assert.Equal(MembershipApplicationStatus.SUBMITTED, (await verify.MembershipApplications.SingleAsync()).Status); }
+        handler.RuleCount = 1;
         var result = await Approve(api, s, tier, app.Application);
-        Assert.Equal("NOT_REQUIRED", result.InvoiceProvisioningStatus); Assert.Equal(MembershipApplicationStatus.APPROVED, result.Application.Status);
-        Assert.Equal(tier.TierId, result.Application.ApprovedTierId); Assert.Equal(s.ReviewerId, result.Application.ReviewedByAccountId);
-        Assert.Equal(MembershipStatus.ACTIVE, result.Membership.Status); Assert.Null(result.Membership.BillingInvoiceId);
-        Assert.NotNull(result.Membership.StartsAt); Assert.NotNull(result.Membership.ActivatedAt); Assert.Empty(handler.Requests);
+        Assert.Equal(MembershipStatus.PENDING_FEE, result.Membership.Status); Assert.Null(result.Membership.ActivatedAt);
         await api.SendAsync(HttpMethod.Post, s.Review(app.Application.ApplicationId) + "/approve", Input(tier, app.Application), s.Admin, HttpStatusCode.Conflict);
         var second = await s.CreateAsync(api, tier.TierId);
         second = await api.PostAsync<MembershipApplicationView>(MembershipScenario.Application(second.Application.ApplicationId) + "/submit", new { version = 0 }, s.Owner);
         Assert.Contains("MEMBERSHIP_ALREADY_EXISTS", await api.SendAsync(HttpMethod.Post, s.Review(second.Application.ApplicationId) + "/approve", Input(tier, second.Application), s.Admin, HttpStatusCode.Conflict));
-        await using var verify = db.OpenContext(); Assert.Single(await verify.Memberships.ToArrayAsync());
-        Assert.Equal("ACTIVATED", (await verify.MembershipHistories.SingleAsync()).EventType);
-        Assert.Equal(2, await verify.OutboxMessages.CountAsync()); Assert.All(await verify.OutboxMessages.ToArrayAsync(), x => Assert.Equal(OutboxStatus.PENDING, x.Status));
     }
     // Assertion step composed by a named risk workflow; not independently discovered.
     public async Task PaidApproval_RequiresExplicitFutureUtcDue_UsesApplicationObligation_AndNeverActivatesOnInvoiceCreation()
@@ -151,7 +150,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
     // Assertion step composed by a named risk workflow; not independently discovered.
     public async Task ApprovalRevalidatesRequiredSnapshotEvidence_CompanyAndApprovedTier()
     {
-        await using var db = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling { RuleCount = 0 }; using var billing = handler.Client();
+        await using var db = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling { RuleCount = 1 }; using var billing = handler.Client();
         await using var api = new BusinessApi(db, billing: billing); var (s, tier, app) = await Prepare(db, api);
         var path = s.Review(app.Application.ApplicationId) + "/approve";
         var foreign = await s.TierAsync(api, otherTenant: true);
@@ -183,7 +182,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
             edit.Add(new MembershipApplicationDocument { DocumentId = Guid.NewGuid(), ApplicationId = app.Application.ApplicationId, ApplicationRequirementId = requirement,
                 DocumentType = "EVIDENCE", FileName = "evidence.pdf", ObjectKey = "objects/evidence", ChecksumSha256 = new string('a', 64), UploadedAt = DateTimeOffset.UtcNow }); await edit.SaveChangesAsync();
         }
-        Assert.Equal(MembershipStatus.ACTIVE, (await Approve(api, s, tier, app.Application)).Membership.Status);
+        Assert.Contains("INVALID_DOCUMENT_OBJECT_KEY", await api.SendAsync(HttpMethod.Post, path, Input(tier, app.Application), s.Admin, HttpStatusCode.BadRequest));
     }
     // Assertion step composed by a named risk workflow; not independently discovered.
     public async Task InvitationLinkedApplicationApproval_PreservesTraceabilityAndUsesApplicationFeeIdentity()
@@ -201,11 +200,11 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
     // Assertion step composed by a named risk workflow; not independently discovered.
     public async Task ConcurrentApprovals_CommitOneMembershipAndOneDecisionOnly()
     {
-        await using var db = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling { RuleCount = 0 }; using var billing = handler.Client();
+        await using var db = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling { RuleCount = 1 }; using var billing = handler.Client();
         await using var api = new BusinessApi(db, billing: billing); var (s, tier, app) = await Prepare(db, api);
         async Task<HttpStatusCode> Send()
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, s.Review(app.Application.ApplicationId) + "/approve") { Content = JsonContent.Create(Input(tier, app.Application)) };
+            using var request = new HttpRequestMessage(HttpMethod.Post, s.Review(app.Application.ApplicationId) + "/approve") { Content = JsonContent.Create(Input(tier, app.Application, DateTimeOffset.UtcNow.AddDays(2))) };
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", s.Admin); using var response = await api.Client.SendAsync(request); return response.StatusCode;
         }
         var results = await Task.WhenAll(Send(), Send()); Assert.Single(results, x => x == HttpStatusCode.OK); Assert.Single(results, x => x == HttpStatusCode.Conflict);
@@ -216,18 +215,18 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling(); using var billing = handler.Client();
         await using var api = new BusinessApi(db, billing: billing); var (s, tier, app) = await Prepare(db, api);
-        var result = await Approve(api, s, tier, app.Application, DateTimeOffset.UtcNow.AddDays(2)); var message = Event(result.Membership);
-        var results = await Task.WhenAll(Handle(db, message), Handle(db, message), Handle(db, message with { EventId = Guid.NewGuid() }));
+        var result = await Approve(api, s, tier, app.Application, DateTimeOffset.UtcNow.AddDays(2)); var message = Event(result.Membership); handler.InvoiceStatus = "PAID"; handler.LookupStatus = HttpStatusCode.OK;
+        var results = await Task.WhenAll(Handle(db, billing, message), Handle(db, billing, message), Handle(db, billing, message with { EventId = Guid.NewGuid() }));
         Assert.All(results, x => Assert.True(x.Processed)); Assert.Single(results, x => x.Duplicate);
         await using var verify = db.OpenContext(); var member = await verify.Memberships.SingleAsync();
         Assert.Equal(MembershipStatus.ACTIVE, member.Status); Assert.NotNull(member.StartsAt); Assert.NotNull(member.ActivatedAt);
         Assert.Equal(1, await verify.MembershipHistories.CountAsync(x => x.EventType == "ACTIVATED")); Assert.Equal(2, await verify.InboxMessages.CountAsync());
         Assert.All(await verify.InboxMessages.ToArrayAsync(), x => Assert.Equal(InboxStatus.PROCESSED, x.Status));
         var timestamp = member.ActivatedAt; var version = member.Version;
-        Assert.True((await Handle(db, message)).Duplicate);
+        Assert.True((await Handle(db, billing, message)).Duplicate);
         await verify.Entry(member).ReloadAsync(); Assert.Equal(timestamp, member.ActivatedAt); Assert.Equal(version, member.Version);
         var altered = JsonSerializer.Deserialize<InvoiceStatusChangedV1>(message.Payload, BusinessApi.Json)! with { InvoiceId = Guid.NewGuid() };
-        Assert.Equal("EVENT_ID_CONFLICT", (await Handle(db, message with { Payload = JsonSerializer.Serialize(altered, BusinessApi.Json) })).ErrorCode);
+        Assert.Equal("EVENT_ID_CONFLICT", (await Handle(db, billing, message with { Payload = JsonSerializer.Serialize(altered, BusinessApi.Json) })).ErrorCode);
         Assert.Equal(1, await verify.OutboxMessages.CountAsync(x => x.EventType == "company.membership.activated.v1"));
     }
     // Assertion step composed by a named risk workflow; not independently discovered.
@@ -235,21 +234,26 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling(); using var billing = handler.Client();
         await using var api = new BusinessApi(db, billing: billing); var (s, tier, app) = await Prepare(db, api);
-        var approved = await Approve(api, s, tier, app.Application, DateTimeOffset.UtcNow.AddDays(1)); var message = Event(approved.Membership);
+        var approved = await Approve(api, s, tier, app.Application, DateTimeOffset.UtcNow.AddDays(1)); var message = Event(approved.Membership); handler.InvoiceStatus = "PAID"; handler.LookupStatus = HttpStatusCode.OK;
         var original = JsonSerializer.Deserialize<InvoiceStatusChangedV1>(message.Payload, BusinessApi.Json)!;
         foreach (var invalid in new[] { original with { InvoiceId = Guid.NewGuid() }, original with { TenantId = Guid.NewGuid() },
             original with { PayerId = Guid.NewGuid() }, original with { PayerType = "ACCOUNT" }, original with { PayeeId = Guid.NewGuid() },
             original with { PayeeType = "PLATFORM" }, original with { SourceType = "EVENT_FEE" }, original with { SourceId = Guid.NewGuid() },
             original with { ToStatus = "UNKNOWN" } })
-            Assert.False((await Handle(db, message with { EventId = Guid.NewGuid(), Payload = JsonSerializer.Serialize(invalid, BusinessApi.Json) })).Processed);
+            Assert.False((await Handle(db, billing, message with { EventId = Guid.NewGuid(), Payload = JsonSerializer.Serialize(invalid, BusinessApi.Json) })).Processed);
         foreach (var bad in new[] { message with { EventId = Guid.NewGuid(), EventType = "unknown" }, message with { EventId = Guid.NewGuid(), PayloadVersion = 2 },
             message with { EventId = Guid.NewGuid(), Payload = "{malformed}" }, message with { EventId = Guid.NewGuid(), Payload = "{}" },
             message with { EventId = Guid.NewGuid(), Payload = null! }, message with { EventId = Guid.NewGuid(), Payload = " " },
-            message with { EventId = Guid.NewGuid(), Payload = message.Payload.TrimEnd('}') + ",\"unknown\":\"rejected\"}" } }) Assert.False((await Handle(db, bad)).Processed);
-        foreach (var status in new[] { "PARTIALLY_PAID", "ISSUED", "OVERDUE", "VOID", "REFUNDED" }) Assert.True((await Handle(db, Event(approved.Membership, status))).Processed);
+            message with { EventId = Guid.NewGuid(), Payload = message.Payload.TrimEnd('}') + ",\"unknown\":\"rejected\"}" } }) Assert.False((await Handle(db, billing, bad)).Processed);
+        foreach (var status in new[] { "PARTIALLY_PAID", "ISSUED", "OVERDUE", "VOID", "REFUNDED" }) Assert.True((await Handle(db, billing, Event(approved.Membership, status))).Processed);
         await using (var verify = db.OpenContext()) { Assert.Equal(MembershipStatus.PENDING_FEE, (await verify.Memberships.SingleAsync()).Status); Assert.Equal(0, await verify.MembershipHistories.CountAsync(x => x.EventType == "ACTIVATED")); Assert.Equal(16, await verify.InboxMessages.CountAsync(x => x.Status == InboxStatus.FAILED)); }
-        Assert.True((await Handle(db, message)).Processed);
-        Assert.True((await Handle(db, Event(approved.Membership, "REFUNDED"))).Processed);
+        handler.InvoiceStatus = "REFUNDED";
+        Assert.Equal("BILLING_CURRENT_PAID_EVIDENCE_REQUIRED", (await Handle(db, billing, message)).ErrorCode);
+        handler.InvoiceStatus = "PAID";
+        var stale = original with { OccurredAt = approved.Membership.CreatedAt.AddMinutes(-1) };
+        Assert.Equal("BILLING_EVENT_STALE_OR_FUTURE", (await Handle(db, billing, message with { EventId = Guid.NewGuid(), OccurredAt = stale.OccurredAt, Payload = JsonSerializer.Serialize(stale, BusinessApi.Json) })).ErrorCode);
+        Assert.True((await Handle(db, billing, message)).Processed);
+        Assert.True((await Handle(db, billing, Event(approved.Membership, "REFUNDED"))).Processed);
         await using (var verify = db.OpenContext()) Assert.Equal(MembershipStatus.ACTIVE, (await verify.Memberships.SingleAsync()).Status);
     }
     // Assertion step composed by a named risk workflow; not independently discovered.
@@ -259,11 +263,12 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
         await using var api = new BusinessApi(db, billing: billing); var (s, tier, app) = await Prepare(db, api);
         var approved = await Approve(api, s, tier, app.Application, DateTimeOffset.UtcNow.AddDays(1));
         var message = Event(WithInvoice(approved.Membership, handler.InvoiceId));
-        Assert.False((await Handle(db, message)).Processed);
+        Assert.False((await Handle(db, billing, message)).Processed);
         handler.TimeoutCreate = false; handler.LookupStatus = HttpStatusCode.OK;
         var recovery = await api.PostAsync<MembershipInvoiceResult>(Retry(s, approved.Membership.MembershipId), new { version = 0 }, s.Admin);
+        handler.InvoiceStatus = "PAID";
         await using var stale = db.OpenContext(); var staleMember = await stale.Memberships.SingleAsync();
-        Assert.True((await Handle(db, message)).Processed);
+        Assert.True((await Handle(db, billing, message)).Processed);
         staleMember.Status = MembershipStatus.PENDING_FEE; staleMember.UpdatedAt = DateTimeOffset.UtcNow;
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => stale.SaveChangesAsync());
         await using var verify = db.OpenContext(); Assert.Equal(InboxStatus.PROCESSED, (await verify.InboxMessages.SingleAsync()).Status);
@@ -275,28 +280,28 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
     // Assertion step composed by a named risk workflow; not independently discovered.
     public async Task AfterSqlFailure_RollsBackApprovalAndPaidInboxHistoryOutboxAtomically()
     {
-        await using var database = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling { RuleCount = 0 }; using var billing = handler.Client();
+        await using var database = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling { RuleCount = 1 }; using var billing = handler.Client();
         await using var api = new BusinessApi(database, billing: billing); var (s, tier, app) = await Prepare(database, api);
         await using var basis = database.OpenContext();
         var options = new DbContextOptionsBuilder<CompanyMembershipDbContext>().UseNpgsql(basis.Database.GetConnectionString()).AddInterceptors(new FailAfterSave()).Options;
         await using (var failing = new CompanyMembershipDbContext(options))
         {
-            var service = new MembershipApprovalService(new CompanyStore(failing), new ScopedActor(s.ReviewerId, s.Tenant), TimeProvider.System, billing);
+            var service = new MembershipApprovalService(new CompanyStore(failing), new ScopedActor(s.ReviewerId, s.Tenant), TimeProvider.System, billing, TestDocuments.Shared);
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApproveAsync(s.Tenant, app.Application.ApplicationId,
-                new MembershipApprovalInput { Version = app.Application.Version, ApprovedTierId = tier.TierId }, default));
+                new MembershipApprovalInput { Version = app.Application.Version, ApprovedTierId = tier.TierId, MembershipFeeDueAt = DateTimeOffset.UtcNow.AddDays(2) }, default));
         }
         await using (var verify = database.OpenContext())
         { Assert.Empty(await verify.Memberships.ToArrayAsync()); Assert.Empty(await verify.MembershipHistories.ToArrayAsync()); Assert.Empty(await verify.OutboxMessages.ToArrayAsync()); Assert.Equal(MembershipApplicationStatus.SUBMITTED, (await verify.MembershipApplications.SingleAsync()).Status); }
         handler.RuleCount = 1;
-        var approved = await Approve(api, s, tier, app.Application, DateTimeOffset.UtcNow.AddDays(1)); var message = Event(approved.Membership);
+        var approved = await Approve(api, s, tier, app.Application, DateTimeOffset.UtcNow.AddDays(1)); var message = Event(approved.Membership); handler.InvoiceStatus = "PAID"; handler.LookupStatus = HttpStatusCode.OK;
         await using (var failing = new CompanyMembershipDbContext(options))
-            await Assert.ThrowsAsync<InvalidOperationException>(() => new BillingInvoiceStatusHandler(new CompanyStore(failing), TimeProvider.System).HandleVerifiedBillingAsync(message, default));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => new BillingInvoiceStatusHandler(new CompanyStore(failing), TimeProvider.System, billing).HandleVerifiedBillingAsync(message, default));
         await using (var verify = database.OpenContext())
         {
             Assert.Equal(MembershipStatus.PENDING_FEE, (await verify.Memberships.SingleAsync()).Status); Assert.Empty(await verify.InboxMessages.ToArrayAsync());
             Assert.Equal(0, await verify.MembershipHistories.CountAsync(x => x.EventType == "ACTIVATED")); Assert.Equal(0, await verify.OutboxMessages.CountAsync(x => x.EventType == "company.membership.activated.v1"));
         }
-        Assert.True((await Handle(database, message)).Processed);
+        Assert.True((await Handle(database, billing, message)).Processed);
     }
     private sealed class ScopedActor(Guid id, Guid tenant) : IBusinessActor
     {

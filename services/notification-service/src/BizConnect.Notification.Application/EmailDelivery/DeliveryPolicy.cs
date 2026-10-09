@@ -11,6 +11,7 @@ public static class DeliveryPolicy
         "EMAIL_VERIFICATION" => "EMAIL_VERIFICATION_EMAIL",
         "PASSWORD_RESET" => "PASSWORD_RESET_EMAIL",
         "ASSOCIATION_STAFF_INVITATION" => "ASSOCIATION_STAFF_INVITATION_EMAIL",
+        "MEMBERSHIP_INVITATION" => "MEMBERSHIP_INVITATION_EMAIL",
         _ => throw new AdminFault(400, "EMAIL_TEMPLATE_NOT_SUPPORTED")
     };
     public static void ValidateRequest(EmailDeliveryRequest request, bool allowDevelopmentLoopbackHttp = false)

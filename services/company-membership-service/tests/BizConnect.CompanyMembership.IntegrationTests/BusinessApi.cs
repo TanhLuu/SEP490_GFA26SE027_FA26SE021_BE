@@ -9,6 +9,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using BizConnect.CompanyMembership.Application.Business;
+using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Infrastructure.Identity;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -83,7 +84,7 @@ public sealed class BusinessApi : IAsyncDisposable
     public ControlledIam Iam { get; } = new();
     public HttpClient Client { get; }
     public IServiceProvider Services => factory.Services;
-    public BusinessApi(TestDatabase database, ITargetTenantValidation? tenantValidation = null, IBillingMembershipFeeClient? billing = null, IReadOnlyDictionary<string,string>? settings = null)
+    public BusinessApi(TestDatabase database, ITargetTenantValidation? tenantValidation = null, IBillingMembershipFeeClient? billing = null, IReadOnlyDictionary<string,string>? settings = null, IMembershipInvitationDelivery? invitationDelivery = null)
     {
         using var context = database.OpenContext();
         var connection = context.Database.GetConnectionString()!;
@@ -105,6 +106,9 @@ public sealed class BusinessApi : IAsyncDisposable
                     services.RemoveAll<ITargetTenantValidation>();
                     services.AddSingleton(tenantValidation);
                 }
+                services.RemoveAll<IDocumentStorage>(); services.AddSingleton<IDocumentStorage>(TestDocuments.Shared);
+                services.RemoveAll<ICompanyOwnerLookup>(); services.AddSingleton<ICompanyOwnerLookup>(new TestOwnerLookup(Iam));
+                services.RemoveAll<IMembershipInvitationDelivery>(); services.AddSingleton<IMembershipInvitationDelivery>(invitationDelivery ?? new TestInvitationDelivery());
                 services.RemoveAll<IIamIdentity>();
                 services.AddSingleton<IIamIdentity>(new IamHttpIdentity(new HttpClient(Iam)
                 { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 262144 }, "https://localhost:5100", Iam.Configuration()));
@@ -126,5 +130,27 @@ public sealed class BusinessApi : IAsyncDisposable
         JsonSerializer.Deserialize<T>(await SendAsync(HttpMethod.Get, path, null, token, HttpStatusCode.OK), Json)!;
     public async Task<T> PostAsync<T>(string path, object input, string token, HttpStatusCode status = HttpStatusCode.OK) =>
         JsonSerializer.Deserialize<T>(await SendAsync(HttpMethod.Post, path, input, token, status), Json)!;
+    public async Task<string> SendDocumentAsync(HttpMethod method, string path, object input, string token, HttpStatusCode status)
+    {
+        var fields = JsonSerializer.SerializeToElement(input, Json);
+        using var form = new MultipartFormDataContent();
+        foreach (var field in new[] { "version", "documentType", "applicationRequirementId" })
+            if (fields.TryGetProperty(field, out var value) && value.ValueKind != JsonValueKind.Null)
+                form.Add(new StringContent(value.ToString()), field);
+        var bytes = new ByteArrayContent("%PDF-1.7\ncontrolled uploaded evidence"u8.ToArray()); bytes.Headers.ContentType = new("application/pdf");
+        form.Add(bytes, "file", fields.GetProperty("fileName").GetString()!);
+        using var request = new HttpRequestMessage(method, path + "/upload") { Content = form };
+        request.Headers.Authorization = new("Bearer", token);
+        using var response = await Client.SendAsync(request); var body = await response.Content.ReadAsStringAsync();
+        Xunit.Assert.True(response.StatusCode == status, $"{method} {path}: expected {status}, got {response.StatusCode}: {body}"); return body;
+    }
+    public async Task<T> PostDocumentAsync<T>(string path, object input, string token, HttpStatusCode status = HttpStatusCode.Created) =>
+        JsonSerializer.Deserialize<T>(await SendDocumentAsync(HttpMethod.Post, path, input, token, status), Json)!;
+    public async Task<RegistrationView> LegalAsync(RegistrationView view, string token)
+    {
+        await PostDocumentAsync<BusinessRegistrationDocument>("/api/business-registrations/" + view.Registration.RegistrationId + "/documents",
+            new { version = view.Registration.Version, documentType = DocumentEvidence.RequiredLegalType, fileName = "legal.pdf" }, token);
+        return await GetAsync<RegistrationView>("/api/business-registrations/" + view.Registration.RegistrationId, token);
+    }
     public ValueTask DisposeAsync() { Client.Dispose(); return factory.DisposeAsync(); }
 }

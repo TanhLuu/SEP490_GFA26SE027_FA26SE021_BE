@@ -75,4 +75,20 @@ public sealed class DeliveryPolicyTests
         Assert.Contains("http://localhost:5173/", development.Render(Template(), local).HtmlBody);
         Assert.Throws<AdminFault>(() => development.ValidateRequest(WithUrl("http://web.example.test/action?token=x")));
     }
+    [Fact]
+    public void Membership_invitation_requires_existing_owner_and_company_context_and_escapes_content()
+    {
+        var request = new EmailDeliveryRequest(Guid.NewGuid(), "MEMBERSHIP_INVITATION", "vi-VN", Guid.NewGuid(),
+            "owner@example.test", "Owner", [new("displayName", "Owner"), new("companyName", "<script>company</script>"),
+            new("actionUrl", "https://app.example.test/business/membership-invitations")]);
+        DeliveryPolicy.ValidateRequest(request);
+        var template = new ActiveEmailTemplate(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "MEMBERSHIP_INVITATION_EMAIL", "vi-VN",
+            "Membership invitation", "<p>{{displayName}} {{companyName}}</p><a href=\"{{actionUrl}}\">Review</a>");
+        var rendered = Renderer.Render(template, request);
+        Assert.DoesNotContain("<script>", rendered.HtmlBody); Assert.Contains("&lt;script&gt;", rendered.HtmlBody);
+        Assert.Throws<AdminFault>(() => DeliveryPolicy.ValidateRequest(request with { RecipientAccountId = null }));
+        Assert.Throws<AdminFault>(() => DeliveryPolicy.ValidateRequest(request with { TemplateVariables = request.TemplateVariables.Where(x => x.Name != "companyName").ToArray() }));
+        Assert.Equal("MEMBERSHIP_INVITATION_EMAIL", DeliveryPolicy.PersistedCode(request.TemplateCode));
+    }
+
 }
