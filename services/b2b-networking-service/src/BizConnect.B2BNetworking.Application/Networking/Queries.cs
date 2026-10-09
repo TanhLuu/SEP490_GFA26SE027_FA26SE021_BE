@@ -68,3 +68,16 @@ public sealed class GetB2BInteractionHistoryHandler(ICurrentActor actor, INetwor
     }
 }
 
+
+public sealed record GetSentIntroductionsQuery(Guid TenantId, string? Status = null, int Page = 1, int PageSize = 20) : IRequest<PagedResult<IntroductionView>>;
+public sealed class GetSentIntroductionsHandler(IAssociationIntroductionAccess access, INetworkingRepository repository)
+    : IRequestHandler<GetSentIntroductionsQuery, PagedResult<IntroductionView>>
+{
+    public Task<PagedResult<IntroductionView>> Handle(GetSentIntroductionsQuery r, CancellationToken ct)
+    {
+        access.RequireManager(r.TenantId);
+        _ = new Pagination(r.Page, r.PageSize).Offset;
+        if (r.Status is not null && !NetworkingPolicy.IntroductionStatuses.Contains(r.Status)) throw new RequestFailure(400, "INVALID_NETWORKING_FILTER");
+        return repository.ListSentIntroductionsAsync(r.TenantId, r.Status, r.Page, r.PageSize, ct);
+    }
+}

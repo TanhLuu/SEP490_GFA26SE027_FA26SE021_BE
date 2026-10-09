@@ -203,8 +203,10 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
             if(aj is not null){var f=JsonSerializer.Deserialize<AuditFilter>(aj.FilterJson,Json)!;ReportingService.Validate(f);var events=await AuditQuery(aj.TenantId,f).Take(5001).ToArrayAsync(ct);ReportingRules.Require(events.Length<=5000,"EXPORT_LIMIT_EXCEEDED",413);
                 rows=new[]{new[]{"OccurredAt","Category","Action","ResourceType","ResourceId","Result","CorrelationId"}}.Concat(events.Select(x=>new[]{x.OccurredAt.ToString("O"),x.Category,x.Action,x.ResourceType,x.ResourceId?.ToString()??"",x.Result,x.CorrelationId?.ToString()??""})).ToArray();
             } else {var period=JsonSerializer.Deserialize<PeriodFilter>(rj!.FilterJson,Json)!;ReportingCatalog.Validate(rj.ReportCode,period);var result=await ReportAsync(rj.TenantId,rj.ReportCode,period,ct);
-                ReportingRules.Require(result.Availability=="OBSERVED_DATA","REPORT_DATA_UNAVAILABLE",409);
-                rows=new[]{new[]{"Metric","Value","Unit","Currency","Dimension","Semantics","CapturedAt"}}.Concat(result.Current.Select(x=>new[]{x.Code,x.Value.ToString(CultureInfo.InvariantCulture),x.Unit,x.Currency??"",x.DimensionLabel??"",x.Semantics,x.CapturedAt.ToString("O")})).ToArray();
+                // ENGAGEMENT is a latest-only authoritative projection, not a period metric snapshot.
+                ReportingRules.Require(result.Current.Count>0 && (result.Availability=="OBSERVED_DATA" ||
+                    rj.ReportCode=="ENGAGEMENT" && result.Availability=="LATEST_AI_PROJECTION"),"REPORT_DATA_UNAVAILABLE",409);
+                rows=new[]{new[]{"Metric","Value","Unit","Currency","DimensionType","DimensionId","Dimension","Semantics","CapturedAt"}}.Concat(result.Current.Select(x=>new[]{x.Code,x.Value.ToString(CultureInfo.InvariantCulture),x.Unit,x.Currency??"",x.DimensionType,x.DimensionId?.ToString()??"",x.DimensionLabel??"",x.Semantics,x.CapturedAt.ToString("O")})).ToArray();
             }
             var format=aj is not null?"CSV":rj!.Format;objectKey=id.ToString("N")+"."+format.ToLowerInvariant();
             var bytes=ExportRenderer.Render(format,rows,config["Exports:PdfFontFamily"]??"DejaVu Sans");

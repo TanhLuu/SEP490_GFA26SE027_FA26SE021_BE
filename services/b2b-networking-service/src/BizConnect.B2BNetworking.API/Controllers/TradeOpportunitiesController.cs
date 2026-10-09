@@ -31,6 +31,10 @@ public sealed record SavedOpportunityInput([Required] string ObjectType, Guid Ob
 [ProducesResponseType(typeof(ProblemDetails), 503)]
 public sealed class TradeOpportunitiesController(ISender sender) : ControllerBase
 {
+    [HttpGet("invitations")]
+    public Task<PagedResult<InvitationView>> SentInvitations(Guid tenantId, Guid? opportunityId, string? status, int page = 1, int pageSize = 20, CancellationToken ct = default) =>
+        sender.Send(new GetSentOpportunityInvitationsQuery(tenantId, opportunityId, status, page, pageSize), ct);
+
     [HttpPost]
     public async Task<ActionResult<TradeOpportunityView>> Create(Guid tenantId, TradeOpportunityInput input, CancellationToken ct)
     {

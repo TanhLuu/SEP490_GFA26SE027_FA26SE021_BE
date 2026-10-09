@@ -34,6 +34,12 @@ public sealed class OpportunityTests
         Assert.Equal(HttpStatusCode.NotFound, (await viewer.GetAsync(Route(tenant) + "/" + invitedOnly.TradeOpportunityId)).StatusCode);
         factory.Authority.RefreshedCompanies.Clear();
         var invitation = await InviteAsync(admin, tenant, invitedOnly, company);
+        var sent = await admin.GetFromJsonAsync<PagedResult<InvitationView>>(Route(tenant) + "/invitations?opportunityId=" + invitedOnly.TradeOpportunityId + "&status=PENDING&pageSize=1");
+        Assert.Equal(invitation.OpportunityInvitationId, Assert.Single(sent!.Items).OpportunityInvitationId);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync(Route(Guid.NewGuid()) + "/invitations")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(Route(tenant) + "/invitations")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(Route(tenant) + "/invitations?status=INVALID")).StatusCode);
+        Assert.Empty((await admin.GetFromJsonAsync<PagedResult<InvitationView>>(Route(tenant) + "/invitations?opportunityId=" + Guid.NewGuid()))!.Items);
         Assert.Contains(company, factory.Authority.RefreshedCompanies);
         Assert.Equal(HttpStatusCode.OK, (await viewer.GetAsync(Route(tenant) + "/" + invitedOnly.TradeOpportunityId)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync(Route(tenant) + "/" + invitedOnly.TradeOpportunityId)).StatusCode);

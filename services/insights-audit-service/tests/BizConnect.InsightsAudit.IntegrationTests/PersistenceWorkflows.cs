@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using System.IO.Compression;
+using System.Text;
 using BizConnect.InsightsAudit.Application;
 using BizConnect.InsightsAudit.Domain;
 using BizConnect.InsightsAudit.Infrastructure.Exports;
@@ -72,13 +74,25 @@ public sealed class PersistenceWorkflows(DatabaseFixture f)
         Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total);
         Assert.Equal(2,(await store.SearchAsync(tenant,filter,default)).Total); // Reading never recursively appends.
     }
-    [Theory][InlineData("CSV")][InlineData("XLSX")][InlineData("PDF")]
-    public async Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format)
+    [Theory][InlineData("CSV","MEMBERSHIP")][InlineData("XLSX","MEMBERSHIP")][InlineData("PDF","MEMBERSHIP")]
+    [InlineData("CSV","ENGAGEMENT")][InlineData("XLSX","ENGAGEMENT")][InlineData("PDF","ENGAGEMENT")]
+    public async Task ReportExport_ProducesRealFilesAndEnforcesScopeRequesterChecksumExpiry(string format,string reportCode)
     {
-        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();var m=f.Metric(tenant);await using var db=f.Open();var store=f.Store(db);await store.CaptureAsync(m,default);
-        var queued=await store.QueueAsync(tenant,actor,new("MEMBERSHIP",format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal("QUEUED",queued.Status);
+        var tenant=Guid.NewGuid();var actor=Guid.NewGuid();var m=f.Metric(tenant);var company=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);
+        if(reportCode=="ENGAGEMENT")await store.RiskAsync(new(tenant,company,Guid.NewGuid(),80,"LOW","Observed participation",f.Clock.Current),default);
+        else await store.CaptureAsync(m,default);
+        var queued=await store.QueueAsync(tenant,actor,new(reportCode,format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal("QUEUED",queued.Status);
         await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal("READY",ready!.Status);
         var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());
+        if(format=="CSV") {
+            var text=Encoding.UTF8.GetString(file.Bytes);Assert.Contains("Metric",text);
+            if(reportCode=="ENGAGEMENT"){Assert.Contains(company.ToString(),text);Assert.Contains("LOW",text);Assert.Contains("80",text);Assert.Contains("LATEST_AI_CALCULATION_NOT_PERIOD_SUM",text);}
+        } else if(format=="XLSX") {
+            using var zip=new ZipArchive(new MemoryStream(file.Bytes));
+            using var reader=new StreamReader(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open());
+            var text=await reader.ReadToEndAsync();Assert.Contains("Metric",text);
+            if(reportCode=="ENGAGEMENT"){Assert.Contains(company.ToString(),text);Assert.Contains("LOW",text);Assert.Contains("80",text);}
+        } else Assert.StartsWith("%PDF",Encoding.ASCII.GetString(file.Bytes));
         Assert.Null(await store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));
         var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal("EXPIRED",(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}
     }
@@ -99,5 +113,13 @@ public sealed class PersistenceWorkflows(DatabaseFixture f)
         var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);
         await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);
         Assert.Equal("FAILED",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);
+        var period=new PeriodFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1));
+        var absentTenant=Guid.NewGuid();var absent=await store.QueueAsync(absentTenant,actor,new("ENGAGEMENT","CSV",period),null,default);
+        await store.ProcessExportsAsync(default);Assert.Equal("FAILED",(await store.StatusAsync(absent.Id,false,absentTenant,actor,default))!.Status);
+        await store.RiskAsync(new(tenant,Guid.NewGuid(),Guid.NewGuid(),80,"LOW",null,f.Clock.Current),default);
+        var storageFailure=await store.QueueAsync(tenant,actor,new("ENGAGEMENT","CSV",period),null,default);
+        await using var failureDb=f.Open();await f.Store(failureDb,new UnavailableFiles()).ProcessExportsAsync(default);
+        Assert.Equal("FAILED",(await store.StatusAsync(storageFailure.Id,false,tenant,actor,default))!.Status);
+        await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(storageFailure.Id,false,tenant,actor,default));
     }
 }

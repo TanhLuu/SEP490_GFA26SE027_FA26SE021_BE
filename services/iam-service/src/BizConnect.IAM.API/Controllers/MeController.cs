@@ -10,6 +10,7 @@ using BizConnect.IAM.Application.Features.Authentication.Commands.RevokeMyDevice
 using BizConnect.IAM.Application.Features.Authentication.Commands.RevokeMySession;
 using BizConnect.IAM.Application.Features.Authentication.Queries.GetMyDevices;
 using BizConnect.IAM.Application.Features.Authentication.Queries.GetMySessions;
+using BizConnect.IAM.Application.Features.Authorization.Queries.GetMyTenantAccess;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -26,6 +27,12 @@ public sealed class MeController(ICurrentAccount current, IMediator mediator) : 
     public async Task<ActionResult<EffectivePermissions>> CompanyAccess(CancellationToken ct)
     {
         var result = await mediator.Send(new GetMyCompanyAccessQuery(), ct);
+        return result is null ? NoContent() : Ok(result);
+    }
+    [HttpGet("tenant-access")]
+    public async Task<ActionResult<EffectivePermissions>> TenantAccess(CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetMyTenantAccessQuery(), ct);
         return result is null ? NoContent() : Ok(result);
     }
     [HttpPatch]

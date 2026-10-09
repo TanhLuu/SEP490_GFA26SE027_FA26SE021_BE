@@ -36,9 +36,16 @@ public sealed class MessagingRepository(B2BNetworkingDbContext db) : IMessagingR
         var files = await db.MessageAttachments.AsNoTracking().Where(x => visibleIds.Contains(x.MessageId))
             .OrderBy(x => x.MessageAttachmentId).ToListAsync(ct);
         var receipts = await db.MessageReceipts.AsNoTracking().Where(x => ids.Contains(x.MessageId) && x.RecipientAccountId == account).ToListAsync(ct);
+        // Only the actual sender gets an aggregate. Acknowledge rejects the sender company,
+        // so persisted receipts belong to the partner; no recipient identity is returned.
+        var sentIds = messages.Where(x => x.SenderAccountId == account && x.DeletedAt is null).Select(x => x.MessageId).ToArray();
+        var partner = await db.MessageReceipts.AsNoTracking().Where(x => sentIds.Contains(x.MessageId))
+            .GroupBy(x => x.MessageId).Select(g => new { MessageId = g.Key,
+                DeliveredAt = g.Min(x => x.DeliveredAt), ReadAt = g.Min(x => x.ReadAt) }).ToDictionaryAsync(x => x.MessageId, ct);
         var fileLookup = files.ToLookup(x => x.MessageId); var receiptLookup = receipts.ToDictionary(x => x.MessageId);
         return new(messages.Select(x => MessageView.From(x, fileLookup[x.MessageId].Select(AttachmentView.From).ToArray(),
-            receiptLookup.TryGetValue(x.MessageId, out var receipt) ? new(receipt.DeliveredAt, receipt.ReadAt) : null)).ToArray(), page, size, count);
+            receiptLookup.TryGetValue(x.MessageId, out var receipt) ? new(receipt.DeliveredAt, receipt.ReadAt) : null,
+            partner.TryGetValue(x.MessageId, out var status) ? new(status.DeliveredAt, status.ReadAt) : null)).ToArray(), page, size, count);
     }
     public Task<int> UnreadAsync(Guid company, Guid account, CancellationToken ct) =>
         db.Messages.AsNoTracking().Where(m => m.SenderCompanyId != company && m.DeletedAt == null &&

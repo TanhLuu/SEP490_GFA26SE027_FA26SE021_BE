@@ -52,6 +52,17 @@ public sealed class OpportunityRepository(B2BNetworkingDbContext db) : IOpportun
             .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.TradeOpportunityId == opportunityId, ct);
         return opportunity is null ? null : TradeOpportunityView.From(opportunity);
     }
+    public async Task<PagedResult<InvitationView>> GetSentInvitationsAsync(Guid tenantId, Guid? opportunityId, string? status, int page, int pageSize, CancellationToken ct)
+    {
+        var query = db.OpportunityInvitations.AsNoTracking().Where(x =>
+            db.TradeOpportunities.Any(o => o.TradeOpportunityId == x.TradeOpportunityId && o.TenantId == tenantId));
+        if (opportunityId.HasValue) query = query.Where(x => x.TradeOpportunityId == opportunityId.Value);
+        if (status is not null) query = query.Where(x => x.Status == status);
+        var count = await query.CountAsync(ct);
+        var rows = await query.OrderByDescending(x => x.InvitedAt).ThenBy(x => x.OpportunityInvitationId)
+            .Skip(new Pagination(page, pageSize).Offset).Take(pageSize).ToListAsync(ct);
+        return new(rows.Select(InvitationView.From).ToArray(), page, pageSize, count);
+    }
     public async Task<PagedResult<InvitationView>> GetInvitationsAsync(Guid companyId, int page, int pageSize, CancellationToken ct)
     {
         var query = db.OpportunityInvitations.AsNoTracking().Where(x => x.CompanyId == companyId);

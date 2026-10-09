@@ -47,12 +47,12 @@ public sealed record AttachmentView(Guid MessageAttachmentId, string FileName, s
 public sealed record ReceiptView(DateTimeOffset? DeliveredAt, DateTimeOffset? ReadAt);
 public sealed record MessageView(Guid MessageId, Guid ConversationId, Guid SenderAccountId, Guid SenderCompanyId,
     string MessageType, string? Content, Guid? ReplyToMessageId, DateTimeOffset SentAt, DateTimeOffset? EditedAt,
-    DateTimeOffset? DeletedAt, IReadOnlyList<AttachmentView> Attachments, ReceiptView? OwnReceipt)
+    DateTimeOffset? DeletedAt, IReadOnlyList<AttachmentView> Attachments, ReceiptView? OwnReceipt, ReceiptView? PartnerReceipt = null)
 {
-    public static MessageView From(Message m, IReadOnlyList<AttachmentView> files, ReceiptView? receipt = null) =>
+    public static MessageView From(Message m, IReadOnlyList<AttachmentView> files, ReceiptView? receipt = null, ReceiptView? partnerReceipt = null) =>
         new(m.MessageId, m.ConversationId, m.SenderAccountId, m.SenderCompanyId, m.MessageType,
             m.DeletedAt is null ? m.Content : null, m.ReplyToMessageId, m.SentAt, m.EditedAt, m.DeletedAt,
-            m.DeletedAt is null ? files : [], receipt);
+            m.DeletedAt is null ? files : [], receipt, m.DeletedAt is null ? partnerReceipt : null);
 }
 public sealed record UnreadCountView(int Count);
 public sealed record ConversationRelationship(Conversation Conversation, Guid ParentCompanyAId, Guid ParentCompanyBId, string ConnectionStatus);
