@@ -32,7 +32,9 @@ public sealed class PostgresEmailDeliveryStore(NotificationDbContext db, TimePro
         var config = await db.EmailConfigurations.AsNoTracking().SingleOrDefaultAsync(e => e.Status == CatalogStatus.ACTIVE, ct)
             ?? throw new AdminFault(409, "EMAIL_CONFIGURATION_NOT_ACTIVE");
         AdminValidation.Configuration(config);
-        var provider = await db.NotificationProviders.AsNoTracking().SingleOrDefaultAsync(p => p.NotificationProviderId == config.NotificationProviderId && p.Channel == NotificationChannel.EMAIL, ct);
+        var provider = await db.NotificationProviders.AsNoTracking().SingleOrDefaultAsync(p => p.NotificationProviderId == config.NotificationProviderId && p.NotificationProviderId == GlobalSmtp.ProviderId &&
+            p.Channel == NotificationChannel.EMAIL &&
+            (p.ProviderCode == GlobalSmtp.ProviderCode || p.ProviderCode == GlobalSmtp.LegacyProviderCode), ct);
         if (provider is null || provider.Status != CatalogStatus.ACTIVE) throw new AdminFault(409, "EMAIL_PROVIDER_INACTIVE");
         return Connection(config);
     }

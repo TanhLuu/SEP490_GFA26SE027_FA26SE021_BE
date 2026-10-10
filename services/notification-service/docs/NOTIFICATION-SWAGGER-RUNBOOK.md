@@ -21,7 +21,7 @@ Supply Notification DB connection, versioned master key và dedicated service cr
 | SUPER_ADMIN_ACCESS | accessToken từ IAM login/MFA; live SYSTEM SUPER_ADMIN @ PLATFORM |
 | EMAIL_CONFIG_ID | configuration.emailConfigurationId từ GET |
 | EMAIL_CONFIG_VERSION | version mới nhất sau mỗi mutation |
-| PROVIDER_ID | providers[].notificationProviderId |
+| PROVIDER_ID | PLATFORM_SMTP notificationProviderId (optional in PUT) |
 | TEMPLATE_ID | notificationTemplateId từ templates |
 | TEMPLATE_VERSION_ID | versions[].templateVersionId |
 | TEMPLATE_VERSION | versionNo do server cấp; không gửi khi create |

@@ -62,7 +62,7 @@ public sealed class EmailDeliveryPersistenceTests
         var mismatch=await Deliver(fixture,cipher,sessions,request with{RecipientAccountId=Guid.NewGuid()});Assert.Equal("EMAIL_REQUEST_CONFLICT",mismatch.Code);
         await using var inspect=fixture.Context();var notification=await inspect.Notifications.AsNoTracking().SingleAsync();
         Assert.Null(notification.Body);Assert.Null(notification.Title);Assert.Equal(request.RequestId,notification.SourceEventId);Assert.Equal(prepared.VersionId,notification.SourceObjectId);
-        var attempt=await inspect.DeliveryAttempts.AsNoTracking().SingleAsync();Assert.Equal(DeliveryStatus.SENT,attempt.Status);Assert.Equal(1,attempt.AttemptNo);
+        var attempt=await inspect.DeliveryAttempts.AsNoTracking().SingleAsync();Assert.Equal(GlobalSmtp.ProviderId,attempt.NotificationProviderId);Assert.Equal(DeliveryStatus.SENT,attempt.Status);Assert.Equal(1,attempt.AttemptNo);
         Assert.Null(attempt.ProviderMessageId);Assert.Null(attempt.ErrorCode);Assert.Null(attempt.DeliveredAt);
         Assert.Empty(await inspect.InboxMessages.ToListAsync());Assert.Empty(await inspect.OutboxMessages.ToListAsync());
         await AssertNotInDatabase(fixture,token,request.TemplateVariables.Single(v=>v.Name=="actionUrl").Value!,session.Message.HtmlBody!,session.Message.Subject!,credential,request.RecipientEmail);

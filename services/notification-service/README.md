@@ -14,7 +14,7 @@ Tables: notification_topic, notification_template, notification_template_version
 
 Migrations: InitialNotificationBaseline, TemplateVersionActivation, InvitationRecipientWithoutAccount. Migration thứ ba cho Account ID nullable đối với invitation trước khi có Account và thêm partial unique index; không thêm bảng. Cleanup không đổi model/migration; không tự migrate/recreate DB khi startup.
 
-Seed reference/development có flag riêng; Development seed chỉ chạy Development. Create-missing-only, atomic, concurrency-safe và không overwrite chỉnh sửa. Public seed:4 topics/4 templates/5 versions/2 INACTIVE providers, không credential/config/attempt; versions chưa active. Cấu hình mới INACTIVE; explicit admin activation bật config/default và provider EMAIL đã chọn. Activation không kiểm chứng SMTP. Deactivation giữ row/credential/provider metadata nhưng chặn delivery.
+Seed reference/development có flag riêng; Development seed chỉ chạy Development. Create-missing-only, atomic, concurrency-safe và không overwrite chỉnh sửa. Public seed:4 topics/4 templates/5 versions/1 INACTIVE provider, không credential/config/attempt; versions chưa active. Cấu hình mới INACTIVE; explicit admin activation bật config/default và provider PLATFORM_SMTP. Activation không kiểm chứng SMTP. Deactivation giữ row/credential/provider metadata nhưng chặn delivery.
 
 ## Authorization và delivery
 
@@ -32,9 +32,9 @@ Short PostgreSQL advisory transaction claim bảo vệ concurrent requestId qua 
 
 ## SMTP và credential
 
-SUPER_ADMIN có thể chọn corporate/private DNS/IPv4/IPv6 host hợp lệ, port1..65535; không provider hardcoding. CR/LF/control trong header hoặc rendered subject bị chặn. STARTTLS=require upgrade, SSL_TLS=TLS-on-connect; NONE là unencrypted, không nên dùng production. Certificate/hostname verification giữ nguyên; không protocol logger. Operation deadline30s, dispose/close session; safe failure categories thay raw provider exception.
+SUPER_ADMIN có thể chọn corporate/private DNS/IPv4/IPv6 host hợp lệ, port1..65535. Chỉ PLATFORM_SMTP được cấu hình; bỏ notificationProviderId trong PUT để dùng mặc định. ID catalog SMTP cũ giữ nguyên để tương thích cấu hình/credential đã lưu; response dùng PLATFORM_SMTP. Demo không thể save/activate/test/send. CR/LF/control trong header hoặc rendered subject bị chặn. STARTTLS=require upgrade, SSL_TLS=TLS-on-connect; NONE là unencrypted, không nên dùng production. Certificate/hostname verification giữ nguyên; không protocol logger. Operation deadline30s, dispose/close session; safe failure categories thay raw provider exception.
 
-Credential replacement AES-GCM với fresh nonce, bound config ID/key version; GET chỉ credentialConfigured. Omit/null giữ credential; empty/mask bị từ chối. Decrypt ngay trước transport authentication, không cache/log plaintext; managed strings không đảm bảo wipe hoàn hảo. USER_PASSWORD/APP_PASSWORD dùng credential; OAUTH2 dùng supplied access credential, chưa có acquisition/refresh.
+Credential replacement AES-GCM với fresh nonce, bound config ID/key version; GET chỉ credentialConfigured. Omit/null/empty giữ credential; whitespace-only/mask bị từ chối. Decrypt ngay trước transport authentication, không cache/log plaintext; managed strings không đảm bảo wipe hoàn hảo. NONE không authentication; USER_PASSWORD/APP_PASSWORD dùng SMTP password hoặc App Password. OAUTH2 không được cấu hình trong SMTP global. Chọn NONE loại bỏ username/credential theo constraint hiện có.
 
 POST /api/admin/email-configuration/test kiểm tra saved config, connect/TLS/auth/disconnect; không gửi email hoặc persist verification flag. INACTIVE config có thể test; ACTIVE không đồng nghĩa verified. Limit **10/account/minute/process**, independent buckets, no queue;429 RATE_LIMITED/Retry-After, không gọi transport khi vượt limit.
 

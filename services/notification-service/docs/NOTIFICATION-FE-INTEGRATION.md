@@ -15,9 +15,9 @@ Base `/api/admin/email-configuration`:
 | Method / suffix | Request | Success |
 | --- | --- | --- |
 | GET base | none | 200 `{configured,configuration}`; absent is false/null |
-| GET /providers | none | 200 EMAIL provider options, including status |
+| GET /providers | none | 200 exactly one PLATFORM_SMTP option, including status |
 | PUT base | form below | 200 safe configuration view |
-| POST /activate | `{version}` | 200 ACTIVE/default; enables selected provider metadata |
+| POST /activate | `{version}` | 200 ACTIVE/default; enables global PLATFORM_SMTP metadata |
 | POST /deactivate | `{version}` | 200 INACTIVE, credential retained |
 | POST /test | none | 200 configuration validation + connection/TLS/auth result; no application email sent |
 
@@ -25,23 +25,23 @@ Exact PUT fields:
 
 | Field | UI contract |
 | --- | --- |
-| notificationProviderId | Guid from providers[].notificationProviderId; EMAIL only |
+| notificationProviderId | optional Guid/null; defaults to PLATFORM_SMTP; original SMTP ID remains compatible |
 | version | null on initial create; latest long integer on update |
 | smtpHost | required DNS/IPv4/IPv6 host, ≤255; no scheme/path/CR/LF |
 | smtpPort | integer1..65535; no hardcoded server default |
 | securityMode | NONE / SSL_TLS / STARTTLS |
-| authType | NONE / USER_PASSWORD / APP_PASSWORD / OAUTH2; token refresh not implemented |
+| authType | NONE / USER_PASSWORD / APP_PASSWORD (SMTP/App Password); OAUTH2 rejected |
 | username | nullable ≤320; required for non-NONE auth |
-| credential | optional replacement; omit/null preserves; nonblank1..4096, never trim |
+| credential | optional replacement; omit/null/empty preserves; replacement1..4096, never trim |
 | fromEmail | required valid email ≤320 |
 | fromDisplayName | required1..150; no header controls |
 | replyToEmail | null or valid email ≤320 |
 
-Use string enum values, not integers. Metadata is trimmed; CR/LF/control input is rejected before normalization. Auth NONE requires absent username/credential. Existing secrets cannot be removed/silently cleared; no removal API exists, so transition to NONE with an existing credential is invalid.
+Use string enum values, not integers. Metadata is trimmed; CR/LF/control input is rejected before normalization. Auth NONE clears username/credential to satisfy the existing persistence constraint. First USER_PASSWORD/APP_PASSWORD save requires username and a credential.
 
 GET's configuration and write responses contain: emailConfigurationId, notificationProviderId, providerCode, smtpHost, smtpPort, securityMode, authType, username, credentialConfigured, fromEmail, fromDisplayName, replyToEmail, status, isDefault, version, createdByAccountId, updatedByAccountId, createdAt, updatedAt. No password/ciphertext/key version is returned. Account IDs are output audit data, not editable authority fields.
 
-Credential UX: show an empty replacement input and `Credential configured: Yes/No`. Leave untouched →omit the field or send null. Typing a new secret →send that value once. Clearing the UI input →omit; do not send `""`. Never preload `********`, bullets or a retrieved password; mask-only input is invalid. Avoid logging the request or storing credentials in browser persistence/telemetry.
+Credential UX: show an empty replacement input and `Credential configured: Yes/No`. Leave untouched →omit the field or send null/empty. Typing a new secret →send that value once. Clearing the UI input →omit/null/`""`; saved credential is preserved. Never preload `********`, bullets or a retrieved password; mask-only input is invalid. Avoid logging the request or storing credentials in browser persistence/telemetry.
 
 Version starts0; successful writes and status changes increment it. Always use the returned value. On409 reload current data, show the conflict and let the administrator review/reapply; never auto-overwrite. An unchanged save may still increment version.
 

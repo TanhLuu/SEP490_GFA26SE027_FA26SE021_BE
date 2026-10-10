@@ -9,7 +9,7 @@ public sealed class AdminFault(int status, string code) : Exception(code)
     public string Code { get; } = code;
 }
 
-public sealed record SaveEmailConfiguration(Guid NotificationProviderId, long? Version, string SmtpHost, int SmtpPort,
+public sealed record SaveEmailConfiguration(Guid? NotificationProviderId, long? Version, string SmtpHost, int SmtpPort,
     SmtpSecurityMode SecurityMode, EmailAuthType AuthType, string? Username, string? Credential,
     string FromEmail, string FromDisplayName, string? ReplyToEmail);
 public sealed record ConfigurationVersion(long Version);

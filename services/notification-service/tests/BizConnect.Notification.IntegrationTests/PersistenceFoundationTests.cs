@@ -119,7 +119,7 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
         await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Restart()));
         await using var after = fixture.Context();
         Assert.Equal(5, await after.NotificationTopics.CountAsync()); Assert.Equal(5, await after.NotificationTemplates.CountAsync());
-        Assert.Equal(8, await after.NotificationTemplateVersions.CountAsync()); Assert.Equal(2, await after.NotificationProviders.CountAsync());
+        Assert.Equal(8, await after.NotificationTemplateVersions.CountAsync()); Assert.Single(await after.NotificationProviders.ToListAsync());
         Assert.Equal("Admin body", (await after.NotificationTemplateVersions.SingleAsync(v => v.VersionNo == 1 && v.TemplateVersionId == Guid.Parse("64000000-0000-4000-8000-000000000001"))).BodyTemplate);
         Assert.Equal("Admin template", (await after.NotificationTemplates.SingleAsync(t => t.Code == "EMAIL_VERIFICATION_EMAIL")).Name);
         Assert.Equal(CatalogStatus.INACTIVE, (await after.NotificationTopics.SingleAsync(t => t.Code == "EMAIL_VERIFICATION")).Status);

@@ -56,18 +56,19 @@ public sealed class AdministrationApiTests
         await using var fixture=new PostgresFixture(); await fixture.InitializeAsync();
         await using var host=Host(fixture); using var client=host.CreateClient(); client.DefaultRequestHeaders.Add("X-Test-Actor","SUPER_ADMIN");
         var empty=await Read<ConfigurationState>(await client.GetAsync("/api/admin/email-configuration")); Assert.False(empty.Configured); Assert.Null(empty.Configuration);
-        var providers=await Read<ProviderView[]>(await client.GetAsync("/api/admin/email-configuration/providers")); Assert.Equal(2,providers.Length);
+        var providers=await Read<ProviderView[]>(await client.GetAsync("/api/admin/email-configuration/providers")); Assert.Equal("PLATFORM_SMTP",Assert.Single(providers).ProviderCode);
         var secret=Convert.ToBase64String(RandomNumberGenerator.GetBytes(24));
-        var request=new SaveEmailConfiguration(providers.Single(p=>p.ProviderCode=="SMTP").NotificationProviderId,null,"mail.example.test",2525,
+        var request=new SaveEmailConfiguration(null,null,"mail.example.test",2525,
             SmtpSecurityMode.STARTTLS,EmailAuthType.USER_PASSWORD,"mailer@example.test",secret,"mailer@example.test","BizConnect",null);
-        var created=await Read<EmailConfigurationView>(await client.PutAsJsonAsync("/api/admin/email-configuration",request,Json)); Assert.True(created.CredentialConfigured);
+        var body=System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(request,Json))!.AsObject(); body.Remove("notificationProviderId");
+        var created=await Read<EmailConfigurationView>(await client.PutAsJsonAsync("/api/admin/email-configuration",body,Json)); Assert.True(created.CredentialConfigured);
         var get=await client.GetStringAsync("/api/admin/email-configuration"); Assert.DoesNotContain(secret,get);
         foreach(var hidden in new[]{"credentialCiphertext","credentialKeyVersion","masterKey","password"}) Assert.DoesNotContain(hidden,get);
-        var updated=await Read<EmailConfigurationView>(await client.PutAsJsonAsync("/api/admin/email-configuration",request with {Version=created.Version,Credential=null},Json));
+        var updated=await Read<EmailConfigurationView>(await client.PutAsJsonAsync("/api/admin/email-configuration",request with {Version=created.Version,Credential=""},Json));
         Assert.Equal(1,updated.Version); Assert.True(updated.CredentialConfigured);
         var conflict=await client.PutAsJsonAsync("/api/admin/email-configuration",request with {Version=0,Credential=null},Json);
         Assert.Equal(HttpStatusCode.Conflict,conflict.StatusCode); Assert.Contains("CONCURRENCY_CONFLICT",await conflict.Content.ReadAsStringAsync());
-        foreach(var invalid in new[]{ request with {Version=updated.Version,Credential="********"},request with {Version=updated.Version,Credential=""},
+        foreach(var invalid in new[]{ request with {Version=updated.Version,Credential="********"},request with {Version=updated.Version,Credential=" "},
             request with {Version=updated.Version,Credential=null,SmtpPort=0},request with {Version=updated.Version,Credential=null,FromDisplayName="Name\r\nInjected"},
             request with {Version=updated.Version,Credential=null,NotificationProviderId=Guid.NewGuid()} })
         { var failure=await client.PutAsJsonAsync("/api/admin/email-configuration",invalid,Json); Assert.Equal(HttpStatusCode.BadRequest,failure.StatusCode); Assert.DoesNotContain(secret,await failure.Content.ReadAsStringAsync()); }

@@ -27,9 +27,13 @@ public sealed class AdministrationPolicyTests
         Assert.Throws<AdminFault>(() => AdminValidation.Configuration(e)); e.FromDisplayName = "BizConnect";
         e.FromEmail = "invalid"; Assert.Throws<AdminFault>(() => AdminValidation.Configuration(e)); e.FromEmail = "mailer@example.test";
         e.AuthType = EmailAuthType.USER_PASSWORD; Assert.Equal("EMAIL_CREDENTIAL_REQUIRED", Assert.Throws<AdminFault>(() => AdminValidation.Configuration(e)).Code);
-        e.Username = "mailer@example.test"; e.CredentialCiphertext = new byte[30]; e.CredentialKeyVersion = "unit"; AdminValidation.Configuration(e);
-        foreach (var mask in new[] { "", " ", "********", "••••••••", new string('a', 4097) }) Assert.Throws<AdminFault>(() => AdminValidation.Replacement(mask));
-        AdminValidation.Replacement(null); AdminValidation.Replacement("  preserved spaces  ");
+        e.Username = "mailer@example.test";
+        foreach (var mode in new[] { EmailAuthType.USER_PASSWORD, EmailAuthType.APP_PASSWORD })
+        { e.AuthType = mode; Assert.Equal("EMAIL_CREDENTIAL_REQUIRED", Assert.Throws<AdminFault>(() => AdminValidation.Configuration(e)).Code); }
+        e.AuthType = EmailAuthType.USER_PASSWORD; e.CredentialCiphertext = new byte[30]; e.CredentialKeyVersion = "unit"; AdminValidation.Configuration(e);
+        e.AuthType = EmailAuthType.OAUTH2; Assert.Throws<AdminFault>(() => AdminValidation.Configuration(e)); e.AuthType = EmailAuthType.USER_PASSWORD;
+        foreach (var mask in new[] { " ", "********", "••••••••", new string('a', 4097) }) Assert.Throws<AdminFault>(() => AdminValidation.Replacement(mask));
+        AdminValidation.Replacement(null); AdminValidation.Replacement(""); AdminValidation.Replacement("  preserved spaces  ");
         Assert.Throws<AdminFault>(() => AdminValidation.RawConfiguration(new(e.NotificationProviderId, null, "mail.example.test\r\n", 25,
             SmtpSecurityMode.NONE, EmailAuthType.NONE, null, null, e.FromEmail, e.FromDisplayName, null)));
         foreach (var newline in new[] { "\r", "\n", "\r\n" })

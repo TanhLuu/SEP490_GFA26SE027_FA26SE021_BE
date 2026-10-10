@@ -1,5 +1,5 @@
 {
-  "providers": [ { "id": "65000000-0000-4000-8000-000000000001", "code": "DEMO_SMTP", "name": "Inactive demonstration capability", "channel": "EMAIL" } ],
+  "providers": [],
   "templates": [
     {
       "topicId": "66000000-0000-4000-8000-000000000001", "topicCode": "DEMO_NOTICE", "topicName": "Development notice", "mandatory": false,

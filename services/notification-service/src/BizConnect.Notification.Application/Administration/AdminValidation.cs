@@ -14,7 +14,7 @@ public static class AdminValidation
     {
         try { NotificationRules.Validate(e); }
         catch (ArgumentException) { throw new AdminFault(400, "EMAIL_CONFIGURATION_INVALID"); }
-        if (!Host(e.SmtpHost)) Invalid();
+        if (!Host(e.SmtpHost) || e.AuthType == EmailAuthType.OAUTH2) Invalid();
         if (e.FromDisplayName.Any(char.IsControl) || e.Username?.Any(char.IsControl) == true ||
             !Address(e.FromEmail) || e.ReplyToEmail is not null && !Address(e.ReplyToEmail)) Invalid();
         if (e.AuthType != EmailAuthType.NONE && (string.IsNullOrWhiteSpace(e.Username) || e.CredentialCiphertext is null))
@@ -22,8 +22,8 @@ public static class AdminValidation
     }
     public static void Replacement(string? value)
     {
-        if (value is null) return;
-        // Never trim a password; blank or mask-only UI values are invalid, not instructions to erase it.
+        if (string.IsNullOrEmpty(value)) return;
+        // Null/empty preserves the saved credential. Never trim a replacement password or accept UI masks.
         if (string.IsNullOrWhiteSpace(value) || value.Length > 4096 || value.All(c => c is '*' or '•' or '●'))
             throw new AdminFault(400, "EMAIL_CONFIGURATION_INVALID");
     }
@@ -32,7 +32,7 @@ public static class AdminValidation
         if (new[] { request.SmtpHost, request.Username, request.FromEmail, request.FromDisplayName, request.ReplyToEmail }
             .Any(v => v?.Any(char.IsControl) == true)) Invalid();
         if (!Host(request.SmtpHost?.Trim()) ||
-            request.SmtpPort is < 1 or > 65535 || !Enum.IsDefined(request.SecurityMode) || !Enum.IsDefined(request.AuthType) ||
+            request.SmtpPort is < 1 or > 65535 || !Enum.IsDefined(request.SecurityMode) || !Enum.IsDefined(request.AuthType) || request.AuthType == EmailAuthType.OAUTH2 ||
             string.IsNullOrWhiteSpace(request.FromDisplayName) || request.FromDisplayName.Length > 150 ||
             string.IsNullOrWhiteSpace(request.FromEmail) || request.FromEmail.Length > 320 || !Address(request.FromEmail.Trim()) ||
             request.Username?.Length > 320 || request.ReplyToEmail is not null &&

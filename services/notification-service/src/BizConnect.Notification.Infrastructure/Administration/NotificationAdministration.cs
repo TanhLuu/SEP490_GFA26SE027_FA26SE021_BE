@@ -17,8 +17,9 @@ public sealed class NotificationAdministration(NotificationDbContext db, ICreden
         return new(current is not null, current is null ? null : await View(current, ct));
     }
     public async Task<ProviderView[]> GetProviders(CancellationToken ct) => await db.NotificationProviders.AsNoTracking()
-        .Where(p => p.Channel == NotificationChannel.EMAIL).OrderBy(p => p.ProviderCode)
-        .Select(p => new ProviderView(p.NotificationProviderId, p.ProviderCode, p.Name, p.Status)).ToArrayAsync(ct);
+        .Where(p => p.NotificationProviderId == GlobalSmtp.ProviderId && p.Channel == NotificationChannel.EMAIL &&
+            (p.ProviderCode == GlobalSmtp.ProviderCode || p.ProviderCode == GlobalSmtp.LegacyProviderCode))
+        .Select(p => new ProviderView(p.NotificationProviderId, GlobalSmtp.ProviderCode, p.Name, p.Status)).ToArrayAsync(ct);
     public async Task<EmailConfigurationView> SaveConfiguration(SaveEmailConfiguration request, Guid actor, CancellationToken ct)
     {
         AdminValidation.RawConfiguration(request);
@@ -26,7 +27,7 @@ public sealed class NotificationAdministration(NotificationDbContext db, ICreden
         var current = await Current(ct);
         if (current is null && request.Version is not null || current is not null && current.Version != request.Version)
             throw new AdminFault(409, "CONCURRENCY_CONFLICT");
-        var provider = await Provider(request.NotificationProviderId, ct);
+        var provider = await Provider(request.NotificationProviderId ?? GlobalSmtp.ProviderId, ct);
         AdminValidation.Replacement(request.Credential);
         var now = clock.GetUtcNow();
         var entity = current ?? new EmailConfiguration { EmailConfigurationId = Guid.NewGuid(), CreatedByAccountId = actor,
@@ -37,7 +38,11 @@ public sealed class NotificationAdministration(NotificationDbContext db, ICreden
         entity.Username = request.Username?.Trim(); entity.FromEmail = request.FromEmail?.Trim() ?? "";
         entity.FromDisplayName = request.FromDisplayName?.Trim() ?? ""; entity.ReplyToEmail = request.ReplyToEmail?.Trim();
         entity.UpdatedAt = now; entity.UpdatedByAccountId = current is null ? null : actor;
-        if (request.Credential is not null)
+        if (entity.AuthType == EmailAuthType.NONE)
+        {
+            entity.Username = null; entity.CredentialCiphertext = null; entity.CredentialKeyVersion = null;
+        }
+        else if (!string.IsNullOrEmpty(request.Credential))
         {
             var protectedValue = cipher.Protect(request.Credential, entity.EmailConfigurationId);
             entity.CredentialCiphertext = protectedValue.Ciphertext; entity.CredentialKeyVersion = protectedValue.KeyVersion;
@@ -54,14 +59,14 @@ public sealed class NotificationAdministration(NotificationDbContext db, ICreden
         await using var tx = await Lock(ct);
         var entity = await Current(ct) ?? throw new AdminFault(404, "EMAIL_CONFIGURATION_NOT_FOUND");
         if (request.Version != entity.Version) throw new AdminFault(409, "CONCURRENCY_CONFLICT");
-        var provider = await Provider(entity.NotificationProviderId, ct);
+        var provider = active ? await Provider(entity.NotificationProviderId, ct) : null;
         entity.Status = active ? CatalogStatus.ACTIVE : CatalogStatus.INACTIVE;
         entity.IsDefault = active; entity.UpdatedByAccountId = actor; entity.UpdatedAt = clock.GetUtcNow();
         if (active)
         {
             AdminValidation.Configuration(entity);
-            // Enabling the selected EMAIL capability metadata does not test SMTP transport.
-            provider.Status = CatalogStatus.ACTIVE;
+            // Activation enables only the global SMTP transport; connection testing remains explicit.
+            provider!.Status = CatalogStatus.ACTIVE;
         }
         await Save(ct); await tx.CommitAsync(ct);
         return await View(entity, ct);
@@ -136,7 +141,9 @@ public sealed class NotificationAdministration(NotificationDbContext db, ICreden
     private Task<EmailConfiguration?> Current(CancellationToken ct) => db.EmailConfigurations.OrderByDescending(e => e.Status == CatalogStatus.ACTIVE)
         .ThenByDescending(e => e.UpdatedAt).ThenBy(e => e.EmailConfigurationId).FirstOrDefaultAsync(ct);
     private async Task<NotificationProvider> Provider(Guid id, CancellationToken ct) =>
-        await db.NotificationProviders.SingleOrDefaultAsync(p => p.NotificationProviderId == id && p.Channel == NotificationChannel.EMAIL, ct)
+        await db.NotificationProviders.SingleOrDefaultAsync(p => p.NotificationProviderId == id && p.NotificationProviderId == GlobalSmtp.ProviderId &&
+            p.Channel == NotificationChannel.EMAIL &&
+            (p.ProviderCode == GlobalSmtp.ProviderCode || p.ProviderCode == GlobalSmtp.LegacyProviderCode), ct)
         ?? throw new AdminFault(400, "EMAIL_PROVIDER_INVALID");
     private async Task<NotificationTemplate> Template(Guid id, CancellationToken ct) =>
         await db.NotificationTemplates.SingleOrDefaultAsync(t => t.NotificationTemplateId == id && db.NotificationTemplateVersions.Any(v =>
@@ -144,8 +151,8 @@ public sealed class NotificationAdministration(NotificationDbContext db, ICreden
         ?? throw new AdminFault(404, "EMAIL_TEMPLATE_NOT_FOUND");
     private async Task<EmailConfigurationView> View(EmailConfiguration e, CancellationToken ct)
     {
-        var provider = await Provider(e.NotificationProviderId, ct);
-        return new(e.EmailConfigurationId, e.NotificationProviderId, provider.ProviderCode, e.SmtpHost, e.SmtpPort, e.SecurityMode, e.AuthType,
+        var provider = await db.NotificationProviders.SingleAsync(p => p.NotificationProviderId == e.NotificationProviderId, ct);
+        return new(e.EmailConfigurationId, e.NotificationProviderId, e.NotificationProviderId == GlobalSmtp.ProviderId ? GlobalSmtp.ProviderCode : provider.ProviderCode, e.SmtpHost, e.SmtpPort, e.SecurityMode, e.AuthType,
             e.Username, e.CredentialCiphertext is not null, e.FromEmail, e.FromDisplayName, e.ReplyToEmail, e.Status, e.IsDefault,
             e.Version, e.CreatedByAccountId, e.UpdatedByAccountId, e.CreatedAt, e.UpdatedAt);
     }

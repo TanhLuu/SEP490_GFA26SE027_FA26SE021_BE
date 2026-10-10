@@ -17,9 +17,10 @@ public sealed class MembershipInvitationEmailTests
     private sealed class MemoryTransport : IEmailTransport
     {
         public List<TransientEmail> Messages { get; } = [];
+        public List<EmailConnection> Connections { get; } = [];
         public Task<EmailTransportResult> VerifyAsync(EmailConnection configuration, CancellationToken ct) => Task.FromResult(new EmailTransportResult(TransportCategory.Success));
         public Task<EmailTransportResult> SendAsync(EmailConnection configuration, TransientEmail message, CancellationToken ct)
-        { Messages.Add(message); return Task.FromResult(new EmailTransportResult(TransportCategory.Success)); }
+        { Connections.Add(configuration); Messages.Add(message); return Task.FromResult(new EmailTransportResult(TransportCategory.Success)); }
     }
     [Fact]
     public async Task Company_only_template_trust_idempotency_and_safe_delivery_preserve_IAM_boundary()
@@ -47,7 +48,7 @@ public sealed class MembershipInvitationEmailTests
         var first = await client.PostAsJsonAsync(path, request, Json); Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         var result = (await first.Content.ReadFromJsonAsync<EmailDeliveryResult>(Json))!; Assert.Equal(DeliveryStatus.SENT, result.Status);
         var replay = (await (await client.PostAsJsonAsync(path, request, Json)).Content.ReadFromJsonAsync<EmailDeliveryResult>(Json))!;
-        Assert.Equal(result.DeliveryAttemptId, replay.DeliveryAttemptId); Assert.Single(transport.Messages);
+        Assert.Equal(result.DeliveryAttemptId, replay.DeliveryAttemptId); Assert.Single(transport.Messages); Assert.Equal(GlobalSmtp.ProviderId, Assert.Single(transport.Connections).ProviderId);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/internal/email-deliveries", request, Json)).StatusCode);
         var wrongTemplate = new InternalEmailDelivery { RequestId = Guid.NewGuid(), TemplateCode = "PASSWORD_RESET" };
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(path, wrongTemplate, Json)).StatusCode);
