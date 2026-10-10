@@ -30,7 +30,7 @@ public sealed class TenantActivationApiTests
             useRelationalDatabase: true);
         factory.Clock.SetUtcNow(ApprovalTime);
         var applicantId = Guid.NewGuid();
-        using var applicant = factory.CreateAuthenticatedClient(accountId: applicantId);
+        using var applicant = factory.CreateAuthenticatedClient(superAdmin: true, accountId: applicantId);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
         var approved = await CreateApprovedTenantAsync(applicant, admin);
         var tenantId = approved.Tenant.TenantId;
@@ -285,7 +285,6 @@ public sealed class TenantActivationApiTests
             {
                 VersionNo = 1,
                 PriceAmount = 500000m,
-                Currency = "VND",
                 BillingPeriod = BillingPeriod.MONTHLY,
                 EffectiveFrom = ApprovalTime.AddDays(-1),
                 Features = [],

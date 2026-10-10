@@ -16,6 +16,13 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 public sealed class AdminTenantsController(IMediator mediator)
     : ControllerBase
 {
+    [HttpPost]
+    public async Task<ActionResult<ManagedTenantCreated>> Create(CreateManagedTenantRequest request, CancellationToken ct)
+    {
+        var result = await mediator.Send(new CreateManagedTenantCommand(request), ct);
+        return CreatedAtAction(nameof(GetById), new { tenantId = result.TenantId }, result);
+    }
+
     [HttpGet]
     [ProducesResponseType<PagedResponse<TenantSummaryResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]

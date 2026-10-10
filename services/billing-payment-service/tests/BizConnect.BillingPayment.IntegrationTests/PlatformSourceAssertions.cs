@@ -17,7 +17,7 @@ public sealed class PlatformSourceAssertions(PostgreSqlFixture fixture)
         await using var api = new PaymentApi(database, provider, company, settings);
         const string route = "/api/internal/billing/platform-subscription-invoices";
         var request = new { subscriptionId = Guid.NewGuid(), tenantId = BillingApi.TenantA, planVersionId = Guid.NewGuid(),
-            amount = 500000, currency = "VND", billingPeriod = "MONTHLY", operation = "INITIAL", dueAt = DateTimeOffset.UtcNow.AddDays(14) };
+            amount = 500000, billingPeriod = "MONTHLY", operation = "INITIAL", dueAt = DateTimeOffset.UtcNow.AddDays(14) };
         using var permitted = api.Client(platform.Token(service: "platform-tenant-service", tenant: BillingApi.TenantA,
             scope: "billing.platform-subscription.create billing.platform-subscription.read billing.platform-subscription.pay"));
         var created = await permitted.PostAsJsonAsync(route, request);
@@ -28,7 +28,7 @@ public sealed class PlatformSourceAssertions(PostgreSqlFixture fixture)
             $"/api/billing/invoices/{createdInvoice.GetProperty("invoiceId").GetGuid()}/void?tenantId={request.tenantId}",
             new { version = createdInvoice.GetProperty("version").GetInt64(), reason = "Attempted Platform source edit" })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await permitted.PostAsJsonAsync(route, request)).StatusCode);
-        var changed = new { request.subscriptionId, request.tenantId, request.planVersionId, amount = 1, request.currency, request.billingPeriod, request.operation, request.dueAt };
+        var changed = new { request.subscriptionId, request.tenantId, request.planVersionId, amount = 1, request.billingPeriod, request.operation, request.dueAt };
         Assert.Equal(HttpStatusCode.Conflict, (await permitted.PostAsJsonAsync(route, changed)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await permitted.GetAsync(route + "/by-source/" + request.subscriptionId + "?tenantId=" + request.tenantId)).StatusCode);
         using var wrongKey = api.Client(company.Token(service: "platform-tenant-service", tenant: BillingApi.TenantA, scope: "billing.platform-subscription.create"));

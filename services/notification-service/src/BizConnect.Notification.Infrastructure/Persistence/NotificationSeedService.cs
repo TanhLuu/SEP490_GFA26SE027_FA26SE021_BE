@@ -54,9 +54,9 @@ public sealed class NotificationSeedService(NotificationDbContext db, IConfigura
                 }
                 foreach (var content in definition.Versions)
                     if (!await db.NotificationTemplateVersions.AnyAsync(v => v.NotificationTemplateId == template.NotificationTemplateId &&
-                        v.VersionNo == content.Number && v.Channel == content.Channel && v.Locale == content.Locale, ct))
+                        v.VersionNo == content.Number && v.Channel == content.Channel, ct))
                         db.NotificationTemplateVersions.Add(new() { TemplateVersionId = content.Id, NotificationTemplateId = template.NotificationTemplateId,
-                            VersionNo = content.Number, Channel = content.Channel, Locale = content.Locale,
+                            VersionNo = content.Number, Channel = content.Channel,
                             SubjectTemplate = content.Subject, BodyTemplate = content.Body, CreatedAt = now });
             }
             // Never seed EmailConfiguration or a secret. Missing SMTP is an expected NOT_CONFIGURED state.
@@ -69,7 +69,7 @@ public sealed class NotificationSeedService(NotificationDbContext db, IConfigura
     private sealed record ProviderData(Guid Id, string Code, string Name, NotificationChannel Channel);
     private sealed record TemplateData(Guid TopicId, string TopicCode, string TopicName, bool Mandatory,
         Guid Id, string Code, string Name, VersionData[] Versions);
-    private sealed record VersionData(Guid Id, int Number, NotificationChannel Channel, string Locale, string? Subject, string Body);
+    private sealed record VersionData(Guid Id, int Number, NotificationChannel Channel, string? Subject, string Body);
 }
 
 public sealed class NotificationSeedStartup(IServiceScopeFactory scopes) : IHostedService

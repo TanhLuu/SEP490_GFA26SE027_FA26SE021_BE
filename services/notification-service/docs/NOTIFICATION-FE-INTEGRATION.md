@@ -71,20 +71,19 @@ Base `/api/admin/email-templates`:
 | GET base | none | 200 array |
 | GET /{templateId} | none | 200 detail |
 | GET /{templateId}/versions | none | 200 EMAIL history |
-| POST /{templateId}/versions | `{locale,subjectTemplate,bodyTemplate}` | 201 new inactive version |
-| POST /{templateId}/versions/{versionId}/activate | `{expectedActiveVersionId}` | 200 active version; null only when no active version in target locale |
+| POST /{templateId}/versions | `{subjectTemplate,bodyTemplate}` | 201 new inactive version |
+| POST /{templateId}/versions/{versionId}/activate | `{expectedActiveVersionId}` | 200 active version; null only when no active system version |
 
-Template detail: notificationTemplateId, code, name, status, allowedPlaceholders, requiredPlaceholders, versions. Version fields: templateVersionId, versionNo, channel, locale, subjectTemplate, bodyTemplate, isActive, createdAt, activatedAt. List shows code/name/status and active version per locale; detail shows history, content and variable policy. Only EMAIL versions are exposed; the Development IN_APP record remains in the database.
+Template detail: notificationTemplateId, code, name, status, allowedPlaceholders, requiredPlaceholders, versions. Version fields: templateVersionId, versionNo, channel, subjectTemplate, bodyTemplate, isActive, createdAt, activatedAt. List shows code/name/status and active system email version; detail shows history, content and variable policy. Only EMAIL versions are exposed; the Development IN_APP record remains in the database.
 
-Editing creates a new version; there is no in-place edit/delete, draft editor, template create/deactivate or full rendering API. The API allocates N+1 per template/EMAIL/locale; never calculate/submit the number. Only one active version per locale. Activation compares expectedActiveVersionId; concurrent stale changes return409. Keep historical versions visible and read-only, including first activatedAt.
+Editing creates a new version; there is no in-place edit/delete, draft editor, template create/deactivate or full rendering API. The API allocates N+1 per template/EMAIL; never calculate/submit the number. The database and activation enforce one active EMAIL version per template. Activation compares expectedActiveVersionId; concurrent stale changes return409. Keep historical versions visible and read-only, including first activatedAt.
 
-Subject required1..300 with no controls; body required1..100000; one bodyTemplate field holds content, not separate HTML/text fields. Locale ≤20, language-tag format; use the existing locale from the GET response when editing an existing variant. Locale/placeholder identity is case-sensitive.
+Subject required1..300 with no controls; body required1..100000; one bodyTemplate field holds content, not separate HTML/text fields. Templates and delivery have no locale field. All versions remain visible/read-only and may be explicitly activated. Placeholder identity remains case-sensitive.
 
 Variables use exact case-sensitive {{variable}} syntax. Verification/reset allow displayName/actionUrl/expiresAt and require actionUrl/expiresAt. Invitation also allows inviterDisplayName/roleName and legacy associationName; only actionUrl/expiresAt are catalog-required. Every placeholder actually used by a version must still be supplied. IAM owns inviter/role metadata but not Association names: create a new adapted DB version instead of inventing associationName or overwriting history. DEMO_NOTICE allows displayName. Prefer returned variable catalog over UI duplication. Renderer uses encoded replacement, no scripting; passive HTML and HTTPS URL rules remain. FE displays content as inert text; no public send contract exists.
 
 ```json
 {
-  "locale": "vi-VN",
   "subjectTemplate": "Thông báo bảo mật",
   "bodyTemplate": "Xin chào {{displayName}}, mở {{actionUrl}} trước {{expiresAt}}."
 }
@@ -121,3 +120,11 @@ External SMTP/mailbox NOT VERIFIED; required credentials are operator configurat
 **Notification uses gRPC with IAM: NO.** Source/project/generated-package audit finds no gRPC packages, .proto, AddGrpc/MapGrpcService, GrpcChannel/CallInvoker or application/grpc configuration. Admin authority: HttpClient JSON GET `/api/accounts/me` and GET `/api/accounts/me/permissions?scopeType=PLATFORM`; inbound delivery: protected controller POST `/api/internal/email-deliveries`, hidden from Swagger. Both boundaries are REST/HTTP(S), not gRPC. HTTPS required outside Development by existing auth policy. IAM caller is a separate IAM Infrastructure HTTP adapter; Notification has no IAM project reference or direct iam_db access.
 
 Local prerequisite: `dotnet dev-certs https --check --trust` checks only; if needed, the developer runs `dotnet dev-certs https --trust` to install trust. This audit found an already trusted certificate and did not install trust/export a private key. Docker requires an externally supplied readable PFX and password: NOTIFICATION_HTTPS_CERT_PATH / NOTIFICATION_HTTPS_CERT_PASSWORD, represented in docs only as <NOTIFICATION_HTTPS_CERT_PATH> / <NOTIFICATION_HTTPS_CERT_PASSWORD>. Mount read-only at /https/notification.pfx, grant container app least-privilege read access; never put key/password in image, source, appsettings or report. **Docker HTTPS runtime: BLOCKED — DEVELOPMENT CERTIFICATE NOT SUPPLIED.** No TLS-validation bypass.
+
+## Locale removal migration
+
+Migration `20261010070745_RemoveTemplateLocale` removes `notification_template_version.locale`, its checks and the locale component of both unique indexes. The immutable-history trigger is updated. IDs, version numbers, content, activation state/timestamps and delivery records are preserved. No language default/configuration is needed.
+
+The migration fails before changing schema if existing translations would collide by template/channel/version number or if multiple versions are active for one template/channel; an operator must reconcile that data explicitly. Down restores a valid vi-VN metadata column but cannot recover languages deleted by Up. Keep a metadata backup if rollback language fidelity matters.
+
+REST producers no longer send locale. gRPC field 3 and the name locale are reserved and must never be reused. Restart/deploy Notification, IAM and Company together so old REST clients do not continue sending retired fields. Service trust, template whitelist, SMTP encryption, correlation and idempotency are unchanged.

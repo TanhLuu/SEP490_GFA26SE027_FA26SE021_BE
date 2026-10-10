@@ -10,13 +10,13 @@ public sealed class EmailDeliveryService(IEmailDeliveryStore store, SafeTemplate
         try
         {
             renderer.ValidateRequest(request);
-            var identity = new DeliveryIdentity(request.RequestId, request.RecipientAccountId, request.TemplateCode, request.Locale);
+            var identity = new DeliveryIdentity(request.RequestId, request.RecipientAccountId, request.TemplateCode);
             var existing = await store.FindAsync(identity, ct);
             if (existing is not null) return existing;
             var configuration = await store.GetActiveConfigurationAsync(ct);
-            var template = await store.GetActiveTemplateAsync(request.TemplateCode, request.Locale, ct);
+            var template = await store.GetActiveTemplateAsync(request.TemplateCode, ct);
             var message = renderer.Render(template, request);
-            var claim = await store.ClaimAsync(new(request.RequestId, request.RecipientAccountId, request.TemplateCode, request.Locale,
+            var claim = await store.ClaimAsync(new(request.RequestId, request.RecipientAccountId, request.TemplateCode,
                 template.TopicId, template.VersionId, configuration.ProviderId), ct);
             if (claim.Existing is not null) return claim.Existing;
             var attemptId = claim.ClaimedAttemptId!.Value;

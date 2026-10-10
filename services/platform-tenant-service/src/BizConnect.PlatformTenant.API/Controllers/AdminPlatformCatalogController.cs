@@ -14,6 +14,21 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 public sealed class AdminPlatformCatalogController(IMediator mediator)
     : ControllerBase
 {
+    [HttpGet("catalog-capabilities")]
+    public async Task<ActionResult<ImplementedCatalogResponse>> Capabilities(CancellationToken ct) =>
+        Ok(await mediator.Send(new GetImplementedCatalogQuery(), ct));
+
+    [HttpGet("plans/{planId:guid}")]
+    public async Task<ActionResult<PlatformPlanDetailResponse>> Plan(Guid planId, CancellationToken ct) =>
+        Ok(await mediator.Send(new GetAdminPlanDetailQuery(planId), ct));
+
+    [HttpDelete("features/{featureId:guid}")]
+    public async Task<IActionResult> DeleteFeature(Guid featureId, CancellationToken ct)
+    { await mediator.Send(new DeleteCatalogDefinitionCommand(featureId, true), ct); return NoContent(); }
+
+    [HttpDelete("quotas/{quotaId:guid}")]
+    public async Task<IActionResult> DeleteQuota(Guid quotaId, CancellationToken ct)
+    { await mediator.Send(new DeleteCatalogDefinitionCommand(quotaId, false), ct); return NoContent(); }
     [HttpGet("plans")]
     [ProducesResponseType<IReadOnlyList<PlatformPlanResponse>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<PlatformPlanResponse>>> GetPlans(

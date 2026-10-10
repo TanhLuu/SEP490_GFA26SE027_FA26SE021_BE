@@ -160,6 +160,7 @@ public sealed partial class AdministrationWorkflowTests
 
     [Theory]
     [InlineData("suspend", "reactivate")]
+    [InlineData("deactivate", "reactivate")]
     [Trait("Suite", "API")]
     public async Task Api_admin_state_change_revokes_old_jwt_refresh_and_enforces_login_status(string action, string restore)
     {
@@ -170,7 +171,7 @@ public sealed partial class AdministrationWorkflowTests
         var login = await ApiLogin(target.Account);
         using var client = login.Client;
         var detail = (await admin.GetFromJsonAsync<AdminAccountDetail>($"/api/admin/accounts/{target.Account.AccountId}", Json))!;
-        var response = await admin.PostAsJsonAsync($"/api/admin/accounts/{target.Account.AccountId}/{action}", new { reason = "Security investigation", version = detail.Account.Version });
+        var response = await admin.PostAsJsonAsync($"/api/admin/accounts/{target.Account.AccountId}/{action}", new { version = detail.Account.Version });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var changed = (await response.Content.ReadFromJsonAsync<AdminAccountView>(Json))!;
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/accounts/me")).StatusCode);
@@ -186,18 +187,13 @@ public sealed partial class AdministrationWorkflowTests
             Assert.All(await db.RefreshTokens.Where(t => db.Sessions.Any(s => s.SessionId == t.SessionId && s.AccountId == target.Account.AccountId)).ToListAsync(), t => Assert.NotNull(t.RevokedAt));
         }
 
-        var restored = await admin.PostAsJsonAsync($"/api/admin/accounts/{target.Account.AccountId}/{restore}", new { reason = "Review complete", version = changed.Version });
-        if (action == "deactivate")
-        {
-            Assert.Equal(HttpStatusCode.Conflict, restored.StatusCode);
-            Assert.Equal("INVALID_ACCOUNT_STATE_TRANSITION", await Error(restored));
-        }
-        else
-        {
-            Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
-            var nextLogin = await ApiLogin(target.Account);
-            nextLogin.Client.Dispose();
-        }
+        var restored = await admin.PostAsJsonAsync($"/api/admin/accounts/{target.Account.AccountId}/{restore}", new { version = changed.Version });
+        Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
+        var nextLogin = await ApiLogin(target.Account);
+        nextLogin.Client.Dispose();
+        // Restoring the account never resurrects credentials for the old session.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/accounts/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = login.Tokens.RefreshToken })).StatusCode);
 
         var list = await admin.GetFromJsonAsync<Page<AdminAccountView>>("/api/admin/accounts?pageSize=1", Json);
         Assert.Single(list!.Items);

@@ -7,8 +7,8 @@ namespace BizConnect.BillingPayment.Application.Payments;
 
 public sealed record CreatePaymentIntent(Guid ClientRequestId);
 public sealed record PaymentIntentView(Guid PaymentIntentId, Guid InvoiceId, Guid ClientRequestId, decimal RequestedAmount,
-    string Currency, PaymentIntentStatus Status, string? ProviderReference, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
-public sealed record InvoicePaymentView(Guid InvoiceId, InvoiceStatus Status, string Currency, decimal TotalAmount,
+    PaymentIntentStatus Status, string? ProviderReference, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+public sealed record InvoicePaymentView(Guid InvoiceId, InvoiceStatus Status, decimal TotalAmount,
     decimal PaidAmount, decimal RemainingAmount, DateTimeOffset? PaidAt, long Version);
 public sealed record PaymentStatusView(PaymentIntentView Intent, InvoicePaymentView Invoice);
 public sealed record PaymentLaunch(PaymentIntentView Intent, string? PayUrl = null);

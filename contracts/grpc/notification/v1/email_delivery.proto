@@ -17,7 +17,8 @@ message EmailVariableItem {
 message DeliverEmailRequest {
   string request_id = 1;
   string template_code = 2;
-  string locale = 3;
+  reserved 3;
+  reserved "locale";
   string recipient_account_id = 4;
   string recipient_email = 5;
   string recipient_display_name = 6;

@@ -8,20 +8,17 @@ public sealed class PlanVersionFeature
     {
     }
 
-    internal PlanVersionFeature(Guid planVersionId, Guid featureId, bool isEnabled)
+    internal PlanVersionFeature(Guid planVersionId, Guid featureId)
     {
         Guard.NotEmpty(planVersionId, nameof(PlanVersionId));
         Guard.NotEmpty(featureId, nameof(FeatureId));
         PlanVersionId = planVersionId;
         FeatureId = featureId;
-        IsEnabled = isEnabled;
     }
 
     public Guid PlanVersionId { get; private set; }
 
     public Guid FeatureId { get; private set; }
-
-    public bool IsEnabled { get; private set; }
 
     public PlanVersion PlanVersion { get; private set; } = null!;
 

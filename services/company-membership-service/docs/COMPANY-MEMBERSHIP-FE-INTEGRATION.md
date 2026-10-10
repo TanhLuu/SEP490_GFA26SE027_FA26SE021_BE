@@ -161,7 +161,7 @@ AA own TENANT: POST /api/association/tenants/{tenantId}/membership-applications/
   "membershipFeeDueAt": "<FUTURE_UTC_TIMESTAMP_Z_OR_+00:00>"
 }
 ```
-Due optional khi free, required UTC/future khi Billing có đúng1 applicable rule; UI không tự áp +7/+30 ngày. Fee lookup 0→free ACTIVE;1→paid PENDING_FEE;>1→409 BILLING_POLICY_AMBIGUOUS; auth/outage→503 chưa approve. Price/currency do Billing owns; không gửi amount/currency/invoiceId/paymentStatus/provider.
+Due optional khi free, required UTC/future khi Billing có đúng1 applicable rule; UI không tự áp +7/+30 ngày. Fee lookup 0→free ACTIVE;1→paid PENDING_FEE;>1→409 BILLING_POLICY_AMBIGUOUS; auth/outage→503 chưa approve. Price do Billing owns; không gửi amount/invoiceId/paymentStatus/provider.
 
 200 response {application,membership,invoiceProvisioningStatus}. NOT_REQUIRED=free/ACTIVE/null invoice; PROVISIONED=paid/PENDING_FEE/UUID invoice; BILLING_* failure có thể là **local APPROVED/PENDING_FEE đã commit**, invoice null. Không hiển thị toàn bộ approval thất bại hoặc payment thành công. Lost response: reload application và membership, không blind replay approval.
 

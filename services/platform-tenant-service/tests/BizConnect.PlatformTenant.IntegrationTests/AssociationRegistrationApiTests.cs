@@ -65,7 +65,7 @@ public sealed class AssociationRegistrationApiTests
         await using var factory = CreateFactory();
         factory.Clock.SetUtcNow(Now);
         var applicantId = Guid.NewGuid();
-        using var applicant = factory.CreateAuthenticatedClient(accountId: applicantId);
+        using var applicant = factory.CreateAuthenticatedClient(superAdmin: true, accountId: applicantId);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
         using var normalUser = factory.CreateAuthenticatedClient();
         using var unauthenticated = factory.CreateClient();
@@ -287,7 +287,6 @@ public sealed class AssociationRegistrationApiTests
             {
                 VersionNo = 1,
                 PriceAmount = 500000m,
-                Currency = "VND",
                 BillingPeriod = BillingPeriod.MONTHLY,
                 EffectiveFrom = effectiveFrom,
                 EffectiveTo = effectiveTo,

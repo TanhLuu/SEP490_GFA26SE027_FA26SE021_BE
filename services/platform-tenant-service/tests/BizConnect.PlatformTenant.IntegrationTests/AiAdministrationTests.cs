@@ -1,0 +1,141 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using BizConnect.PlatformTenant.Application.AiAdministration;
+using BizConnect.PlatformTenant.Infrastructure.Identity;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+using Xunit;
+
+namespace BizConnect.PlatformTenant.IntegrationTests;
+
+public sealed class AiAdministrationTests
+{
+    private const string Prefix = "/api/admin/platform/ai";
+    [Fact]
+    public async Task PublicBridge_UsesLiveSuperAdminAuthority_ValidatesTenantAndDtos_AndPreservesSafeErrors()
+    {
+        using var rsa = RSA.Create(2048);
+        var path = Path.GetTempFileName(); await File.WriteAllTextAsync(path, rsa.ExportPkcs8PrivateKeyPem());
+        try
+        {
+            var upstream = new FakeAi(rsa) { ExpectedTime = new(2027, 11, 1, 8, 0, 0, DateTimeKind.Utc) };
+            await using var host = new PlatformTenantWebApplicationFactory(true);
+            host.Clock.SetUtcNow(new(2027, 11, 1, 8, 0, 0, TimeSpan.Zero));
+            host.ConfigureIntegration = builder => builder.ConfigureServices(services => services
+                .AddHttpClient<IAiAdministrationClient, AiAdministrationClient>().ConfigurePrimaryHttpMessageHandler(() => upstream));
+            host.ConfigureIntegration += builder => builder.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["AiEntitlement:BaseUrl"] = "https://ai.tests/", ["AiEntitlement:AllowedAuthority"] = "ai.tests",
+                ["AiServiceAuthentication:Issuer"] = "test-issuer", ["AiServiceAuthentication:Audience"] = "test-ai",
+                ["AiServiceAuthentication:KeyId"] = "platform-admin", ["AiServiceAuthentication:PrivateKeyPath"] = path
+            }));
+            using var anonymous = host.CreateClient(); using var other = host.CreateAuthenticatedClient();
+            using var sa = host.CreateAuthenticatedClient(superAdmin: true);
+            foreach (var route in new[] { "/providers", "/models", $"/tenants/{Guid.NewGuid()}/configuration", $"/tenants/{Guid.NewGuid()}/token-usage" })
+            {
+                Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(Prefix + route)).StatusCode);
+                Assert.Equal(HttpStatusCode.Forbidden, (await other.GetAsync(Prefix + route)).StatusCode);
+            }
+            foreach (var route in new[] { "/providers/local", "/models/chat", $"/tenants/{Guid.NewGuid()}/configuration" })
+            {
+                Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PutAsJsonAsync(Prefix + route, new { })).StatusCode);
+                Assert.Equal(HttpStatusCode.Forbidden, (await other.PutAsJsonAsync(Prefix + route, new { })).StatusCode);
+            }
+            var providers = await sa.GetAsync(Prefix + "/providers"); Assert.Equal(HttpStatusCode.OK, providers.StatusCode);
+            var text = await providers.Content.ReadAsStringAsync(); Assert.Contains("displayName", text); Assert.DoesNotContain("extraSecret", text);
+            Assert.Equal(HttpStatusCode.OK, (await sa.PutAsJsonAsync(Prefix + "/providers/local", new AiProviderRequest("Local", "LOCAL", "OPENAI_COMPATIBLE", "http://localhost:11434/v1", null, false))).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await sa.GetAsync(Prefix + "/models")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await sa.PutAsJsonAsync(Prefix + "/models/chat", new AiModelRequest("local", "Chat", "qwen", "CHAT", 4096, 512, true))).StatusCode);
+            var before = upstream.Calls;
+            Assert.Equal(HttpStatusCode.NotFound, (await sa.GetAsync(Prefix + $"/tenants/{Guid.NewGuid()}/configuration")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await sa.PutAsJsonAsync(Prefix + "/providers/invalid", new AiProviderRequest("", "FAKE", "OPENAI_COMPATIBLE", "x", "plaintext", true))).StatusCode);
+            Assert.Equal(before, upstream.Calls);
+            var setup = await TenantOperationsApiTests.CreateActiveTenantAsync(host, sa, sa, false);
+            upstream.Tenant = setup.TenantId;
+            var target = Prefix + $"/tenants/{setup.TenantId}/configuration";
+            Assert.Equal(HttpStatusCode.OK, (await sa.GetAsync(target)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await sa.PutAsJsonAsync(target, new AiTenantRequest("local", "chat", true, 512, 10000, 100000))).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await sa.GetAsync(Prefix + $"/tenants/{setup.TenantId}/token-usage")).StatusCode);
+            upstream.Status = HttpStatusCode.Conflict;
+            var conflict = await sa.PutAsJsonAsync(Prefix + "/models/chat", new AiModelRequest("local", "Chat", "changed", "CHAT", null, null, true));
+            Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+            Assert.Contains("AI_ADMIN_HISTORICAL_IDENTITY_CONFLICT", await conflict.Content.ReadAsStringAsync());
+            upstream.Status = HttpStatusCode.Unauthorized;
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await sa.GetAsync(Prefix + "/providers")).StatusCode);
+            upstream.Status = HttpStatusCode.OK; upstream.WrongTenant = true;
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await sa.GetAsync(target)).StatusCode);
+            before = upstream.Calls; host.RevokeClient(sa);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await sa.GetAsync(Prefix + "/providers")).StatusCode); Assert.Equal(before, upstream.Calls);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task Transport_RejectsUnsafeDestinationsAndNonJson_WithoutExposingBody()
+    {
+        var fake = new FakeAi(RSA.Create(2048));
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
+            ["AiEntitlement:BaseUrl"] = "http://ai.tests/", ["AiEntitlement:AllowedAuthority"] = "ai.tests",
+            ["ASPNETCORE_ENVIRONMENT"] = "Production", ["AiEntitlement:AllowLocalHttp"] = "true" }).Build();
+        var client = new AiAdministrationClient(new HttpClient(fake), config, TimeProvider.System);
+        var failure = await Assert.ThrowsAsync<AiAdministrationFailure>(() => client.SendAsync(AiAdminOperation.Providers, null, null, null, "test", default));
+        Assert.Equal(503, failure.Status); Assert.Equal(0, fake.Calls);
+        using var rsa = RSA.Create(2048); var path = Path.GetTempFileName(); await File.WriteAllTextAsync(path, rsa.ExportPkcs8PrivateKeyPem());
+        try
+        {
+            config["AiEntitlement:BaseUrl"] = "https://ai.tests/"; config["AiServiceAuthentication:Issuer"] = "test-issuer";
+            config["AiServiceAuthentication:Audience"] = "test-ai"; config["AiServiceAuthentication:KeyId"] = "platform-admin";
+            config["AiServiceAuthentication:PrivateKeyPath"] = path;
+            var handler = new FakeAi(rsa) { Html = true };
+            failure = await Assert.ThrowsAsync<AiAdministrationFailure>(() => new AiAdministrationClient(new HttpClient(handler), config, TimeProvider.System)
+                .SendAsync(AiAdminOperation.Providers, null, null, null, "test", default));
+            Assert.Equal("AI_ADMIN_INVALID_RESPONSE", failure.Code); Assert.DoesNotContain("sensitive", failure.Message);
+        }
+        finally { File.Delete(path); }
+    }
+
+    private sealed class FakeAi(RSA rsa) : HttpMessageHandler
+    {
+        public int Calls; public Guid Tenant; public bool WrongTenant; public bool Html;
+        public DateTime? ExpectedTime;
+        public HttpStatusCode Status = HttpStatusCode.OK;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Calls++;
+            var token = request.Headers.Authorization!.Parameter!;
+            var validated = await new JsonWebTokenHandler().ValidateTokenAsync(token, new TokenValidationParameters {
+                ValidIssuer = "test-issuer", ValidAudience = "test-ai", IssuerSigningKey = new RsaSecurityKey(rsa),
+                ValidAlgorithms = [SecurityAlgorithms.RsaSha256], ValidateLifetime = false });
+            Assert.True(validated.IsValid); var jwt = new JsonWebToken(token);
+            Assert.Equal("platform-tenant-service", jwt.Subject); Assert.Equal("platform-admin", jwt.Kid);
+            // The test host uses a deterministic business clock; validate its explicit JWT window.
+            Assert.Equal(TimeSpan.FromSeconds(120), jwt.ValidTo - jwt.ValidFrom);
+            if (ExpectedTime is not null) Assert.Equal(ExpectedTime.Value, jwt.ValidFrom);
+            Assert.Single(request.Headers.GetValues("X-Correlation-Id"));
+            if (request.Content is not null)
+            {
+                var body = await request.Content.ReadAsStringAsync(ct); Assert.Contains("is_enabled", body);
+                Assert.DoesNotContain("isEnabled", body); Assert.DoesNotContain("Authorization", body);
+            }
+            if (Html) return new(HttpStatusCode.OK) { Content = new StringContent("<html>sensitive upstream</html>", Encoding.UTF8, "text/html") };
+            if (Status != HttpStatusCode.OK) return new(Status) { Content = JsonContent.Create(new { code = "AI_ADMIN_HISTORICAL_IDENTITY_CONFLICT", extraSecret = "sensitive" }) };
+            var at = DateTimeOffset.UtcNow;
+            object provider = new { id = Guid.NewGuid(), code = "local", display_name = "Local", provider_kind = "LOCAL", adapter_type = "OPENAI_COMPATIBLE", base_url = "http://localhost:11434/v1", is_enabled = true, created_at = at, updated_at = at, extraSecret = "sensitive" };
+            object model = new { id = Guid.NewGuid(), provider_id = Guid.NewGuid(), code = "chat", display_name = "Chat", provider_model_name = "qwen", model_kind = "CHAT", is_enabled = true, created_at = at, updated_at = at };
+            var tenant = WrongTenant ? Guid.NewGuid() : Tenant;
+            var period = new { period_start = at, period_end = at.AddDays(1), budget = (long?)10000, used_tokens = 20L, reserved_tokens = 0L, remaining_tokens = 9980L, unlimited = false, reset_at = at.AddDays(1) };
+            object output = request.RequestUri!.AbsolutePath switch {
+                "/internal/ai/admin/providers" => new[] { provider }, "/internal/ai/admin/models" => new[] { model },
+                var p when p.Contains("/providers/") => provider, var p when p.Contains("/models/") => model,
+                var p when p.EndsWith("token-usage") => new { tenant_id = tenant, daily = period, monthly = period },
+                _ => new { tenant_id = tenant, default_provider_code = "local", default_model_code = "chat", is_enabled = true, created_at = at, updated_at = at }
+            };
+            return new(HttpStatusCode.OK) { Content = JsonContent.Create(output) };
+        }
+    }
+}

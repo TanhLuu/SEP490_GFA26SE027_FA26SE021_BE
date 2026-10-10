@@ -13,6 +13,7 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<AiAdministration.AiAdministrationService>();
         services.AddScoped<IPlatformCatalogService, PlatformCatalogService>();
         services.AddScoped<IAssociationRegistrationService, AssociationRegistrationService>();
         services.AddScoped<ITenantOnboardingService, TenantOnboardingService>();

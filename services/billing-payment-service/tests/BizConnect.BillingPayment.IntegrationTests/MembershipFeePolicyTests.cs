@@ -37,7 +37,7 @@ public sealed class MembershipFeePolicyTests(PostgreSqlFixture fixture)
         ActiveStatus status = ActiveStatus.ACTIVE, ChargeType type = ChargeType.MEMBERSHIP_FEE) => new()
     {
         ChargeRuleId = Guid.NewGuid(), TenantId = tenant, SourceRefId = tier, ChargeType = type,
-        Amount = 500000m, Currency = "VND", BillingCycle = BillingCycle.ONE_TIME, Status = status,
+        Amount = 500000m, BillingCycle = BillingCycle.ONE_TIME, Status = status,
         EffectiveFrom = from, EffectiveTo = to, CreatedAt = from
     };
     private static async Task NoFinancialWrites(TestDatabase database)

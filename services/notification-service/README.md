@@ -8,11 +8,11 @@ Email core đã triển khai cho EMAIL_VERIFICATION, PASSWORD_RESET và ASSOCIAT
 
 .NET8; solution độc lập gồm Domain, Application, Infrastructure, API, UnitTests và IntegrationTests. Application phụ thuộc IEmailTransport; Infrastructure triển khai MailKit4.18.1, EF Core8.0.11/Npgsql8.0.8 và PostgreSQL. Tests độc lập dùng controlled IAM HTTP responses và producer requests; không tham chiếu implementation/test project IAM. IAM caller adapter được triển khai riêng trong IAM Infrastructure, giao tiếp private REST không ProjectReference/DB access. [IAM→Notification runbook](../../docs/IAM-NOTIFICATION-EMAIL-INTEGRATION.md) ghi deployment keys, active-version prerequisites, Web action contract và local SMTP evidence.
 
-Database `notification_db`, application user `notification_user`, **13 business tables /3 migrations /8 internal FKs /53 CHECKs**. Không cross-service FK. __EFMigrationsHistory là metadata.
+Database `notification_db`, application user `notification_user`, **13 business tables /4 migrations /8 internal FKs /51 CHECKs**. Không cross-service FK. __EFMigrationsHistory là metadata.
 
 Tables: notification_topic, notification_template, notification_template_version, notification, notification_recipient, notification_preference, device_token, notification_provider, email_configuration, delivery_attempt, notification_schedule, inbox_message, outbox_message.
 
-Migrations: InitialNotificationBaseline, TemplateVersionActivation, InvitationRecipientWithoutAccount. Migration thứ ba cho Account ID nullable đối với invitation trước khi có Account và thêm partial unique index; không thêm bảng. Cleanup không đổi model/migration; không tự migrate/recreate DB khi startup.
+Migrations: InitialNotificationBaseline, TemplateVersionActivation, InvitationRecipientWithoutAccount, RemoveTemplateLocale. Migration thứ ba cho Account ID nullable đối với invitation trước khi có Account và thêm partial unique index. Migration thứ tư xóa locale, thay unique indexes và cập nhật trigger bảo vệ lịch sử; không thêm bảng, không sửa nội dung mẫu. Không tự migrate/recreate DB khi startup.
 
 Seed reference/development có flag riêng; Development seed chỉ chạy Development. Create-missing-only, atomic, concurrency-safe và không overwrite chỉnh sửa. Public seed:4 topics/4 templates/5 versions/1 INACTIVE provider, không credential/config/attempt; versions chưa active. Cấu hình mới INACTIVE; explicit admin activation bật config/default và provider PLATFORM_SMTP. Activation không kiểm chứng SMTP. Deactivation giữ row/credential/provider metadata nhưng chặn delivery.
 
@@ -22,13 +22,13 @@ Admin API chỉ cho **SYSTEM SUPER_ADMIN @ PLATFORM**. Browser gửi IAM access 
 
 POST /api/internal/email-deliveries ẩn khỏi public Swagger, chỉ nhận dedicated IAM service credential ngoài source/DB. Key IDs cho rotation overlap; bỏ key cũ thì request tiếp theo bị từ chối. Constant-time comparison; user JWT/service-name header không thay credential. HTTPS bắt buộc ngoài Development.
 
-Pipeline: validate controlled request → ACTIVE persisted config/provider → ACTIVE exact-locale template version → safe in-memory rendering → PostgreSQL durable claim → SMTP → safe attempt status. Host/port/security/auth/user/From/Reply-To/subject/body đều từ DB; admin edits có hiệu lực ở lần mới tiếp theo, không rebuild/restart/migration. Không subject/body fallback hoặc locale fallback.
+Pipeline: validate controlled request → ACTIVE persisted config/provider → ACTIVE EMAIL template version → safe in-memory rendering → PostgreSQL durable claim → SMTP → safe attempt status. Host/port/security/auth/user/From/Reply-To/subject/body đều từ DB; admin edits có hiệu lực ở lần mới tiếp theo, không rebuild/restart/migration. Không subject/body fallback; template và delivery không có locale.
 
 Renderer chỉ replacement {{variable}}, không expressions/eval/reflection. Unknown/duplicate/null/missing/unresolved variables bị chặn; text HTML-encoded, ActionUrl HTTPS được kiểm tra và encoded khi vào HTML. Passive markup/context rules và output bounds được áp dụng. IAM invitation dùng inviterDisplayName/roleName; associationName legacy cần nguồn authoritative nếu template vẫn tham chiếu. Tạo/activate version thích hợp, không overwrite history.
 
 Không persist recipient email, raw action token/URL, rendered subject/body, SMTP plaintext, service credential hoặc JWT. Notification Title/Body null; recipient Account ID là logical reference, nullable chỉ cho pre-account invitation; Attempt giữ IDs/channel/status/time/closed error code. Inbox/Outbox không chứa retry token payload. SENT nghĩa SMTP accepted, không phải inbox delivered.
 
-Short PostgreSQL advisory transaction claim bảo vệ concurrent requestId qua application port; SMTP chạy sau khi nhả lock. SENT/PENDING/FAILED replay không resend; changed account/template/locale409. Crash/network ambiguity có thể giữ PENDING; không globally exactly-once hoặc durable raw-token retry. Source phải phát hành action mới theo cooldown.
+Short PostgreSQL advisory transaction claim bảo vệ concurrent requestId qua application port; SMTP chạy sau khi nhả lock. SENT/PENDING/FAILED replay không resend; changed account/template409. Crash/network ambiguity có thể giữ PENDING; không globally exactly-once hoặc durable raw-token retry. Source phải phát hành action mới theo cooldown.
 
 ## SMTP và credential
 
@@ -60,7 +60,7 @@ Supply ngoài source qua environment, Development user-secrets (API ID BizConnec
 | IamIdentity__BaseUrl | Actual trusted IAM origin; HTTPS ngoài Development |
 | InternalEmail__Credentials__<keyId> | <IAM_NOTIFICATION_SERVICE_CREDENTIAL>, independent random32..512 non-whitespace characters |
 
-IAM cần matching NotificationDelivery__BaseUrl/KeyId/Credential/Locale và ActionLinks__PublicBaseUrl/VerifyEmailRoute/ResetPasswordRoute/AcceptStaffInvitationRoute. Frontend origin HTTPS, routes relative; chưa có actual route trong repo. Không ghi credential/master key vào appsettings, source, Markdown hoặc TRX; không tự generate key lúc startup.
+IAM cần matching NotificationDelivery__BaseUrl/KeyId/Credential và ActionLinks__PublicBaseUrl/VerifyEmailRoute/ResetPasswordRoute/AcceptStaffInvitationRoute. Frontend origin HTTPS, routes relative; chưa có actual route trong repo. Không ghi credential/master key vào appsettings, source, Markdown hoặc TRX; không tự generate key lúc startup.
 
 Từ thư mục service, sau khi cấp external DB connection:
 

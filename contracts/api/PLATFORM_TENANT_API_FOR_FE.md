@@ -213,7 +213,7 @@ The implementation uses `CatalogStatus` for both plan/feature status; there is n
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, currency exactly 3 characters, explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
+Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, price amount (no currency field), explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
 
 Path/query: `status` (query, optional).
 
@@ -240,7 +240,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, currency exactly 3 characters, explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
+Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, price amount (no currency field), explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
 
 Path/query: none.
 
@@ -274,7 +274,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, currency exactly 3 characters, explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
+Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, price amount (no currency field), explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
 
 Path/query: `planId` (path, required).
 
@@ -307,7 +307,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, currency exactly 3 characters, explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
+Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, price amount (no currency field), explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
 
 Path/query: `planId` (path, required).
 
@@ -317,7 +317,6 @@ Request — `CreatePlanVersionRequest`:
 {
   "versionNo": 1,
   "priceAmount": 1000,
-  "currency": "VND",
   "billingPeriod": "MONTHLY",
   "effectiveFrom": "2026-10-01T00:00:00Z",
   "effectiveTo": null,
@@ -344,7 +343,6 @@ Response: **201** — `PlanVersionResponse`. Mock shape (state-dependent nullabl
   "planId": "22222222-2222-4222-8222-222222222222",
   "versionNo": 1,
   "priceAmount": 1000,
-  "currency": "VND",
   "billingPeriod": "MONTHLY",
   "effectiveFrom": "2026-10-01T00:00:00Z",
   "effectiveTo": null,
@@ -376,7 +374,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, currency exactly 3 characters, explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
+Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, price amount (no currency field), explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
 
 Path/query: `status` (query, optional).
 
@@ -402,7 +400,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, currency exactly 3 characters, explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
+Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, price amount (no currency field), explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
 
 Path/query: none.
 
@@ -435,7 +433,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, currency exactly 3 characters, explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
+Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, price amount (no currency field), explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
 
 Path/query: `featureId` (path, required).
 
@@ -467,7 +465,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, currency exactly 3 characters, explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
+Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, price amount (no currency field), explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
 
 Path/query: none.
 
@@ -493,7 +491,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, currency exactly 3 characters, explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
+Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, price amount (no currency field), explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
 
 Path/query: none.
 
@@ -526,7 +524,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, currency exactly 3 characters, explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
+Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, price amount (no currency field), explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
 
 Path/query: `quotaId` (path, required).
 
@@ -558,7 +556,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: Authenticated (applicant ownership where applicable). Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, currency exactly 3 characters, explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
+Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, price amount (no currency field), explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
 
 Path/query: none.
 
@@ -579,7 +577,6 @@ Response: **200**. Mock shape (state-dependent nullable fields and values vary):
         "planVersionId": "33333333-3333-4333-8333-333333333333",
         "versionNo": 1,
         "priceAmount": 1000,
-        "currency": "VND",
         "billingPeriod": "MONTHLY",
         "effectiveFrom": "2026-10-01T00:00:00Z",
         "effectiveTo": null
@@ -595,7 +592,7 @@ Errors: `401`, `400`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: Authenticated (applicant ownership where applicable). Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, currency exactly 3 characters, explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
+Behavior/validation: Plan/feature code and name required; codes unique. PlanVersion: versionNo >0, priceAmount >=0, price amount (no currency field), explicit billingPeriod, effectiveFrom required, effectiveTo later; no duplicated feature/quota IDs, quota limit >=0. Same-plan version intervals cannot overlap; mappings and referenced IDs must exist. New version atomically closes prior open interval where applicable. Applicant query returns selectable versions only.
 
 Path/query: `planId` (path, required).
 
@@ -617,7 +614,6 @@ Response: **200** — `PlatformPlanDetailResponse`. Mock shape (state-dependent 
       "planId": "22222222-2222-4222-8222-222222222222",
       "versionNo": 1,
       "priceAmount": 1000,
-      "currency": "VND",
       "billingPeriod": "MONTHLY",
       "effectiveFrom": "2026-10-01T00:00:00Z",
       "effectiveTo": null,
@@ -678,7 +674,6 @@ Response: **200** — `AssociationRegistrationListItemResponsePagedResponse`. Mo
         "planName": "Example",
         "versionNo": 1,
         "priceAmount": 1000,
-        "currency": "VND",
         "billingPeriod": "MONTHLY",
         "effectiveFrom": "2026-10-01T00:00:00Z",
         "effectiveTo": null
@@ -728,7 +723,6 @@ Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-depen
     "planName": "Example",
     "versionNo": 1,
     "priceAmount": 1000,
-    "currency": "VND",
     "billingPeriod": "MONTHLY",
     "effectiveFrom": "2026-10-01T00:00:00Z",
     "effectiveTo": null
@@ -811,7 +805,6 @@ Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-depen
     "planName": "Example",
     "versionNo": 1,
     "priceAmount": 1000,
-    "currency": "VND",
     "billingPeriod": "MONTHLY",
     "effectiveFrom": "2026-10-01T00:00:00Z",
     "effectiveTo": null
@@ -900,7 +893,6 @@ Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-depen
     "planName": "Example",
     "versionNo": 1,
     "priceAmount": 1000,
-    "currency": "VND",
     "billingPeriod": "MONTHLY",
     "effectiveFrom": "2026-10-01T00:00:00Z",
     "effectiveTo": null
@@ -989,7 +981,6 @@ Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-depen
     "planName": "Example",
     "versionNo": 1,
     "priceAmount": 1000,
-    "currency": "VND",
     "billingPeriod": "MONTHLY",
     "effectiveFrom": "2026-10-01T00:00:00Z",
     "effectiveTo": null
@@ -1142,7 +1133,6 @@ Response: **201** — `AssociationRegistrationResponse`. Mock shape (state-depen
     "planName": "Example",
     "versionNo": 1,
     "priceAmount": 1000,
-    "currency": "VND",
     "billingPeriod": "MONTHLY",
     "effectiveFrom": "2026-10-01T00:00:00Z",
     "effectiveTo": null
@@ -1222,7 +1212,6 @@ Response: **200**. Mock shape (state-dependent nullable fields and values vary):
       "planName": "Example",
       "versionNo": 1,
       "priceAmount": 1000,
-      "currency": "VND",
       "billingPeriod": "MONTHLY",
       "effectiveFrom": "2026-10-01T00:00:00Z",
       "effectiveTo": null
@@ -1267,7 +1256,6 @@ Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-depen
     "planName": "Example",
     "versionNo": 1,
     "priceAmount": 1000,
-    "currency": "VND",
     "billingPeriod": "MONTHLY",
     "effectiveFrom": "2026-10-01T00:00:00Z",
     "effectiveTo": null
@@ -1363,7 +1351,6 @@ Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-depen
     "planName": "Example",
     "versionNo": 1,
     "priceAmount": 1000,
-    "currency": "VND",
     "billingPeriod": "MONTHLY",
     "effectiveFrom": "2026-10-01T00:00:00Z",
     "effectiveTo": null
@@ -1446,7 +1433,6 @@ Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-depen
     "planName": "Example",
     "versionNo": 1,
     "priceAmount": 1000,
-    "currency": "VND",
     "billingPeriod": "MONTHLY",
     "effectiveFrom": "2026-10-01T00:00:00Z",
     "effectiveTo": null
@@ -1535,7 +1521,6 @@ Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-depen
     "planName": "Example",
     "versionNo": 1,
     "priceAmount": 1000,
-    "currency": "VND",
     "billingPeriod": "MONTHLY",
     "effectiveFrom": "2026-10-01T00:00:00Z",
     "effectiveTo": null
@@ -1675,7 +1660,6 @@ Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-depen
     "planName": "Example",
     "versionNo": 1,
     "priceAmount": 1000,
-    "currency": "VND",
     "billingPeriod": "MONTHLY",
     "effectiveFrom": "2026-10-01T00:00:00Z",
     "effectiveTo": null
@@ -1756,7 +1740,6 @@ Response: **200** — `AssociationRegistrationListItemResponsePagedResponse`. Mo
         "planName": "Example",
         "versionNo": 1,
         "priceAmount": 1000,
-        "currency": "VND",
         "billingPeriod": "MONTHLY",
         "effectiveFrom": "2026-10-01T00:00:00Z",
         "effectiveTo": null
@@ -2367,7 +2350,7 @@ Errors: `404`, `409`, `400`, `401`, `403` (common possibilities; see validation 
 
 ## 9. Subscription
 
-Renew/change always creates a new PENDING_PAYMENT period starting exactly at current.endsAt. The selected target must be selectable at request time; FE displays price/currency/billing period from the catalog before submitting its ID. RENEW stays within the same plan; CHANGE_PLAN may choose another plan/version. There is no rank-based upgrade/downgrade classifier or proration.
+Renew/change always creates a new PENDING_PAYMENT period starting exactly at current.endsAt. The selected target must be selectable at request time; FE displays price/billing period from the catalog before submitting its ID. RENEW stays within the same plan; CHANGE_PLAN may choose another plan/version. There is no rank-based upgrade/downgrade classifier or proration.
 
 Verified payment sets paymentVerified=true and billingInvoiceId; status stays PENDING_PAYMENT until the term transition operation runs at/after startsAt. It preserves planned dates; a wholly missed term expires without becoming ACTIVE. The old term becomes EXPIRED, or CANCELLED if it had cancellation intent.
 
@@ -2400,7 +2383,6 @@ Response: **200** — `SubscriptionResponsePagedResponse`. Mock shape (state-dep
         "planVersionId": "33333333-3333-4333-8333-333333333333",
         "versionNo": 1,
         "priceAmount": 1000,
-        "currency": "VND",
         "billingPeriod": "MONTHLY"
       },
       "status": "PENDING_PAYMENT",
@@ -2450,7 +2432,6 @@ Response: **200** — `SubscriptionResponsePagedResponse`. Mock shape (state-dep
         "planVersionId": "33333333-3333-4333-8333-333333333333",
         "versionNo": 1,
         "priceAmount": 1000,
-        "currency": "VND",
         "billingPeriod": "MONTHLY"
       },
       "status": "PENDING_PAYMENT",
@@ -2498,7 +2479,6 @@ Response: **200** — `SubscriptionResponse`. Mock shape (state-dependent nullab
     "planVersionId": "33333333-3333-4333-8333-333333333333",
     "versionNo": 1,
     "priceAmount": 1000,
-    "currency": "VND",
     "billingPeriod": "MONTHLY"
   },
   "status": "PENDING_PAYMENT",
@@ -2540,7 +2520,6 @@ Response: **200** — `SubscriptionResponse`. Mock shape (state-dependent nullab
     "planVersionId": "33333333-3333-4333-8333-333333333333",
     "versionNo": 1,
     "priceAmount": 1000,
-    "currency": "VND",
     "billingPeriod": "MONTHLY"
   },
   "status": "PENDING_PAYMENT",
@@ -2589,7 +2568,6 @@ Response: **201** — `SubscriptionChangeResponse`. Mock shape (state-dependent 
       "planVersionId": "33333333-3333-4333-8333-333333333333",
       "versionNo": 1,
       "priceAmount": 1000,
-      "currency": "VND",
       "billingPeriod": "MONTHLY"
     },
     "status": "PENDING_PAYMENT",
@@ -2640,7 +2618,6 @@ Response: **201** — `SubscriptionChangeResponse`. Mock shape (state-dependent 
       "planVersionId": "33333333-3333-4333-8333-333333333333",
       "versionNo": 1,
       "priceAmount": 1000,
-      "currency": "VND",
       "billingPeriod": "MONTHLY"
     },
     "status": "PENDING_PAYMENT",
@@ -2691,7 +2668,6 @@ Response: **200** — `SubscriptionResponse`. Mock shape (state-dependent nullab
     "planVersionId": "33333333-3333-4333-8333-333333333333",
     "versionNo": 1,
     "priceAmount": 1000,
-    "currency": "VND",
     "billingPeriod": "MONTHLY"
   },
   "status": "PENDING_PAYMENT",
@@ -3719,7 +3695,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | Field | Type | Nullable |
 |---|---|---|
 | featureId | string (uuid) | no |
-| isEnabled | boolean | no |
 
 
 #### CreatePlanVersionQuotaRequest
@@ -3736,7 +3711,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 |---|---|---|
 | versionNo | integer (int32) | no |
 | priceAmount | number (double) | no |
-| currency | string | no |
 | billingPeriod | BillingPeriod | yes |
 | effectiveFrom | string (date-time) | no |
 | effectiveTo | string (date-time) | yes |
@@ -3874,7 +3848,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | code | string | no |
 | name | string | no |
 | status | CatalogStatus | no |
-| isEnabled | boolean | no |
 
 
 #### PlanVersionQuotaResponse
@@ -3896,7 +3869,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | planId | string (uuid) | no |
 | versionNo | integer (int32) | no |
 | priceAmount | number (double) | no |
-| currency | string | no |
 | billingPeriod | BillingPeriod | no |
 | effectiveFrom | string (date-time) | no |
 | effectiveTo | string (date-time) | yes |
@@ -3912,7 +3884,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | planVersionId | string (uuid) | no |
 | versionNo | integer (int32) | no |
 | priceAmount | number (double) | no |
-| currency | string | no |
 | billingPeriod | BillingPeriod | no |
 | effectiveFrom | string (date-time) | no |
 | effectiveTo | string (date-time) | yes |
@@ -4028,7 +3999,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | planName | string | no |
 | versionNo | integer (int32) | no |
 | priceAmount | number (double) | no |
-| currency | string | no |
 | billingPeriod | BillingPeriod | no |
 | effectiveFrom | string (date-time) | no |
 | effectiveTo | string (date-time) | yes |
@@ -4057,7 +4027,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | planVersionId | string (uuid) | no |
 | versionNo | integer (int32) | no |
 | priceAmount | number (double) | no |
-| currency | string | no |
 | billingPeriod | BillingPeriod | no |
 
 
@@ -4437,3 +4406,32 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | reason | string | yes |
 
 
+
+
+## Unified association package editor — 2026-10-10
+
+SUPER_ADMIN POST/PUT `/api/admin/platform/plans[/{id}]` accepts the full package
+configuration in one transaction. GET admin plans now includes `configuration` (latest
+full PlanVersion, nullable). Create code is optional and generated server-side.
+The request is metadata plus:
+
+```json
+{"configuration":{"priceAmount":120000,"billingPeriod":"MONTHLY","effectiveFrom":null,"effectiveTo":null,"expectedPlanVersionId":null,"features":[{"code":"MEMBERSHIP_ACTIVATION","quotas":[{"code":"ACTIVE_MEMBERS","limitValue":100}]},{"code":"EVENT_CREATION","quotas":[{"code":"EVENTS_PER_MONTH","limitValue":5}]},{"code":"AI_ACCESS","quotas":[]}]}}
+```
+
+Edit sends the original latest PlanVersion UUID as expectedPlanVersionId; stale writes
+return 409 with no partial metadata changes. Dates control the sale/selection window.
+Subscription duration remains calendar MONTHLY/QUARTERLY/YEARLY and is calculated at
+activation according to the purchased version. Changed configuration creates a successor;
+the established package billing period is fixed. Unified edit and legacy version publishing
+reject a different period with 400 and no partial writes. Web displays that period disabled;
+another period requires a separate package.
+metadata/status-only changes retain the version. INACTIVE stops new sales/renewals,
+while already purchased terms keep their original rights and expiry.
+
+Catalog quotas expose featureCode: ACTIVE_MEMBERS belongs to MEMBERSHIP_ACTIVATION,
+EVENTS_PER_MONTH belongs to EVENT_CREATION. Missing selected feature denies its enforced
+operation; selected feature with no limit is unlimited; zero admits no new increases.
+AI_ACCESS, VOTING and MEMBER_REFERRAL use their existing consumers and no invented quotas.
+See `services/platform-tenant-service/docs/CATALOG-AND-QUOTA-ENFORCEMENT.md` for exact gates
+and the required data-only migration preserving existing implicit core rights.

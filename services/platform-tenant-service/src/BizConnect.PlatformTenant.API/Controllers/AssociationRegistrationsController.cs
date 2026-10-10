@@ -12,7 +12,12 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [Authorize(Policy = AuthorizationPolicies.Authenticated)]
 public sealed class AssociationRegistrationsController(IMediator mediator) : ControllerBase
 {
+    [HttpPost("{id:guid}/select-plan")]
+    public async Task<ActionResult<object>> SelectInitialPlan(Guid id, BizConnect.PlatformTenant.Application.Tenants.SelectInitialPlanRequest request, CancellationToken ct)
+        => Ok(new { subscriptionId = await mediator.Send(new BizConnect.PlatformTenant.Application.Tenants.SelectInitialPlanCommand(id, request.PlanVersionId), ct) });
+
     [HttpPost]
+    [Authorize(Policy = AuthorizationPolicies.SuperAdminOnly)]
     [ProducesResponseType<AssociationRegistrationResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -56,6 +61,7 @@ public sealed class AssociationRegistrationsController(IMediator mediator) : Con
         Ok(await mediator.Send(new CQRS.AssociationRegistrations.Commands.Update.UpdateCommand(id, request), cancellationToken));
 
     [HttpPost("{id:guid}/submit")]
+    [Authorize(Policy = AuthorizationPolicies.SuperAdminOnly)]
     [ProducesResponseType<AssociationRegistrationResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

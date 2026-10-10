@@ -13,6 +13,7 @@ public sealed class InvitationDelegationValidator(IAuthorizationStore store, ISc
     public async Task<Role> ValidateAsync(Guid actor, Guid? sessionId, Guid roleId, Scope target, CancellationToken ct)
     {
         InvitationRules.Target(target.Type, target.Id ?? Guid.Empty);
+        await RequireAssociationAdminAsync(actor, target, ct);
         await RequireAsync(actor, sessionId, "iam.access_invitations.manage", target, ct);
         await RequireAsync(actor, sessionId, "iam.role_assignments.manage", target, ct);
         var role = await store.RoleAsync(roleId, ct) ?? throw new IamException("INVITATION_ROLE_INVALID");
@@ -29,6 +30,8 @@ public sealed class InvitationDelegationValidator(IAuthorizationStore store, ISc
         }
         return role;
     }
+    public Task RequireAssociationAdminAsync(Guid actor, Scope target, CancellationToken ct)
+        => rules.RequireAssociationAdminAsync(store, actor, target, clock.GetUtcNow(), ct);
     private async Task RequireAsync(Guid actor, Guid? session, string code, Scope scope, CancellationToken ct)
     {
         if (session.HasValue)

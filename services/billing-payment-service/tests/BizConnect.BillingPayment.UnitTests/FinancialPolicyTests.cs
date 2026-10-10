@@ -9,7 +9,7 @@ namespace BizConnect.BillingPayment.UnitTests;
 public sealed class FinancialPolicyTests
 {
     /* Named assertion step retained by RiskWorkflows.cs. */ public void RefundValidation_AuthorityAmountsAndCollectedPaymentAreRequired(){
-        var tenant=Guid.NewGuid();var invoice=new Invoice{TenantId=tenant,SourceType=InvoiceSourceType.MEMBERSHIP_FEE,Currency="VND"};
+        var tenant=Guid.NewGuid();var invoice=new Invoice{TenantId=tenant,SourceType=InvoiceSourceType.MEMBERSHIP_FEE};
         var aa=new BillingIdentity(Guid.NewGuid(),"ASSOCIATION_ADMIN","SYSTEM","TENANT",tenant);
         FinancialRules.Admin(aa,invoice);
         foreach(var user in new[]{aa with{ScopeId=Guid.NewGuid()},aa with{RoleKind="CUSTOM"},aa with{RoleCode="BUSINESS_OWNER"},
@@ -23,7 +23,7 @@ public sealed class FinancialPolicyTests
         foreach(var amount in new[]{0m,-1m,999m,1000.1m,50000001m})Assert.Throws<BillingException>(()=>FinancialRules.Request(request with{Amount=amount}));
         Assert.Throws<BillingException>(()=>FinancialRules.Request(request with{Reason="bad\r\nreason"}));
         var payment=new PaymentTransaction{TransactionType=TransactionType.PAYMENT,Status=PaymentTransactionStatus.SUCCEEDED,
-            PaymentIntentId=Guid.NewGuid(),VerifiedAt=DateTimeOffset.UtcNow,Amount=1000,Currency="VND"};
+            PaymentIntentId=Guid.NewGuid(),VerifiedAt=DateTimeOffset.UtcNow,Amount=1000};
         FinancialRules.Payment(invoice,payment);
         foreach(var status in new[]{PaymentTransactionStatus.FAILED,PaymentTransactionStatus.PENDING,PaymentTransactionStatus.REVERSED}){
             payment.Status=status;Assert.Throws<BillingException>(()=>FinancialRules.Payment(invoice,payment));

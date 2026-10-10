@@ -47,6 +47,6 @@ public sealed class DevelopmentDataSeeder(BillingPaymentDbContext db) : IDevelop
     {
         if(await db.ChargeRules.AnyAsync(x=>x.ChargeRuleId==id || x.TenantId==TenantId && x.ChargeType==type && x.SourceRefId==source,ct))return;
         db.ChargeRules.Add(new ChargeRule { ChargeRuleId=id,TenantId=TenantId,ChargeType=type,SourceRefId=source,Amount=amount,
-            Currency="VND",BillingCycle=cycle,EffectiveFrom=SeedTime,EffectiveTo=null,Status=ActiveStatus.ACTIVE,CreatedAt=SeedTime });
+            BillingCycle=cycle,EffectiveFrom=SeedTime,EffectiveTo=null,Status=ActiveStatus.ACTIVE,CreatedAt=SeedTime });
     }
 }

@@ -11,6 +11,8 @@ namespace BizConnect.CompanyMembership.Infrastructure.Business;
 
 public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
 {
+    public Task<long> CountAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class =>
+        db.Set<T>().LongCountAsync(predicate, ct);
     public async Task<T> SerializedAsync<T>(Guid key, Func<Task<T>> operation, CancellationToken ct)
     {
         // Database-scoped serialization, never a process-local lock. READ COMMITTED gives

@@ -14,7 +14,6 @@ public sealed class InternalEmailDelivery
 {
     public Guid RequestId { get; init; }
     public string TemplateCode { get; init; } = "";
-    public string Locale { get; init; } = "";
     public Guid? RecipientAccountId { get; init; }
     public string RecipientEmail { get; init; } = "";
     public string? RecipientDisplayName { get; init; }
@@ -31,14 +30,14 @@ public sealed class InternalEmailDeliveriesController(IMediator mediator, ILogge
     [HttpPost]
     public async Task<IActionResult> Deliver(InternalEmailDelivery request, CancellationToken ct)
     {
-        if (request.TemplateCode is not ("EMAIL_VERIFICATION" or "PASSWORD_RESET" or "ASSOCIATION_STAFF_INVITATION"))
+        if (request.TemplateCode is not ("EMAIL_VERIFICATION" or "PASSWORD_RESET" or "ASSOCIATION_STAFF_INVITATION" or "ASSOCIATION_ADMIN_WELCOME"))
             throw new AdminFault(400, "EMAIL_TEMPLATE_NOT_SUPPORTED");
         if (request.CorrelationId is not { Length: > 0 and <= 64 } ||
             !request.CorrelationId.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.') ||
             Request.Headers.TryGetValue("X-Correlation-ID", out var header) && (header.Count != 1 || header[0] != request.CorrelationId))
             throw new AdminFault(400, "EMAIL_DELIVERY_INVALID");
         Response.Headers["X-Correlation-ID"] = request.CorrelationId;
-        var result = await mediator.Send(new DeliverEmailCommand(new(request.RequestId, request.TemplateCode, request.Locale, request.RecipientAccountId,
+        var result = await mediator.Send(new DeliverEmailCommand(new(request.RequestId, request.TemplateCode, request.RecipientAccountId,
             request.RecipientEmail, request.RecipientDisplayName, request.TemplateVariables,
             Guid.TryParse(request.CorrelationId, out var correlation) ? correlation : null)), ct);
         logger.LogInformation("IAM email result. RequestId={RequestId}, AttemptId={AttemptId}, Code={Code}, CorrelationId={CorrelationId}",

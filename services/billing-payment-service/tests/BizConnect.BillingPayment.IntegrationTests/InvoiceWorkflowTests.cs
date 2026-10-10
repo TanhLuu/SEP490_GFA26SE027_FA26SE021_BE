@@ -49,7 +49,7 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
         var created = await Body(await service.PostAsJsonAsync(Internal, request), HttpStatusCode.Created);
         var id = created.GetProperty("invoiceId").GetGuid();
         Assert.Equal("ISSUED", created.GetProperty("status").GetString()); Assert.Equal(0m, created.GetProperty("paidAmount").GetDecimal());
-        Assert.Equal(500000m, created.GetProperty("totalAmount").GetDecimal()); Assert.Equal("VND", created.GetProperty("currency").GetString());
+        Assert.Equal(500000m, created.GetProperty("totalAmount").GetDecimal()); Assert.False(created.TryGetProperty("currency", out _));
         Assert.Equal("COMPANY", created.GetProperty("payerType").GetString()); Assert.Equal(request.CompanyId, created.GetProperty("payerId").GetGuid());
         Assert.Equal("TENANT", created.GetProperty("payeeType").GetString()); Assert.Equal(request.TenantId, created.GetProperty("payeeId").GetGuid());
         Assert.Equal("MEMBERSHIP_FEE", created.GetProperty("sourceType").GetString()); Assert.Equal(request.MembershipFeeObligationId, created.GetProperty("sourceId").GetGuid());
@@ -86,7 +86,7 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
             var rule = await db.ChargeRules.SingleAsync(x => x.ChargeRuleId == DevelopmentDataSeeder.MembershipRuleId);
             rule.Status = ActiveStatus.INACTIVE; await db.SaveChangesAsync();
             db.ChargeRules.Add(new ChargeRule { ChargeRuleId = Guid.NewGuid(), TenantId = BillingApi.TenantA, ChargeType = ChargeType.MEMBERSHIP_FEE,
-                SourceRefId = DevelopmentDataSeeder.TierId, Amount = 800000, Currency = "VND", BillingCycle = BillingCycle.YEARLY,
+                SourceRefId = DevelopmentDataSeeder.TierId, Amount = 800000, BillingCycle = BillingCycle.YEARLY,
                 EffectiveFrom = DateTimeOffset.UtcNow.AddDays(-1), Status = ActiveStatus.ACTIVE, CreatedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync();
         }
@@ -133,7 +133,7 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
         {
             var original = await db.ChargeRules.SingleAsync(x => x.ChargeRuleId == DevelopmentDataSeeder.MembershipRuleId);
             db.ChargeRules.Add(new ChargeRule { ChargeRuleId = Guid.NewGuid(), TenantId = original.TenantId, ChargeType = original.ChargeType,
-                SourceRefId = original.SourceRefId, Amount = 999999, Currency = original.Currency, BillingCycle = original.BillingCycle,
+                SourceRefId = original.SourceRefId, Amount = 999999, BillingCycle = original.BillingCycle,
                 EffectiveFrom = original.EffectiveFrom, Status = ActiveStatus.ACTIVE, CreatedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(); // Simulate legacy/corrupt data bypassing the Phase 2 application.
         }
@@ -161,8 +161,7 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
         InvoiceDraft draft;
         await using (var db = database.OpenContext())
         {
-            draft = InvoiceRules.CreateDraft(InvoiceSourceType.EVENT_FEE, Guid.NewGuid(), new(BillingApi.TenantA, PayerType.COMPANY, Guid.NewGuid(), PayeeType.TENANT, BillingApi.TenantA),
-                "VND", [new("Event snapshot", 2, 150000m, "VND", "EVENT_FEE", Guid.NewGuid())], DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow, ActorType.SYSTEM, null);
+            draft = InvoiceRules.CreateDraft(InvoiceSourceType.EVENT_FEE, Guid.NewGuid(), new(BillingApi.TenantA, PayerType.COMPANY, Guid.NewGuid(), PayeeType.TENANT, BillingApi.TenantA), [new("Event snapshot", 2, 150000m, "EVENT_FEE", Guid.NewGuid())], DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow, ActorType.SYSTEM, null);
             db.Invoices.Add(draft.Invoice); db.InvoiceLines.AddRange(draft.Lines); db.InvoiceStatusHistories.Add(draft.InitialHistory); await db.SaveChangesAsync();
         }
         await using var api = new BillingApi(database); using var aa = api.Client(); var id = draft.Invoice.InvoiceId;
@@ -252,7 +251,7 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
             await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/void"), new { version = 0, status = "PAID" }), HttpStatusCode.BadRequest);
             var arbitrary = await aa.PatchAsync(Scope(Invoices + "/" + id), JsonContent.Create(new { status = "PAID" })); Assert.Equal(HttpStatusCode.MethodNotAllowed, arbitrary.StatusCode);
         }
-        await Body(await caller.PostAsJsonAsync(Internal, new { request.MembershipFeeObligationId, request.TenantId, request.CompanyId, request.MembershipTierId, request.DueAt, amount = 1, currency = "USD" }), HttpStatusCode.BadRequest);
+        await Body(await caller.PostAsJsonAsync(Internal, new { request.MembershipFeeObligationId, request.TenantId, request.CompanyId, request.MembershipTierId, request.DueAt, amount = 1 }), HttpStatusCode.BadRequest);
         await Body(await caller.PostAsJsonAsync(Internal, Request(source: Guid.Empty)), HttpStatusCode.BadRequest);
         await using var runtime = new BillingApi(database, controlledIdentity: false); using var unconfigured = runtime.Client("opaque-service-token-must-not-leak");
         var blocked = await Body(await unconfigured.PostAsJsonAsync(Internal, request), HttpStatusCode.ServiceUnavailable);
@@ -269,11 +268,11 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
         await using (var db = database.OpenContext())
         {
             membership = InvoiceRules.CreateDraft(InvoiceSourceType.MEMBERSHIP_FEE, Guid.NewGuid(),
-                new(BillingApi.TenantA, PayerType.COMPANY, Guid.NewGuid(), PayeeType.TENANT, BillingApi.TenantA), "VND",
-                [new("Membership Fee snapshot", 1, 100, "VND", "CHARGE_RULE", Guid.NewGuid())], null, DateTimeOffset.UtcNow, ActorType.SYSTEM, null);
+                new(BillingApi.TenantA, PayerType.COMPANY, Guid.NewGuid(), PayeeType.TENANT, BillingApi.TenantA),
+                [new("Membership Fee snapshot", 1, 100, "CHARGE_RULE", Guid.NewGuid())], null, DateTimeOffset.UtcNow, ActorType.SYSTEM, null);
             platform = InvoiceRules.CreateDraft(InvoiceSourceType.PLATFORM_SUBSCRIPTION, Guid.NewGuid(),
-                new(BillingApi.TenantA, PayerType.TENANT, BillingApi.TenantA, PayeeType.PLATFORM, null), "VND",
-                [new("Platform subscription snapshot", 1, 200, "VND", "PLATFORM_SUBSCRIPTION", Guid.NewGuid())], null, DateTimeOffset.UtcNow, ActorType.SYSTEM, null);
+                new(BillingApi.TenantA, PayerType.TENANT, BillingApi.TenantA, PayeeType.PLATFORM, null),
+                [new("Platform subscription snapshot", 1, 200, "PLATFORM_SUBSCRIPTION", Guid.NewGuid())], null, DateTimeOffset.UtcNow, ActorType.SYSTEM, null);
             foreach (var draft in new[] { membership, platform })
             { db.Invoices.Add(draft.Invoice); db.InvoiceLines.AddRange(draft.Lines); db.InvoiceStatusHistories.Add(draft.InitialHistory); }
             membership.Invoice.TotalAmount = 1; await db.SaveChangesAsync();

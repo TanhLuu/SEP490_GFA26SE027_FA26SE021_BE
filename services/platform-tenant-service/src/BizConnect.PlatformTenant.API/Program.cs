@@ -19,6 +19,7 @@ builder.Services.AddPlatformTenantAuthentication(builder.Configuration);
 builder.Services.AddPlatformTenantSwagger();
 builder.Services.AddPlatformTenantHealthChecks();
 
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.PlatformTenant.API.Authentication.CompanyQuotaAuthentication>(BizConnect.PlatformTenant.API.Authentication.CompanyQuotaAuthentication.SchemeName, _ => { });
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.PlatformTenant.API.Authentication.CommunityLookupAuthentication>(BizConnect.PlatformTenant.API.Authentication.CommunityLookupAuthentication.SchemeName, _ => { });
 
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.PlatformTenant.API.Authentication.B2BLookupAuthentication>(BizConnect.PlatformTenant.API.Authentication.B2BLookupAuthentication.SchemeName, _ => { });

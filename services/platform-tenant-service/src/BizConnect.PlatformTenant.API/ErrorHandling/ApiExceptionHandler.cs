@@ -17,6 +17,7 @@ public sealed class ApiExceptionHandler(
     {
         var (status, title) = exception switch
         {
+            BizConnect.PlatformTenant.Application.AiAdministration.AiAdministrationFailure failure => (failure.Status, "AI administration request failed"),
             DomainValidationException => (StatusCodes.Status400BadRequest, "Validation failed"),
             ApplicationValidationException => (StatusCodes.Status400BadRequest, "Validation failed"),
             ForbiddenException => (StatusCodes.Status403Forbidden, "Access denied"),
@@ -42,6 +43,8 @@ public sealed class ApiExceptionHandler(
                 : exception is DbUpdateException ? "The operation conflicts with current data. Reload and retry." : exception.Message,
             Instance = httpContext.Request.Path
         };
+        if (exception is BizConnect.PlatformTenant.Application.AiAdministration.AiAdministrationFailure aiFailure)
+            problem.Extensions["code"] = aiFailure.Code;
 
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {

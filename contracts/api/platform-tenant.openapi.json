@@ -8823,9 +8823,6 @@
           "featureId": {
             "type": "string",
             "format": "uuid"
-          },
-          "isEnabled": {
-            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -8854,9 +8851,6 @@
           "priceAmount": {
             "type": "number",
             "format": "double"
-          },
-          "currency": {
-            "type": "string"
           },
           "billingPeriod": {
             "allOf": [
@@ -8894,7 +8888,8 @@
         "type": "object",
         "properties": {
           "code": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "name": {
             "type": "string"
@@ -8905,6 +8900,14 @@
           },
           "status": {
             "$ref": "#/components/schemas/CatalogStatus"
+          },
+          "configuration": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlanConfigurationRequest"
+              }
+            ],
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -9186,9 +9189,6 @@
           },
           "status": {
             "$ref": "#/components/schemas/CatalogStatus"
-          },
-          "isEnabled": {
-            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -9235,9 +9235,6 @@
             "type": "number",
             "format": "double"
           },
-          "currency": {
-            "type": "string"
-          },
           "billingPeriod": {
             "$ref": "#/components/schemas/BillingPeriod"
           },
@@ -9283,9 +9280,6 @@
           "priceAmount": {
             "type": "number",
             "format": "double"
-          },
-          "currency": {
-            "type": "string"
           },
           "billingPeriod": {
             "$ref": "#/components/schemas/BillingPeriod"
@@ -9387,6 +9381,14 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "configuration": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlanVersionResponse"
+              }
+            ],
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -9416,7 +9418,7 @@
             "nullable": true
           }
         },
-        "additionalProperties": { }
+        "additionalProperties": {}
       },
       "QuotaChangeWarning": {
         "type": "object",
@@ -9534,9 +9536,6 @@
             "type": "number",
             "format": "double"
           },
-          "currency": {
-            "type": "string"
-          },
           "billingPeriod": {
             "$ref": "#/components/schemas/BillingPeriod"
           },
@@ -9602,9 +9601,6 @@
           "priceAmount": {
             "type": "number",
             "format": "double"
-          },
-          "currency": {
-            "type": "string"
           },
           "billingPeriod": {
             "$ref": "#/components/schemas/BillingPeriod"
@@ -10542,6 +10538,14 @@
           },
           "status": {
             "$ref": "#/components/schemas/CatalogStatus"
+          },
+          "configuration": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlanConfigurationRequest"
+              }
+            ],
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -10647,6 +10651,70 @@
           }
         },
         "additionalProperties": false
+      },
+      "PlanConfigurationQuotaRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "limitValue": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlanConfigurationFeatureRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "quotas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanConfigurationQuotaRequest"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlanConfigurationRequest": {
+        "type": "object",
+        "properties": {
+          "priceAmount": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0
+          },
+          "billingPeriod": {
+            "$ref": "#/components/schemas/BillingPeriod"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "effectiveTo": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanConfigurationFeatureRequest"
+            }
+          },
+          "expectedPlanVersionId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
       }
     },
     "securitySchemes": {
@@ -10660,7 +10728,7 @@
   },
   "security": [
     {
-      "Bearer": [ ]
+      "Bearer": []
     }
   ]
 }

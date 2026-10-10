@@ -12,7 +12,7 @@ public sealed class GetMyBusinessCardsHandler(IBusinessCardRepository repository
         return repository.OwnListAsync(r.CompanyId, account, r.Page, r.PageSize, ct);
     }
 }
-public sealed class BusinessCardResolver(IBusinessCardRepository repository, ICurrentActor actor, IClock clock, ICompanyAuthority source)
+public sealed class BusinessCardResolver(IBusinessCardRepository repository, ICurrentActor actor, IClock clock, ICompanyAuthority source, IB2BPackageAccess package)
 {
     private static RequestFailure NotFound() => new(404, "BUSINESS_CARD_QR_NOT_FOUND");
     public async Task<BusinessCardQrView> ResolveAsync(string token, Guid? tenant, CancellationToken ct)
@@ -21,6 +21,7 @@ public sealed class BusinessCardResolver(IBusinessCardRepository repository, ICu
         var card = await repository.ByHashAsync(BusinessCardTokens.Hash(token), ct);
         if (card is null || !card.IsUsable(clock.UtcNow)) throw NotFound();
         if (!await source.RefreshAsync(card.CompanyId, ct)) throw NotFound();
+        await package.RequireCompanyAsync(card.CompanyId, ct);
         var company = await repository.CompanyAsync(card.CompanyId, ct);
         if (company is null) throw NotFound();
         var trustedOwner = actor.AccountId is { } account && account != Guid.Empty && actor.Role == "BUSINESS_OWNER" &&

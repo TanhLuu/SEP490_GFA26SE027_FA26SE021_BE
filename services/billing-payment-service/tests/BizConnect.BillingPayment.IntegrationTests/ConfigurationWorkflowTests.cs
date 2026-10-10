@@ -20,7 +20,7 @@ public sealed class ConfigurationWorkflowTests(PostgreSqlFixture fixture)
     private static string Configurations=>"/api/billing/tenant-payment-configurations";
     private static string Scoped(string path,Guid? tenant=null)=>path+"?tenantId="+(tenant ?? BillingApi.TenantA);
     private static object RuleInput(Guid source,string type="MEMBERSHIP_FEE",decimal amount=100m,DateTimeOffset? from=null,DateTimeOffset? to=null,Guid? tenant=null) =>
-        new { tenantId=tenant ?? BillingApi.TenantA,sourceRefId=source,chargeType=type,amount,currency="VND",billingCycle="ONE_TIME",
+        new { tenantId=tenant ?? BillingApi.TenantA,sourceRefId=source,chargeType=type,amount,billingCycle="ONE_TIME",
             effectiveFrom=from ?? DateTimeOffset.UtcNow.AddDays(10),effectiveTo=to };
     private static object ConfigurationInput(Guid? tenant=null,Guid? channel=null,string destination="MERCHANT_ACCOUNT",string verification="WEBHOOK",string? reference="secret://tests/never-return-pointer") =>
         new { tenantId=tenant ?? BillingApi.TenantA,paymentChannelId=channel ?? DevelopmentDataSeeder.ChannelId,destinationType=destination,
@@ -96,12 +96,12 @@ public sealed class ConfigurationWorkflowTests(PostgreSqlFixture fixture)
         var page=await Body(await client.GetAsync(Scoped(Rules)+"&chargeType=MEMBERSHIP_FEE&sourceRefId="+source+"&status=ACTIVE&effectiveAt="+Uri.EscapeDataString(from.AddDays(1).ToString("O"))),HttpStatusCode.OK);
         Assert.Equal(1,page.GetProperty("total").GetInt32());
         await Body(await client.GetAsync(Scoped(Rules+"/"+id)),HttpStatusCode.OK);
-        await Body(await client.PutAsJsonAsync(Scoped(Rules+"/"+id),new { amount=120m,currency="VND",effectiveTo=from.AddDays(10) }),HttpStatusCode.OK);
+        await Body(await client.PutAsJsonAsync(Scoped(Rules+"/"+id),new { amount=120m,effectiveTo=from.AddDays(10) }),HttpStatusCode.OK);
         await Body(await client.PostAsync(Scoped(Rules+"/"+id+"/deactivate"),null),HttpStatusCode.OK);
         await Body(await client.PostAsJsonAsync(Rules,RuleInput(source,from:from)),HttpStatusCode.Created);
         await Body(await client.PostAsync(Scoped(Rules+"/"+id+"/activate"),null),HttpStatusCode.Conflict);
         await Body(await client.GetAsync(Scoped(Rules)+"&pageSize=101"),HttpStatusCode.BadRequest);
-        await Body(await client.PutAsJsonAsync(Scoped(Rules+"/"+DevelopmentDataSeeder.MembershipRuleId),new { amount=501000m,currency="VND" }),HttpStatusCode.Conflict);
+        await Body(await client.PutAsJsonAsync(Scoped(Rules+"/"+DevelopmentDataSeeder.MembershipRuleId),new { amount=501000m }),HttpStatusCode.Conflict);
         var raceSource=Guid.NewGuid();
         var race=await Task.WhenAll(client.PostAsJsonAsync(Rules,RuleInput(raceSource)),client.PostAsJsonAsync(Rules,RuleInput(raceSource)));
         Assert.Equal(1,race.Count(x=>x.StatusCode==HttpStatusCode.Created));Assert.Equal(1,race.Count(x=>x.StatusCode==HttpStatusCode.Conflict));
@@ -188,7 +188,7 @@ public sealed class ConfigurationWorkflowTests(PostgreSqlFixture fixture)
             await Body(await aa.GetAsync(Scoped(Configurations+"/"+id)),HttpStatusCode.NotFound);
             await Body(await aa.PostAsync(Scoped(Configurations+"/"+id+"/activate"),null),HttpStatusCode.NotFound);
             await Body(await aa.PostAsJsonAsync(Configurations,new {tenantId=BillingApi.TenantA,paymentChannelId=DevelopmentDataSeeder.ChannelId,destinationType="MERCHANT_ACCOUNT",destinationReference="merchant",verificationMethod="WEBHOOK",secretKey="fake-mass-assignment-marker"}),HttpStatusCode.BadRequest);
-            await Body(await aa.PostAsJsonAsync(Rules,new {tenantId=BillingApi.TenantA,sourceRefId=Guid.NewGuid(),chargeType="MEMBERSHIP_FEE",amount=10,currency="VND",billingCycle="ONE_TIME",effectiveFrom=DateTimeOffset.UtcNow,status="ACTIVE"}),HttpStatusCode.BadRequest);
+            await Body(await aa.PostAsJsonAsync(Rules,new {tenantId=BillingApi.TenantA,sourceRefId=Guid.NewGuid(),chargeType="MEMBERSHIP_FEE",amount=10,billingCycle="ONE_TIME",effectiveFrom=DateTimeOffset.UtcNow,status="ACTIVE"}),HttpStatusCode.BadRequest);
         }
         await using var runtime=new BillingApi(database,controlledIdentity:false);using var unconfigured=runtime.Client("opaque-do-not-return");
         var fail=await Body(await unconfigured.GetAsync(Scoped(Rules)),HttpStatusCode.ServiceUnavailable);

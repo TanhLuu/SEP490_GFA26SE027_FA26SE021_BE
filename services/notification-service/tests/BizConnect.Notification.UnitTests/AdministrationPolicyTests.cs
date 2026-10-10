@@ -51,13 +51,12 @@ public sealed class AdministrationPolicyTests
     {
         const string body = "Hello {{displayName}}, {{actionUrl}} expires {{expiresAt}}.";
         foreach (var code in new[] { "EMAIL_VERIFICATION_EMAIL", "PASSWORD_RESET_EMAIL" })
-            TemplatePolicy.Validate(code, new("vi-VN", "Security email", body));
-        TemplatePolicy.Validate("ASSOCIATION_STAFF_INVITATION_EMAIL", new("en-US", "Invitation", body + " {{associationName}} {{roleName}}"));
+            TemplatePolicy.Validate(code, new( "Security email", body));
+        TemplatePolicy.Validate("ASSOCIATION_STAFF_INVITATION_EMAIL", new("Invitation", body + " {{associationName}} {{roleName}}"));
         foreach (var invalid in new[] { body + " {{eval}}", body + " {{object.Method()}}", body + " {{actionUrl}", "Missing required placeholders" })
-            Assert.Throws<AdminFault>(() => TemplatePolicy.Validate("EMAIL_VERIFICATION_EMAIL", new("vi-VN", "Subject", invalid)));
-        Assert.Throws<AdminFault>(() => TemplatePolicy.Validate("PASSWORD_RESET_EMAIL", new("bad_locale", "Subject", body)));
-        Assert.Throws<AdminFault>(() => TemplatePolicy.Validate("PASSWORD_RESET_EMAIL", new("vi-VN", "Subject\r\nBcc: other", body)));
-        Assert.Throws<AdminFault>(() => TemplatePolicy.Validate("PASSWORD_RESET_EMAIL", new("vi-VN", "Subject", new string('x', 100001))));
+            Assert.Throws<AdminFault>(() => TemplatePolicy.Validate("EMAIL_VERIFICATION_EMAIL", new( "Subject", invalid)));
+        Assert.Throws<AdminFault>(() => TemplatePolicy.Validate("PASSWORD_RESET_EMAIL", new( "Subject\r\nBcc: other", body)));
+        Assert.Throws<AdminFault>(() => TemplatePolicy.Validate("PASSWORD_RESET_EMAIL", new( "Subject", new string('x', 100001))));
     }
     [Fact]
     public void Authenticated_encryption_round_trips_and_rejects_tamper_wrong_key_row_or_version()

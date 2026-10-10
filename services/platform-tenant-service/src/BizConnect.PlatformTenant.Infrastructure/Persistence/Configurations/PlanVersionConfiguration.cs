@@ -22,12 +22,6 @@ public sealed class PlanVersionConfiguration : IEntityTypeConfiguration<PlanVers
             .HasColumnName("price_amount")
             .HasPrecision(18, 2)
             .IsRequired();
-        builder.Property(version => version.Currency)
-            .HasColumnName("currency")
-            .HasColumnType("character(3)")
-            .IsFixedLength()
-            .HasMaxLength(3)
-            .IsRequired();
         builder.Property(version => version.BillingPeriod)
             .HasColumnName("billing_period")
             .HasConversion<string>()

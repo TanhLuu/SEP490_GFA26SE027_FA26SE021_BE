@@ -10,14 +10,14 @@ Only current SUPER_ADMIN, tenant ASSOCIATION_ADMIN with MFA, or explicitly grant
 
 Six owners expose GET `api/internal/insights/snapshot` and GET `api/internal/insights/evidence`. Gateway blocks those paths. They use a dedicated independent machine scheme: fixed subject/service `insights-audit-service`, RS256 >=2048-bit pinned key, exact owner audience, `insights.read`, UUID jti, bounded token lifetime and signed `tenant` UUID (or PLATFORM for IAM/Platform global reads). No end-user token conversion. Only Insights holds the external private key; owners receive public trust.
 
-Snapshot query: tenantId when scoped, start/end UTC midnight for one day. Rows contain producer/code/tenant, typed dimension, numeric value/currency and period/capture times. Evidence query: tenantId, allowlisted channel, original UUID `after`, size <=100. The response carries a bounded items list and next cursor. No arbitrary metadata bag, raw SQL/query language or public ingest API exists.
+Snapshot query: tenantId when scoped, start/end UTC midnight for one day. Rows contain producer/code/tenant, typed dimension, numeric value and period/capture times. Evidence query: tenantId, allowlisted channel, original UUID `after`, size <=100. The response carries a bounded items list and next cursor. No arbitrary metadata bag, raw SQL/query language or public ingest API exists.
 
 | Owner | Metrics | Evidence channels / actual source |
 | --- | --- | --- |
 | Company | ACTIVE, SUSPENDED, CREATED membership; active tier breakdown | membership-history; actual immutable MembershipHistory identity/type/time/actor |
 | Community | created events, confirmed registrations, attendance, published content, survey response counts | event-created and attendance; no response contents, ballots or voter identity |
 | B2B | needs, opportunities, connected connections, meetings, outcomes | connection-history / meeting-history, scoped through explicit tenant contexts existing at history time; no private messages, files or contract values |
-| Billing | PAID/unpaid invoice counts; successful PAYMENT allocations grouped by currency | invoice-history, minimized status/time; actor unavailable is SYSTEM; no provider payload, refund or revenue inference |
+| Billing | PAID/unpaid invoice counts; successful PAYMENT allocation amounts | invoice-history, minimized status/time; actor unavailable is SYSTEM; no provider payload, refund or revenue inference |
 | Platform | ACTIVE tenants/current ACTIVE subscriptions | tenant-history, original tenant/actor/status/time |
 | IAM | no speculative metric | allowlisted existing immutable outbox security/admin evidence; only declared tenant scopes, no raw secret-bearing payload |
 

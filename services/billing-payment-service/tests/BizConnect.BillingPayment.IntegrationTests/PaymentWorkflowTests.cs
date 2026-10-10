@@ -80,7 +80,7 @@ public sealed class PaymentWorkflowTests(PostgreSqlFixture fixture)
         await using var database = await fixture.CreateDatabaseAsync(); var invoice = await Arrange(database, false);
         using var transport = new MoMoFixture(); await using var api = new PaymentApi(database, transport);
         using var payer = api.Client();
-        await Body(await payer.PostAsJsonAsync(CreatePath(invoice.InvoiceId), new { clientRequestId = Guid.NewGuid(), amount = 1, currency = "USD", provider = "MOMO" }), HttpStatusCode.BadRequest);
+        await Body(await payer.PostAsJsonAsync(CreatePath(invoice.InvoiceId), new { clientRequestId = Guid.NewGuid(), amount = 1, provider = "MOMO" }), HttpStatusCode.BadRequest);
         foreach (var user in new[] { "aa-a", "aa-b", "bo", "custom", "sa" })
         {
             using var denied = api.Client(user);
@@ -245,8 +245,7 @@ public sealed class PaymentWorkflowTests(PostgreSqlFixture fixture)
         {
             db.PaymentIntents.Add(new PaymentIntent { PaymentIntentId = intentId, InvoiceId = invoice.InvoiceId,
                 PaymentChannelId = DevelopmentDataSeeder.ChannelId, TenantPaymentConfigurationId = DevelopmentDataSeeder.ConfigurationId,
-                DestinationReferenceSnapshot = "FIXTURE", ClientRequestId = request, RequestedAmount = 200000, Currency = "VND",
-                Status = PaymentIntentStatus.PENDING, ProviderReference = "BP-" + intentId.ToString("N"),
+                DestinationReferenceSnapshot = "FIXTURE", ClientRequestId = request, RequestedAmount = 200000, Status = PaymentIntentStatus.PENDING, ProviderReference = "BP-" + intentId.ToString("N"),
                 CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync();
         }
@@ -311,14 +310,14 @@ public sealed class PaymentWorkflowTests(PostgreSqlFixture fixture)
         await using (var db = database.OpenContext())
         {
             platform = InvoiceRules.CreateDraft(InvoiceSourceType.PLATFORM_SUBSCRIPTION, Guid.NewGuid(),
-                new(BillingApi.TenantA, PayerType.TENANT, BillingApi.TenantA, PayeeType.PLATFORM, null), "VND",
-                [new("Platform subscription fixture", 1, 500000, "VND", "PLATFORM_SUBSCRIPTION", Guid.NewGuid())], null, DateTimeOffset.UtcNow, ActorType.SYSTEM, null);
+                new(BillingApi.TenantA, PayerType.TENANT, BillingApi.TenantA, PayeeType.PLATFORM, null),
+                [new("Platform subscription fixture", 1, 500000, "PLATFORM_SUBSCRIPTION", Guid.NewGuid())], null, DateTimeOffset.UtcNow, ActorType.SYSTEM, null);
             eventFee = InvoiceRules.CreateDraft(InvoiceSourceType.EVENT_FEE, Guid.NewGuid(),
-                new(BillingApi.TenantA, PayerType.COMPANY, Company, PayeeType.TENANT, BillingApi.TenantA), "VND",
-                [new("Event fee fixture", 1, 500000, "VND", "EVENT", Guid.NewGuid())], null, DateTimeOffset.UtcNow, ActorType.SYSTEM, null);
+                new(BillingApi.TenantA, PayerType.COMPANY, Company, PayeeType.TENANT, BillingApi.TenantA),
+                [new("Event fee fixture", 1, 500000, "EVENT", Guid.NewGuid())], null, DateTimeOffset.UtcNow, ActorType.SYSTEM, null);
             foreignEvent = InvoiceRules.CreateDraft(InvoiceSourceType.EVENT_FEE, Guid.NewGuid(),
-                new(BillingApi.TenantB, PayerType.COMPANY, Company, PayeeType.TENANT, BillingApi.TenantB), "VND",
-                [new("Foreign event fixture", 1, 500000, "VND", "EVENT", Guid.NewGuid())], null, DateTimeOffset.UtcNow, ActorType.SYSTEM, null);
+                new(BillingApi.TenantB, PayerType.COMPANY, Company, PayeeType.TENANT, BillingApi.TenantB),
+                [new("Foreign event fixture", 1, 500000, "EVENT", Guid.NewGuid())], null, DateTimeOffset.UtcNow, ActorType.SYSTEM, null);
             foreach (var draft in new[] { platform, eventFee, foreignEvent })
             {
                 var issued = InvoiceRules.Transition(draft.Invoice, InvoiceStatus.ISSUED, 0, DateTimeOffset.UtcNow, ActorType.SYSTEM, null, "Fixture issue");

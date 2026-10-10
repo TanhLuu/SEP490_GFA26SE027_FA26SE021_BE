@@ -4,12 +4,12 @@ using BizConnect.CompanyMembership.Domain.Enums;
 
 namespace BizConnect.CompanyMembership.Application.Business;
 
-public sealed class MembershipApprovalService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, IBillingMembershipFeeClient billing, IDocumentStorage storage)
+public sealed class MembershipApprovalService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, IBillingMembershipFeeClient billing, IDocumentStorage storage, MembershipQuotaGuard quota)
 {
     public async Task<MembershipApprovalResult> ApproveAsync(Guid tenantId, Guid applicationId, MembershipApprovalInput input, CancellationToken ct)
     {
         await actor.AssociationAsync(tenantId, ct);
-        var local = await store.TransactionAsync(async () =>
+        var local = await store.SerializedAsync(tenantId, async () =>
         {
             var app = await store.FindAsync<MembershipApplication>(x => x.ApplicationId == applicationId && x.TenantId == tenantId, ct)
                 ?? throw new BusinessException(404, "APPLICATION_NOT_FOUND");
@@ -37,6 +37,7 @@ public sealed class MembershipApprovalService(ICompanyStore store, IBusinessActo
             Rules.Require(count == 1, 409, "MEMBERSHIP_FEE_CONFIGURATION_REQUIRED");
             Rules.Require(input.MembershipFeeDueAt is { Offset: var offset } due && offset == TimeSpan.Zero && due > now,
                     400, "MEMBERSHIP_FEE_DUE_AT_REQUIRED_UTC_FUTURE");
+            await quota.EnsureAvailableAsync(tenantId, ct);
             app.Status = MembershipApplicationStatus.APPROVED; app.ApprovedTierId = tier.TierId;
             app.ReviewedByAccountId = actor.AccountId; app.ReviewedAt = now; app.DecisionReason = input.DecisionReason;
             app.UpdatedAt = now; store.Touch(app);

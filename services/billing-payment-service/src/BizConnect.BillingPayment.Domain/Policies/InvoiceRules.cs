@@ -9,7 +9,7 @@ public sealed class InvoicePolicyException(string code, bool conflict = false) :
     public bool IsConflict { get; } = conflict;
 }
 public sealed record InvoiceParties(Guid TenantId, PayerType PayerType, Guid PayerId, PayeeType PayeeType, Guid? PayeeId);
-public sealed record DraftLine(string Description, decimal Quantity, decimal UnitPrice, string Currency, string SourceType, Guid? SourceId);
+public sealed record DraftLine(string Description, decimal Quantity, decimal UnitPrice, string SourceType, Guid? SourceId);
 public sealed record InvoiceDraft(Invoice Invoice, IReadOnlyList<InvoiceLine> Lines, InvoiceStatusHistory InitialHistory);
 
 public static class InvoiceRules
@@ -38,11 +38,10 @@ public static class InvoiceRules
         Require(amount <= MaxMoney && decimal.Round(amount, 2) == amount, "INVALID_LINE_AMOUNT");
         return amount;
     }
-    public static InvoiceDraft CreateDraft(InvoiceSourceType source, Guid sourceId, InvoiceParties parties, string currency,
+    public static InvoiceDraft CreateDraft(InvoiceSourceType source, Guid sourceId, InvoiceParties parties,
         IReadOnlyList<DraftLine> input, DateTimeOffset? dueAt, DateTimeOffset now, ActorType actor, Guid? actorId)
     {
         Parties(source, parties); Require(sourceId != Guid.Empty && now != default, "INVALID_INVOICE_IDENTITY");
-        Require(ConfigurationRules.Currency(currency), "INVALID_INVOICE_CURRENCY");
         Require(input.Count is > 0 and <= 100, "INVALID_INVOICE_LINES");
         Require(dueAt is null || dueAt != default, "INVALID_DUE_AT");
         Actor(actor, actorId);
@@ -51,12 +50,11 @@ public static class InvoiceRules
         {
             InvoiceId = id, TenantId = parties.TenantId, PayerType = parties.PayerType, PayerId = parties.PayerId,
             PayeeType = parties.PayeeType, PayeeId = parties.PayeeId, SourceType = source, SourceId = sourceId,
-            InvoiceNumber = $"INV-{time:yyyyMMdd}-{id:N}", Currency = currency, Status = InvoiceStatus.DRAFT,
+            InvoiceNumber = $"INV-{time:yyyyMMdd}-{id:N}", Status = InvoiceStatus.DRAFT,
             DueAt = dueAt is null ? null : Utc(dueAt.Value), CreatedAt = time, UpdatedAt = time, PaidAmount = 0, Version = 0
         };
         var lines = input.Select(line =>
         {
-            Require(line.Currency == currency, "INCOMPATIBLE_LINE_CURRENCY");
             Require(!string.IsNullOrWhiteSpace(line.Description) && line.Description.Length <= 500 &&
                 !string.IsNullOrWhiteSpace(line.SourceType) && line.SourceType.Length <= 50 && line.SourceId != Guid.Empty, "INVALID_LINE_SNAPSHOT");
             return new InvoiceLine { InvoiceLineId = Guid.NewGuid(), InvoiceId = id, DescriptionSnapshot = line.Description,
@@ -84,7 +82,6 @@ public static class InvoiceRules
     public static void ValidateDraftForIssue(Invoice invoice, IReadOnlyList<InvoiceLine> lines)
     {
         Require(invoice.Status == InvoiceStatus.DRAFT, "INVALID_INVOICE_TRANSITION", true);
-        Require(ConfigurationRules.Currency(invoice.Currency), "INVALID_INVOICE_CURRENCY");
         ValidateLines(invoice, lines);
         decimal total;
         try { total = lines.Sum(line => line.Amount); }

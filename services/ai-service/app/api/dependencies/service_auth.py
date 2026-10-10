@@ -15,6 +15,15 @@ def require_admin_subject(request, subject):
     subjects = frozenset(s.strip() for s in request.app.state.settings.admin_service_subjects.split(",") if s.strip())
     if subject not in subjects:
         raise AuthError("AI_AUTH_ADMIN_FORBIDDEN", 403)
+    if subject == "platform-tenant-service":
+        # Browser administration is delegated only through Platform's dedicated key.
+        import jwt
+        key_id = request.app.state.settings.platform_entitlement_key_id
+        if not key_id or key_id not in request.app.state.service_verifier.keys:
+            raise AuthError("AI_AUTH_CONFIGURATION_INVALID", 503)
+        token = request.headers.get("Authorization", "").split(" ", 1)[-1]
+        if jwt.get_unverified_header(token).get("kid") != key_id:
+            raise AuthError("AI_AUTH_ADMIN_FORBIDDEN", 403)
 
 
 class BoundaryError(Exception):

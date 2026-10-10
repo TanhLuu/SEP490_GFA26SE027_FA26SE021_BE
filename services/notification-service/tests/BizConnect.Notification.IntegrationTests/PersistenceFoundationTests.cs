@@ -23,7 +23,8 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
     {
         await using var db = fixture.Context();
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(3, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(4, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(0L, await fixture.SqlAsync("SELECT count(*) FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='notification_template_version' AND column_name='locale'"));
         var expected = new[] { "delivery_attempt", "device_token", "email_configuration", "inbox_message", "notification",
             "notification_preference", "notification_provider", "notification_recipient", "notification_schedule", "notification_template",
             "notification_template_version", "notification_topic", "outbox_message" };
@@ -97,8 +98,8 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
         await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => RunReference()));
         await using (var reference = fixture.Context())
         {
-            Assert.Equal(4, await reference.NotificationTopics.CountAsync()); Assert.Equal(4, await reference.NotificationTemplates.CountAsync());
-            Assert.Equal(5, await reference.NotificationTemplateVersions.CountAsync()); Assert.Single(await reference.NotificationProviders.ToListAsync());
+            Assert.Equal(5, await reference.NotificationTopics.CountAsync()); Assert.Equal(5, await reference.NotificationTemplates.CountAsync());
+            Assert.Equal(6, await reference.NotificationTemplateVersions.CountAsync()); Assert.Single(await reference.NotificationProviders.ToListAsync());
             await Seed(reference, "Development", true, true).SeedDevelopmentAsync();
         }
         await using (var edited = fixture.Context())
@@ -108,7 +109,7 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
             var version = await edited.NotificationTemplateVersions.SingleAsync(v => v.NotificationTemplateId == template.NotificationTemplateId);
             version.SubjectTemplate = "Admin subject"; version.BodyTemplate = "Admin body";
             edited.NotificationTemplateVersions.Add(new() { TemplateVersionId = Guid.NewGuid(), NotificationTemplateId = template.NotificationTemplateId,
-                VersionNo = 2, Channel = NotificationChannel.EMAIL, Locale = "vi-VN", BodyTemplate = "Admin history", CreatedAt = DateTimeOffset.UtcNow });
+                VersionNo = 2, Channel = NotificationChannel.EMAIL, BodyTemplate = "Admin history", CreatedAt = DateTimeOffset.UtcNow });
             var provider = await edited.NotificationProviders.SingleAsync(p => p.ProviderCode == "SMTP"); provider.Name = "Admin provider";
             var config = Email(provider.NotificationProviderId); config.Status = CatalogStatus.INACTIVE; config.IsDefault = false;
             config.FromDisplayName = "Administrator configuration"; edited.EmailConfigurations.Add(config);
@@ -118,8 +119,8 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
         { await using var db = fixture.Context(); var seed = Seed(db, "Development", true, true); await seed.SeedReferenceAsync(); await seed.SeedDevelopmentAsync(); }
         await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Restart()));
         await using var after = fixture.Context();
-        Assert.Equal(5, await after.NotificationTopics.CountAsync()); Assert.Equal(5, await after.NotificationTemplates.CountAsync());
-        Assert.Equal(8, await after.NotificationTemplateVersions.CountAsync()); Assert.Single(await after.NotificationProviders.ToListAsync());
+        Assert.Equal(6, await after.NotificationTopics.CountAsync()); Assert.Equal(6, await after.NotificationTemplates.CountAsync());
+        Assert.Equal(9, await after.NotificationTemplateVersions.CountAsync()); Assert.Single(await after.NotificationProviders.ToListAsync());
         Assert.Equal("Admin body", (await after.NotificationTemplateVersions.SingleAsync(v => v.VersionNo == 1 && v.TemplateVersionId == Guid.Parse("64000000-0000-4000-8000-000000000001"))).BodyTemplate);
         Assert.Equal("Admin template", (await after.NotificationTemplates.SingleAsync(t => t.Code == "EMAIL_VERIFICATION_EMAIL")).Name);
         Assert.Equal(CatalogStatus.INACTIVE, (await after.NotificationTopics.SingleAsync(t => t.Code == "EMAIL_VERIFICATION")).Status);

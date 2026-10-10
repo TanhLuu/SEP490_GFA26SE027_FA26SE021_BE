@@ -93,15 +93,15 @@ public sealed class AdministrationApiTests
     {
         await using var fixture=new PostgresFixture(); await fixture.InitializeAsync();
         await using var host=Host(fixture); using var client=host.CreateClient(); client.DefaultRequestHeaders.Add("X-Test-Actor","SUPER_ADMIN");
-        var templates=await Read<TemplateView[]>(await client.GetAsync("/api/admin/email-templates")); Assert.Equal(4,templates.Length);
+        var templates=await Read<TemplateView[]>(await client.GetAsync("/api/admin/email-templates")); Assert.Equal(6,templates.Length);
         var template=templates.Single(t=>t.Code=="EMAIL_VERIFICATION_EMAIL"); var path=$"/api/admin/email-templates/{template.NotificationTemplateId}";
         var detail=await Read<TemplateView>(await client.GetAsync(path)); Assert.Single(detail.Versions); Assert.Contains("actionUrl",detail.RequiredPlaceholders);
         var original=detail.Versions.Single();
         var first=await Read<TemplateVersionView>(await client.PostAsJsonAsync($"{path}/versions/{original.TemplateVersionId}/activate",new ActivateTemplateVersion(null),Json)); Assert.True(first.IsActive);
-        var content=new NewTemplateVersion("vi-VN","Security notice","Hello {{displayName}}, {{actionUrl}} expires {{expiresAt}}.");
+        var content=new NewTemplateVersion("Security notice","Hello {{displayName}}, {{actionUrl}} expires {{expiresAt}}.");
         var invalid=await client.PostAsJsonAsync($"{path}/versions",content with {BodyTemplate=content.BodyTemplate+" {{unknown}}"},Json);
         Assert.Equal(HttpStatusCode.BadRequest,invalid.StatusCode); Assert.Contains("TEMPLATE_PLACEHOLDER_INVALID",await invalid.Content.ReadAsStringAsync());
-        var response=await client.PostAsJsonAsync($"{path}/versions",content,Json); Assert.Equal(HttpStatusCode.Created,response.StatusCode);
+        var response=await client.PostAsJsonAsync($"{path}/versions",new { content.SubjectTemplate, content.BodyTemplate },Json); Assert.Equal(HttpStatusCode.Created,response.StatusCode);
         var created=await Read<TemplateVersionView>(response); Assert.Equal(2,created.VersionNo); Assert.False(created.IsActive);
         var activated=await Read<TemplateVersionView>(await client.PostAsJsonAsync($"{path}/versions/{created.TemplateVersionId}/activate",new ActivateTemplateVersion(first.TemplateVersionId),Json)); Assert.True(activated.IsActive);
         var stale=await client.PostAsJsonAsync($"{path}/versions/{original.TemplateVersionId}/activate",new ActivateTemplateVersion(first.TemplateVersionId),Json); Assert.Equal(HttpStatusCode.Conflict,stale.StatusCode);

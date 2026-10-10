@@ -12,9 +12,9 @@ public sealed class BillingConfigurationService(IBillingConfigurationStore store
         Require(page > 0 && page <= 100000 && size is > 0 and <= 100, 400, "INVALID_PAGINATION");
         Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
     }
-    private static void Price(decimal amount, string currency)
-    { Require(ConfigurationRules.Amount(amount), 400, "INVALID_AMOUNT"); Require(ConfigurationRules.Currency(currency), 400, "INVALID_CURRENCY"); }
-    private static ChargeRuleView View(ChargeRule r) => new(r.ChargeRuleId,r.TenantId,r.ChargeType,r.SourceRefId,r.Amount,r.Currency,r.BillingCycle,r.EffectiveFrom,r.EffectiveTo,r.Status,r.CreatedAt);
+    private static void Price(decimal amount)
+    { Require(ConfigurationRules.Amount(amount), 400, "INVALID_AMOUNT"); }
+    private static ChargeRuleView View(ChargeRule r) => new(r.ChargeRuleId,r.TenantId,r.ChargeType,r.SourceRefId,r.Amount,r.BillingCycle,r.EffectiveFrom,r.EffectiveTo,r.Status,r.CreatedAt);
     private static TenantConfigurationView View(TenantPaymentConfiguration c) => new(c.TenantPaymentConfigurationId,c.TenantId,c.PaymentChannelId,c.DestinationType,
         c.DestinationReference,c.SecretReference is not null,c.VerificationMethod,c.IsDefault,c.Status,c.CreatedAt,c.UpdatedAt);
     private async Task<ChargeRule> Rule(Guid tenant, Guid id, CancellationToken ct) =>
@@ -32,11 +32,11 @@ public sealed class BillingConfigurationService(IBillingConfigurationStore store
     {
         actor.Association(input.TenantId);
         Require(input.SourceRefId != Guid.Empty && Enum.IsDefined(input.ChargeType) && Enum.IsDefined(input.BillingCycle),400,"INVALID_CHARGE_RULE");
-        Price(input.Amount,input.Currency); Require(ConfigurationRules.Period(input.EffectiveFrom,input.EffectiveTo),400,"INVALID_EFFECTIVE_PERIOD");
+        Price(input.Amount); Require(ConfigurationRules.Period(input.EffectiveFrom,input.EffectiveTo),400,"INVALID_EFFECTIVE_PERIOD");
         return store.InTenantTransactionAsync(input.TenantId,async () =>
         {
             var rule = new ChargeRule { ChargeRuleId=Guid.NewGuid(),TenantId=input.TenantId,ChargeType=input.ChargeType,SourceRefId=input.SourceRefId,
-                Amount=input.Amount,Currency=input.Currency,BillingCycle=input.BillingCycle,EffectiveFrom=input.EffectiveFrom.ToUniversalTime(),
+                Amount=input.Amount,BillingCycle=input.BillingCycle,EffectiveFrom=input.EffectiveFrom.ToUniversalTime(),
                 EffectiveTo=input.EffectiveTo?.ToUniversalTime(),Status=ActiveStatus.ACTIVE,CreatedAt=clock.GetUtcNow() };
             await NoOverlap(rule,ct); store.AddRule(rule); await store.SaveAsync(ct); return View(rule);
         },ct);
@@ -52,14 +52,14 @@ public sealed class BillingConfigurationService(IBillingConfigurationStore store
     }
     public Task<ChargeRuleView> UpdateRuleAsync(Guid tenantId, Guid id, ChargeRuleUpdate input, CancellationToken ct)
     {
-        actor.Association(tenantId); Price(input.Amount,input.Currency);
+        actor.Association(tenantId); Price(input.Amount);
         return store.InTenantTransactionAsync(tenantId,async () =>
         {
             var rule=await Rule(tenantId,id,ct); var now=clock.GetUtcNow();
             Require(rule.EffectiveTo is null || rule.EffectiveTo > now,409,"HISTORICAL_RULE_IMMUTABLE");
-            Require(rule.EffectiveFrom > now || rule.Amount == input.Amount && rule.Currency == input.Currency,409,"HISTORICAL_PRICE_IMMUTABLE");
+            Require(rule.EffectiveFrom > now || rule.Amount == input.Amount ,409,"HISTORICAL_PRICE_IMMUTABLE");
             Require(ConfigurationRules.Period(rule.EffectiveFrom,input.EffectiveTo) && (input.EffectiveTo is null || input.EffectiveTo > now),400,"INVALID_EFFECTIVE_PERIOD");
-            rule.Amount=input.Amount; rule.Currency=input.Currency; rule.EffectiveTo=input.EffectiveTo?.ToUniversalTime();
+            rule.Amount=input.Amount; rule.EffectiveTo=input.EffectiveTo?.ToUniversalTime();
             await NoOverlap(rule,ct); await store.SaveAsync(ct); return View(rule);
         },ct);
     }

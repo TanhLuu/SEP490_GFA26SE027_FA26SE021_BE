@@ -21,7 +21,6 @@
           "id": "64000000-0000-4000-8000-000000000001",
           "number": 1,
           "channel": "EMAIL",
-          "locale": "vi-VN",
           "subject": "Xác minh email BizConnect",
           "body": "Xin chào {{displayName}}. Hãy mở {{actionUrl}} để xác minh email. Liên kết hết hạn lúc {{expiresAt}}."
         }
@@ -40,7 +39,6 @@
           "id": "64000000-0000-4000-8000-000000000002",
           "number": 1,
           "channel": "EMAIL",
-          "locale": "vi-VN",
           "subject": "Đặt lại mật khẩu BizConnect",
           "body": "Xin chào {{displayName}}. Hãy mở {{actionUrl}} để đặt lại mật khẩu trước {{expiresAt}}. Nếu không yêu cầu, hãy bỏ qua email này."
         }
@@ -59,7 +57,6 @@
           "id": "64000000-0000-4000-8000-000000000003",
           "number": 1,
           "channel": "EMAIL",
-          "locale": "vi-VN",
           "subject": "Lời mời tham gia hiệp hội BizConnect",
           "body": "Bạn được mời tham gia {{associationName}}. Hãy mở {{actionUrl}} trước {{expiresAt}}. IAM xác thực người nhận và xử lý lời mời."
         },
@@ -67,7 +64,6 @@
           "id": "64000000-0000-4000-8000-000000000004",
           "number": 2,
           "channel": "EMAIL",
-          "locale": "vi-VN",
           "subject": "Lời mời nhân viên BizConnect",
           "body": "<p>{{inviterDisplayName}} mời bạn tham gia với vai trò {{roleName}}.</p><p><a href=\"{{actionUrl}}\">Kiểm tra và nhận lời mời</a> trước {{expiresAt}}. IAM xác thực người nhận và xử lý lời mời.</p>"
         }
@@ -86,9 +82,26 @@
           "id": "64000000-0000-4000-8000-000000000005",
           "number": 1,
           "channel": "EMAIL",
-          "locale": "vi-VN",
           "subject": "Lời mời hội viên BizConnect",
           "body": "<p>Xin chào {{displayName}}. Doanh nghiệp {{companyName}} có lời mời tham gia hiệp hội.</p><p><a href=\"{{actionUrl}}\">Đăng nhập để xem lời mời</a>. Chấp nhận lời mời chỉ tạo hồ sơ đăng ký; không tự kích hoạt hội viên.</p>"
+        }
+      ]
+    },
+    {
+      "topicId": "62000000-0000-4000-8000-000000000005",
+      "topicCode": "ASSOCIATION_ADMIN_WELCOME",
+      "topicName": "Association administrator account",
+      "mandatory": true,
+      "id": "63000000-0000-4000-8000-000000000005",
+      "code": "ASSOCIATION_ADMIN_WELCOME_EMAIL",
+      "name": "Association administrator welcome",
+      "versions": [
+        {
+          "id": "64000000-0000-4000-8000-000000000006",
+          "number": 1,
+          "channel": "EMAIL",
+          "subject": "Tài khoản quản trị hiệp hội BizConnect",
+          "body": "<p>Xin chào {{displayName}}. Super Admin đã tạo hiệp hội cho bạn.</p><p>Mật khẩu tạm: {{temporaryPassword}}</p><p><a href=\"{{actionUrl}}\">Đăng nhập BizConnect</a>, đổi mật khẩu trong tài khoản và chọn gói dịch vụ. Hiệp hội chỉ được hoạt động sau khi thanh toán được hệ thống xác nhận.</p>"
         }
       ]
     }

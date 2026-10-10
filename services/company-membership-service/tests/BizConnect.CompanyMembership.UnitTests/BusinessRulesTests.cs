@@ -6,7 +6,7 @@ namespace BizConnect.CompanyMembership.UnitTests;
 public sealed class BusinessRulesTests
 {
     // Assertion step composed by a named risk workflow; not independently discovered.
-    public void RegistrationLifecycle_IsClosed_AndTerminalStatesCannotReopen()
+    public void RegistrationLifecycle_AllowsRejectedCorrections_ButApprovalIsFinal()
     {
         var allowed = new HashSet<(BusinessRegistrationStatus, BusinessRegistrationStatus)>
         {
@@ -15,13 +15,15 @@ public sealed class BusinessRulesTests
             (BusinessRegistrationStatus.UNDER_REVIEW, BusinessRegistrationStatus.NEED_MORE_INFO),
             (BusinessRegistrationStatus.NEED_MORE_INFO, BusinessRegistrationStatus.SUBMITTED),
             (BusinessRegistrationStatus.UNDER_REVIEW, BusinessRegistrationStatus.APPROVED),
-            (BusinessRegistrationStatus.UNDER_REVIEW, BusinessRegistrationStatus.REJECTED)
+            (BusinessRegistrationStatus.UNDER_REVIEW, BusinessRegistrationStatus.REJECTED),
+            (BusinessRegistrationStatus.REJECTED, BusinessRegistrationStatus.SUBMITTED)
         };
         foreach (var from in Enum.GetValues<BusinessRegistrationStatus>())
         foreach (var to in Enum.GetValues<BusinessRegistrationStatus>())
             Assert.Equal(allowed.Contains((from, to)), Rules.Transition(from, to));
         Assert.True(Rules.Editable(BusinessRegistrationStatus.DRAFT));
         Assert.True(Rules.Editable(BusinessRegistrationStatus.NEED_MORE_INFO));
+        Assert.True(Rules.Editable(BusinessRegistrationStatus.REJECTED));
         Assert.False(Rules.Editable(BusinessRegistrationStatus.UNDER_REVIEW));
         Assert.False(Rules.Editable(BusinessRegistrationStatus.APPROVED));
     }

@@ -140,7 +140,6 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
                 string.IsNullOrWhiteSpace(m.DimensionId) ? null : Guid.Parse(m.DimensionId),
                 string.IsNullOrEmpty(m.DimensionLabel) ? null : m.DimensionLabel,
                 decimal.Parse(m.Value, CultureInfo.InvariantCulture),
-                string.IsNullOrEmpty(m.Currency) ? null : m.Currency,
                 DateTimeOffset.Parse(m.PeriodStart, CultureInfo.InvariantCulture),
                 DateTimeOffset.Parse(m.PeriodEnd, CultureInfo.InvariantCulture),
                 DateTimeOffset.Parse(m.CapturedAt, CultureInfo.InvariantCulture)

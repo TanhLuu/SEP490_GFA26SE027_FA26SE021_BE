@@ -485,13 +485,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<string>("Currency")
-                        .IsRequired()
-                        .HasMaxLength(3)
-                        .HasColumnType("character(3)")
-                        .HasColumnName("currency")
-                        .IsFixedLength();
-
                     b.Property<DateTimeOffset>("EffectiveFrom")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("effective_from");
@@ -531,10 +524,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("FeatureId")
                         .HasColumnType("uuid")
                         .HasColumnName("feature_id");
-
-                    b.Property<bool>("IsEnabled")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_enabled");
 
                     b.HasKey("PlanVersionId", "FeatureId");
 

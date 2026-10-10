@@ -32,7 +32,7 @@ public sealed class SubscriptionApiTests
         await using var factory = new PlatformTenantWebApplicationFactory(true);
         factory.Clock.SetUtcNow(Now);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
-        using var applicant = factory.CreateAuthenticatedClient();
+        using var applicant = factory.CreateAuthenticatedClient(superAdmin: true);
         var approved = await TenantActivationApiTests.CreateApprovedTenantAsync(applicant, admin);
         var id = approved.Tenant.TenantId;
         Assert.Equal(TenantStatus.PENDING, approved.Tenant.Status);
@@ -68,9 +68,9 @@ public sealed class SubscriptionApiTests
         var targetVersion = current!.PlanVersion.PlanVersionId;
         Guid? featureId = null;
         {
-            var feature = await Post<FeatureDefinitionResponse>(admin, "/api/admin/platform/features", new CreateFeatureDefinitionRequest("NEW_FEATURE", "New feature", null, CatalogStatus.ACTIVE), HttpStatusCode.Created);
+            var feature = await Post<FeatureDefinitionResponse>(admin, "/api/admin/platform/features", new CreateFeatureDefinitionRequest("AI_ACCESS", "AI access", null, CatalogStatus.ACTIVE), HttpStatusCode.Created);
             featureId = feature.FeatureId;
-            var quota = await Post<QuotaDefinitionResponse>(admin, "/api/admin/platform/quotas", new CreateQuotaDefinitionRequest("TARGET_LIMIT", "Target limit", "members", null), HttpStatusCode.Created);
+            var quota = await Post<QuotaDefinitionResponse>(admin, "/api/admin/platform/quotas", new CreateQuotaDefinitionRequest("ACTIVE_MEMBERS", "Active members", "hội viên", null), HttpStatusCode.Created);
             var targetPlanId = current.PlanVersion.PlanId;
             if (!samePlan)
                 targetPlanId = (await Post<PlatformPlanResponse>(admin, "/api/admin/platform/plans", new CreatePlatformPlanRequest("NEXT_PLAN", "Next plan", null, CatalogStatus.ACTIVE), HttpStatusCode.Created)).PlanId;
@@ -79,10 +79,9 @@ public sealed class SubscriptionApiTests
                 VersionNo = samePlan ? 2 : 1,
                 // Equal prices cannot classify the requested historical operation.
                 PriceAmount = current.PlanVersion.PriceAmount,
-                Currency = "VND",
                 BillingPeriod = BillingPeriod.MONTHLY,
                 EffectiveFrom = Now.AddHours(-1),
-                Features = [new(feature.FeatureId, true)],
+                Features = [new(feature.FeatureId)],
                 Quotas = [new(quota.QuotaId, 10m)]
             }, HttpStatusCode.Created);
             targetVersion = version.PlanVersionId;
@@ -119,7 +118,7 @@ public sealed class SubscriptionApiTests
             Assert.Equal(OutboxMessageStatus.PENDING, invoice.Status);
             var request = JsonSerializer.Deserialize<PlatformSubscriptionInvoiceRequested>(invoice.Payload, Json)!;
             Assert.Equal(next.PlanVersion.PriceAmount, request.Amount);
-            Assert.Equal(next.PlanVersion.Currency, request.Currency);
+            Assert.DoesNotContain("currency", invoice.Payload);
             Assert.Equal(2, await db.TenantSubscriptions.CountAsync());
         }
         var futurePayment = Payment(id, next.SubscriptionId);
@@ -165,7 +164,8 @@ public sealed class SubscriptionApiTests
         Assert.Equal(current.EndsAt, old.EndsAt);
         foreach (var suffix in new[] { "", "/current", $"/{next.SubscriptionId}" })
             Assert.Equal(HttpStatusCode.Forbidden, (await wrongTenant.GetAsync($"/api/tenants/{id}/subscriptions{suffix}")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await applicant.GetAsync($"/api/tenants/{id}/subscriptions")).StatusCode);
+        using var unassigned = factory.CreateAuthenticatedClient();
+        Assert.Equal(HttpStatusCode.Forbidden, (await unassigned.GetAsync($"/api/tenants/{id}/subscriptions")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/admin/tenants/{id}/subscriptions")).StatusCode);
         var cancelled = await Post<SubscriptionResponse>(tenant, $"/api/tenants/{id}/subscriptions/{next.SubscriptionId}/cancel", new CancelSubscriptionRequest("End service"), HttpStatusCode.OK);
         Assert.True(cancelled.CancelAtPeriodEnd);
@@ -209,7 +209,7 @@ public sealed class SubscriptionApiTests
         await using var factory = new PlatformTenantWebApplicationFactory(true);
         factory.Clock.SetUtcNow(Now);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
-        using var applicant = factory.CreateAuthenticatedClient();
+        using var applicant = factory.CreateAuthenticatedClient(superAdmin: true);
         var approved = await TenantActivationApiTests.CreateApprovedTenantAsync(applicant, admin);
         var id = approved.Tenant.TenantId;
         await Pay(factory, Payment(id, approved.Subscription.SubscriptionId));

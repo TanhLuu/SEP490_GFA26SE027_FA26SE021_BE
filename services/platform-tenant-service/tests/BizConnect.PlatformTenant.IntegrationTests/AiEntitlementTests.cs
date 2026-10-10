@@ -28,8 +28,8 @@ public sealed class AiEntitlementTests
     {
         var feature = FeatureDefinition.Create(AiEntitlementSync.FeatureCode, "Provider-backed AI access", null, CatalogStatus.ACTIVE);
         var plan = PlatformPlan.Create("EXPLICIT_" + Guid.NewGuid().ToString("N"), "Explicit test configuration", null, CatalogStatus.ACTIVE, at);
-        var version = PlanVersion.Create(plan.PlanId, 1, 1, "VND", BillingPeriod.MONTHLY, at.AddDays(-1), null, at,
-            [(feature.FeatureId, baseline)], []);
+        var version = PlanVersion.Create(plan.PlanId, 1, 1, BillingPeriod.MONTHLY, at.AddDays(-1), null, at,
+            baseline ? [feature.FeatureId] : [], []);
         var tenant = Tenant.CreatePending(Guid.NewGuid(), "AI_" + Guid.NewGuid().ToString("N"), "AI fixture", "UTC", "en", Guid.NewGuid(), at);
         tenant.StartProvisioning(at); tenant.Activate(at);
         var term = TenantSubscription.CreateInitial(tenant.TenantId, version.PlanVersionId, BillingPeriod.MONTHLY, at);
@@ -70,7 +70,7 @@ public sealed class AiEntitlementTests
             Assert.Equal(1, result.Sent); Assert.Null(result.NextTenant);
             Assert.Equal(3, handler.Calls);
             Assert.Equal(24, await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM information_schema.tables WHERE table_schema=current_schema() AND table_type='BASE TABLE' AND table_name <> '__EFMigrationsHistory'").SingleAsync());
-            Assert.Equal(8, await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM \"__EFMigrationsHistory\"").SingleAsync());
+            Assert.Equal(9, await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM \"__EFMigrationsHistory\"").SingleAsync());
         }
         finally { File.Delete(keyPath); }
     }

@@ -26,11 +26,10 @@ internal static class NotificationModel
         version.Property(e => e.SubjectTemplate).HasColumnType("text");
         version.Property(e => e.BodyTemplate).HasColumnType("text").IsRequired();
         Check(version, "body", "length(btrim(body_template)) > 0");
-        Text(version, "Locale", 20); Enum<NotificationTemplateVersion, NotificationChannel>(version, "Channel", "channel");
+        Enum<NotificationTemplateVersion, NotificationChannel>(version, "Channel", "channel");
         Check(version, "version", "version_no > 0");
-        Check(version, "locale", "locale ~ '^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$'");
-        version.HasIndex(e => new { e.NotificationTemplateId, e.VersionNo, e.Channel, e.Locale }).IsUnique();
-        version.HasIndex(e => new { e.NotificationTemplateId, e.Channel, e.Locale }).IsUnique()
+        version.HasIndex(e => new { e.NotificationTemplateId, e.VersionNo, e.Channel }).IsUnique();
+        version.HasIndex(e => new { e.NotificationTemplateId, e.Channel }).IsUnique()
             .HasFilter("is_active = TRUE").HasDatabaseName("ux_template_version_active");
         Check(version, "activation", "(NOT is_active OR activated_at IS NOT NULL) AND (activated_at IS NULL OR activated_at >= created_at)");
         version.ToTable(t => t.HasTrigger("tr_template_version_history"));

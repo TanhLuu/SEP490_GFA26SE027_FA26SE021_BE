@@ -101,15 +101,14 @@ public sealed class SmtpVerificationApiTests
             client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", jwt);
             client.DefaultRequestHeaders.Add(InternalDeliveryAuthentication.KeyHeader, "current");
             client.DefaultRequestHeaders.Add(InternalDeliveryAuthentication.CredentialHeader, serviceCredential);
-            var request = new InternalEmailDelivery { RequestId = Guid.NewGuid(), TemplateCode = "EMAIL_VERIFICATION", Locale = "vi-VN",
-                RecipientAccountId = Guid.NewGuid(), RecipientEmail = "recipient@example.test", CorrelationId = Guid.NewGuid().ToString("N"),
+            var request = new InternalEmailDelivery { RequestId = Guid.NewGuid(), TemplateCode = "EMAIL_VERIFICATION", RecipientAccountId = Guid.NewGuid(), RecipientEmail = "recipient@example.test", CorrelationId = Guid.NewGuid().ToString("N"),
                 TemplateVariables = [new("displayName", "Recipient"), new("actionUrl", "https://app.example.test/action?token=" + raw), new("expiresAt", "2030-01-01T00:00:00Z")] };
             sessions.Failure = new Exception(string.Join(' ', raw, jwt, serviceCredential, smtpCredential));
             using var failed = await client.PostAsJsonAsync("/api/internal/email-deliveries", request, Json);
             var safeResponse = await failed.Content.ReadAsStringAsync(); Assert.Equal(HttpStatusCode.OK, failed.StatusCode);
             Assert.Equal("SMTP_PROVIDER_ERROR", (await failed.Content.ReadFromJsonAsync<EmailDeliveryResult>(Json))!.Code);
             sessions.Failure = null;
-            var next = new InternalEmailDelivery { RequestId = Guid.NewGuid(), TemplateCode = request.TemplateCode, Locale = request.Locale,
+            var next = new InternalEmailDelivery { RequestId = Guid.NewGuid(), TemplateCode = request.TemplateCode,
                 RecipientAccountId = request.RecipientAccountId, RecipientEmail = request.RecipientEmail,
                 CorrelationId = request.CorrelationId, TemplateVariables = request.TemplateVariables };
             using var sent = await client.PostAsJsonAsync("/api/internal/email-deliveries", next, Json);

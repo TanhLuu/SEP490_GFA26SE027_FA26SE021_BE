@@ -4,6 +4,8 @@ using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.Abstractions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 
 namespace BizConnect.PlatformTenant.API.Extensions;
@@ -18,16 +20,20 @@ public static class AuthenticationExtensions
             || !Uri.TryCreate(jwt.IamBaseUrl, UriKind.Absolute, out var endpoint) || endpoint.Scheme != "https"
             || endpoint.AbsolutePath != "/" || endpoint.UserInfo.Length != 0 || endpoint.Query.Length != 0 || endpoint.Fragment.Length != 0)
             throw new InvalidOperationException("IAM RSA trust and HTTPS base URL must be configured.");
-        using var rsa = RSA.Create();
-        try
+        RsaSecurityKey? key = null;
+        if (!jwt.UseJwks)
         {
-            if (!jwt.PublicKeyPem.StartsWith("-----BEGIN PUBLIC KEY-----", StringComparison.Ordinal)) throw new CryptographicException();
-            rsa.ImportFromPem(jwt.PublicKeyPem);
-            if (rsa.KeySize < 2048) throw new CryptographicException();
+            using var rsa = RSA.Create();
+            try
+            {
+                if (!jwt.PublicKeyPem.StartsWith("-----BEGIN PUBLIC KEY-----", StringComparison.Ordinal)) throw new CryptographicException();
+                rsa.ImportFromPem(jwt.PublicKeyPem);
+                if (rsa.KeySize < 2048) throw new CryptographicException();
+            }
+            catch (Exception error) when (error is ArgumentException or CryptographicException)
+            { throw new InvalidOperationException("IAM public RSA key is missing or invalid."); }
+            key = new RsaSecurityKey(rsa.ExportParameters(false)) { KeyId = jwt.KeyId };
         }
-        catch (Exception error) when (error is ArgumentException or CryptographicException)
-        { throw new InvalidOperationException("IAM public RSA key is missing or invalid."); }
-        var key = new RsaSecurityKey(rsa.ExportParameters(false)) { KeyId = jwt.KeyId };
         services.Configure<JwtOptions>(section);
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentAccount, HttpContextCurrentAccount>();
@@ -35,9 +41,31 @@ public static class AuthenticationExtensions
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .RedactLoggedHeaders(["Authorization"]);
         services.AddScoped<IIamAccountService>(provider => provider.GetRequiredService<IamUserClient>());
+        if (jwt.UseJwks)
+        {
+            services.AddHttpClient(IamJwksRetriever.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(5))
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler {
+                    AllowAutoRedirect = false, UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(3)
+                });
+            services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+                .Configure<IHttpClientFactory>((options, factory) =>
+                {
+                    var http = factory.CreateClient(IamJwksRetriever.HttpClientName);
+                    options.ConfigurationManager = new ConfigurationManager<OpenIdConnectConfiguration>(
+                        new Uri(endpoint, ".well-known/jwks.json").AbsoluteUri,
+                        new IamJwksRetriever(http, jwt), new HttpDocumentRetriever(http) { RequireHttps = true })
+                    {
+                        AutomaticRefreshInterval = TimeSpan.FromMinutes(5),
+                        RefreshInterval = TimeSpan.FromSeconds(30),
+                        UseLastKnownGoodConfiguration = false
+                    };
+                });
+        }
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
         {
             options.MapInboundClaims = false;
+            options.SaveToken = false;
+            options.IncludeErrorDetails = false;
             options.TokenValidationParameters = new()
             {
                 RequireSignedTokens = true, RequireExpirationTime = true, ValidateIssuerSigningKey = true,

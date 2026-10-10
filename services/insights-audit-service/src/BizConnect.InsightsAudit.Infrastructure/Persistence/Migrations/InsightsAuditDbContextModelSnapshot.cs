@@ -369,10 +369,6 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("captured_at");
 
-                    b.Property<string>("Currency")
-                        .HasColumnType("char(3)")
-                        .HasColumnName("currency");
-
                     b.Property<Guid?>("DimensionId")
                         .HasColumnType("uuid")
                         .HasColumnName("dimension_id");
@@ -413,15 +409,13 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "PeriodStart", "PeriodEnd");
 
-                    b.HasIndex("MetricDefinitionId", "TenantId", "DimensionType", "DimensionId", "PeriodStart", "PeriodEnd", "Currency")
+                    b.HasIndex("MetricDefinitionId", "TenantId", "DimensionType", "DimensionId", "PeriodStart", "PeriodEnd")
                         .IsUnique();
 
-                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("MetricDefinitionId", "TenantId", "DimensionType", "DimensionId", "PeriodStart", "PeriodEnd", "Currency"), false);
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("MetricDefinitionId", "TenantId", "DimensionType", "DimensionId", "PeriodStart", "PeriodEnd"), false);
 
                     b.ToTable("MetricSnapshot", null, t =>
                         {
-                            t.HasCheckConstraint("ck_snapshot_currency", "currency IS NULL OR currency ~ '^[A-Z]{3}$'");
-
                             t.HasCheckConstraint("ck_snapshot_dimension", "dimension_type IN ('NONE','TIER','INDUSTRY','UNIT','EVENT_TYPE','OTHER') AND ((dimension_type = 'NONE' AND dimension_id IS NULL) OR (dimension_type <> 'NONE' AND dimension_id IS NOT NULL))");
 
                             t.HasCheckConstraint("ck_snapshot_period", "period_start < period_end");

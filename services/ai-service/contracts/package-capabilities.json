@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "serviceCode": "ai-service",
+  "features": [
+    {
+      "code": "AI_ACCESS",
+      "name": "Trợ lý AI",
+      "description": "Cho phép thực thi AI; vẫn áp dụng cấu hình và ngân sách AI.",
+      "consumer": "AI Service"
+    }
+  ],
+  "quotas": []
+}

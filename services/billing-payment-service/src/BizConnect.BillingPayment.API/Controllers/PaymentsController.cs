@@ -31,9 +31,6 @@ public sealed class MoMoIpnController(IMediator mediator) : ControllerBase
         if (payload.ValueKind != JsonValueKind.Object ||
             payload.EnumerateObject().Select(x => x.Name.ToLowerInvariant()).Distinct().Count() != payload.EnumerateObject().Count())
             throw new BillingException(400, "INVALID_MOMO_IPN");
-        if (payload.TryGetProperty("currency", out var currency) &&
-            (currency.ValueKind != JsonValueKind.String || currency.GetString() != "VND"))
-            throw new BillingException(409, "MOMO_RESULT_MISMATCH");
         MoMoIpn request;
         try { request = payload.Deserialize<MoMoIpn>(new JsonSerializerOptions(JsonSerializerDefaults.Web))!; }
         catch (JsonException) { throw new BillingException(400, "INVALID_MOMO_IPN"); }

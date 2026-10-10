@@ -56,9 +56,9 @@ OTP lấy trong Authenticator, không gửi email. Challenge hết hạn sau 5 p
 | 05 | POST `/api/auth/register` | `{"email":"new@example.test","password":"P","displayName":"Test A","phone":null}` | `201`, PENDING_VERIFICATION; email normalize trim/lowercase. Trùng email kể cả khác hoa/thường → `409`; email/profile/password sai → `400`; thêm role/status/scope → `400`; chưa verify thì chưa login được. |
 | 06 | POST `/api/auth/verify-email` | `{"token":"<verification token>"}` | `204`, account ACTIVE/verified; token sai format/purpose, hết hạn, invalidated, đã dùng hoặc account không còn pending → `400`. |
 | 07 | POST `/api/auth/resend-verification` | `{"email":"new@example.test"}` | `202` generic cho email tồn tại/không tồn tại/sai format/đã verified. Pending đủ cooldown: token mới, token cũ bị vô hiệu; gọi sớm không phát thêm token. |
-| 08 | POST `/api/auth/forgot-password` | `{"email":"a@example.test"}` | `202` generic; ACTIVE/LOCKED + verified đủ cooldown mới tạo reset token. Không tồn tại/pending/suspended/deactivated → vẫn `202`, không phát token. Token trước bị invalidated khi phát token mới. |
-| 09 | POST `/api/auth/reset-password` | `{"token":"<reset token>","newPassword":"P2"}` | `204`; password mới login được, password cũ/JWT/refresh cũ không dùng được. Token sai/purpose/hết hạn/đã dùng/invalidated, account không eligible hoặc password yếu → `400`. Account LOCKED không tự được unlock. |
-| 10 | POST `/api/auth/login` | `{"email":"a@example.test","password":"P"}`; để test device thêm `"device":{"identifier":"swagger-A","name":"PC","platform":"Web","browser":"Chrome"}` | `200`: token pair khi không MFA, hoặc MFA_ENROLLMENT_REQUIRED/MFA_REQUIRED. Sai email/password → `401`; pending/LOCKED/SUSPENDED/DEACTIVATED → `403`; sau 5 lần sai, password đúng trong lockout → `423`. Device bị revoke → `403`; field device vượt giới hạn → `400`; không gửi device vẫn login được. |
+| 08 | POST `/api/auth/forgot-password` | `{"email":"a@example.test"}` | `202` generic; ACTIVE + verified đủ cooldown mới tạo reset token. Không tồn tại/pending/suspended/deactivated → vẫn `202`, không phát token. Token trước bị invalidated khi phát token mới. |
+| 09 | POST `/api/auth/reset-password` | `{"token":"<reset token>","newPassword":"P2"}` | `204`; password mới login được, password cũ/JWT/refresh cũ không dùng được. Token sai/purpose/hết hạn/đã dùng/invalidated, account không eligible hoặc password yếu → `400`. Account SUSPENDED không tự được kích hoạt lại. |
+| 10 | POST `/api/auth/login` | `{"email":"a@example.test","password":"P"}`; để test device thêm `"device":{"identifier":"swagger-A","name":"PC","platform":"Web","browser":"Chrome"}` | `200`: token pair khi không MFA, hoặc MFA_ENROLLMENT_REQUIRED/MFA_REQUIRED. Sai email/password → `401`; pending/SUSPENDED/DEACTIVATED → `403`; sau 5 lần sai, password đúng trong lockout → `423`. Device bị revoke → `403`; field device vượt giới hạn → `400`; không gửi device vẫn login được. |
 | 11 | POST `/api/auth/refresh` | `{"refreshToken":"<refreshToken mới nhất>"}` | `200`, thay cả access/refresh pair. Token sai/hết hạn/revoked, session/device/account không hợp lệ → `401`. Dùng lại refresh cũ → `401`, cả session và token con bị revoke; thử gọi API bằng token con để xác nhận. |
 | 12 | POST `/api/auth/logout` | Authorize; không body | `204`; access/refresh của session này hết hiệu lực; session khác vẫn dùng được. Gọi lại bằng JWT vừa logout → `401`. |
 | 13 | POST `/api/auth/logout-all` | Authorize; không body | `204`; access/refresh của tất cả sessions account đều bị từ chối. Account khác không bị ảnh hưởng. |
@@ -140,22 +140,20 @@ Lưu invitationId/version sau create/resend. Resend trả invitation **mới**, 
 | 52 | POST `/api/access-invitations/accept` | Authorize đúng invitee; `{"token":"<invitation token>"}` | `200`, assignment đúng scope; lặp cùng account đã accept → `200` nếu assignment liên kết còn tồn tại. Sai email/inviter mất quyền → `403`; token sai/hết hạn/cancelled → `400`; đã có bất kỳ ACTIVE role → `409 ROLE_ALREADY_ASSIGNED`. Không được cấp thêm role/scope từ body. |
 | 53 | POST `/api/access-invitations/accept/register` | `{"token":"<invitation token>","password":"P","displayName":"Invited test","phone":null}`; public | `201`, tạo ACTIVE/verified account + assignment, email lấy từ invitation; sau đó login. Email đã có/pending account → `409`; token/profile/password sai → `400`; inviter mất quyền → `403`; gửi thêm email/role/scope → `400`. |
 
-## 8. Admin accounts (8)
+## 8. Admin accounts (6)
 
-Cần admin có quyền PLATFORM và MFA. Chạy khóa/vô hiệu trên account test, không dùng tài khoản admin duy nhất. Với state mutation: GET lại version trước mỗi lệnh; thành công rotate stamp và revoke sessions cũ.
+Cần admin có quyền PLATFORM và MFA. Chạy tạm ngưng/vô hiệu trên account test, không dùng tài khoản admin duy nhất. Với state mutation: GET lại version trước mỗi lệnh; thành công rotate stamp và revoke sessions cũ.
 
 | # | API | Body / query | Thành công và ca lỗi |
 | --- | --- | --- | --- |
 | 54 | GET `/api/admin/accounts` | `L`; thêm search/status/creationSource/emailVerified | `200`, đúng filter, không lộ credential; search >320/enum/pagination sai → `400`; thiếu quyền read PLATFORM → `403`. |
 | 55 | GET `/api/admin/accounts/{id}` | accountId | `200`, đúng account detail; không tồn tại → `404`; thiếu read PLATFORM → `403`. |
-| 56 | POST `/api/admin/accounts/{id}/suspend` | `D` | ACTIVE/LOCKED → `200`, SUSPENDED; login sau đó `403`, JWT cũ `401`. State khác/tự disable/last usable admin → `409`; reason/version/ID/quyền theo ca chung. |
-| 57 | POST `/api/admin/accounts/{id}/reactivate` | `D` | SUSPENDED + verified → `200`, ACTIVE, reset lockout, phải login lại. State khác → `409`; chưa verified → `400`. |
-| 58 | POST `/api/admin/accounts/{id}/lock` | `D` | ACTIVE → `200`, LOCKED; login `403`. State khác/tự lock/last usable admin → `409`. Đây là khóa hành chính, không phải lockout tạm do sai password. |
-| 59 | POST `/api/admin/accounts/{id}/unlock` | `D` | LOCKED + verified → `200`, ACTIVE, reset lockout; login lại được. State khác → `409`; chưa verified → `400`. |
-| 60 | POST `/api/admin/accounts/{id}/deactivate` | `D` | ACTIVE/LOCKED/SUSPENDED/PENDING_VERIFICATION → `200`, DEACTIVATED; không có API phục hồi trạng thái này. Đã deactivated/tự disable/last usable admin → `409`; JWT/refresh cũ mất hiệu lực. |
+| 56 | POST `/api/admin/accounts/{id}/suspend` | `{"version":V}` | ACTIVE → `200`, SUSPENDED; login sau đó `403`, JWT cũ `401`. State khác/tự disable/last usable admin → `409`; version/ID/quyền theo ca chung. |
+| 57 | POST `/api/admin/accounts/{id}/reactivate` | `{"version":V}` | SUSPENDED/DEACTIVATED + verified → `200`, ACTIVE, reset lockout, phải login lại. State khác → `409`; chưa verified → `400`. |
+| 60 | POST `/api/admin/accounts/{id}/deactivate` | `{"version":V}` | ACTIVE/SUSPENDED/PENDING_VERIFICATION → `200`, DEACTIVATED; phục hồi bằng reactivate nếu đã verified. Đã deactivated/tự disable/last usable admin → `409`; JWT/refresh cũ mất hiệu lực. |
 | 61 | POST `/api/admin/accounts/{id}/sessions/revoke` | `{"reason":"End test"}`; không cần version | `200`, revokedSessionCount đúng; không session →0; sessions của account khác giữ nguyên. Reason trống/>500/control char → `400`; ID không tồn tại → `404`; thiếu iam.sessions.force_revoke → `403`. |
 
-Admin state mutation: reason trống → `400 ADMIN_REASON_REQUIRED`; ID không tồn tại → `404`; thiếu manage PLATFORM → `403`; version cũ → `409`.
+Admin state mutation chỉ nhận `version`, không nhận reason. Force session revoke vẫn yêu cầu reason (`400 ADMIN_REASON_REQUIRED` khi trống). ID không tồn tại → `404`; thiếu manage PLATFORM → `403`; version cũ → `409`.
 
 ## Ca đồng thời / dữ liệu để hoàn tất checklist
 

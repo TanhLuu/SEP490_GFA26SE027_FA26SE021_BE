@@ -7,6 +7,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        services.AddTransient(typeof(MediatR.IPipelineBehavior<,>), typeof(Security.PackageAccessBehavior<,>));
+        services.TryAddScoped<Security.ICommunityPackagePolicy, Security.UnavailablePackagePolicy>();
         services.AddScoped<Security.ICommunityAccessAuthorizer, Security.CommunityAccessAuthorizer>();
         services.AddScoped<Content.ContentPreparation>();
         services.AddScoped<Surveys.SurveyAudienceValidation>();

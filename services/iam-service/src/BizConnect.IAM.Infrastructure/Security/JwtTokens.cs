@@ -16,6 +16,7 @@ public sealed class JwtOptions
     public string KeyId { get; set; } = "";
     public string PrivateKeyPath { get; set; } = "";
     public string PublicKeyPath { get; set; } = "";
+    public string DevelopmentKeyDirectory { get; set; } = "";
     public TimeSpan AccessTokenLifetime { get; set; } = TimeSpan.FromMinutes(15);
     public TimeSpan ClockSkew { get; set; } = TimeSpan.FromSeconds(30);
 }

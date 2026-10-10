@@ -40,7 +40,6 @@ public sealed class MetricSnapshot
     public DateTimeOffset PeriodStart { get; set; }
     public DateTimeOffset PeriodEnd { get; set; }
     public decimal NumericValue { get; set; }
-    public string? Currency { get; set; }
     public DateTimeOffset CapturedAt { get; set; }
 }
 

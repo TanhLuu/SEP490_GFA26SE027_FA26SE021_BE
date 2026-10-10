@@ -45,7 +45,6 @@ public sealed class ChargeRuleCreate
     public ChargeType ChargeType { get; init; }
     public Guid SourceRefId { get; init; }
     public decimal Amount { get; init; }
-    public string Currency { get; init; } = string.Empty;
     public BillingCycle BillingCycle { get; init; }
     public DateTimeOffset EffectiveFrom { get; init; }
     public DateTimeOffset? EffectiveTo { get; init; }
@@ -53,11 +52,10 @@ public sealed class ChargeRuleCreate
 public sealed class ChargeRuleUpdate
 {
     public decimal Amount { get; init; }
-    public string Currency { get; init; } = string.Empty;
     public DateTimeOffset? EffectiveTo { get; init; }
 }
 public sealed record ChargeRuleView(Guid ChargeRuleId, Guid TenantId, ChargeType ChargeType, Guid SourceRefId,
-    decimal Amount, string Currency, BillingCycle BillingCycle, DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo,
+    decimal Amount, BillingCycle BillingCycle, DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo,
     ActiveStatus Status, DateTimeOffset CreatedAt);
 public sealed record PaymentChannelView(Guid PaymentChannelId, string Code, PaymentProvider ProviderCode,
     PaymentChannelType ChannelType, string DisplayName, ActiveStatus Status);

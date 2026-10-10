@@ -145,7 +145,7 @@ public sealed class AuthenticationWorkflowTests(PostgresFixture fixture) : IClas
     private async Task AssertNonActiveAccountsCannotLogin()
     {
         await Scenario(AccountStatus.PENDING_VERIFICATION, "EMAIL_VERIFICATION_REQUIRED");
-        await Scenario(AccountStatus.LOCKED, "ACCOUNT_LOCKED");
+        await Scenario(AccountStatus.LOCKED, "ACCOUNT_SUSPENDED");
         await Scenario(AccountStatus.SUSPENDED, "ACCOUNT_SUSPENDED");
         await Scenario(AccountStatus.DEACTIVATED, "ACCOUNT_DEACTIVATED");
         async Task Scenario(AccountStatus status, string code)

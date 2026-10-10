@@ -32,6 +32,10 @@ public sealed class IamContractFixture : HttpMessageHandler
     }
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
+        // This fixture implements REST. Explicit gRPC Unimplemented exercises the
+        // supported fallback rather than returning JSON with an invalid gRPC body.
+        if (request.RequestUri!.AbsolutePath.StartsWith("/bizconnect.", StringComparison.Ordinal))
+            return Task.FromResult(Reconciliation.Wire.Rpc(code: Grpc.Core.StatusCode.Unimplemented));
         if (Unavailable) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
         var token = new JsonWebToken(request.Headers.Authorization!.Parameter!);
         if (!contexts.TryGetValue(token.Id, out var context)) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));

@@ -1,10 +1,12 @@
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
+using BizConnect.PlatformTenant.Application.PlatformCatalog;
 
 namespace BizConnect.PlatformTenant.Application.Abstractions;
 
 public interface IPlatformCatalogRepository
 {
+    Task<PlatformPlan?> GetPlanWithVersionsAsync(Guid planId, CancellationToken cancellationToken);
     Task<IReadOnlyList<PlatformPlan>> GetActivePlansWithVersionsAsync(
         CancellationToken cancellationToken);
 
@@ -21,6 +23,9 @@ public interface IPlatformCatalogRepository
     Task<bool> PlanCodeExistsAsync(string code, CancellationToken cancellationToken);
 
     Task AddPlanAsync(PlatformPlan plan, CancellationToken cancellationToken);
+
+    Task SaveConfiguredPlanAsync(PlatformPlan plan, bool creating, PlanConfigurationRequest configuration,
+        DateTimeOffset now, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<FeatureDefinition>> GetFeaturesAsync(
         CatalogStatus? status,
@@ -52,11 +57,13 @@ public interface IPlatformCatalogRepository
 
     Task AddPlanVersionAtomicAsync(
         PlanVersion planVersion,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        bool assignVersionNumber = false);
 
     Task<PlanVersion?> GetPlanVersionWithDetailsAsync(
         Guid planVersionId,
         CancellationToken cancellationToken);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
+    Task DeleteDefinitionAsync(Guid id, bool feature, CancellationToken ct);
 }

@@ -23,6 +23,8 @@ public sealed class AccessInvitationService(IAuthorizationStore transactions, IA
     private async Task RequireAsync(string permission, Scope scope, CancellationToken ct, bool hide = false)
     {
         InvitationRules.Target(scope.Type, scope.Id ?? Guid.Empty);
+        try { await delegation.RequireAssociationAdminAsync(Actor, scope, ct); }
+        catch (IamException) when (hide) { throw new IamException("INVITATION_NOT_FOUND", ErrorKind.NotFound); }
         var decision = await authorization.AuthorizeAsync(Actor, current.SessionId, permission, scope, ct);
         if (!decision.Allowed) throw new IamException(hide ? "INVITATION_NOT_FOUND" : decision.Reason == "MFA_REQUIRED" ? "MFA_REQUIRED" : "FORBIDDEN", hide ? ErrorKind.NotFound : ErrorKind.Forbidden);
     }

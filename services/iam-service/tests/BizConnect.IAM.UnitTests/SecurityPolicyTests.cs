@@ -99,10 +99,25 @@ public sealed class SecurityPolicyTests
     {
         Assert.Equal(AccountStatus.SUSPENDED, AccountAdministrationRules.Transition(AccountStatus.ACTIVE, "suspend", true));
         Assert.Equal(AccountStatus.ACTIVE, AccountAdministrationRules.Transition(AccountStatus.SUSPENDED, "reactivate", true));
-        Assert.Throws<IamException>(() => AccountAdministrationRules.Transition(AccountStatus.DEACTIVATED, "reactivate", true));
-        Assert.Throws<IamException>(() => AccountAdministrationRules.Transition(AccountStatus.LOCKED, "unlock", false));
+        Assert.Equal(AccountStatus.ACTIVE, AccountAdministrationRules.Transition(AccountStatus.DEACTIVATED, "reactivate", true));
+        Assert.Equal("ACCOUNT_NOT_VERIFIED", Assert.Throws<IamException>(() => AccountAdministrationRules.Transition(AccountStatus.DEACTIVATED, "reactivate", false)).Code);
+        Assert.Throws<IamException>(() => AccountAdministrationRules.Transition(AccountStatus.ACTIVE, "reactivate", true));
+        Assert.Throws<IamException>(() => AccountAdministrationRules.Transition(AccountStatus.SUSPENDED, "reactivate", false));
         foreach (var reason in new[] { "", " ", "bad\nreason", new string('x', 501) })
             Assert.Throws<IamException>(() => AccountAdministrationRules.Reason(reason));
+    }
+
+    [Fact] public void Legacy_admin_lock_is_suspension_and_removed_actions_cannot_change_state()
+    {
+        Assert.Equal(AccountStatus.SUSPENDED, AccountStatus.LOCKED.Canonical());
+        Assert.Equal(AccountStatus.ACTIVE, AccountAdministrationRules.Transition(AccountStatus.LOCKED, "reactivate", true));
+        Assert.Equal(AccountStatus.DEACTIVATED, AccountAdministrationRules.Transition(AccountStatus.LOCKED, "deactivate", true));
+        Assert.Equal(AccountStatus.DEACTIVATED, AccountAdministrationRules.Transition(AccountStatus.SUSPENDED, "deactivate", true));
+        foreach (var status in Enum.GetValues<AccountStatus>())
+            foreach (var removed in new[] { "lock", "unlock" })
+                Assert.Equal("INVALID_ACCOUNT_STATE_TRANSITION", Assert.Throws<IamException>(
+                    () => AccountAdministrationRules.Transition(status, removed, true)).Code);
+        Assert.Throws<IamException>(() => AccountAdministrationRules.Transition(AccountStatus.LOCKED, "reactivate", false));
     }
 
     private sealed class FixedClock : TimeProvider

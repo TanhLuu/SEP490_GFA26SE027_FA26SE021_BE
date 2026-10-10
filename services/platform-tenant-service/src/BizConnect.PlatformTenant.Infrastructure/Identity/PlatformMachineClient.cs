@@ -16,6 +16,26 @@ namespace BizConnect.PlatformTenant.Infrastructure.Identity;
 // Independent machine credentials. Only Platform reads the signing key; receivers hold its public key.
 public sealed class PlatformMachineClient(HttpClient http, IConfiguration configuration) : IIamTenantAccessService
 {
+    public sealed record ProvisionedAdministrator(Guid AccountId, bool EmailAccepted);
+    public async Task<ProvisionedAdministrator> ProvisionAdministratorAsync(Guid commandId, Guid tenantId, Guid createdByAccountId,
+        string email, string displayName, HttpClient provisioningHttp, CancellationToken ct)
+    {
+        JsonElement result;
+        try
+        {
+            result = await SendCoreAsync(provisioningHttp, "Iam", HttpMethod.Post, "api/internal/platform-tenant/access/administrator", tenantId,
+                "iam.tenant-access.manage", new { commandId, tenantId, createdByAccountId, email, displayName }, ct);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
+        {
+            throw new BizConnect.PlatformTenant.Application.Common.ConflictException("The administrator email or request identity is already in use.");
+        }
+        if (!result.TryGetProperty("accountId", out var id) || !id.TryGetGuid(out var accountId) || accountId == Guid.Empty
+            || !result.TryGetProperty("emailAccepted", out var accepted) || accepted.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            throw new HttpRequestException("IAM returned invalid administrator provisioning metadata.");
+        return new(accountId, accepted.GetBoolean());
+    }
+
     public Task PrepareAssociationAdminAccessAsync(Guid commandId, Guid accountId, Guid tenantId, CancellationToken ct) =>
         ExecuteAsync(new(commandId, accountId, tenantId), "PREPARE", ct);
 
@@ -108,6 +128,10 @@ public sealed class PlatformMachineClient(HttpClient http, IConfiguration config
 
     public async Task<JsonElement> SendAsync(string destination, HttpMethod method, string path, Guid tenantId,
         string scope, object? body, CancellationToken ct)
+        => await SendCoreAsync(http, destination, method, path, tenantId, scope, body, ct);
+
+    private async Task<JsonElement> SendCoreAsync(HttpClient transport, string destination, HttpMethod method, string path, Guid tenantId,
+        string scope, object? body, CancellationToken ct)
     {
         if (tenantId == Guid.Empty || destination is not ("Iam" or "Billing")) throw new InvalidOperationException("Invalid service destination.");
         var address = GetEndpoint(destination);
@@ -116,7 +140,7 @@ public sealed class PlatformMachineClient(HttpClient http, IConfiguration config
         using var request = new HttpRequestMessage(method, new Uri(address, path));
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", tokenString);
         if (body is not null) request.Content = System.Net.Http.Json.JsonContent.Create(body);
-        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var response = await transport.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         if (!response.IsSuccessStatusCode) throw new HttpRequestException($"Service returned {(int)response.StatusCode}.", null, response.StatusCode);
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
         using var buffer = new MemoryStream();

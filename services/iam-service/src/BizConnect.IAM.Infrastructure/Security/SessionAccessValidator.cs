@@ -23,11 +23,14 @@ public sealed class SessionAccessValidator(IAMDbContext db, IAccountLifecycleSto
             var now = clock.GetUtcNow();
             if (session is null || session.RevokedAt is not null || session.IdleExpiresAt <= now || session.AbsoluteExpiresAt <= now) return false;
             if (mfa && session.MfaVerifiedAt is null) return false;
-            if (session.DeviceId is { } device && !await db.Devices.AnyAsync(x => x.DeviceId == device &&
-                x.AccountId == accountId && x.RevokedAt == null, cancel)) return false;
+            var device = session.DeviceId is { } deviceId
+                ? await db.Devices.SingleOrDefaultAsync(x => x.DeviceId == deviceId && x.AccountId == accountId, cancel)
+                : null;
+            if (session.DeviceId is not null && (device is null || device.RevokedAt is not null)) return false;
             if (now - session.LastSeenAt >= options.ActivityUpdateInterval)
             {
                 session.LastSeenAt = now;
+                if (device is not null && device.LastSeenAt < now) device.LastSeenAt = now;
                 session.IdleExpiresAt = now + options.IdleTimeout < session.AbsoluteExpiresAt
                     ? now + options.IdleTimeout : session.AbsoluteExpiresAt;
             }

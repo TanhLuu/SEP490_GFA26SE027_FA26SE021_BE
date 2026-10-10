@@ -20,7 +20,8 @@ public sealed class InitialSubscriptionPayment(PlatformTenantDbContext db, ICurr
             && r.SubmittedByAccountId == actor.AccountId, ct) ?? throw new NotFoundException("Registration was not found.");
         if (registration.Status != AssociationRegistrationStatus.APPROVED || registration.ApprovedTenantId is not { } tenant)
             throw new ConflictException("Initial payment requires an approved registration.");
-        var subscription = await db.TenantSubscriptions.AsNoTracking().SingleAsync(s => s.TenantId == tenant && s.Operation == SubscriptionOperation.INITIAL, ct);
+        var subscription = await db.TenantSubscriptions.AsNoTracking().SingleOrDefaultAsync(s => s.TenantId == tenant && s.Operation == SubscriptionOperation.INITIAL, ct)
+            ?? throw new ConflictException("Select an initial subscription plan before payment.");
         var state = await db.Tenants.AsNoTracking().Where(t => t.TenantId == tenant).Select(t => t.Status).SingleAsync(ct);
         if (requestId is not null && (subscription.Status != TenantSubscriptionStatus.PENDING_PAYMENT || state is not (TenantStatus.PENDING or TenantStatus.PROVISIONING)))
             throw new ConflictException("Initial payment is no longer available.");

@@ -20,7 +20,7 @@ public sealed class AssociationDirectoryApiTests
     {
         await using var factory = new PlatformTenantWebApplicationFactory(useRelationalDatabase: true);
         factory.Clock.SetUtcNow(new DateTimeOffset(2027, 8, 1, 9, 0, 0, TimeSpan.Zero));
-        using var applicant = factory.CreateAuthenticatedClient(accountId: Guid.NewGuid());
+        using var applicant = factory.CreateAuthenticatedClient(superAdmin: true, accountId: Guid.NewGuid());
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
         using var reader = factory.CreateAuthenticatedClient(accountId: Guid.NewGuid());
         var tenantId = (await TenantActivationApiTests.CreateApprovedTenantAsync(applicant, admin)).Tenant.TenantId;

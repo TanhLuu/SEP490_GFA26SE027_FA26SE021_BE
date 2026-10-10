@@ -7,7 +7,9 @@ public sealed class ReportingService(ICurrentActor actor, IReportingStore store)
     IRequestHandler<GetRisks,PageResult<EngagementRiskProjection>>, IRequestHandler<QueueExport,ExportStatus>,
     IRequestHandler<GetExport,ExportStatus>, IRequestHandler<DownloadExport,ExportDownload>
 {
-    public Guid Authorize(Guid? tenant,string permission)
+    public Guid Authorize(Guid? tenant,string permission) => RequireAuthorization(actor, tenant, permission);
+
+    public static Guid RequireAuthorization(ICurrentActor actor, Guid? tenant, string permission)
     {
         ReportingRules.Require(actor.AccountId is not null,"UNAUTHORIZED",401);
         ReportingRules.Require(actor.Role is "SUPER_ADMIN" or "ASSOCIATION_ADMIN" or "CUSTOM","FORBIDDEN",403);

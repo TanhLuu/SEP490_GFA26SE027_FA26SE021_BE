@@ -62,15 +62,14 @@ public static class TemplatePolicy
         "EMAIL_VERIFICATION_EMAIL" or "PASSWORD_RESET_EMAIL" => (["displayName", "actionUrl", "expiresAt"], ["actionUrl", "expiresAt"]),
         // IAM owns inviter/role metadata, not Association names. Preserve legacy placeholders without inventing a name.
         "ASSOCIATION_STAFF_INVITATION_EMAIL" => (["displayName", "actionUrl", "expiresAt", "associationName", "roleName", "inviterDisplayName"], ["actionUrl", "expiresAt"]),
+        "ASSOCIATION_ADMIN_WELCOME_EMAIL" => (["displayName", "temporaryPassword", "actionUrl"], ["temporaryPassword", "actionUrl"]),
         "MEMBERSHIP_INVITATION_EMAIL" => (["displayName", "actionUrl", "companyName"], ["actionUrl", "companyName"]),
         "DEMO_NOTICE" => (["displayName"], []),
         _ => ([], [])
     };
     public static void Validate(string code, NewTemplateVersion request)
     {
-        if (string.IsNullOrWhiteSpace(request.Locale) || request.Locale.Length > 20 ||
-            !Regex.IsMatch(request.Locale, "^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$") ||
-            string.IsNullOrWhiteSpace(request.SubjectTemplate) || request.SubjectTemplate.Length > 300 || request.SubjectTemplate.Any(char.IsControl) ||
+        if (string.IsNullOrWhiteSpace(request.SubjectTemplate) || request.SubjectTemplate.Length > 300 || request.SubjectTemplate.Any(char.IsControl) ||
             string.IsNullOrWhiteSpace(request.BodyTemplate) || request.BodyTemplate.Length > 100000)
             throw new AdminFault(400, "EMAIL_TEMPLATE_INVALID");
         var policy = Variables(code);

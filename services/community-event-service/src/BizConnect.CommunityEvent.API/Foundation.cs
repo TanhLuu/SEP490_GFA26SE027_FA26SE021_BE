@@ -37,6 +37,7 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
             UnauthenticatedException => (401, "Authentication required"),
             ForbiddenException => (403, "Access denied"),
             NotFoundException => (404, "Resource not found"),
+            Application.Events.EventQuotaExceededException => (409, "Monthly event quota exceeded"),
             ConflictException or DbUpdateConcurrencyException or Domain.Content.ContentStateException => (409, "Conflict"),
             Domain.Surveys.SurveyStateException => (409, "Conflict"),
             Domain.Voting.VotingStateException => (409, "Conflict"),
@@ -51,7 +52,9 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
         return await problems.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = context,
-            ProblemDetails = new ProblemDetails { Status = status, Title = title }
+            ProblemDetails = new ProblemDetails { Status = status, Title = title,
+                Extensions = exception is Application.Events.EventQuotaExceededException
+                    ? new Dictionary<string, object?> { ["code"] = "EVENT_QUOTA_EXCEEDED" } : [] }
         });
     }
 }

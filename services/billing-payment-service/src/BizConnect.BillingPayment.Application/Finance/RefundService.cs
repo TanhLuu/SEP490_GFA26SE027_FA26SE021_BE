@@ -17,7 +17,7 @@ public sealed class RefundService(IFinancialStore store, IPaymentStore payments,
         var transaction=await store.TransactionAsync(r.OriginalTransactionId,ct)??throw new BillingException(404,"TRANSACTION_NOT_FOUND");
         FinancialRules.Payment(invoice,transaction);
         var intent=await payments.IntentAsync(transaction.PaymentIntentId!.Value,ct)??throw new BillingException(404,"PAYMENT_INTENT_NOT_FOUND");
-        BillingActor.Require(intent.InvoiceId==invoice.InvoiceId && intent.Currency=="VND" && transaction.ProviderTransactionId is not null &&
+        BillingActor.Require(intent.InvoiceId==invoice.InvoiceId && transaction.ProviderTransactionId is not null &&
             long.TryParse(transaction.ProviderTransactionId,NumberStyles.None,CultureInfo.InvariantCulture,out var transId) && transId>0,
             409,"PAYMENT_INVOICE_MISMATCH");
         return(transaction,intent);
@@ -118,7 +118,7 @@ public sealed class RefundService(IFinancialStore store, IPaymentStore payments,
                 BillingActor.Require(previousRefunds+r.Amount<=invoice.PaidAmount,409,"REFUND_COLLECTION_INVARIANT_VIOLATION");
                 store.Add(new PaymentTransaction{PaymentTransactionId=Guid.NewGuid(),PaymentIntentId=payment.PaymentIntentId,
                     PaymentChannelId=payment.PaymentChannelId,ProviderTransactionId=providerId,TransactionType=TransactionType.REFUND,
-                    Amount=r.Amount,Currency=payment.Currency,Status=PaymentTransactionStatus.SUCCEEDED,
+                    Amount=r.Amount,Status=PaymentTransactionStatus.SUCCEEDED,
                     OccurredAt=InvoiceRules.Utc(occurred),VerifiedAt=Now,CreatedAt=Now});
                 r.ProviderRefundId=providerId;r.CompletedAt=Now;Transition(r,RefundStatus.SUCCEEDED);
                 if(previousRefunds+r.Amount==invoice.PaidAmount){

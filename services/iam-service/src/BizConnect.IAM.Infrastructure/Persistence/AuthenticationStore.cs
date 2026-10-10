@@ -34,7 +34,10 @@ public sealed class AuthenticationStore(IAMDbContext db) : IAuthenticationStore
     }
     public async Task<IReadOnlyList<SessionView>> SessionsAsync(Guid accountId, Guid currentSession, CancellationToken ct, int page = 1, int pageSize = 20)
     {
-        var rows = await (from s in db.Sessions.AsNoTracking() where s.AccountId == accountId
+        var rows = await (from s in db.Sessions.AsNoTracking()
+            // An MFA challenge creates a session before authentication succeeds. Only token
+            // issuance (password-only login or completed MFA) makes it a signed-in session.
+            where s.AccountId == accountId && db.RefreshTokens.Any(t => t.SessionId == s.SessionId)
             join d in db.Devices.AsNoTracking().Where(x => x.AccountId == accountId) on s.DeviceId equals d.DeviceId into devices
             from d in devices.DefaultIfEmpty() orderby s.CreatedAt descending, s.SessionId select new { Session = s, Device = d }).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return rows.Select(x => new SessionView(x.Session.SessionId, x.Session.DeviceId, x.Device?.DeviceName,

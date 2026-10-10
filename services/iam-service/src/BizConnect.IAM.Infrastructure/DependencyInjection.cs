@@ -75,7 +75,8 @@ public static class DependencyInjection
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<SessionOptions>>().Value);
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<RefreshTokenOptions>>().Value);
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<JwtOptions>>().Value);
-        services.AddSingleton<IRsaSigningKeys, FileRsaSigningKeys>();
+        services.AddSingleton<IRsaSigningKeys>(sp => new FileRsaSigningKeys(
+            DevelopmentRsaKeys.Resolve(sp.GetRequiredService<JwtOptions>(), sp.GetRequiredService<IHostEnvironment>())));
         services.AddSingleton<IAccessTokenService, JwtAccessTokenService>();
         services.AddSingleton<IDummyPasswordVerifier, DummyPasswordVerifier>();
         services.AddHostedService<AuthenticationStartup>();

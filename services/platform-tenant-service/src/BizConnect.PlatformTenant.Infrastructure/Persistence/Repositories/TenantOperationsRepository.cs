@@ -21,6 +21,8 @@ public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext
             ValidateOverrideTenant(tenant, request.EffectiveFrom, now);
             var feature = await dbContext.FeatureDefinitions.SingleOrDefaultAsync(item => item.FeatureId == request.FeatureId, cancellationToken)
                 ?? throw new NotFoundException($"FeatureDefinition '{request.FeatureId}' was not found.");
+            if (BizConnect.PlatformTenant.Application.PlatformCatalog.ImplementedCatalog.Definition.Features.Any(f => f.Code == feature.Code && f.IsCore))
+                throw new ApplicationValidationException("Basic membership access cannot be overridden. Configure its quota instead.");
             var existing = await dbContext.TenantFeatureOverrides
                 .Where(item => item.TenantId == tenantId && item.FeatureId == request.FeatureId)
                 .ToArrayAsync(cancellationToken);
@@ -67,6 +69,9 @@ public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext
             ValidateOverrideTenant(tenant, request.EffectiveFrom, now);
             var quota = await dbContext.QuotaDefinitions.SingleOrDefaultAsync(item => item.QuotaId == request.QuotaId, cancellationToken)
                 ?? throw new NotFoundException($"QuotaDefinition '{request.QuotaId}' was not found.");
+            if (BizConnect.PlatformTenant.Application.PlatformCatalog.ImplementedCatalog.Definition.Quotas.Any(q => q.Code == quota.Code)
+                && request.LimitValue != decimal.Truncate(request.LimitValue))
+                throw new ApplicationValidationException("Membership/event quota overrides require whole numbers.");
             var existing = await dbContext.TenantQuotaOverrides
                 .Where(item => item.TenantId == tenantId && item.QuotaId == request.QuotaId)
                 .ToArrayAsync(cancellationToken);
@@ -116,7 +121,7 @@ public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext
         var baseline = subscription is null ? new Dictionary<Guid, bool>()
             : await dbContext.PlanVersionFeatures.AsNoTracking()
                 .Where(item => item.PlanVersionId == subscription.PlanVersionId)
-                .ToDictionaryAsync(item => item.FeatureId, item => item.IsEnabled, cancellationToken);
+                .ToDictionaryAsync(item => item.FeatureId, _ => true, cancellationToken);
         var overrides = (await dbContext.TenantFeatureOverrides.AsNoTracking()
             .Where(item => item.TenantId == tenantId).ToArrayAsync(cancellationToken))
             .Where(item => item.IsEffectiveAt(at)).ToDictionary(item => item.FeatureId);
@@ -127,6 +132,9 @@ public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext
         {
             overrides.TryGetValue(definition.FeatureId, out var activeOverride);
             preferences.TryGetValue(TenantFeaturePreferences.Key(definition.Code), out var preference);
+            if (BizConnect.PlatformTenant.Application.PlatformCatalog.ImplementedCatalog.Definition.Features.Any(f => f.Code == definition.Code && f.IsCore))
+                return new EffectiveFeatureResponse(definition.FeatureId, definition.Code, definition.Name, subscription is not null,
+                    "BASIC", null, null, null, true, subscription is not null && tenant.Status == TenantStatus.ACTIVE);
             return TenantFeaturePreferences.Resolve(definition, baseline.GetValueOrDefault(definition.FeatureId),
                 activeOverride, preference, tenant.Status);
         }).ToArray();
@@ -136,6 +144,8 @@ public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext
     public async Task<EffectiveFeatureResponse> SetFeaturePreferenceAsync(Guid tenantId, string featureCode,
         bool enabled, DateTimeOffset at, CancellationToken cancellationToken)
     {
+        if (BizConnect.PlatformTenant.Application.PlatformCatalog.ImplementedCatalog.Definition.Features.Any(f => f.Code == featureCode && f.IsCore))
+            throw new ApplicationValidationException("Basic membership access cannot be disabled.");
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         try
         {

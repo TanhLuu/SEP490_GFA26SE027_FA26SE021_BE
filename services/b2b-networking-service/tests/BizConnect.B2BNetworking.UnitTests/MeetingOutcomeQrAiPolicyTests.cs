@@ -215,7 +215,7 @@ internal sealed class OutcomeCardPolicies
                 Card = BusinessCard.Issue(company, Guid.NewGuid(), "Owner", "Director", BusinessCardTokens.Hash(token), Now, null),
                 Company = new CompanySearchProjection { CompanyId = company, DisplayName = "Public company", Status = "ACTIVE", ProfileVisibility = "PUBLIC", LogoObjectKey = "secret-object-key" }
             };
-            var resolver = new BusinessCardResolver(repo, new Actor(Guid.NewGuid()), new Clock(), new CardAuthority(repo));
+            var resolver = new BusinessCardResolver(repo, new Actor(Guid.NewGuid()), new Clock(), new CardAuthority(repo), new AllowedB2BPackage());
             var view = await resolver.ResolveAsync(token, null, default); Assert.Equal(company, view.CompanyId);
             Assert.DoesNotContain(typeof(BusinessCardQrView).GetProperties(), x => x.Name is "OwnerAccountId" or "QrTokenHash" or "QrToken" or "LogoObjectKey");
             repo.Company.ProfileVisibility = "PRIVATE"; Assert.Equal(404, (await Assert.ThrowsAsync<RequestFailure>(() => resolver.ResolveAsync(token, null, default))).Status);
@@ -379,3 +379,10 @@ internal sealed class MatchingPolicies
 
 
 }
+
+internal sealed class AllowedB2BPackage : IB2BPackageAccess
+    {
+        public Task RequireAsync(object request, CancellationToken ct) => Task.CompletedTask;
+        public Task RequireCompanyAsync(Guid company, CancellationToken ct) => Task.CompletedTask;
+        public Task RequireConversationAsync(Guid company, Guid conversation, CancellationToken ct) => Task.CompletedTask;
+    }

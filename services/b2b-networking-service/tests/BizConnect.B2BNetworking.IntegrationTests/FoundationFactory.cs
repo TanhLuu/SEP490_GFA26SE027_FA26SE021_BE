@@ -21,6 +21,7 @@ namespace BizConnect.B2BNetworking.IntegrationTests;
 // RS256 session JWTs plus a controlled HTTP implementation of the current live IAM contract.
 public sealed class FoundationFactory : WebApplicationFactory<Program>
 {
+    internal ControlledPackageAccess Packages { get; } = new();
     // Variant marker only; RSA keys are generated in IamContractFixture.
     public const string Key = "trusted-rsa-variant";
     private readonly SqliteConnection connection = new("Data Source=:memory:");
@@ -55,7 +56,7 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
-        if (postgresConnectionString is not null) builder.ConfigureLogging(logging => logging.ClearProviders());
+        builder.ConfigureLogging(logging => logging.ClearProviders());
         foreach (var pair in new Dictionary<string, string>
         {
             ["ConnectionStrings:DefaultConnection"] = "Host=localhost;Database=b2b_networking_db",
@@ -72,6 +73,8 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
         {
             services.AddHttpClient<BizConnect.B2BNetworking.API.Security.IamUserAuthority>()
                 .ConfigurePrimaryHttpMessageHandler(() => Iam);
+            services.RemoveAll<IB2BPackageAccess>();
+            services.AddSingleton<IB2BPackageAccess>(Packages);
             services.RemoveAll<ICompanyAuthority>();
             services.AddScoped<ICompanyAuthority, TestCompanyAuthority>();
             services.AddSingleton(Authority);

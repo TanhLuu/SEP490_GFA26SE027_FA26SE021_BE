@@ -99,6 +99,8 @@ public sealed class BusinessApi : IAsyncDisposable
             builder.ConfigureLogging(logs => logs.ClearProviders());
             builder.ConfigureServices(services =>
             {
+                services.RemoveAll<IPlatformMembershipQuota>();
+                services.AddSingleton<IPlatformMembershipQuota>(new ControlledMembershipQuota());
                 if (billing is not null)
                 {
                     services.RemoveAll<IBillingMembershipFeeClient>();
@@ -156,4 +158,10 @@ public sealed class BusinessApi : IAsyncDisposable
         return await GetAsync<RegistrationView>("/api/business-registrations/" + view.Registration.RegistrationId, token);
     }
     public ValueTask DisposeAsync() { Client.Dispose(); return factory.DisposeAsync(); }
+}
+
+public sealed class ControlledMembershipQuota : IPlatformMembershipQuota
+{
+    public decimal? Limit { get; set; }
+    public Task<decimal?> LimitAsync(Guid tenant, CancellationToken ct) => Task.FromResult(Limit);
 }

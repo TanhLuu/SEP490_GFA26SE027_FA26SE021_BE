@@ -6,7 +6,7 @@ public sealed record RenewSubscriptionRequest(Guid TargetPlanVersionId);
 public sealed record ChangeSubscriptionPlanRequest(Guid TargetPlanVersionId);
 public sealed record CancelSubscriptionRequest(string Reason, string EffectiveMode = "END_OF_TERM");
 public sealed record SubscriptionPlanResponse(Guid PlanId, Guid PlanVersionId, int VersionNo,
-    decimal PriceAmount, string Currency, BillingPeriod BillingPeriod);
+    decimal PriceAmount, BillingPeriod BillingPeriod);
 public sealed record SubscriptionResponse(Guid SubscriptionId, Guid TenantId, SubscriptionPlanResponse PlanVersion,
     TenantSubscriptionStatus Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool AutoRenew,
     Guid? BillingInvoiceId, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, SubscriptionOperation Operation,

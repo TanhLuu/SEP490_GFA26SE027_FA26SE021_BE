@@ -16,8 +16,7 @@ public sealed class PostgresEmailDeliveryStore(NotificationDbContext db, TimePro
         var notification = await db.Notifications.AsNoTracking().SingleOrDefaultAsync(n => n.SourceService == Source && n.SourceEventId == identity.RequestId, ct);
         if (notification is null) return null;
         var recipient = await db.NotificationRecipients.AsNoTracking().SingleAsync(r => r.NotificationId == notification.NotificationId, ct);
-        var version = await db.NotificationTemplateVersions.AsNoTracking().SingleAsync(v => v.TemplateVersionId == notification.SourceObjectId, ct);
-        if (recipient.AccountId != identity.RecipientAccountId || notification.TemplateCode != identity.TemplateCode || version.Locale != identity.Locale)
+        if (recipient.AccountId != identity.RecipientAccountId || notification.TemplateCode != identity.TemplateCode)
             throw new AdminFault(409, "EMAIL_REQUEST_CONFLICT");
         var attempt = await db.DeliveryAttempts.AsNoTracking().SingleAsync(a => a.NotificationRecipientId == recipient.NotificationRecipientId && a.Channel == NotificationChannel.EMAIL, ct);
         return new(identity.RequestId, attempt.DeliveryAttemptId, attempt.Status, attempt.Status switch
@@ -38,7 +37,7 @@ public sealed class PostgresEmailDeliveryStore(NotificationDbContext db, TimePro
         if (provider is null || provider.Status != CatalogStatus.ACTIVE) throw new AdminFault(409, "EMAIL_PROVIDER_INACTIVE");
         return Connection(config);
     }
-    public async Task<ActiveEmailTemplate> GetActiveTemplateAsync(string logicalCode, string locale, CancellationToken ct)
+    public async Task<ActiveEmailTemplate> GetActiveTemplateAsync(string logicalCode, CancellationToken ct)
     {
         var code = DeliveryPolicy.PersistedCode(logicalCode);
         var template = await db.NotificationTemplates.AsNoTracking().SingleOrDefaultAsync(t => t.Code == code, ct)
@@ -46,16 +45,16 @@ public sealed class PostgresEmailDeliveryStore(NotificationDbContext db, TimePro
         var topic = await db.NotificationTopics.AsNoTracking().SingleAsync(t => t.NotificationTopicId == template.NotificationTopicId, ct);
         if (template.Status != CatalogStatus.ACTIVE || topic.Status != CatalogStatus.ACTIVE) throw new AdminFault(409, "EMAIL_TEMPLATE_INACTIVE");
         var version = await db.NotificationTemplateVersions.AsNoTracking().SingleOrDefaultAsync(v => v.NotificationTemplateId == template.NotificationTemplateId &&
-            v.Channel == NotificationChannel.EMAIL && v.Locale == locale && v.IsActive, ct)
+            v.Channel == NotificationChannel.EMAIL && v.IsActive, ct)
             ?? throw new AdminFault(409, "EMAIL_TEMPLATE_VERSION_NOT_ACTIVE");
-        return new(template.NotificationTopicId, template.NotificationTemplateId, version.TemplateVersionId, template.Code, locale, version.SubjectTemplate ?? "", version.BodyTemplate);
+        return new(template.NotificationTopicId, template.NotificationTemplateId, version.TemplateVersionId, template.Code, version.SubjectTemplate ?? "", version.BodyTemplate);
     }
     public async Task<(Guid? ClaimedAttemptId, EmailDeliveryResult? Existing)> ClaimAsync(DeliveryClaim claim, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // The existing bootstrap/admin lock also serializes the brief durable claim; no SMTP call holds a database lock.
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(194732816, 1)", ct);
-        var existing = await FindAsync(new(claim.RequestId, claim.RecipientAccountId, claim.TemplateCode, claim.Locale), ct);
+        var existing = await FindAsync(new(claim.RequestId, claim.RecipientAccountId, claim.TemplateCode), ct);
         if (existing is not null) return (null, existing);
         var now = clock.GetUtcNow();
         var notification = new NotificationRecord { NotificationId = Guid.NewGuid(), NotificationTopicId = claim.TopicId,

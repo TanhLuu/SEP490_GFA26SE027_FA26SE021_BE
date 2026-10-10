@@ -8,7 +8,6 @@ public sealed class NotificationTemplateVersion
     public Guid NotificationTemplateId { get; set; }
     public int VersionNo { get; set; }
     public NotificationChannel Channel { get; set; }
-    public string Locale { get; set; } = "";
     public string? SubjectTemplate { get; set; }
     public string BodyTemplate { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }

@@ -101,7 +101,7 @@ public sealed class NotificationAdministration(NotificationDbContext db, ICreden
     {
         var template = await Template(templateId, ct);
         var versions = await db.NotificationTemplateVersions.AsNoTracking().Where(v => v.NotificationTemplateId == templateId &&
-            v.Channel == NotificationChannel.EMAIL).OrderBy(v => v.Locale).ThenByDescending(v => v.VersionNo).ToArrayAsync(ct);
+            v.Channel == NotificationChannel.EMAIL).OrderByDescending(v => v.VersionNo).ToArrayAsync(ct);
         var variables = TemplatePolicy.Variables(template.Code);
         return new(templateId, template.Code, template.Name, template.Status, variables.Allowed, variables.Required, versions.Select(VersionView).ToArray());
     }
@@ -111,10 +111,11 @@ public sealed class NotificationAdministration(NotificationDbContext db, ICreden
         var template = await Template(templateId, ct);
         TemplatePolicy.Validate(template.Code, request);
         var maximum = await db.NotificationTemplateVersions.Where(v => v.NotificationTemplateId == templateId &&
-            v.Channel == NotificationChannel.EMAIL && v.Locale == request.Locale).MaxAsync(v => (int?)v.VersionNo, ct) ?? 0;
+            v.Channel == NotificationChannel.EMAIL)
+            .MaxAsync(v => (int?)v.VersionNo, ct) ?? 0;
         if (maximum == int.MaxValue) throw new AdminFault(409, "CONCURRENCY_CONFLICT");
         var entity = new NotificationTemplateVersion { TemplateVersionId = Guid.NewGuid(), NotificationTemplateId = templateId,
-            VersionNo = maximum + 1, Channel = NotificationChannel.EMAIL, Locale = request.Locale,
+            VersionNo = maximum + 1, Channel = NotificationChannel.EMAIL,
             SubjectTemplate = request.SubjectTemplate, BodyTemplate = request.BodyTemplate, CreatedAt = clock.GetUtcNow() };
         db.NotificationTemplateVersions.Add(entity);
         await Save(ct); await tx.CommitAsync(ct);
@@ -128,9 +129,9 @@ public sealed class NotificationAdministration(NotificationDbContext db, ICreden
         var target = await db.NotificationTemplateVersions.SingleOrDefaultAsync(v => v.NotificationTemplateId == templateId &&
             v.TemplateVersionId == versionId && v.Channel == NotificationChannel.EMAIL, ct)
             ?? throw new AdminFault(404, "EMAIL_TEMPLATE_VERSION_NOT_FOUND");
-        TemplatePolicy.Validate(template.Code, new(target.Locale, target.SubjectTemplate ?? "", target.BodyTemplate));
+        TemplatePolicy.Validate(template.Code, new(target.SubjectTemplate ?? "", target.BodyTemplate));
         var previous = await db.NotificationTemplateVersions.SingleOrDefaultAsync(v => v.NotificationTemplateId == templateId &&
-            v.Channel == NotificationChannel.EMAIL && v.Locale == target.Locale && v.IsActive, ct);
+            v.Channel == NotificationChannel.EMAIL && v.IsActive, ct);
         if (previous?.TemplateVersionId != request.ExpectedActiveVersionId) throw new AdminFault(409, "CONCURRENCY_CONFLICT");
         if (previous?.TemplateVersionId == versionId) return VersionView(target);
         if (previous is not null) { previous.IsActive = false; await Save(ct); }
@@ -156,7 +157,7 @@ public sealed class NotificationAdministration(NotificationDbContext db, ICreden
             e.Username, e.CredentialCiphertext is not null, e.FromEmail, e.FromDisplayName, e.ReplyToEmail, e.Status, e.IsDefault,
             e.Version, e.CreatedByAccountId, e.UpdatedByAccountId, e.CreatedAt, e.UpdatedAt);
     }
-    private static TemplateVersionView VersionView(NotificationTemplateVersion e) => new(e.TemplateVersionId, e.VersionNo, e.Channel, e.Locale,
+    private static TemplateVersionView VersionView(NotificationTemplateVersion e) => new(e.TemplateVersionId, e.VersionNo, e.Channel,
         e.SubjectTemplate, e.BodyTemplate, e.IsActive, e.CreatedAt, e.ActivatedAt);
     private async Task<IDbContextTransaction> Lock(CancellationToken ct)
     {

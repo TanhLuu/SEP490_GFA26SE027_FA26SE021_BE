@@ -16,7 +16,7 @@ Production adapter kiểm tra RS256 bằng external public trust rồi gọi IAM
 ## Luồng chính
 
 1 Company backend gọi trusted fee policy;response200 `feeRequired=false` mới là free. >1rule409,auth/network503 và create422 không phải free. Internal policy/input chỉTenant+tier,không trả giá/credential.
-2 Khi cần phí,Company gửi5fields `membershipFeeObligationId,tenantId,companyId,membershipTierId,dueAt`;Billing resolve server price và parties. FE không gọi internal endpoint hoặc nhập amount/currency/party. New201/retry200;same source immutable;conflict409.
+2 Khi cần phí,Company gửi5fields `membershipFeeObligationId,tenantId,companyId,membershipTierId,dueAt`;Billing resolve server price và parties. FE không gọi internal endpoint hoặc nhập amount/party. New201/retry200;same source immutable;conflict409.
 3 Invoice catalog/detail/by-source chỉAA ownTenant hoặcSA Platform;BO nhận invoiceId từ Company workflow và dùng PaymentIntent/history/Receipt APIs theo entitlement. AA/SA đọc snapshot,totalAmount,paidAmount,status,version. Issue/void/mark-overdue chỉAA ownTenant và state hợp lệ;dùng version hiện tại,409 thì reload. Không dùng UI để đặt PAID/PARTIALLY_PAID/REFUNDED.
 4 POST /api/billing/invoices/{invoiceId}/payment-intents với `{ "clientRequestId":"<UUID>" }`. Giữ UUID cho cùng một logical initiation khi retry. Backend lấy remainingVND integer1000..50000000 và destination;không cho user chọn partial amount/provider/sender. Company payer chỉBOđúngCompany;Tenant payer chỉAAđúngTenant.
 5 Chỉ mở HTTPS payUrl đã được backend trả. Browser redirect không chứng minh PAID. GET PaymentIntent (Invoice APIs chỉAA/SA) và POST /payment-intents/{id}/refresh để reconcile qua Query;kết quả uncertain giữ pending,không tự gọi Create mới.

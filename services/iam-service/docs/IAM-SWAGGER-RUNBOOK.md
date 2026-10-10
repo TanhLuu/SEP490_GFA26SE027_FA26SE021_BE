@@ -422,31 +422,29 @@ Không lưu invitation/reset/verification token vào report, log hoặc screensh
 
 ## Workflow 14 — Admin Account Management
 
-**Chỉ chọn disposable TEST ACCOUNT. Không lock/suspend/deactivate `tienanhhaha@gmail.com`. Không thử last-admin bằng cách phá admin duy nhất. DEACTIVATE PHẢI CUỐI CÙNG vì API hiện tại không phục hồi được.**
+**Chỉ chọn disposable TEST ACCOUNT. Không lock/suspend/deactivate `tienanhhaha@gmail.com`. Không thử last-admin bằng cách phá admin duy nhất. Có thể phục hồi DEACTIVATED bằng reactivate nếu đã xác minh email; phiên cũ vẫn bị thu hồi.**
 
 Auth cho mọi admin request: **ADMIN_ACCESS**. Login test luôn Auth: Không; body `{"email":"<TEST_EMAIL>","password":"<TEST_PASSWORD>"}`, xử lý MFA nếu200 có challenge. Giữ admin token và test token riêng để đổi Authorize khi kiểm JWT test.
 
 **14.1** **GET /api/admin/accounts?page=1&pageSize=20**, không body →**200**; chọn account test từ `items`, lưu ACCOUNT_ID. **NEXT:** **GET /api/admin/accounts/{ACCOUNT_ID}**, không body →200; xác nhận email khác admin chung, `account.status=ACTIVE`, `account.emailVerified=true`, lấy **account.version → VERSION**.
 
-**NEXT:** login test như body trên →200 và giữ TEST_ACCESS/TEST_REFRESH để kiểm revoke. Đổi lại Authorize ADMIN_ACCESS; GET detail lại lấy version rồi lock.
+**NEXT:** login test như body trên →200 và giữ TEST_ACCESS/TEST_REFRESH để kiểm revoke. Đổi lại Authorize ADMIN_ACCESS; GET detail lại lấy version rồi suspend.
 
-Body dùng cho lock/unlock/suspend/reactivate/deactivate, **mỗi lần thay0 bằng account.version mới nhất**:
+Body dùng cho suspend/reactivate/deactivate, **mỗi lần thay0 bằng account.version mới nhất**:
 
 ```json
-{ "version": 0, "reason": "Disposable account runbook test" }
+{ "version": 0 }
 ```
 
 | Bước | Gọi và kiểm tra theo thứ tự | Mong đợi / copy | NEXT |
 | --- | --- | --- | --- |
-| 2 — LOCK | ADMIN `POST /api/admin/accounts/{ACCOUNT_ID}/lock` với body trên | `200`, LOCKED; login test →403. TEST_ACCESS cũ gọi `GET /api/accounts/me` →401 | **NEXT:** Authorize ADMIN; GET detail →200 lấy account.version; bước3 |
-| 3 — UNLOCK | ADMIN `POST /api/admin/accounts/{ACCOUNT_ID}/unlock` với version mới | `200`, ACTIVE; login test →200, MFA nếu cần, lấy token mới | **NEXT:** ADMIN GET detail →200 lấy version; bước4 |
 | 4 — SUSPEND | ADMIN `POST /api/admin/accounts/{ACCOUNT_ID}/suspend` với version mới | `200`, SUSPENDED; login test →403; token test cũ →401 | **NEXT:** ADMIN GET detail →200 lấy version; bước5 |
-| 5 — REACTIVATE | ADMIN `POST /api/admin/accounts/{ACCOUNT_ID}/reactivate` với version mới | `200`, ACTIVE; login test →200, hoàn tất MFA, giữ token mới | **NEXT:** bước6 bằng ADMIN |
+| 5 — REACTIVATE | ADMIN `POST /api/admin/accounts/{ACCOUNT_ID}/reactivate` với version mới | `200`, ACTIVE từ SUSPENDED/DEACTIVATED đã verified; login test →200, hoàn tất MFA, giữ token mới | **NEXT:** bước6 bằng ADMIN |
 | 6 — REVOKE SESSIONS | `POST /api/admin/accounts/{ACCOUNT_ID}/sessions/revoke`; body `{"reason":"Runbook revoke test sessions"}`, không cần version | `200`, xem revokedSessionCount. TEST_ACCESS vừa tạo gọi GET me →401; TEST_REFRESH gửi refresh →401 | **NEXT:** login test lại →200 nếu muốn xác nhận account vẫn active; rồi ADMIN GET detail →200 lấy version |
 | 7 — DEACTIVATE, cuối cùng | ADMIN `POST /api/admin/accounts/{ACCOUNT_ID}/deactivate` với version mới và reason | `200`, DEACTIVATED; login test →403. Không có public API reactivate từ DEACTIVATED | **NEXT:** bước8 |
 | 8 — Kiểm sau cùng | ADMIN `GET /api/admin/accounts/{ACCOUNT_ID}` rồi `GET /api/accounts/me` | Mỗi GET200; test account DEACTIVATED, account hiện tại vẫn là admin chung ACTIVE | **NEXT:** GET /health/ready →200; logout các session test còn sống ở workflow8 |
 
-Ở các bước kiểm JWT, `GET /api/accounts/me` không body. Kiểm refresh dùng **POST /api/auth/refresh**, Auth: Không, `{"refreshToken":"<TEST_REFRESH>"}`. Mỗi lần kiểm xong phải **đổi Authorize lại ADMIN_ACCESS** trước admin request tiếp theo. Chỉ làm từng cặp lock→unlock, suspend→reactivate khi chưa sẵn sàng deactivate account test.
+Ở các bước kiểm JWT, `GET /api/accounts/me` không body. Kiểm refresh dùng **POST /api/auth/refresh**, Auth: Không, `{"refreshToken":"<TEST_REFRESH>"}`. Mỗi lần kiểm xong phải **đổi Authorize lại ADMIN_ACCESS** trước admin request tiếp theo. Có thể kiểm tra suspend→reactivate hoặc deactivate→reactivate với account test đã verified.
 
 # Recommended Full Swagger Execution Order
 
@@ -502,11 +500,10 @@ Các workflow bên trên chứa body/copy/status/NEXT tương ứng. Gặp BLOCK
 
 **PHASE G — Admin lifecycle, chỉ account test**
 
-31. `GET /api/admin/accounts/{ACCOUNT_ID}`, xác nhận đúng disposable account, lấy account.version. **NEXT:** 32.
-32. `POST /api/admin/accounts/{ACCOUNT_ID}/lock` → kiểm login → GET detail/version → `POST /api/admin/accounts/{ACCOUNT_ID}/unlock` → login lại. **NEXT:** 33.
+31. `GET /api/admin/accounts/{ACCOUNT_ID}`, xác nhận đúng disposable account, lấy account.version. **NEXT:** 33.
 33. GET detail/version → `POST /api/admin/accounts/{ACCOUNT_ID}/suspend` → kiểm login → GET detail/version → `POST /api/admin/accounts/{ACCOUNT_ID}/reactivate` → login lại. **NEXT:** 34.
 34. `POST /api/admin/accounts/{ACCOUNT_ID}/sessions/revoke`, kiểm JWT/refresh test. **NEXT:** 35 nếu muốn bỏ hẳn account test; nếu giữ account →36.
-35. GET detail/version → `POST /api/admin/accounts/{ACCOUNT_ID}/deactivate` **cuối cùng, không thể phục hồi bằng public API**. **NEXT:** 36.
+35. GET detail/version → `POST /api/admin/accounts/{ACCOUNT_ID}/deactivate` → lấy version mới → reactivate nếu muốn phục hồi account test đã verified. **NEXT:** 36.
 
 **PHASE H — Cleanup / verification**
 
@@ -520,12 +517,12 @@ Các workflow bên trên chứa body/copy/status/NEXT tương ứng. Gặp BLOCK
 | --- | --- |
 | 400 | Sai JSON/field/query/scope/password policy/token action hoặc thiếu version. Xem `code`, so body với checklist; GET version mới nếu cần. |
 | 401 | Login sai credential; access/challenge hết hạn, sai loại, OTP/recovery sai/replayed, session revoked, hoặc recent MFA quá cũ. Xem `code`: login/MFA lại hoặc reverify bằng OTP mới; không refresh loop khi refresh đã invalid. |
-| 403 | Thiếu permission/scope, account pending/locked/suspended/deactivated, device revoked, hoặc mandatory MFA không cho disable. Kiểm đúng actor, account state và scope; không retry cùng dữ liệu liên tục. |
+| 403 | Thiếu permission/scope, account pending/suspended/deactivated, device revoked, hoặc mandatory MFA không cho disable. Kiểm đúng actor, account state và scope; không retry cùng dữ liệu liên tục. |
 | 404 | ID không tồn tại/ngoài quyền đọc, UUID path sai, hoặc pending MFA factor không thuộc account/hết hạn. Lấy ID đúng từ response mới; không đổi sang ID account khác để thử vượt quyền. |
 | 409 | Trùng email/role/grant/invitation; version cũ, state transition sai, resend cooldown, last-admin/self-disable guard. GET lại resource/version; chọn đúng state hoặc đợi cooldown. |
 | 413 | Body vượt request size limit16KiB ở controller cấu hình giới hạn. Giảm body; không tăng server limit chỉ để test. |
 | 415 | Content-Type không hỗ trợ. Gửi JSON với `Content-Type: application/json`. |
-| 423 | Login lockout tạm sau sai password nhiều lần; mặc định15 phút. Ngừng thử sai, chờ lockout hết; khác với account.status=LOCKED trả403. |
+| 423 | Login lockout tạm sau sai password nhiều lần; mặc định15 phút. Ngừng thử sai, chờ lockout hết; khác với đình chỉ hành chính SUSPENDED trả403. |
 | 429 | Rate limit. Chờ window theo cấu hình, dùng Retry-After nếu response có; không gửi vòng lặp nhanh. |
 | 503 | `/health/ready` báo DB/schema chưa sẵn sàng. Kiểm PostgreSQL, connection config và migration hiện hữu trước API tiếp theo. `/health`200 không giải quyết lỗi này. |
 

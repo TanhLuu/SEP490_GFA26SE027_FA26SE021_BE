@@ -22,7 +22,6 @@ public sealed class ChargeRuleConfiguration : IEntityTypeConfiguration<ChargeRul
         builder.Property(entity => entity.ChargeType).HasColumnName("charge_type").HasColumnType("character varying(30)").HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(entity => entity.SourceRefId).HasColumnName("source_ref_id").HasColumnType("uuid").IsRequired();
         builder.Property(entity => entity.Amount).HasColumnName("amount").HasColumnType("numeric(18,2)").IsRequired();
-        builder.Property(entity => entity.Currency).HasColumnName("currency").HasColumnType("character(3)").HasMaxLength(3).IsRequired();
         builder.Property(entity => entity.BillingCycle).HasColumnName("billing_cycle").HasColumnType("character varying(20)").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(entity => entity.EffectiveFrom).HasColumnName("effective_from").HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(entity => entity.EffectiveTo).HasColumnName("effective_to").HasColumnType("timestamp with time zone");

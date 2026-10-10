@@ -41,7 +41,7 @@ public sealed class ReminderProcessor(BillingPaymentDbContext db, TimeProvider c
                         AggregateId = reminder.PaymentReminderId, PayloadVersion = 1, OccurredAt = now, Status = OutboxStatus.PENDING,
                         Payload = JsonSerializer.Serialize(new { paymentReminderId = reminder.PaymentReminderId, invoiceId = invoice.InvoiceId,
                             tenantId = invoice.TenantId, payerType = invoice.PayerType.ToString(), payerId = invoice.PayerId,
-                            sourceType = invoice.SourceType.ToString(), invoiceNumber = invoice.InvoiceNumber, currency = invoice.Currency,
+                            sourceType = invoice.SourceType.ToString(), invoiceNumber = invoice.InvoiceNumber,
                             remainingAmount = invoice.TotalAmount - invoice.PaidAmount, dueAt = invoice.DueAt,
                             reminderType = reminder.ReminderType.ToString() }, IntegrationEnvelope.Json) });
                 // TRIGGERED means a logical reminder was enqueued, NOT external email/SMS delivered.

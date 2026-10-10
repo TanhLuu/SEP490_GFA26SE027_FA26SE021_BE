@@ -44,7 +44,6 @@ public static class ReportingModel
         metricSnapshot.Property(x => x.PeriodStart).HasColumnName("period_start");
         metricSnapshot.Property(x => x.PeriodEnd).HasColumnName("period_end");
         metricSnapshot.Property(x => x.NumericValue).HasColumnName("numeric_value").HasPrecision(24, 6);
-        metricSnapshot.Property(x => x.Currency).HasColumnName("currency").HasColumnType("char(3)");
         metricSnapshot.Property(x => x.CapturedAt).HasColumnName("captured_at");
         var engagementRiskProjection = m.Entity<EngagementRiskProjection>();
         engagementRiskProjection.ToTable("EngagementRiskProjection");
@@ -121,7 +120,7 @@ public static class ReportingModel
         auditEvent.HasIndex(x => new { x.ResourceType, x.ResourceId, x.OccurredAt });
         metricDefinition.HasIndex(x => x.Code).IsUnique();
         metricSnapshot.HasOne<MetricDefinition>().WithMany().HasForeignKey(x => x.MetricDefinitionId).OnDelete(DeleteBehavior.Restrict);
-        metricSnapshot.HasIndex(x => new { x.MetricDefinitionId, x.TenantId, x.DimensionType, x.DimensionId, x.PeriodStart, x.PeriodEnd, x.Currency }).IsUnique().AreNullsDistinct(false);
+        metricSnapshot.HasIndex(x => new { x.MetricDefinitionId, x.TenantId, x.DimensionType, x.DimensionId, x.PeriodStart, x.PeriodEnd }).IsUnique().AreNullsDistinct(false);
         metricSnapshot.HasIndex(x => new { x.TenantId, x.PeriodStart, x.PeriodEnd });
         engagementRiskProjection.HasIndex(x => new { x.TenantId, x.CompanyId }).IsUnique();
         reportExportJob.HasIndex(x => new { x.TenantId, x.RequestedByAccountId, x.RequestedAt });
@@ -144,7 +143,6 @@ public static class ReportingModel
         metricSnapshot.ToTable("MetricSnapshot", t => {
             t.HasCheckConstraint("ck_snapshot_period", "period_start < period_end");
             t.HasCheckConstraint("ck_snapshot_dimension", "dimension_type IN ('NONE','TIER','INDUSTRY','UNIT','EVENT_TYPE','OTHER') AND ((dimension_type = 'NONE' AND dimension_id IS NULL) OR (dimension_type <> 'NONE' AND dimension_id IS NOT NULL))");
-            t.HasCheckConstraint("ck_snapshot_currency", "currency IS NULL OR currency ~ '^[A-Z]{3}$'");
         });
         engagementRiskProjection.ToTable("EngagementRiskProjection", t => {
             t.HasCheckConstraint("ck_risk_level", "risk_level IN ('LOW','MEDIUM','HIGH')");

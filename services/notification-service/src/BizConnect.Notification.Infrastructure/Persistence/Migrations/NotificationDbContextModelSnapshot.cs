@@ -701,12 +701,6 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
-                    b.Property<string>("Locale")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("locale");
-
                     b.Property<Guid>("NotificationTemplateId")
                         .HasColumnType("uuid")
                         .HasColumnName("notification_template_id");
@@ -721,12 +715,12 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
 
                     b.HasKey("TemplateVersionId");
 
-                    b.HasIndex("NotificationTemplateId", "Channel", "Locale")
+                    b.HasIndex("NotificationTemplateId", "Channel")
                         .IsUnique()
                         .HasDatabaseName("ux_template_version_active")
                         .HasFilter("is_active = TRUE");
 
-                    b.HasIndex("NotificationTemplateId", "VersionNo", "Channel", "Locale")
+                    b.HasIndex("NotificationTemplateId", "VersionNo", "Channel")
                         .IsUnique();
 
                     b.ToTable("notification_template_version", null, t =>
@@ -738,10 +732,6 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_notification_template_version_body", "length(btrim(body_template)) > 0");
 
                             t.HasCheckConstraint("ck_notification_template_version_channel", "channel IN ('IN_APP','EMAIL','PUSH')");
-
-                            t.HasCheckConstraint("ck_notification_template_version_locale", "locale ~ '^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$'");
-
-                            t.HasCheckConstraint("ck_notification_template_version_locale_text", "length(btrim(locale)) > 0");
 
                             t.HasCheckConstraint("ck_notification_template_version_version", "version_no > 0");
                         });

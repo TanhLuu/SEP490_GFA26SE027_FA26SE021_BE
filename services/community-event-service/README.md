@@ -878,7 +878,7 @@ dependencies. Tests dispatch the Billing Application Commands via ISender using 
 
 Paid publish requires `IEventFeeConfigurationBoundary.HasValidConfigurationAsync(tenant,
 eventId)`: true permits publish, false gives 409, unavailable gives 503. Default adapter
-returns 503. Billing owns the fee rule/amount/currency, keyed by Event. A valid check is
+returns 503. Billing owns the fee rule/amount, keyed by Event. A valid check is
 not a permanent fee guarantee; Billing can reject a later request deterministically.
 
 Outbox type **EventFeeInvoiceRequested**, PayloadVersion=1, AggregateType=EventRegistration,

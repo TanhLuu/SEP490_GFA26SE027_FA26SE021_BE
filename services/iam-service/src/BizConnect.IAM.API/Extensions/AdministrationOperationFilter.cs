@@ -10,12 +10,20 @@ public sealed class AdministrationOperationFilter : IOperationFilter
         var controller = context.MethodInfo.DeclaringType?.Name;
         if (controller is not ("AccessInvitationsController" or "AdminAccountsController")) return;
         var action = context.MethodInfo.Name;
-        foreach (var (code, description) in new[] { ("400", "Invalid token, input, scope or missing reason."), ("401", "Authentication required."),
+        foreach (var (code, description) in new[] { ("400", "Invalid token, input or scope."), ("401", "Authentication required."),
             ("403", "Permission denied, MFA_REQUIRED, INVITATION_EMAIL_MISMATCH or INVITATION_NO_LONGER_AUTHORIZED."),
             ("404", "Resource absent or outside authorized scope."), ("409", "ROLE_ALREADY_ASSIGNED, CONCURRENCY_CONFLICT, duplicate invitation/account, state conflict, LAST_SUPER_ADMIN_PROTECTED or CANNOT_CHANGE_OWN_ADMIN_STATE.") })
             operation.Responses.TryAdd(code, new OpenApiResponse { Description = description });
         if (controller == "AdminAccountsController")
-            operation.Description = "Authenticated PLATFORM authorization: " + (action is "List" or "Get" ? "iam.accounts.read" : action == "Revoke" ? "iam.sessions.force_revoke" : "iam.accounts.manage") + ". Administrative MFA applies. No password/secret access. State mutations require version and a nonempty audit reason.";
+        {
+            var requestContract = action switch
+            {
+                "Suspend" or "Reactivate" or "Deactivate" => " State mutations require the current version only; no user-entered reason.",
+                "Revoke" => " Force session revocation requires a nonempty audit reason; no version check.",
+                _ => ""
+            };
+            operation.Description = "Authenticated PLATFORM authorization: " + (action is "List" or "Get" ? "iam.accounts.read" : action == "Revoke" ? "iam.sessions.force_revoke" : "iam.accounts.manage") + ". Administrative MFA applies. No password/secret access." + requestContract;
+        }
         else
         {
             operation.Description = action switch

@@ -27,8 +27,6 @@ public static class NotificationRules
             case NotificationTemplateVersion e:
                 if (e.VersionNo < 1) Invalid(nameof(e.VersionNo));
                 if (e.IsActive && e.ActivatedAt is null || e.ActivatedAt < e.CreatedAt) Invalid(nameof(e.ActivatedAt));
-                Text(e.Locale, 20);
-                if (!Regex.IsMatch(e.Locale, "^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$")) Invalid(nameof(e.Locale));
                 Text(e.BodyTemplate); Optional(e.SubjectTemplate); break;
             case NotificationRecord e:
                 Text(e.SourceService, 100); Optional(e.TemplateCode, 120); Optional(e.Title, 300);

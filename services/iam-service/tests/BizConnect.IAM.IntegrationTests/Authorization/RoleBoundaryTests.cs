@@ -62,7 +62,7 @@ public sealed partial class AuthorizationWorkflowTests
         Assert.Equal(mappings, await after.RolePermissions.CountAsync());
         Assert.Equal(viewer, await client.GetFromJsonAsync<RoleView>($"/api/roles/{viewer.RoleId}", Json));
 
-        // A delegated Association manager can still grant/revoke or invite to an existing, weaker staff role.
+        // Staff cannot administer assignments/invitations even with legacy delegated permission mappings.
         var recipient = await Register();
         await Reject(() => As(admin.Account, admin.Session, s => s.GrantAsync(new()
             { AccountId = recipient.AccountId, RoleId = managerRole.RoleId, TargetScopeType = ScopeType.TENANT, TargetScopeId = admin.Scope.Id })), "PERMISSION_NOT_ASSIGNABLE");
@@ -70,16 +70,13 @@ public sealed partial class AuthorizationWorkflowTests
             { inviteeEmail = recipient.Email, managerRole.RoleId, targetScopeType = "TENANT", targetScopeId = admin.Scope.Id })).StatusCode);
         var granted = await client.PostAsJsonAsync("/api/role-assignments", new
             { recipient.AccountId, viewer.RoleId, targetScopeType = "TENANT", targetScopeId = admin.Scope.Id });
-        Assert.Equal(HttpStatusCode.Created, granted.StatusCode);
-        var assignment = (await granted.Content.ReadFromJsonAsync<AssignmentView>(Json))!;
-        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/role-assignments/{assignment.AssignmentId}/revoke",
+        Assert.Equal(HttpStatusCode.Forbidden, granted.StatusCode);
+        var assignment = await Grant(admin, viewer, await Account());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync($"/api/role-assignments/{assignment.AssignmentId}/revoke",
             new { version = assignment.Version, reason = "Manager workflow" })).StatusCode);
         var invitation = await client.PostAsJsonAsync("/api/access-invitations", new
             { inviteeEmail = recipient.Email, viewer.RoleId, targetScopeType = "TENANT", targetScopeId = admin.Scope.Id });
-        Assert.Equal(HttpStatusCode.Created, invitation.StatusCode);
-        using var recipientClient = await Login(recipient);
-        Assert.Equal(HttpStatusCode.OK, (await recipientClient.PostAsJsonAsync("/api/access-invitations/accept",
-            new { token = api.Invitations.LastToken(recipient.Email) })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, invitation.StatusCode);
         var foreign = await Admin();
         var foreignRole = await Permissions(foreign, await Create(foreign, "FOREIGN_VIEWER"), "iam.roles.read");
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/access-invitations", new

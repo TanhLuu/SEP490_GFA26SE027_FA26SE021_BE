@@ -9,6 +9,11 @@ public sealed class PlatformCatalogService(
     IPlatformCatalogRepository repository,
     TimeProvider timeProvider) : IPlatformCatalogService
 {
+    public async Task<PlatformPlanDetailResponse> GetAdminPlanAsync(Guid planId, CancellationToken ct) =>
+        MapPlanDetail(await repository.GetPlanWithVersionsAsync(planId, ct)
+            ?? throw new NotFoundException($"Platform plan '{planId}' was not found."));
+
+    public Task DeleteDefinitionAsync(Guid id, bool feature, CancellationToken ct) => repository.DeleteDefinitionAsync(id, feature, ct);
     public async Task<IReadOnlyList<PlatformPlanListItemResponse>> GetApplicantPlansAsync(
         CancellationToken cancellationToken)
     {
@@ -47,7 +52,7 @@ public sealed class PlatformCatalogService(
         CancellationToken cancellationToken)
     {
         var plan = PlatformPlan.Create(
-            request.Code,
+            string.IsNullOrWhiteSpace(request.Code) ? $"PLAN_{Guid.NewGuid():N}" : request.Code,
             request.Name,
             request.Description,
             request.Status,
@@ -58,6 +63,12 @@ public sealed class PlatformCatalogService(
             throw new ConflictException($"Platform plan code '{plan.Code}' already exists.");
         }
 
+        if (request.Configuration is { } configuration)
+        {
+            ImplementedCatalog.ValidateConfiguration(configuration, timeProvider.GetUtcNow());
+            await repository.SaveConfiguredPlanAsync(plan, true, configuration, timeProvider.GetUtcNow(), cancellationToken);
+            return MapPlan((await repository.GetPlanWithVersionsAsync(plan.PlanId, cancellationToken))!);
+        }
         await repository.AddPlanAsync(plan, cancellationToken);
         return MapPlan(plan);
     }
@@ -80,8 +91,14 @@ public sealed class PlatformCatalogService(
             ?? throw new NotFoundException($"Platform plan '{planId}' was not found.");
 
         plan.UpdateMetadata(request.Name, request.Description, request.Status);
+        if (request.Configuration is { } configuration)
+        {
+            ImplementedCatalog.ValidateConfiguration(configuration, timeProvider.GetUtcNow());
+            await repository.SaveConfiguredPlanAsync(plan, false, configuration, timeProvider.GetUtcNow(), cancellationToken);
+            return MapPlan((await repository.GetPlanWithVersionsAsync(planId, cancellationToken))!);
+        }
         await repository.SaveChangesAsync(cancellationToken);
-        return MapPlan(plan);
+        return MapPlan((await repository.GetPlanWithVersionsAsync(planId, cancellationToken))!);
     }
 
     public async Task<PlanVersionResponse> CreatePlanVersionAsync(
@@ -100,16 +117,19 @@ public sealed class PlatformCatalogService(
             throw new ApplicationValidationException("BillingPeriod is required.");
         }
 
+        if (request.VersionNo < 0) throw new ApplicationValidationException("VersionNo must not be negative; omit it for automatic numbering.");
+        if (request.Quotas.Any(q => q.LimitValue < 0 || q.LimitValue != decimal.Truncate(q.LimitValue)))
+            throw new ApplicationValidationException("Membership/event limits must be non-negative whole numbers. Zero permits no additional usage.");
+
         var planVersion = PlanVersion.Create(
             planId,
-            request.VersionNo,
+            request.VersionNo == 0 ? 1 : request.VersionNo,
             request.PriceAmount,
-            request.Currency,
             request.BillingPeriod.Value,
             request.EffectiveFrom,
             request.EffectiveTo,
             timeProvider.GetUtcNow(),
-            request.Features.Select(item => (item.FeatureId, item.IsEnabled)),
+            request.Features.Select(item => item.FeatureId),
             request.Quotas.Select(item => (item.QuotaId, item.LimitValue)));
 
         var plan = await repository.GetPlanForUpdateAsync(planId, cancellationToken)
@@ -117,6 +137,8 @@ public sealed class PlatformCatalogService(
 
         var featureIds = request.Features.Select(item => item.FeatureId).ToArray();
         var features = await repository.GetFeaturesByIdsAsync(featureIds, cancellationToken);
+        if (features.Any(f => !ImplementedCatalog.Definition.Features.Any(c => c.Code == f.Code)))
+            throw new ApplicationValidationException("New plans can include only implemented system capabilities.");
         EnsureAllReferencesExist(
             featureIds,
             features.Select(feature => feature.FeatureId),
@@ -133,12 +155,14 @@ public sealed class PlatformCatalogService(
 
         var quotaIds = request.Quotas.Select(item => item.QuotaId).ToArray();
         var quotas = await repository.GetQuotasByIdsAsync(quotaIds, cancellationToken);
+        if (quotas.Any(q => !ImplementedCatalog.Definition.Quotas.Any(c => c.Code == q.Code)))
+            throw new ApplicationValidationException("New plans can include only implemented system quotas.");
         EnsureAllReferencesExist(
             quotaIds,
             quotas.Select(quota => quota.QuotaId),
             "QuotaDefinition");
 
-        await repository.AddPlanVersionAtomicAsync(planVersion, cancellationToken);
+        await repository.AddPlanVersionAtomicAsync(planVersion, cancellationToken, request.VersionNo == 0);
 
         var persisted = await repository.GetPlanVersionWithDetailsAsync(
             planVersion.PlanVersionId,
@@ -161,6 +185,8 @@ public sealed class PlatformCatalogService(
         CreateFeatureDefinitionRequest request,
         CancellationToken cancellationToken)
     {
+        if (!ImplementedCatalog.Definition.Features.Any(c => c.Code == request.Code))
+            throw new ApplicationValidationException("Choose an implemented system capability.");
         var feature = FeatureDefinition.Create(
             request.Code,
             request.Name,
@@ -184,6 +210,8 @@ public sealed class PlatformCatalogService(
         var feature = await repository.GetFeatureForUpdateAsync(featureId, cancellationToken)
             ?? throw new NotFoundException($"FeatureDefinition '{featureId}' was not found.");
 
+        if (ImplementedCatalog.Definition.Features.Any(f => f.Code == feature.Code && f.IsCore) && request.Status != CatalogStatus.ACTIVE)
+            throw new ApplicationValidationException("Basic membership access cannot be deactivated. Configure its quota instead.");
         feature.UpdateMetadata(request.Name, request.Description, request.Status);
         await repository.SaveChangesAsync(cancellationToken);
         return MapFeature(feature);
@@ -200,10 +228,12 @@ public sealed class PlatformCatalogService(
         CreateQuotaDefinitionRequest request,
         CancellationToken cancellationToken)
     {
+        var supported = ImplementedCatalog.Definition.Quotas.SingleOrDefault(c => c.Code == request.Code)
+            ?? throw new ApplicationValidationException("Choose an implemented system quota.");
         var quota = QuotaDefinition.Create(
             request.Code,
             request.Name,
-            request.Unit,
+            supported.Unit,
             request.Description);
 
         if (await repository.QuotaCodeExistsAsync(quota.Code, cancellationToken))
@@ -223,7 +253,8 @@ public sealed class PlatformCatalogService(
         var quota = await repository.GetQuotaForUpdateAsync(quotaId, cancellationToken)
             ?? throw new NotFoundException($"QuotaDefinition '{quotaId}' was not found.");
 
-        quota.UpdateMetadata(request.Name, request.Unit, request.Description);
+        var unit = ImplementedCatalog.Definition.Quotas.SingleOrDefault(c => c.Code == quota.Code)?.Unit ?? request.Unit;
+        quota.UpdateMetadata(request.Name, unit, request.Description);
         await repository.SaveChangesAsync(cancellationToken);
         return MapQuota(quota);
     }
@@ -257,7 +288,8 @@ public sealed class PlatformCatalogService(
             plan.Name,
             plan.Description,
             plan.Status,
-            plan.CreatedAt);
+            plan.CreatedAt,
+            plan.Versions.OrderByDescending(v => v.VersionNo).Select(MapPlanVersion).FirstOrDefault());
 
     private static PlatformPlanDetailResponse MapPlanDetail(PlatformPlan plan) =>
         new(
@@ -277,7 +309,6 @@ public sealed class PlatformCatalogService(
             version.PlanVersionId,
             version.VersionNo,
             version.PriceAmount,
-            version.Currency,
             version.BillingPeriod,
             version.EffectiveFrom,
             version.EffectiveTo);
@@ -288,7 +319,6 @@ public sealed class PlatformCatalogService(
             version.PlanId,
             version.VersionNo,
             version.PriceAmount,
-            version.Currency,
             version.BillingPeriod,
             version.EffectiveFrom,
             version.EffectiveTo,
@@ -299,8 +329,7 @@ public sealed class PlatformCatalogService(
                     item.FeatureId,
                     item.Feature.Code,
                     item.Feature.Name,
-                    item.Feature.Status,
-                    item.IsEnabled))
+                    item.Feature.Status))
                 .ToArray(),
             version.Quotas
                 .OrderBy(item => item.Quota.Code)

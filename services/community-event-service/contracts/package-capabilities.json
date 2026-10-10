@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "serviceCode": "community-event-service",
+  "features": [
+    {
+      "code": "EVENT_CREATION",
+      "name": "Sự kiện và điểm danh",
+      "description": "Tạo, quản lý, đăng ký sự kiện; điểm danh QR, thủ công và đồng bộ offline.",
+      "consumer": "Community & Event"
+    },
+    {
+      "code": "VOTING",
+      "name": "Biểu quyết",
+      "description": "Cho phép sử dụng biểu quyết của hiệp hội.",
+      "consumer": "Community & Event"
+    },
+    {
+      "code": "SURVEYS",
+      "name": "Khảo sát hội viên",
+      "description": "Tạo, quản lý, trả lời khảo sát và xem kết quả theo quyền và đối tượng tham gia.",
+      "consumer": "Community & Event"
+    }
+  ],
+  "quotas": [
+    {
+      "code": "EVENTS_PER_MONTH",
+      "name": "Sự kiện mỗi tháng",
+      "description": "Số sự kiện tạo trong tháng lịch UTC, kể cả DRAFT và CANCELLED.",
+      "unit": "sự kiện/tháng",
+      "consumer": "Community & Event",
+      "featureCode": "EVENT_CREATION"
+    }
+  ]
+}

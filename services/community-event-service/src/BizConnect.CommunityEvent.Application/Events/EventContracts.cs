@@ -27,6 +27,8 @@ public sealed record EventRegistrationDto(Guid RegistrationId, Guid EventId, Gui
 }
 public interface IEventRepository
 {
+    Task<Event> CreateDraftAsync(Guid tenant, Func<DateTimeOffset, Event> create, CancellationToken ct);
+    Task<EventQuotaUsage> QuotaUsageAsync(Guid tenant, CancellationToken ct);
     Task CreateAsync(Event e, CancellationToken ct);
     void MarkEventChanged(Event e);
     Task<Event?> FindAsync(Guid tenant, Guid id, CancellationToken ct);

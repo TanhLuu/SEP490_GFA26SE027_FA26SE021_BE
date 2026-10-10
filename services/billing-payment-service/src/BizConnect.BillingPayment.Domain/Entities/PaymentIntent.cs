@@ -11,7 +11,6 @@ public sealed class PaymentIntent
     public string? DestinationReferenceSnapshot { get; set; }
     public Guid ClientRequestId { get; set; }
     public decimal RequestedAmount { get; set; }
-    public string Currency { get; set; } = string.Empty;
     public PaymentIntentStatus Status { get; set; }
     public string? ProviderReference { get; set; }
     public DateTimeOffset? ExpiresAt { get; set; }

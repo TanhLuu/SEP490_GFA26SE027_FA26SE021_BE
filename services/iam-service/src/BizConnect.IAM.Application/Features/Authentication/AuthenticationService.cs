@@ -45,10 +45,9 @@ public sealed class AuthenticationService(IAccountLifecycleStore accounts, IAuth
                 // Return an outcome, not an exception: failed-attempt state must commit.
                 return new Outcome(null, InvalidLogin());
             }
-            var statusError = account.Status switch
+            var statusError = account.Status.Canonical() switch
             {
                 AccountStatus.PENDING_VERIFICATION => "EMAIL_VERIFICATION_REQUIRED",
-                AccountStatus.LOCKED => "ACCOUNT_LOCKED",
                 AccountStatus.SUSPENDED => "ACCOUNT_SUSPENDED",
                 AccountStatus.DEACTIVATED => "ACCOUNT_DEACTIVATED",
                 _ => account.EmailVerifiedAt is null ? "EMAIL_VERIFICATION_REQUIRED" : null
@@ -146,6 +145,7 @@ public sealed class AuthenticationService(IAccountLifecycleStore accounts, IAuth
             if (now - session.LastSeenAt >= sessions.ActivityUpdateInterval)
             {
                 session.LastSeenAt = now;
+                if (device is not null && device.LastSeenAt < now) device.LastSeenAt = now;
                 session.IdleExpiresAt = Min(now + sessions.IdleTimeout, session.AbsoluteExpiresAt);
             }
             return new Outcome(IssuePair(session, state, token.RefreshTokenId, now), null);

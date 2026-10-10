@@ -59,7 +59,6 @@ public sealed class BillingInvoiceEvents(PlatformTenantDbContext db, PlatformMac
             || invoice.GetProperty("sourceType").GetString() != "PLATFORM_SUBSCRIPTION" || invoice.GetProperty("tenantId").GetGuid() != tenantId
             || invoice.GetProperty("payerType").GetString() != "TENANT" || invoice.GetProperty("payerId").GetGuid() != tenantId
             || invoice.GetProperty("payeeType").GetString() != "PLATFORM" || invoice.GetProperty("payeeId").ValueKind != JsonValueKind.Null
-            || invoice.GetProperty("currency").GetString() != subscription.PlanVersion.Currency
             || invoice.GetProperty("totalAmount").GetDecimal() != subscription.PlanVersion.PriceAmount)
             throw new ConflictException("Billing invoice does not match the immutable Platform source.");
         // A late historical PAID event cannot reactivate a currently refunded/void/unpaid source.

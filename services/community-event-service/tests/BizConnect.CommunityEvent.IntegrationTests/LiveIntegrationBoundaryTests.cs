@@ -120,6 +120,12 @@ public sealed class LiveIntegrationBoundaryTests
             var proposal = (await response.Content.ReadFromJsonAsync<EventPlanProposal>())!;
             Assert.Equal("Proposal", proposal.Title);
             var starts = DateTimeOffset.UtcNow.AddDays(2);
+            host.Quota.Limit = 0;
+            var blocked = await client.PostAsJsonAsync(route + "/confirm", new ConfirmEventPlanProposalRequest(new("Reviewed", starts, starts.AddHours(1), "PUBLIC")));
+            Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+            Assert.Contains("EVENT_QUOTA_EXCEEDED", await blocked.Content.ReadAsStringAsync());
+            Assert.Empty(await db.Events.ToListAsync());
+            host.Quota.Limit = 1;
             response = await client.PostAsJsonAsync(route + "/confirm", new ConfirmEventPlanProposalRequest(new("Reviewed", starts, starts.AddHours(1), "PUBLIC")));
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
             Assert.Equal("DRAFT", (await response.Content.ReadFromJsonAsync<EventDto>())!.Status);
@@ -131,6 +137,15 @@ public sealed class LiveIntegrationBoundaryTests
     {
         public int Calls { get; private set; }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        { Calls++; return callback(request); }
+        {
+            if (request.Content?.Headers.ContentType?.MediaType == "application/grpc")
+            {
+                var unavailable = new HttpResponseMessage(HttpStatusCode.OK) { Version = HttpVersion.Version20, Content = new ByteArrayContent([]) };
+                unavailable.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/grpc");
+                unavailable.Headers.Add("grpc-status", "12");
+                return Task.FromResult(unavailable);
+            }
+            Calls++; return callback(request);
+        }
     }
 }

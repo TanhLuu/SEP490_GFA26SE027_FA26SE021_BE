@@ -1,17 +1,27 @@
 using BizConnect.PlatformTenant.Domain.Enums;
+using System.Text.Json.Serialization;
 
 namespace BizConnect.PlatformTenant.Application.PlatformCatalog;
 
 public sealed record CreatePlatformPlanRequest(
-    string Code,
+    string? Code,
     string Name,
     string? Description,
-    CatalogStatus Status);
+    CatalogStatus Status,
+    PlanConfigurationRequest? Configuration = null);
 
 public sealed record UpdatePlatformPlanRequest(
     string Name,
     string? Description,
-    CatalogStatus Status);
+    CatalogStatus Status,
+    PlanConfigurationRequest? Configuration = null);
+
+public sealed record PlanConfigurationFeatureRequest(string Code,
+    IReadOnlyCollection<PlanConfigurationQuotaRequest> Quotas);
+public sealed record PlanConfigurationQuotaRequest(string Code, decimal LimitValue);
+public sealed record PlanConfigurationRequest(decimal PriceAmount, BillingPeriod BillingPeriod,
+    DateTimeOffset? EffectiveFrom, DateTimeOffset? EffectiveTo,
+    IReadOnlyCollection<PlanConfigurationFeatureRequest> Features, Guid? ExpectedPlanVersionId = null);
 
 public sealed record CreateFeatureDefinitionRequest(
     string Code,
@@ -35,9 +45,8 @@ public sealed record UpdateQuotaDefinitionRequest(
     string Unit,
     string? Description);
 
-public sealed record CreatePlanVersionFeatureRequest(
-    Guid FeatureId,
-    bool IsEnabled);
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record CreatePlanVersionFeatureRequest(Guid FeatureId);
 
 public sealed record CreatePlanVersionQuotaRequest(
     Guid QuotaId,
@@ -48,8 +57,6 @@ public sealed record CreatePlanVersionRequest
     public int VersionNo { get; init; }
 
     public decimal PriceAmount { get; init; }
-
-    public string Currency { get; init; } = string.Empty;
 
     public BillingPeriod? BillingPeriod { get; init; }
 
@@ -68,13 +75,13 @@ public sealed record PlatformPlanResponse(
     string Name,
     string? Description,
     CatalogStatus Status,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    PlanVersionResponse? Configuration = null);
 
 public sealed record PlanVersionSummaryResponse(
     Guid PlanVersionId,
     int VersionNo,
     decimal PriceAmount,
-    string Currency,
     BillingPeriod BillingPeriod,
     DateTimeOffset EffectiveFrom,
     DateTimeOffset? EffectiveTo);
@@ -105,8 +112,7 @@ public sealed record PlanVersionFeatureResponse(
     Guid FeatureId,
     string Code,
     string Name,
-    CatalogStatus Status,
-    bool IsEnabled);
+    CatalogStatus Status);
 
 public sealed record PlanVersionQuotaResponse(
     Guid QuotaId,
@@ -120,7 +126,6 @@ public sealed record PlanVersionResponse(
     Guid PlanId,
     int VersionNo,
     decimal PriceAmount,
-    string Currency,
     BillingPeriod BillingPeriod,
     DateTimeOffset EffectiveFrom,
     DateTimeOffset? EffectiveTo,

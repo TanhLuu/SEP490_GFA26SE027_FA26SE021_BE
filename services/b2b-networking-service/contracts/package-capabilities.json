@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "serviceCode": "b2b-networking-service",
+  "features": [
+    {
+      "code": "B2B_NETWORKING",
+      "name": "Xúc tiến và kết nối B2B",
+      "description": "Nhu cầu, cơ hội thương mại, gợi ý đối tác, giới thiệu/kết nối, chat, lịch hẹn, danh thiếp QR và kết quả hợp tác.",
+      "consumer": "B2B Networking"
+    }
+  ],
+  "quotas": []
+}

@@ -18,13 +18,14 @@ public static class Rules
         Require(expected is >= 0, 400, "VERSION_REQUIRED");
         Require(actual == expected, 409, "CONCURRENCY_CONFLICT");
     }
-    public static bool Editable(BusinessRegistrationStatus status) => status is BusinessRegistrationStatus.DRAFT or BusinessRegistrationStatus.NEED_MORE_INFO;
+    public static bool Editable(BusinessRegistrationStatus status) => status is BusinessRegistrationStatus.DRAFT or BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.REJECTED;
     public static bool Transition(BusinessRegistrationStatus from, BusinessRegistrationStatus to) => (from, to) switch
     {
         (BusinessRegistrationStatus.DRAFT, BusinessRegistrationStatus.SUBMITTED) => true,
         (BusinessRegistrationStatus.SUBMITTED, BusinessRegistrationStatus.UNDER_REVIEW) => true,
         (BusinessRegistrationStatus.UNDER_REVIEW, BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.APPROVED or BusinessRegistrationStatus.REJECTED) => true,
         (BusinessRegistrationStatus.NEED_MORE_INFO, BusinessRegistrationStatus.SUBMITTED) => true,
+        (BusinessRegistrationStatus.REJECTED, BusinessRegistrationStatus.SUBMITTED) => true,
         _ => false
     };
     public static bool Public(CompanyStatus status, VisibilityLevel? profile) => status == CompanyStatus.ACTIVE && profile == VisibilityLevel.PUBLIC;
@@ -52,6 +53,8 @@ public interface IIamIdentity
 // Internal persistence port; controllers expose only named business use cases.
 public interface ICompanyStore
 {
+    async Task<long> CountAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class =>
+        (await ListAsync(predicate, ct)).Count;
     Task<T> SerializedAsync<T>(Guid key, Func<Task<T>> operation, CancellationToken ct);
     Task<Membership?> LockMembershipAsync(Guid id, Guid tenantId, CancellationToken ct);
     Task<MembershipInvitation?> LockInvitationAsync(Guid id, Guid? tenantId, Guid? companyId, CancellationToken ct);

@@ -9,7 +9,7 @@ namespace BizConnect.BillingPayment.Application.Invoices;
 public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, BillingServiceActor serviceActor, TimeProvider clock)
 {
     public static InvoiceResultV1 View(Invoice invoice) => new(invoice.InvoiceId, invoice.InvoiceNumber, invoice.TenantId, invoice.SourceType, invoice.SourceId,
-        invoice.PayerType, invoice.PayerId, invoice.PayeeType, invoice.PayeeId, invoice.Currency, invoice.Subtotal, invoice.TotalAmount,
+        invoice.PayerType, invoice.PayerId, invoice.PayeeType, invoice.PayeeId, invoice.Subtotal, invoice.TotalAmount,
         invoice.PaidAmount, invoice.Status, invoice.IssuedAt, invoice.DueAt, invoice.Version);
     private static string MembershipDescription(Guid tier) => $"Membership Fee for tier {tier:D}";
     private static T Policy<T>(Func<T> action)
@@ -46,7 +46,7 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
                     lines.Count == 1 && lines[0].DescriptionSnapshot == MembershipDescription(request.MembershipTierId) &&
                     lines[0].SourceType == "CHARGE_RULE" && lines[0].SourceId is not null && lines[0].SourceId != Guid.Empty &&
                     lines[0].Quantity == 1 && lines[0].UnitPrice == lines[0].Amount && lines[0].Amount > 0 &&
-                    invoice.Subtotal == lines[0].Amount && invoice.TotalAmount == invoice.Subtotal && ConfigurationRules.Currency(invoice.Currency),
+                    invoice.Subtotal == lines[0].Amount && invoice.TotalAmount == invoice.Subtotal,
                     409, "SOURCE_IDEMPOTENCY_CONFLICT");
                 return new(false, View(invoice));
             }
@@ -55,10 +55,10 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
             Require(prices.Count > 0, 422, "MEMBERSHIP_CHARGE_RULE_NOT_AVAILABLE");
             Require(prices.Count == 1, 409, "AMBIGUOUS_MEMBERSHIP_CHARGE_RULE");
             var price = prices[0];
-            Require(ConfigurationRules.Amount(price.Amount) && ConfigurationRules.Currency(price.Currency), 422, "INVALID_MEMBERSHIP_PRICE");
+            Require(ConfigurationRules.Amount(price.Amount), 422, "INVALID_MEMBERSHIP_PRICE");
             var draft = Policy(() => InvoiceRules.CreateDraft(InvoiceSourceType.MEMBERSHIP_FEE, request.MembershipFeeObligationId,
-                new(request.TenantId, PayerType.COMPANY, request.CompanyId, PayeeType.TENANT, request.TenantId), price.Currency,
-                [new(MembershipDescription(request.MembershipTierId), 1, price.Amount, price.Currency, "CHARGE_RULE", price.ChargeRuleId)],
+                new(request.TenantId, PayerType.COMPANY, request.CompanyId, PayeeType.TENANT, request.TenantId),
+                [new(MembershipDescription(request.MembershipTierId), 1, price.Amount, "CHARGE_RULE", price.ChargeRuleId)],
                 due, now, ActorType.SYSTEM, null));
             var issued = Policy(() => InvoiceRules.Transition(draft.Invoice, InvoiceStatus.ISSUED, 0, now, ActorType.SYSTEM, null, "Membership Fee obligation issued"));
             store.AddInvoice(draft.Invoice, draft.Lines, draft.InitialHistory); store.AddHistory(issued);
@@ -72,7 +72,7 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
     {
         serviceActor.PlatformCaller(request.TenantId, "billing.platform-subscription.create");
         Require(request.SubscriptionId != Guid.Empty && request.PlanVersionId != Guid.Empty && request.DueAt != default
-            && ConfigurationRules.Amount(request.Amount) && ConfigurationRules.Currency(request.Currency)
+            && ConfigurationRules.Amount(request.Amount)
             && request.BillingPeriod is "MONTHLY" or "QUARTERLY" or "YEARLY"
             && request.Operation is "INITIAL" or "RENEW" or "CHANGE_PLAN", 400, "INVALID_PLATFORM_SUBSCRIPTION_REQUEST");
         var due = InvoiceRules.Utc(request.DueAt);
@@ -86,7 +86,7 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
                 var invoice = existing[0]; var lines = await store.LinesAsync(invoice.InvoiceId, ct);
                 Require(invoice.TenantId == request.TenantId && invoice.PayerType == PayerType.TENANT && invoice.PayerId == request.TenantId
                     && invoice.PayeeType == PayeeType.PLATFORM && invoice.PayeeId == null && invoice.DueAt == due
-                    && invoice.Currency == request.Currency && invoice.TotalAmount == request.Amount && invoice.Subtotal == request.Amount
+                    && invoice.TotalAmount == request.Amount && invoice.Subtotal == request.Amount
                     && lines.Count == 1 && lines[0].SourceType == "PLATFORM_PLAN_VERSION" && lines[0].SourceId == request.PlanVersionId
                     && lines[0].DescriptionSnapshot == description && lines[0].Quantity == 1 && lines[0].UnitPrice == request.Amount
                     && lines[0].Amount == request.Amount, 409, "SOURCE_IDEMPOTENCY_CONFLICT");
@@ -94,8 +94,8 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
             }
             var now = InvoiceRules.Utc(clock.GetUtcNow());
             var draft = Policy(() => InvoiceRules.CreateDraft(InvoiceSourceType.PLATFORM_SUBSCRIPTION, request.SubscriptionId,
-                new(request.TenantId, PayerType.TENANT, request.TenantId, PayeeType.PLATFORM, null), request.Currency,
-                [new(description, 1, request.Amount, request.Currency, "PLATFORM_PLAN_VERSION", request.PlanVersionId)], due, now, ActorType.SYSTEM, null));
+                new(request.TenantId, PayerType.TENANT, request.TenantId, PayeeType.PLATFORM, null),
+                [new(description, 1, request.Amount, "PLATFORM_PLAN_VERSION", request.PlanVersionId)], due, now, ActorType.SYSTEM, null));
             var issued = Policy(() => InvoiceRules.Transition(draft.Invoice, InvoiceStatus.ISSUED, 0, now, ActorType.SYSTEM, null, "Platform subscription issued"));
             store.AddInvoice(draft.Invoice, draft.Lines, draft.InitialHistory); store.AddHistory(issued);
             store.AddEvent(InvoiceEvents.Changed(draft.Invoice, issued));

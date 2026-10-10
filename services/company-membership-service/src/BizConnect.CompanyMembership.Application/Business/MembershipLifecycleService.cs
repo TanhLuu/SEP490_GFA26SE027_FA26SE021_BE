@@ -3,7 +3,7 @@ using BizConnect.CompanyMembership.Domain.Enums;
 
 namespace BizConnect.CompanyMembership.Application.Business;
 
-public sealed class MembershipLifecycleService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, IBillingMembershipFeeClient billing)
+public sealed class MembershipLifecycleService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, IBillingMembershipFeeClient billing, MembershipQuotaGuard quota)
 {
     public async Task<MembershipPage<Membership>> ListAsync(Guid tenant, MembershipStatus? status, Guid? tag, int page, int size, CancellationToken ct)
     {
@@ -91,7 +91,7 @@ public sealed class MembershipLifecycleService(ICompanyStore store, IBusinessAct
     public async Task<MembershipChangeRequest> ReviewAsync(Guid tenant, Guid id, Guid requestId, bool approve, MembershipActionInput input, CancellationToken ct)
     {
         await actor.AssociationAsync(tenant, ct); MembershipManagementRules.Reason(input.Reason);
-        return await store.SerializedAsync(id, async () =>
+        return await store.SerializedAsync(tenant, async () =>
         {
             var member = await store.LockMembershipAsync(id, tenant, ct) ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
             Rules.Version(member.Version, input.Version);
@@ -99,6 +99,8 @@ public sealed class MembershipLifecycleService(ICompanyStore store, IBusinessAct
             if (approve)
             {
                 await ValidateChangeAsync(member, request.RequestType, request.RequestedTierId, ct);
+                if (request.RequestType == MembershipChangeRequestType.REACTIVATE)
+                    await quota.EnsureAvailableAsync(tenant, ct);
                 var from = member.Status; var oldTier = member.TierId; var now = clock.GetUtcNow();
                 if (request.RequestType is MembershipChangeRequestType.UPGRADE_TIER or MembershipChangeRequestType.DOWNGRADE_TIER)
                 {

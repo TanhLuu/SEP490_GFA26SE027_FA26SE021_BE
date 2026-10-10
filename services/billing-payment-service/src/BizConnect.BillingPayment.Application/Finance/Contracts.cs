@@ -4,7 +4,7 @@ using BizConnect.BillingPayment.Domain.Enums;
 namespace BizConnect.BillingPayment.Application.Finance;
 
 public sealed record TransactionView(Guid PaymentTransactionId, TransactionType TransactionType, decimal Amount,
-    string Currency, PaymentTransactionStatus Status, DateTimeOffset? OccurredAt, DateTimeOffset? VerifiedAt);
+    PaymentTransactionStatus Status, DateTimeOffset? OccurredAt, DateTimeOffset? VerifiedAt);
 public sealed record RefundRequest(Guid RefundId, decimal Amount, string Reason);
 public sealed record RefundView(Guid RefundId, Guid InvoiceId, Guid OriginalTransactionId, decimal Amount, string Reason,
     RefundStatus Status, string? ProviderRefundId, DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt);

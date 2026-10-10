@@ -109,6 +109,32 @@ public sealed class AssociationRegistration
         return registration;
     }
 
+    // An administrative creation reserves the administrator without selecting or granting a plan.
+    public void EstablishBySuperAdmin(Guid tenantId, Guid actorId, DateTimeOffset now)
+    {
+        EnsureStatus("establish association", AssociationRegistrationStatus.DRAFT);
+        Guard.NotEmpty(tenantId, nameof(tenantId));
+        Guard.NotEmpty(actorId, nameof(actorId));
+        if (RequestedPlanVersionId.HasValue) throw new DomainValidationException("The administrator must select the plan after association creation.");
+        ApprovedTenantId = tenantId;
+        ReviewedByAccountId = actorId;
+        ReviewedAt = now.ToUniversalTime();
+        TransitionTo(AssociationRegistrationStatus.APPROVED, "Association created by Super Admin; awaiting plan selection.", actorId, now);
+    }
+
+    public void SelectInitialPlan(Guid planVersionId, Guid actorId, DateTimeOffset now)
+    {
+        EnsureStatus("select initial plan", AssociationRegistrationStatus.APPROVED);
+        Guard.NotEmpty(planVersionId, nameof(planVersionId));
+        if (actorId != SubmittedByAccountId) throw new DomainValidationException("Only the assigned administrator may select the initial plan.");
+        if (!ApprovedTenantId.HasValue) throw new DomainValidationException("Association has not been established.");
+        if (RequestedPlanVersionId.HasValue) throw new DomainValidationException("An initial plan has already been selected.");
+        RequestedPlanVersionId = planVersionId;
+        Touch(now);
+        _history.Add(new AssociationRegistrationHistory(AssociationRegistrationId, Status, Status,
+            "Administrator selected initial subscription plan.", actorId, now.ToUniversalTime()));
+    }
+
     public void UpdateDetails(
         string? legalName,
         string? shortName,

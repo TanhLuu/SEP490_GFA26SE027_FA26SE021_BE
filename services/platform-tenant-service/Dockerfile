@@ -3,6 +3,11 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /source
 COPY Directory.Build.props ./
 COPY services/platform-tenant-service/ services/platform-tenant-service/
+COPY services/company-membership-service/contracts/package-capabilities.json services/company-membership-service/contracts/package-capabilities.json
+COPY services/community-event-service/contracts/package-capabilities.json services/community-event-service/contracts/package-capabilities.json
+COPY services/insights-audit-service/contracts/package-capabilities.json services/insights-audit-service/contracts/package-capabilities.json
+COPY services/ai-service/contracts/package-capabilities.json services/ai-service/contracts/package-capabilities.json
+COPY services/b2b-networking-service/contracts/package-capabilities.json services/b2b-networking-service/contracts/package-capabilities.json
 RUN dotnet restore services/platform-tenant-service/BizConnect.PlatformTenant.sln
 RUN dotnet publish services/platform-tenant-service/src/BizConnect.PlatformTenant.API/BizConnect.PlatformTenant.API.csproj -c Release --no-restore -o /app/publish /p:UseAppHost=false
 

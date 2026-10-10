@@ -25,11 +25,11 @@ Supply Notification DB connection, versioned master key và dedicated service cr
 | TEMPLATE_ID | notificationTemplateId từ templates |
 | TEMPLATE_VERSION_ID | versions[].templateVersionId |
 | TEMPLATE_VERSION | versionNo do server cấp; không gửi khi create |
-| ACTIVE_TEMPLATE_VERSION_ID | Active version ID trong locale, hoặc null |
+| ACTIVE_TEMPLATE_VERSION_ID | Active EMAIL version ID, hoặc null |
 | CORRELATION_ID | Internal request correlationId, matching X-Correlation-ID; admin dùng traceId nếu response có |
 | MASTER_KEY / SERVICE_CREDENTIAL / SMTP_CREDENTIAL | <NOTIFICATION_MASTER_KEY> / <IAM_NOTIFICATION_SERVICE_CREDENTIAL> / <SMTP_CREDENTIAL>, supplied privately |
 
-External settings: ConnectionStrings__DefaultConnection, CredentialEncryption__CurrentKeyVersion, CredentialEncryption__Keys__<version>, IamIdentity__BaseUrl, InternalEmail__Credentials__<keyId>. IAM dùng NotificationDelivery__BaseUrl/KeyId/Credential/Locale và ActionLinks__PublicBaseUrl/VerifyEmailRoute/ResetPasswordRoute/AcceptStaffInvitationRoute. Giữ referenced old master keys; rotation overlap service keys, đổi IAM sang key mới rồi gỡ key cũ. Không invent frontend paths.
+External settings: ConnectionStrings__DefaultConnection, CredentialEncryption__CurrentKeyVersion, CredentialEncryption__Keys__<version>, IamIdentity__BaseUrl, InternalEmail__Credentials__<keyId>. IAM dùng NotificationDelivery__BaseUrl/KeyId/Credential và ActionLinks__PublicBaseUrl/VerifyEmailRoute/ResetPasswordRoute/AcceptStaffInvitationRoute. Giữ referenced old master keys; rotation overlap service keys, đổi IAM sang key mới rồi gỡ key cũ. Không invent frontend paths.
 
 ## Manual sequence
 
@@ -57,10 +57,10 @@ dotnet run --project src/BizConnect.Notification.API --no-build --launch-profile
 11. Re-read GET: credentialConfigured=true nếu đã supplied; không password/ciphertext/key version. Metadata edit omit/null credential để preserve; empty/mask không hợp lệ.
 12. POST /activate với current version: config ACTIVE/default và selected provider metadata enabled, không connect. POST /deactivate với returned version giữ dữ liệu. Stale version409; reload, không auto-merge credential.
 13. POST /test không body: validate/connect/required TLS/auth/disconnect, không application email. Có thể test INACTIVE.10/account/minute/process;429 + Retry-After khi vượt. Actual real /test hiện **BLOCKED: SMTP CREDENTIAL NOT SUPPLIED**.
-14. GET /api/admin/email-templates; chọn persisted code/locale cần dùng.
-15. GET detail/history; POST /{templateId}/versions với locale/subjectTemplate/bodyTemplate và actual allowed variables;201 new inactive version, giữ server versionNo/ID.
+14. GET /api/admin/email-templates; chọn persisted code cần dùng; không chọn locale.
+15. GET detail/history; POST /{templateId}/versions với subjectTemplate/bodyTemplate và actual allowed variables;201 new inactive version, giữ server versionNo/ID.
 16. POST /{templateId}/versions/{versionId}/activate với expectedActiveVersionId hiện tại hoặc null nếu chưa active;200, stale409. Invitation dùng inviterDisplayName/roleName, không fabricate associationName.
-17. Re-read versions: one active per EMAIL/locale, old content và first activation timestamp giữ nguyên. Unknown/malformed/missing placeholder400.
+17. Re-read versions: one active EMAIL version per template, old content và first activation timestamp giữ nguyên. Unknown/malformed/missing placeholder400.
 18. Sau khi IAM caller adapter được triển khai riêng, actual SMTP/trusted service keys/frontend routes có sẵn: kiểm tra external producer cho verification/reset/Association Staff invitation theo contract. Không tuyên bố full IAM E2E từ branch này. Hiện mailbox flows **BLOCKED: SMTP CREDENTIAL NOT SUPPLIED**; browser action **BLOCKED: FRONTEND ACTION ROUTE**. Không Business Staff.
 19. Inspect safe DeliveryAttempt IDs/status/error/time bằng notification_user; SENT=SMTP accepted, không inbox DELIVERED. Không query secret bytes/URLs/body. Internal endpoint hidden, không gọi từ browser hoặc tạo free-form relay.
 20. Restart chỉ owned Notification process với cùng external master key; đọc config/history và /test khi prerequisites cho phép. Reseed không overwrite operator edits. Đổi ordinary DB host/port/sender/Reply-To/template có hiệu lực next operation, không rebuild/restart/migration.
@@ -70,7 +70,7 @@ Safe DB inspection:
 ```sql
 SELECT email_configuration_id,status,is_default,version FROM public.email_configuration;
 SELECT provider_code,channel,status FROM public.notification_provider;
-SELECT template_version_id,notification_template_id,version_no,locale,is_active,activated_at
+SELECT template_version_id,notification_template_id,version_no,is_active,activated_at
 FROM public.notification_template_version;
 SELECT delivery_attempt_id,channel,status,attempted_at,error_code FROM public.delivery_attempt;
 ```

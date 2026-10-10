@@ -59,6 +59,8 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
             var company = await CompanyAsync(registration, ct);
             Rules.Version(company.Version, input.CompanyVersion);
             Rules.Require(company.Status == CompanyStatus.PENDING_VERIFICATION, 409, "LEGAL_IDENTITY_LOCKED");
+            // A no-op save must not qualify as a correction after a review decision.
+            if (!Changed(company, input)) return new RegistrationView(registration, company);
             company.TaxId = input.TaxId; company.LegalName = input.LegalName; Apply(company, input);
             company.UpdatedAt = registration.UpdatedAt = clock.GetUtcNow();
             store.Touch(company); store.Touch(registration);
@@ -72,24 +74,42 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
         Rules.Version(registration.Version, input.Version);
         // Separate routes cannot become an arbitrary workflow command.
         Rules.Require(admin ? target is BusinessRegistrationStatus.UNDER_REVIEW or BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.APPROVED or BusinessRegistrationStatus.REJECTED
-            : target == BusinessRegistrationStatus.SUBMITTED && registration.Status == (resubmit ? BusinessRegistrationStatus.NEED_MORE_INFO : BusinessRegistrationStatus.DRAFT),
+            : target == BusinessRegistrationStatus.SUBMITTED && (resubmit
+                ? registration.Status is BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.REJECTED
+                : registration.Status == BusinessRegistrationStatus.DRAFT),
             409, "INVALID_REGISTRATION_TRANSITION");
         Rules.Require(Rules.Transition(registration.Status, target), 409, "INVALID_REGISTRATION_TRANSITION");
         if (target is BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.REJECTED)
             Rules.Require(!string.IsNullOrWhiteSpace(input.Reason), 400, "REASON_REQUIRED");
+        var company = await CompanyAsync(registration, ct);
+        if (resubmit)
+        {
+            var history = await store.ListAsync<BusinessRegistrationHistory>(x => x.RegistrationId == id, ct);
+            var returnedAt = history.Where(x => x.ToStatus is BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.REJECTED)
+                .Select(x => (DateTimeOffset?)x.ChangedAt).Max();
+            var documents = await store.ListAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id, ct);
+            Rules.Require(returnedAt is { } returned && (company.UpdatedAt > returned || documents.Any(x => x.UploadedAt > returned)),
+                400, "REGISTRATION_SUPPLEMENT_REQUIRED");
+        }
         if (target is BusinessRegistrationStatus.SUBMITTED or BusinessRegistrationStatus.APPROVED)
             await DocumentEvidence.RegistrationAsync(store, storage, id, ct);
         var now = clock.GetUtcNow();
         var previous = registration.Status;
         registration.Status = target; registration.UpdatedAt = now;
         if (target == BusinessRegistrationStatus.SUBMITTED) registration.SubmittedAt ??= now;
+        if (resubmit)
+        {
+            // The old decision remains immutable in history; the new review has no decision yet.
+            registration.DecisionReason = null;
+            registration.ReviewedAt = null;
+            registration.ReviewedByAccountId = null;
+        }
         if (admin) registration.ReviewedByAccountId = actor.AccountId;
         if (target is BusinessRegistrationStatus.APPROVED or BusinessRegistrationStatus.REJECTED)
         { registration.ReviewedAt = now; registration.DecisionReason = input.Reason; }
         store.Add(new BusinessRegistrationHistory { HistoryId = Guid.NewGuid(), RegistrationId = id,
             FromStatus = previous, ToStatus = target, Reason = admin ? input.Reason : null,
             ChangedByAccountId = actor.AccountId, ChangedAt = now });
-        var company = await CompanyAsync(registration, ct);
         if (target == BusinessRegistrationStatus.APPROVED)
         {
             Rules.Require(company.Status == CompanyStatus.PENDING_VERIFICATION, 409, "INVALID_COMPANY_STATE");
@@ -144,6 +164,11 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
         var doc = await store.FindAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id && x.DocumentId == documentId, ct) ?? throw new BusinessException(404, "DOCUMENT_NOT_FOUND");
         return await storage.ReadAsync("registration", id, doc.ObjectKey, doc.ChecksumSha256, doc.FileName, ct);
     }
+    private static bool Changed(Company company, RegistrationInput input) =>
+        company.TaxId != input.TaxId || company.LegalName != input.LegalName || company.DisplayName != input.DisplayName ||
+        company.FoundedDate != input.FoundedDate || company.WebsiteUrl != input.WebsiteUrl || company.Description != input.Description ||
+        company.LogoObjectKey != input.LogoObjectKey || company.CompanySize != input.CompanySize;
+
     internal static void Apply(Company company, ProfileFields input)
     {
         company.DisplayName = input.DisplayName; company.FoundedDate = input.FoundedDate; company.WebsiteUrl = input.WebsiteUrl;

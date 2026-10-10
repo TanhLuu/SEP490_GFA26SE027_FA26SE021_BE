@@ -21,9 +21,9 @@ public sealed record EmailConfigurationView(Guid EmailConfigurationId, Guid Noti
 public sealed record ConfigurationState(bool Configured, EmailConfigurationView? Configuration);
 public sealed record ProviderView(Guid NotificationProviderId, string ProviderCode, string Name, CatalogStatus Status);
 public sealed record ValidationView(bool ConfigurationValid, bool ConnectionVerified, string Status, string[] Errors);
-public sealed record NewTemplateVersion(string Locale, string SubjectTemplate, string BodyTemplate);
+public sealed record NewTemplateVersion(string SubjectTemplate, string BodyTemplate);
 public sealed record ActivateTemplateVersion(Guid? ExpectedActiveVersionId);
-public sealed record TemplateVersionView(Guid TemplateVersionId, int VersionNo, NotificationChannel Channel, string Locale,
+public sealed record TemplateVersionView(Guid TemplateVersionId, int VersionNo, NotificationChannel Channel,
     string? SubjectTemplate, string BodyTemplate, bool IsActive, DateTimeOffset CreatedAt, DateTimeOffset? ActivatedAt);
 public sealed record TemplateView(Guid NotificationTemplateId, string Code, string Name, CatalogStatus Status,
     string[] AllowedPlaceholders, string[] RequiredPlaceholders, TemplateVersionView[] Versions);

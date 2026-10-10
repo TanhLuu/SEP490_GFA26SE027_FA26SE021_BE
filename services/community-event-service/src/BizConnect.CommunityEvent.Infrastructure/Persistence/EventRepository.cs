@@ -6,13 +6,47 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.CommunityEvent.Infrastructure.Persistence;
 
-public sealed class EventRepository(CommunityEventDbContext db) : IEventRepository
+public sealed class EventRepository(CommunityEventDbContext db, IEventQuotaPolicy policy, TimeProvider clock) : IEventRepository
 {
+    public async Task<EventQuotaUsage> QuotaUsageAsync(Guid tenant, CancellationToken ct)
+    {
+        var limit = await policy.LimitAsync(tenant, ct);
+        var now = clock.GetUtcNow();
+        var start = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        var end = start.AddMonths(1);
+        return new(tenant, "EVENTS_PER_MONTH", await db.Events.LongCountAsync(e => e.TenantId == tenant && e.CreatedAt >= start && e.CreatedAt < end, ct), limit, start, end);
+    }
     // Schedule-only edits must advance the aggregate token even with a fixed/coarse clock.
     public void MarkEventChanged(Event e) => db.Entry(e).Property(x => x.UpdatedAt).IsModified = true;
     public async Task CreateAsync(Event e, CancellationToken ct)
     {
-        db.Events.Add(e); await db.SaveChangesAsync(ct);
+        await CreateDraftAsync(e.TenantId, _ => e, ct);
+    }
+    public async Task<Event> CreateDraftAsync(Guid tenant, Func<DateTimeOffset, Event> create, CancellationToken ct)
+    {
+        // A PostgreSQL waiter must count AFTER the preceding admission commits.
+        await using var tx = await db.Database.BeginTransactionAsync(db.Database.IsNpgsql()
+            ? System.Data.IsolationLevel.ReadCommitted : System.Data.IsolationLevel.Serializable, ct);
+        if (db.Database.IsNpgsql())
+        {
+            var key = System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(tenant.ToByteArray());
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({key})", ct);
+        }
+        var result = await InsertAsync(); await tx.CommitAsync(ct); return result;
+
+        async Task<Event> InsertAsync()
+        {
+            var limit = await policy.LimitAsync(tenant, ct);
+            if (limit is < 0 || limit is { } value && value != decimal.Truncate(value)) throw new ExternalDependencyUnavailableException();
+            var now = clock.GetUtcNow();
+            var from = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+            var until = from.AddMonths(1);
+            var used = await db.Events.LongCountAsync(e => e.TenantId == tenant && e.CreatedAt >= from && e.CreatedAt < until, ct);
+            if (limit is { } cap && used >= cap) throw new EventQuotaExceededException();
+            var entity = create(now);
+            if (entity.TenantId != tenant || entity.CreatedAt < from || entity.CreatedAt >= until) throw new InvalidOperationException("Invalid event admission.");
+            db.Events.Add(entity); await db.SaveChangesAsync(ct); return entity;
+        }
     }
     public Task<Event?> FindAsync(Guid tenant, Guid id, CancellationToken ct) =>
         db.Events.AsNoTracking().Include(e => e.Schedule).SingleOrDefaultAsync(e => e.TenantId == tenant && e.EventId == id, ct);

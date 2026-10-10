@@ -11,7 +11,6 @@ public sealed class FinancialHistoryService(IFinancialStore store, IBillingActor
         var invoice = await store.InvoiceAsync(invoiceId, ct) ?? throw new BillingException(404, "INVOICE_NOT_FOUND");
         PaymentRules.Access(actor.Identity, invoice, false);
         var page = await store.TransactionsAsync(invoiceId, pageNumber, pageSize, ct);
-        return new(page.Items.Select(x => new TransactionView(x.PaymentTransactionId, x.TransactionType, x.Amount,
-            x.Currency, x.Status, x.OccurredAt, x.VerifiedAt)).ToArray(), page.PageNumber, page.PageSize, page.Total);
+        return new(page.Items.Select(x => new TransactionView(x.PaymentTransactionId, x.TransactionType, x.Amount, x.Status, x.OccurredAt, x.VerifiedAt)).ToArray(), page.PageNumber, page.PageSize, page.Total);
     }
 }

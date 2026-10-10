@@ -38,13 +38,11 @@ public static class AccountAdministrationRules
 {
     public static AccountStatus Transition(AccountStatus status, string action, bool verified)
     {
-        var target = (status, action) switch
+        var target = (status.Canonical(), action) switch
         {
-            (AccountStatus.ACTIVE or AccountStatus.LOCKED, "suspend") => AccountStatus.SUSPENDED,
-            (AccountStatus.ACTIVE, "lock") => AccountStatus.LOCKED,
-            (AccountStatus.SUSPENDED, "reactivate") => AccountStatus.ACTIVE,
-            (AccountStatus.LOCKED, "unlock") => AccountStatus.ACTIVE,
-            (AccountStatus.ACTIVE or AccountStatus.LOCKED or AccountStatus.SUSPENDED or AccountStatus.PENDING_VERIFICATION, "deactivate") => AccountStatus.DEACTIVATED,
+            (AccountStatus.ACTIVE, "suspend") => AccountStatus.SUSPENDED,
+            (AccountStatus.SUSPENDED or AccountStatus.DEACTIVATED, "reactivate") => AccountStatus.ACTIVE,
+            (AccountStatus.ACTIVE or AccountStatus.SUSPENDED or AccountStatus.PENDING_VERIFICATION, "deactivate") => AccountStatus.DEACTIVATED,
             _ => throw new IamException("INVALID_ACCOUNT_STATE_TRANSITION", ErrorKind.Conflict)
         };
         if (target == AccountStatus.ACTIVE && !verified) throw new IamException("ACCOUNT_NOT_VERIFIED");

@@ -18,7 +18,6 @@ public sealed class PlanVersion
         Guid planId,
         int versionNo,
         decimal priceAmount,
-        string currency,
         BillingPeriod billingPeriod,
         DateTimeOffset effectiveFrom,
         DateTimeOffset? effectiveTo,
@@ -28,7 +27,6 @@ public sealed class PlanVersion
         PlanId = planId;
         VersionNo = versionNo;
         PriceAmount = priceAmount;
-        Currency = currency;
         BillingPeriod = billingPeriod;
         EffectiveFrom = effectiveFrom;
         EffectiveTo = effectiveTo;
@@ -42,8 +40,6 @@ public sealed class PlanVersion
     public int VersionNo { get; private set; }
 
     public decimal PriceAmount { get; private set; }
-
-    public string Currency { get; private set; } = string.Empty;
 
     public BillingPeriod BillingPeriod { get; private set; }
 
@@ -63,12 +59,11 @@ public sealed class PlanVersion
         Guid planId,
         int versionNo,
         decimal priceAmount,
-        string? currency,
         BillingPeriod billingPeriod,
         DateTimeOffset effectiveFrom,
         DateTimeOffset? effectiveTo,
         DateTimeOffset createdAt,
-        IEnumerable<(Guid FeatureId, bool IsEnabled)> features,
+        IEnumerable<Guid> features,
         IEnumerable<(Guid QuotaId, decimal LimitValue)> quotas)
     {
         Guard.NotEmpty(planId, nameof(PlanId));
@@ -80,12 +75,6 @@ public sealed class PlanVersion
         if (priceAmount < 0)
         {
             throw new DomainValidationException("PriceAmount must not be negative.");
-        }
-
-        var normalizedCurrency = Guard.Required(currency, 3, nameof(Currency)).ToUpperInvariant();
-        if (normalizedCurrency.Length != 3)
-        {
-            throw new DomainValidationException("Currency must contain exactly 3 characters.");
         }
 
         if (effectiveFrom == default)
@@ -101,7 +90,7 @@ public sealed class PlanVersion
         }
 
         var featureItems = features.ToArray();
-        if (featureItems.Select(item => item.FeatureId).Distinct().Count() != featureItems.Length)
+        if (featureItems.Distinct().Count() != featureItems.Length)
         {
             throw new DomainValidationException("A feature can appear only once in a PlanVersion.");
         }
@@ -117,14 +106,13 @@ public sealed class PlanVersion
             planId,
             versionNo,
             priceAmount,
-            normalizedCurrency,
             Guard.Defined(billingPeriod, nameof(BillingPeriod)),
             normalizedFrom,
             normalizedTo,
             createdAt.ToUniversalTime());
 
         version._features.AddRange(featureItems.Select(item =>
-            new PlanVersionFeature(version.PlanVersionId, item.FeatureId, item.IsEnabled)));
+            new PlanVersionFeature(version.PlanVersionId, item)));
         version._quotas.AddRange(quotaItems.Select(item =>
             new PlanVersionQuota(version.PlanVersionId, item.QuotaId, item.LimitValue)));
 
@@ -138,6 +126,12 @@ public sealed class PlanVersion
 
         return (!EffectiveTo.HasValue || EffectiveTo.Value > candidateFrom)
             && (!candidateTo.HasValue || EffectiveFrom < candidateTo.Value);
+    }
+
+    public void AssignNewVersionNumber(int number)
+    {
+        if (number <= 0) throw new DomainValidationException("VersionNo must be greater than zero.");
+        VersionNo = number;
     }
 
     public void CloseAt(DateTimeOffset effectiveTo)
@@ -155,5 +149,14 @@ public sealed class PlanVersion
         }
 
         EffectiveTo = normalizedEffectiveTo;
+    }
+
+    // Only the sale window changes. Subscription StartsAt/EndsAt and purchased benefits stay intact.
+    public void SupersedeAt(DateTimeOffset at)
+    {
+        var boundary = at.ToUniversalTime();
+        if (boundary <= EffectiveFrom)
+            throw new DomainValidationException("A successor must start after the existing configuration.");
+        if (EffectiveTo is null || boundary < EffectiveTo) EffectiveTo = boundary;
     }
 }

@@ -24,7 +24,7 @@ public sealed class CommunityCapabilityTests
         var at=original.Clock.GetUtcNow();
         var f=FeatureDefinition.Create("VOTING","Voting",null,CatalogStatus.ACTIVE);
         var p=PlatformPlan.Create("VOTE_"+Guid.NewGuid().ToString("N"),"Voting",null,CatalogStatus.ACTIVE,at);
-        var v=PlanVersion.Create(p.PlanId,1,1,"VND",BillingPeriod.MONTHLY,at.AddDays(-1),null,at,[(f.FeatureId,true)],[]);
+        var v=PlanVersion.Create(p.PlanId,1,1,BillingPeriod.MONTHLY,at.AddDays(-1),null,at,[f.FeatureId],[]);
         var t=Tenant.CreatePending(Guid.NewGuid(),"V_"+Guid.NewGuid().ToString("N"),"Voting","UTC","en",Guid.NewGuid(),at);
         t.StartProvisioning(at);t.Activate(at);
         var s=TenantSubscription.CreateInitial(t.TenantId,v.PlanVersionId,BillingPeriod.MONTHLY,at);

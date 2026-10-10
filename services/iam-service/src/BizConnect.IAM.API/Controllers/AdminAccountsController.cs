@@ -21,15 +21,11 @@ public sealed class AdminAccountsController(IMediator mediator) : ControllerBase
     [HttpGet("{id:guid}")]
     public Task<AdminAccountDetail> Get(Guid id, CancellationToken ct) => mediator.Send(new GetAdminAccountQuery(id), ct);
     [HttpPost("{id:guid}/suspend")]
-    public Task<AdminAccountView> Suspend(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "suspend", request), ct);
+    public Task<AdminAccountView> Suspend(Guid id, VersionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "suspend", request), ct);
     [HttpPost("{id:guid}/reactivate")]
-    public Task<AdminAccountView> Reactivate(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "reactivate", request), ct);
-    [HttpPost("{id:guid}/lock")]
-    public Task<AdminAccountView> Lock(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "lock", request), ct);
-    [HttpPost("{id:guid}/unlock")]
-    public Task<AdminAccountView> Unlock(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "unlock", request), ct);
+    public Task<AdminAccountView> Reactivate(Guid id, VersionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "reactivate", request), ct);
     [HttpPost("{id:guid}/deactivate")]
-    public Task<AdminAccountView> Deactivate(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "deactivate", request), ct);
+    public Task<AdminAccountView> Deactivate(Guid id, VersionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "deactivate", request), ct);
     [HttpPost("{id:guid}/sessions/revoke")]
     public Task<ForceRevokeResult> Revoke(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ForceRevokeSessionsCommand(id, request), ct);
 }

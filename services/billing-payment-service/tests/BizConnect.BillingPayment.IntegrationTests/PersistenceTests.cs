@@ -29,7 +29,7 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
         Assert.Equal("billing_persistence_test", await database.ScalarAsync<string>("SELECT current_user"));
         var tables = await database.StringsAsync("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' AND table_name<>'__EFMigrationsHistory' ORDER BY table_name");
         Assert.Equal(Tables.OrderBy(x => x), tables);
-        Assert.Equal(164L, await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name<>'__EFMigrationsHistory'"));
+        Assert.Equal(160L, await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name<>'__EFMigrationsHistory'"));
         Assert.Equal(17L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_constraint WHERE contype='f' AND connamespace='public'::regnamespace"));
         Assert.Equal(17L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_constraint WHERE contype='f' AND connamespace='public'::regnamespace AND confdeltype='r'"));
         Assert.Equal(40L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_constraint WHERE contype='c' AND connamespace='public'::regnamespace"));
@@ -74,7 +74,7 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
         await database.ExecuteAsync("""UPDATE "Invoice" SET source_type='MEMBERSHIP_FEE'""");
         await using var db = database.OpenContext();
         db.ChargeRules.Add(new ChargeRule { ChargeRuleId=Guid.NewGuid(), TenantId=seed.TenantId, ChargeType=ChargeType.MEMBERSHIP_FEE,
-            SourceRefId=Guid.NewGuid(), Amount=10m, Currency="VND", BillingCycle=BillingCycle.ONE_TIME, Status=ActiveStatus.ACTIVE, EffectiveFrom=DateTimeOffset.UtcNow, CreatedAt=DateTimeOffset.UtcNow });
+            SourceRefId=Guid.NewGuid(), Amount=10m, BillingCycle=BillingCycle.ONE_TIME, Status=ActiveStatus.ACTIVE, EffectiveFrom=DateTimeOffset.UtcNow, CreatedAt=DateTimeOffset.UtcNow });
         await db.SaveChangesAsync();
         await Rejected(database, """UPDATE "ChargeRule" SET amount=0""", PostgresErrorCodes.CheckViolation);
         await Rejected(database, """UPDATE "ChargeRule" SET effective_to=effective_from""", PostgresErrorCodes.CheckViolation);
@@ -87,22 +87,22 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
         await using var database = await fixture.CreateDatabaseAsync();
         var seed = await Seed(database);
         await Rejected(database, """
-            INSERT INTO "PaymentIntent" (payment_intent_id,invoice_id,payment_channel_id,client_request_id,requested_amount,currency,status,created_at,updated_at)
-            SELECT gen_random_uuid(),invoice_id,payment_channel_id,client_request_id,requested_amount,currency,status,created_at,updated_at FROM "PaymentIntent"
+            INSERT INTO "PaymentIntent" (payment_intent_id,invoice_id,payment_channel_id,client_request_id,requested_amount,status,created_at,updated_at)
+            SELECT gen_random_uuid(),invoice_id,payment_channel_id,client_request_id,requested_amount,status,created_at,updated_at FROM "PaymentIntent"
             """, PostgresErrorCodes.UniqueViolation);
         await Rejected(database, """
-            INSERT INTO "PaymentIntent" (payment_intent_id,invoice_id,payment_channel_id,client_request_id,provider_reference,requested_amount,currency,status,created_at,updated_at)
-            SELECT gen_random_uuid(),invoice_id,payment_channel_id,gen_random_uuid(),provider_reference,requested_amount,currency,status,created_at,updated_at FROM "PaymentIntent"
+            INSERT INTO "PaymentIntent" (payment_intent_id,invoice_id,payment_channel_id,client_request_id,provider_reference,requested_amount,status,created_at,updated_at)
+            SELECT gen_random_uuid(),invoice_id,payment_channel_id,gen_random_uuid(),provider_reference,requested_amount,status,created_at,updated_at FROM "PaymentIntent"
             """, PostgresErrorCodes.UniqueViolation);
         await database.ExecuteAsync("""
-            INSERT INTO "PaymentIntent" (payment_intent_id,invoice_id,payment_channel_id,client_request_id,requested_amount,currency,status,created_at,updated_at)
-            SELECT gen_random_uuid(),invoice_id,payment_channel_id,gen_random_uuid(),requested_amount,currency,status,created_at,updated_at FROM "PaymentIntent";
-            INSERT INTO "PaymentIntent" (payment_intent_id,invoice_id,payment_channel_id,client_request_id,requested_amount,currency,status,created_at,updated_at)
-            SELECT gen_random_uuid(),invoice_id,payment_channel_id,gen_random_uuid(),requested_amount,currency,status,created_at,updated_at FROM "PaymentIntent" LIMIT 1
+            INSERT INTO "PaymentIntent" (payment_intent_id,invoice_id,payment_channel_id,client_request_id,requested_amount,status,created_at,updated_at)
+            SELECT gen_random_uuid(),invoice_id,payment_channel_id,gen_random_uuid(),requested_amount,status,created_at,updated_at FROM "PaymentIntent";
+            INSERT INTO "PaymentIntent" (payment_intent_id,invoice_id,payment_channel_id,client_request_id,requested_amount,status,created_at,updated_at)
+            SELECT gen_random_uuid(),invoice_id,payment_channel_id,gen_random_uuid(),requested_amount,status,created_at,updated_at FROM "PaymentIntent" LIMIT 1
             """);
         await Rejected(database, """
-            INSERT INTO "PaymentTransaction" (payment_transaction_id,payment_channel_id,provider_transaction_id,transaction_type,amount,currency,status,created_at)
-            SELECT gen_random_uuid(),payment_channel_id,provider_transaction_id,transaction_type,amount,currency,status,created_at FROM "PaymentTransaction"
+            INSERT INTO "PaymentTransaction" (payment_transaction_id,payment_channel_id,provider_transaction_id,transaction_type,amount,status,created_at)
+            SELECT gen_random_uuid(),payment_channel_id,provider_transaction_id,transaction_type,amount,status,created_at FROM "PaymentTransaction"
             """, PostgresErrorCodes.UniqueViolation);
         await Rejected(database, """
             INSERT INTO "TenantPaymentConfiguration" (tenant_payment_configuration_id,tenant_id,payment_channel_id,destination_type,destination_reference,verification_method,is_default,status,created_at,updated_at)
@@ -201,9 +201,9 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
         await using var db = database.OpenContext();
         db.PaymentChannels.Add(new PaymentChannel { PaymentChannelId=channel, Code="MOMO", ProviderCode=PaymentProvider.MOMO, ChannelType=PaymentChannelType.ONLINE_GATEWAY, DisplayName="MoMo fixture", Status=ActiveStatus.ACTIVE });
         db.TenantPaymentConfigurations.Add(new TenantPaymentConfiguration { TenantPaymentConfigurationId=configuration, TenantId=tenant, PaymentChannelId=channel, DestinationType=DestinationType.MERCHANT_ACCOUNT, DestinationReference="fixture-merchant", SecretReference="fixture-secret-reference-only", VerificationMethod=VerificationMethod.WEBHOOK, IsDefault=true, Status=ActiveStatus.ACTIVE, CreatedAt=now, UpdatedAt=now });
-        db.Invoices.Add(new Invoice { InvoiceId=invoice, TenantId=tenant, PayerType=PayerType.COMPANY, PayerId=Guid.NewGuid(), PayeeType=PayeeType.TENANT, PayeeId=tenant, SourceType=InvoiceSourceType.MEMBERSHIP_FEE, SourceId=Guid.NewGuid(), InvoiceNumber="FIXTURE-"+Guid.NewGuid().ToString("N"), Currency="VND", Subtotal=100m, TotalAmount=100m, Status=InvoiceStatus.DRAFT, CreatedAt=now, UpdatedAt=now });
-        db.PaymentIntents.Add(new PaymentIntent { PaymentIntentId=intent, InvoiceId=invoice, PaymentChannelId=channel, TenantPaymentConfigurationId=configuration, ClientRequestId=Guid.NewGuid(), RequestedAmount=100m, Currency="VND", Status=PaymentIntentStatus.CREATED, ProviderReference="fixture-order", CreatedAt=now, UpdatedAt=now });
-        db.PaymentTransactions.Add(new PaymentTransaction { PaymentTransactionId=transaction, PaymentIntentId=intent, PaymentChannelId=channel, ProviderTransactionId="fixture-trans", TransactionType=TransactionType.PAYMENT, Amount=100m, Currency="VND", Status=PaymentTransactionStatus.SUCCEEDED, CreatedAt=now });
+        db.Invoices.Add(new Invoice { InvoiceId=invoice, TenantId=tenant, PayerType=PayerType.COMPANY, PayerId=Guid.NewGuid(), PayeeType=PayeeType.TENANT, PayeeId=tenant, SourceType=InvoiceSourceType.MEMBERSHIP_FEE, SourceId=Guid.NewGuid(), InvoiceNumber="FIXTURE-"+Guid.NewGuid().ToString("N"), Subtotal=100m, TotalAmount=100m, Status=InvoiceStatus.DRAFT, CreatedAt=now, UpdatedAt=now });
+        db.PaymentIntents.Add(new PaymentIntent { PaymentIntentId=intent, InvoiceId=invoice, PaymentChannelId=channel, TenantPaymentConfigurationId=configuration, ClientRequestId=Guid.NewGuid(), RequestedAmount=100m, Status=PaymentIntentStatus.CREATED, ProviderReference="fixture-order", CreatedAt=now, UpdatedAt=now });
+        db.PaymentTransactions.Add(new PaymentTransaction { PaymentTransactionId=transaction, PaymentIntentId=intent, PaymentChannelId=channel, ProviderTransactionId="fixture-trans", TransactionType=TransactionType.PAYMENT, Amount=100m, Status=PaymentTransactionStatus.SUCCEEDED, CreatedAt=now });
         await db.SaveChangesAsync();
         return new(tenant,invoice,transaction);
     }

@@ -4,7 +4,7 @@ using BizConnect.BillingPayment.Domain.Enums;
 
 namespace BizConnect.BillingPayment.Application.Invoices;
 
-// v1 source obligation contract. No amount, currency, role, credentials, or arbitrary invoice parties from caller.
+// v1 source obligation contract. No amount, role, credentials, or arbitrary invoice parties from caller.
 public sealed class MembershipFeeInvoiceRequestV1
 {
     public Guid MembershipFeeObligationId { get; init; }
@@ -14,12 +14,12 @@ public sealed class MembershipFeeInvoiceRequestV1
     public DateTimeOffset DueAt { get; init; }
 }
 public sealed record InvoiceResultV1(Guid InvoiceId, string InvoiceNumber, Guid TenantId, InvoiceSourceType SourceType, Guid SourceId,
-    PayerType PayerType, Guid PayerId, PayeeType PayeeType, Guid? PayeeId, string Currency, decimal Subtotal, decimal TotalAmount,
+    PayerType PayerType, Guid PayerId, PayeeType PayeeType, Guid? PayeeId, decimal Subtotal, decimal TotalAmount,
     decimal PaidAmount, InvoiceStatus Status, DateTimeOffset? IssuedAt, DateTimeOffset? DueAt, long Version);
 public sealed record MembershipFeeInvoiceOutcome(bool Created, InvoiceResultV1 Invoice);
 // Immutable Platform price snapshot, accepted only from its independently authenticated service.
 public sealed record PlatformSubscriptionInvoiceRequestV1(Guid SubscriptionId, Guid TenantId, Guid PlanVersionId,
-    decimal Amount, string Currency, string BillingPeriod, string Operation, DateTimeOffset DueAt);
+    decimal Amount, string BillingPeriod, string Operation, DateTimeOffset DueAt);
 public sealed record InvoiceLineView(Guid InvoiceLineId, string DescriptionSnapshot, decimal Quantity, decimal UnitPrice, decimal Amount, string SourceType, Guid? SourceId);
 public sealed record InvoiceHistoryView(Guid InvoiceStatusHistoryId, InvoiceStatus? FromStatus, InvoiceStatus ToStatus, string? Reason,
     ActorType ChangedByType, Guid? ChangedById, DateTimeOffset ChangedAt);

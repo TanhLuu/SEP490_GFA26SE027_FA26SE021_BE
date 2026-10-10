@@ -1,0 +1,60 @@
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text.Json;
+using BizConnect.CompanyMembership.Application.Business;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+namespace BizConnect.CompanyMembership.Infrastructure.Business;
+
+public sealed class PlatformMembershipQuotaClient(HttpClient http, IConfiguration config, IHostEnvironment environment, TimeProvider clock,
+    string? correlationId = null)
+    : IPlatformMembershipQuota, IDisposable
+{
+    public async Task<decimal?> LimitAsync(Guid tenant, CancellationToken ct)
+    {
+        try
+        {
+            if (tenant == Guid.Empty || !Uri.TryCreate(config["PlatformQuotas:BaseUrl"], UriKind.Absolute, out var endpoint) ||
+                endpoint.UserInfo.Length != 0 || endpoint.Query.Length != 0 || endpoint.Fragment.Length != 0 ||
+                !(endpoint.Scheme == "https" || environment.IsDevelopment() && endpoint.Scheme == "http" && endpoint.IsLoopback)) throw Unavailable();
+            var issuer = config["IamCompanyServiceAuthentication:Issuer"];
+            var kid = config["IamCompanyServiceAuthentication:KeyId"];
+            var pem = config["IamCompanyServiceAuthentication:PrivateKeyPem"];
+            if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(kid) || string.IsNullOrWhiteSpace(pem) ||
+                !pem.StartsWith("-----BEGIN PRIVATE KEY-----", StringComparison.Ordinal) && !pem.StartsWith("-----BEGIN RSA PRIVATE KEY-----", StringComparison.Ordinal)) throw Unavailable();
+            using var rsa = RSA.Create(); rsa.ImportFromPem(pem);
+            if (rsa.KeySize < 2048 || rsa.ExportParameters(true).D is null) throw Unavailable();
+            var now = clock.GetUtcNow(); var epoch = now.ToUnixTimeSeconds();
+            var token = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
+            {
+                Issuer = issuer, Audience = "platform-tenant-service", TokenType = "JWT",
+                Claims = new Dictionary<string, object> { ["sub"] = "company-membership-service", ["service"] = "company-membership-service",
+                    ["scope"] = "platform.quota.read", ["tenant_id"] = tenant.ToString("D"), ["jti"] = Guid.NewGuid().ToString("D"),
+                    ["iat"] = epoch, ["nbf"] = epoch, ["exp"] = epoch + 120 },
+                SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256)
+            });
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint, $"api/internal/quotas/tenants/{tenant:D}/ACTIVE_MEMBERS"));
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            request.Headers.Add("X-Correlation-ID", string.IsNullOrWhiteSpace(correlationId) ? Guid.NewGuid().ToString("D") : correlationId);
+            using var response = await http.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode) throw Unavailable();
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            var root = body.RootElement;
+            if (root.GetProperty("tenantId").GetGuid() != tenant || root.GetProperty("code").GetString() != "ACTIVE_MEMBERS" ||
+                !root.GetProperty("evaluatedAt").TryGetDateTimeOffset(out var at) || !root.GetProperty("validUntil").TryGetDateTimeOffset(out var until) ||
+                at > clock.GetUtcNow().AddSeconds(1) || until <= clock.GetUtcNow() || until <= at || until - at > TimeSpan.FromSeconds(10)) throw Unavailable();
+            if (!root.GetProperty("operational").GetBoolean()) throw new BusinessException(403, "PLATFORM_OPERATIONAL_ACCESS_DENIED");
+            var limit = root.GetProperty("limitValue");
+            if (limit.ValueKind == JsonValueKind.Null) return null;
+            if (!limit.TryGetDecimal(out var value) || value < 0 || value != decimal.Truncate(value)) throw Unavailable();
+            return value;
+        }
+        catch (Exception error) when (error is HttpRequestException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException or CryptographicException or ArgumentException)
+        { throw Unavailable(); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Unavailable(); }
+    }
+    private static BusinessException Unavailable() => new(503, "PLATFORM_QUOTA_UNAVAILABLE");
+    public void Dispose() => http.Dispose();
+}

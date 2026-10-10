@@ -45,7 +45,7 @@ public sealed class AccountLifecycleService(
                 });
             AddToken(account.AccountId, AccountActionTokenPurpose.EMAIL_VERIFICATION, token.Hash, now);
             Event("AccountRegistered", account.AccountId, now);
-            return new RegisteredAccount(account.AccountId, account.Email, account.DisplayName, account.Status.ToString());
+            return new RegisteredAccount(account.AccountId, account.Email, account.DisplayName, account.Status.Canonical().ToString());
         }, ct);
         await DeliverAsync(account, AccountActionTokenPurpose.EMAIL_VERIFICATION, token.RawToken, now + options.EmailVerificationLifetime, ct);
         return result;
@@ -177,7 +177,7 @@ public sealed class AccountLifecycleService(
         {
             var account = await store.LockAccountAsync(accountId, cancel)
                 ?? throw new IamException("ACCOUNT_NOT_FOUND", ErrorKind.NotFound);
-            if (account.Status is AccountStatus.SUSPENDED or AccountStatus.DEACTIVATED)
+            if (account.Status.Canonical() is AccountStatus.SUSPENDED or AccountStatus.DEACTIVATED)
                 throw new IamException("ACCOUNT_NOT_ELIGIBLE");
             account.DisplayName = fields.DisplayName;
             account.Phone = fields.Phone;
@@ -215,7 +215,7 @@ public sealed class AccountLifecycleService(
         }
     }
 
-    private static bool CanChangeCredential(Account account) => account.Status is AccountStatus.ACTIVE or AccountStatus.LOCKED;
+    private static bool CanChangeCredential(Account account) => account.Status == AccountStatus.ACTIVE;
     private static AccountProfile Profile(Account account) => new(account.AccountId, account.Email, account.DisplayName,
-        account.Phone, account.Status.ToString(), account.EmailVerifiedAt, account.CreatedAt, account.UpdatedAt);
+        account.Phone, account.Status.Canonical().ToString(), account.EmailVerifiedAt, account.CreatedAt, account.UpdatedAt);
 }

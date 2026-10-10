@@ -46,7 +46,7 @@ public sealed class DependencyInjectionTests
         var mediator = provider.GetRequiredService<IMediator>();
         Assert.NotNull(mediator);
 
-        var request = new EmailDeliveryRequest(Guid.NewGuid(), "WELCOME", "en-US", null, "test@example.com", "Test User", Array.Empty<EmailVariable>());
+        var request = new EmailDeliveryRequest(Guid.NewGuid(), "WELCOME", null, "test@example.com", "Test User", Array.Empty<EmailVariable>());
         var command = new DeliverEmailCommand(request);
         var result = await mediator.Send(command);
 

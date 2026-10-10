@@ -10,6 +10,7 @@ public sealed class JwtOptions
 
     public string KeyId { get; init; } = string.Empty;
     public string PublicKeyPem { get; init; } = string.Empty;
+    public bool UseJwks { get; init; }
     public string IamBaseUrl { get; init; } = string.Empty;
 
     public string AccountIdClaim { get; } = "sub";

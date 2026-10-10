@@ -69,6 +69,7 @@ public sealed class MembershipEmailAdapterTests
         Assert.Equal(first.Body, transport.Requests[1].Body);
         using var body = JsonDocument.Parse(first.Body);
         Assert.Equal("MEMBERSHIP_INVITATION", body.RootElement.GetProperty("templateCode").GetString());
+        Assert.False(body.RootElement.TryGetProperty("locale", out _));
         Assert.Equal(owner.AccountId, body.RootElement.GetProperty("recipientAccountId").GetGuid());
         Assert.Equal(owner.Email, body.RootElement.GetProperty("recipientEmail").GetString());
         Assert.Contains(body.RootElement.GetProperty("templateVariables").EnumerateArray(), x =>

@@ -80,13 +80,12 @@ Base: `/api/admin/email-templates`; IDs are Guid values from GET results.
 | --- | --- | --- |
 | GET base | none | 200 array of templates with EMAIL versions; four seeded templates |
 | GET /{templateId} | none | 200 template with allowedPlaceholders, requiredPlaceholders, versions |
-| GET /{templateId}/versions | none | 200 EMAIL history ordered locale then descending versionNo |
-| POST /{templateId}/versions | locale, subjectTemplate, bodyTemplate | 201 new inactive version, atomic next number per template/EMAIL/locale |
-| POST /{templateId}/versions/{versionId}/activate | `{ "expectedActiveVersionId": null }` initially; later current active ID | 200 switches one active version in that locale; stale active ID →409 |
+| GET /{templateId}/versions | none | 200 EMAIL history ordered descending versionNo |
+| POST /{templateId}/versions | subjectTemplate, bodyTemplate | 201 new inactive version, atomic next number per template/EMAIL |
+| POST /{templateId}/versions/{versionId}/activate | `{ "expectedActiveVersionId": null }` initially; later current active ID | 200 switches one active EMAIL version per template; stale active ID →409 |
 
 ```json
 {
-  "locale": "vi-VN",
   "subjectTemplate": "Thông báo bảo mật",
   "bodyTemplate": "Xin chào {{displayName}}, mở {{actionUrl}} trước {{expiresAt}}."
 }
@@ -94,7 +93,7 @@ Base: `/api/admin/email-templates`; IDs are Guid values from GET results.
 
 Actual codes: `EMAIL_VERIFICATION_EMAIL`, `PASSWORD_RESET_EMAIL`, `ASSOCIATION_STAFF_INVITATION_EMAIL`, `DEMO_NOTICE`. Persisted codes map to the approved logical IAM contract EMAIL_VERIFICATION, PASSWORD_RESET and ASSOCIATION_STAFF_INVITATION; DEMO_NOTICE is not a delivery input. No template create/delete/deactivate or historical-content update API exists.
 
-Subject1..300 characters, no controls/header injection; body1..100000; locale ≤20 with language-tag format and case-sensitive identity. Channel is fixed EMAIL. There is one `bodyTemplate`, no separate HTML/text fields or render/send operation.
+Subject1..300 characters, no controls/header injection; body1..100000; no locale field exists in template or delivery contracts. Channel is fixed EMAIL. There is one `bodyTemplate`, no separate HTML/text fields or render/send operation.
 
 | Code | Exact allowed variables | Required |
 | --- | --- | --- |
@@ -102,9 +101,9 @@ Subject1..300 characters, no controls/header injection; body1..100000; locale �
 | ASSOCIATION_STAFF_INVITATION_EMAIL | displayName, actionUrl, expiresAt, inviterDisplayName, roleName, associationName (legacy) | actionUrl, expiresAt |
 | DEMO_NOTICE | displayName | none |
 
-Syntax exactly `{{variable}}`, case-sensitive. Unknown/executable/malformed placeholders or unmatched braces →400. No scripting/reflection/eval. Passive HTML only: scripts/active elements/event attributes/unsafe URI schemes are rejected. An attribute placeholder is allowed only as an entire quoted anchor href containing {{actionUrl}}; no actionUrl in subject. Delivery HTML-encodes every replacement, validates an absolute HTTPS actionUrl without userinfo/control characters, rejects duplicate/null/unknown/missing values and bounds lengths. A variable used by the selected version must be provided even if optional in its catalog. No locale fallback. Seeded/new versions remain inactive until explicit activation; switching preserves history/first activatedAt. Reseed preserves admin edits.
+Syntax exactly `{{variable}}`, case-sensitive. Unknown/executable/malformed placeholders or unmatched braces →400. No scripting/reflection/eval. Passive HTML only: scripts/active elements/event attributes/unsafe URI schemes are rejected. An attribute placeholder is allowed only as an entire quoted anchor href containing {{actionUrl}}; no actionUrl in subject. Delivery HTML-encodes every replacement, validates an absolute HTTPS actionUrl without userinfo/control characters, rejects duplicate/null/unknown/missing values and bounds lengths. A variable used by the selected version must be provided even if optional in its catalog. Template selection uses the logical code and its single active EMAIL version, with no language input. Seeded/new versions remain inactive until explicit activation; switching preserves history/first activatedAt. Reseed preserves admin edits.
 
-TemplateView fields: notificationTemplateId, code, name, status, allowedPlaceholders, requiredPlaceholders, versions. Version: templateVersionId, versionNo, channel, locale, subjectTemplate, bodyTemplate, isActive, createdAt, activatedAt.
+TemplateView fields: notificationTemplateId, code, name, status, allowedPlaceholders, requiredPlaceholders, versions. Version: templateVersionId, versionNo, channel, subjectTemplate, bodyTemplate, isActive, createdAt, activatedAt.
 
 ## Errors and operational checks
 
@@ -138,7 +137,7 @@ Common tests trên mọi admin operation: no bearer/invalid/revoked identity401;
 
 Config negatives: invalid host/port/CRLF/enum/email400 EMAIL_CONFIGURATION_INVALID; required credential gap400 EMAIL_CREDENTIAL_REQUIRED; wrong-channel/nonexistent provider400 EMAIL_PROVIDER_INVALID; stale/missing mutation version409 CONCURRENCY_CONFLICT. Activate absent404 EMAIL_CONFIGURATION_NOT_FOUND. Credential omission/null preserve; empty gi? credential; mask400. Explicit activation enables selected provider; merely creating config does not.
 
-Template negatives: absent valid template/version Guid404 EMAIL_TEMPLATE_NOT_FOUND/EMAIL_TEMPLATE_VERSION_NOT_FOUND; bad locale/subject/body/context400 EMAIL_TEMPLATE_INVALID; unknown/malformed/required placeholders400 TEMPLATE_PLACEHOLDER_INVALID; stale expectedActiveVersionId409 CONCURRENCY_CONFLICT. Historical active content immutable; no edit/delete endpoint. Success POST version201 (not200).
+Template negatives: absent valid template/version Guid404 EMAIL_TEMPLATE_NOT_FOUND/EMAIL_TEMPLATE_VERSION_NOT_FOUND; bad subject/body/context400 EMAIL_TEMPLATE_INVALID; unknown/malformed/required placeholders400 TEMPLATE_PLACEHOLDER_INVALID; stale expectedActiveVersionId409 CONCURRENCY_CONFLICT. Historical active content immutable; no edit/delete endpoint. Success POST version201 (not200).
 
 /test negatives: after10 calls/account/minute/process,429 RATE_LIMITED + Retry-After, transport not called; another verified account has its own bucket. Missing/invalid config200 CONFIGURATION_INVALID; transport safe statuses remain200 and false. Rate limit per-process, not distributed. No application email, no persisted connection flag. Real Internet /test **BLOCKED — CREDENTIAL NOT SUPPLIED**, not a fake SMTP_VERIFIED result. Actual mailbox receipt và browser click chưa verified.
 

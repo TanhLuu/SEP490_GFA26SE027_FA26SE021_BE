@@ -6,7 +6,7 @@ using BizConnect.BillingPayment.Domain.Enums;
 namespace BizConnect.BillingPayment.Application.Invoices;
 
 public sealed record MembershipFeeInvoiceIssuedV1(Guid InvoiceId, string InvoiceNumber, Guid MembershipFeeObligationId, Guid TenantId,
-    Guid CompanyId, string Currency, decimal TotalAmount, InvoiceStatus Status, DateTimeOffset IssuedAt, DateTimeOffset? DueAt);
+    Guid CompanyId, decimal TotalAmount, InvoiceStatus Status, DateTimeOffset IssuedAt, DateTimeOffset? DueAt);
 public sealed record InvoiceStatusChangedV1(Guid InvoiceId, InvoiceSourceType SourceType, Guid SourceId, Guid TenantId, PayerType PayerType,
     Guid PayerId, PayeeType PayeeType, Guid? PayeeId, InvoiceStatus FromStatus, InvoiceStatus ToStatus, DateTimeOffset OccurredAt);
 
@@ -26,7 +26,7 @@ public static class InvoiceEvents
             Status = OutboxStatus.PENDING, RetryCount = 0 };
     public static OutboxMessage Issued(Invoice invoice) => Message(invoice, MembershipIssued,
         new MembershipFeeInvoiceIssuedV1(invoice.InvoiceId, invoice.InvoiceNumber, invoice.SourceId, invoice.TenantId,
-            invoice.PayerId, invoice.Currency, invoice.TotalAmount, invoice.Status, invoice.IssuedAt!.Value, invoice.DueAt), invoice.IssuedAt!.Value);
+            invoice.PayerId, invoice.TotalAmount, invoice.Status, invoice.IssuedAt!.Value, invoice.DueAt), invoice.IssuedAt!.Value);
     public static OutboxMessage Changed(Invoice invoice, InvoiceStatusHistory history) => Message(invoice, StatusChanged,
         new InvoiceStatusChangedV1(invoice.InvoiceId, invoice.SourceType, invoice.SourceId, invoice.TenantId, invoice.PayerType,
             invoice.PayerId, invoice.PayeeType, invoice.PayeeId, history.FromStatus!.Value, history.ToStatus, history.ChangedAt), history.ChangedAt);

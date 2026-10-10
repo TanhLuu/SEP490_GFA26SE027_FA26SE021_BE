@@ -53,6 +53,15 @@ internal sealed class IamFixture
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             fixture.Calls++;
+            // This fixture implements the REST authority. Signal the supported gRPC fallback,
+            // rather than returning JSON to a gRPC request introduced by the current client.
+            if (request.Content?.Headers.ContentType?.MediaType == "application/grpc")
+            {
+                var unavailable = new HttpResponseMessage(HttpStatusCode.OK) { Version = HttpVersion.Version20, Content = new ByteArrayContent([]) };
+                unavailable.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/grpc");
+                unavailable.Headers.Add("grpc-status", "12");
+                return Task.FromResult(unavailable);
+            }
             if (fixture.Unavailable) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
             if (fixture.Revoked || !fixture._authority.TryGetValue(request.Headers.Authorization?.Parameter ?? "", out var claims))
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));

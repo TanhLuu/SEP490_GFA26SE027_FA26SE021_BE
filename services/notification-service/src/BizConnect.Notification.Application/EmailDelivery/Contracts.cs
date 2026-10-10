@@ -8,7 +8,7 @@ public sealed record EmailVariable(string Name, string? Value)
 {
     public override string ToString() => "Transient template variable";
 }
-public sealed record EmailDeliveryRequest(Guid RequestId, string TemplateCode, string Locale, Guid? RecipientAccountId,
+public sealed record EmailDeliveryRequest(Guid RequestId, string TemplateCode, Guid? RecipientAccountId,
     string RecipientEmail, string? RecipientDisplayName, IReadOnlyList<EmailVariable> TemplateVariables, Guid? CorrelationId = null)
 {
     public override string ToString() => $"Email delivery request {RequestId:D}";
@@ -58,9 +58,9 @@ public interface IEmailTransport
     Task<EmailTransportResult> SendAsync(EmailConnection configuration, TransientEmail message, CancellationToken ct);
 }
 
-public sealed record ActiveEmailTemplate(Guid TopicId, Guid TemplateId, Guid VersionId, string Code, string Locale, string Subject, string Body);
-public sealed record DeliveryIdentity(Guid RequestId, Guid? RecipientAccountId, string TemplateCode, string Locale);
-public sealed record DeliveryClaim(Guid RequestId, Guid? RecipientAccountId, string TemplateCode, string Locale,
+public sealed record ActiveEmailTemplate(Guid TopicId, Guid TemplateId, Guid VersionId, string Code, string Subject, string Body);
+public sealed record DeliveryIdentity(Guid RequestId, Guid? RecipientAccountId, string TemplateCode);
+public sealed record DeliveryClaim(Guid RequestId, Guid? RecipientAccountId, string TemplateCode,
     Guid TopicId, Guid TemplateVersionId, Guid ProviderId);
 
 /// <summary>Persistence accepts only safe logical metadata, never recipient address, variables, action URL or rendered content.</summary>
@@ -68,7 +68,7 @@ public interface IEmailDeliveryStore
 {
     Task<EmailDeliveryResult?> FindAsync(DeliveryIdentity identity, CancellationToken ct);
     Task<EmailConnection> GetActiveConfigurationAsync(CancellationToken ct);
-    Task<ActiveEmailTemplate> GetActiveTemplateAsync(string logicalCode, string locale, CancellationToken ct);
+    Task<ActiveEmailTemplate> GetActiveTemplateAsync(string logicalCode, CancellationToken ct);
     Task<(Guid? ClaimedAttemptId, EmailDeliveryResult? Existing)> ClaimAsync(DeliveryClaim claim, CancellationToken ct);
     Task CompleteAsync(Guid attemptId, EmailTransportResult transportResult, CancellationToken ct);
 }

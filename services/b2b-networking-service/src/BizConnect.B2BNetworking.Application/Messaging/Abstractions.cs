@@ -91,12 +91,13 @@ public static class MessagingExecution
         catch (MessagingRuleViolation e) { throw new RequestFailure(e.Conflict ? 409 : 400, e.Message); }
     }
 }
-public sealed class RealtimeConversationAccess(IMessagingRepository repository)
+public sealed class RealtimeConversationAccess(IMessagingRepository repository, IB2BPackageAccess package)
 {
     public async Task RequireAsync(ICurrentActor actor, Guid conversation, CancellationToken ct)
     {
         var company = actor.CompanyId ?? Guid.Empty;
         MessagingAuthorization.Owner(actor, company);
+        await package.RequireConversationAsync(company, conversation, ct);
         var current = await repository.GetRelationshipAsync(company, conversation, ct) ?? throw new RequestFailure(404, "CONVERSATION_NOT_FOUND");
         var c = current.Conversation;
         if (c.CompanyAId != current.ParentCompanyAId || c.CompanyBId != current.ParentCompanyBId ||

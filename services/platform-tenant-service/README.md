@@ -28,6 +28,11 @@ Swagger: `http://localhost:5201/swagger` (Development only).
 Gateway routes prepend `/platform-tenant`. Health: `/health/live`, `/health/ready`, `/health`.
 Readiness includes the owned database. No automatic migration or production data seeding.
 
+Development uses `Jwt:UseJwks=true` to fetch public RSA metadata directly from IAM
+at `https://localhost:5100/.well-known/jwks.json`. Start IAM first; no manual public
+PEM is required. Production retains explicit static PEM trust by default. See
+[Development RSA and JWKS](../iam-service/docs/DEVELOPMENT-RSA-JWKS.md).
+
 ### Regression tests
 
 The solution contains exactly **15 test cases across 11 existing methods**.
@@ -68,7 +73,8 @@ Current identity, payment and deployment contract: [Platform / IAM / Billing](..
 | Key (environment uses double underscores) | Purpose/default |
 |---|---|
 | ConnectionStrings:DefaultConnection | Required PostgreSQL connection; never committed |
-| Jwt:Issuer / Audience / KeyId / PublicKeyPem / IamBaseUrl | External IAM RS256 public trust and live HTTPS authority |
+| Jwt:Issuer / Audience / KeyId / IamBaseUrl | External IAM RS256 trust and live HTTPS authority |
+| Jwt:UseJwks / PublicKeyPem | Development: JWKS from trusted IAM; default false: explicit public PEM |
 | Algorithm | RS256 only; no shared user signing secret |
 | User authority | Live IAM profile and scoped permissions; signed role/tenant claims ignored |
 | Jwt:SuperAdminRole | SUPER_ADMIN |

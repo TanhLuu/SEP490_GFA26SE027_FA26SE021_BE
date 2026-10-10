@@ -15,7 +15,8 @@ message CreateSubscriptionInvoiceRequest {
   string tenant_id = 2;
   string plan_version_id = 3;
   string amount = 4;
-  string currency = 5;
+  reserved 5;
+  reserved "currency";
   string billing_period = 6;
   string operation = 7;
   string due_at = 8;
@@ -47,7 +48,8 @@ message SubscriptionInvoiceResponse {
   string due_at = 10;
   string status = 11;
   string amount = 12;
-  string currency = 13;
+  reserved 13;
+  reserved "currency";
 }
 
 message SubscriptionInvoiceDetailResponse {
@@ -66,7 +68,8 @@ message SubscriptionPaymentIntentResponse {
   string invoice_id = 2;
   string client_request_id = 3;
   string requested_amount = 4;
-  string currency = 5;
+  reserved 5;
+  reserved "currency";
   string status = 6;
   string pay_url = 7;
 }

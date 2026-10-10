@@ -24,7 +24,7 @@ public sealed class CompanyEmailDeliveriesController(IMediator mediator, ILogger
             Request.Headers.TryGetValue("X-Correlation-ID", out var header) && (header.Count != 1 || header[0] != request.CorrelationId))
             throw new AdminFault(400, "EMAIL_DELIVERY_INVALID");
         Response.Headers["X-Correlation-ID"] = request.CorrelationId;
-        var result = await mediator.Send(new DeliverEmailCommand(new(request.RequestId, request.TemplateCode, request.Locale, request.RecipientAccountId,
+        var result = await mediator.Send(new DeliverEmailCommand(new(request.RequestId, request.TemplateCode, request.RecipientAccountId,
             request.RecipientEmail, request.RecipientDisplayName, request.TemplateVariables,
             Guid.TryParse(request.CorrelationId, out var correlation) ? correlation : null)), ct);
         logger.LogInformation("Company membership invitation email result. RequestId={RequestId}, AttemptId={AttemptId}, Code={Code}, CorrelationId={CorrelationId}",

@@ -4,6 +4,8 @@ namespace BizConnect.PlatformTenant.Application.PlatformCatalog;
 
 public interface IPlatformCatalogService
 {
+    Task<PlatformPlanDetailResponse> GetAdminPlanAsync(Guid planId, CancellationToken cancellationToken);
+    Task DeleteDefinitionAsync(Guid id, bool feature, CancellationToken ct);
     Task<IReadOnlyList<PlatformPlanListItemResponse>> GetApplicantPlansAsync(
         CancellationToken cancellationToken);
 

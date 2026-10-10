@@ -15,7 +15,7 @@ public sealed class GrpcReconciliationTests
         var id=Guid.NewGuid();var correlation=Guid.NewGuid().ToString("D");var call=new Call();call.Headers.Add("x-correlation-id",correlation);
         var mediator=Sender.Create(_=>new EmailDeliveryResult(id,Guid.NewGuid(),status,"SAFE_RESULT"));
         var service=new GrpcNotificationEmailService(mediator,NullLogger<GrpcNotificationEmailService>.Instance);
-        var request=new DeliverEmailRequest {RequestId=id.ToString("D"),TemplateCode="MEMBERSHIP_INVITATION",Locale="vi-VN",RecipientEmail="controlled@example.test",CorrelationId=correlation};
+        var request=new DeliverEmailRequest {RequestId=id.ToString("D"),TemplateCode="MEMBERSHIP_INVITATION",RecipientEmail="controlled@example.test",CorrelationId=correlation};
         var result=await service.DeliverMembershipInvitationEmail(request,call);Assert.Equal(accepted,result.Accepted);Assert.Equal(status.ToString(),result.Status);Assert.Equal(id.ToString("D"),result.RequestId);
         await Assert.ThrowsAsync<RpcException>(()=>service.DeliverEmail(request,call));
         request.TemplateCode="EMAIL_VERIFICATION";await Assert.ThrowsAsync<RpcException>(()=>service.DeliverMembershipInvitationEmail(request,call));

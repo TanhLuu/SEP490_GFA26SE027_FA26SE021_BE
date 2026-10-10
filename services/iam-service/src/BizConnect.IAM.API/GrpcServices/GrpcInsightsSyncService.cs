@@ -54,7 +54,6 @@ public sealed class GrpcInsightsSyncService(ISender mediator) : InsightsSyncServ
                 DimensionId = m.DimensionId?.ToString("D") ?? string.Empty,
                 DimensionLabel = m.DimensionLabel ?? string.Empty,
                 Value = m.Value.ToString(CultureInfo.InvariantCulture),
-                Currency = m.Currency ?? string.Empty,
                 PeriodStart = m.PeriodStart.ToString("O"),
                 PeriodEnd = m.PeriodEnd.ToString("O"),
                 CapturedAt = m.CapturedAt.ToString("O")

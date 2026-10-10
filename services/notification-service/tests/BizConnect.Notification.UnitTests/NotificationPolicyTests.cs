@@ -37,10 +37,9 @@ public sealed class NotificationPolicyTests
         Assert.DoesNotContain("CredentialCiphertext", json);
         Assert.DoesNotContain("external-v1", json);
         var version = new NotificationTemplateVersion { TemplateVersionId = Guid.NewGuid(), NotificationTemplateId = Guid.NewGuid(),
-            VersionNo = 1, Channel = NotificationChannel.EMAIL, Locale = "vi-VN", BodyTemplate = "Seed data", CreatedAt = DateTimeOffset.UtcNow };
+            VersionNo = 1, Channel = NotificationChannel.EMAIL, BodyTemplate = "Seed data", CreatedAt = DateTimeOffset.UtcNow };
         NotificationRules.Validate(version);
-        version.Locale = "bad_locale"; Assert.Throws<ArgumentException>(() => NotificationRules.Validate(version));
-        version.Locale = "vi-VN"; version.VersionNo = 0; Assert.Throws<ArgumentException>(() => NotificationRules.Validate(version));
+        version.VersionNo = 0; Assert.Throws<ArgumentException>(() => NotificationRules.Validate(version));
         version.VersionNo = 1; version.Channel = (NotificationChannel)99; Assert.Throws<ArgumentException>(() => NotificationRules.Validate(version));
         var provider = new NotificationProvider { NotificationProviderId = Guid.NewGuid(), ProviderCode = "SMTP", Name = "Metadata", Channel = NotificationChannel.IN_APP };
         Assert.Throws<ArgumentException>(() => NotificationRules.Validate(provider));

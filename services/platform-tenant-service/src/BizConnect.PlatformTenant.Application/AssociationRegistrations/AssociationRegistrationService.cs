@@ -15,6 +15,7 @@ public sealed class AssociationRegistrationService(
         CreateAssociationRegistrationRequest request,
         CancellationToken cancellationToken)
     {
+        if (!currentAccount.IsSuperAdmin) throw new ForbiddenException("Only Super Admin may create an association.");
         var accountId = GetCurrentAccountId();
         await EnsureEligibleAccountAsync(accountId, cancellationToken);
         await EnsurePlanVersionExistsWhenSelectedAsync(
@@ -90,6 +91,7 @@ public sealed class AssociationRegistrationService(
         Guid registrationId,
         CancellationToken cancellationToken)
     {
+        if (!currentAccount.IsSuperAdmin) throw new ForbiddenException("Only Super Admin may submit an association registration.");
         var accountId = GetCurrentAccountId();
         var registration = await GetOwnedForUpdateAsync(
             registrationId,
@@ -498,7 +500,6 @@ public sealed class AssociationRegistrationService(
                 version.Plan.Name,
                 version.VersionNo,
                 version.PriceAmount,
-                version.Currency,
                 version.BillingPeriod,
                 version.EffectiveFrom,
                 version.EffectiveTo);

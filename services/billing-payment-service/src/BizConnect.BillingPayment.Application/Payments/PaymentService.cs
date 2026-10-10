@@ -75,7 +75,7 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IMo
             var intent = new PaymentIntent { PaymentIntentId = Guid.NewGuid(), InvoiceId = invoiceId,
                 PaymentChannelId = channel!.PaymentChannelId, TenantPaymentConfigurationId = config?.TenantPaymentConfigurationId,
                 DestinationReferenceSnapshot = destination.PartnerCode, ClientRequestId = request.ClientRequestId,
-                RequestedAmount = amount, Currency = invoice.Currency, Status = PaymentIntentStatus.CREATED, CreatedAt = Now, UpdatedAt = Now };
+                RequestedAmount = amount, Status = PaymentIntentStatus.CREATED, CreatedAt = Now, UpdatedAt = Now };
             intent.ProviderReference = "BP-" + intent.PaymentIntentId.ToString("N");
             store.AddIntent(intent); await store.SaveAsync(ct);
             return (Intent: intent, Destination: (MoMoDestination?)destination, New: true);
@@ -108,7 +108,7 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IMo
             // Payer-scoped financial projection, not access to generic invoice administration.
             // Shared transaction locks read a consistent committed intent/invoice settlement snapshot.
             return new PaymentStatusView(PaymentRules.View(intent), new InvoicePaymentView(invoice.InvoiceId,
-                invoice.Status, invoice.Currency, invoice.TotalAmount, invoice.PaidAmount,
+                invoice.Status, invoice.TotalAmount, invoice.PaidAmount,
                 invoice.TotalAmount - invoice.PaidAmount, invoice.PaidAt, invoice.Version));
         }, ct);
     }
@@ -135,7 +135,7 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IMo
             var invoice = await Invoice(intent.InvoiceId, ct);
             BillingActor.Require(result.PartnerCode == intent.DestinationReferenceSnapshot && result.OrderId == intent.ProviderReference &&
                 (ipn ? result.RequestId == intent.ClientRequestId.ToString("N") : !string.IsNullOrWhiteSpace(result.RequestId)) &&
-                result.Amount == intent.RequestedAmount && intent.Currency == invoice.Currency, 409, "MOMO_RESULT_MISMATCH");
+                result.Amount == intent.RequestedAmount, 409, "MOMO_RESULT_MISMATCH");
             var eventId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
                 result.PartnerCode + ":" + result.OrderId + ":" + result.TransId.ToString(CultureInfo.InvariantCulture) + ":" + result.ResultCode.ToString(CultureInfo.InvariantCulture))));
             if (ipn && await store.WebhookAsync(eventId, ct) is not null) return PaymentRules.View(intent);
@@ -163,7 +163,7 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IMo
         if (previous is not null)
         {
             BillingActor.Require(previous.PaymentIntentId == intent.PaymentIntentId && previous.Amount == intent.RequestedAmount &&
-                previous.Currency == intent.Currency && previous.Status == PaymentTransactionStatus.SUCCEEDED &&
+                previous.Status == PaymentTransactionStatus.SUCCEEDED &&
                 intent.Status == PaymentIntentStatus.SUCCEEDED, 409, "MOMO_TRANSACTION_REPLAY_CONFLICT");
             return;
         }
@@ -178,7 +178,7 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IMo
         BillingActor.Require(occurred >= intent.CreatedAt.AddMinutes(-5) && occurred <= Now.AddMinutes(5), 409, "MOMO_RESULT_TIME_INVALID");
         var transaction = new PaymentTransaction { PaymentTransactionId = Guid.NewGuid(), PaymentIntentId = intent.PaymentIntentId,
             PaymentChannelId = intent.PaymentChannelId, ProviderTransactionId = transactionId, TransactionType = TransactionType.PAYMENT,
-            Amount = intent.RequestedAmount, Currency = intent.Currency, Status = PaymentTransactionStatus.SUCCEEDED,
+            Amount = intent.RequestedAmount, Status = PaymentTransactionStatus.SUCCEEDED,
             OccurredAt = InvoiceRules.Utc(occurred), VerifiedAt = Now, CreatedAt = Now };
         store.AddTransaction(transaction, new PaymentAllocation { PaymentAllocationId = Guid.NewGuid(),
             InvoiceId = invoice.InvoiceId, PaymentTransactionId = transaction.PaymentTransactionId,

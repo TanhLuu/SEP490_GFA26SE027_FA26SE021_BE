@@ -35,6 +35,14 @@ public sealed class NotificationEmailSenderTests
         public Exception? ObservationFailure { get; private set; }
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            if (request.Content?.Headers.ContentType?.MediaType == "application/grpc")
+            {
+                // This receiver exercises REST fallback, not a malformed/non-gRPC response.
+                var unavailable = new HttpResponseMessage(HttpStatusCode.OK) { Version = new Version(2, 0), Content = new ByteArrayContent([]) };
+                unavailable.Content.Headers.ContentType = new("application/grpc");
+                unavailable.TrailingHeaders.Add("grpc-status", "12"); // UNIMPLEMENTED is an allowed fallback.
+                return unavailable;
+            }
             Assert.Equal("https://notification.example.test/api/internal/email-deliveries", request.RequestUri!.AbsoluteUri);
             Assert.Null(request.Headers.Authorization);
             Assert.Equal("iam-email-v1", request.Headers.GetValues("X-IAM-Delivery-KeyId").Single());
@@ -54,6 +62,27 @@ public sealed class NotificationEmailSenderTests
     }
     private static NotificationEmailOptions Config() => new() { Enabled = true, BaseUrl = "https://notification.example.test/",
         WebBaseUrl = "https://web.example.test/", KeyId = "iam-email-v1", Credential = new string('x', 40) };
+    [Fact]
+    public async Task Administrator_welcome_uses_existing_private_delivery_and_does_not_log_temporary_password()
+    {
+        var receiver = new Receiver(); using var http = new HttpClient(receiver);
+        var logs = new CapturingLogs();
+        var sender = new NotificationEmailSender(http, Options.Create(Config()), new EnvironmentStub(), new TypedLogger(logs));
+        var command = Guid.NewGuid(); var account = Guid.NewGuid();
+        const string temporaryPassword = "Aa1!welcome-test-secret";
+        Assert.True(await sender.SendAdministratorWelcomeAsync(command, account, "admin@example.test", "Admin", temporaryPassword, default));
+        var body = Assert.Single(receiver.Bodies);
+        Assert.False(body.TryGetProperty("locale", out _));
+        Assert.Equal(command, body.GetProperty("requestId").GetGuid());
+        Assert.Equal(account, body.GetProperty("recipientAccountId").GetGuid());
+        Assert.Equal("ASSOCIATION_ADMIN_WELCOME", body.GetProperty("templateCode").GetString());
+        var variables = body.GetProperty("templateVariables").EnumerateArray().ToDictionary(x => x.GetProperty("name").GetString()!, x => x.GetProperty("value").GetString());
+        Assert.Equal(temporaryPassword, variables["temporaryPassword"]);
+        Assert.Equal("https://web.example.test/login", variables["actionUrl"]);
+        receiver.Fail = true;
+        Assert.False(await sender.SendAdministratorWelcomeAsync(command, account, "admin@example.test", "Admin", temporaryPassword, default));
+        Assert.DoesNotContain(logs.Entries, x => x.Contains(temporaryPassword) || x.Contains("admin@example.test"));
+    }
     [Fact]
     public async Task Sender_preserves_contract_expiry_encoding_and_logical_replay_identity_without_logging_secrets()
     {

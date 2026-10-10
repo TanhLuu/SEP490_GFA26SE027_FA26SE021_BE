@@ -19,7 +19,8 @@ internal sealed class OwnedPermissions(params string[] owned) : IScopedAuthoriza
 }
 
 // Only ports reached by pre-write delegation checks are supplied. Unexpected access fails the test.
-internal sealed class DelegationStore(Role role, IReadOnlyList<PermissionView> permissions) : IAuthorizationStore
+internal sealed class DelegationStore(Role role, IReadOnlyList<PermissionView> permissions, IReadOnlyList<AuthorizationPath>? paths = null,
+    AccountRoleAssignment? assignment = null) : IAuthorizationStore
 {
     public int PermissionWrites { get; private set; }
     private static Exception Unexpected() => new InvalidOperationException("Unexpected persistence operation in delegation validation.");
@@ -31,12 +32,14 @@ internal sealed class DelegationStore(Role role, IReadOnlyList<PermissionView> p
     { PermissionWrites++; return Task.CompletedTask; }
     public Task<AuthorizationSubject> SubjectAsync(Guid a, Guid s, CancellationToken ct) => throw Unexpected();
     public Task FlushAsync(CancellationToken ct) => throw Unexpected();
-    public Task<IReadOnlyList<AuthorizationPath>> PathsAsync(Guid a, DateTimeOffset n, CancellationToken ct) => throw Unexpected();
+    public Task<IReadOnlyList<AuthorizationPath>> PathsAsync(Guid a, DateTimeOffset n, CancellationToken ct)
+        => paths is null ? throw Unexpected() : Task.FromResult(paths);
     public Task<Role?> SystemRoleAsync(string c, CancellationToken ct) => throw Unexpected();
     public Task<bool> RoleCodeExistsAsync(string c, OwnerScopeType t, Guid? i, CancellationToken ct) => throw Unexpected();
     public Task<Page<RoleView>> RolesAsync(OwnerScopeType t, Guid? i, int p, int s, CancellationToken ct) => throw Unexpected();
     public Task<IReadOnlyList<PermissionView>> RolePermissionsAsync(Guid id, CancellationToken ct) => throw Unexpected();
-    public Task<AccountRoleAssignment?> AssignmentAsync(Guid id, CancellationToken ct) => throw Unexpected();
+    public Task<AccountRoleAssignment?> AssignmentAsync(Guid id, CancellationToken ct)
+        => assignment is null ? throw Unexpected() : Task.FromResult<AccountRoleAssignment?>(id == assignment.AssignmentId ? assignment : null);
     public Task ExpireAssignmentsAsync(Guid a, DateTimeOffset n, CancellationToken ct) => throw Unexpected();
     public Task<AccountRoleAssignment?> ActiveAssignmentAsync(Guid a, CancellationToken ct) => throw Unexpected();
     public Task<AccountRoleAssignment?> DuplicateAsync(Guid a, Guid r, Scope s, CancellationToken ct) => throw Unexpected();

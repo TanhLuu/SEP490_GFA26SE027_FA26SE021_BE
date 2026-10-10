@@ -13,7 +13,6 @@ IAM external configuration:
 | `NotificationEmail__KeyId` | Producer key ID, ASCII letters/digits/underscore/hyphen, 1–50 |
 | `NotificationEmail__Credential` | External secret, 32–512 characters, no whitespace |
 | `NotificationEmail__WebBaseUrl` | Canonical Web HTTPS origin, root path, no credentials/query/fragment |
-| `NotificationEmail__Locale` | Exact active template locale; default `vi-VN`, no implicit fallback |
 | `NotificationEmail__AllowDevelopmentHttp` | Default false; HTTP only in Development when explicitly enabled; browser origin must be loopback |
 
 Notification external configuration:
@@ -29,7 +28,7 @@ Notification external configuration:
 
 HTTPS is required outside Development at both adapter configuration and private caller authentication. Provision certificates/trusted private-service addresses normally; there is no certificate-validation bypass. All key/password values belong in environment/secret storage, never source/frontend. SMTP host/security/auth/from/reply-to and encrypted replacement credential remain runtime SUPER_ADMIN administration. `/test` connects/TLS/authenticates; it neither sends a test email nor proves mailbox receipt. Null/omitted replacement credential preserves the saved secret. Save/status writes use the current version; stale writes return 409.
 
-Before enabling delivery, save and activate SMTP configuration, then explicitly activate the intended EMAIL version for each exact locale. Templates are immutable after activation; create a new version and activate using `expectedActiveVersionId`, never overwrite history. No automatic active-version change happens during seeding/restart.
+Before enabling delivery, save and activate SMTP configuration, then explicitly activate the intended active EMAIL version for each template. Templates are immutable after activation; create a new version and activate using `expectedActiveVersionId`, never overwrite history. No automatic active-version change happens during seeding/restart.
 
 ## Template and action contract
 
@@ -47,7 +46,7 @@ Account variables: `displayName`, `actionUrl`, `expiresAt` (UTC ISO8601). Invita
 
 ## Private authentication and endpoint inventory
 
-All PUBLIC_FE paths below have Gateway prefix `/notification`; private paths have no Gateway route. Public administration requires live IAM SYSTEM SUPER_ADMIN at PLATFORM. Private authentication requires `X-IAM-Delivery-KeyId` and `X-IAM-Delivery-Credential`, independently of user JWT/role; the authenticated producer is `iam-service`. `X-Correlation-ID` must match the bounded body correlation ID when supplied. Body carries requestId, logical templateCode, locale, nullable recipientAccountId, recipientEmail, optional recipientDisplayName, templateVariables and correlationId. Invitation recipientAccountId is null until IAM creates/accepts an account.
+All PUBLIC_FE paths below have Gateway prefix `/notification`; private paths have no Gateway route. Public administration requires live IAM SYSTEM SUPER_ADMIN at PLATFORM. Private authentication requires `X-IAM-Delivery-KeyId` and `X-IAM-Delivery-Credential`, independently of user JWT/role; the authenticated producer is `iam-service`. `X-Correlation-ID` must match the bounded body correlation ID when supplied. Body carries requestId, logical templateCode, nullable recipientAccountId, recipientEmail, optional recipientDisplayName, templateVariables and correlationId. Invitation recipientAccountId is null until IAM creates/accepts an account.
 
 | Classification | Method | Service path |
 | --- | --- | --- |
@@ -73,7 +72,7 @@ IAM commits authoritative token/account/invitation state before making one bound
 
 Account delivery requestId is a deterministic 128-bit SHA-256 prefix of purpose + raw token; replay of the same action uses the same ID. Invitation requestId is the invitation GUID. User resend applies existing IAM cooldown/supersession rules and creates a fresh token/action identity. Transport replay must retain the original identity, not mint a token.
 
-Notification claims the request in a short PostgreSQL transaction **before** SMTP. Same request/recipient-account/template/locale returns the durable original state without resending, including FAILED. Conflicting identity returns EMAIL_REQUEST_CONFLICT. A concurrent/crash-left PENDING attempt is not treated as success or automatically resent: SMTP acceptance may be uncertain. There is no durable secret queue, scheduled retry or delivery-status public endpoint. After cooldown, an explicit user resend is the recovery path. IAM performs no automatic retry. HTTP deadline is 45s, covering Notification's SMTP 30s + disconnect 2s + finalization 5s budgets. Timeout/unavailable/invalid response logs UNCONFIRMED, never sent.
+Notification claims the request in a short PostgreSQL transaction **before** SMTP. Same request/recipient-account/template returns the durable original state without resending, including FAILED. Conflicting identity returns EMAIL_REQUEST_CONFLICT. A concurrent/crash-left PENDING attempt is not treated as success or automatically resent: SMTP acceptance may be uncertain. There is no durable secret queue, scheduled retry or delivery-status public endpoint. After cooldown, an explicit user resend is the recovery path. IAM performs no automatic retry. HTTP deadline is 45s, covering Notification's SMTP 30s + disconnect 2s + finalization 5s budgets. Timeout/unavailable/invalid response logs UNCONFIRMED, never sent.
 
 Missing/inactive configuration, missing/inactive template and invalid variables fail before a send attempt. SMTP DNS/connect/TLS/auth/rejection/timeout/cancellation failures use safe codes and durable FAILED attempts. SENT means MailKit reported SMTP acceptance; disconnect failure cannot undo that acceptance. It does not mean recipient mailbox received. Stored attempt metadata excludes raw token, action URL, variables, recipient email and rendered security content. Credentials are encrypted; logs contain safe IDs/status only, never exception/body/header secrets.
 

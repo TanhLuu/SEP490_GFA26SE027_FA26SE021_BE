@@ -22,7 +22,7 @@ public sealed class DevelopmentDataSeeder(IHostEnvironment environment, IConfigu
         new Definition(new("10000000-0000-0000-0000-000000000001"), "dev.active1@example.test", "Dev Active User 1", AccountStatus.ACTIVE, true),
         new Definition(new("10000000-0000-0000-0000-000000000002"), "dev.active2@example.test", "Dev Active User 2", AccountStatus.ACTIVE, true),
         new Definition(new("10000000-0000-0000-0000-000000000003"), "dev.pending@example.test", "Dev Pending User", AccountStatus.PENDING_VERIFICATION, false),
-        new Definition(new("10000000-0000-0000-0000-000000000004"), "dev.locked@example.test", "Dev Locked User", AccountStatus.LOCKED, true),
+        new Definition(new("10000000-0000-0000-0000-000000000004"), "dev.locked@example.test", "Dev Suspended User (legacy fixture)", AccountStatus.SUSPENDED, true),
         new Definition(new("10000000-0000-0000-0000-000000000005"), "dev.suspended@example.test", "Dev Suspended User", AccountStatus.SUSPENDED, true),
         new Definition(new("10000000-0000-0000-0000-000000000006"), "dev.deactivated@example.test", "Dev Deactivated User", AccountStatus.DEACTIVATED, true)
     });

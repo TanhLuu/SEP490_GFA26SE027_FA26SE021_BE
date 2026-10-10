@@ -18,7 +18,7 @@ public sealed class InsightsReader(B2BNetworkingDbContext db):IInsightsReader {
   var captured=await db.Database.SqlQueryRaw<DateTimeOffset>("SELECT transaction_timestamp() AS \"Value\"").SingleAsync(ct);
   var current=start<=captured && captured<end;
   var rows=new List<InsightMetric>();
-  void Add(string code,decimal value,string? currency=null,string dimension="NONE",Guid? id=null,string? label=null)=>rows.Add(new(Producer,code,tenant,dimension,id,label,value,currency,start,end,captured));
+  void Add(string code,decimal value,string dimension="NONE",Guid? id=null,string? label=null)=>rows.Add(new(Producer,code,tenant,dimension,id,label,value,start,end,captured));
   if(tenant is null)throw new ArgumentException("Tenant scope required.");
   var contexts=db.ConnectionContexts.Where(x=>x.TenantId==tenant).Select(x=>x.ConnectionId).Distinct();
   Add("OUTCOMES",await db.ConnectionOutcomes.CountAsync(x=>contexts.Contains(x.ConnectionId)&&x.ReportedAt>=start&&x.ReportedAt<end,ct));

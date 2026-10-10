@@ -184,11 +184,10 @@ SUPER_ADMIN POST `/api/admin/platform/plans/{planId}/versions`:
 {
   "versionNo":1,
   "priceAmount":500000,
-  "currency":"VND",
   "billingPeriod":"MONTHLY",
   "effectiveFrom":"2026-10-01T00:00:00Z",
   "effectiveTo":null,
-  "features":[{"featureId":"44444444-4444-4444-8444-444444444444","isEnabled":true}],
+  "features":[{"featureId":"44444444-4444-4444-8444-444444444444"}],
   "quotas":[{"quotaId":"55555555-5555-4555-8555-555555555555","limitValue":1000}]
 }
 ```
@@ -310,7 +309,7 @@ Tenant admin POST `/api/tenants/{tenantId}/subscriptions/renew` or `/change-plan
 ```json
 {"targetPlanVersionId":"33333333-3333-4333-8333-333333333333"}
 ```
-Choose/copy an actual selectable target version after reviewing its catalog price/currency.
+Choose/copy an actual selectable target version after reviewing its catalog price.
 Renew must stay in the same plan. Change-plan requires a different version; no price-based upgrade/downgrade ranking exists.
 Expect 201, subscription PENDING_PAYMENT, startsAt equal current.endsAt, and warnings array. Copy new subscriptionId.
 A second conflicting pending request returns 409 and creates no extra term/invoice request.
@@ -464,7 +463,6 @@ Body:
 {
   "versionNo": 1,
   "priceAmount": 1000,
-  "currency": "VND",
   "billingPeriod": "MONTHLY",
   "effectiveFrom": "2026-10-01T00:00:00Z",
   "effectiveTo": null,
@@ -483,7 +481,7 @@ Body:
 }
 ```
 
-Expected: 201; response keys `planVersionId`, `planId`, `versionNo`, `priceAmount`, `currency`, `billingPeriod`, `effectiveFrom`, `effectiveTo`, `createdAt`, `features`, `quotas`. Copy `planVersionId`, `planId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
+Expected: 201; response keys `planVersionId`, `planId`, `versionNo`, `priceAmount`, `billingPeriod`, `effectiveFrom`, `effectiveTo`, `createdAt`, `features`, `quotas`. Copy `planVersionId`, `planId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
 
 ### GET /api/admin/platform/features
 
@@ -1363,7 +1361,7 @@ Use these 40 representative cases across the whole service; do not copy every au
 | ID | Level | Representative case / expected result |
 |---|---|---|
 | U01 | Unit | Plan code/name required; duplicate code handled as conflict |
-| U02 | Unit | Immutable PlanVersion validates price/currency/period |
+| U02 | Unit | Immutable PlanVersion validates price/period |
 | U03 | Unit | PlanVersion overlap rejected; valid boundary allowed |
 | U04 | Unit | Feature/quota mappings reject duplicates and negative limits |
 | U05 | Unit | Registration required fields and valid state transitions |

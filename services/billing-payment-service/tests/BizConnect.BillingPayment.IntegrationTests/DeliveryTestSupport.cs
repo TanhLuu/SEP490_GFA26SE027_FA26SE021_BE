@@ -27,7 +27,7 @@ internal static class DeliveryArrange
     {
         InvoiceId=Guid.NewGuid(),TenantId=BillingApi.TenantA,PayerType=PayerType.COMPANY,PayerId=Guid.NewGuid(),PayeeType=PayeeType.TENANT,
         PayeeId=BillingApi.TenantA,SourceType=InvoiceSourceType.MEMBERSHIP_FEE,SourceId=Guid.NewGuid(),InvoiceNumber="D-"+Guid.NewGuid().ToString("N"),
-        Currency="VND",Subtotal=500000,TotalAmount=500000,PaidAmount=paid,Status=status,IssuedAt=now.AddDays(-1),DueAt=due??now.AddHours(-1),
+        Subtotal=500000,TotalAmount=500000,PaidAmount=paid,Status=status,IssuedAt=now.AddDays(-1),DueAt=due??now.AddHours(-1),
         CreatedAt=now.AddDays(-1),UpdatedAt=now,Version=0
     };
     public static OutboxMessage Event(DateTimeOffset now,string? type=null)=>new()

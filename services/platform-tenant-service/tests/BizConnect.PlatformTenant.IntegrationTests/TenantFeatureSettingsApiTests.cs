@@ -18,14 +18,14 @@ public sealed class TenantFeatureSettingsApiTests
     {
         Converters = { new JsonStringEnumConverter() }
     };
-    private const string Code = "PHASE6_FEATURE";
+    private const string Code = "VOTING";
 
     [Fact]
     [Trait("Category", "Critical")]
     public async Task PreferenceToggle_IsLazyAndDoesNotChangePlatformEntitlement()
     {
         await using var factory = Factory();
-        using var applicant = factory.CreateAuthenticatedClient();
+        using var applicant = factory.CreateAuthenticatedClient(superAdmin: true);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
         var setup = await TenantOperationsApiTests.CreateActiveTenantAsync(factory, applicant, admin, true);
         using var tenantAdmin = factory.CreateAuthenticatedClient(tenantId: setup.TenantId, role: "ASSOCIATION_ADMIN");
@@ -55,7 +55,8 @@ public sealed class TenantFeatureSettingsApiTests
             Assert.Equal($"feature.{Code}.enabled", setting.SettingKey);
             Assert.Equal(TenantSettingValueType.BOOLEAN, setting.ValueType);
             Assert.Equal("true", setting.SettingValue);
-            Assert.True((await db.PlanVersionFeatures.SingleAsync()).IsEnabled);
+            Assert.Equal((await db.FeatureDefinitions.SingleAsync()).FeatureId,
+                (await db.PlanVersionFeatures.SingleAsync()).FeatureId);
             Assert.Empty(await db.TenantFeatureOverrides.ToArrayAsync());
             Assert.Single(await db.PlanVersions.ToArrayAsync());
         }
@@ -76,7 +77,7 @@ public sealed class TenantFeatureSettingsApiTests
     public async Task CustomStaff_MustHavePermissionAndMatchingTrustedScope(bool permission, bool correctTenant, HttpStatusCode expected)
     {
         await using var factory = Factory();
-        using var applicant = factory.CreateAuthenticatedClient();
+        using var applicant = factory.CreateAuthenticatedClient(superAdmin: true);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
         var setup = await TenantOperationsApiTests.CreateActiveTenantAsync(factory, applicant, admin, true);
         using var staff = factory.CreateAuthenticatedClient(tenantId: correctTenant ? setup.TenantId : Guid.NewGuid(), role: "CUSTOM_STAFF",
@@ -97,7 +98,7 @@ public sealed class TenantFeatureSettingsApiTests
     public async Task ExistingMutations_RequireTheirOwnPermission_NotReadPermission()
     {
         await using var factory = Factory();
-        using var applicant = factory.CreateAuthenticatedClient();
+        using var applicant = factory.CreateAuthenticatedClient(superAdmin: true);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
         var setup = await TenantOperationsApiTests.CreateActiveTenantAsync(factory, applicant, admin, true);
         Guid planVersionId;

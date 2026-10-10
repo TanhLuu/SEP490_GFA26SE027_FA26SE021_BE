@@ -11,7 +11,7 @@ public sealed class SafeTemplateRenderer(bool allowDevelopmentLoopbackHttp = fal
 
     public TransientEmail Render(ActiveEmailTemplate template, EmailDeliveryRequest request)
     {
-        TemplatePolicy.Validate(template.Code, new(template.Locale, template.Subject, template.Body));
+        TemplatePolicy.Validate(template.Code, new(template.Subject, template.Body));
         var variables = ValidateVariables(template.Code, request.TemplateVariables, allowDevelopmentLoopbackHttp);
         var referenced = Placeholder.Matches(template.Subject + "\n" + template.Body).Select(m => m.Groups[1].Value);
         if (referenced.Any(name => !variables.ContainsKey(name))) Invalid();

@@ -20,12 +20,12 @@ public sealed class EmailDeliveryPersistenceTests
             SmtpSecurityMode.STARTTLS,EmailAuthType.USER_PASSWORD,"mailer@example.test",secret,"sender@example.test","Persisted sender","reply@example.test"),Actor,default));
         var active=await Run(fixture,cipher,s=>s.SetConfigurationActive(new(saved.Version),Actor,true,default));
         var template=await db.NotificationTemplates.SingleAsync(t=>t.Code=="EMAIL_VERIFICATION_EMAIL");
-        var version=await Run(fixture,cipher,s=>s.CreateTemplateVersion(template.NotificationTemplateId,new("vi-VN","Security notice {{displayName}}",
+        var version=await Run(fixture,cipher,s=>s.CreateTemplateVersion(template.NotificationTemplateId,new("Security notice {{displayName}}",
             "<p>{{displayName}}</p><a href=\"{{actionUrl}}\">Continue</a><span>{{expiresAt}}</span>"),default));
         await Run(fixture,cipher,s=>s.SetTemplateVersionActive(template.NotificationTemplateId,version.TemplateVersionId,new(null),default));
         return(active,template.NotificationTemplateId,version.TemplateVersionId);
     }
-    private static EmailDeliveryRequest Request(string marker)=>new(Guid.NewGuid(),"EMAIL_VERIFICATION","vi-VN",Guid.NewGuid(),
+    private static EmailDeliveryRequest Request(string marker)=>new(Guid.NewGuid(),"EMAIL_VERIFICATION",Guid.NewGuid(),
         "recipient+"+Guid.NewGuid().ToString("N")+"@example.test","Recipient",[new("displayName","<script>untrusted-display</script>"),
             new("actionUrl","https://app.example.test/verify?token="+marker+"&purpose=verification"),new("expiresAt","2030-01-01T00:00:00Z")],Guid.NewGuid());
     private static async Task<EmailDeliveryResult> Deliver(PostgresFixture fixture,ICredentialCipher cipher,ControlledSmtpSessions sessions,EmailDeliveryRequest request)
@@ -69,7 +69,7 @@ public sealed class EmailDeliveryPersistenceTests
         var saved=await Run(fixture,cipher,s=>s.SaveConfiguration(new(prepared.Configuration.NotificationProviderId,prepared.Configuration.Version,
             "new-mail.example.test",2626,SmtpSecurityMode.SSL_TLS,EmailAuthType.USER_PASSWORD,"mailer@example.test",null,
             "new-sender@example.test","New sender","new-reply@example.test"),Actor,default));
-        var newVersion=await Run(fixture,cipher,s=>s.CreateTemplateVersion(prepared.TemplateId,new("vi-VN","New persisted subject",
+        var newVersion=await Run(fixture,cipher,s=>s.CreateTemplateVersion(prepared.TemplateId,new("New persisted subject",
             "<p>New template {{displayName}}</p><a href=\"{{actionUrl}}\">Continue</a>{{expiresAt}}"),default));
         await Run(fixture,cipher,s=>s.SetTemplateVersionActive(prepared.TemplateId,newVersion.TemplateVersionId,new(prepared.VersionId),default));
         await Seed(fixture);
@@ -104,7 +104,6 @@ public sealed class EmailDeliveryPersistenceTests
         await fixture.SqlAsync("UPDATE notification_provider SET status='INACTIVE' WHERE notification_provider_id=$1",prepared.Configuration.NotificationProviderId);
         Assert.Equal("EMAIL_PROVIDER_INACTIVE",(await Deliver(fixture,cipher,sessions,request)).Code);Assert.Empty(sessions.Created);
         await fixture.SqlAsync("UPDATE notification_provider SET status='ACTIVE' WHERE notification_provider_id=$1",prepared.Configuration.NotificationProviderId);
-        Assert.Equal("EMAIL_TEMPLATE_VERSION_NOT_ACTIVE",(await Deliver(fixture,cipher,sessions,request with{Locale="en-US"})).Code);Assert.Empty(sessions.Created);
         await fixture.SqlAsync("UPDATE notification_template SET status='INACTIVE' WHERE notification_template_id=$1",prepared.TemplateId);
         Assert.Equal("EMAIL_TEMPLATE_INACTIVE",(await Deliver(fixture,cipher,sessions,request)).Code);Assert.Empty(sessions.Created);
         await fixture.SqlAsync("UPDATE notification_template SET status='ACTIVE' WHERE notification_template_id=$1",prepared.TemplateId);

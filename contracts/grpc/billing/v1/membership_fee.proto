@@ -55,7 +55,8 @@ message MembershipFeeInvoiceResponse {
   string payee_id = 10;
   string due_at = 11;
   string status = 12;
-  string currency = 13;
+  reserved 13;
+  reserved "currency";
   string total_amount = 14;
 }
 

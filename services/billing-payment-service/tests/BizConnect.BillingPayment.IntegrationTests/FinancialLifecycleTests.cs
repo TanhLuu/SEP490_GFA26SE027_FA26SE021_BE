@@ -234,8 +234,7 @@ public sealed class FinancialLifecycleTests(PostgreSqlFixture fixture)
         Guid transaction;
         await using(var db=database.OpenContext()){
             transaction=Guid.NewGuid();db.PaymentTransactions.Add(new PaymentTransaction{PaymentTransactionId=transaction,
-                PaymentIntentId=pending.Intent,PaymentChannelId=DevelopmentDataSeeder.ChannelId,Amount=500000,Currency="VND",
-                TransactionType=TransactionType.PAYMENT,Status=PaymentTransactionStatus.PENDING,CreatedAt=DateTimeOffset.UtcNow});
+                PaymentIntentId=pending.Intent,PaymentChannelId=DevelopmentDataSeeder.ChannelId,Amount=500000,TransactionType=TransactionType.PAYMENT,Status=PaymentTransactionStatus.PENDING,CreatedAt=DateTimeOffset.UtcNow});
             await db.SaveChangesAsync();
         }
         using var payer=api.Client();using var aa=api.Client("aa-a");

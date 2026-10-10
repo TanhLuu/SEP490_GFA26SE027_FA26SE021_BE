@@ -35,6 +35,7 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
     private readonly bool _usePostgreSql = PostgreSqlTestScope.Enabled;
 
     public bool IamUnavailable { get; set; }
+    public Action<IWebHostBuilder>? ConfigureIntegration { get; set; }
     public void RevokeClient(HttpClient client)
     {
         var token = new JwtSecurityTokenHandler().ReadJwtToken(client.DefaultRequestHeaders.Authorization!.Parameter);
@@ -62,6 +63,7 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        ConfigureIntegration?.Invoke(builder);
         builder.ConfigureLogging(logging => logging.ClearProviders());
         builder.UseEnvironment("Testing");
         builder.UseSetting(

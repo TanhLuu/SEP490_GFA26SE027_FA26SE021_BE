@@ -38,7 +38,7 @@ public sealed class ControlledBilling : HttpMessageHandler
         invoiceId = InvoiceId, invoiceNumber = "controlled-reference", tenantId = request.TenantId,
         sourceType = "MEMBERSHIP_FEE", sourceId = WrongCorrelation ? Guid.NewGuid() : request.MembershipFeeObligationId,
         payerType = "COMPANY", payerId = request.CompanyId, payeeType = "TENANT", payeeId = request.TenantId,
-        currency = "VND", subtotal = 120000m, totalAmount = 120000m, paidAmount = 0m, status = InvoiceStatus,
+        subtotal = 120000m, totalAmount = 120000m, paidAmount = 0m, status = InvoiceStatus,
         issuedAt = DateTimeOffset.UtcNow, dueAt = request.DueAt, version = 0
     };
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)

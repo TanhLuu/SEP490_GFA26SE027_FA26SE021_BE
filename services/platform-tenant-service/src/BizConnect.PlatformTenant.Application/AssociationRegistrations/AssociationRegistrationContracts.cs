@@ -44,7 +44,6 @@ public sealed record RequestedPlanVersionResponse(
     string PlanName,
     int VersionNo,
     decimal PriceAmount,
-    string Currency,
     BillingPeriod BillingPeriod,
     DateTimeOffset EffectiveFrom,
     DateTimeOffset? EffectiveTo);

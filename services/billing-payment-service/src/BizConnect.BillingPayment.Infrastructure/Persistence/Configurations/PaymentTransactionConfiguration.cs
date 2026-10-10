@@ -21,7 +21,6 @@ public sealed class PaymentTransactionConfiguration : IEntityTypeConfiguration<P
         builder.Property(entity => entity.ProviderTransactionId).HasColumnName("provider_transaction_id").HasColumnType("character varying(180)").HasMaxLength(180);
         builder.Property(entity => entity.TransactionType).HasColumnName("transaction_type").HasColumnType("character varying(20)").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(entity => entity.Amount).HasColumnName("amount").HasColumnType("numeric(18,2)").IsRequired();
-        builder.Property(entity => entity.Currency).HasColumnName("currency").HasColumnType("character(3)").HasMaxLength(3).IsRequired();
         builder.Property(entity => entity.Status).HasColumnName("status").HasColumnType("character varying(20)").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(entity => entity.OccurredAt).HasColumnName("occurred_at").HasColumnType("timestamp with time zone");
         builder.Property(entity => entity.VerifiedAt).HasColumnName("verified_at").HasColumnType("timestamp with time zone");

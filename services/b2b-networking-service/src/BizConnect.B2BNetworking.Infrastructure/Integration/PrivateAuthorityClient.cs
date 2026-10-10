@@ -115,29 +115,15 @@ public sealed class MeetingParticipantVerifier(PrivateAuthorityClient client) : 
 
 public sealed class MemberReferralFeatureGate(PrivateAuthorityClient client) : Application.Networking.IMemberReferralFeatureGate
 {
-    private sealed record Capability(Guid TenantId, string CapabilityCode, bool IsEnabled, DateTimeOffset EvaluatedAt);
+    private sealed record Capability(Guid TenantId, string Code, bool IsEnabled, DateTimeOffset EvaluatedAt, DateTimeOffset ValidUntil);
     public async Task RequireEnabledAsync(Guid tenant, Guid company, CancellationToken ct)
     {
-        try
-        {
-            var (endpoint, token) = client.GetGrpcContext("platform-tenant-service", "tenant_id", tenant);
-            using var channel = client.Channel(endpoint);
-            var grpcClient = new BizConnect.Contracts.Platform.V1.PlatformCapabilityService.PlatformCapabilityServiceClient(channel);
-            var headers = new Metadata { { "Authorization", $"Bearer {token}" } };
-            var res = await grpcClient.GetMemberReferralCapabilityAsync(new BizConnect.Contracts.Platform.V1.GetCapabilityRequest
-            {
-                TenantId = tenant.ToString("D")
-            }, headers, deadline: client.Deadline, cancellationToken: ct);
-            if (Guid.Parse(res.TenantId) != tenant || res.CapabilityCode != "MEMBER_REFERRAL" || string.IsNullOrWhiteSpace(res.EvaluatedAt))
-                throw new RequestFailure(503, "PLATFORM_INVALID_CAPABILITY");
-            if (!res.IsEnabled) throw new RequestFailure(403, "MEMBER_REFERRAL_DISABLED");
-        }
-        catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-        {
-            var result = await client.GetAsync<Capability>("platform-tenant-service", $"api/internal/b2b/tenants/{tenant:D}/capabilities/member-referral", "tenant_id", tenant, ct);
-            if (result.TenantId != tenant || result.CapabilityCode != "MEMBER_REFERRAL" || result.EvaluatedAt == default) throw new RequestFailure(503, "PLATFORM_INVALID_CAPABILITY");
-            if (!result.IsEnabled) throw new RequestFailure(403, "MEMBER_REFERRAL_DISABLED");
-        }
-        catch (RpcException) { throw new RequestFailure(503, "GRPC_AUTHORITY_REJECTED"); }
+        var result = await client.GetAsync<Capability>("platform-tenant-service",
+            $"api/internal/package-capabilities/tenants/{tenant:D}/B2B_NETWORKING", "tenant_id", tenant, ct);
+        var now = DateTimeOffset.UtcNow;
+        if (result.TenantId != tenant || result.Code != "B2B_NETWORKING" || result.EvaluatedAt > now.AddSeconds(15)
+            || result.ValidUntil <= result.EvaluatedAt || result.ValidUntil > result.EvaluatedAt.AddSeconds(10) || now >= result.ValidUntil)
+            throw new RequestFailure(503, "PLATFORM_INVALID_CAPABILITY");
+        if (!result.IsEnabled) throw new RequestFailure(403, "B2B_PACKAGE_DISABLED");
     }
 }

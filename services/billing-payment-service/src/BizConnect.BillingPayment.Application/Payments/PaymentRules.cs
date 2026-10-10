@@ -11,8 +11,8 @@ public static class PaymentRules
     {
         BillingActor.Require(Collectible(invoice.Status) && invoice.TotalAmount > invoice.PaidAmount, 409, "INVOICE_NOT_PAYABLE");
         var amount = invoice.TotalAmount - invoice.PaidAmount;
-        BillingActor.Require(invoice.Currency == "VND" && amount == decimal.Truncate(amount) && amount is >= 1000 and <= 50000000,
-            422, "MOMO_AMOUNT_OR_CURRENCY_UNSUPPORTED");
+        BillingActor.Require(amount == decimal.Truncate(amount) && amount is >= 1000 and <= 50000000,
+            422, "MOMO_AMOUNT_UNSUPPORTED");
         return (long)amount;
     }
     public static void Access(BillingIdentity? identity, Invoice invoice, bool initiation)
@@ -32,5 +32,5 @@ public static class PaymentRules
     public static bool Pending(int code) => code is 1000 or 7000 or 7002;
     public static bool FinalFailure(int code) => code is 98 or 99 or 1001 or 1002 or 1003 or 1004 or 1005 or 1006 or 1007 or 1017 or 1026 or 2019 or 4001 or 4002 or 4100;
     public static PaymentIntentView View(PaymentIntent intent) => new(intent.PaymentIntentId, intent.InvoiceId, intent.ClientRequestId,
-        intent.RequestedAmount, intent.Currency, intent.Status, intent.ProviderReference, intent.CreatedAt, intent.UpdatedAt);
+        intent.RequestedAmount, intent.Status, intent.ProviderReference, intent.CreatedAt, intent.UpdatedAt);
 }

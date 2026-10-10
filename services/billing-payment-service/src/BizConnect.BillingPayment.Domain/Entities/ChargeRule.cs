@@ -9,7 +9,6 @@ public sealed class ChargeRule
     public ChargeType ChargeType { get; set; }
     public Guid SourceRefId { get; set; }
     public decimal Amount { get; set; }
-    public string Currency { get; set; } = string.Empty;
     public BillingCycle BillingCycle { get; set; }
     public DateTimeOffset EffectiveFrom { get; set; }
     public DateTimeOffset? EffectiveTo { get; set; }

@@ -18,13 +18,13 @@ public sealed class InsightsReader(BillingPaymentDbContext db):IInsightsReader {
   var captured=await db.Database.SqlQueryRaw<DateTimeOffset>("SELECT transaction_timestamp() AS \"Value\"").SingleAsync(ct);
   var current=start<=captured && captured<end;
   var rows=new List<InsightMetric>();
-  void Add(string code,decimal value,string? currency=null,string dimension="NONE",Guid? id=null,string? label=null)=>rows.Add(new(Producer,code,tenant,dimension,id,label,value,currency,start,end,captured));
+  void Add(string code,decimal value,string dimension="NONE",Guid? id=null,string? label=null)=>rows.Add(new(Producer,code,tenant,dimension,id,label,value,start,end,captured));
   if(tenant is null)throw new ArgumentException("Tenant scope required.");
   if(current){Add("INVOICE_PAID",await db.Invoices.CountAsync(x=>x.TenantId==tenant&&x.Status==BizConnect.BillingPayment.Domain.Enums.InvoiceStatus.PAID,ct));
    Add("INVOICE_UNPAID",await db.Invoices.CountAsync(x=>x.TenantId==tenant&&(x.Status==BizConnect.BillingPayment.Domain.Enums.InvoiceStatus.ISSUED||x.Status==BizConnect.BillingPayment.Domain.Enums.InvoiceStatus.OVERDUE||x.Status==BizConnect.BillingPayment.Domain.Enums.InvoiceStatus.PARTIALLY_PAID),ct));}
   // Sum successful verified allocations, not invoice face values or provider intent.
-  var payments=await (from a in db.PaymentAllocations join t in db.PaymentTransactions on a.PaymentTransactionId equals t.PaymentTransactionId join i in db.Invoices on a.InvoiceId equals i.InvoiceId where i.TenantId==tenant&&t.TransactionType==BizConnect.BillingPayment.Domain.Enums.TransactionType.PAYMENT&&t.Status==BizConnect.BillingPayment.Domain.Enums.PaymentTransactionStatus.SUCCEEDED&&t.VerifiedAt!=null&&t.VerifiedAt>=start&&t.VerifiedAt<end group a by t.Currency into g select new{Currency=g.Key,Amount=g.Sum(a=>a.AllocatedAmount)}).OrderBy(x=>x.Currency).Take(101).ToArrayAsync(ct);
-  if(payments.Length>100)throw new InvalidOperationException("Currency limit exceeded.");foreach(var payment in payments)Add("PAYMENT_COLLECTED",payment.Amount,payment.Currency);
+  var collected=await (from a in db.PaymentAllocations join t in db.PaymentTransactions on a.PaymentTransactionId equals t.PaymentTransactionId join i in db.Invoices on a.InvoiceId equals i.InvoiceId where i.TenantId==tenant&&t.TransactionType==BizConnect.BillingPayment.Domain.Enums.TransactionType.PAYMENT&&t.Status==BizConnect.BillingPayment.Domain.Enums.PaymentTransactionStatus.SUCCEEDED&&t.VerifiedAt!=null&&t.VerifiedAt>=start&&t.VerifiedAt<end select a.AllocatedAmount).GroupBy(_=>1).Select(g=>(decimal?)g.Sum()).SingleOrDefaultAsync(ct);
+  if(collected.HasValue)Add("PAYMENT_COLLECTED",collected.Value);
   await tx.CommitAsync(ct);return rows;
  }
  public async Task<InsightEvidencePage> EvidenceAsync(Guid? tenant,string channel,Guid? after,int size,CancellationToken ct){

@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddDbContext<PlatformTenantDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IPlatformCatalogRepository, PlatformCatalogRepository>();
         services.AddScoped<IAssociationRegistrationRepository, AssociationRegistrationRepository>();
+        services.AddScoped<IAdminTenantSetup, AdminTenantSetup>();
         var iamOptions = new IamTransportOptions
         {
             Address = configuration["PlatformIntegration:IamBaseUrl"] ?? string.Empty,
@@ -76,6 +77,11 @@ public static class DependencyInjection
         services.AddHttpClient<PlatformMachineClient>(client => client.Timeout = TimeSpan.FromSeconds(iamOptions.TimeoutSeconds))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .RedactLoggedHeaders(["Authorization"]);
+        // Account provisioning includes bounded Notification gRPC/REST delivery after IAM commits.
+        // Keep the existing outbox transport deadline/lease unchanged.
+        services.AddHttpClient("IamAdministratorProvisioning", client => client.Timeout = TimeSpan.FromSeconds(110))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers();
         services.AddScoped<IIamTenantAccessService>(provider => provider.GetRequiredService<PlatformMachineClient>());
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddSingleton<ITenantIdentityGenerator, TenantIdentityGenerator>();
@@ -90,8 +96,13 @@ public static class DependencyInjection
         services.AddScoped<IInitialSubscriptionPayment, InitialSubscriptionPayment>();
         services.AddScoped<ITenantOperationsRepository, TenantOperationsRepository>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.Community.Queries.IVotingCapabilityReader, VotingCapabilityReader>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.PlatformCatalog.IQuotaPolicyReader, QuotaPolicyReader>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.PlatformCatalog.IPackageCapabilityReader, PackageCapabilityReader>();
         services.AddScoped<IAiEntitlementSource, AiEntitlementSource>();
         services.AddScoped<AiEntitlementSync>();
+        services.AddHttpClient<BizConnect.PlatformTenant.Application.AiAdministration.IAiAdministrationClient, AiAdministrationClient>(client => client.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers();
         services.AddHttpClient<IAiEntitlementClient, AiEntitlementClient>(client => client.Timeout = TimeSpan.FromSeconds(15))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .RedactLoggedHeaders(["Authorization"]);

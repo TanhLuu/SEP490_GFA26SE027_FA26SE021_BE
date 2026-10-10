@@ -286,7 +286,9 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
         var options = new DbContextOptionsBuilder<CompanyMembershipDbContext>().UseNpgsql(basis.Database.GetConnectionString()).AddInterceptors(new FailAfterSave()).Options;
         await using (var failing = new CompanyMembershipDbContext(options))
         {
-            var service = new MembershipApprovalService(new CompanyStore(failing), new ScopedActor(s.ReviewerId, s.Tenant), TimeProvider.System, billing, TestDocuments.Shared);
+            var store = new CompanyStore(failing);
+            var service = new MembershipApprovalService(store, new ScopedActor(s.ReviewerId, s.Tenant), TimeProvider.System, billing, TestDocuments.Shared,
+                new MembershipQuotaGuard(store, new ControlledMembershipQuota()));
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApproveAsync(s.Tenant, app.Application.ApplicationId,
                 new MembershipApprovalInput { Version = app.Application.Version, ApprovedTierId = tier.TierId, MembershipFeeDueAt = DateTimeOffset.UtcNow.AddDays(2) }, default));
         }

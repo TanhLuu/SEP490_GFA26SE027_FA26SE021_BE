@@ -21,7 +21,7 @@ public sealed class OperationalAccessTests
     {
         factory.Clock.SetUtcNow(new DateTimeOffset(2027, 8, 1, 9, 0, 0, TimeSpan.Zero));
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
-        using var applicant = factory.CreateAuthenticatedClient();
+        using var applicant = factory.CreateAuthenticatedClient(superAdmin: true);
         var approved = await TenantActivationApiTests.CreateApprovedTenantAsync(applicant, admin);
         await using var scope = factory.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<IOutboxDispatcher>().DispatchDueAsync(default);

@@ -35,7 +35,7 @@ public sealed class NotificationMembershipInvitationClient(HttpClient client, IC
                 var notification = new NotificationEmailService.NotificationEmailServiceClient(channel);
                 var headers = new Metadata { { "x-company-delivery-keyid", key }, { "x-company-delivery-credential", credential },
                     { "x-correlation-id", invitation.InvitationId.ToString("D") } };
-                var body = new DeliverEmailRequest { RequestId = requestId.ToString("D"), TemplateCode = "MEMBERSHIP_INVITATION", Locale = "vi-VN",
+                var body = new DeliverEmailRequest { RequestId = requestId.ToString("D"), TemplateCode = "MEMBERSHIP_INVITATION",
                     RecipientAccountId = owner.AccountId.ToString("D"), RecipientEmail = owner.Email, RecipientDisplayName = owner.DisplayName,
                     CorrelationId = invitation.InvitationId.ToString("D") };
                 body.TemplateVariables.Add(new EmailVariableItem { Name = "displayName", Value = owner.DisplayName });
@@ -55,7 +55,7 @@ public sealed class NotificationMembershipInvitationClient(HttpClient client, IC
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, "/api/internal/company/membership-invitation-email"));
             request.Headers.Add("X-Company-Delivery-KeyId", key); request.Headers.Add("X-Company-Delivery-Credential", credential);
             request.Headers.Add("X-Correlation-ID", invitation.InvitationId.ToString("D"));
-            request.Content = JsonContent.Create(new { requestId, templateCode = "MEMBERSHIP_INVITATION", locale = "vi-VN",
+            request.Content = JsonContent.Create(new { requestId, templateCode = "MEMBERSHIP_INVITATION",
                 recipientAccountId = owner.AccountId, recipientEmail = owner.Email, recipientDisplayName = owner.DisplayName,
                 correlationId = invitation.InvitationId.ToString("D"), templateVariables = new[] {
                     new { name = "displayName", value = owner.DisplayName }, new { name = "companyName", value = company.DisplayName },

@@ -8,6 +8,11 @@ on:
     branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final"]
     paths:
       - "services/platform-tenant-service/**"
+      - "services/company-membership-service/contracts/package-capabilities.json"
+      - "services/community-event-service/contracts/package-capabilities.json"
+      - "services/insights-audit-service/contracts/package-capabilities.json"
+      - "services/ai-service/contracts/package-capabilities.json"
+      - "services/b2b-networking-service/contracts/package-capabilities.json"
       - "deploy/postgres/init/**"
       - "Directory.Build.props"
       - ".dockerignore"
@@ -15,6 +20,11 @@ on:
   pull_request:
     paths:
       - "services/platform-tenant-service/**"
+      - "services/company-membership-service/contracts/package-capabilities.json"
+      - "services/community-event-service/contracts/package-capabilities.json"
+      - "services/insights-audit-service/contracts/package-capabilities.json"
+      - "services/ai-service/contracts/package-capabilities.json"
+      - "services/b2b-networking-service/contracts/package-capabilities.json"
       - "deploy/postgres/init/**"
       - "Directory.Build.props"
       - ".dockerignore"

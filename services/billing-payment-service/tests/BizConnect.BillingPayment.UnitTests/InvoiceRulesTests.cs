@@ -10,8 +10,8 @@ public sealed class InvoiceRulesTests
     private static readonly DateTimeOffset Now = new(2026, 10, 3, 12, 0, 0, TimeSpan.Zero);
     private static InvoiceDraft Draft(DateTimeOffset? due = null) => InvoiceRules.CreateDraft(InvoiceSourceType.MEMBERSHIP_FEE,
         Guid.NewGuid(), new(Guid.Parse("51050000-0000-0000-0000-000000001001"), PayerType.COMPANY, Guid.NewGuid(), PayeeType.TENANT,
-            Guid.Parse("51050000-0000-0000-0000-000000001001")), "VND",
-        [new("Membership Fee snapshot", 1, 500000m, "VND", "CHARGE_RULE", Guid.NewGuid())], due, Now, ActorType.SYSTEM, null);
+            Guid.Parse("51050000-0000-0000-0000-000000001001")),
+        [new("Membership Fee snapshot", 1, 500000m, "CHARGE_RULE", Guid.NewGuid())], due, Now, ActorType.SYSTEM, null);
     /* Named assertion step retained by RiskWorkflows.cs. */
     public void PartyAndSnapshotRules_EnforceAllThreeProductFlowsAndServerTotals()
     {
@@ -39,7 +39,7 @@ public sealed class InvoiceRulesTests
             Assert.Throws<InvoicePolicyException>(() => InvoiceRules.LineAmount(1, price));
         Assert.Throws<InvoicePolicyException>(() => InvoiceRules.LineAmount(1.0001m, 1.01m));
         Assert.Throws<InvoicePolicyException>(() => InvoiceRules.CreateDraft(InvoiceSourceType.EVENT_FEE, Guid.NewGuid(),
-            new(tenant, PayerType.COMPANY, company, PayeeType.TENANT, tenant), "VND", [new("line", 1, 1, "USD", "CHARGE_RULE", null)], null, Now, ActorType.SYSTEM, null));
+            new(tenant, PayerType.COMPANY, company, PayeeType.TENANT, tenant), [new("line", 1, 1.001m, "CHARGE_RULE", null)], null, Now, ActorType.SYSTEM, null));
     }
     /* Named assertion step retained by RiskWorkflows.cs. */
     public void Lifecycle_AllowsOnlyApprovedTransitionsAndProtectsIssuedSnapshots()

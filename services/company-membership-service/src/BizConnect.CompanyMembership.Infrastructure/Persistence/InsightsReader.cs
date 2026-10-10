@@ -26,7 +26,7 @@ public sealed class InsightsReader(CompanyMembershipDbContext db):IInsightsReade
   var captured=await db.Database.SqlQueryRaw<DateTimeOffset>("SELECT transaction_timestamp() AS \"Value\"").SingleAsync(ct);
   var current=start<=captured && captured<end;
   var rows=new List<InsightMetric>();
-  void Add(string code,decimal value,string? currency=null,string dimension="NONE",Guid? id=null,string? label=null)=>rows.Add(new(Producer,code,tenant,dimension,id,label,value,currency,start,end,captured));
+  void Add(string code,decimal value,string dimension="NONE",Guid? id=null,string? label=null)=>rows.Add(new(Producer,code,tenant,dimension,id,label,value,start,end,captured));
   if(tenant is null)throw new ArgumentException("Tenant scope required.");
   var memberships=db.Memberships.AsNoTracking().Where(x=>x.TenantId==tenant);
   Add("MEMBERSHIP_CREATED",await memberships.CountAsync(x=>x.CreatedAt>=start&&x.CreatedAt<end,ct));
@@ -35,7 +35,7 @@ public sealed class InsightsReader(CompanyMembershipDbContext db):IInsightsReade
    Add("MEMBERSHIP_SUSPENDED",await memberships.CountAsync(x=>x.Status==BizConnect.CompanyMembership.Domain.Enums.MembershipStatus.SUSPENDED,ct));
    var tiers=await (from m in memberships join t in db.MembershipTiers on m.TierId equals t.TierId where m.Status==BizConnect.CompanyMembership.Domain.Enums.MembershipStatus.ACTIVE group m by new{m.TierId,t.Name} into g select new {g.Key.TierId,g.Key.Name,Count=g.Count()}).OrderBy(x=>x.TierId).Take(101).ToArrayAsync(ct);
    if(tiers.Length>100)throw new InvalidOperationException("Dimension limit exceeded.");
-   foreach(var tier in tiers)Add("MEMBERSHIP_ACTIVE",tier.Count,null,"TIER",tier.TierId,tier.Name);
+   foreach(var tier in tiers)Add("MEMBERSHIP_ACTIVE",tier.Count,"TIER",tier.TierId,tier.Name);
   }
   await tx.CommitAsync(ct);return rows;
  }

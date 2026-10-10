@@ -158,7 +158,7 @@ Mở `https://localhost:5100/swagger/index.html`. Với initial state chưa đ�
 
 `dev.locked` là Account.status LOCKED, không seeded failed-login count/locked_until; temporary lockout là cơ chế khác. Pending không có fake verification token, gửi email thật vẫn cần delivery adapter hợp lệ.
 
-Admin management: login SUPER_ADMIN, hoàn tất MFA theo [Swagger runbook](docs/IAM-SWAGGER-RUNBOOK.md), GET `/api/admin/accounts/{accountId}` lấy version, POST `/api/admin/accounts/{accountId}/unlock` cho locked hoặc `/reactivate` cho suspended với `{ "version": <version mới nhất>, "reason": "Development test" }`. Không reactivate DEACTIVATED. Dùng active1 thử password/profile/status; restart giữ thay đổi, không khôi phục initial state trong bảng.
+Admin management: login SUPER_ADMIN, hoàn tất MFA theo [Swagger runbook](docs/IAM-SWAGGER-RUNBOOK.md), GET `/api/admin/accounts/{accountId}` lấy version, POST `/api/admin/accounts/{accountId}/reactivate` cho SUSPENDED/legacy LOCKED hoặc DEACTIVATED đã xác minh email, với `{ "version": <version mới nhất> }`. Không nhập reason; `/lock` và `/unlock` đã bỏ. Dùng active1 thử password/profile/status; restart giữ thay đổi, không khôi phục initial state trong bảng.
 
 ### Convention for future service seeders
 
@@ -178,7 +178,7 @@ Provider, templates và attempt status thuộc Notification. Secrets thuộc env
 
 ## Local Development Secrets
 
-API thật cần cấu hình riêng; `dotnet test` không cấu hình máy developer. Test host dùng RSA-2048 trong bộ nhớ, issuer/audience/key ID test và AES ngẫu nhiên, đồng thời thay `IRsaSigningKeys`. API thật dùng `FileRsaSigningKeys` và fail-fast nếu thiếu cấu hình. Không bỏ `ValidateOnStart`, không dùng signing secret mặc định.
+Development tự tạo và lưu RSA key ngoài repository khi cả `Jwt:PrivateKeyPath` và `Jwt:PublicKeyPath` chưa cấu hình; restart dùng lại cùng key. Nếu đã cấu hình path thì vẫn dùng và kiểm tra pair hiện có. Production tiếp tục yêu cầu provision key rõ ràng. Xem [Development RSA và JWKS](docs/DEVELOPMENT-RSA-JWKS.md). Database và MFA encryption vẫn cần cấu hình riêng; `dotnet test` không cấu hình máy developer.
 
 Project API có `UserSecretsId` cố định `bizconnect-iam-api-local-development`. Khi chạy **Development**, `WebApplication.CreateBuilder` nạp appsettings → appsettings.Development → user-secrets → environment → command-line; provider sau ghi đè provider trước. User-secrets chỉ dành cho máy local, không phải vault production. Không commit key/password/token.
 
@@ -187,8 +187,8 @@ Project API có `UserSecretsId` cố định `bizconnect-iam-api-local-developme
 | `Jwt:Issuer` | Nonblank | appsettings.Development; non-secret |
 | `Jwt:Audience` | Nonblank | appsettings.Development; non-secret |
 | `Jwt:KeyId` | Nonblank; gắn với signing/verification key | appsettings.Development; non-secret |
-| `Jwt:PrivateKeyPath` | File PEM đọc được, có RSA private key, ít nhất2048-bit | Absolute path trong user-secrets; **nội dung file là secret** |
-| `Jwt:PublicKeyPath` | File PEM đọc được, RSA ít nhất2048-bit và matching private key | Absolute path trong user-secrets; public key không bí mật |
+| `Jwt:PrivateKeyPath` | Optional trong Development khi cả hai path trống; còn lại cần file PEM đọc được, có RSA private key, ít nhất2048-bit | Absolute path trong user-secrets; **nội dung file là secret** |
+| `Jwt:PublicKeyPath` | Optional trong Development khi cả hai path trống; còn lại cần file PEM đọc được, RSA ít nhất2048-bit và matching private key | Absolute path trong user-secrets; public key không bí mật |
 | `Jwt:AccessTokenLifetime` | Optional default `00:15:00`; >0 và ≤`01:00:00` | Development config; non-secret |
 | `Jwt:ClockSkew` | Optional default `00:00:30`; ≥0 và ≤`00:01:00` | Development config; non-secret |
 | `MfaEncryption:ActiveKeyVersion` | Required; phải trỏ tới entry trong Keys | User-secrets; version non-secret |
@@ -197,7 +197,7 @@ Project API có `UserSecretsId` cố định `bizconnect-iam-api-local-developme
 
 JWT implementation nhận **đường dẫn file PEM**, không nhận PEM text/Base64 qua `Jwt:PrivateKeyPem` hoặc `Jwt:PublicKeyPem` (những keys đó không tồn tại). Loader kiểm tra private key ký được, public/private matching, không log material. PKCS#8 private PEM và SubjectPublicKeyInfo public PEM được hỗ trợ. `Totp` options đã có defaults hợp lệ: issuer BizConnect,6 digits/30s, past/future window0–1, challenge >0≤10m, recent-MFA >0≤30m, setup >0≤1h, recovery count1–20; không cần override nếu dùng defaults.
 
-Chạy **từ services/iam-service**, sau khi provision một development-only RSA key pair ở ngoài repository. Dùng path absolute; không paste multiline PEM vào user-secrets vì options nhận path. Các giá trị bên dưới là placeholders, phải thay ở máy local:
+Các lệnh cấu hình RSA thủ công dưới đây là tùy chọn trong Development. Chạy **từ services/iam-service** nếu cần dùng một RSA key pair đã provision ở ngoài repository. Dùng path absolute; không paste multiline PEM vào user-secrets vì options nhận path. Các giá trị bên dưới là placeholders, phải thay ở máy local:
 
 ```powershell
 $iamApiProject = 'src/BizConnect.IAM.API/BizConnect.IAM.API.csproj'
@@ -1048,8 +1048,7 @@ Nếu dùng environment/deployment secret provider, tắt/remove các keys tươ
 ### Events, errors and remaining integration
 
 Atomic Outbox events include AccessInvitationCreated/Resent/Cancelled/Accepted,
-InvitedAccountCreated, RoleAssignmentGranted, AccountSuspended/Reactivated/Locked/
-Unlocked/Deactivated, AccountSessionsForceRevoked and SuperAdminBootstrapped. Payloads
+InvitedAccountCreated, RoleAssignmentGranted, AccountSuspended/Reactivated/Deactivated, AccountSessionsForceRevoked and SuperAdminBootstrapped. Payloads
 contain IDs, scope, action, time, source or bounded reason; no token/password/hash,
 security stamp or MFA secret. Transport-neutral dispatch is implemented; the actual broker publisher
 still requires a deployment transport decision. The separate confidential Notification HTTP adapter is implemented.

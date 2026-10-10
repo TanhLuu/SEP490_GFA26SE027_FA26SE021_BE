@@ -58,7 +58,7 @@ Each row is one current operation;grouped acceptance/negative/rollback procedure
 
 ## Minimal bodies and sequence
 
-Source v1 (backend only):membershipFeeObligationId,tenantId,companyId,membershipTierId,dueAt. InvoiceAction:version,reason. Payment initiation:clientRequestId only. RefundRequest:refundId,amount,reason. Reconciliation:batchId,periodStart,periodEnd. ChargeRule:tenantId,chargeType,sourceRefId,amount,currency,billingCycle,effectiveFrom,effectiveTo;only product-enum values in Swagger. Configuration must never accept raw MoMo credentials. Copy actual DTO schema,not arbitrary money/status fields.
+Source v1 (backend only):membershipFeeObligationId,tenantId,companyId,membershipTierId,dueAt. InvoiceAction:version,reason. Payment initiation:clientRequestId only. RefundRequest:refundId,amount,reason. Reconciliation:batchId,periodStart,periodEnd. ChargeRule:tenantId,chargeType,sourceRefId,amount,billingCycle,effectiveFrom,effectiveTo;only product-enum values in Swagger. Configuration must never accept raw MoMo credentials. Copy actual DTO schema,not arbitrary money/status fields.
 
 Sequence:AA configure own rule/receiving metadata→trusted Company policy/create→entitled user invoice read→correctpayer paymentintent→verified providerresult/Query→invoice/history→receipt→privileged refund/recovery→SA reconciliation/recovery. Invalid auth/scope/body/state/version/idempotency/provider/race/rollback variants are grouped in masterF02–F11;not every variant is a separate runner discovery.
 

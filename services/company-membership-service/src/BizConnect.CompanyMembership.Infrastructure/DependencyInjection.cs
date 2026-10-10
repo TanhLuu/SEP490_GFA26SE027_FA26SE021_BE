@@ -14,6 +14,12 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         services.AddDbContext<CompanyMembershipDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<Application.Business.ICompanyStore, Business.CompanyStore>();
+        services.AddScoped<Application.Business.MembershipQuotaGuard>();
+        services.AddScoped<Application.Business.IPlatformMembershipQuota>(provider =>
+            new Business.PlatformMembershipQuotaClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+            { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 16384 }, configuration,
+                provider.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>(), provider.GetRequiredService<TimeProvider>(),
+                provider.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>()?.HttpContext?.Request.Headers["X-Correlation-ID"].ToString()));
         services.AddSingleton<Application.Business.IDocumentStorage, Business.DevelopmentDocumentStorage>();
         services.AddScoped<Application.Features.Community.Queries.ICommunityLookupReader, Business.CommunityLookupReader>();
         services.AddScoped<Application.Business.IAiMembershipSnapshotSource, Business.AiMembershipSnapshotSource>();

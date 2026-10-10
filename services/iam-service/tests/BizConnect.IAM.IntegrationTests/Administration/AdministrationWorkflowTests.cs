@@ -75,5 +75,5 @@ public sealed partial class AdministrationWorkflowTests : IAsyncLifetime
     }
     private Task<InvitationAcceptance> Register(string token) => Invite(null, s => s.RegisterAsync(new() { Token = token, Password = Password, DisplayName = "Invited staff", Phone = "0900000000" }));
     private Task<AdminAccountView> State(User actor, Account target, string action, long? version = null) => Admin(actor,
-        s => s.ChangeStateAsync(target.AccountId, action, new() { Reason = "Security test action", Version = version ?? target.Version }));
+        s => s.ChangeStateAsync(target.AccountId, action, new() { Version = version ?? target.Version }));
 }

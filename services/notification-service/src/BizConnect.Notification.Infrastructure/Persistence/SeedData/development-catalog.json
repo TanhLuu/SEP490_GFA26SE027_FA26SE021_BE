@@ -5,8 +5,8 @@
       "topicId": "66000000-0000-4000-8000-000000000001", "topicCode": "DEMO_NOTICE", "topicName": "Development notice", "mandatory": false,
       "id": "67000000-0000-4000-8000-000000000001", "code": "DEMO_NOTICE", "name": "Development sample",
       "versions": [
-        { "id": "68000000-0000-4000-8000-000000000001", "number": 1, "channel": "IN_APP", "locale": "vi-VN", "subject": null, "body": "Ví dụ thông báo cho {{displayName}}. Đây là dữ liệu Development, không có delivery engine." },
-        { "id": "68000000-0000-4000-8000-000000000002", "number": 1, "channel": "EMAIL", "locale": "vi-VN", "subject": "Ví dụ thông báo Development", "body": "Dữ liệu ví dụ có thể chỉnh sửa. Không gửi email trong Phase 1." }
+        { "id": "68000000-0000-4000-8000-000000000001", "number": 1, "channel": "IN_APP", "subject": null, "body": "Ví dụ thông báo cho {{displayName}}. Đây là dữ liệu Development, không có delivery engine." },
+        { "id": "68000000-0000-4000-8000-000000000002", "number": 1, "channel": "EMAIL", "subject": "Ví dụ thông báo Development", "body": "Dữ liệu ví dụ có thể chỉnh sửa. Không gửi email trong Phase 1." }
       ]
     }
   ]

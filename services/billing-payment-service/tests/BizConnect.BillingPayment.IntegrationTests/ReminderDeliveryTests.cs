@@ -27,7 +27,7 @@ public sealed class ReminderDeliveryTests(PostgreSqlFixture fixture)
         foreach(var row in events)
         {
             Assert.Equal(DeliveryRules.ReminderDue,row.EventType);Assert.Equal(1,row.PayloadVersion);Assert.Equal(OutboxStatus.PENDING,row.Status);
-            using var payload=JsonDocument.Parse(row.Payload);Assert.Equal("VND",payload.RootElement.GetProperty("currency").GetString());
+            using var payload=JsonDocument.Parse(row.Payload);Assert.False(payload.RootElement.TryGetProperty("currency", out _));
             Assert.True(payload.RootElement.GetProperty("remainingAmount").GetDecimal()>0);
             Assert.DoesNotContain("secret",row.Payload,StringComparison.OrdinalIgnoreCase);Assert.DoesNotContain("email",row.Payload,StringComparison.OrdinalIgnoreCase);
         }

@@ -10,6 +10,19 @@ namespace BizConnect.IAM.Application.Features.Authorization;
 /// cannot prove UNIT-to-TENANT membership, and no IAM code may query those services' databases.</remarks>
 public sealed class ScopeRules(IScopeRelationshipValidator relationships)
 {
+    public async Task RequireAssociationAdminAsync(IAuthorizationStore store, Guid actor, Scope target,
+        DateTimeOffset now, CancellationToken ct, bool hidden = false)
+    {
+        Validate(target);
+        foreach (var path in await store.PathsAsync(actor, now, ct))
+            if (path.Role.RoleType == RoleType.SYSTEM && path.Role.Code == "ASSOCIATION_ADMIN"
+                && path.Assignment.TargetScopeType == ScopeType.TENANT
+                && Effective(path, actor, now)
+                && await CoversAsync(path.Role,
+                    new(path.Assignment.TargetScopeType, path.Assignment.TargetScopeId), target, ct)) return;
+        throw new IamException(hidden ? "RESOURCE_NOT_FOUND" : "ASSOCIATION_ADMIN_REQUIRED",
+            hidden ? ErrorKind.NotFound : ErrorKind.Forbidden);
+    }
     public static bool RoleDefinitionPermission(string code) => code is "iam.roles.manage" or "iam.role_permissions.manage";
     // Persisted catalog flags remain compatible with existing deployments. Product policy additionally reserves
     // definition writes to SYSTEM SA/AA; a legacy CUSTOM mapping must never make this authority effective.

@@ -98,6 +98,7 @@ public sealed class RoleManagementService(IAuthorizationStore store, IAccountLif
     {
         var scope = new Scope(request.TargetScopeType, request.TargetScopeId);
         await RequireAsync("iam.role_assignments.manage", scope, cancel);
+        await rules.RequireAssociationAdminAsync(store, Actor, scope, clock.GetUtcNow(), cancel);
         var role = await RequireRoleAsync(request.RoleId, "iam.role_assignments.manage", cancel);
         if (role.Status != RoleStatus.ACTIVE) throw new IamException("ROLE_INACTIVE");
         if (!await rules.CompatibleAsync(role, scope, cancel)) throw new IamException("INVALID_ASSIGNMENT_SCOPE");
@@ -129,6 +130,7 @@ public sealed class RoleManagementService(IAuthorizationStore store, IAccountLif
         var assignment = await store.AssignmentAsync(id, cancel) ?? throw new IamException("RESOURCE_NOT_FOUND", ErrorKind.NotFound);
         var scope = new Scope(assignment.TargetScopeType, assignment.TargetScopeId);
         await RequireAsync("iam.role_assignments.read", scope, cancel, true);
+        await rules.RequireAssociationAdminAsync(store, Actor, scope, clock.GetUtcNow(), cancel, true);
         await RequireAsync("iam.role_assignments.manage", scope, cancel);
         await RequireRoleAsync(assignment.RoleId, "iam.role_assignments.manage", cancel);
         ScopeRules.Version(assignment.Version, request.Version);

@@ -5,7 +5,7 @@ Producer: PlatformTenant. Intended consumer: BillingPayment. Event type:
 
 Subscription creation and invoice-request Outbox insertion commit in the same transaction.
 This covers INITIAL approval, RENEW and CHANGE_PLAN. There is no frontend-supplied amount.
-The selected immutable PlanVersion supplies amount, currency and billing period.
+The selected immutable PlanVersion supplies amount and billing period. No currency selection or currency field is part of the current contract.
 
 | Field | Type | Rule |
 |---|---|---|
@@ -14,7 +14,6 @@ The selected immutable PlanVersion supplies amount, currency and billing period.
 | subscriptionId | UUID | Exact term to invoice |
 | planVersionId | UUID | Selected immutable price snapshot |
 | amount | decimal | Nonnegative snapshot price |
-| currency | string | Three-character snapshot currency |
 | billingPeriod | string | MONTHLY, QUARTERLY, YEARLY |
 | operation | string | INITIAL, RENEW, CHANGE_PLAN |
 | startsAt | timestamp | Planned term start; initial activation may shift this |

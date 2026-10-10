@@ -39,6 +39,8 @@ internal sealed class ContentTestHost : WebApplicationFactory<Program>
     private readonly string? _postgresConnection;
     private readonly IInterceptor[] _postgresInterceptors;
     public TestEventBoundary EventBoundary { get; } = new();
+    public ControlledEventQuota Quota { get; } = new();
+    public ControlledCommunityPackages Packages { get; } = new();
     private readonly string? _votingFile;
     public TestVotingBoundary Voting { get; } = new();
     public TestMembershipBoundary Membership { get; } = new();
@@ -81,6 +83,10 @@ internal sealed class ContentTestHost : WebApplicationFactory<Program>
             services.AddDataProtection().UseEphemeralDataProtectionProvider();
             services.RemoveAll<CommunityEventDbContext>();
             services.AddScoped(_ => NewDb());
+            services.RemoveAll<IEventQuotaPolicy>();
+            services.AddSingleton<IEventQuotaPolicy>(Quota);
+            services.RemoveAll<BizConnect.CommunityEvent.Application.Security.ICommunityPackagePolicy>();
+            services.AddSingleton<BizConnect.CommunityEvent.Application.Security.ICommunityPackagePolicy>(Packages);
             if (_planning is not null)
             {
                 services.RemoveAll<IAiEventPlanningClient>();

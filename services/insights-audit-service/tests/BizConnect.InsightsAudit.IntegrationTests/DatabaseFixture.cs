@@ -20,5 +20,5 @@ public sealed class DatabaseFixture:IAsyncLifetime
     public async Task InitializeAsync(){await using var db=Open();await db.Database.MigrateAsync();}
     public Task DisposeAsync(){if(Directory.Exists(Root))Directory.Delete(Root,true);return Task.CompletedTask;}
     public OwnerEvidence Evidence(Guid tenant)=>new(Guid.NewGuid(),"company-membership-service","company.membership.activated.v1",1,tenant,"BUSINESS","MembershipActivated","Membership",Guid.NewGuid(),"SUCCESS",null,Guid.NewGuid(),Clock.Current.AddHours(-1));
-    public OwnerMetric Metric(Guid tenant,string code="MEMBERSHIP_ACTIVE",decimal value=3)=>new("company-membership-service",code,tenant,"NONE",null,null,value,null,new DateTimeOffset(Clock.Current.UtcDateTime.Date,TimeSpan.Zero),new DateTimeOffset(Clock.Current.UtcDateTime.Date.AddDays(1),TimeSpan.Zero),Clock.Current);
+    public OwnerMetric Metric(Guid tenant,string code="MEMBERSHIP_ACTIVE",decimal value=3)=>new("company-membership-service",code,tenant,"NONE",null,null,value,new DateTimeOffset(Clock.Current.UtcDateTime.Date,TimeSpan.Zero),new DateTimeOffset(Clock.Current.UtcDateTime.Date.AddDays(1),TimeSpan.Zero),Clock.Current);
 }

@@ -66,7 +66,6 @@ public sealed class GrpcMembershipFeeService(IMediator mediator) : BillingMember
             PayeeId = inv.PayeeId?.ToString("D") ?? string.Empty,
             DueAt = inv.DueAt?.ToString("O") ?? string.Empty,
             Status = inv.Status.ToString(),
-            Currency = inv.Currency,
             TotalAmount = inv.TotalAmount.ToString(CultureInfo.InvariantCulture)
         };
     }
@@ -98,7 +97,6 @@ public sealed class GrpcMembershipFeeService(IMediator mediator) : BillingMember
                 PayeeId = inv.PayeeId?.ToString("D") ?? string.Empty,
                 DueAt = inv.DueAt?.ToString("O") ?? string.Empty,
                 Status = inv.Status.ToString(),
-                Currency = inv.Currency,
                 TotalAmount = inv.TotalAmount.ToString(CultureInfo.InvariantCulture)
             }
         };

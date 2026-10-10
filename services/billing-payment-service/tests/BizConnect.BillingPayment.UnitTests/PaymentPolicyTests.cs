@@ -9,15 +9,15 @@ namespace BizConnect.BillingPayment.UnitTests;
 public sealed class PaymentPolicyTests
 {
     /* Named assertion step retained by RiskWorkflows.cs. */
-    public void Collection_UsesRemainingVndAndRejectsClosedFractionalAndUnsupportedAmounts()
+    public void Collection_UsesRemainingAmountAndRejectsClosedFractionalAndUnsupportedAmounts()
     {
-        var invoice = new Invoice { Status = InvoiceStatus.PARTIALLY_PAID, TotalAmount = 100000, PaidAmount = 20000, Currency = "VND" };
+        var invoice = new Invoice { Status = InvoiceStatus.PARTIALLY_PAID, TotalAmount = 100000, PaidAmount = 20000 };
         Assert.Equal(80000, PaymentRules.Payable(invoice));
         foreach (var status in new[] { InvoiceStatus.DRAFT, InvoiceStatus.VOID, InvoiceStatus.PAID, InvoiceStatus.REFUNDED })
         { invoice.Status = status; Assert.Equal(409, Assert.Throws<BillingException>(() => PaymentRules.Payable(invoice)).Status); }
         invoice.Status = InvoiceStatus.ISSUED;
-        foreach (var (amount, currency) in new[] { (999m, "VND"), (1000.01m, "VND"), (50000001m, "VND"), (1000m, "USD") })
-        { invoice.TotalAmount = amount; invoice.PaidAmount = 0; invoice.Currency = currency; Assert.Equal(422, Assert.Throws<BillingException>(() => PaymentRules.Payable(invoice)).Status); }
+        foreach (var amount in new[] { 999m, 1000.01m, 50000001m })
+        { invoice.TotalAmount = amount; invoice.PaidAmount = 0; Assert.Equal(422, Assert.Throws<BillingException>(() => PaymentRules.Payable(invoice)).Status); }
         Assert.True(PaymentRules.Succeeded(0)); Assert.True(PaymentRules.Succeeded(9000)); Assert.True(PaymentRules.FinalFailure(1006));
         Assert.False(PaymentRules.Succeeded(1000)); Assert.False(PaymentRules.FinalFailure(7000)); Assert.False(PaymentRules.FinalFailure(42));
     }

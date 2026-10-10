@@ -14,7 +14,6 @@ public sealed class Invoice
     public InvoiceSourceType SourceType { get; set; }
     public Guid SourceId { get; set; }
     public string InvoiceNumber { get; set; } = string.Empty;
-    public string Currency { get; set; } = string.Empty;
     public decimal Subtotal { get; set; }
     public decimal TotalAmount { get; set; }
     public decimal PaidAmount { get; set; }

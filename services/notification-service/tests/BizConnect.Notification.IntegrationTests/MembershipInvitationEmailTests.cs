@@ -35,8 +35,7 @@ public sealed class MembershipInvitationEmailTests
         await using var host = Host(fixture, transport: transport).WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) =>
             c.AddInMemoryCollection(new Dictionary<string, string?> { ["CompanyInternalEmail:Credentials:company"] = companyKey, ["InternalEmail:Credentials:iam"] = iamKey })));
         using var client = host.CreateClient(); var path = "/api/internal/company/membership-invitation-email";
-        var request = new InternalEmailDelivery { RequestId = Guid.NewGuid(), TemplateCode = "MEMBERSHIP_INVITATION", Locale = "vi-VN",
-            RecipientAccountId = Guid.NewGuid(), RecipientEmail = "owner@example.test", RecipientDisplayName = "Business Owner",
+        var request = new InternalEmailDelivery { RequestId = Guid.NewGuid(), TemplateCode = "MEMBERSHIP_INVITATION", RecipientAccountId = Guid.NewGuid(), RecipientEmail = "owner@example.test", RecipientDisplayName = "Business Owner",
             CorrelationId = Guid.NewGuid().ToString("D"), TemplateVariables = [new("displayName", "Business Owner"), new("companyName", "Approved Company"),
                 new("actionUrl", "https://app.example.test/business/membership-invitations")] };
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(path, request, Json)).StatusCode);

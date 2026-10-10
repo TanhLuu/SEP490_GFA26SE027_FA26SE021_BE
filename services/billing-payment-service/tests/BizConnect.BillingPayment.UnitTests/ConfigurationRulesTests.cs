@@ -15,9 +15,9 @@ public sealed class ConfigurationRulesTests
         Assert.True(ConfigurationRules.Overlaps(now,now.AddDays(2),now.AddDays(1),now.AddDays(3)));
         Assert.True(ConfigurationRules.Amount(1.01m));
         Assert.False(ConfigurationRules.Amount(0));Assert.False(ConfigurationRules.Amount(-1));Assert.False(ConfigurationRules.Amount(1.001m));
-        Assert.True(ConfigurationRules.Currency("VND"));Assert.False(ConfigurationRules.Currency("VN"));Assert.False(ConfigurationRules.Currency("vnd"));
+
         Assert.False(ConfigurationRules.Period(now,now));Assert.False(ConfigurationRules.Period(default,null));
-        Assert.False(ConfigurationRules.Currency("VND\n"));Assert.False(ConfigurationRules.Destination("merchant\n"));
+        Assert.False(ConfigurationRules.Destination("merchant\n"));
         Assert.True(ConfigurationRules.Destination("dev-momo-merchant"));
         Assert.False(ConfigurationRules.Destination("""{"secretKey":"not-a-real-secret"}"""));
         Assert.True(ConfigurationRules.SecretReference("secret://development/non-resolving/momo"));

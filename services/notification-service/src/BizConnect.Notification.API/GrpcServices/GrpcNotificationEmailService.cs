@@ -15,7 +15,7 @@ public sealed class GrpcNotificationEmailService(IMediator mediator, ILogger<Grp
     [Authorize(Policy = InternalDeliveryAuthentication.Policy)]
     public override Task<DeliverEmailResponse> DeliverEmail(DeliverEmailRequest request, ServerCallContext context)
     {
-        if (request.TemplateCode is not ("EMAIL_VERIFICATION" or "PASSWORD_RESET" or "ASSOCIATION_STAFF_INVITATION"))
+        if (request.TemplateCode is not ("EMAIL_VERIFICATION" or "PASSWORD_RESET" or "ASSOCIATION_STAFF_INVITATION" or "ASSOCIATION_ADMIN_WELCOME"))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "EMAIL_TEMPLATE_NOT_SUPPORTED"));
         return ExecuteAsync(request, context);
     }
@@ -58,7 +58,6 @@ public sealed class GrpcNotificationEmailService(IMediator mediator, ILogger<Grp
         var command = new DeliverEmailCommand(new(
             requestId,
             request.TemplateCode,
-            request.Locale,
             recipientAccountId,
             request.RecipientEmail,
             string.IsNullOrWhiteSpace(request.RecipientDisplayName) ? null : request.RecipientDisplayName,

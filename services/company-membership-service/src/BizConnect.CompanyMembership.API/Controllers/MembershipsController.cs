@@ -16,6 +16,7 @@ namespace BizConnect.CompanyMembership.API.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class MembershipsController(IMediator mediator) : ControllerBase
 {
+    [HttpGet("quota-usage")] public Task<MembershipQuotaUsage> QuotaUsage(Guid tenantId, CancellationToken ct) => mediator.Send(new GetMembershipQuotaUsageQuery(tenantId), ct);
     [HttpGet] public Task<MembershipPage<Membership>> List(Guid tenantId, CancellationToken ct, [FromQuery] MembershipStatus? status = null, [FromQuery] Guid? tagId = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => mediator.Send(new ListTenantMembershipsQuery(tenantId, status, tagId, page, pageSize), ct);
     [HttpGet("{membershipId:guid}")] public Task<Membership> Get(Guid tenantId, Guid membershipId, CancellationToken ct) => mediator.Send(new GetTenantMembershipQuery(tenantId, membershipId), ct);
     [HttpGet("{membershipId:guid}/history")] public Task<IReadOnlyList<MembershipHistory>> History(Guid tenantId, Guid membershipId, CancellationToken ct) => mediator.Send(new GetMembershipHistoryQuery(tenantId, membershipId), ct);

@@ -34,7 +34,7 @@ public sealed class RiskWorkflowTests
     public async Task ActorValidationLegalVisibilityAndDependencyBoundaries()
     {
         await new IamJwtAssertions().SignatureClaimsRotationAndMissingTrust();
-        new BusinessRulesTests().RegistrationLifecycle_IsClosed_AndTerminalStatesCannotReopen();
+        new BusinessRulesTests().RegistrationLifecycle_AllowsRejectedCorrections_ButApprovalIsFinal();
         new BusinessRulesTests().Visibility_RequiresActiveAndExplicitPublic_AndDefaultsArePrivate();
         new BusinessRulesTests().VersionsAndOwnerDto_ProtectLegalAndSystemFields();
         await new DependencyInjectionTests().AddApplication_PreservesExistingRegistrations();

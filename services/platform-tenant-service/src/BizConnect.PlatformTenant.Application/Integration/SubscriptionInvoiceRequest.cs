@@ -4,7 +4,7 @@ namespace BizConnect.PlatformTenant.Application.Integration;
 
 public sealed record PlatformSubscriptionInvoiceRequested(
     Guid EventId, Guid TenantId, Guid SubscriptionId, Guid PlanVersionId,
-    decimal Amount, string Currency, string BillingPeriod, string Operation,
+    decimal Amount, string BillingPeriod, string Operation,
     DateTimeOffset StartsAt, DateTimeOffset EndsAt, DateTimeOffset OccurredAt);
 
 public static class SubscriptionInvoiceRequest
@@ -15,7 +15,7 @@ public static class SubscriptionInvoiceRequest
     {
         var eventId = Guid.NewGuid();
         var payload = new PlatformSubscriptionInvoiceRequested(eventId, subscription.TenantId,
-            subscription.SubscriptionId, plan.PlanVersionId, plan.PriceAmount, plan.Currency,
+            subscription.SubscriptionId, plan.PlanVersionId, plan.PriceAmount,
             plan.BillingPeriod.ToString(), subscription.Operation.ToString(), subscription.StartsAt,
             subscription.EndsAt, now);
         return OutboxMessage.Create(eventId, EventType, "TenantSubscription", subscription.SubscriptionId,

@@ -24,6 +24,8 @@ namespace BizConnect.CommunityEvent.API.Controllers;
 [Route("api/tenants/{tenantId:guid}/events")]
 public sealed class EventsController(ISender sender) : ControllerBase
 {
+    [HttpGet("quota-usage")]
+    public Task<EventQuotaUsage> QuotaUsage(Guid tenantId, CancellationToken ct) => sender.Send(new GetEventQuotaUsageQuery(tenantId), ct);
     [HttpPost]
     [ProducesResponseType(typeof(EventDto), StatusCodes.Status201Created)]
     public async Task<ActionResult<EventDto>> Create(Guid tenantId, EventConfiguration request, CancellationToken ct)

@@ -24,7 +24,7 @@ public sealed class GrpcSubscriptionInvoiceService(IMediator mediator) : Billing
             throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_SUBSCRIPTION_INVOICE_REQUEST"));
         }
 
-        var req = new PlatformSubscriptionInvoiceRequestV1(subscriptionId, tenantId, planVersionId, amount, request.Currency, request.BillingPeriod, request.Operation, dueAt);
+        var req = new PlatformSubscriptionInvoiceRequestV1(subscriptionId, tenantId, planVersionId, amount, request.BillingPeriod, request.Operation, dueAt);
         var result = await mediator.Send(new CQRS.PlatformSubscriptionInvoices.Commands.Create.CreateCommand(req), context.CancellationToken);
 
         var inv = result.Invoice;
@@ -41,9 +41,7 @@ public sealed class GrpcSubscriptionInvoiceService(IMediator mediator) : Billing
             PayeeId = inv.PayeeId?.ToString("D") ?? string.Empty,
             DueAt = inv.DueAt?.ToString("O") ?? string.Empty,
             Status = inv.Status.ToString(),
-            Amount = inv.TotalAmount.ToString(CultureInfo.InvariantCulture),
-            Currency = inv.Currency
-        };
+            Amount = inv.TotalAmount.ToString(CultureInfo.InvariantCulture)};
     }
 
     public override async Task<SubscriptionInvoiceDetailResponse> GetSubscriptionInvoiceBySource(GetSubscriptionInvoiceBySourceRequest request, ServerCallContext context)
@@ -72,9 +70,7 @@ public sealed class GrpcSubscriptionInvoiceService(IMediator mediator) : Billing
                 PayeeId = inv.PayeeId?.ToString("D") ?? string.Empty,
                 DueAt = inv.DueAt?.ToString("O") ?? string.Empty,
                 Status = inv.Status.ToString(),
-                Amount = inv.TotalAmount.ToString(CultureInfo.InvariantCulture),
-                Currency = inv.Currency
-            }
+                Amount = inv.TotalAmount.ToString(CultureInfo.InvariantCulture)}
         };
 
         foreach (var line in detail.Lines)
@@ -111,7 +107,6 @@ public sealed class GrpcSubscriptionInvoiceService(IMediator mediator) : Billing
             InvoiceId = launch.Intent.InvoiceId.ToString("D"),
             ClientRequestId = launch.Intent.ClientRequestId.ToString("D"),
             RequestedAmount = launch.Intent.RequestedAmount.ToString(CultureInfo.InvariantCulture),
-            Currency = launch.Intent.Currency,
             Status = launch.Intent.Status.ToString(),
             PayUrl = launch.PayUrl ?? string.Empty
         };

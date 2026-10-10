@@ -59,7 +59,7 @@ public sealed class DevelopmentDataSeedTests
         var expected = new[]
         {
             ("active1", AccountStatus.ACTIVE, true), ("active2", AccountStatus.ACTIVE, true),
-            ("pending", AccountStatus.PENDING_VERIFICATION, false), ("locked", AccountStatus.LOCKED, true),
+            ("pending", AccountStatus.PENDING_VERIFICATION, false), ("locked", AccountStatus.SUSPENDED, true),
             ("suspended", AccountStatus.SUSPENDED, true), ("deactivated", AccountStatus.DEACTIVATED, true)
         };
         var accounts = await db.Accounts.OrderBy(a => a.AccountId).ToListAsync();
@@ -76,7 +76,7 @@ public sealed class DevelopmentDataSeedTests
             Assert.Equal(AccountCreationSource.BOOTSTRAP, account.CreationSource);
             var state = await db.AccountSecurityStates.SingleAsync(x => x.AccountId == account.AccountId);
             Assert.NotEqual(Guid.Empty, state.SecurityStamp);
-            Assert.Null(state.LockedUntil); // Explicit LOCKED account is not temporary failed-login lockout.
+            Assert.Null(state.LockedUntil); // Administrative suspension is independent of temporary failed-login lockout.
             Assert.Equal(0, state.FailedLoginCount);
             var credential = await db.PasswordCredentials.SingleAsync(x => x.AccountId == account.AccountId);
             Assert.True(credential.PasswordHash != "TestPass123!");
@@ -106,7 +106,7 @@ public sealed class DevelopmentDataSeedTests
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"/api/accounts/me/sessions/{second.SessionId}")).StatusCode);
         foreach (var (name, code) in new[]
         {
-            ("pending", "EMAIL_VERIFICATION_REQUIRED"), ("locked", "ACCOUNT_LOCKED"),
+            ("pending", "EMAIL_VERIFICATION_REQUIRED"), ("locked", "ACCOUNT_SUSPENDED"),
             ("suspended", "ACCOUNT_SUSPENDED"), ("deactivated", "ACCOUNT_DEACTIVATED")
         })
         {

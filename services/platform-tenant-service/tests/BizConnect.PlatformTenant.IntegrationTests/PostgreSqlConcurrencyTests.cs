@@ -84,7 +84,7 @@ public sealed class PostgreSqlConcurrencyTests
         Assert.Equal(1, quota ? await db.TenantQuotaOverrides.CountAsync() : await db.TenantFeatureOverrides.CountAsync());
     }
 
-    private static PlanVersion Version(Guid planId, int number, DateTimeOffset start) => PlanVersion.Create(planId, number, 100m, "VND", BillingPeriod.MONTHLY, start, null, Now, [], []);
+    private static PlanVersion Version(Guid planId, int number, DateTimeOffset start) => PlanVersion.Create(planId, number, 100m, BillingPeriod.MONTHLY, start, null, Now, [], []);
     private sealed record SeedIds(Guid PlanId, Guid RegistrationId, Guid FeatureId, Guid QuotaId);
 
     private static async Task<SeedIds> Seed(PlatformTenantWebApplicationFactory factory)
@@ -96,7 +96,7 @@ public sealed class PostgreSqlConcurrencyTests
         var plan = PlatformPlan.Create("PG_" + Guid.NewGuid().ToString("N"), "PostgreSQL test", null, CatalogStatus.ACTIVE, Now);
         var feature = FeatureDefinition.Create("PG_FEATURE", "Feature", null, CatalogStatus.ACTIVE);
         var quota = QuotaDefinition.Create("PG_QUOTA", "Quota", "items", null);
-        var version = PlanVersion.Create(plan.PlanId, 1, 100m, "VND", BillingPeriod.MONTHLY, Now.AddDays(-1), null, Now, [(feature.FeatureId, true)], [(quota.QuotaId, 100m)]);
+        var version = PlanVersion.Create(plan.PlanId, 1, 100m, BillingPeriod.MONTHLY, Now.AddDays(-1), null, Now, [feature.FeatureId], [(quota.QuotaId, 100m)]);
         var registration = AssociationRegistration.CreateDraft(Actor, "PG Association", "PG", "pg@example.test", null, null, "Representative", "rep@example.test", version.PlanVersionId, Now);
         registration.Submit(Actor, Now);
         registration.StartReview(Actor, Now);

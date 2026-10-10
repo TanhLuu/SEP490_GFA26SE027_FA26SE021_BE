@@ -8,6 +8,7 @@ public static class DependencyInjection
     {
         services.AddMediatR(options => options.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
         services.AddTransient(typeof(MediatR.IPipelineBehavior<,>), typeof(CompanyAuthorityBehavior<,>));
+        services.AddTransient(typeof(MediatR.IPipelineBehavior<,>), typeof(B2BPackageBehavior<,>));
         services.AddScoped<BusinessNeeds.BusinessNeedMutations>();
         services.AddScoped<Opportunities.OpportunityMutations>();
         services.AddScoped<Opportunities.IAssociationOpportunityAccess, Opportunities.AssociationOpportunityAccess>();

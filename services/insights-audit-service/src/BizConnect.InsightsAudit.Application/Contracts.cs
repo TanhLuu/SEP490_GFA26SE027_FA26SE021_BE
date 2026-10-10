@@ -15,7 +15,7 @@ public sealed record AuditFilter(DateTimeOffset Start, DateTimeOffset End, strin
     string? Result = null, Guid? CorrelationId = null, int Page = 1, int Size = 50);
 public sealed record PageResult<T>(IReadOnlyList<T> Items, int Page, int Size, int Total);
 public sealed record MetricRow(string Code, string Unit, string Semantics, string DimensionType,
-    Guid? DimensionId, string? DimensionLabel, decimal Value, string? Currency,
+    Guid? DimensionId, string? DimensionLabel, decimal Value,
     DateTimeOffset Start, DateTimeOffset End, DateTimeOffset CapturedAt);
 public sealed record ReportResult(string Code, Guid? TenantId, PeriodFilter Period,
     IReadOnlyList<MetricRow> Current, IReadOnlyList<MetricRow> Previous, string Availability);
@@ -29,7 +29,7 @@ public sealed record OwnerEvidence(Guid EventId, string Producer, string EventTy
     Guid? TenantId, string Category, string Action, string ResourceType, Guid? ResourceId,
     string Result, Guid? ActorId, Guid? CorrelationId, DateTimeOffset OccurredAt);
 public sealed record OwnerMetric(string Producer, string Code, Guid? TenantId, string DimensionType,
-    Guid? DimensionId, string? DimensionLabel, decimal Value, string? Currency,
+    Guid? DimensionId, string? DimensionLabel, decimal Value,
     DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd, DateTimeOffset CapturedAt);
 public sealed record AiRiskFact(Guid TenantId, Guid CompanyId, Guid? MembershipId, decimal Score,
     string RiskLevel, string? ExplanationSummary, DateTimeOffset SourceCalculatedAt);

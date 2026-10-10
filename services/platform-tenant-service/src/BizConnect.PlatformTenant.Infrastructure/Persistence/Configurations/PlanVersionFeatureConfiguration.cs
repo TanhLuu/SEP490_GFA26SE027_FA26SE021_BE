@@ -15,9 +15,6 @@ public sealed class PlanVersionFeatureConfiguration : IEntityTypeConfiguration<P
             .HasColumnName("plan_version_id");
         builder.Property(mapping => mapping.FeatureId)
             .HasColumnName("feature_id");
-        builder.Property(mapping => mapping.IsEnabled)
-            .HasColumnName("is_enabled")
-            .IsRequired();
 
         builder.HasIndex(mapping => mapping.FeatureId)
             .HasDatabaseName("ix_plan_version_features_feature_id");

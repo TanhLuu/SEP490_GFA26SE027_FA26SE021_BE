@@ -18,7 +18,7 @@ public sealed class PlatformListQueries(PlatformTenantDbContext db) : IPlatformL
         var items = rows.Select(r => new AssociationRegistrationListItemResponse(r.AssociationRegistrationId,
             r.SubmittedByAccountId, r.LegalName, r.ShortName, r.Status,
             r.RequestedPlanVersion is not { } v ? null : new RequestedPlanVersionResponse(v.PlanVersionId, v.PlanId,
-                v.Plan.Code, v.Plan.Name, v.VersionNo, v.PriceAmount, v.Currency, v.BillingPeriod, v.EffectiveFrom, v.EffectiveTo),
+                v.Plan.Code, v.Plan.Name, v.VersionNo, v.PriceAmount, v.BillingPeriod, v.EffectiveFrom, v.EffectiveTo),
             r.SubmittedAt, r.CreatedAt, r.UpdatedAt, r.Version)).ToArray();
         return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }

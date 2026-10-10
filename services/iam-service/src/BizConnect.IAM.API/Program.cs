@@ -48,6 +48,7 @@ builder.Services.AddScoped<SessionBearerEvents>();
 builder.Services.AddAuthorization();
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, PlatformServiceAuthentication>(PlatformServiceAuthentication.SchemeName, _ => { });
 builder.Services.AddScoped<BizConnect.IAM.Infrastructure.Integration.PlatformTenantAccessProcessor>();
+builder.Services.AddScoped<BizConnect.IAM.Infrastructure.Integration.AssociationAdministratorProvisioner>();
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, CompanyServiceAuthentication>(CompanyServiceAuthentication.SchemeName, _ => { });
 builder.Services.AddScoped<BizConnect.IAM.Infrastructure.Integration.CompanyOwnerAccessProcessor>();
 builder.Services.AddScoped<BizConnect.IAM.Application.Integration.ICompanyOwnerLookup, BizConnect.IAM.Infrastructure.Persistence.CompanyOwnerLookup>();

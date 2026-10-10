@@ -28,7 +28,7 @@ public sealed class TenantOperationsApiTests
         await using var factory = new PlatformTenantWebApplicationFactory(useRelationalDatabase: true);
         factory.Clock.SetUtcNow(Now);
         var applicantId = Guid.NewGuid();
-        using var applicant = factory.CreateAuthenticatedClient(accountId: applicantId);
+        using var applicant = factory.CreateAuthenticatedClient(superAdmin: true, accountId: applicantId);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
         var setup = await CreateActiveTenantAsync(factory, applicant, admin);
         using var tenantAdmin = factory.CreateAuthenticatedClient(
@@ -200,9 +200,9 @@ public sealed class TenantOperationsApiTests
         bool featureEnabled = false)
     {
         var feature = await PostCreatedAsync<FeatureDefinitionResponse>(admin, "/api/admin/platform/features",
-            new CreateFeatureDefinitionRequest("PHASE6_FEATURE", "Phase 6 Feature", null, CatalogStatus.ACTIVE));
+            new CreateFeatureDefinitionRequest("VOTING", "Voting", null, CatalogStatus.ACTIVE));
         var quota = await PostCreatedAsync<QuotaDefinitionResponse>(admin, "/api/admin/platform/quotas",
-            new CreateQuotaDefinitionRequest("PHASE6_QUOTA", "Phase 6 Quota", "items", null));
+            new CreateQuotaDefinitionRequest("ACTIVE_MEMBERS", "Members", "hội viên", null));
         var plan = await PostCreatedAsync<PlatformPlanResponse>(admin, "/api/admin/platform/plans",
             new CreatePlatformPlanRequest("PHASE6_PLAN", "Phase 6 Plan", null, CatalogStatus.ACTIVE));
         var version = await PostCreatedAsync<PlanVersionResponse>(admin,
@@ -211,10 +211,9 @@ public sealed class TenantOperationsApiTests
             {
                 VersionNo = 1,
                 PriceAmount = 100m,
-                Currency = "VND",
                 BillingPeriod = BillingPeriod.MONTHLY,
                 EffectiveFrom = Now.AddDays(-1),
-                Features = [new CreatePlanVersionFeatureRequest(feature.FeatureId, featureEnabled)],
+                Features = featureEnabled ? [new CreatePlanVersionFeatureRequest(feature.FeatureId)] : [],
                 Quotas = [new CreatePlanVersionQuotaRequest(quota.QuotaId, 100m)]
             });
         var registration = await PostCreatedAsync<AssociationRegistrationResponse>(applicant,

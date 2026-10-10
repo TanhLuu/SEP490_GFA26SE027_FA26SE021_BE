@@ -38,7 +38,7 @@ Logout/logout-all 204 => clear token/profile/permission cache. Lặp lại với
 
 ## Account, session và device
 
-Account status: PENDING_VERIFICATION, ACTIVE, LOCKED, SUSPENDED, DEACTIVATED. Login bình thường cần ACTIVE + verified. Sai email/password đều 401 INVALID_CREDENTIALS. Sau 5 lần sai, credential đúng gặp 423 ACCOUNT_TEMPORARILY_LOCKED trong 15 phút. `Account.status=LOCKED` là khóa hành chính, khác `AccountSecurityState.locked_until` tạm thời. Reset password không mở khóa hành chính. DEACTIVATED hiện không có endpoint phục hồi.
+Account status: PENDING_VERIFICATION, ACTIVE, SUSPENDED, DEACTIVATED. Login bình thường cần ACTIVE + verified. Sai email/password đều 401 INVALID_CREDENTIALS. Sau 5 lần sai, credential đúng gặp 423 ACCOUNT_TEMPORARILY_LOCKED trong 15 phút. `SUSPENDED` là đình chỉ hành chính. Bản ghi `LOCKED` cũ được xử lý/trả về như `SUSPENDED`, phục hồi qua reactivate; không còn API lock/unlock. Reset password không mở đình chỉ hành chính và không xóa lockout tạm. DEACTIVATED được phục hồi qua reactivate khi đã xác minh email; phiên cũ không được phục hồi.
 
 Profile chỉ sửa displayName/phone, không sửa email/status/role/company/association. Password change/reset xoay stamp và revoke mọi session; cần login lại.
 
@@ -83,7 +83,7 @@ Version gửi giá trị đọc gần nhất, integer không âm. 409 => reload,
 3. Web SA/AA: permissions catalog -> CUSTOM role -> PUT permission set (replace toàn bộ). SA/AA/authorized Association manager: grant account ACTIVE verified hoặc create invitation theo scoped permissions; staff không sửa định nghĩa role.
 4. Inspect invitation -> accountExists=true: login đúng email rồi accept; false: accept/register. Registration chỉ token/password/displayName/phone, không cho chọn email/role/scope. Acceptance không trả JWT, login sau đó. Credential account hiện có không bị ghi đè.
 5. Resend sau cooldown 5 phút tạo ID/token mới và vô hiệu bản cũ; lifetime default 7 ngày. Expired/cancelled không accept. Inviter authority được revalidate khi accept, không cần inviter còn login.
-6. Admin đọc detail/version, nhập reason rồi suspend/reactivate hoặc lock/unlock. State mutation xoay stamp/revoke session; không self-disable hoặc loại SUPER_ADMIN khả dụng cuối. Force revoke giữ status; deactivate là bước cuối vì không có reactivate từ DEACTIVATED.
+6. Admin đọc detail/version, xác nhận rồi suspend/reactivate (không nhập reason). State mutation xoay stamp/revoke session; không self-disable hoặc loại SUPER_ADMIN khả dụng cuối. Force revoke giữ status; deactivate có thể phục hồi qua reactivate khi đã verified.
 
 ## ProblemDetails và error-code reference
 
@@ -99,7 +99,7 @@ Media type application/problem+json. Không phụ thuộc stack/detail/provider 
 | 400 | PASSWORD_TOO_SHORT, PASSWORD_TOO_LONG, PASSWORD_REQUIRES_UPPERCASE, PASSWORD_REQUIRES_LOWERCASE, PASSWORD_REQUIRES_DIGIT, PASSWORD_REQUIRES_NON_ALPHANUMERIC | Sửa theo policy |
 | 400/401 | CURRENT_PASSWORD_INVALID | Password change trả validation; MFA password check trả unauthorized; nhập lại |
 | 401 | UNAUTHORIZED, INVALID_CREDENTIALS, INVALID_REFRESH_TOKEN | Phân biệt protected/login/refresh, không loop |
-| 403 | EMAIL_VERIFICATION_REQUIRED, ACCOUNT_LOCKED, ACCOUNT_SUSPENDED, ACCOUNT_DEACTIVATED, DEVICE_REVOKED | Theo luồng account/device |
+| 403 | EMAIL_VERIFICATION_REQUIRED, ACCOUNT_SUSPENDED, ACCOUNT_DEACTIVATED, DEVICE_REVOKED | Theo luồng account/device |
 | 423 | ACCOUNT_TEMPORARILY_LOCKED | Chờ temporary lockout |
 | 401 | MFA_CHALLENGE_INVALID, MFA_CHALLENGE_ALREADY_COMPLETED, MFA_INVALID_CODE, MFA_CODE_REPLAYED, MFA_RECOVERY_CODE_INVALID, MFA_NOT_ENABLED, MFA_REAUTHENTICATION_REQUIRED | Challenge/mã mới hoặc reverify |
 | 403/409/404 | MFA_REQUIRED, MFA_REQUIRED_BY_POLICY (403); MFA_ALREADY_ENABLED (409); MFA_SETUP_NOT_FOUND (404) | Không bypass policy; đọc lại status/setup |
@@ -144,8 +144,6 @@ Notification sender có real HTTP adapter, một bounded attempt sau commit, kh�
 | GET | `/api/admin/accounts/{id}` | iam.accounts.read | PLATFORM, null ID | YES | NO | NO | NO | YES | NO |
 | POST | `/api/admin/accounts/{id}/suspend` | iam.accounts.manage | PLATFORM, null ID | YES | NO | NO | NO | YES | NO |
 | POST | `/api/admin/accounts/{id}/reactivate` | iam.accounts.manage | PLATFORM, null ID | YES | NO | NO | NO | YES | NO |
-| POST | `/api/admin/accounts/{id}/lock` | iam.accounts.manage | PLATFORM, null ID | YES | NO | NO | NO | YES | NO |
-| POST | `/api/admin/accounts/{id}/unlock` | iam.accounts.manage | PLATFORM, null ID | YES | NO | NO | NO | YES | NO |
 | POST | `/api/admin/accounts/{id}/deactivate` | iam.accounts.manage | PLATFORM, null ID | YES | NO | NO | NO | YES | NO |
 | POST | `/api/admin/accounts/{id}/sessions/revoke` | iam.sessions.force_revoke | PLATFORM, null ID | YES | NO | NO | NO | YES | NO |
 | POST | `/api/auth/register` | None | None | ANONYMOUS | ANONYMOUS | ANONYMOUS | ANONYMOUS | YES | YES, BUSINESS_OWNER |
@@ -484,7 +482,7 @@ Next step / save: Save returned resource ID and version for following operations
 
 ### E11 — POST /api/admin/accounts/{id}/suspend
 
-Group: Account administration. Purpose: Đình chỉ ACTIVE/LOCKED account, rotate stamp và revoke sessions.
+Group: Account administration. Purpose: Đình chỉ ACTIVE account, rotate stamp và revoke sessions.
 
 Bearer required: True. Permission: iam.accounts.manage. Scope: PLATFORM, null ID. MFA: Mandatory SUPER_ADMIN MFA.
 
@@ -495,25 +493,25 @@ Headers: Accept application/json (health: text/plain); Content-Type application/
 Path/query:
 - id: path, string, required=True, default=. Resource UUID; malformed route UUID returns 404.
 
-Request DTO: AdminActionRequest.
+Request DTO: VersionRequest.
 ```json
-{"version":1,"reason":"Authorized local security test"}
+{"version":1}
 ```
 
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters.
+Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. No user-entered reason for account state changes.
 
 Success: HTTP 200, DTO AdminAccountView.
 ```json
 {"accountId":"11111111-1111-4111-8111-111111111111","email":"user@example.test","displayName":"Demo User","phone":null,"status":"ACTIVE","emailVerified":true,"creationSource":"SELF_REGISTRATION","createdAt":"2030-01-01T00:00:00Z","updatedAt":"2030-01-01T00:00:00Z","version":1,"lastSuccessfulLoginAt":null,"mfaEnabled":true,"activeSessionCount":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required.
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; version required, no reason field.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
 ### E12 — POST /api/admin/accounts/{id}/reactivate
 
-Group: Account administration. Purpose: Khôi phục SUSPENDED verified account.
+Group: Account administration. Purpose: Khôi phục SUSPENDED hoặc DEACTIVATED verified account.
 
 Bearer required: True. Permission: iam.accounts.manage. Scope: PLATFORM, null ID. MFA: Mandatory SUPER_ADMIN MFA.
 
@@ -524,83 +522,25 @@ Headers: Accept application/json (health: text/plain); Content-Type application/
 Path/query:
 - id: path, string, required=True, default=. Resource UUID; malformed route UUID returns 404.
 
-Request DTO: AdminActionRequest.
+Request DTO: VersionRequest.
 ```json
-{"version":1,"reason":"Authorized local security test"}
+{"version":1}
 ```
 
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters.
+Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. No user-entered reason for account state changes.
 
 Success: HTTP 200, DTO AdminAccountView.
 ```json
 {"accountId":"11111111-1111-4111-8111-111111111111","email":"user@example.test","displayName":"Demo User","phone":null,"status":"ACTIVE","emailVerified":true,"creationSource":"SELF_REGISTRATION","createdAt":"2030-01-01T00:00:00Z","updatedAt":"2030-01-01T00:00:00Z","version":1,"lastSuccessfulLoginAt":null,"mfaEnabled":true,"activeSessionCount":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required.
-
-Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
-
-### E13 — POST /api/admin/accounts/{id}/lock
-
-Group: Account administration. Purpose: Khóa hành chính ACTIVE account.
-
-Bearer required: True. Permission: iam.accounts.manage. Scope: PLATFORM, null ID. MFA: Mandatory SUPER_ADMIN MFA.
-
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO. Web=YES; Mobile=NO.
-
-Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
-
-Path/query:
-- id: path, string, required=True, default=. Resource UUID; malformed route UUID returns 404.
-
-Request DTO: AdminActionRequest.
-```json
-{"version":1,"reason":"Authorized local security test"}
-```
-
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters.
-
-Success: HTTP 200, DTO AdminAccountView.
-```json
-{"accountId":"11111111-1111-4111-8111-111111111111","email":"user@example.test","displayName":"Demo User","phone":null,"status":"ACTIVE","emailVerified":true,"creationSource":"SELF_REGISTRATION","createdAt":"2030-01-01T00:00:00Z","updatedAt":"2030-01-01T00:00:00Z","version":1,"lastSuccessfulLoginAt":null,"mfaEnabled":true,"activeSessionCount":1}
-```
-
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required.
-
-Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
-
-### E14 — POST /api/admin/accounts/{id}/unlock
-
-Group: Account administration. Purpose: Mở khóa LOCKED verified account.
-
-Bearer required: True. Permission: iam.accounts.manage. Scope: PLATFORM, null ID. MFA: Mandatory SUPER_ADMIN MFA.
-
-Role applicability: SUPER_ADMIN=YES; ASSOCIATION_ADMIN=NO; BUSINESS_OWNER=NO; TENANT STAFF=NO. Web=YES; Mobile=NO.
-
-Headers: Accept application/json (health: text/plain); Content-Type application/json for body; X-Correlation-ID optional; Authorization: Bearer <accessToken> when required.
-
-Path/query:
-- id: path, string, required=True, default=. Resource UUID; malformed route UUID returns 404.
-
-Request DTO: AdminActionRequest.
-```json
-{"version":1,"reason":"Authorized local security test"}
-```
-
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters.
-
-Success: HTTP 200, DTO AdminAccountView.
-```json
-{"accountId":"11111111-1111-4111-8111-111111111111","email":"user@example.test","displayName":"Demo User","phone":null,"status":"ACTIVE","emailVerified":true,"creationSource":"SELF_REGISTRATION","createdAt":"2030-01-01T00:00:00Z","updatedAt":"2030-01-01T00:00:00Z","version":1,"lastSuccessfulLoginAt":null,"mfaEnabled":true,"activeSessionCount":1}
-```
-
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required.
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; version required, no reason field.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
 ### E15 — POST /api/admin/accounts/{id}/deactivate
 
-Group: Account administration. Purpose: Vô hiệu account, không có public restore từ DEACTIVATED.
+Group: Account administration. Purpose: Vô hiệu account; có thể phục hồi qua reactivate khi đã xác minh email.
 
 Bearer required: True. Permission: iam.accounts.manage. Scope: PLATFORM, null ID. MFA: Mandatory SUPER_ADMIN MFA.
 
@@ -611,19 +551,19 @@ Headers: Accept application/json (health: text/plain); Content-Type application/
 Path/query:
 - id: path, string, required=True, default=. Resource UUID; malformed route UUID returns 404.
 
-Request DTO: AdminActionRequest.
+Request DTO: VersionRequest.
 ```json
-{"version":1,"reason":"Authorized local security test"}
+{"version":1}
 ```
 
-Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. reason: Admin: required nonblank; assignment revoke: optional. Max 500, no control characters.
+Validation: version: Nonnegative version read from resource; required for versioned mutation. Force session revoke does not use version. No user-entered reason for account state changes.
 
 Success: HTTP 200, DTO AdminAccountView.
 ```json
 {"accountId":"11111111-1111-4111-8111-111111111111","email":"user@example.test","displayName":"Demo User","phone":null,"status":"ACTIVE","emailVerified":true,"creationSource":"SELF_REGISTRATION","createdAt":"2030-01-01T00:00:00Z","updatedAt":"2030-01-01T00:00:00Z","version":1,"lastSuccessfulLoginAt":null,"mfaEnabled":true,"activeSessionCount":1}
 ```
 
-Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; reason required.
+Useful negative checks: invalid JSON/unknown fields or query => 400; missing/invalid Bearer on protected route => 401; insufficient scope/permission/MFA => 403, hidden resource => 404; stale version or duplicate => 409 where applicable. Invalid transition/self-disable/last admin => 409; version required, no reason field.
 
 Next step / save: Save returned resource ID and version for following operations; reload effective permissions after RBAC changes. Do not treat example IDs as existing data.
 
@@ -2367,7 +2307,7 @@ JsonStringEnumConverter writes strings. Send named values, not numeric values; u
 | AccessInvitationTargetScopeType | TENANT,UNIT (legacy COMPANY enum retained for decoding only; API/DB reject) |
 | AccountActionTokenPurpose | EMAIL_VERIFICATION,PASSWORD_RESET,INITIAL_PASSWORD_SETUP,EMAIL_CHANGE_CONFIRMATION |
 | AccountCreationSource | SELF_REGISTRATION,INVITATION,BOOTSTRAP |
-| AccountStatus | PENDING_VERIFICATION,ACTIVE,LOCKED,SUSPENDED,DEACTIVATED |
+| AccountStatus | PENDING_VERIFICATION,ACTIVE,SUSPENDED,DEACTIVATED |
 | InboxMessageStatus | PENDING,PROCESSED,FAILED |
 | MfaFactorStatus | PENDING,ACTIVE,REVOKED |
 | MfaFactorType | TOTP |

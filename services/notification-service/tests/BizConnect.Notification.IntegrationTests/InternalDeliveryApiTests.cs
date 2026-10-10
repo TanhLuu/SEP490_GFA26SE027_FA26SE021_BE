@@ -20,7 +20,7 @@ public sealed class InternalDeliveryApiTests
     private static string Credential() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
     private static InternalEmailDelivery Request(string marker, Guid? account = null, string code = "ASSOCIATION_STAFF_INVITATION") => new()
     {
-        RequestId = Guid.NewGuid(), TemplateCode = code, Locale = "vi-VN", RecipientAccountId = account,
+        RequestId = Guid.NewGuid(), TemplateCode = code, RecipientAccountId = account,
         RecipientEmail = "invitee@example.test", CorrelationId = Guid.NewGuid().ToString("N"),
         TemplateVariables = [new("actionUrl", "https://app.example.test/action?token=" + marker), new("expiresAt", "2030-01-01T00:00:00Z"),
             new("displayName", "Invitee"), new("inviterDisplayName", "Verified inviter"), new("roleName", "Staff")]
@@ -69,7 +69,7 @@ public sealed class InternalDeliveryApiTests
         var cipher = new CredentialCipher(new Keys()); await EmailDeliveryPersistenceTests.Prepare(fixture, cipher, Credential());
         await using var db = fixture.Context(); var template = await db.NotificationTemplates.SingleAsync(t => t.Code == "ASSOCIATION_STAFF_INVITATION_EMAIL");
         var version = await Run(fixture, cipher, admin => admin.CreateTemplateVersion(template.NotificationTemplateId,
-            new("vi-VN", "Association invitation", "<p>{{inviterDisplayName}} invited you as {{roleName}}</p><a href=\"{{actionUrl}}\">Accept</a>{{expiresAt}}"), default));
+            new( "Association invitation", "<p>{{inviterDisplayName}} invited you as {{roleName}}</p><a href=\"{{actionUrl}}\">Accept</a>{{expiresAt}}"), default));
         await Run(fixture, cipher, admin => admin.SetTemplateVersionActive(template.NotificationTemplateId, version.TemplateVersionId, new(null), default));
         var transport = new MemoryTransport();
         await using var host = Host(fixture, transport: transport).WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>

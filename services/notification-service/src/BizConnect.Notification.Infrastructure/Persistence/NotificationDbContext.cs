@@ -46,7 +46,7 @@ public sealed class NotificationDbContext(DbContextOptions<NotificationDbContext
             if (entry is { Entity: NotificationTemplateVersion, State: EntityState.Modified } &&
                 entry.OriginalValues[nameof(NotificationTemplateVersion.ActivatedAt)] is not null &&
                 new[] { nameof(NotificationTemplateVersion.BodyTemplate), nameof(NotificationTemplateVersion.SubjectTemplate),
-                    nameof(NotificationTemplateVersion.Locale), nameof(NotificationTemplateVersion.Channel), nameof(NotificationTemplateVersion.VersionNo),
+                    nameof(NotificationTemplateVersion.Channel), nameof(NotificationTemplateVersion.VersionNo),
                     nameof(NotificationTemplateVersion.NotificationTemplateId), nameof(NotificationTemplateVersion.CreatedAt), nameof(NotificationTemplateVersion.ActivatedAt) }
                 .Any(name => entry.Property(name).IsModified))
                 throw new ArgumentException("Activated template version content is immutable; create a new version.");
