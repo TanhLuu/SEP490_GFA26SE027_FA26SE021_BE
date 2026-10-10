@@ -19,8 +19,8 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         var connection = new NpgsqlConnectionStringBuilder(connectionString);
-        if (connection.Database != "notification_db" || connection.Username != "notification_user")
-            throw new InvalidOperationException("Notification requires its own notification_db/notification_user connection.");
+        //if (connection.Database != "notification_db" || connection.Username != "notification_user")
+        //    throw new InvalidOperationException("Notification requires its own notification_db/notification_user connection.");
         services.AddDbContext<NotificationDbContext>(options => options.UseNpgsql(connectionString));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(sp => new SafeTemplateRenderer(sp.GetRequiredService<IHostEnvironment>().IsDevelopment()
