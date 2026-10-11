@@ -20,6 +20,7 @@ public sealed class InsightsReader(PlatformTenantDbContext db):IInsightsReader {
   var rows=new List<InsightMetric>();
   void Add(string code,decimal value,string dimension="NONE",Guid? id=null,string? label=null)=>rows.Add(new(Producer,code,tenant,dimension,id,label,value,start,end,captured));
   if(current){
+   Add("TENANTS_TOTAL",await db.Tenants.CountAsync(x=>tenant==null||x.TenantId==tenant,ct));
    Add("TENANTS_ACTIVE",await db.Tenants.CountAsync(x=>(tenant==null||x.TenantId==tenant)&&x.Status==BizConnect.PlatformTenant.Domain.Enums.TenantStatus.ACTIVE,ct));
    Add("SUBSCRIPTIONS_ACTIVE",await db.TenantSubscriptions.CountAsync(x=>(tenant==null||x.TenantId==tenant)&&x.Status==BizConnect.PlatformTenant.Domain.Enums.TenantSubscriptionStatus.ACTIVE&&x.StartsAt<=captured&&x.EndsAt>captured,ct));
   }

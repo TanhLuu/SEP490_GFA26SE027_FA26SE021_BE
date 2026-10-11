@@ -18,7 +18,8 @@ public sealed record MetricRow(string Code, string Unit, string Semantics, strin
     Guid? DimensionId, string? DimensionLabel, decimal Value,
     DateTimeOffset Start, DateTimeOffset End, DateTimeOffset CapturedAt);
 public sealed record ReportResult(string Code, Guid? TenantId, PeriodFilter Period,
-    IReadOnlyList<MetricRow> Current, IReadOnlyList<MetricRow> Previous, string Availability);
+    IReadOnlyList<MetricRow> Current, IReadOnlyList<MetricRow> Previous, string Availability,
+    string? AggregationScope = null, int? SourceTenantCount = null);
 public sealed record ExportInput(string ReportCode, string Format, PeriodFilter Period);
 public sealed record ExportStatus(Guid Id, string Kind, string Status, string? Format,
     DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt, DateTimeOffset? ExpiresAt, string? Checksum);
@@ -54,6 +55,7 @@ public static class ReportingCatalog
         new("MEMBERSHIP_ACTIVE", "MEMBERSHIP", "company-membership-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
         new("MEMBERSHIP_SUSPENDED", "MEMBERSHIP", "company-membership-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
         new("MEMBERSHIP_CREATED", "MEMBERSHIP", "company-membership-service", "COUNT", "CREATED_IN_PERIOD"),
+        new("EVENT_TOTAL", "EVENT_AND_COMMUNICATION", "community-event-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
         new("EVENT_CREATED", "EVENT_AND_COMMUNICATION", "community-event-service", "COUNT", "CREATED_IN_PERIOD"),
         new("REGISTRATION_CONFIRMED", "EVENT_AND_COMMUNICATION", "community-event-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
         new("ATTENDANCE_RECORDED", "EVENT_AND_COMMUNICATION", "community-event-service", "COUNT", "RECORDED_IN_PERIOD"),
@@ -67,6 +69,7 @@ public static class ReportingCatalog
         new("INVOICE_PAID", "PAYMENT", "billing-payment-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
         new("INVOICE_UNPAID", "PAYMENT", "billing-payment-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
         new("PAYMENT_COLLECTED", "PAYMENT", "billing-payment-service", "AMOUNT", "SUCCEEDED_IN_PERIOD_GROSS_NOT_REVENUE"),
+        new("TENANTS_TOTAL", "PLATFORM", "platform-tenant-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
         new("TENANTS_ACTIVE", "PLATFORM", "platform-tenant-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
         new("SUBSCRIPTIONS_ACTIVE", "PLATFORM", "platform-tenant-service", "COUNT", "CURRENT_STATE_AT_CAPTURE")
     ];

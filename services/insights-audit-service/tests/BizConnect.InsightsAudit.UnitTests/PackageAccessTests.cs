@@ -28,7 +28,8 @@ public sealed class PackageAccessTests
         var called = false;
         var request = new GetReport(tenant, "MEMBERSHIP", new(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow));
         await read.Handle(request, _ => { called = true; return Task.FromResult<ReportResult>(null!); }, default);
-        Assert.True(called); Assert.Equal(["ADVANCED_ANALYTICS"], policy.Calls);
+        Assert.True(called); Assert.Empty(policy.Calls);
+        request = request with { Code = "ENGAGEMENT" };
         called = false; policy.Denied = "ADVANCED_ANALYTICS";
         Assert.Equal(403, (await Assert.ThrowsAsync<InsightsFailure>(() => read.Handle(request,
             _ => { called = true; return Task.FromResult<ReportResult>(null!); }, default))).Status);
@@ -36,7 +37,7 @@ public sealed class PackageAccessTests
         policy.Calls.Clear(); policy.Denied = "REPORT_EXPORT";
         var export = new InsightsPackageBehavior<GetExport, ExportStatus>(actor, policy);
         await Assert.ThrowsAsync<InsightsFailure>(() => export.Handle(new(tenant, Guid.NewGuid(), false), _ => Task.FromResult<ExportStatus>(null!), default));
-        Assert.Equal(["ADVANCED_ANALYTICS", "REPORT_EXPORT"], policy.Calls);
+        Assert.Equal(["REPORT_EXPORT"], policy.Calls);
         policy.Calls.Clear();
         await Assert.ThrowsAsync<InsightsFailure>(() => read.Handle(request with { TenantId = Guid.NewGuid() }, _ => Task.FromResult<ReportResult>(null!), default));
         Assert.Empty(policy.Calls);

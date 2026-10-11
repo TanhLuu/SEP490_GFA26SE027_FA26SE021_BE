@@ -20,7 +20,7 @@ public sealed class InsightsPackageBehavior<TRequest, TResponse>(ICurrentActor a
         ReportingService.RequireAuthorization(actor, tenant, request is AnalyzeEngagement or GetRisks ? "INSIGHTS_REPORT_READ"
             : request is QueueExport or GetExport or DownloadExport ? "INSIGHTS_EXPORT"
             : request is GetReport report && report.Code == "PAYMENT" ? "INSIGHTS_FINANCIAL_READ" : "INSIGHTS_REPORT_READ");
-        if (request is GetReport or GetRisks or AnalyzeEngagement || request is QueueExport { Report: not null } or GetExport { Audit: false } or DownloadExport { Audit: false })
+        if (request is GetReport { Code: "ENGAGEMENT" } or GetRisks or AnalyzeEngagement || request is QueueExport { Report.ReportCode: "ENGAGEMENT" })
             await policy.RequireAsync(tenant.Value, "ADVANCED_ANALYTICS", ct);
         if (request is QueueExport or GetExport or DownloadExport)
             await policy.RequireAsync(tenant.Value, "REPORT_EXPORT", ct);

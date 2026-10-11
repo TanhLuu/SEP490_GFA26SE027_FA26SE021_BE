@@ -8,8 +8,9 @@ using BizConnect.InsightsAudit.Domain.Entities;
 using BizConnect.InsightsAudit.Infrastructure.Exports;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 namespace BizConnect.InsightsAudit.Infrastructure.Persistence;
-public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,TimeProvider clock,IConfiguration config) : IReportingStore
+public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,TimeProvider clock,IConfiguration config,ILogger<ReportingStore>? logger = null) : IReportingStore
 {
     private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
     private static DateTimeOffset Micro(DateTimeOffset value)=>new(value.UtcTicks / 10 * 10,TimeSpan.Zero);
@@ -123,9 +124,27 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
             return new(code,tenant,period,rows,[],rows.Length==0?"NOT_AVAILABLE":"LATEST_AI_PROJECTION");
         }
         var codes=ReportingCatalog.Definitions.Where(x=>x.Family==code).Select(x=>x.Code).ToArray();
+        if (tenant is null && code is "MEMBERSHIP" or "EVENT_AND_COMMUNICATION" or "TRADE_PROMOTION") {
+            var raw = await (from snapshot in db.MetricSnapshots.AsNoTracking()
+                join definition in db.MetricDefinitions.AsNoTracking() on snapshot.MetricDefinitionId equals definition.MetricDefinitionId
+                where snapshot.TenantId != null && snapshot.DimensionType == "NONE" && codes.Contains(definition.Code)
+                    && snapshot.PeriodStart >= period.Start && snapshot.PeriodEnd <= period.End
+                    && (definition.Description != "CURRENT_STATE_AT_CAPTURE" || snapshot.CapturedAt < period.End)
+                    && (snapshot.DimensionLabel == null || !snapshot.DimensionLabel.StartsWith("LOCAL DEMO -"))
+                select new TenantMetric(snapshot.TenantId.GetValueOrDefault(), new MetricRow(definition.Code, definition.Unit,
+                    definition.Description!, snapshot.DimensionType, snapshot.DimensionId, snapshot.DimensionLabel,
+                    snapshot.NumericValue, snapshot.PeriodStart, snapshot.PeriodEnd, snapshot.CapturedAt)))
+                .Take(5001).ToArrayAsync(ct);
+            ReportingRules.Require(raw.Length <= 5000, "REPORT_LIMIT_EXCEEDED", 413);
+            var aggregate = PlatformAggregation.Sum(raw, period);
+            // Do not compare different tenant cohorts as if coverage were identical.
+            return new(code, null, period, aggregate, [], aggregate.Count == 0 ? "NOT_AVAILABLE" : "OBSERVED_DATA",
+                "SYNCED_TENANTS", raw.Select(x => x.TenantId).Distinct().Count());
+        }
+
         async Task<IReadOnlyList<MetricRow>> Read(PeriodFilter p) {
             var rows=await (from s in db.MetricSnapshots.AsNoTracking() join d in db.MetricDefinitions.AsNoTracking() on s.MetricDefinitionId equals d.MetricDefinitionId
-                where s.TenantId==tenant && codes.Contains(d.Code) && s.PeriodStart>=p.Start && s.PeriodEnd<=p.End && (d.Description!="CURRENT_STATE_AT_CAPTURE" || s.CapturedAt<p.End)
+                where s.TenantId==tenant && (s.DimensionLabel==null || !s.DimensionLabel.StartsWith("LOCAL DEMO -")) && codes.Contains(d.Code) && s.PeriodStart>=p.Start && s.PeriodEnd<=p.End && (d.Description!="CURRENT_STATE_AT_CAPTURE" || s.CapturedAt<p.End)
                 orderby d.Code,s.PeriodStart,s.DimensionId
                 select new MetricRow(d.Code,d.Unit,d.Description!,s.DimensionType,s.DimensionId,s.DimensionLabel,s.NumericValue,s.PeriodStart,s.PeriodEnd,s.CapturedAt)).Take(5001).ToArrayAsync(ct);
             ReportingRules.Require(rows.Length<=5000,"REPORT_LIMIT_EXCEEDED",413);
@@ -215,6 +234,6 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
             else{rj!.Status="READY";rj.ObjectKey=objectKey;rj.ChecksumSha256=Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();rj.CompletedAt=complete;rj.ExpiresAt=expiry;}
             await db.SaveChangesAsync(ct);return true;
         }catch(OperationCanceledException) when(ct.IsCancellationRequested){throw;}
-        catch(Exception){if(objectKey is not null){try{files.Delete(objectKey);}catch{ /* Failed deletion never turns a failed job READY. */ }}if(aj is not null)aj.Status="FAILED";else rj!.Status="FAILED";await db.SaveChangesAsync(ct);return true;}
+        catch(Exception error){logger?.LogWarning("Insights export failed: {JobId}, {FailureCode}", id, error is InsightsFailure failure ? failure.Code : "EXPORT_PROCESSING_FAILED");if(objectKey is not null){try{files.Delete(objectKey);}catch{ /* Failed deletion never turns a failed job READY. */ }}if(aj is not null)aj.Status="FAILED";else rj!.Status="FAILED";await db.SaveChangesAsync(ct);return true;}
     }
 }
