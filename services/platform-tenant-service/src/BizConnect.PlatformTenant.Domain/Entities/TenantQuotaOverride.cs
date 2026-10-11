@@ -3,6 +3,7 @@ using BizConnect.PlatformTenant.Domain.Exceptions;
 
 namespace BizConnect.PlatformTenant.Domain.Entities;
 
+// Legacy history mapping only. Purchased-plan resolution does not use these rows.
 public sealed class TenantQuotaOverride
 {
     private TenantQuotaOverride()
@@ -61,33 +62,4 @@ public sealed class TenantQuotaOverride
         };
     }
 
-    public bool IsEffectiveAt(DateTimeOffset timestamp) =>
-        EffectiveFrom <= timestamp.ToUniversalTime()
-        && (!EffectiveTo.HasValue || timestamp.ToUniversalTime() < EffectiveTo.Value);
-
-    public bool Overlaps(DateTimeOffset from, DateTimeOffset? to)
-    {
-        var normalizedFrom = from.ToUniversalTime();
-        var normalizedTo = to?.ToUniversalTime();
-        return (!EffectiveTo.HasValue || EffectiveTo.Value > normalizedFrom)
-            && (!normalizedTo.HasValue || EffectiveFrom < normalizedTo.Value);
-    }
-
-    public bool Expire(DateTimeOffset expiredAt)
-    {
-        var timestamp = expiredAt.ToUniversalTime();
-        if (EffectiveTo.HasValue && EffectiveTo.Value <= timestamp)
-        {
-            return false;
-        }
-
-        if (timestamp <= EffectiveFrom)
-        {
-            throw new DomainValidationException(
-                "An override cannot expire before or at its EffectiveFrom.");
-        }
-
-        EffectiveTo = timestamp;
-        return true;
-    }
 }

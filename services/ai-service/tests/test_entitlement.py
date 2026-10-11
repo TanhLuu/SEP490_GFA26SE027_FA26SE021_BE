@@ -9,6 +9,7 @@ from sqlalchemy import delete, func, select
 
 from app.db.base import utc_now
 from app.main import create_app
+from app.models.entitlement import AiEntitlementProjection
 from app.models import AiExecution, AiTenantConfiguration, AiTokenBudgetReservation
 from app.models.entitlement import AiEntitlementProjection
 from app.schemas.entitlement import EntitlementSnapshot
@@ -31,7 +32,8 @@ def snapshot(tenant, revision=1, entitled=True, **changes):
     at = utc_now()
     return EntitlementSnapshot(tenant_id=tenant, capability_code="AI_ACCESS", is_entitled=entitled,
         source_revision=revision, effective_from=at, effective_until=at+timedelta(minutes=2),
-        source_subscription_id=uuid4(), source_plan_version_id=uuid4(), source_evaluated_at=at, **changes)
+        source_subscription_id=uuid4(), source_plan_version_id=uuid4(), source_evaluated_at=at, **{
+            "ai_models": [dict(provider_code="local", model_code="controlled")], "ai_token_policy": {}, **changes})
 
 
 def setup(tmp_path, workflow):
@@ -157,12 +159,12 @@ async def test_entitled_event_plan_keeps_smart_context_and_usage_across_updates(
                 await project.ingest(value.model_copy(update={"source_revision":3, "source_subscription_id":uuid4(), "source_plan_version_id":uuid4()}))
                 assert await budget.usage(tenant) == before
                 async with db.sessions.begin() as session:
-                    config = await session.scalar(select(AiTenantConfiguration).where(AiTenantConfiguration.tenant_id==tenant))
-                    config.is_enabled = False
-                assert (await client.post(PLAN,json=body,headers=headers(keys))).json()["code"] == "AI_TENANT_DISABLED"
+                    config = await session.get(AiEntitlementProjection, (tenant, "AI_ACCESS"))
+                    config.is_entitled = False
+                assert (await client.post(PLAN,json=body,headers=headers(keys))).json()["code"] == "AI_ENTITLEMENT_DENIED"
                 async with db.sessions.begin() as session:
-                    config = await session.scalar(select(AiTenantConfiguration).where(AiTenantConfiguration.tenant_id==tenant))
-                    config.is_enabled = True; config.daily_total_token_budget = 1
+                    config = await session.get(AiEntitlementProjection, (tenant, "AI_ACCESS"))
+                    config.is_entitled = True; config.ai_token_policy = dict(daily_total_token_budget=1)
                 assert (await client.post(PLAN,json=body,headers=headers(keys))).status_code == 429
                 assert (await client.post(PLAN,json={**body,"tenant_id":str(other)},headers=headers(keys))).status_code == 403
                 final = await budget.usage(tenant)

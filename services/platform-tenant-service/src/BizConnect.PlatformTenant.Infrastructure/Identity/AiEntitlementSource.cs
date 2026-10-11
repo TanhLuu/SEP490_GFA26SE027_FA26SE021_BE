@@ -42,14 +42,14 @@ public sealed class AiEntitlementSource(PlatformTenantDbContext db, TimeProvider
         // multi-query existing resolver, without changing any business version.
         var subscriptions = await db.TenantSubscriptions.FromSqlInterpolated(
             $"SELECT * FROM tenant_subscriptions WHERE tenant_id = {tenantId} FOR SHARE").AsNoTracking().ToArrayAsync(ct);
-        var definitions = await db.FeatureDefinitions.FromSqlInterpolated(
+        await db.FeatureDefinitions.FromSqlInterpolated(
             $"SELECT * FROM feature_definitions WHERE code = {AiEntitlementSync.FeatureCode} FOR SHARE").AsNoTracking().ToArrayAsync(ct);
-        var overrides = await db.TenantFeatureOverrides.FromSqlInterpolated(
-            $"SELECT * FROM tenant_feature_overrides WHERE tenant_id = {tenantId} FOR SHARE").AsNoTracking().ToArrayAsync(ct);
         await db.TenantSettings.FromSqlInterpolated(
             $"SELECT * FROM tenant_settings WHERE tenant_id = {tenantId} FOR SHARE").AsNoTracking().ToArrayAsync(ct);
         var at = clock.GetUtcNow();
         var current = CurrentSubscriptionResolver.Resolve(subscriptions, at);
+        IReadOnlyList<BizConnect.PlatformTenant.Domain.Entities.PlanAiModel>? aiModels = null;
+        PackageAiTokenPolicy? aiTokenPolicy = null;
         var entitled = false;
         var until = at.AddSeconds(lease);
         if (current is not null)
@@ -59,20 +59,22 @@ public sealed class AiEntitlementSource(PlatformTenantDbContext db, TimeProvider
             if (current.EndsAt is { } end && end < until) until = end;
             var versions = await db.PlanVersions.FromSqlInterpolated(
                 $"SELECT * FROM plan_versions WHERE plan_version_id = {current.PlanVersionId} FOR SHARE").AsNoTracking().ToArrayAsync(ct);
+            aiModels = versions.Single().AiModels;
+            // Purchased PlanVersion limits only; tenant operational configuration
+            // cannot grant a different AI model or token budget.
+            var quotas = await db.PlanVersionQuotas.AsNoTracking().Include(q => q.Quota)
+                .Where(q => q.PlanVersionId == current.PlanVersionId).ToArrayAsync(ct);
+            long? Limit(string code) => quotas.SingleOrDefault(q => q.Quota.Code == code)?.LimitValue is { } limit
+                ? checked((long)limit) : null;
+            aiTokenPolicy = new(checked((int?)Limit("AI_OUTPUT_TOKENS")), Limit("AI_TOKENS_PER_DAY"), Limit("AI_TOKENS_PER_MONTH"));
             if (versions.Single().EffectiveTo is { } boundary && boundary > at && boundary < until) until = boundary;
-        }
-        var featureId = definitions.SingleOrDefault()?.FeatureId;
-        foreach (var item in overrides.Where(o => o.FeatureId == featureId))
-        {
-            if (item.EffectiveFrom > at && item.EffectiveFrom < until) until = item.EffectiveFrom;
-            if (item.EffectiveTo is { } end && end > at && end < until) until = end;
         }
         foreach (var term in subscriptions)
             if (term.StartsAt is { } start && start > at && start < until) until = start;
         var revision = await db.Database.SqlQueryRaw<long>(
             "SELECT nextval('platform_ai_entitlement_revision_seq') AS \"Value\"").SingleAsync(ct);
         var snapshot = new AiEntitlementSnapshot(tenantId, AiEntitlementSync.FeatureCode, entitled, at, until,
-            current?.SubscriptionId, current?.PlanVersionId, revision, at);
+            current?.SubscriptionId, current?.PlanVersionId, revision, at, aiModels, aiTokenPolicy);
         await tx.CommitAsync(ct);
         return snapshot;
     }

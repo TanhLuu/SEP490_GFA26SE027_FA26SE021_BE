@@ -14,6 +14,7 @@ from app.db.session import Database
 from app.main import create_app
 from app.models import AiExecution, AiProvider, AiTenantConfiguration, AiTokenBudgetReservation, AiTokenUsagePeriod
 from app.schemas.execution import ExecutionRequest, Message
+from app.models.entitlement import AiEntitlementProjection
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.execution_service import create_execution_service
 from app.services.token_budget import TokenBudget, estimate_input_tokens, lock_tenant, period_windows
@@ -26,8 +27,8 @@ from service_tokens import ADMIN_PATHS, ServiceTokens
 async def limits(database, tenant, daily=None, monthly=None, output=None):
     async with database.sessions.begin() as session:
         await lock_tenant(session, tenant)
-        row = await session.scalar(select(AiTenantConfiguration).where(AiTenantConfiguration.tenant_id == tenant))
-        row.daily_total_token_budget, row.monthly_total_token_budget, row.max_output_tokens = daily, monthly, output
+        row = await session.get(AiEntitlementProjection, (tenant, "AI_ACCESS"))
+        row.ai_token_policy = dict(daily_total_token_budget=daily, monthly_total_token_budget=monthly, max_output_tokens=output)
 
 
 def command(tenant, key=None, content="x"*40, output=100):
@@ -82,32 +83,20 @@ async def test_admin_ai_configuration_authorization_and_validation_workflow(tmp_
                 await put("/models/chat", {**model, "provider_code":"missing"},404)
                 await put("/models/chat", {**model, "max_output_tokens":1001},422)
                 await put("/models/chat", {**model, "max_output_tokens":0},422)
-                cfg = dict(default_provider_code="local", default_model_code="chat", is_enabled=True, max_output_tokens=50,
-                    daily_total_token_budget=1000, monthly_total_token_budget=10000)
-                await put(f"/tenants/{tenant}/configuration", cfg)
-                for field in ("daily_total_token_budget", "monthly_total_token_budget"):
-                    for value in (0,-1,9223372036854775808,True,"100"):
-                        await put(f"/tenants/{tenant}/configuration", {**cfg, field:value},422)
-                await put(f"/tenants/{tenant}/configuration", {**cfg, "default_model_code":"missing"},400)
-                await put("/models/chat", {**model, "is_enabled":False})
-                await put(f"/tenants/{tenant}/configuration", cfg,400)
-                await put(f"/tenants/{tenant}/configuration", {**cfg, "is_enabled":False})
-                await put("/models/chat", model)
-                await put("/providers/local", {**provider, "is_enabled":False})
-                await put(f"/tenants/{tenant}/configuration", cfg,400)
-                await put("/providers/local", provider)
-                await put(f"/tenants/{tenant}/configuration", {**cfg, "daily_total_token_budget":None, "monthly_total_token_budget":None})
-                for path in ("/providers", "/models", f"/tenants/{tenant}/configuration", f"/tenants/{tenant}/token-usage"):
+                # Per-tenant configuration endpoints no longer exist, even with valid S2S auth.
+                await put(f"/tenants/{tenant}/configuration", {"is_enabled":True},404)
+                for path in ("/providers", "/models", f"/tenants/{tenant}/token-usage", "/statistics"):
                     response = await client.get("/internal/ai/admin"+path, headers=headers)
                     assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
                     assert "synthetic-resolved-value" not in response.text and token not in response.text
+                response = await client.get(f"/internal/ai/admin/tenants/{tenant}/token-usage", headers=headers)
                 usage = response.json()
                 assert usage["daily"]["unlimited"] and usage["daily"]["remaining_tokens"] is None
                 assert p["id"] and m["provider_id"] == p["id"]
                 # Operational changes are allowed; historical model identity is stable.
                 from advisory_helpers import entitled_projection
                 async with app.state.database.sessions.begin() as session:
-                    session.add(entitled_projection(tenant))
+                    session.add(entitled_projection(tenant, provider_code="local", model_code="chat"))
                 await create_execution_service(app.state.database, settings).execute(command(tenant))
                 await put("/models/chat", {**model, "provider_model_name":"renamed"},409)
                 await put("/providers/local", {**provider, "provider_kind":"REMOTE", "base_url":"https://host.invalid"},409)
@@ -240,7 +229,10 @@ async def test_token_budget_idempotency_concurrency_and_recovery_workflow(tmp_pa
             # finalization. Recovery handles actual, clear failure and unknown.
             identities=[]
             request=command(tenant,output=20)
-            selection=await service.selector.select(request)
+            async with database.sessions() as session:
+                policy = await session.get(AiEntitlementProjection, (tenant, "AI_ACCESS"))
+            selection=await service.selector.select(request, ai_models=policy.ai_models,
+                max_output_tokens=policy.ai_token_policy.get("max_output_tokens"))
             for key,status,error,total in (("stale-actual","SUCCEEDED",None,9), ("stale-failed","FAILED",ErrorCode.REJECTED.value,None), ("stale-unknown","RUNNING",None,None)):
                 identity,_ = await service._claim(request.model_copy(update={"idempotency_key":key}),selection,key)
                 identities.append(identity)

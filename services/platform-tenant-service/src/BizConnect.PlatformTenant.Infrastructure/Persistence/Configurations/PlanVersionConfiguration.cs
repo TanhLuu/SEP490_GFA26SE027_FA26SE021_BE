@@ -39,6 +39,8 @@ public sealed class PlanVersionConfiguration : IEntityTypeConfiguration<PlanVers
             .HasColumnType("timestamp with time zone")
             .IsRequired();
 
+        builder.Ignore(version => version.AiModels);
+        builder.Property(version => version.AiModelPolicyJson).HasColumnName("ai_model_policy_json").HasColumnType("text");
         builder.HasIndex(version => new { version.PlanId, version.VersionNo })
             .IsUnique()
             .HasDatabaseName("ux_plan_versions_plan_id_version_no");

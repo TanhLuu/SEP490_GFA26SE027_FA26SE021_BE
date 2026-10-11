@@ -306,13 +306,13 @@ The following table provides the exhaustive, authoritative catalog of all 183 au
 | `IAM-44` | `BizConnect.IAM.IntegrationTests` | `SecurityAdapterTests` | `Password_and_opaque_token_representations_preserve_secret_security` | Cryptography | Verifies opaque token generator produces high-entropy cryptographic strings resistant to timing attacks. |
 | `PT-01` | `BizConnect.PlatformTenant.IntegrationTests` | `AiEntitlementTests` | `Reconciliation_ExportsResolvedWindowAndDedicatedSignedContract_AfterCommit` | AI Entitlement | Generates and signs tenant AI entitlement contract after subscription commit with sliding window. |
 | `PT-02` | `BizConnect.PlatformTenant.IntegrationTests` | `AiEntitlementTests` | `SerializedEvaluation_ObservesTimeAfterLock_WithoutDomainVersionMutation` | Concurrency | Serializes quota evaluation under row-level lock; prevents phantom usage without version mutation. |
-| `PT-03` | `BizConnect.PlatformTenant.IntegrationTests` | `AssociationRegistrationApiTests` | `Approve_CreatesPendingTenantAtomicallyAndRetryIsIdempotent` | Tenant Approval | Approves association registration, provisions pending tenant aggregate, ensures retry is idempotent. |
+| `PT-03` | `BizConnect.PlatformTenant.IntegrationTests` | `AssociationRegistrationApiTests` | `Retired_registration_review_and_self_submission_routes_are_not_exposed_even_to_super_admin` | Tenant Approval | Verifies retired association submission/review routes are absent, including for Super Admin. |
 | `PT-04` | `BizConnect.PlatformTenant.IntegrationTests` | `AuthenticationTests` | `ProtectedSystemEndpoint_RejectsUnauthenticatedRequest` | Security Guard | Returns 401 Unauthorized for unauthenticated access attempts to protected platform endpoints. |
 | `PT-05` | `BizConnect.PlatformTenant.IntegrationTests` | `MediatRSmokeTests` | `MediatR_ResolvesAndDispatchesCatalogQuery` | CQRS Smoke | Dispatches `GetPlansQuery` via `IMediator`; resolves handler and queries SQLite catalog database. |
-| `PT-06` | `BizConnect.PlatformTenant.IntegrationTests` | `OperationalAccessTests` | `Expiry_blocks_workspace_at_boundary_but_preserves_history_support_export_and_paid_renewal_recovery` | Lifecycle / Expiry | Blocks expired tenant access at API boundary while allowing audit export, support, and renewal. |
+| `PT-06` | `BizConnect.PlatformTenant.IntegrationTests` | `OperationalAccessTests` | `Expiry_blocks_workspace_at_boundary_but_preserves_history_support_and_paid_renewal_recovery` | Lifecycle / Expiry | Blocks expired tenant access at API boundary while allowing history, support, and renewal. |
 | `PT-07` | `BizConnect.PlatformTenant.IntegrationTests` | `OperationalAccessTests` | `Suspend_denies_workspace_immediately_and_lifecycle_commands_are_versioned_without_duplicate_history` | Lifecycle / Suspend| Suspends tenant workspace immediately; records versioned lifecycle command without duplicate logs. |
 | `PT-08` | `BizConnect.PlatformTenant.IntegrationTests` | `OperationalAccessTests` | `Mutable_signed_claims_headers_and_revoked_sessions_cannot_replace_live_IAM_authority` | Security Invariant | Rejects forged client header claims; enforces authoritative real-time IAM validation check. |
-| `PT-09` | `BizConnect.PlatformTenant.IntegrationTests` | `PostgreSqlConcurrencyTests` | `Approval_ConcurrentRequests_ProduceExactlyOneAggregateAndBothOutboxEvents` | Concurrency | Handles concurrent approval requests gracefully: creates exactly one tenant aggregate and outbox events. |
+| `PT-09` | `BizConnect.PlatformTenant.IntegrationTests` | `PostgreSqlConcurrencyTests` | `Initial_plan_selection_concurrent_requests_create_one_subscription_and_invoice_request` | Concurrency | Concurrent assigned-administrator plan selection creates one pending-payment subscription and invoice request; new PostgreSQL test not executed. |
 | `PT-10` | `BizConnect.PlatformTenant.IntegrationTests` | `PostgreSqlOutboxClaimTests` | `TwoActualDispatchers_OneRemoteCall_NoTransactionOrRowLockAcrossIam` | Outbox Batching | Verifies two parallel outbox dispatchers process distinct rows without blocking or double-calling IAM. |
 | `PT-11` | `BizConnect.PlatformTenant.IntegrationTests` | `SubscriptionApiTests` | `RegistrationThroughFutureTerm_EndToEndPreservesHistoryAndIsolation(changePlan: False, samePlan: True)` | Subscription Term | Extends subscription term for current plan; preserves term boundary history and tenant isolation. |
 | `PT-12` | `BizConnect.PlatformTenant.IntegrationTests` | `SubscriptionApiTests` | `RegistrationThroughFutureTerm_EndToEndPreservesHistoryAndIsolation(changePlan: True, samePlan: False)` | Subscription Upgrade| Upgrades subscription tier with pro-rated billing terms and audit trail isolation. |
@@ -324,7 +324,7 @@ The following table provides the exhaustive, authoritative catalog of all 183 au
 | `PT-18` | `BizConnect.PlatformTenant.IntegrationTests` | `TenantFeatureSettingsApiTests` | `CustomStaff_MustHavePermissionAndMatchingTrustedScope(permission: False, correctTenant: True, expected: Forbidden)`| RBAC Denial | Denies feature settings modification when staff user lacks the specific write permission. |
 | `PT-19` | `BizConnect.PlatformTenant.IntegrationTests` | `TenantFeatureSettingsApiTests` | `CustomStaff_MustHavePermissionAndMatchingTrustedScope(permission: True, correctTenant: False, expected: Forbidden)`| Tenant Isolation | Denies feature settings modification when staff user attempts cross-tenant manipulation. |
 | `PT-20` | `BizConnect.PlatformTenant.IntegrationTests` | `TenantFeatureSettingsApiTests` | `ExistingMutations_RequireTheirOwnPermission_NotReadPermission` | Permission Guard | Verifies state-changing mutations require dedicated write permissions, not basic read access. |
-| `PT-21` | `BizConnect.PlatformTenant.IntegrationTests` | `TenantOperationsApiTests` | `OverridesUsageLifecycleSupportAndExport_PreserveTenantHistoryAndScope` | Tenant Operations | Verifies tenant usage override, support requests, and data export operations preserve scope. |
+| `PT-21` | `BizConnect.PlatformTenant.IntegrationTests` | `TenantOperationsApiTests` | `PurchasedPlanUsageLifecycleSupport_PreserveTenantHistoryAndScope` | Tenant Operations | Verifies purchased rights, usage, support and lifecycle history preserve scope. |
 | `BP-01` | `BizConnect.BillingPayment.UnitTests` | `RiskWorkflows` | `U1_FinancialLifecycle` | Financial Unit | Validates invoice creation, state transitions (Issued -> Settled -> Archived), and balance integrity. |
 | `BP-02` | `BizConnect.BillingPayment.UnitTests` | `RiskWorkflows` | `U2_ChargeRulePolicy` | CQRS Smoke / Policy| Validates charge rule policies; verifies MediatR dispatch of `IpnCommand` to `IpnCommandHandler`. |
 | `BP-03` | `BizConnect.BillingPayment.UnitTests` | `RiskWorkflows` | `U3_CryptographyAndTransport` | Security / Crypto | Validates MoMo HMAC-SHA256 signature calculation, payload validation, and replay defenses. |
@@ -499,13 +499,13 @@ To produce concise, human-readable documentation across the three Report 5 templ
 | :--- | :--- | :--- | :--- | :---: |
 | `PT-SEL-01` | `AiEntitlementTests.Reconciliation_ExportsResolvedWindow_...` | Issues signed AI entitlement contract following subscription commitment. | 200 OK Signed Contract | **PASS** |
 | `PT-SEL-02` | `AiEntitlementTests.SerializedEvaluation_ObservesTimeAfterLock_...` | Serializes entitlement quota check under row lock; prevents phantom usage. | 200 OK Consistent | **PASS** |
-| `PT-SEL-03` | `AssociationRegistrationApiTests.Approve_CreatesPendingTenant...` | Approves registration, creates pending tenant aggregate, retry is idempotent. | 200 OK Idempotent | **PASS** |
+| `PT-SEL-03` | `AssociationRegistrationApiTests.Retired_registration_review...` | Legacy submission and review HTTP routes are absent. | 404 Not Found | **PASS** |
 | `PT-SEL-04` | `AuthenticationTests.ProtectedSystemEndpoint_RejectsUnauthenticatedRequest`| Rejects unauthenticated requests to protected platform endpoints. | 401 Unauthorized | **PASS** |
 | `PT-SEL-05` | `MediatRSmokeTests.MediatR_ResolvesAndDispatchesCatalogQuery` | CQRS Smoke: dispatches `GetPlansQuery` via `IMediator`, queries catalog store. | 200 OK Plans List | **PASS** |
-| `PT-SEL-06` | `OperationalAccessTests.Expiry_blocks_workspace_at_boundary_...` | Blocks expired tenant access at API boundary while preserving export & renewal.| 403 Forbidden / 200 Export| **PASS** |
+| `PT-SEL-06` | `OperationalAccessTests.Expiry_blocks_workspace_at_boundary_...` | Blocks expired tenant access at API boundary while preserving history, support & renewal.| 403 Forbidden / 200 History| **PASS** |
 | `PT-SEL-07` | `OperationalAccessTests.Suspend_denies_workspace_immediately_...` | Suspends tenant workspace immediately; records versioned audit command. | 403 Workspace Denied | **PASS** |
 | `PT-SEL-08` | `OperationalAccessTests.Mutable_signed_claims_headers_cannot_replace...` | Rejects forged client header claims; enforces real-time IAM authority lookup. | 401 Unauthorized | **PASS** |
-| `PT-SEL-09` | `PostgreSqlConcurrencyTests.Approval_ConcurrentRequests_Produce...` | Concurrent approval requests produce exactly one aggregate and outbox events. | Exactly One Created | **PASS** |
+| `PT-SEL-09` | `PostgreSqlConcurrencyTests.Initial_plan_selection_concurrent...` | Concurrent initial plan selection produces one pending-payment subscription and invoice request. | Exactly One Created | **NOT_VERIFIED** |
 | `PT-SEL-10` | `PostgreSqlOutboxClaimTests.TwoActualDispatchers_OneRemoteCall_...` | Dispatches outbox rows across two workers using `SKIP LOCKED` without locking IAM.| Zero Lock Contention | **PASS** |
 | `PT-SEL-11` | `SubscriptionApiTests.RegistrationThroughFutureTerm_(False, True)` | Extends subscription term for current plan; preserves historical term logs. | 200 OK Term Extended | **PASS** |
 | `PT-SEL-12` | `SubscriptionApiTests.RegistrationThroughFutureTerm_(True, False)` | Upgrades subscription tier with pro-rated billing terms and audit isolation. | 200 OK Tier Upgraded | **PASS** |
@@ -516,7 +516,7 @@ To produce concise, human-readable documentation across the three Report 5 templ
 | `PT-SEL-17` | `TenantFeatureSettingsApiTests.CustomStaff_MustHavePermission... (OK)` | Permits staff user with valid permission and matching tenant scope. | 200 OK | **PASS** |
 | `PT-SEL-18` | `TenantFeatureSettingsApiTests.CustomStaff_MustHavePermission... (NoPerm)`| Denies staff user when lacking specific write permission. | 403 Forbidden | **PASS** |
 | `PT-SEL-19` | `TenantFeatureSettingsApiTests.ExistingMutations_RequireTheirOwnPermission`| Enforces dedicated mutation permissions for state-changing endpoints. | 403 Forbidden | **PASS** |
-| `PT-SEL-20` | `TenantOperationsApiTests.OverridesUsageLifecycleSupportAndExport_...`| Verifies tenant usage override, support requests, and data export preserve scope.| 200 OK Scoped Operations| **PASS** |
+| `PT-SEL-20` | `TenantOperationsApiTests.PurchasedPlanUsageLifecycleSupport_...`| Verifies purchased rights, support and history preserve scope.| 200 OK Scoped Operations| **PASS** |
 
 ### 8.4 Billing & Payment Service Selected Test Set (19 Tests)
 
@@ -532,7 +532,7 @@ To produce concise, human-readable documentation across the three Report 5 templ
 | `BP-SEL-08` | `RiskWorkflows.I10_RefundRacesAndOverRefund` | Prevents concurrent race conditions from issuing duplicate or excessive refunds. | 400 Bad Request | **PASS** |
 | `BP-SEL-09` | `RiskWorkflows.I11_ReconciliationReminderOperations` | Generates financial reconciliation reports and dispatches overdue reminders. | 200 OK Operations | **PASS** |
 | `BP-SEL-10` | `RiskWorkflows.I2_ConfigurationAndServiceAuthority` | Verifies merchant channel credentials, configuration loading, and authority. | 200 OK Authorized | **PASS** |
-| `BP-SEL-11` | `RiskWorkflows.I3_InvoiceSourceIdempotency` | Multiple invoice generation requests with identical source return idempotently.| 200 OK Idempotent | **PASS** |
+| `BP-SEL-11` | `RiskWorkflows.I3_InvoiceSourceIdempotency` | Multiple invoice generation requests with identical source return idempotently.| 404 Not Found | **PASS** |
 | `BP-SEL-12` | `RiskWorkflows.I4_InvoiceLifecycleAuthorization` | Enforces tenant boundary: users cannot view invoices belonging to other orgs. | 403 Forbidden | **PASS** |
 | `BP-SEL-13` | `RiskWorkflows.I5_PaymentLaunchAndQuery` | Creates payment transaction order, returns pay URL, and queries status. | 200 OK Pay URL | **PASS** |
 | `BP-SEL-14` | `RiskWorkflows.I6_VerifiedPartialFullSettlement` | Processes IPN callbacks: settles partial payments and marks fully paid orders. | 200 OK Settled | **PASS** |
@@ -855,7 +855,7 @@ This section supplies the complete structured dataset required to populate the s
 | `TC-PT-17` | Staff user with matching permission can update settings. | Valid staff JWT. | Call `/tenant/feature-settings` with write permission. | Returns HTTP 200 OK; settings updated. | 200 OK | **PASS** |
 | `TC-PT-18` | Staff user lacking write permission is denied access. | Read-only staff JWT. | Call `/tenant/feature-settings` with write payload. | Returns HTTP 403 Forbidden. | 403 Forbidden | **PASS** |
 | `TC-PT-19` | Mutations require specific write permissions, not read access. | Staff with read-only perm. | Attempt to update tenant profile. | Returns HTTP 403 Forbidden. | 403 Forbidden | **PASS** |
-| `TC-PT-20` | Tenant usage override and export preserve tenant scope. | Tenant admin JWT. | Execute data export request. | Exports data belonging strictly to caller's tenant ID. | Tenant scope preserved | **PASS** |
+| `TC-PT-20` | Purchased rights, usage and support preserve tenant scope. | Tenant admin JWT. | Read entitlements/usage and create a support request. | Only authorized tenant data is returned. | Tenant scope preserved | **PASS** |
 
 ### 10.8 Sheet: 'Feature 4 — Billing & Payment Service'
 

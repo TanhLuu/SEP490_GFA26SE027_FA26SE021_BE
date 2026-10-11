@@ -55,6 +55,11 @@ public sealed class PlanVersion
 
     public IReadOnlyCollection<PlanVersionQuota> Quotas => _quotas;
 
+    // NULL marks a legacy purchased version; [] is an explicit policy with no models.
+    public string? AiModelPolicyJson { get; private set; }
+    public IReadOnlyList<PlanAiModel>? AiModels => AiModelPolicyJson is null ? null
+        : System.Text.Json.JsonSerializer.Deserialize<PlanAiModel[]>(AiModelPolicyJson)!;
+
     public static PlanVersion Create(
         Guid planId,
         int versionNo,
@@ -64,7 +69,7 @@ public sealed class PlanVersion
         DateTimeOffset? effectiveTo,
         DateTimeOffset createdAt,
         IEnumerable<Guid> features,
-        IEnumerable<(Guid QuotaId, decimal LimitValue)> quotas)
+        IEnumerable<(Guid QuotaId, decimal LimitValue)> quotas, IEnumerable<PlanAiModel>? aiModels = null)
     {
         Guard.NotEmpty(planId, nameof(PlanId));
         if (versionNo <= 0)
@@ -116,6 +121,15 @@ public sealed class PlanVersion
         version._quotas.AddRange(quotaItems.Select(item =>
             new PlanVersionQuota(version.PlanVersionId, item.QuotaId, item.LimitValue)));
 
+        if (aiModels is not null)
+        {
+            var models = aiModels.ToArray();
+            if (models.Length > 8 || models.Distinct().Count() != models.Length || models.Any(m => m is null ||
+                !System.Text.RegularExpressions.Regex.IsMatch(m.ProviderCode ?? "", "^[A-Za-z0-9._:-]{1,64}$") ||
+                !System.Text.RegularExpressions.Regex.IsMatch(m.ModelCode ?? "", "^[A-Za-z0-9._:-]{1,64}$")))
+                throw new DomainValidationException("Choose up to eight distinct AI model references.");
+            version.AiModelPolicyJson = System.Text.Json.JsonSerializer.Serialize(models);
+        }
         return version;
     }
 

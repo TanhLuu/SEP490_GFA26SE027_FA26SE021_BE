@@ -1,5 +1,26 @@
 # Platform & Tenant API Contract for Frontend
 
+## Current association onboarding — 2026-10-11
+
+Only SUPER_ADMIN creates an association using `POST /api/admin/tenants`.
+The request contains `clientRequestId`, `legalName`, optional `shortName`, `contactEmail`,
+optional `contactPhone`/`addressText`, `administratorEmail` and `administratorName`.
+Response 201: `tenantId`, `registrationId`, `administratorAccountId`, `emailAccepted`.
+No plan is chosen during creation. IAM provisions the administrator and sends the existing
+temporary-password email flow. The local association is PENDING.
+
+The assigned administrator discovers their owned approved records using the existing `mine`
+and `mine/page` APIs, then selects a plan using
+`POST /api/association-registrations/{id}/select-plan` with `{planVersionId}`.
+The subscription is PENDING_PAYMENT. Existing initial-invoice/payment-intent APIs and trusted
+Billing payment/provisioning determine activation; clients cannot activate by changing local state.
+
+The admin registration queue/detail/review APIs and applicant create/update/submit/withdraw/document/
+information-response APIs have been removed. Existing registration/history data remain for ownership,
+initial billing and historical compatibility. No database schema change is required.
+SA uses `/admin/tenants`; old Web review URLs redirect there without calling review APIs.
+The list filters TenantStatus (PENDING, PROVISIONING, ACTIVE, CLOSING, CLOSED), not legacy registration status.
+
 ## PT-06 / PT-07 supplement — 2026-10-03
 
 Tenant API policy requires authentication; the application authorizer then checks the
@@ -8,7 +29,7 @@ Unknown permission identifiers are denied. Request bodies cannot override tenant
 SUPER_ADMIN retains its existing bypass on tenant APIs. ASSOCIATION_ADMIN in the matching
 tenant retains all baseline permissions below even without permission claims (transitional
 compatibility). Other/custom roles require explicit repeated `permission` claims plus the
-matching `tenant_id`. Admin-only catalog, lifecycle and override APIs remain SUPER_ADMIN-only.
+matching `tenant_id`. Admin-only catalog and lifecycle APIs remain SUPER_ADMIN-only.
 Support changes here concern authorization only, not its workflow or history.
 
 | Tenant operation | Required permission |
@@ -23,17 +44,16 @@ Support changes here concern authorization only, not its workflow or history.
 | POST subscription renew/change-plan/cancel | TENANT_SUBSCRIPTION_MANAGE |
 | GET support requests/list/page/detail | TENANT_SUPPORT_READ |
 | POST support request / POST cancel request | TENANT_SUPPORT_CREATE / TENANT_SUPPORT_CANCEL |
-| GET exports/list/detail / POST export request | TENANT_EXPORT_READ / TENANT_EXPORT_REQUEST |
 
 Feature response rules:
 
-- `platformEnabled` = current plan baseline plus effective SuperAdmin override.
+- `platformEnabled` = current purchased PlanVersion baseline.
 - `tenantEnabled` = explicit BOOLEAN preference, otherwise **true**.
 - `operationalEnabled` = tenant ACTIVE AND platformEnabled AND tenantEnabled.
 - Legacy `isEnabled` remains equal to platformEnabled for backward compatibility.
   Clients deciding whether a feature can operate must use operationalEnabled.
-- `source` remains PLAN or OVERRIDE and describes entitlement, not preference.
-  Existing overrideId/effectiveFrom/effectiveTo metadata remains unchanged.
+- `source` is PLAN (BASIC for core membership) and describes entitlement, not preference.
+  Legacy overrideId/effectiveFrom/effectiveTo fields are null.
 - Preferences use only existing TenantSetting: `feature.<canonical FeatureDefinition.Code>.enabled`,
   ValueType BOOLEAN and string value `"true"` or `"false"`. Reads/activation create no rows.
 - Generic PUT settings rejects the entire reserved `feature.` namespace with 400,
@@ -109,8 +129,7 @@ and missing-permission requests return 403 before disclosing resource existence.
 ```
 
 Toggle an entitled feature false/true and verify platformEnabled never changes. Verify a
-denying override cannot be bypassed, an allowing override supplies entitlement even if the
-plan baseline is false, and SUSPENDED tenants are not operational and cannot mutate preference.
+legacy override cannot grant/revoke purchased rights, and CLOSING/CLOSED tenants are not operational and cannot mutate preference.
 A denied enable returns:
 
 ```json
@@ -122,14 +141,14 @@ A denied enable returns:
 ```
 
 Try generic settings with feature.VOTING.enabled (also mixed case/whitespace): expect 400
-and no new row. Check plan/override values and history remain intact after preference changes.
+and no new row. Check purchased plan values and historical rows remain intact after preference changes.
 No tables, migrations, IAM records, custom-role APIs or revocation semantics are added.
 
 ## 1. Overview
 
 Baseline Phase 7 — 2026-10-01. Routes, DTO fields, enum values and success codes below are taken from the implementation's generated OpenAPI contract. Examples are mock fixtures, not real accounts or objects.
 
-Service owns plan catalog, association registration, tenant lifecycle/workspace, subscription periods, entitlements, support metadata and export metadata.
+Service owns plan catalog, association registration, tenant lifecycle/workspace, subscription periods, entitlements, support metadata.
 Direct local base: `http://localhost:5201`; routes begin with `/api`.
 Gateway route: `{gateway-base}/platform-tenant/api/...` (Ocelot removes `/platform-tenant`).
 Swagger is available in Development at `/swagger`; health routes are `/health`, `/health/live`, `/health/ready`.
@@ -202,9 +221,8 @@ The implementation uses `CatalogStatus` for both plan/feature status; there is n
 - `InformationRequestStatus`: `OPEN`, `RESPONDED`, `CLOSED`, `CANCELLED`.
 - `SubscriptionOperation`: `INITIAL`, `RENEW`, `CHANGE_PLAN`.
 - `SupportRequestStatus`: `OPEN`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`, `CANCELLED`.
-- `TenantExportPackageStatus`: `REQUESTED`, `GENERATING`, `READY`, `DOWNLOADED`, `EXPIRED`, `FAILED`.
 - `TenantSettingValueType`: `STRING`, `BOOLEAN`, `NUMBER`, `JSON`.
-- `TenantStatus`: `PENDING`, `PROVISIONING`, `ACTIVE`, `SUSPENDED`, `CLOSING`, `CLOSED`.
+- `TenantStatus`: `PENDING`, `PROVISIONING`, `ACTIVE`, `CLOSING`, `CLOSED`.
 - `TenantSubscriptionStatus`: `PENDING_PAYMENT`, `ACTIVE`, `PAST_DUE`, `SUSPENDED`, `CANCELLED`, `EXPIRED`.
 
 ## 5. Platform Plans
@@ -646,545 +664,6 @@ Errors: `401`, `404`, `400`, `403`, `409` (common possibilities; see validation 
 
 ## 6. Association Registration
 
-### GET /api/admin/association-registrations
-
-Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: Applicant endpoints enforce submittedByAccountId ownership; IDs in URL must refer to an owned request (otherwise 404). LegalName max 255, shortName 100, emails 320, phone 30, representativeName 150. RequestedPlanVersionId required before submit and must be selectable. Update/document mutation only in editable states; review/approval require workflow preconditions. Approval is idempotent. Page/pageSize: >=1 / 1..100.
-
-Path/query: `status` (query, optional); `submittedFrom` (query, optional); `submittedTo` (query, optional); `page` (query, optional, default 1); `pageSize` (query, optional, default 20).
-
-Request: no body
-
-Response: **200** — `AssociationRegistrationListItemResponsePagedResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "items": [
-    {
-      "associationRegistrationId": "77777777-7777-4777-8777-777777777777",
-      "submittedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "legalName": "Sample Association",
-      "shortName": null,
-      "status": "DRAFT",
-      "requestedPlanVersion": {
-        "planVersionId": "33333333-3333-4333-8333-333333333333",
-        "planId": "22222222-2222-4222-8222-222222222222",
-        "planCode": "Example",
-        "planName": "Example",
-        "versionNo": 1,
-        "priceAmount": 1000,
-        "billingPeriod": "MONTHLY",
-        "effectiveFrom": "2026-10-01T00:00:00Z",
-        "effectiveTo": null
-      },
-      "submittedAt": null,
-      "createdAt": "2026-10-01T00:00:00Z",
-      "updatedAt": "2026-10-01T00:00:00Z",
-      "version": 1
-    }
-  ],
-  "page": 1,
-  "pageSize": 1,
-  "totalCount": 1,
-  "totalPages": 1
-}
-```
-
-Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation rules for triggers). 
-
-### GET /api/admin/association-registrations/{id}
-
-Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: Applicant endpoints enforce submittedByAccountId ownership; IDs in URL must refer to an owned request (otherwise 404). LegalName max 255, shortName 100, emails 320, phone 30, representativeName 150. RequestedPlanVersionId required before submit and must be selectable. Update/document mutation only in editable states; review/approval require workflow preconditions. Approval is idempotent. Page/pageSize: >=1 / 1..100.
-
-Path/query: `id` (path, required).
-
-Request: no body
-
-Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "associationRegistrationId": "77777777-7777-4777-8777-777777777777",
-  "submittedByAccountId": "77777777-7777-4777-8777-777777777777",
-  "legalName": "Sample Association",
-  "shortName": null,
-  "contactEmail": "contact@example.test",
-  "contactPhone": null,
-  "addressText": null,
-  "representativeName": "Representative",
-  "representativeEmail": "representative@example.test",
-  "requestedPlanVersion": {
-    "planVersionId": "33333333-3333-4333-8333-333333333333",
-    "planId": "22222222-2222-4222-8222-222222222222",
-    "planCode": "Example",
-    "planName": "Example",
-    "versionNo": 1,
-    "priceAmount": 1000,
-    "billingPeriod": "MONTHLY",
-    "effectiveFrom": "2026-10-01T00:00:00Z",
-    "effectiveTo": null
-  },
-  "status": "DRAFT",
-  "approvedTenantId": null,
-  "submittedAt": null,
-  "reviewedAt": null,
-  "reviewedByAccountId": null,
-  "rejectionReason": null,
-  "createdAt": "2026-10-01T00:00:00Z",
-  "updatedAt": "2026-10-01T00:00:00Z",
-  "version": 1,
-  "documents": [
-    {
-      "associationRegistrationDocumentId": "77777777-7777-4777-8777-777777777777",
-      "documentType": "REGISTRATION_CERTIFICATE",
-      "fileName": "registration.pdf",
-      "objectKey": "registration/documents/example.pdf",
-      "mimeType": null,
-      "checksum": null,
-      "uploadedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "createdAt": "2026-10-01T00:00:00Z"
-    }
-  ],
-  "informationRequests": [
-    {
-      "informationRequestId": "77777777-7777-4777-8777-777777777777",
-      "requestedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "requestMessage": "Example",
-      "status": "OPEN",
-      "requestedAt": "2026-10-01T00:00:00Z",
-      "respondedAt": null,
-      "responseMessage": null,
-      "closedAt": null
-    }
-  ],
-  "history": [
-    {
-      "associationRegistrationHistoryId": "77777777-7777-4777-8777-777777777777",
-      "fromStatus": "DRAFT",
-      "toStatus": "DRAFT",
-      "reason": null,
-      "changedByAccountId": null,
-      "changedAt": "2026-10-01T00:00:00Z"
-    }
-  ]
-}
-```
-
-Errors: `404`, `400`, `401`, `403`, `409` (common possibilities; see validation rules for triggers). 
-
-### POST /api/admin/association-registrations/{id}/start-review
-
-Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: Applicant endpoints enforce submittedByAccountId ownership; IDs in URL must refer to an owned request (otherwise 404). LegalName max 255, shortName 100, emails 320, phone 30, representativeName 150. RequestedPlanVersionId required before submit and must be selectable. Update/document mutation only in editable states; review/approval require workflow preconditions. Approval is idempotent. Page/pageSize: >=1 / 1..100.
-
-Path/query: `id` (path, required).
-
-Request: no body
-
-Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "associationRegistrationId": "77777777-7777-4777-8777-777777777777",
-  "submittedByAccountId": "77777777-7777-4777-8777-777777777777",
-  "legalName": "Sample Association",
-  "shortName": null,
-  "contactEmail": "contact@example.test",
-  "contactPhone": null,
-  "addressText": null,
-  "representativeName": "Representative",
-  "representativeEmail": "representative@example.test",
-  "requestedPlanVersion": {
-    "planVersionId": "33333333-3333-4333-8333-333333333333",
-    "planId": "22222222-2222-4222-8222-222222222222",
-    "planCode": "Example",
-    "planName": "Example",
-    "versionNo": 1,
-    "priceAmount": 1000,
-    "billingPeriod": "MONTHLY",
-    "effectiveFrom": "2026-10-01T00:00:00Z",
-    "effectiveTo": null
-  },
-  "status": "DRAFT",
-  "approvedTenantId": null,
-  "submittedAt": null,
-  "reviewedAt": null,
-  "reviewedByAccountId": null,
-  "rejectionReason": null,
-  "createdAt": "2026-10-01T00:00:00Z",
-  "updatedAt": "2026-10-01T00:00:00Z",
-  "version": 1,
-  "documents": [
-    {
-      "associationRegistrationDocumentId": "77777777-7777-4777-8777-777777777777",
-      "documentType": "REGISTRATION_CERTIFICATE",
-      "fileName": "registration.pdf",
-      "objectKey": "registration/documents/example.pdf",
-      "mimeType": null,
-      "checksum": null,
-      "uploadedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "createdAt": "2026-10-01T00:00:00Z"
-    }
-  ],
-  "informationRequests": [
-    {
-      "informationRequestId": "77777777-7777-4777-8777-777777777777",
-      "requestedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "requestMessage": "Example",
-      "status": "OPEN",
-      "requestedAt": "2026-10-01T00:00:00Z",
-      "respondedAt": null,
-      "responseMessage": null,
-      "closedAt": null
-    }
-  ],
-  "history": [
-    {
-      "associationRegistrationHistoryId": "77777777-7777-4777-8777-777777777777",
-      "fromStatus": "DRAFT",
-      "toStatus": "DRAFT",
-      "reason": null,
-      "changedByAccountId": null,
-      "changedAt": "2026-10-01T00:00:00Z"
-    }
-  ]
-}
-```
-
-Errors: `404`, `409`, `400`, `401`, `403` (common possibilities; see validation rules for triggers). 
-
-### POST /api/admin/association-registrations/{id}/request-information
-
-Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: Applicant endpoints enforce submittedByAccountId ownership; IDs in URL must refer to an owned request (otherwise 404). LegalName max 255, shortName 100, emails 320, phone 30, representativeName 150. RequestedPlanVersionId required before submit and must be selectable. Update/document mutation only in editable states; review/approval require workflow preconditions. Approval is idempotent. Page/pageSize: >=1 / 1..100.
-
-Path/query: `id` (path, required).
-
-Request — `RequestRegistrationInformationRequest`: 
-
-```json
-{
-  "message": "Please provide the requested details."
-}
-```
-
-Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "associationRegistrationId": "77777777-7777-4777-8777-777777777777",
-  "submittedByAccountId": "77777777-7777-4777-8777-777777777777",
-  "legalName": "Sample Association",
-  "shortName": null,
-  "contactEmail": "contact@example.test",
-  "contactPhone": null,
-  "addressText": null,
-  "representativeName": "Representative",
-  "representativeEmail": "representative@example.test",
-  "requestedPlanVersion": {
-    "planVersionId": "33333333-3333-4333-8333-333333333333",
-    "planId": "22222222-2222-4222-8222-222222222222",
-    "planCode": "Example",
-    "planName": "Example",
-    "versionNo": 1,
-    "priceAmount": 1000,
-    "billingPeriod": "MONTHLY",
-    "effectiveFrom": "2026-10-01T00:00:00Z",
-    "effectiveTo": null
-  },
-  "status": "DRAFT",
-  "approvedTenantId": null,
-  "submittedAt": null,
-  "reviewedAt": null,
-  "reviewedByAccountId": null,
-  "rejectionReason": null,
-  "createdAt": "2026-10-01T00:00:00Z",
-  "updatedAt": "2026-10-01T00:00:00Z",
-  "version": 1,
-  "documents": [
-    {
-      "associationRegistrationDocumentId": "77777777-7777-4777-8777-777777777777",
-      "documentType": "REGISTRATION_CERTIFICATE",
-      "fileName": "registration.pdf",
-      "objectKey": "registration/documents/example.pdf",
-      "mimeType": null,
-      "checksum": null,
-      "uploadedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "createdAt": "2026-10-01T00:00:00Z"
-    }
-  ],
-  "informationRequests": [
-    {
-      "informationRequestId": "77777777-7777-4777-8777-777777777777",
-      "requestedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "requestMessage": "Example",
-      "status": "OPEN",
-      "requestedAt": "2026-10-01T00:00:00Z",
-      "respondedAt": null,
-      "responseMessage": null,
-      "closedAt": null
-    }
-  ],
-  "history": [
-    {
-      "associationRegistrationHistoryId": "77777777-7777-4777-8777-777777777777",
-      "fromStatus": "DRAFT",
-      "toStatus": "DRAFT",
-      "reason": null,
-      "changedByAccountId": null,
-      "changedAt": "2026-10-01T00:00:00Z"
-    }
-  ]
-}
-```
-
-Errors: `400`, `404`, `409`, `401`, `403` (common possibilities; see validation rules for triggers). 
-
-### POST /api/admin/association-registrations/{id}/reject
-
-Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: Applicant endpoints enforce submittedByAccountId ownership; IDs in URL must refer to an owned request (otherwise 404). LegalName max 255, shortName 100, emails 320, phone 30, representativeName 150. RequestedPlanVersionId required before submit and must be selectable. Update/document mutation only in editable states; review/approval require workflow preconditions. Approval is idempotent. Page/pageSize: >=1 / 1..100.
-
-Path/query: `id` (path, required).
-
-Request — `RejectAssociationRegistrationRequest`: 
-
-```json
-{
-  "reason": "Business reason"
-}
-```
-
-Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "associationRegistrationId": "77777777-7777-4777-8777-777777777777",
-  "submittedByAccountId": "77777777-7777-4777-8777-777777777777",
-  "legalName": "Sample Association",
-  "shortName": null,
-  "contactEmail": "contact@example.test",
-  "contactPhone": null,
-  "addressText": null,
-  "representativeName": "Representative",
-  "representativeEmail": "representative@example.test",
-  "requestedPlanVersion": {
-    "planVersionId": "33333333-3333-4333-8333-333333333333",
-    "planId": "22222222-2222-4222-8222-222222222222",
-    "planCode": "Example",
-    "planName": "Example",
-    "versionNo": 1,
-    "priceAmount": 1000,
-    "billingPeriod": "MONTHLY",
-    "effectiveFrom": "2026-10-01T00:00:00Z",
-    "effectiveTo": null
-  },
-  "status": "DRAFT",
-  "approvedTenantId": null,
-  "submittedAt": null,
-  "reviewedAt": null,
-  "reviewedByAccountId": null,
-  "rejectionReason": null,
-  "createdAt": "2026-10-01T00:00:00Z",
-  "updatedAt": "2026-10-01T00:00:00Z",
-  "version": 1,
-  "documents": [
-    {
-      "associationRegistrationDocumentId": "77777777-7777-4777-8777-777777777777",
-      "documentType": "REGISTRATION_CERTIFICATE",
-      "fileName": "registration.pdf",
-      "objectKey": "registration/documents/example.pdf",
-      "mimeType": null,
-      "checksum": null,
-      "uploadedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "createdAt": "2026-10-01T00:00:00Z"
-    }
-  ],
-  "informationRequests": [
-    {
-      "informationRequestId": "77777777-7777-4777-8777-777777777777",
-      "requestedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "requestMessage": "Example",
-      "status": "OPEN",
-      "requestedAt": "2026-10-01T00:00:00Z",
-      "respondedAt": null,
-      "responseMessage": null,
-      "closedAt": null
-    }
-  ],
-  "history": [
-    {
-      "associationRegistrationHistoryId": "77777777-7777-4777-8777-777777777777",
-      "fromStatus": "DRAFT",
-      "toStatus": "DRAFT",
-      "reason": null,
-      "changedByAccountId": null,
-      "changedAt": "2026-10-01T00:00:00Z"
-    }
-  ]
-}
-```
-
-Errors: `400`, `404`, `409`, `401`, `403` (common possibilities; see validation rules for triggers). 
-
-### POST /api/admin/association-registrations/{id}/approve
-
-Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: Applicant endpoints enforce submittedByAccountId ownership; IDs in URL must refer to an owned request (otherwise 404). LegalName max 255, shortName 100, emails 320, phone 30, representativeName 150. RequestedPlanVersionId required before submit and must be selectable. Update/document mutation only in editable states; review/approval require workflow preconditions. Approval is idempotent. Page/pageSize: >=1 / 1..100.
-
-Path/query: `id` (path, required).
-
-Request: no body
-
-Response: **200** — `AssociationRegistrationApprovalResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "associationRegistrationId": "77777777-7777-4777-8777-777777777777",
-  "registrationStatus": "DRAFT",
-  "approvedAt": "2026-10-01T00:00:00Z",
-  "tenant": {
-    "tenantId": "11111111-1111-4111-8111-111111111111",
-    "tenantCode": "Example",
-    "legalName": "Sample Association",
-    "status": "PENDING",
-    "timezone": "Example",
-    "locale": "Example",
-    "createdAt": "2026-10-01T00:00:00Z",
-    "updatedAt": "2026-10-01T00:00:00Z",
-    "version": 1,
-    "currentSubscription": {
-      "subscriptionId": "66666666-6666-4666-8666-666666666666",
-      "planVersionId": "33333333-3333-4333-8333-333333333333",
-      "status": "PENDING_PAYMENT",
-      "startsAt": "2026-10-01T00:00:00Z",
-      "endsAt": "2026-11-01T00:00:00Z",
-      "autoRenew": false,
-      "billingInvoiceId": null,
-      "createdAt": "2026-10-01T00:00:00Z",
-      "updatedAt": "2026-10-01T00:00:00Z",
-      "version": 1
-    }
-  },
-  "subscription": {
-    "subscriptionId": "66666666-6666-4666-8666-666666666666",
-    "planVersionId": "33333333-3333-4333-8333-333333333333",
-    "status": "PENDING_PAYMENT",
-    "startsAt": "2026-10-01T00:00:00Z",
-    "endsAt": "2026-11-01T00:00:00Z",
-    "autoRenew": false,
-    "billingInvoiceId": null,
-    "createdAt": "2026-10-01T00:00:00Z",
-    "updatedAt": "2026-10-01T00:00:00Z",
-    "version": 1
-  }
-}
-```
-
-Errors: `404`, `409`, `400`, `401`, `403` (common possibilities; see validation rules for triggers). 
-
-### POST /api/association-registrations
-
-Role: Authenticated (applicant ownership where applicable). Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: Applicant endpoints enforce submittedByAccountId ownership; IDs in URL must refer to an owned request (otherwise 404). LegalName max 255, shortName 100, emails 320, phone 30, representativeName 150. RequestedPlanVersionId required before submit and must be selectable. Update/document mutation only in editable states; review/approval require workflow preconditions. Approval is idempotent. Page/pageSize: >=1 / 1..100.
-
-Path/query: none.
-
-Request — `CreateAssociationRegistrationRequest`: 
-
-```json
-{
-  "legalName": "Sample Association",
-  "shortName": null,
-  "contactEmail": "contact@example.test",
-  "contactPhone": null,
-  "addressText": null,
-  "representativeName": "Representative",
-  "representativeEmail": "representative@example.test",
-  "requestedPlanVersionId": "33333333-3333-4333-8333-333333333333"
-}
-```
-
-Response: **201** — `AssociationRegistrationResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "associationRegistrationId": "77777777-7777-4777-8777-777777777777",
-  "submittedByAccountId": "77777777-7777-4777-8777-777777777777",
-  "legalName": "Sample Association",
-  "shortName": null,
-  "contactEmail": "contact@example.test",
-  "contactPhone": null,
-  "addressText": null,
-  "representativeName": "Representative",
-  "representativeEmail": "representative@example.test",
-  "requestedPlanVersion": {
-    "planVersionId": "33333333-3333-4333-8333-333333333333",
-    "planId": "22222222-2222-4222-8222-222222222222",
-    "planCode": "Example",
-    "planName": "Example",
-    "versionNo": 1,
-    "priceAmount": 1000,
-    "billingPeriod": "MONTHLY",
-    "effectiveFrom": "2026-10-01T00:00:00Z",
-    "effectiveTo": null
-  },
-  "status": "DRAFT",
-  "approvedTenantId": null,
-  "submittedAt": null,
-  "reviewedAt": null,
-  "reviewedByAccountId": null,
-  "rejectionReason": null,
-  "createdAt": "2026-10-01T00:00:00Z",
-  "updatedAt": "2026-10-01T00:00:00Z",
-  "version": 1,
-  "documents": [
-    {
-      "associationRegistrationDocumentId": "77777777-7777-4777-8777-777777777777",
-      "documentType": "REGISTRATION_CERTIFICATE",
-      "fileName": "registration.pdf",
-      "objectKey": "registration/documents/example.pdf",
-      "mimeType": null,
-      "checksum": null,
-      "uploadedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "createdAt": "2026-10-01T00:00:00Z"
-    }
-  ],
-  "informationRequests": [
-    {
-      "informationRequestId": "77777777-7777-4777-8777-777777777777",
-      "requestedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "requestMessage": "Example",
-      "status": "OPEN",
-      "requestedAt": "2026-10-01T00:00:00Z",
-      "respondedAt": null,
-      "responseMessage": null,
-      "closedAt": null
-    }
-  ],
-  "history": [
-    {
-      "associationRegistrationHistoryId": "77777777-7777-4777-8777-777777777777",
-      "fromStatus": "DRAFT",
-      "toStatus": "DRAFT",
-      "reason": null,
-      "changedByAccountId": null,
-      "changedAt": "2026-10-01T00:00:00Z"
-    }
-  ]
-}
-```
-
-Errors: `400`, `401`, `403`, `404`, `503`, `409` (common possibilities; see validation rules for triggers). Copy the returned resource ID for later operations.
-
 ### GET /api/association-registrations/mine
 
 Role: Authenticated (applicant ownership where applicable). Platform admin or applicant ownership applies; no body-supplied tenant scope.
@@ -1308,410 +787,6 @@ Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-depen
 
 Errors: `401`, `404`, `400`, `403`, `409` (common possibilities; see validation rules for triggers). 
 
-### PUT /api/association-registrations/{id}
-
-Role: Authenticated (applicant ownership where applicable). Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: Applicant endpoints enforce submittedByAccountId ownership; IDs in URL must refer to an owned request (otherwise 404). LegalName max 255, shortName 100, emails 320, phone 30, representativeName 150. RequestedPlanVersionId required before submit and must be selectable. Update/document mutation only in editable states; review/approval require workflow preconditions. Approval is idempotent. Page/pageSize: >=1 / 1..100.
-
-Path/query: `id` (path, required).
-
-Request — `UpdateAssociationRegistrationRequest`: 
-
-```json
-{
-  "legalName": "Sample Association",
-  "shortName": null,
-  "contactEmail": "contact@example.test",
-  "contactPhone": null,
-  "addressText": null,
-  "representativeName": "Representative",
-  "representativeEmail": "representative@example.test",
-  "requestedPlanVersionId": "33333333-3333-4333-8333-333333333333"
-}
-```
-
-Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "associationRegistrationId": "77777777-7777-4777-8777-777777777777",
-  "submittedByAccountId": "77777777-7777-4777-8777-777777777777",
-  "legalName": "Sample Association",
-  "shortName": null,
-  "contactEmail": "contact@example.test",
-  "contactPhone": null,
-  "addressText": null,
-  "representativeName": "Representative",
-  "representativeEmail": "representative@example.test",
-  "requestedPlanVersion": {
-    "planVersionId": "33333333-3333-4333-8333-333333333333",
-    "planId": "22222222-2222-4222-8222-222222222222",
-    "planCode": "Example",
-    "planName": "Example",
-    "versionNo": 1,
-    "priceAmount": 1000,
-    "billingPeriod": "MONTHLY",
-    "effectiveFrom": "2026-10-01T00:00:00Z",
-    "effectiveTo": null
-  },
-  "status": "DRAFT",
-  "approvedTenantId": null,
-  "submittedAt": null,
-  "reviewedAt": null,
-  "reviewedByAccountId": null,
-  "rejectionReason": null,
-  "createdAt": "2026-10-01T00:00:00Z",
-  "updatedAt": "2026-10-01T00:00:00Z",
-  "version": 1,
-  "documents": [
-    {
-      "associationRegistrationDocumentId": "77777777-7777-4777-8777-777777777777",
-      "documentType": "REGISTRATION_CERTIFICATE",
-      "fileName": "registration.pdf",
-      "objectKey": "registration/documents/example.pdf",
-      "mimeType": null,
-      "checksum": null,
-      "uploadedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "createdAt": "2026-10-01T00:00:00Z"
-    }
-  ],
-  "informationRequests": [
-    {
-      "informationRequestId": "77777777-7777-4777-8777-777777777777",
-      "requestedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "requestMessage": "Example",
-      "status": "OPEN",
-      "requestedAt": "2026-10-01T00:00:00Z",
-      "respondedAt": null,
-      "responseMessage": null,
-      "closedAt": null
-    }
-  ],
-  "history": [
-    {
-      "associationRegistrationHistoryId": "77777777-7777-4777-8777-777777777777",
-      "fromStatus": "DRAFT",
-      "toStatus": "DRAFT",
-      "reason": null,
-      "changedByAccountId": null,
-      "changedAt": "2026-10-01T00:00:00Z"
-    }
-  ]
-}
-```
-
-Errors: `400`, `404`, `409`, `401`, `403` (common possibilities; see validation rules for triggers). 
-
-### POST /api/association-registrations/{id}/submit
-
-Role: Authenticated (applicant ownership where applicable). Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: Applicant endpoints enforce submittedByAccountId ownership; IDs in URL must refer to an owned request (otherwise 404). LegalName max 255, shortName 100, emails 320, phone 30, representativeName 150. RequestedPlanVersionId required before submit and must be selectable. Update/document mutation only in editable states; review/approval require workflow preconditions. Approval is idempotent. Page/pageSize: >=1 / 1..100.
-
-Path/query: `id` (path, required).
-
-Request: no body
-
-Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "associationRegistrationId": "77777777-7777-4777-8777-777777777777",
-  "submittedByAccountId": "77777777-7777-4777-8777-777777777777",
-  "legalName": "Sample Association",
-  "shortName": null,
-  "contactEmail": "contact@example.test",
-  "contactPhone": null,
-  "addressText": null,
-  "representativeName": "Representative",
-  "representativeEmail": "representative@example.test",
-  "requestedPlanVersion": {
-    "planVersionId": "33333333-3333-4333-8333-333333333333",
-    "planId": "22222222-2222-4222-8222-222222222222",
-    "planCode": "Example",
-    "planName": "Example",
-    "versionNo": 1,
-    "priceAmount": 1000,
-    "billingPeriod": "MONTHLY",
-    "effectiveFrom": "2026-10-01T00:00:00Z",
-    "effectiveTo": null
-  },
-  "status": "DRAFT",
-  "approvedTenantId": null,
-  "submittedAt": null,
-  "reviewedAt": null,
-  "reviewedByAccountId": null,
-  "rejectionReason": null,
-  "createdAt": "2026-10-01T00:00:00Z",
-  "updatedAt": "2026-10-01T00:00:00Z",
-  "version": 1,
-  "documents": [
-    {
-      "associationRegistrationDocumentId": "77777777-7777-4777-8777-777777777777",
-      "documentType": "REGISTRATION_CERTIFICATE",
-      "fileName": "registration.pdf",
-      "objectKey": "registration/documents/example.pdf",
-      "mimeType": null,
-      "checksum": null,
-      "uploadedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "createdAt": "2026-10-01T00:00:00Z"
-    }
-  ],
-  "informationRequests": [
-    {
-      "informationRequestId": "77777777-7777-4777-8777-777777777777",
-      "requestedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "requestMessage": "Example",
-      "status": "OPEN",
-      "requestedAt": "2026-10-01T00:00:00Z",
-      "respondedAt": null,
-      "responseMessage": null,
-      "closedAt": null
-    }
-  ],
-  "history": [
-    {
-      "associationRegistrationHistoryId": "77777777-7777-4777-8777-777777777777",
-      "fromStatus": "DRAFT",
-      "toStatus": "DRAFT",
-      "reason": null,
-      "changedByAccountId": null,
-      "changedAt": "2026-10-01T00:00:00Z"
-    }
-  ]
-}
-```
-
-Errors: `400`, `404`, `409`, `503`, `401`, `403` (common possibilities; see validation rules for triggers). 
-
-### POST /api/association-registrations/{id}/withdraw
-
-Role: Authenticated (applicant ownership where applicable). Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: Applicant endpoints enforce submittedByAccountId ownership; IDs in URL must refer to an owned request (otherwise 404). LegalName max 255, shortName 100, emails 320, phone 30, representativeName 150. RequestedPlanVersionId required before submit and must be selectable. Update/document mutation only in editable states; review/approval require workflow preconditions. Approval is idempotent. Page/pageSize: >=1 / 1..100.
-
-Path/query: `id` (path, required).
-
-Request — `WithdrawAssociationRegistrationRequest`: 
-
-```json
-{
-  "reason": null
-}
-```
-
-Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "associationRegistrationId": "77777777-7777-4777-8777-777777777777",
-  "submittedByAccountId": "77777777-7777-4777-8777-777777777777",
-  "legalName": "Sample Association",
-  "shortName": null,
-  "contactEmail": "contact@example.test",
-  "contactPhone": null,
-  "addressText": null,
-  "representativeName": "Representative",
-  "representativeEmail": "representative@example.test",
-  "requestedPlanVersion": {
-    "planVersionId": "33333333-3333-4333-8333-333333333333",
-    "planId": "22222222-2222-4222-8222-222222222222",
-    "planCode": "Example",
-    "planName": "Example",
-    "versionNo": 1,
-    "priceAmount": 1000,
-    "billingPeriod": "MONTHLY",
-    "effectiveFrom": "2026-10-01T00:00:00Z",
-    "effectiveTo": null
-  },
-  "status": "DRAFT",
-  "approvedTenantId": null,
-  "submittedAt": null,
-  "reviewedAt": null,
-  "reviewedByAccountId": null,
-  "rejectionReason": null,
-  "createdAt": "2026-10-01T00:00:00Z",
-  "updatedAt": "2026-10-01T00:00:00Z",
-  "version": 1,
-  "documents": [
-    {
-      "associationRegistrationDocumentId": "77777777-7777-4777-8777-777777777777",
-      "documentType": "REGISTRATION_CERTIFICATE",
-      "fileName": "registration.pdf",
-      "objectKey": "registration/documents/example.pdf",
-      "mimeType": null,
-      "checksum": null,
-      "uploadedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "createdAt": "2026-10-01T00:00:00Z"
-    }
-  ],
-  "informationRequests": [
-    {
-      "informationRequestId": "77777777-7777-4777-8777-777777777777",
-      "requestedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "requestMessage": "Example",
-      "status": "OPEN",
-      "requestedAt": "2026-10-01T00:00:00Z",
-      "respondedAt": null,
-      "responseMessage": null,
-      "closedAt": null
-    }
-  ],
-  "history": [
-    {
-      "associationRegistrationHistoryId": "77777777-7777-4777-8777-777777777777",
-      "fromStatus": "DRAFT",
-      "toStatus": "DRAFT",
-      "reason": null,
-      "changedByAccountId": null,
-      "changedAt": "2026-10-01T00:00:00Z"
-    }
-  ]
-}
-```
-
-Errors: `404`, `409`, `400`, `401`, `403` (common possibilities; see validation rules for triggers). 
-
-### POST /api/association-registrations/{id}/documents
-
-Role: Authenticated (applicant ownership where applicable). Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: Applicant endpoints enforce submittedByAccountId ownership; IDs in URL must refer to an owned request (otherwise 404). LegalName max 255, shortName 100, emails 320, phone 30, representativeName 150. RequestedPlanVersionId required before submit and must be selectable. Update/document mutation only in editable states; review/approval require workflow preconditions. Approval is idempotent. Page/pageSize: >=1 / 1..100.
-
-Path/query: `id` (path, required).
-
-Request — `AddAssociationRegistrationDocumentRequest`: 
-
-```json
-{
-  "documentType": "REGISTRATION_CERTIFICATE",
-  "fileName": "registration.pdf",
-  "objectKey": "registration/documents/example.pdf",
-  "mimeType": null,
-  "checksum": null
-}
-```
-
-Response: **201** — `AssociationRegistrationDocumentResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "associationRegistrationDocumentId": "77777777-7777-4777-8777-777777777777",
-  "documentType": "REGISTRATION_CERTIFICATE",
-  "fileName": "registration.pdf",
-  "objectKey": "registration/documents/example.pdf",
-  "mimeType": null,
-  "checksum": null,
-  "uploadedByAccountId": "77777777-7777-4777-8777-777777777777",
-  "createdAt": "2026-10-01T00:00:00Z"
-}
-```
-
-Errors: `400`, `404`, `409`, `401`, `403` (common possibilities; see validation rules for triggers). Copy the returned resource ID for later operations.
-
-### DELETE /api/association-registrations/{id}/documents/{documentId}
-
-Role: Authenticated (applicant ownership where applicable). Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: Applicant endpoints enforce submittedByAccountId ownership; IDs in URL must refer to an owned request (otherwise 404). LegalName max 255, shortName 100, emails 320, phone 30, representativeName 150. RequestedPlanVersionId required before submit and must be selectable. Update/document mutation only in editable states; review/approval require workflow preconditions. Approval is idempotent. Page/pageSize: >=1 / 1..100.
-
-Path/query: `id` (path, required); `documentId` (path, required).
-
-Request: no body
-
-Response: **204**. No response body.
-
-Errors: `404`, `409`, `400`, `401`, `403` (common possibilities; see validation rules for triggers). 
-
-### POST /api/association-registrations/{registrationId}/information-requests/{requestId}/respond
-
-Role: Authenticated (applicant ownership where applicable). Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: Applicant endpoints enforce submittedByAccountId ownership; IDs in URL must refer to an owned request (otherwise 404). LegalName max 255, shortName 100, emails 320, phone 30, representativeName 150. RequestedPlanVersionId required before submit and must be selectable. Update/document mutation only in editable states; review/approval require workflow preconditions. Approval is idempotent. Page/pageSize: >=1 / 1..100.
-
-Path/query: `registrationId` (path, required); `requestId` (path, required).
-
-Request — `RespondRegistrationInformationRequest`: 
-
-```json
-{
-  "message": "Please provide the requested details."
-}
-```
-
-Response: **200** — `AssociationRegistrationResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "associationRegistrationId": "77777777-7777-4777-8777-777777777777",
-  "submittedByAccountId": "77777777-7777-4777-8777-777777777777",
-  "legalName": "Sample Association",
-  "shortName": null,
-  "contactEmail": "contact@example.test",
-  "contactPhone": null,
-  "addressText": null,
-  "representativeName": "Representative",
-  "representativeEmail": "representative@example.test",
-  "requestedPlanVersion": {
-    "planVersionId": "33333333-3333-4333-8333-333333333333",
-    "planId": "22222222-2222-4222-8222-222222222222",
-    "planCode": "Example",
-    "planName": "Example",
-    "versionNo": 1,
-    "priceAmount": 1000,
-    "billingPeriod": "MONTHLY",
-    "effectiveFrom": "2026-10-01T00:00:00Z",
-    "effectiveTo": null
-  },
-  "status": "DRAFT",
-  "approvedTenantId": null,
-  "submittedAt": null,
-  "reviewedAt": null,
-  "reviewedByAccountId": null,
-  "rejectionReason": null,
-  "createdAt": "2026-10-01T00:00:00Z",
-  "updatedAt": "2026-10-01T00:00:00Z",
-  "version": 1,
-  "documents": [
-    {
-      "associationRegistrationDocumentId": "77777777-7777-4777-8777-777777777777",
-      "documentType": "REGISTRATION_CERTIFICATE",
-      "fileName": "registration.pdf",
-      "objectKey": "registration/documents/example.pdf",
-      "mimeType": null,
-      "checksum": null,
-      "uploadedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "createdAt": "2026-10-01T00:00:00Z"
-    }
-  ],
-  "informationRequests": [
-    {
-      "informationRequestId": "77777777-7777-4777-8777-777777777777",
-      "requestedByAccountId": "77777777-7777-4777-8777-777777777777",
-      "requestMessage": "Example",
-      "status": "OPEN",
-      "requestedAt": "2026-10-01T00:00:00Z",
-      "respondedAt": null,
-      "responseMessage": null,
-      "closedAt": null
-    }
-  ],
-  "history": [
-    {
-      "associationRegistrationHistoryId": "77777777-7777-4777-8777-777777777777",
-      "fromStatus": "DRAFT",
-      "toStatus": "DRAFT",
-      "reason": null,
-      "changedByAccountId": null,
-      "changedAt": "2026-10-01T00:00:00Z"
-    }
-  ]
-}
-```
-
-Errors: `400`, `404`, `409`, `401`, `403` (common possibilities; see validation rules for triggers). 
-
 ### GET /api/association-registrations/mine/page
 
 Role: Authenticated (applicant ownership where applicable). Platform admin or applicant ownership applies; no body-supplied tenant scope.
@@ -1782,8 +857,6 @@ Response: **200** — `TenantSummaryResponsePagedResponse`. Mock shape (state-de
       "tenantCode": "Example",
       "legalName": "Sample Association",
       "status": "PENDING",
-      "timezone": "Example",
-      "locale": "Example",
       "createdAt": "2026-10-01T00:00:00Z",
       "updatedAt": "2026-10-01T00:00:00Z",
       "version": 1,
@@ -1828,8 +901,6 @@ Response: **200** — `TenantDetailResponse`. Mock shape (state-dependent nullab
   "tenantCode": "Example",
   "legalName": "Sample Association",
   "status": "PENDING",
-  "timezone": "Example",
-  "locale": "Example",
   "provisionedAt": null,
   "activatedAt": null,
   "closedAt": null,
@@ -1871,7 +942,6 @@ Response: **200** — `TenantDetailResponse`. Mock shape (state-dependent nullab
       "historyId": "77777777-7777-4777-8777-777777777777",
       "fromStatus": "PENDING",
       "toStatus": "PENDING",
-      "reason": null,
       "changedByAccountId": null,
       "changedAt": "2026-10-01T00:00:00Z"
     }
@@ -1906,7 +976,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
-Behavior/validation: Only the unique ACTIVE subscription with startsAt <= now < endsAt supplies baseline. Pending/paid-future terms never supply entitlement. Override wins. An ACTIVE tenant with no effective subscription returns 409. Non-ACTIVE tenants can inspect preferences even without an active subscription: absent baseline is false, effective overrides still apply, operationalEnabled is always false. isEnabled remains the legacy alias of platformEnabled. See the PT-06/PT-07 supplement for preference resolution.
+Behavior/validation: Only the unique ACTIVE subscription with startsAt <= now < endsAt supplies baseline. Pending/paid-future terms never supply entitlement. Historical tenant overrides are ignored. An ACTIVE tenant with no effective subscription returns 409. Non-ACTIVE tenants can inspect preferences even without an active subscription: absent baseline is false, historical overrides do not apply, operationalEnabled is always false. isEnabled remains the legacy alias of platformEnabled. See the PT-06/PT-07 supplement for preference resolution.
 
 Path/query: `tenantId` (path, required).
 
@@ -1943,7 +1013,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
-Behavior/validation: Only the unique ACTIVE subscription with startsAt <= now < endsAt supplies baseline. Pending/paid-future terms never supply entitlement. Override wins. No effective subscription: 409. tenantOperational is false unless tenant ACTIVE.
+Behavior/validation: Only the unique ACTIVE subscription with startsAt <= now < endsAt supplies baseline. Pending/paid-future terms never supply entitlement. Historical tenant overrides are ignored. No effective subscription: 409. tenantOperational is false unless tenant ACTIVE.
 
 Path/query: `tenantId` (path, required).
 
@@ -2191,53 +1261,15 @@ Errors: `400`, `403`, `409`, `401`, `404` (common possibilities; see validation 
 
 ## 8. Tenant Lifecycle Admin
 
-### POST /api/admin/tenants/{tenantId}/suspend
-
-Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: Reason required. Allowed transitions: ACTIVE→SUSPENDED, SUSPENDED→ACTIVE (current effective subscription required), ACTIVE/SUSPENDED→CLOSING, CLOSING→CLOSED. Close rejects REQUESTED/GENERATING exports. Repeated same-state operation does not append history. No hard deletion/refund.
-
-Path/query: `tenantId` (path, required).
-
-Request — `TenantLifecycleRequest`: 
-
-```json
-{
-  "reason": "Business reason"
-}
-```
-
-Response: **200** — `TenantLifecycleResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "tenantId": "11111111-1111-4111-8111-111111111111",
-  "status": "SUSPENDED",
-  "activatedAt": null,
-  "closedAt": null,
-  "updatedAt": "2026-10-01T00:00:00Z",
-  "version": 1,
-  "wasAlreadyApplied": false
-}
-```
-
-Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation rules for triggers). 
-
 ### POST /api/admin/tenants/{tenantId}/reactivate
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Reason required. Allowed transitions: ACTIVE→SUSPENDED, SUSPENDED→ACTIVE (current effective subscription required), ACTIVE/SUSPENDED→CLOSING, CLOSING→CLOSED. Close rejects REQUESTED/GENERATING exports. Repeated same-state operation does not append history. No hard deletion/refund.
+Behavior/validation: Allowed transitions: CLOSED to ACTIVE (no current subscription required; workspace access still requires a paid effective ACTIVE term; ClosedAt cleared, closure history retained), ACTIVE→CLOSING, CLOSING→CLOSED. Repeated same-state operation does not append history. No hard deletion/refund.
 
 Path/query: `tenantId` (path, required).
 
-Request — `TenantLifecycleRequest`: 
-
-```json
-{
-  "reason": "Business reason"
-}
-```
+Request body: none.
 
 Response: **200** — `TenantLifecycleResponse`. Mock shape (state-dependent nullable fields and values vary):
 
@@ -2259,17 +1291,11 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Reason required. Allowed transitions: ACTIVE→SUSPENDED, SUSPENDED→ACTIVE (current effective subscription required), ACTIVE/SUSPENDED→CLOSING, CLOSING→CLOSED. Close rejects REQUESTED/GENERATING exports. Repeated same-state operation does not append history. No hard deletion/refund.
+Behavior/validation: Allowed transitions: CLOSED to ACTIVE (no current subscription required; workspace access still requires a paid effective ACTIVE term; ClosedAt cleared, closure history retained), ACTIVE→CLOSING, CLOSING→CLOSED. Repeated same-state operation does not append history. No hard deletion/refund.
 
 Path/query: `tenantId` (path, required).
 
-Request — `TenantLifecycleRequest`: 
-
-```json
-{
-  "reason": "Business reason"
-}
-```
+Request body: none.
 
 Response: **200** — `TenantLifecycleResponse`. Mock shape (state-dependent nullable fields and values vary):
 
@@ -2291,17 +1317,11 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Reason required. Allowed transitions: ACTIVE→SUSPENDED, SUSPENDED→ACTIVE (current effective subscription required), ACTIVE/SUSPENDED→CLOSING, CLOSING→CLOSED. Close rejects REQUESTED/GENERATING exports. Repeated same-state operation does not append history. No hard deletion/refund.
+Behavior/validation: Allowed transitions: CLOSED to ACTIVE (no current subscription required; workspace access still requires a paid effective ACTIVE term; ClosedAt cleared, closure history retained), ACTIVE→CLOSING, CLOSING→CLOSED. Repeated same-state operation does not append history. No hard deletion/refund.
 
 Path/query: `tenantId` (path, required).
 
-Request — `TenantLifecycleRequest`: 
-
-```json
-{
-  "reason": "Business reason"
-}
-```
+Request body: none.
 
 Response: **200** — `TenantLifecycleResponse`. Mock shape (state-dependent nullable fields and values vary):
 
@@ -2356,15 +1376,15 @@ Verified payment sets paymentVerified=true and billingInvoiceId; status stays PE
 
 END_OF_TERM cancellation keeps an ACTIVE term usable through its exclusive endsAt boundary, then CANCELLED. A pending term cancels immediately and retains invoice/history. Cancel a pending successor before cancelling the current term. No automatic refund is performed. AutoRenew remains false for terms created by these APIs; automatic invoice/renewal scheduling is not implemented and no payment is fabricated.
 
-Tenant CLOSED is non-operational even if a historical subscription's stored status remains ACTIVE. /current can return a time-effective term with tenantOperational=false; consumers must check that flag. Missing effective term is 404. Expired subscription does not grant entitlement; entitlements return 409 until a current term exists. There is no restart-after-expiry purchase endpoint in this baseline.
+Tenant CLOSED is non-operational even if a historical subscription's stored status remains ACTIVE. /current can return a time-effective term with tenantOperational=false; consumers must check that flag. Missing effective term is 404. Expired subscription does not grant entitlement; entitlements return 409 until a current term exists. The existing renewal endpoint supports the most recent completed term of the same plan after expiry; the new term remains PENDING_PAYMENT until verified payment.
 
-Quota warnings use latest known snapshot and target baseline/current override effective at planned startsAt. Warnings are advisory, do not delete data and do not implement downstream quota enforcement. Unknown quota baselines do not generate invented limits.
+Quota warnings use latest known snapshot and target purchased PlanVersion quota. Warnings are advisory, do not delete data and do not implement downstream quota enforcement. Unknown quota baselines do not generate invented limits.
 
 ### GET /api/admin/tenants/{tenantId}/subscriptions
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Renew/change: tenant ACTIVE, current ACTIVE term effective now, target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
+Behavior/validation: Renew/change: tenant ACTIVE; RENEW accepts a current term or the latest completed term, while CHANGE_PLAN requires a current ACTIVE term effective now; target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
 
 Path/query: `tenantId` (path, required); `page` (query, optional, default 1); `pageSize` (query, optional, default 20).
 
@@ -2413,7 +1433,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
-Behavior/validation: Renew/change: tenant ACTIVE, current ACTIVE term effective now, target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
+Behavior/validation: Renew/change: tenant ACTIVE; RENEW accepts a current term or the latest completed term, while CHANGE_PLAN requires a current ACTIVE term effective now; target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
 
 Path/query: `tenantId` (path, required); `page` (query, optional, default 1); `pageSize` (query, optional, default 20).
 
@@ -2462,7 +1482,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
-Behavior/validation: Renew/change: tenant ACTIVE, current ACTIVE term effective now, target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
+Behavior/validation: Renew/change: tenant ACTIVE; RENEW accepts a current term or the latest completed term, while CHANGE_PLAN requires a current ACTIVE term effective now; target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
 
 Path/query: `tenantId` (path, required).
 
@@ -2503,7 +1523,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
-Behavior/validation: Renew/change: tenant ACTIVE, current ACTIVE term effective now, target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
+Behavior/validation: Renew/change: tenant ACTIVE; RENEW accepts a current term or the latest completed term, while CHANGE_PLAN requires a current ACTIVE term effective now; target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
 
 Path/query: `tenantId` (path, required); `subscriptionId` (path, required).
 
@@ -2544,7 +1564,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
-Behavior/validation: Renew/change: tenant ACTIVE, current ACTIVE term effective now, target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
+Behavior/validation: Renew/change: tenant ACTIVE; RENEW accepts a current term or the latest completed term, while CHANGE_PLAN requires a current ACTIVE term effective now; target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
 
 Path/query: `tenantId` (path, required).
 
@@ -2594,7 +1614,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
-Behavior/validation: Renew/change: tenant ACTIVE, current ACTIVE term effective now, target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
+Behavior/validation: Renew/change: tenant ACTIVE; RENEW accepts a current term or the latest completed term, while CHANGE_PLAN requires a current ACTIVE term effective now; target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
 
 Path/query: `tenantId` (path, required).
 
@@ -2644,7 +1664,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
-Behavior/validation: Renew/change: tenant ACTIVE, current ACTIVE term effective now, target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
+Behavior/validation: Renew/change: tenant ACTIVE; RENEW accepts a current term or the latest completed term, while CHANGE_PLAN requires a current ACTIVE term effective now; target selectable at request time, no pending term or cancellation intent. RENEW selects same plan; CHANGE_PLAN selects a different version. Body never accepts price. Cancel requires nonblank reason (max 2000), END_OF_TERM only; cancel pending successor first if present. Current without effective term: 404. Duplicate pending creation: 409.
 
 Path/query: `tenantId` (path, required); `subscriptionId` (path, required).
 
@@ -2689,235 +1709,18 @@ Response: **200** — `SubscriptionResponse`. Mock shape (state-dependent nullab
 Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation rules for triggers). 
 
 
-## 10. Feature/Quota Override Admin
+## 10. Purchased package rights
 
-### POST /api/admin/tenants/{tenantId}/feature-overrides
+SuperAdmin tenant feature/quota override endpoints have been removed. Entitlements
+and quotas use the immutable purchased PlanVersion; historical exceptions are ignored.
+No data/schema is deleted. Nullable override metadata stays null for compatibility.
 
-Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: SUPER_ADMIN only. Tenant ACTIVE or SUSPENDED; SUSPENDED only accepts future overrides. Reason required; effectiveFrom cannot be historical; effectiveTo > effectiveFrom; half-open intervals cannot overlap. Quota limit >= 0. Expire keeps history and cannot end a not-yet-started override. CLOSING/CLOSED creation: 409.
-
-Path/query: `tenantId` (path, required).
-
-Request — `CreateFeatureOverrideRequest`: 
-
-```json
-{
-  "featureId": "44444444-4444-4444-8444-444444444444",
-  "isEnabled": true,
-  "reason": "Business reason",
-  "effectiveFrom": "2026-10-02T00:00:00Z",
-  "effectiveTo": null
-}
-```
-
-Response: **201** — `TenantFeatureOverrideResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "overrideId": "77777777-7777-4777-8777-777777777777",
-  "tenantId": "11111111-1111-4111-8111-111111111111",
-  "feature": {
-    "featureId": "44444444-4444-4444-8444-444444444444",
-    "code": "EXAMPLE_CODE",
-    "name": "Example"
-  },
-  "isEnabled": true,
-  "reason": "Business reason",
-  "effectiveFrom": "2026-10-01T00:00:00Z",
-  "effectiveTo": null,
-  "createdByAccountId": "77777777-7777-4777-8777-777777777777",
-  "createdAt": "2026-10-01T00:00:00Z"
-}
-```
-
-Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation rules for triggers). Copy the returned resource ID for later operations.
-
-### GET /api/admin/tenants/{tenantId}/feature-overrides
-
-Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: SUPER_ADMIN only. Tenant ACTIVE or SUSPENDED; SUSPENDED only accepts future overrides. Reason required; effectiveFrom cannot be historical; effectiveTo > effectiveFrom; half-open intervals cannot overlap. Quota limit >= 0. Expire keeps history and cannot end a not-yet-started override. CLOSING/CLOSED creation: 409.
-
-Path/query: `tenantId` (path, required).
-
-Request: no body
-
-Response: **200**. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-[
-  {
-    "overrideId": "77777777-7777-4777-8777-777777777777",
-    "tenantId": "11111111-1111-4111-8111-111111111111",
-    "feature": {
-      "featureId": "44444444-4444-4444-8444-444444444444",
-      "code": "EXAMPLE_CODE",
-      "name": "Example"
-    },
-    "isEnabled": true,
-    "reason": "Business reason",
-    "effectiveFrom": "2026-10-01T00:00:00Z",
-    "effectiveTo": null,
-    "createdByAccountId": "77777777-7777-4777-8777-777777777777",
-    "createdAt": "2026-10-01T00:00:00Z"
-  }
-]
-```
-
-Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation rules for triggers). 
-
-### POST /api/admin/tenants/{tenantId}/feature-overrides/{overrideId}/expire
-
-Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: SUPER_ADMIN only. Tenant ACTIVE or SUSPENDED; SUSPENDED only accepts future overrides. Reason required; effectiveFrom cannot be historical; effectiveTo > effectiveFrom; half-open intervals cannot overlap. Quota limit >= 0. Expire keeps history and cannot end a not-yet-started override. CLOSING/CLOSED creation: 409.
-
-Path/query: `tenantId` (path, required); `overrideId` (path, required).
-
-Request: no body
-
-Response: **200** — `TenantFeatureOverrideResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "overrideId": "77777777-7777-4777-8777-777777777777",
-  "tenantId": "11111111-1111-4111-8111-111111111111",
-  "feature": {
-    "featureId": "44444444-4444-4444-8444-444444444444",
-    "code": "EXAMPLE_CODE",
-    "name": "Example"
-  },
-  "isEnabled": true,
-  "reason": "Business reason",
-  "effectiveFrom": "2026-10-01T00:00:00Z",
-  "effectiveTo": null,
-  "createdByAccountId": "77777777-7777-4777-8777-777777777777",
-  "createdAt": "2026-10-01T00:00:00Z"
-}
-```
-
-Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation rules for triggers). 
-
-### POST /api/admin/tenants/{tenantId}/quota-overrides
-
-Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: SUPER_ADMIN only. Tenant ACTIVE or SUSPENDED; SUSPENDED only accepts future overrides. Reason required; effectiveFrom cannot be historical; effectiveTo > effectiveFrom; half-open intervals cannot overlap. Quota limit >= 0. Expire keeps history and cannot end a not-yet-started override. CLOSING/CLOSED creation: 409.
-
-Path/query: `tenantId` (path, required).
-
-Request — `CreateQuotaOverrideRequest`: 
-
-```json
-{
-  "quotaId": "55555555-5555-4555-8555-555555555555",
-  "limitValue": 1000,
-  "reason": "Business reason",
-  "effectiveFrom": "2026-10-02T00:00:00Z",
-  "effectiveTo": null
-}
-```
-
-Response: **201** — `TenantQuotaOverrideResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "overrideId": "77777777-7777-4777-8777-777777777777",
-  "tenantId": "11111111-1111-4111-8111-111111111111",
-  "quota": {
-    "quotaId": "55555555-5555-4555-8555-555555555555",
-    "code": "EXAMPLE_CODE",
-    "name": "Example",
-    "unit": "members"
-  },
-  "limitValue": 1000,
-  "reason": "Business reason",
-  "effectiveFrom": "2026-10-01T00:00:00Z",
-  "effectiveTo": null,
-  "createdByAccountId": "77777777-7777-4777-8777-777777777777",
-  "createdAt": "2026-10-01T00:00:00Z"
-}
-```
-
-Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation rules for triggers). Copy the returned resource ID for later operations.
-
-### GET /api/admin/tenants/{tenantId}/quota-overrides
-
-Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: SUPER_ADMIN only. Tenant ACTIVE or SUSPENDED; SUSPENDED only accepts future overrides. Reason required; effectiveFrom cannot be historical; effectiveTo > effectiveFrom; half-open intervals cannot overlap. Quota limit >= 0. Expire keeps history and cannot end a not-yet-started override. CLOSING/CLOSED creation: 409.
-
-Path/query: `tenantId` (path, required).
-
-Request: no body
-
-Response: **200**. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-[
-  {
-    "overrideId": "77777777-7777-4777-8777-777777777777",
-    "tenantId": "11111111-1111-4111-8111-111111111111",
-    "quota": {
-      "quotaId": "55555555-5555-4555-8555-555555555555",
-      "code": "EXAMPLE_CODE",
-      "name": "Example",
-      "unit": "members"
-    },
-    "limitValue": 1000,
-    "reason": "Business reason",
-    "effectiveFrom": "2026-10-01T00:00:00Z",
-    "effectiveTo": null,
-    "createdByAccountId": "77777777-7777-4777-8777-777777777777",
-    "createdAt": "2026-10-01T00:00:00Z"
-  }
-]
-```
-
-Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation rules for triggers). 
-
-### POST /api/admin/tenants/{tenantId}/quota-overrides/{overrideId}/expire
-
-Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
-
-Behavior/validation: SUPER_ADMIN only. Tenant ACTIVE or SUSPENDED; SUSPENDED only accepts future overrides. Reason required; effectiveFrom cannot be historical; effectiveTo > effectiveFrom; half-open intervals cannot overlap. Quota limit >= 0. Expire keeps history and cannot end a not-yet-started override. CLOSING/CLOSED creation: 409.
-
-Path/query: `tenantId` (path, required); `overrideId` (path, required).
-
-Request: no body
-
-Response: **200** — `TenantQuotaOverrideResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "overrideId": "77777777-7777-4777-8777-777777777777",
-  "tenantId": "11111111-1111-4111-8111-111111111111",
-  "quota": {
-    "quotaId": "55555555-5555-4555-8555-555555555555",
-    "code": "EXAMPLE_CODE",
-    "name": "Example",
-    "unit": "members"
-  },
-  "limitValue": 1000,
-  "reason": "Business reason",
-  "effectiveFrom": "2026-10-01T00:00:00Z",
-  "effectiveTo": null,
-  "createdByAccountId": "77777777-7777-4777-8777-777777777777",
-  "createdAt": "2026-10-01T00:00:00Z"
-}
-```
-
-Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation rules for triggers). 
-
-
-## 11. Support
 
 ### GET /api/admin/support-requests
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
+Behavior/validation: Create: ACTIVE tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
 Path/query: none.
 
@@ -2959,7 +1762,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
+Behavior/validation: Create: ACTIVE tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
 Path/query: `requestId` (path, required).
 
@@ -2999,7 +1802,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
+Behavior/validation: Create: ACTIVE tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
 Path/query: `requestId` (path, required).
 
@@ -3039,7 +1842,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
+Behavior/validation: Create: ACTIVE tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
 Path/query: `requestId` (path, required).
 
@@ -3079,7 +1882,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
+Behavior/validation: Create: ACTIVE tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
 Path/query: `requestId` (path, required).
 
@@ -3119,7 +1922,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
+Behavior/validation: Create: ACTIVE tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
 Path/query: `requestId` (path, required).
 
@@ -3155,7 +1958,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
+Behavior/validation: Create: ACTIVE tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
 Path/query: `requestId` (path, required); `grantId` (path, required).
 
@@ -3182,7 +1985,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
-Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
+Behavior/validation: Create: ACTIVE tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
 Path/query: `tenantId` (path, required); `page` (query, optional, default 1); `pageSize` (query, optional, default 20).
 
@@ -3216,7 +2019,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Role: SUPER_ADMIN. Platform admin or applicant ownership applies; no body-supplied tenant scope.
 
-Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
+Behavior/validation: Create: ACTIVE tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
 Path/query: `page` (query, optional, default 1); `pageSize` (query, optional, default 20).
 
@@ -3250,7 +2053,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
-Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
+Behavior/validation: Create: ACTIVE tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
 Path/query: `tenantId` (path, required).
 
@@ -3287,7 +2090,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
-Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
+Behavior/validation: Create: ACTIVE tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
 Path/query: `tenantId` (path, required).
 
@@ -3329,7 +2132,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
-Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
+Behavior/validation: Create: ACTIVE tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
 Path/query: `tenantId` (path, required); `requestId` (path, required).
 
@@ -3369,7 +2172,7 @@ Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation 
 
 Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
 
-Behavior/validation: Create: ACTIVE/SUSPENDED tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
+Behavior/validation: Create: ACTIVE tenant; category max 80, subject max 200, description required. OPEN → IN_PROGRESS → RESOLVED → CLOSED (OPEN may resolve directly); only OPEN may cancel. Grant explicit, OPEN/IN_PROGRESS request, future expiry and supported exact scope; duplicate currently valid account/scope: 409. Revoke idempotent. Paging 1..100.
 
 Path/query: `tenantId` (path, required); `requestId` (path, required).
 
@@ -3406,144 +2209,30 @@ Response: **200** — `SupportRequestResponse`. Mock shape (state-dependent null
 Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation rules for triggers). 
 
 
-## 12. Export
 
-Tenant export storage provider: **NOT CONFIGURED / integration required**. No actual ZIP creation or download URL endpoint is provided. objectAvailable describes stored workflow metadata, not a live object-store existence check. READY requires objectKey, manifest SHA-256, record count and valid generated/expiry dates supplied by a trusted processor. The future export engine must allowlist PlatformTenant-owned non-secret fields; credentials, raw database dumps and other-tenant data are forbidden.
 
-### POST /api/tenants/{tenantId}/exports
 
-Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
-
-Behavior/validation: Request allowed for ACTIVE/SUSPENDED/CLOSING only. No body. CLOSED rejects new request. Only metadata is returned; no public generate/complete/download callback. Storage NOT CONFIGURED; REQUESTED does not imply an object exists.
-
-Path/query: `tenantId` (path, required).
-
-Request: no body
-
-Response: **201** — `TenantExportPackageResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "exportPackageId": "77777777-7777-4777-8777-777777777777",
-  "tenantId": "11111111-1111-4111-8111-111111111111",
-  "requestedByAccountId": "77777777-7777-4777-8777-777777777777",
-  "status": "REQUESTED",
-  "objectAvailable": false,
-  "objectKey": null,
-  "manifestChecksumSha256": null,
-  "recordCount": null,
-  "generatedAt": null,
-  "expiresAt": null,
-  "createdAt": "2026-10-01T00:00:00Z"
-}
-```
-
-Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation rules for triggers). Copy the returned resource ID for later operations.
-
-### GET /api/tenants/{tenantId}/exports
-
-Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
-
-Behavior/validation: Request allowed for ACTIVE/SUSPENDED/CLOSING only. No body. CLOSED rejects new request. Only metadata is returned; no public generate/complete/download callback. Storage NOT CONFIGURED; REQUESTED does not imply an object exists.
-
-Path/query: `tenantId` (path, required).
-
-Request: no body
-
-Response: **200**. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-[
-  {
-    "exportPackageId": "77777777-7777-4777-8777-777777777777",
-    "tenantId": "11111111-1111-4111-8111-111111111111",
-    "requestedByAccountId": "77777777-7777-4777-8777-777777777777",
-    "status": "REQUESTED",
-    "objectAvailable": false,
-    "objectKey": null,
-    "manifestChecksumSha256": null,
-    "recordCount": null,
-    "generatedAt": null,
-    "expiresAt": null,
-    "createdAt": "2026-10-01T00:00:00Z"
-  }
-]
-```
-
-Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation rules for triggers). 
-
-### GET /api/tenants/{tenantId}/exports/{exportPackageId}
-
-Authorization: operation permission + matching trusted tenant_id; own-tenant ASSOCIATION_ADMIN baseline or existing SUPER_ADMIN bypass also applies. See PT-06/PT-07 permission mapping.
-
-Behavior/validation: Request allowed for ACTIVE/SUSPENDED/CLOSING only. No body. CLOSED rejects new request. Only metadata is returned; no public generate/complete/download callback. Storage NOT CONFIGURED; REQUESTED does not imply an object exists.
-
-Path/query: `tenantId` (path, required); `exportPackageId` (path, required).
-
-Request: no body
-
-Response: **200** — `TenantExportPackageResponse`. Mock shape (state-dependent nullable fields and values vary):
-
-```json
-{
-  "exportPackageId": "77777777-7777-4777-8777-777777777777",
-  "tenantId": "11111111-1111-4111-8111-111111111111",
-  "requestedByAccountId": "77777777-7777-4777-8777-777777777777",
-  "status": "REQUESTED",
-  "objectAvailable": false,
-  "objectKey": null,
-  "manifestChecksumSha256": null,
-  "recordCount": null,
-  "generatedAt": null,
-  "expiresAt": null,
-  "createdAt": "2026-10-01T00:00:00Z"
-}
-```
-
-Errors: `400`, `401`, `403`, `404`, `409` (common possibilities; see validation rules for triggers). 
 
 ## 13. Important FE flows
 
 - Flow A — registration: read active plan/version → create draft → attach document metadata if needed → submit. Preserve applicant ownership; requestedPlanVersionId must be selected before submit.
 - Flow B — review: SUPER_ADMIN list/detail → start-review → optionally request-information; applicant responds → approve or reject. Approval returns tenant and initial subscription.
 - Flow C — onboarding: approved tenant PENDING → trusted payment moves it to PROVISIONING → IAM preparation must complete → SUPER_ADMIN complete-provisioning → ACTIVE. There is no public payment verification endpoint; production flow depends on Billing/IAM.
-- Flow D — workspace: tenant token reads/updates profile, branding and settings only for its tenant; mutations require ACTIVE. UI disables writes in SUSPENDED/CLOSING/CLOSED.
+- Flow D — workspace: tenant token reads/updates profile, branding and settings only for its tenant; mutations require ACTIVE. UI disables writes in CLOSING/CLOSED.
 - Flow E — subscription: display explicit catalog selection → renew/change-plan → show PENDING_PAYMENT, planned period and warnings → paid future term stays pending → transition at startsAt activates it. UI must not change effective plan just because paymentVerified=true. History remains queryable.
-- Flow F — suspend/close: SUPER_ADMIN suspend/reactivate; reactivate requires current effective subscription. Start-closing freezes new subscription/override/support creation. Optional export must leave REQUESTED/GENERATING before close. CLOSED never hard-deletes data or implies refund.
+- Flow F — close/reopen: SUPER_ADMIN close/reactivate; reactivate accepts CLOSED without requiring a current subscription; workspace access still requires a paid effective ACTIVE term; reopening clears ClosedAt and retains history. Start-closing freezes new subscription/support creation. Optional export must leave REQUESTED/GENERATING before close. CLOSED never hard-deletes data or implies refund.
 
 ## 14. Mocking guide
 
 IDs and dates above are fixtures; replace them with copied real IDs and valid current/future timestamps during live testing. All nonnullable request fields should be sent explicitly; value-type omissions may bind to defaults and still fail business validation.
 Nullable fields may be null. Arrays are arrays (including empty arrays), not null. Numeric limits/prices are JSON numbers. Settings requests use `value`; responses use `settingValue`. Both are strings, even when valueType is BOOLEAN/NUMBER/JSON.
 Support grant scopes are exactly TENANT_PROFILE_READ, TENANT_SETTINGS_READ, TENANT_SUPPORT_DIAGNOSTICS; no wildcard.
-Catalog selection dates use UTC; override windows are half-open [from,to). Use now plus a small future offset for live override creation to avoid an already-past timestamp.
+Catalog selection dates use UTC. Purchased subscription periods use half-open [startsAt, endsAt) intervals. Historical override rows do not participate in current resolution.
 No credentials or production tokens are needed for FE mocks. Do not manufacture an API route for trusted integrations.
 
 ### DTO field dictionary
 
 Types/nullability below come from generated OpenAPI. For request DTOs, nonnullable is the FE baseline to send; required business checks are described per endpoint. There is no public Inbox/Outbox DTO.
-
-#### AddAssociationRegistrationDocumentRequest
-
-| Field | Type | Nullable |
-|---|---|---|
-| documentType | string | no |
-| fileName | string | no |
-| objectKey | string | no |
-| mimeType | string | yes |
-| checksum | string | yes |
-
-
-#### AssociationRegistrationApprovalResponse
-
-| Field | Type | Nullable |
-|---|---|---|
-| associationRegistrationId | string (uuid) | no |
-| registrationStatus | AssociationRegistrationStatus | no |
-| approvedAt | string (date-time) | no |
-| tenant | TenantSummaryResponse | no |
-| subscription | TenantSubscriptionResponse | no |
-
 
 #### AssociationRegistrationDocumentResponse
 
@@ -3655,20 +2344,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | targetPlanVersionId | string (uuid) | no |
 
 
-#### CreateAssociationRegistrationRequest
-
-| Field | Type | Nullable |
-|---|---|---|
-| legalName | string | no |
-| shortName | string | yes |
-| contactEmail | string | no |
-| contactPhone | string | yes |
-| addressText | string | yes |
-| representativeName | string | no |
-| representativeEmail | string | no |
-| requestedPlanVersionId | string (uuid) | yes |
-
-
 #### CreateFeatureDefinitionRequest
 
 | Field | Type | Nullable |
@@ -3677,17 +2352,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | name | string | no |
 | description | string | yes |
 | status | CatalogStatus | no |
-
-
-#### CreateFeatureOverrideRequest
-
-| Field | Type | Nullable |
-|---|---|---|
-| featureId | string (uuid) | no |
-| isEnabled | boolean | no |
-| reason | string | no |
-| effectiveFrom | string (date-time) | no |
-| effectiveTo | string (date-time) | yes |
 
 
 #### CreatePlanVersionFeatureRequest
@@ -3736,17 +2400,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | name | string | no |
 | unit | string | no |
 | description | string | yes |
-
-
-#### CreateQuotaOverrideRequest
-
-| Field | Type | Nullable |
-|---|---|---|
-| quotaId | string (uuid) | no |
-| limitValue | number (double) | no |
-| reason | string | no |
-| effectiveFrom | string (date-time) | no |
-| effectiveTo | string (date-time) | yes |
 
 
 #### CreateSupportAccessGrantRequest
@@ -3829,15 +2482,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | name | string | no |
 | description | string | yes |
 | status | CatalogStatus | no |
-
-
-#### FeatureSummaryResponse
-
-| Field | Type | Nullable |
-|---|---|---|
-| featureId | string (uuid) | no |
-| code | string | no |
-| name | string | no |
 
 
 #### PlanVersionFeatureResponse
@@ -3968,25 +2612,11 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | unit | string | no |
 
 
-#### RejectAssociationRegistrationRequest
-
-| Field | Type | Nullable |
-|---|---|---|
-| reason | string | no |
-
-
 #### RenewSubscriptionRequest
 
 | Field | Type | Nullable |
 |---|---|---|
 | targetPlanVersionId | string (uuid) | no |
-
-
-#### RequestRegistrationInformationRequest
-
-| Field | Type | Nullable |
-|---|---|---|
-| message | string | no |
 
 
 #### RequestedPlanVersionResponse
@@ -4002,13 +2632,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | billingPeriod | BillingPeriod | no |
 | effectiveFrom | string (date-time) | no |
 | effectiveTo | string (date-time) | yes |
-
-
-#### RespondRegistrationInformationRequest
-
-| Field | Type | Nullable |
-|---|---|---|
-| message | string | no |
 
 
 #### SubscriptionChangeResponse
@@ -4151,8 +2774,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | tenantCode | string | no |
 | legalName | string | no |
 | status | TenantStatus | no |
-| timezone | string | no |
-| locale | string | no |
 | provisionedAt | string (date-time) | yes |
 | activatedAt | string (date-time) | yes |
 | closedAt | string (date-time) | yes |
@@ -4165,44 +2786,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | sourceAssociationRegistrationId | string (uuid) | yes |
 | statusHistory | TenantStatusHistoryResponse[] | no |
 
-
-#### TenantExportPackageResponse
-
-| Field | Type | Nullable |
-|---|---|---|
-| exportPackageId | string (uuid) | no |
-| tenantId | string (uuid) | no |
-| requestedByAccountId | string (uuid) | no |
-| status | TenantExportPackageStatus | no |
-| objectAvailable | boolean | no |
-| objectKey | string | yes |
-| manifestChecksumSha256 | string | yes |
-| recordCount | integer (int64) | yes |
-| generatedAt | string (date-time) | yes |
-| expiresAt | string (date-time) | yes |
-| createdAt | string (date-time) | no |
-
-
-#### TenantFeatureOverrideResponse
-
-| Field | Type | Nullable |
-|---|---|---|
-| overrideId | string (uuid) | no |
-| tenantId | string (uuid) | no |
-| feature | FeatureSummaryResponse | no |
-| isEnabled | boolean | no |
-| reason | string | no |
-| effectiveFrom | string (date-time) | no |
-| effectiveTo | string (date-time) | yes |
-| createdByAccountId | string (uuid) | no |
-| createdAt | string (date-time) | no |
-
-
-#### TenantLifecycleRequest
-
-| Field | Type | Nullable |
-|---|---|---|
-| reason | string | no |
 
 
 #### TenantLifecycleResponse
@@ -4232,21 +2815,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | updatedAt | string (date-time) | no |
 
 
-#### TenantQuotaOverrideResponse
-
-| Field | Type | Nullable |
-|---|---|---|
-| overrideId | string (uuid) | no |
-| tenantId | string (uuid) | no |
-| quota | QuotaSummaryResponse | no |
-| limitValue | number (double) | no |
-| reason | string | no |
-| effectiveFrom | string (date-time) | no |
-| effectiveTo | string (date-time) | yes |
-| createdByAccountId | string (uuid) | no |
-| createdAt | string (date-time) | no |
-
-
 #### TenantSettingResponse
 
 | Field | Type | Nullable |
@@ -4265,7 +2833,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | historyId | string (uuid) | no |
 | fromStatus | TenantStatus | yes |
 | toStatus | TenantStatus | no |
-| reason | string | yes |
 | changedByAccountId | string (uuid) | yes |
 | changedAt | string (date-time) | no |
 
@@ -4294,8 +2861,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | tenantCode | string | no |
 | legalName | string | no |
 | status | TenantStatus | no |
-| timezone | string | no |
-| locale | string | no |
 | createdAt | string (date-time) | no |
 | updatedAt | string (date-time) | no |
 | version | integer (int64) | no |
@@ -4325,20 +2890,6 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | periodStart | string (date-time) | no |
 | periodEnd | string (date-time) | no |
 | capturedAt | string (date-time) | no |
-
-
-#### UpdateAssociationRegistrationRequest
-
-| Field | Type | Nullable |
-|---|---|---|
-| legalName | string | no |
-| shortName | string | yes |
-| contactEmail | string | no |
-| contactPhone | string | yes |
-| addressText | string | yes |
-| representativeName | string | no |
-| representativeEmail | string | no |
-| requestedPlanVersionId | string (uuid) | yes |
 
 
 #### UpdateFeatureDefinitionRequest
@@ -4399,39 +2950,3 @@ Types/nullability below come from generated OpenAPI. For request DTOs, nonnullab
 | valueType | TenantSettingValueType | no |
 
 
-#### WithdrawAssociationRegistrationRequest
-
-| Field | Type | Nullable |
-|---|---|---|
-| reason | string | yes |
-
-
-
-
-## Unified association package editor — 2026-10-10
-
-SUPER_ADMIN POST/PUT `/api/admin/platform/plans[/{id}]` accepts the full package
-configuration in one transaction. GET admin plans now includes `configuration` (latest
-full PlanVersion, nullable). Create code is optional and generated server-side.
-The request is metadata plus:
-
-```json
-{"configuration":{"priceAmount":120000,"billingPeriod":"MONTHLY","effectiveFrom":null,"effectiveTo":null,"expectedPlanVersionId":null,"features":[{"code":"MEMBERSHIP_ACTIVATION","quotas":[{"code":"ACTIVE_MEMBERS","limitValue":100}]},{"code":"EVENT_CREATION","quotas":[{"code":"EVENTS_PER_MONTH","limitValue":5}]},{"code":"AI_ACCESS","quotas":[]}]}}
-```
-
-Edit sends the original latest PlanVersion UUID as expectedPlanVersionId; stale writes
-return 409 with no partial metadata changes. Dates control the sale/selection window.
-Subscription duration remains calendar MONTHLY/QUARTERLY/YEARLY and is calculated at
-activation according to the purchased version. Changed configuration creates a successor;
-the established package billing period is fixed. Unified edit and legacy version publishing
-reject a different period with 400 and no partial writes. Web displays that period disabled;
-another period requires a separate package.
-metadata/status-only changes retain the version. INACTIVE stops new sales/renewals,
-while already purchased terms keep their original rights and expiry.
-
-Catalog quotas expose featureCode: ACTIVE_MEMBERS belongs to MEMBERSHIP_ACTIVATION,
-EVENTS_PER_MONTH belongs to EVENT_CREATION. Missing selected feature denies its enforced
-operation; selected feature with no limit is unlimited; zero admits no new increases.
-AI_ACCESS, VOTING and MEMBER_REFERRAL use their existing consumers and no invented quotas.
-See `services/platform-tenant-service/docs/CATALOG-AND-QUOTA-ENFORCEMENT.md` for exact gates
-and the required data-only migration preserving existing implicit core rights.

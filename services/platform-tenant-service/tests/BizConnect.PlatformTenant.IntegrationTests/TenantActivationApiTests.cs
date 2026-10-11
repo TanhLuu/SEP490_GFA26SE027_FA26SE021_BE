@@ -32,7 +32,7 @@ public sealed class TenantActivationApiTests
         var applicantId = Guid.NewGuid();
         using var applicant = factory.CreateAuthenticatedClient(superAdmin: true, accountId: applicantId);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
-        var approved = await CreateApprovedTenantAsync(applicant, admin);
+        var approved = await CreateApprovedTenantAsync(factory, applicant, admin);
         var tenantId = approved.Tenant.TenantId;
         var subscriptionId = approved.Subscription.SubscriptionId;
         Assert.Equal(TenantStatus.PENDING, approved.Tenant.Status);
@@ -265,7 +265,8 @@ public sealed class TenantActivationApiTests
         Assert.Equal(invoiceId, subscription.BillingInvoiceId);
     }
 
-    internal static async Task<AssociationRegistrationApprovalResponse> CreateApprovedTenantAsync(
+    internal static async Task<EstablishedAssociation> CreateApprovedTenantAsync(
+        PlatformTenantWebApplicationFactory factory,
         HttpClient applicant,
         HttpClient admin,
         string suffix = "")
@@ -290,27 +291,7 @@ public sealed class TenantActivationApiTests
                 Features = [],
                 Quotas = []
             });
-        var registration = await PostAndReadCreatedAsync<AssociationRegistrationResponse>(
-            applicant,
-            "/api/association-registrations",
-            new CreateAssociationRegistrationRequest(
-                "Activation Association" + suffix,
-                "ACTIVATION" + suffix,
-                "contact@example.com",
-                "+84 900 000 000",
-                "Ho Chi Minh City",
-                "Nguyen Van A",
-                "representative@example.com",
-                version.PlanVersionId));
-        _ = await PostAndReadAsync<AssociationRegistrationResponse>(
-            applicant,
-            $"/api/association-registrations/{registration.AssociationRegistrationId}/submit");
-        _ = await PostAndReadAsync<AssociationRegistrationResponse>(
-            admin,
-            $"/api/admin/association-registrations/{registration.AssociationRegistrationId}/start-review");
-        return await PostAndReadAsync<AssociationRegistrationApprovalResponse>(
-            admin,
-            $"/api/admin/association-registrations/{registration.AssociationRegistrationId}/approve");
+        return await EstablishedAssociationSeed.CreateAsync(factory, applicant, version.PlanVersionId, "Activation Association" + suffix);
     }
 
     private static UpdateTenantProfileRequest NewProfileRequest(string displayName) =>

@@ -1,8 +1,29 @@
 # Platform & Tenant Swagger Test Guide
 
+## Current association onboarding — 2026-10-11
+
+Only SUPER_ADMIN creates an association using `POST /api/admin/tenants`.
+The request contains `clientRequestId`, `legalName`, optional `shortName`, `contactEmail`,
+optional `contactPhone`/`addressText`, `administratorEmail` and `administratorName`.
+Response 201: `tenantId`, `registrationId`, `administratorAccountId`, `emailAccepted`.
+No plan is chosen during creation. IAM provisions the administrator and sends the existing
+temporary-password email flow. The local association is PENDING.
+
+The assigned administrator discovers their owned approved records using the existing `mine`
+and `mine/page` APIs, then selects a plan using
+`POST /api/association-registrations/{id}/select-plan` with `{planVersionId}`.
+The subscription is PENDING_PAYMENT. Existing initial-invoice/payment-intent APIs and trusted
+Billing payment/provisioning determine activation; clients cannot activate by changing local state.
+
+The admin registration queue/detail/review APIs and applicant create/update/submit/withdraw/document/
+information-response APIs have been removed. Existing registration/history data remain for ownership,
+initial billing and historical compatibility. No database schema change is required.
+SA uses `/admin/tenants`; old Web review URLs redirect there without calling review APIs.
+The list filters TenantStatus (PENDING, PROVISIONING, ACTIVE, CLOSING, CLOSED), not legacy registration status.
+
 ## PT-06 / PT-07 supplement — 2026-10-03
 
-Current integration contract: [Platform/IAM/Billing](../../docs/PLATFORM-IAM-BILLING-CONTRACT.md). Use a real IAM RS256 session token. Platform performs live IAM profile and scoped permission lookup on every request. Caller token role/permission/tenant claims and identity headers grant nothing. Canonical AA permissions are supplied by IAM; AA role alone is insufficient. Workspace profile/branding/settings also require ACTIVE Tenant and a current ACTIVE subscription. Recovery/history/support/export and SA control routes retain their individual scope and domain rules.
+Current integration contract: [Platform/IAM/Billing](../../docs/PLATFORM-IAM-BILLING-CONTRACT.md). Use a real IAM RS256 session token. Platform performs live IAM profile and scoped permission lookup on every request. Caller token role/permission/tenant claims and identity headers grant nothing. Canonical AA permissions are supplied by IAM; AA role alone is insufficient. Workspace profile/branding/settings also require ACTIVE Tenant and a current ACTIVE subscription. Recovery/history/support and SA control routes retain their individual scope and domain rules.
 
 | Tenant operation | Required permission |
 |---|---|
@@ -16,17 +37,16 @@ Current integration contract: [Platform/IAM/Billing](../../docs/PLATFORM-IAM-BIL
 | POST subscription renew/change-plan/cancel | TENANT_SUBSCRIPTION_MANAGE |
 | GET support requests/list/page/detail | TENANT_SUPPORT_READ |
 | POST support request / POST cancel request | TENANT_SUPPORT_CREATE / TENANT_SUPPORT_CANCEL |
-| GET exports/list/detail / POST export request | TENANT_EXPORT_READ / TENANT_EXPORT_REQUEST |
 
 Feature response rules:
 
-- `platformEnabled` = current plan baseline plus effective SuperAdmin override.
+- `platformEnabled` = current purchased PlanVersion baseline.
 - `tenantEnabled` = explicit BOOLEAN preference, otherwise **true**.
 - `operationalEnabled` = tenant ACTIVE AND platformEnabled AND tenantEnabled.
 - Legacy `isEnabled` remains equal to platformEnabled for backward compatibility.
   Clients deciding whether a feature can operate must use operationalEnabled.
-- `source` remains PLAN or OVERRIDE and describes entitlement, not preference.
-  Existing overrideId/effectiveFrom/effectiveTo metadata remains unchanged.
+- `source` is PLAN (BASIC for core membership) and describes entitlement, not preference.
+  Legacy overrideId/effectiveFrom/effectiveTo fields are null.
 - Preferences use only existing TenantSetting: `feature.<canonical FeatureDefinition.Code>.enabled`,
   ValueType BOOLEAN and string value `"true"` or `"false"`. Reads/activation create no rows.
 - Generic PUT settings rejects the entire reserved `feature.` namespace with 400,
@@ -102,8 +122,7 @@ and missing-permission requests return 403 before disclosing resource existence.
 ```
 
 Toggle an entitled feature false/true and verify platformEnabled never changes. Verify a
-denying override cannot be bypassed, an allowing override supplies entitlement even if the
-plan baseline is false, and SUSPENDED tenants are not operational and cannot mutate preference.
+legacy override cannot grant/revoke purchased rights, and CLOSING/CLOSED tenants are not operational and cannot mutate preference.
 A denied enable returns:
 
 ```json
@@ -115,7 +134,7 @@ A denied enable returns:
 ```
 
 Try generic settings with feature.VOTING.enabled (also mixed case/whitespace): expect 400
-and no new row. Check plan/override values and history remain intact after preference changes.
+and no new row. Check purchased plan values and historical rows remain intact after preference changes.
 No tables, migrations, IAM records, custom-role APIs or revocation semantics are added.
 
 ## 1. Prerequisites
@@ -195,53 +214,9 @@ Replace IDs with Step 1 values; effectiveFrom must be selectable for the next op
 Expect 201; copy planVersionId. Applicant GET `/api/platform/plans` and `/{planId}` sees selectable version/price.
 PlanVersion price/mappings cannot be edited through an update endpoint.
 
-### STEP 4 — Registration draft
+### STEP 4 — Managed association and initial plan
 
-Applicant POST `/api/association-registrations`:
-```json
-{
-  "legalName":"QA Association",
-  "shortName":"QA",
-  "contactEmail":"contact@example.test",
-  "contactPhone":null,
-  "addressText":null,
-  "representativeName":"QA Representative",
-  "representativeEmail":"representative@example.test",
-  "requestedPlanVersionId":"33333333-3333-4333-8333-333333333333"
-}
-```
-Replace planVersionId. Expect 201, status DRAFT. Copy associationRegistrationId as registrationId.
-GET `/api/association-registrations/mine/page?page=1&pageSize=20` verifies ownership/pagination.
-Optional documents use metadata/ObjectKey; this API does not upload binary files.
-
-### STEP 5 — Submit
-
-Applicant POST `/api/association-registrations/{registrationId}/submit`, no body.
-Expect 200 and SUBMITTED. Selected version must still be selectable.
-
-### STEP 6 — Review
-
-SUPER_ADMIN GET `/api/admin/association-registrations`, GET detail, then POST `/{registrationId}/start-review`, no body.
-Expect 200, UNDER_REVIEW.
-
-### STEP 7 — More information (optional)
-
-SUPER_ADMIN POST `/api/admin/association-registrations/{registrationId}/request-information` with `{"message":"Please clarify representative details."}`.
-Expect 200, NEED_MORE_INFO; copy informationRequestId from informationRequests.
-Applicant POST `/api/association-registrations/{registrationId}/information-requests/{requestId}/respond` with `{"message":"Updated information provided."}`.
-Expect 200 and workflow back to UNDER_REVIEW once no OPEN request remains.
-Alternative reject endpoint accepts a required reason; use a separate fixture if rejection is tested.
-
-### STEP 8 — Approve
-
-SUPER_ADMIN POST `/api/admin/association-registrations/{registrationId}/approve`, no body.
-Expect 200; copy tenant.tenantId and subscription.subscriptionId. Retry returns the same approved tenant, not a second tenant.
-
-### STEP 9 — Pending tenant/subscription
-
-SUPER_ADMIN GET `/api/admin/tenants/{tenantId}` and `/api/admin/tenants/{tenantId}/subscriptions`.
-Expect Tenant PENDING and subscription PENDING_PAYMENT. Invoice request is queued internally.
-`GET /api/tenants/{tenantId}/subscriptions/current` returns 404 until an effective ACTIVE term exists.
+Use the current onboarding flow above: SA creates the association; the assigned administrator selects its initial plan and pays. There is no applicant submission or SA review queue.
 
 ### STEP 10 — Trusted verified payment
 
@@ -273,12 +248,10 @@ Tenant admin GET/PUT profile and branding; GET settings; PUT `/api/tenants/{tena
 Expect 200. Test another tenant claim → 403. Secret-like setting keys → 400.
 Branding stores object keys; no storage upload is performed by this API.
 
-### STEP 14 — Overrides
+### STEP 14 - Purchased plan rights
 
-SUPER_ADMIN POST feature/quota override with nonblank reason, future effectiveFrom, optional later effectiveTo.
-Expect 201; copy overrideId. An overlapping interval → 409; boundary-touch is allowed.
-At effective time tenant GET entitlements/quotas shows source=OVERRIDE. Future override does not apply early.
-Expire endpoint takes no body, returns 200 for an eligible currently started override and preserves its reason/history.
+Tenant entitlements and quotas come from the purchased PlanVersion. Legacy tenant
+override endpoints are removed (404); historical rows do not change the result.
 
 ### STEP 15 — Support and scoped access
 
@@ -288,18 +261,20 @@ Explicit POST access-grants with grantedToAccountId, supported scopeCode, reason
 POST revoke → 200 with revokedAt; retry is safe. Expired/revoked/wrong-scope grants do not authorize access.
 Resolve → 200 RESOLVED; close → 200 CLOSED. No grant is automatically issued by request creation.
 
-### STEP 16 — Suspend/reactivate
+### STEP 16 - Closing access gate and reopening
 
-SUPER_ADMIN POST suspend with reason → 200 SUSPENDED; tenant profile/branding/settings writes → 409.
-Read entitlement shows tenantOperational=false while the subscription is effective.
-Reactivate with reason → 200 ACTIVE only with a current effective ACTIVE subscription; original ActivatedAt is unchanged.
+SUPER_ADMIN POST start-closing without a body returns CLOSING and denies workspace writes.
+Reactivate CLOSED without a body returns
+200 ACTIVE even without a current term. Original ActivatedAt and term end remain
+unchanged; ClosedAt is cleared and prior closure history is retained. Without an effective
+paid ACTIVE term, workspace access remains 403; renew and complete payment to restore it.
+CLOSING cannot reactivate until close completes.
 
-### STEP 17 — Export, closing and close
+### STEP 17 — Closing and close
 
-SUPER_ADMIN start-closing with reason → 200 CLOSING. Tenant may POST exports → 201 REQUESTED; copy exportPackageId.
-GET exports list/detail reports metadata. Close must return 409 while a package is REQUESTED or GENERATING.
-Storage/worker is not configured, so manual Swagger cannot generate a READY artifact. Use the automated TenantOperationsApiTests to verify the trusted test-processor transition, or use a fixture with no export request for a manual close.
-Close with reason → 200 CLOSED when no unfinished export remains. Historical data stays readable; new exports, overrides and subscription changes are blocked.
+SUPER_ADMIN start-closing without a body → 200 CLOSING.
+
+Close without a body → 200 CLOSED. Historical data stays readable; subscription changes are blocked while CLOSED.
 A FAILED package is terminal under the chosen close rule; failures do not constitute a successful export.
 
 ### STEP 18 — Renewal/change/cancel (ACTIVE fixture)
@@ -332,78 +307,6 @@ Each entry lists token, exact method/path, body, expected success and response k
 Complete response JSON/nullability/validation is in [the FE contract](../../contracts/api/PLATFORM_TENANT_API_FOR_FE.md).
 All request and response schemas also appear in Swagger's Schemas panel.
 
-### GET /api/admin/association-registrations
-
-Token: SUPER_ADMIN.
-
-Path/query: `status` (query, optional); `submittedFrom` (query, optional); `submittedTo` (query, optional); `page` (query, optional); `pageSize` (query, optional).
-
-Body: none
-
-Expected: 200; response keys `items`, `page`, `pageSize`, `totalCount`, `totalPages`. Copy the resource ID from its creation/detail response where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### GET /api/admin/association-registrations/{id}
-
-Token: SUPER_ADMIN.
-
-Path/query: `id` (path, required).
-
-Body: none
-
-Expected: 200; response keys `associationRegistrationId`, `submittedByAccountId`, `legalName`, `shortName`, `contactEmail`, `contactPhone`, `addressText`, `representativeName`, `representativeEmail`, `requestedPlanVersion`, `status`, `approvedTenantId`. Copy `associationRegistrationId`, `submittedByAccountId`, `approvedTenantId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### POST /api/admin/association-registrations/{id}/start-review
-
-Token: SUPER_ADMIN.
-
-Path/query: `id` (path, required).
-
-Body: none
-
-Expected: 200; response keys `associationRegistrationId`, `submittedByAccountId`, `legalName`, `shortName`, `contactEmail`, `contactPhone`, `addressText`, `representativeName`, `representativeEmail`, `requestedPlanVersion`, `status`, `approvedTenantId`. Copy `associationRegistrationId`, `submittedByAccountId`, `approvedTenantId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### POST /api/admin/association-registrations/{id}/request-information
-
-Token: SUPER_ADMIN.
-
-Path/query: `id` (path, required).
-
-Body: 
-
-```json
-{
-  "message": "Please provide the requested details."
-}
-```
-
-Expected: 200; response keys `associationRegistrationId`, `submittedByAccountId`, `legalName`, `shortName`, `contactEmail`, `contactPhone`, `addressText`, `representativeName`, `representativeEmail`, `requestedPlanVersion`, `status`, `approvedTenantId`. Copy `associationRegistrationId`, `submittedByAccountId`, `approvedTenantId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### POST /api/admin/association-registrations/{id}/reject
-
-Token: SUPER_ADMIN.
-
-Path/query: `id` (path, required).
-
-Body: 
-
-```json
-{
-  "reason": "Business reason"
-}
-```
-
-Expected: 200; response keys `associationRegistrationId`, `submittedByAccountId`, `legalName`, `shortName`, `contactEmail`, `contactPhone`, `addressText`, `representativeName`, `representativeEmail`, `requestedPlanVersion`, `status`, `approvedTenantId`. Copy `associationRegistrationId`, `submittedByAccountId`, `approvedTenantId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### POST /api/admin/association-registrations/{id}/approve
-
-Token: SUPER_ADMIN.
-
-Path/query: `id` (path, required).
-
-Body: none
-
-Expected: 200; response keys `associationRegistrationId`, `registrationStatus`, `approvedAt`, `tenant`, `subscription`. Copy `associationRegistrationId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
 ### GET /api/admin/platform/plans
 
 Token: SUPER_ADMIN.
@@ -420,7 +323,7 @@ Token: SUPER_ADMIN.
 
 Path/query: none.
 
-Body: 
+Body:
 
 ```json
 {
@@ -439,7 +342,7 @@ Token: SUPER_ADMIN.
 
 Path/query: `planId` (path, required).
 
-Body: 
+Body:
 
 ```json
 {
@@ -457,7 +360,7 @@ Token: SUPER_ADMIN.
 
 Path/query: `planId` (path, required).
 
-Body: 
+Body:
 
 ```json
 {
@@ -499,7 +402,7 @@ Token: SUPER_ADMIN.
 
 Path/query: none.
 
-Body: 
+Body:
 
 ```json
 {
@@ -518,7 +421,7 @@ Token: SUPER_ADMIN.
 
 Path/query: `featureId` (path, required).
 
-Body: 
+Body:
 
 ```json
 {
@@ -546,7 +449,7 @@ Token: SUPER_ADMIN.
 
 Path/query: none.
 
-Body: 
+Body:
 
 ```json
 {
@@ -565,7 +468,7 @@ Token: SUPER_ADMIN.
 
 Path/query: `quotaId` (path, required).
 
-Body: 
+Body:
 
 ```json
 {
@@ -643,7 +546,7 @@ Token: SUPER_ADMIN.
 
 Path/query: `requestId` (path, required).
 
-Body: 
+Body:
 
 ```json
 {
@@ -666,101 +569,11 @@ Body: none
 
 Expected: 200; response keys `grantId`, `supportRequestId`, `grantedToAccountId`, `scopeCode`, `reason`, `grantedAt`, `expiresAt`, `revokedAt`. Copy `grantId`, `supportRequestId`, `grantedToAccountId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
 
-### POST /api/admin/tenants/{tenantId}/feature-overrides
 
-Token: SUPER_ADMIN.
 
-Path/query: `tenantId` (path, required).
 
-Body: 
 
-```json
-{
-  "featureId": "44444444-4444-4444-8444-444444444444",
-  "isEnabled": true,
-  "reason": "Business reason",
-  "effectiveFrom": "2026-10-02T00:00:00Z",
-  "effectiveTo": null
-}
-```
 
-Expected: 201; response keys `overrideId`, `tenantId`, `feature`, `isEnabled`, `reason`, `effectiveFrom`, `effectiveTo`, `createdByAccountId`, `createdAt`. Copy `overrideId`, `tenantId`, `createdByAccountId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### GET /api/admin/tenants/{tenantId}/feature-overrides
-
-Token: SUPER_ADMIN.
-
-Path/query: `tenantId` (path, required).
-
-Body: none
-
-Expected: 200; response keys `overrideId`, `tenantId`, `feature`, `isEnabled`, `reason`, `effectiveFrom`, `effectiveTo`, `createdByAccountId`, `createdAt`. Copy `overrideId`, `tenantId`, `createdByAccountId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### POST /api/admin/tenants/{tenantId}/feature-overrides/{overrideId}/expire
-
-Token: SUPER_ADMIN.
-
-Path/query: `tenantId` (path, required); `overrideId` (path, required).
-
-Body: none
-
-Expected: 200; response keys `overrideId`, `tenantId`, `feature`, `isEnabled`, `reason`, `effectiveFrom`, `effectiveTo`, `createdByAccountId`, `createdAt`. Copy `overrideId`, `tenantId`, `createdByAccountId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### POST /api/admin/tenants/{tenantId}/quota-overrides
-
-Token: SUPER_ADMIN.
-
-Path/query: `tenantId` (path, required).
-
-Body: 
-
-```json
-{
-  "quotaId": "55555555-5555-4555-8555-555555555555",
-  "limitValue": 1000,
-  "reason": "Business reason",
-  "effectiveFrom": "2026-10-02T00:00:00Z",
-  "effectiveTo": null
-}
-```
-
-Expected: 201; response keys `overrideId`, `tenantId`, `quota`, `limitValue`, `reason`, `effectiveFrom`, `effectiveTo`, `createdByAccountId`, `createdAt`. Copy `overrideId`, `tenantId`, `createdByAccountId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### GET /api/admin/tenants/{tenantId}/quota-overrides
-
-Token: SUPER_ADMIN.
-
-Path/query: `tenantId` (path, required).
-
-Body: none
-
-Expected: 200; response keys `overrideId`, `tenantId`, `quota`, `limitValue`, `reason`, `effectiveFrom`, `effectiveTo`, `createdByAccountId`, `createdAt`. Copy `overrideId`, `tenantId`, `createdByAccountId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### POST /api/admin/tenants/{tenantId}/quota-overrides/{overrideId}/expire
-
-Token: SUPER_ADMIN.
-
-Path/query: `tenantId` (path, required); `overrideId` (path, required).
-
-Body: none
-
-Expected: 200; response keys `overrideId`, `tenantId`, `quota`, `limitValue`, `reason`, `effectiveFrom`, `effectiveTo`, `createdByAccountId`, `createdAt`. Copy `overrideId`, `tenantId`, `createdByAccountId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### POST /api/admin/tenants/{tenantId}/suspend
-
-Token: SUPER_ADMIN.
-
-Path/query: `tenantId` (path, required).
-
-Body: 
-
-```json
-{
-  "reason": "Business reason"
-}
-```
-
-Expected: 200; response keys `tenantId`, `status`, `activatedAt`, `closedAt`, `updatedAt`, `version`, `wasAlreadyApplied`. Copy `tenantId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
 
 ### POST /api/admin/tenants/{tenantId}/reactivate
 
@@ -768,13 +581,7 @@ Token: SUPER_ADMIN.
 
 Path/query: `tenantId` (path, required).
 
-Body: 
-
-```json
-{
-  "reason": "Business reason"
-}
-```
+Body: none
 
 Expected: 200; response keys `tenantId`, `status`, `activatedAt`, `closedAt`, `updatedAt`, `version`, `wasAlreadyApplied`. Copy `tenantId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
 
@@ -784,13 +591,7 @@ Token: SUPER_ADMIN.
 
 Path/query: `tenantId` (path, required).
 
-Body: 
-
-```json
-{
-  "reason": "Business reason"
-}
-```
+Body: none
 
 Expected: 200; response keys `tenantId`, `status`, `activatedAt`, `closedAt`, `updatedAt`, `version`, `wasAlreadyApplied`. Copy `tenantId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
 
@@ -800,13 +601,7 @@ Token: SUPER_ADMIN.
 
 Path/query: `tenantId` (path, required).
 
-Body: 
-
-```json
-{
-  "reason": "Business reason"
-}
-```
+Body: none
 
 Expected: 200; response keys `tenantId`, `status`, `activatedAt`, `closedAt`, `updatedAt`, `version`, `wasAlreadyApplied`. Copy `tenantId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
 
@@ -828,7 +623,7 @@ Path/query: `tenantId` (path, required).
 
 Body: none
 
-Expected: 200; response keys `tenantId`, `tenantCode`, `legalName`, `status`, `timezone`, `locale`, `provisionedAt`, `activatedAt`, `closedAt`, `createdAt`, `updatedAt`, `version`. Copy `tenantId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
+Expected: 200; response keys `tenantId`, `tenantCode`, `legalName`, `status`, `provisionedAt`, `activatedAt`, `closedAt`, `createdAt`, `updatedAt`, `version`. Copy `tenantId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
 
 ### POST /api/admin/tenants/{tenantId}/complete-provisioning
 
@@ -839,29 +634,6 @@ Path/query: `tenantId` (path, required).
 Body: none
 
 Expected: 200; response keys `tenantId`, `subscriptionId`, `tenantStatus`, `subscriptionStatus`, `startsAt`, `endsAt`, `provisionedAt`, `activatedAt`, `wasAlreadyActive`. Copy `tenantId`, `subscriptionId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### POST /api/association-registrations
-
-Token: Applicant/authenticated (own registration).
-
-Path/query: none.
-
-Body: 
-
-```json
-{
-  "legalName": "Sample Association",
-  "shortName": null,
-  "contactEmail": "contact@example.test",
-  "contactPhone": null,
-  "addressText": null,
-  "representativeName": "Representative",
-  "representativeEmail": "representative@example.test",
-  "requestedPlanVersionId": "33333333-3333-4333-8333-333333333333"
-}
-```
-
-Expected: 201; response keys `associationRegistrationId`, `submittedByAccountId`, `legalName`, `shortName`, `contactEmail`, `contactPhone`, `addressText`, `representativeName`, `representativeEmail`, `requestedPlanVersion`, `status`, `approvedTenantId`. Copy `associationRegistrationId`, `submittedByAccountId`, `approvedTenantId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
 
 ### GET /api/association-registrations/mine
 
@@ -880,101 +652,6 @@ Token: Applicant/authenticated (own registration).
 Path/query: `id` (path, required).
 
 Body: none
-
-Expected: 200; response keys `associationRegistrationId`, `submittedByAccountId`, `legalName`, `shortName`, `contactEmail`, `contactPhone`, `addressText`, `representativeName`, `representativeEmail`, `requestedPlanVersion`, `status`, `approvedTenantId`. Copy `associationRegistrationId`, `submittedByAccountId`, `approvedTenantId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### PUT /api/association-registrations/{id}
-
-Token: Applicant/authenticated (own registration).
-
-Path/query: `id` (path, required).
-
-Body: 
-
-```json
-{
-  "legalName": "Sample Association",
-  "shortName": null,
-  "contactEmail": "contact@example.test",
-  "contactPhone": null,
-  "addressText": null,
-  "representativeName": "Representative",
-  "representativeEmail": "representative@example.test",
-  "requestedPlanVersionId": "33333333-3333-4333-8333-333333333333"
-}
-```
-
-Expected: 200; response keys `associationRegistrationId`, `submittedByAccountId`, `legalName`, `shortName`, `contactEmail`, `contactPhone`, `addressText`, `representativeName`, `representativeEmail`, `requestedPlanVersion`, `status`, `approvedTenantId`. Copy `associationRegistrationId`, `submittedByAccountId`, `approvedTenantId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### POST /api/association-registrations/{id}/submit
-
-Token: Applicant/authenticated (own registration).
-
-Path/query: `id` (path, required).
-
-Body: none
-
-Expected: 200; response keys `associationRegistrationId`, `submittedByAccountId`, `legalName`, `shortName`, `contactEmail`, `contactPhone`, `addressText`, `representativeName`, `representativeEmail`, `requestedPlanVersion`, `status`, `approvedTenantId`. Copy `associationRegistrationId`, `submittedByAccountId`, `approvedTenantId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### POST /api/association-registrations/{id}/withdraw
-
-Token: Applicant/authenticated (own registration).
-
-Path/query: `id` (path, required).
-
-Body: 
-
-```json
-{
-  "reason": null
-}
-```
-
-Expected: 200; response keys `associationRegistrationId`, `submittedByAccountId`, `legalName`, `shortName`, `contactEmail`, `contactPhone`, `addressText`, `representativeName`, `representativeEmail`, `requestedPlanVersion`, `status`, `approvedTenantId`. Copy `associationRegistrationId`, `submittedByAccountId`, `approvedTenantId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### POST /api/association-registrations/{id}/documents
-
-Token: Applicant/authenticated (own registration).
-
-Path/query: `id` (path, required).
-
-Body: 
-
-```json
-{
-  "documentType": "REGISTRATION_CERTIFICATE",
-  "fileName": "registration.pdf",
-  "objectKey": "registration/documents/example.pdf",
-  "mimeType": null,
-  "checksum": null
-}
-```
-
-Expected: 201; response keys `associationRegistrationDocumentId`, `documentType`, `fileName`, `objectKey`, `mimeType`, `checksum`, `uploadedByAccountId`, `createdAt`. Copy `associationRegistrationDocumentId`, `uploadedByAccountId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### DELETE /api/association-registrations/{id}/documents/{documentId}
-
-Token: Applicant/authenticated (own registration).
-
-Path/query: `id` (path, required); `documentId` (path, required).
-
-Body: none
-
-Expected: 204; empty body. Copy the resource ID from its creation/detail response where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### POST /api/association-registrations/{registrationId}/information-requests/{requestId}/respond
-
-Token: Applicant/authenticated (own registration).
-
-Path/query: `registrationId` (path, required); `requestId` (path, required).
-
-Body: 
-
-```json
-{
-  "message": "Please provide the requested details."
-}
-```
 
 Expected: 200; response keys `associationRegistrationId`, `submittedByAccountId`, `legalName`, `shortName`, `contactEmail`, `contactPhone`, `addressText`, `representativeName`, `representativeEmail`, `requestedPlanVersion`, `status`, `approvedTenantId`. Copy `associationRegistrationId`, `submittedByAccountId`, `approvedTenantId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
 
@@ -1068,35 +745,8 @@ Body: none
 
 Expected: 200; response keys `usageSnapshotId`, `quota`, `usageValue`, `effectiveLimit`, `percentageUsed`, `periodStart`, `periodEnd`, `capturedAt`. Copy `usageSnapshotId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
 
-### POST /api/tenants/{tenantId}/exports
 
-Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
 
-Path/query: `tenantId` (path, required).
-
-Body: none
-
-Expected: 201; response keys `exportPackageId`, `tenantId`, `requestedByAccountId`, `status`, `objectAvailable`, `objectKey`, `manifestChecksumSha256`, `recordCount`, `generatedAt`, `expiresAt`, `createdAt`. Copy `exportPackageId`, `tenantId`, `requestedByAccountId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### GET /api/tenants/{tenantId}/exports
-
-Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
-
-Path/query: `tenantId` (path, required).
-
-Body: none
-
-Expected: 200; response keys `exportPackageId`, `tenantId`, `requestedByAccountId`, `status`, `objectAvailable`, `objectKey`, `manifestChecksumSha256`, `recordCount`, `generatedAt`, `expiresAt`, `createdAt`. Copy `exportPackageId`, `tenantId`, `requestedByAccountId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
-
-### GET /api/tenants/{tenantId}/exports/{exportPackageId}
-
-Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN baseline, or SUPER_ADMIN. See PT-06/PT-07 permission mapping.
-
-Path/query: `tenantId` (path, required); `exportPackageId` (path, required).
-
-Body: none
-
-Expected: 200; response keys `exportPackageId`, `tenantId`, `requestedByAccountId`, `status`, `objectAvailable`, `objectKey`, `manifestChecksumSha256`, `recordCount`, `generatedAt`, `expiresAt`, `createdAt`. Copy `exportPackageId`, `tenantId`, `requestedByAccountId` where needed. For paged responses, inspect items and totalCount; arrays remain arrays on legacy list routes.
 
 ### GET /api/tenants/{tenantId}/subscriptions
 
@@ -1134,7 +784,7 @@ Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN
 
 Path/query: `tenantId` (path, required).
 
-Body: 
+Body:
 
 ```json
 {
@@ -1150,7 +800,7 @@ Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN
 
 Path/query: `tenantId` (path, required).
 
-Body: 
+Body:
 
 ```json
 {
@@ -1166,7 +816,7 @@ Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN
 
 Path/query: `tenantId` (path, required); `subscriptionId` (path, required).
 
-Body: 
+Body:
 
 ```json
 {
@@ -1183,7 +833,7 @@ Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN
 
 Path/query: `tenantId` (path, required).
 
-Body: 
+Body:
 
 ```json
 {
@@ -1241,7 +891,7 @@ Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN
 
 Path/query: `tenantId` (path, required).
 
-Body: 
+Body:
 
 ```json
 {
@@ -1273,7 +923,7 @@ Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN
 
 Path/query: `tenantId` (path, required).
 
-Body: 
+Body:
 
 ```json
 {
@@ -1302,7 +952,7 @@ Token: required permission + matching tenant_id, or own-tenant ASSOCIATION_ADMIN
 
 Path/query: `tenantId` (path, required); `key` (path, required).
 
-Body: 
+Body:
 
 ```json
 {
@@ -1325,12 +975,12 @@ Expected: 200; response keys `tenantSettingId`, `settingKey`, `settingValue`, `v
 | Malformed/unknown enum string | 400 |
 | Valid UUID of nonexistent resource | 404 |
 | Invalid lifecycle transition or missing effective subscription for mutation | 409 |
-| Duplicate overlapping override | 409 |
+| Removed tenant override route | 404 |
 | Two conflicting pending subscription changes | 409 |
 | Cancel with effectiveMode IMMEDIATE | 400 |
-| Reactivate without current effective subscription | 409 |
+| Reactivate while CLOSING | 409 |
 | Close with REQUESTED/GENERATING export | 409 |
-| Renewal/change for SUSPENDED/CLOSING/CLOSED tenant | 409 |
+| Renewal/change for CLOSING/CLOSED tenant | 409 |
 | Page=0 or pageSize>100 | 400 |
 | Same payment eventId, changed payload (trusted test boundary) | Conflict; no business state change |
 
@@ -1338,7 +988,7 @@ Framework validation ProblemDetails can include errors/traceId. Never expect an 
 
 ## 7. Cleanup
 
-No hard-delete endpoint exists for historical tenants/subscriptions/support/exports.
+No hard-delete endpoint exists for historical tenants/subscriptions/support.
 Cancel pending test subscriptions and close eligible test tenants. Remove disposable test databases only through the team's separate database lifecycle process.
 Document metadata deletion is allowed only in editable registration states. It does not delete an object from storage.
 Do not treat cancellation as payment refund.
@@ -1347,10 +997,9 @@ Do not treat cancellation as payment refund.
 
 - IAM: skeleton only; no production JWT issuance, Account/Role/TenantAssignment source of truth or Prepare/ActivateAssociationAdminAccess server. The client boundary exists.
 - Billing: no production consumer/publisher. Invoice requests remain PENDING; IAM dispatcher skips them. Payment verification is trusted application integration only.
-- Export storage: **NOT CONFIGURED / integration required**; metadata/state machine plus test fake only.
 - PostgreSQL: no environment connection was supplied. All migrations/FKs/indexes/JSONB and concurrent PostgreSQL flows still require real verification before production release.
 - Worker: SubscriptionTransition:Enabled defaults false; PollingSeconds=30, BatchSize=50. Enable only with an operational database and monitoring. Current lookup does not implicitly run transitions; delayed worker can temporarily leave no current term.
-- No automatic renewal billing scheduler, proration, refund, reconciliation or restart-after-expiry purchase endpoint.
+- No automatic renewal billing scheduler, proration, refund, reconciliation or separate restart-after-expiry endpoint; existing RENEW supports completed terms.
 - Legacy array lists remain compatible; use the new paged alternatives.
 - Support private access is a tested scoped-grant foundation. No unrelated endpoint gets elevated private access automatically.
 
@@ -1369,12 +1018,10 @@ Use these 40 representative cases across the whole service; do not copy every au
 | U07 | Unit | Initial subscription computes monthly/quarterly/yearly term |
 | U08 | Unit | Payment invoice association is idempotent |
 | U09 | Unit | Setting value type validation and secret-key rejection |
-| U10 | Unit | Override half-open overlap and expiry behavior |
 | U11 | Unit | Usage negative value/invalid period rejected |
 | U12 | Unit | Lifecycle retry preserves single history transition |
 | U13 | Unit | Support request does not create access grant |
 | U14 | Unit | Grant expiry/revocation/scope invalidates access |
-| U15 | Unit | Export READY metadata/state machine validation |
 | U16 | Unit | Renewal/change creates separate term and preserves old dates |
 | U17 | Unit | Current resolver rejects overlapping ACTIVE terms |
 | U18 | Unit | End-of-term cancellation remains usable until exclusive end |
@@ -1385,10 +1032,10 @@ Use these 40 representative cases across the whole service; do not copy every au
 | I05 | Integration | Payment duplicate accepted; changed payload rejected |
 | I06 | Integration | IAM failure/backoff retains provisioning and recovers |
 | I07 | Integration | Tenant workspace accepts own scope; wrong tenant 403 |
-| I08 | Integration | Effective override beats plan; quota usage query correct |
-| I09 | Integration | Suspend freezes workspace; reactivate retains ActivatedAt |
+| I08 | Integration | Purchased plan rights/limits ignore legacy overrides; quota usage query correct |
+| I09 | Integration | Closing freezes workspace; reopen retains ActivatedAt |
 | I10 | Integration | Explicit support grant/revoke preserves audit metadata |
-| I11 | Integration | Export in progress blocks close; history survives closure |
+| I11 | Integration | Lifecycle history and tenant isolation survive closure |
 | I12 | Integration | Future paid term waits; effective-time transition switches baseline |
 | I13 | Integration | Duplicate pending request conflicts without duplicate Outbox |
 | I14 | Integration | Subscription list/current/detail/cancel authorization and history |
@@ -1403,3 +1050,17 @@ Use these 40 representative cases across the whole service; do not copy every au
 
 System/acceptance cases involving production network integrations remain dependent on IAM/Billing/storage readiness. Automated boundary-adapter runs are evidence of application behavior, not proof of real network integration.
 
+
+## Association colors
+
+GET `/api/associations/{tenantId}/colors` (Gateway `/platform-tenant`) requires an
+authenticated IAM session. Returns only `tenantId`, nullable `primaryColor` and
+nullable `secondaryColor` for an ACTIVE association. Anonymous: 401; unknown or
+non-ACTIVE association: 404. No contacts, object keys, subscriptions or permissions
+are disclosed. Visual colors never grant access to tenant data.
+
+PUT Tenant branding retains its existing authorization. Non-empty colors must use
+#RRGGBB (otherwise 400); blank values restore the default theme.
+
+Tenant data export is removed, including its three APIs and `tenant_export_packages`
+via migration RemoveTenantDataExport. Insights CSV/XLSX/PDF report export is unchanged.

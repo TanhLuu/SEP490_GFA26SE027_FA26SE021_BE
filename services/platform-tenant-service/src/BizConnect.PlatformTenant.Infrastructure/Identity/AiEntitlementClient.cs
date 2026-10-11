@@ -108,6 +108,10 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
                 SourceEvaluatedAt = snapshot.SourceEvaluatedAt.ToString("O")
             };
 
+            if (snapshot.AiModels is not null)
+                request.AiModelsJson = JsonSerializer.Serialize(snapshot.AiModels, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower });
+            if (snapshot.AiTokenPolicy is not null)
+                request.AiTokenPolicyJson = JsonSerializer.Serialize(snapshot.AiTokenPolicy, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower });
             try
             {
             var response = await aiClient.SyncEntitlementsAsync(request, headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);
@@ -115,6 +119,8 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
             {
                 throw new InvalidOperationException("AI_SYNC_REJECTED");
             }
+            // Older gRPC servers ignore unknown fields; require acknowledgement before trusting a policy sync.
+            if ((snapshot.AiModels is not null && !response.ModelPolicyApplied) || (snapshot.AiTokenPolicy is not null && !response.TokenPolicyApplied)) { await RestAsync(correlation); return; }
             }
             catch (RpcException error) when (error.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
             {

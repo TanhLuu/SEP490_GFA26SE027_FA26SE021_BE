@@ -6,7 +6,7 @@ Contract version 1. The owning service is the only database writer. External IDs
 
 IAM issues RS256 user JWTs with exact configured issuer, audience and key ID. Claims are `sub/sid/sst/jti/iat/nbf/exp/amr/mfa`, with no mutable roles, permissions or tenant claims. Platform trusts the IAM SPKI public RSA key (at least 2048 bits), validates the signature, lifetime, algorithm and identity contract, discards token authority claims and performs request-local HTTPS lookups:
 
-- `GET /api/accounts/me`: same account, ACTIVE; registration create/submit additionally require verified email.
+- `GET /api/accounts/me`: same account, ACTIVE; managed administrator provisioning uses the existing IAM account policy.
 - `GET /api/accounts/me/permissions?scopeType=PLATFORM`: canonical SYSTEM SUPER_ADMIN.
 - For a tenant path, `GET /api/accounts/me/permissions?scopeType=TENANT&scopeId={pathTenant}`: IAM must confirm that exact scope and permission. SYSTEM AA/SA requires MFA; IAM remains the authority for custom role policy.
 
@@ -26,7 +26,7 @@ Service JWT: RS256, exact issuer/key ID, `sub=service=platform-tenant-service`, 
 
 PREPARE requires an ACTIVE verified account with no effective global role or another live preparation reservation. It writes a processed IAM Inbox receipt, **no role assignment**. ACTIVATE requires earlier preparation and uses IAM's canonical SYSTEM AA grant. REVOKE uses IAM's existing revocation path. Global authorization locking preserves one ACTIVE role/account. Grant/revoke invalidates sessions/security stamp and retains old assignment history. A new login/MFA may therefore be required.
 
-Command ID is the Platform outbox event UUID. Same ID/different payload conflicts. Per-tenant lifecycle version fences stale commands; fixed applicant ownership cannot be changed. Same version/different action conflicts. Preparation is version 1; activation and subsequent suspend/reactivate/closing/close commands use Tenant.Version. Approval and lifecycle operations transactionally append the command. Remote calls occur outside database transactions; lease/CAS claiming and retries remain at-least-once. Closing/closed revoke operational AA. Subscription expiry alone does not revoke AA, allowing recovery; Platform's time gate denies operations.
+Command ID is the Platform outbox event UUID. Same ID/different payload conflicts. Per-tenant lifecycle version fences stale commands; fixed applicant ownership cannot be changed. Same version/different action conflicts. Preparation is version 1; activation and subsequent reactivate/closing/close commands use Tenant.Version. Managed creation and lifecycle operations transactionally append the command. Remote calls occur outside database transactions; lease/CAS claiming and retries remain at-least-once. Closing/closed revoke operational AA. Subscription expiry alone does not revoke AA, allowing recovery; Platform's time gate denies operations.
 
 ## Breaking the payment dependency cycle
 
@@ -59,9 +59,9 @@ Initial paid term moves PENDING → PROVISIONING. Completion additionally requir
 
 ## Operational gate and recovery
 
-Normal workspace profile/branding/settings reads and writes require live IAM path scope + action permission, Tenant ACTIVE, and exactly one ACTIVE subscription with `StartsAt <= now < EndsAt`. Writes recheck under the tenant lock. Feature preference cannot self-grant and retains its ACTIVE/current-term guards. Missing/expired current term denies normal access without auto-suspending Tenant.
+Normal workspace profile/branding/settings reads and writes require live IAM path scope + action permission, Tenant ACTIVE, and exactly one ACTIVE subscription with `StartsAt <= now < EndsAt`. Writes recheck under the tenant lock. Feature preference cannot self-grant and retains its ACTIVE/current-term guards. Missing/expired current term denies normal access without automatically changing Tenant status.
 
-History, initial payment, renewal/payment recovery, support/export metadata and SA lifecycle/control routes retain their scoped authorization and own domain guards; they do not inherit the normal workspace gate. Export/support execution remains its previously documented partial capability. Suspend/closing/close denies locally immediately and eventually revokes IAM AA; reactivate requires a current valid term and appends a higher-version activation.
+History, initial payment, renewal/payment recovery, support/export metadata and SA lifecycle/control routes retain their scoped authorization and own domain guards; they do not inherit the normal workspace gate. Export/support execution remains its previously documented partial capability. Closing/close denies locally immediately and eventually revokes IAM AA; reactivate accepts CLOSED without requiring a current term and appends a higher-version activation. Reopening clears ClosedAt while retaining prior closure history and the original subscription period; the existing IAM version fence permits the new activation after revocation.
 
 ## Deployment and recovery
 

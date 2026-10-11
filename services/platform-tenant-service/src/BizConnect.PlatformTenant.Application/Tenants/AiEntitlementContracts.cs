@@ -1,9 +1,11 @@
 namespace BizConnect.PlatformTenant.Application.Tenants;
 
+public sealed record PackageAiTokenPolicy(int? MaxOutputTokens, long? DailyTotalTokenBudget, long? MonthlyTotalTokenBudget);
+
 // Integration ordering is separate from domain aggregate versions and token budgets.
 public sealed record AiEntitlementSnapshot(Guid TenantId, string CapabilityCode, bool IsEntitled,
     DateTimeOffset EffectiveFrom, DateTimeOffset EffectiveUntil, Guid? SourceSubscriptionId,
-    Guid? SourcePlanVersionId, long SourceRevision, DateTimeOffset SourceEvaluatedAt);
+    Guid? SourcePlanVersionId, long SourceRevision, DateTimeOffset SourceEvaluatedAt, IReadOnlyList<BizConnect.PlatformTenant.Domain.Entities.PlanAiModel>? AiModels = null, PackageAiTokenPolicy? AiTokenPolicy = null);
 
 public interface IAiEntitlementSource
 {

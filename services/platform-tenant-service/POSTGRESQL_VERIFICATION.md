@@ -196,7 +196,7 @@ platform_plans, plan_versions, feature_definitions, plan_version_features
 quota_definitions, plan_version_quotas
 tenant_subscriptions, tenant_feature_overrides, tenant_quota_overrides
 tenant_status_history, tenant_usage_snapshots
-support_requests, support_access_grants, tenant_export_packages
+support_requests, support_access_grants
 inbox_messages, outbox_messages
 association_registrations, association_registration_documents
 association_registration_information_requests, association_registration_history
@@ -247,7 +247,7 @@ The index exists with the intended columns; this is recorded, not renamed or tre
 | JSONB normalization | EF-persisted versioned Inbox/Outbox payload survives fresh reload; reordered/whitespace-varied payment payload does not create a false conflict |
 | Pending subscription | Concurrent HTTP renew/change-plan: one 201, one 409; direct persistence bypass also rejected by PostgreSQL unique index |
 | Feature / quota override | Both calls reach tenant FOR UPDATE; one overlapping creation commits, one conflicts; only one row persists |
-| Lifecycle | Suspend vs start-closing serializes; final CLOSING with correct committed history and Version. Both may legitimately succeed when suspend precedes closing |
+| Lifecycle | Historical suspend/start-closing scenario retired. Closing/reopen guards are covered by focused API tests; concurrent real PostgreSQL lifecycle verification remains NOT_VERIFIED for the revised flow. |
 | Optimistic concurrency | Stale registration context throws DbUpdateConcurrencyException wrapped as ConflictException; API handler maps conflict to 409 |
 | Tenant code | Controlled duplicate code rejected by physical unique constraint; generator collision/retry path NOT_VERIFIED (generator not modified) |
 | TenantSetting | Concurrent preference updates create one BOOLEAN setting; direct duplicate key rejected by PostgreSQL; effective flags match saved preference |

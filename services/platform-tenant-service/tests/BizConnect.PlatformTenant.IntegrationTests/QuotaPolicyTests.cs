@@ -16,7 +16,7 @@ namespace BizConnect.PlatformTenant.IntegrationTests;
 public sealed class QuotaPolicyTests
 {
     [Fact]
-    public async Task PrivatePolicyUsesCurrentSubscriptionAndOverrideBoundary_AndPinsServiceScopeAndTenant()
+    public async Task PrivatePolicyUsesPurchasedQuota_IgnoresLegacyOverrides_AndPinsServiceScopeAndTenant()
     {
         using var rsa = RSA.Create(2048);
         await using var host = new PlatformTenantWebApplicationFactory(true);
@@ -67,7 +67,8 @@ public sealed class QuotaPolicyTests
             await db.SaveChangesAsync();
         }
         policy = (await machine.GetFromJsonAsync<QuotaPolicy>(route))!;
-        Assert.Equal(2, policy.LimitValue); Assert.Equal(boundary, policy.ValidUntil);
+        Assert.Equal(100, policy.LimitValue);
+        Assert.Equal(policy.EvaluatedAt.AddSeconds(10), policy.ValidUntil);
         host.Clock.SetUtcNow(boundary);
         Assert.Equal(100, (await machine.GetFromJsonAsync<QuotaPolicy>(route))!.LimitValue);
         await using (var scope = host.Services.CreateAsyncScope())

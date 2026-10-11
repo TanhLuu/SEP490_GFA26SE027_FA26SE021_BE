@@ -13,13 +13,24 @@ public sealed record PeriodFilter(DateTimeOffset Start, DateTimeOffset End);
 public sealed record AuditFilter(DateTimeOffset Start, DateTimeOffset End, string? Category = null,
     string? Action = null, string? ResourceType = null, Guid? ResourceId = null, Guid? ActorId = null,
     string? Result = null, Guid? CorrelationId = null, int Page = 1, int Size = 50);
-public sealed record PageResult<T>(IReadOnlyList<T> Items, int Page, int Size, int Total);
+public sealed record AuditSynchronization(string Status, DateTimeOffset? LastSynchronizedAt);
+public interface IPlatformAuditRefresh
+{
+    Task<AuditSynchronization> RefreshAsync(CancellationToken ct);
+}
+public sealed record PageResult<T>(IReadOnlyList<T> Items, int Page, int Size, int Total,
+    AuditSynchronization? Synchronization = null);
 public sealed record MetricRow(string Code, string Unit, string Semantics, string DimensionType,
     Guid? DimensionId, string? DimensionLabel, decimal Value,
     DateTimeOffset Start, DateTimeOffset End, DateTimeOffset CapturedAt);
+public sealed record TenantReportBreakdown(Guid TenantId, IReadOnlyList<MetricRow> Metrics);
+public sealed record MetricTrendPoint(string Code, string Semantics, DateTimeOffset Start,
+    DateTimeOffset End, decimal Value, DateTimeOffset CapturedAt, int SourceTenantCount);
 public sealed record ReportResult(string Code, Guid? TenantId, PeriodFilter Period,
     IReadOnlyList<MetricRow> Current, IReadOnlyList<MetricRow> Previous, string Availability,
-    string? AggregationScope = null, int? SourceTenantCount = null);
+    string? AggregationScope = null, int? SourceTenantCount = null,
+    IReadOnlyList<TenantReportBreakdown>? TenantBreakdown = null,
+    IReadOnlyList<MetricTrendPoint>? Trend = null);
 public sealed record ExportInput(string ReportCode, string Format, PeriodFilter Period);
 public sealed record ExportStatus(Guid Id, string Kind, string Status, string? Format,
     DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt, DateTimeOffset? ExpiresAt, string? Checksum);

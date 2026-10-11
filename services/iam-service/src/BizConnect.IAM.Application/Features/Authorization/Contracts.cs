@@ -77,8 +77,6 @@ public static class IamAuthorizationCatalog
         new PermissionDefinition("TENANT_SUPPORT_READ", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_SUPPORT_CREATE", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_SUPPORT_CANCEL", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_EXPORT_READ", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_EXPORT_REQUEST", true, ScopeType.TENANT),
         new PermissionDefinition("INSIGHTS_REPORT_READ", true, ScopeType.PLATFORM, ScopeType.TENANT),
         new PermissionDefinition("INSIGHTS_AUDIT_READ", true, ScopeType.PLATFORM, ScopeType.TENANT),
         new PermissionDefinition("INSIGHTS_FINANCIAL_READ", true, ScopeType.PLATFORM, ScopeType.TENANT),

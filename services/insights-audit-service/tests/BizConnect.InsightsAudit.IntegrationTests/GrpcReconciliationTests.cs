@@ -4,9 +4,66 @@ using BizConnect.InsightsAudit.Infrastructure.Integration;
 using Microsoft.Extensions.Configuration;
 using Grpc.Core;
 using Xunit;
+using BizConnect.Contracts.Insights.V1;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 namespace Reconciliation;
 public sealed class GrpcReconciliationTests
 {
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now = DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public async Task PlatformAuditRefreshCoalescesConcurrentReadsAndPreservesLastSuccessOnSourceRejection()
+    {
+        var path = Path.GetTempFileName(); using var rsa = RSA.Create(2048);
+        await File.WriteAllTextAsync(path, rsa.ExportPkcs8PrivateKeyPem());
+        try
+        {
+            var rejected = false;
+            var clock = new Clock();
+            using var wire = new Wire(request => {
+                Assert.EndsWith("/GetEvidencePage", request.RequestUri!.AbsolutePath);
+                Assert.NotNull(request.Headers.Authorization);
+                clock.Now = clock.Now.AddSeconds(6); // A slow scan must coalesce from completion, not its start.
+                return Task.FromResult(rejected ? Wire.Rpc(code: StatusCode.PermissionDenied)
+                    : Wire.Rpc(new GetEvidencePageResponse()));
+            });
+            using var http = new HttpClient(wire);
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> {
+                ["OwnerSync:platform-tenant-service:BaseUrl"] = "https://platform.local/",
+                ["OwnerSync:platform-tenant-service:AllowedAuthority"] = "platform.local",
+                ["OwnerSync:Issuer"] = "tests", ["OwnerSync:KeyId"] = "tests", ["OwnerSync:PrivateKeyPath"] = path,
+            }).Build();
+            using var provider = new ServiceCollection().AddScoped(_ => new OwnerProjectionSync(http, config, null!, clock)).BuildServiceProvider();
+            using var refresh = new PlatformAuditRefresh(provider.GetRequiredService<IServiceScopeFactory>(), config, clock, NullLogger<PlatformAuditRefresh>.Instance);
+            var results = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => refresh.RefreshAsync(default)));
+            Assert.All(results, result => { Assert.Equal("UPDATED", result.Status); Assert.Equal(clock.Now, result.LastSynchronizedAt); });
+            Assert.Single(wire.Paths); // One authenticated evidence scan; no metric scan or REST retry.
+            var lastSuccess = clock.Now;
+            clock.Now = clock.Now.AddSeconds(6); rejected = true;
+            var failure = await refresh.RefreshAsync(default);
+            Assert.Equal("UNAVAILABLE", failure.Status); Assert.Equal(lastSuccess, failure.LastSynchronizedAt);
+            Assert.Equal(2, wire.Paths.Count);
+            Assert.Equal(failure, await refresh.RefreshAsync(default));
+            Assert.Equal(2, wire.Paths.Count); // Failed reads coalesce too.
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task UnconfiguredPlatformRefreshDoesNotResolveOwnerClientOrInventFreshness()
+    {
+        using var provider = new ServiceCollection().BuildServiceProvider();
+        using var refresh = new PlatformAuditRefresh(provider.GetRequiredService<IServiceScopeFactory>(),
+            new ConfigurationBuilder().Build(), TimeProvider.System, NullLogger<PlatformAuditRefresh>.Instance);
+        var result = await refresh.RefreshAsync(default);
+        Assert.Equal("NOT_CONFIGURED", result.Status); Assert.Null(result.LastSynchronizedAt);
+    }
+
     [Theory] [InlineData(StatusCode.PermissionDenied)] [InlineData(StatusCode.Unauthenticated)] [InlineData(StatusCode.InvalidArgument)] [InlineData(StatusCode.FailedPrecondition)]
     public async Task Source_rejection_never_retries_rest_or_writes_projection(StatusCode status)
     {

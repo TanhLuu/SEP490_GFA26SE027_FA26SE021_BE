@@ -7,24 +7,21 @@ from uuid import UUID
 from sqlalchemy import select
 
 from app.db.session import Database
-from app.models import AiModel, AiProvider, AiTenantConfiguration
+from app.models import AiModel, AiProvider
 from app.schemas.execution import ExecutionRequest
+from app.services.secret_resolver import EnvironmentSecretResolver
 from app.services.errors import ErrorCode, ExecutionError
 
 
 class ModelRepository(Protocol):
-    async def tenant_configuration(self, tenant_id: UUID) -> AiTenantConfiguration | None: ...
     async def model(self, model_id: UUID) -> AiModel | None: ...
     async def provider(self, provider_id: UUID) -> AiProvider | None: ...
+    async def policy_model(self, provider_code: str, model_code: str): ...
 
 
 class PostgresModelRepository:
     def __init__(self, database: Database):
         self.database = database
-
-    async def tenant_configuration(self, tenant_id: UUID) -> AiTenantConfiguration | None:
-        async with self.database.sessions() as session:
-            return await session.scalar(select(AiTenantConfiguration).where(AiTenantConfiguration.tenant_id == tenant_id))
 
     async def model(self, model_id: UUID) -> AiModel | None:
         async with self.database.sessions() as session:
@@ -33,6 +30,12 @@ class PostgresModelRepository:
     async def provider(self, provider_id: UUID) -> AiProvider | None:
         async with self.database.sessions() as session:
             return await session.get(AiProvider, provider_id)
+
+    async def policy_model(self, provider_code: str, model_code: str):
+        async with self.database.sessions() as session:
+            row = (await session.execute(select(AiModel, AiProvider).join(AiProvider, AiModel.provider_id == AiProvider.id).where(
+                AiProvider.code == provider_code, AiModel.code == model_code))).first()
+            return row if row else (None, None)
 
 
 @dataclass(frozen=True)
@@ -43,6 +46,8 @@ class SelectedModel:
     base_url: str = field(repr=False)
     secret_reference: str | None = field(repr=False)
     max_output_tokens: int | None
+    provider_code: str | None = None
+    model_code: str | None = None
 
 
 def validate_base_url(value: str | None, provider_kind: str, environment: str) -> str:
@@ -74,30 +79,22 @@ class ModelSelector:
         self.repository = repository
         self.environment = environment
 
-    async def select(self, request: ExecutionRequest) -> SelectedModel:
-        configuration = await self.repository.tenant_configuration(request.tenant_id)
-        if configuration is None:
-            raise ExecutionError(ErrorCode.TENANT_NOT_CONFIGURED)
-        if not configuration.is_enabled:
-            raise ExecutionError(ErrorCode.TENANT_DISABLED)
-        if configuration.default_model_id is None:
+    async def select(self, request: ExecutionRequest, *, ai_models: list[dict] | None = None,
+                     excluded: set[tuple[str, str]] | None = None, max_output_tokens: int | None = None) -> SelectedModel:
+        if ai_models is not None:
+            for entry in ai_models:
+                if (entry["provider_code"], entry["model_code"]) in (excluded or set()):
+                    continue
+                model, provider = await self.repository.policy_model(entry["provider_code"], entry["model_code"])
+                if model is None or provider is None or not model.is_enabled or model.model_kind != "CHAT" or not provider.is_enabled or provider.adapter_type != "OPENAI_COMPATIBLE":
+                    continue
+                try:
+                    base_url = validate_base_url(provider.base_url, provider.provider_kind, self.environment)
+                    EnvironmentSecretResolver().resolve(provider.secret_reference)
+                except ExecutionError:
+                    continue
+                limits = [v for v in (max_output_tokens, model.max_output_tokens, request.requested_max_output_tokens) if v is not None]
+                return SelectedModel(provider.id, model.id, model.provider_model_name, base_url, provider.secret_reference,
+                                     min(limits) if limits else None, provider.code, model.code)
             raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)
-        model = await self.repository.model(configuration.default_model_id)
-        if model is None:
-            raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)
-        if not model.is_enabled:
-            raise ExecutionError(ErrorCode.MODEL_DISABLED)
-        if model.model_kind != "CHAT":
-            raise ExecutionError(ErrorCode.MODEL_UNSUPPORTED_KIND)
-        provider = await self.repository.provider(model.provider_id)
-        if provider is None:
-            raise ExecutionError(ErrorCode.CONFIGURATION_INVALID)
-        if not provider.is_enabled:
-            raise ExecutionError(ErrorCode.PROVIDER_DISABLED)
-        if configuration.default_provider_id is not None and configuration.default_provider_id != provider.id:
-            raise ExecutionError(ErrorCode.CONFIGURATION_INVALID)
-        if provider.adapter_type != "OPENAI_COMPATIBLE":
-            raise ExecutionError(ErrorCode.UNSUPPORTED_ADAPTER)
-        base_url = validate_base_url(provider.base_url, provider.provider_kind, self.environment)
-        limits = [limit for limit in (configuration.max_output_tokens, model.max_output_tokens, request.requested_max_output_tokens) if limit is not None]
-        return SelectedModel(provider.id, model.id, model.provider_model_name, base_url, provider.secret_reference, min(limits) if limits else None)
+        raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)

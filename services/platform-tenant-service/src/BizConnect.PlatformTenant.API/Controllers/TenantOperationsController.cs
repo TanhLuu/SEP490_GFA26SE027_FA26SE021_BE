@@ -29,19 +29,4 @@ public sealed class TenantOperationsController(IMediator mediator) : ControllerB
         CancellationToken cancellationToken) =>
         Ok(await mediator.Send(new CQRS.TenantOperations.Queries.GetUsage.GetUsageQuery(tenantId, quotaId, periodStart, periodEnd), cancellationToken));
 
-    [HttpPost("exports")]
-    [ProducesResponseType(typeof(TenantExportPackageResponse), StatusCodes.Status201Created)]
-    public async Task<ActionResult<TenantExportPackageResponse>> RequestExport(Guid tenantId, CancellationToken cancellationToken)
-    {
-        var response = await mediator.Send(new CQRS.TenantOperations.Commands.RequestExport.RequestExportCommand(tenantId), cancellationToken);
-        return CreatedAtAction(nameof(GetExport), new { tenantId, exportPackageId = response.ExportPackageId }, response);
-    }
-
-    [HttpGet("exports")]
-    public async Task<ActionResult<IReadOnlyList<TenantExportPackageResponse>>> GetExports(Guid tenantId, CancellationToken cancellationToken) =>
-        Ok(await mediator.Send(new CQRS.TenantOperations.Queries.GetExports.GetExportsQuery(tenantId), cancellationToken));
-
-    [HttpGet("exports/{exportPackageId:guid}")]
-    public async Task<ActionResult<TenantExportPackageResponse>> GetExport(Guid tenantId, Guid exportPackageId, CancellationToken cancellationToken) =>
-        Ok(await mediator.Send(new CQRS.TenantOperations.Queries.GetExport.GetExportQuery(tenantId, exportPackageId), cancellationToken));
 }

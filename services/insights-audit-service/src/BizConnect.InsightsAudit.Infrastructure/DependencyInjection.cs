@@ -15,6 +15,7 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IExportFiles>(_=>new LocalExportFiles(config["Exports:Root"]??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BizConnect","InsightsExports")));
         services.AddScoped<IReportingStore,ReportingStore>();
+        services.AddSingleton<IPlatformAuditRefresh,Integration.PlatformAuditRefresh>();
         services.AddHttpClient<IInsightsPackagePolicy,Integration.PlatformPackagePolicy>(c=>c.Timeout=TimeSpan.FromSeconds(5)).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false}).RedactLoggedHeaders(["Authorization"]);
         services.AddHttpClient<IEngagementAnalyzer,Integration.AiEngagementAnalyzer>(c=>c.Timeout=TimeSpan.FromSeconds(10)).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false});
         services.AddHttpClient<Integration.OwnerProjectionSync>(c=>c.Timeout=TimeSpan.FromSeconds(10)).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false});return services;

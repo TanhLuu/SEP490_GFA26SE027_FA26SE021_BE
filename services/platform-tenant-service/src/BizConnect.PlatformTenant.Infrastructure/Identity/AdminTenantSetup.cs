@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BizConnect.PlatformTenant.Infrastructure.Identity;
 
 public sealed class AdminTenantSetup(PlatformTenantDbContext db, ICurrentAccount actor,
-    PlatformMachineClient iam, IHttpClientFactory httpClients, TenantDefaults defaults, TimeProvider clock) : IAdminTenantSetup
+    PlatformMachineClient iam, IHttpClientFactory httpClients, TimeProvider clock) : IAdminTenantSetup
 {
     public async Task<ManagedTenantCreated> CreateAsync(CreateManagedTenantRequest request, CancellationToken ct)
     {
@@ -48,7 +48,7 @@ public sealed class AdminTenantSetup(PlatformTenantDbContext db, ICurrentAccount
             candidate.RepresentativeEmail, null, now);
         registration.EstablishBySuperAdmin(tenantId, actorId, now);
         db.AssociationRegistrations.Add(registration);
-        db.Tenants.Add(Tenant.CreatePending(tenantId, "TEN-" + tenantId.ToString("N"), candidate.LegalName, defaults.Timezone, defaults.Locale, actorId, now));
+        db.Tenants.Add(Tenant.CreatePending(tenantId, "TEN-" + tenantId.ToString("N"), candidate.LegalName, actorId, now));
         db.TenantProfiles.Add(TenantProfile.CreateInitial(tenantId, candidate.LegalName, candidate.ShortName,
             candidate.ContactEmail, candidate.ContactPhone, candidate.AddressText, now));
         db.OutboxMessages.Add(AssociationAdminAccessRequest.Create(IntegrationEventTypes.AssociationAdminAccessPreparationRequested,

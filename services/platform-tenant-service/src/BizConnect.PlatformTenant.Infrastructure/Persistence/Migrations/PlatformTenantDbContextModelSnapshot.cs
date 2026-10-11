@@ -475,6 +475,10 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("plan_version_id");
 
+                    b.Property<string>("AiModelPolicyJson")
+                        .HasColumnType("text")
+                        .HasColumnName("ai_model_policy_json");
+
                     b.Property<string>("BillingPeriod")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -761,12 +765,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(255)")
                         .HasColumnName("legal_name");
 
-                    b.Property<string>("Locale")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("locale");
-
                     b.Property<DateTimeOffset?>("ProvisionedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("provisioned_at");
@@ -782,12 +780,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("tenant_code");
-
-                    b.Property<string>("Timezone")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("timezone");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -843,60 +835,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId");
 
                     b.ToTable("tenant_branding", (string)null);
-                });
-
-            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantExportPackage", b =>
-                {
-                    b.Property<Guid>("ExportPackageId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("export_package_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<DateTimeOffset?>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("expires_at");
-
-                    b.Property<DateTimeOffset?>("GeneratedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("generated_at");
-
-                    b.Property<string>("ManifestChecksumSha256")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("manifest_checksum_sha256");
-
-                    b.Property<string>("ObjectKey")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("object_key");
-
-                    b.Property<long?>("RecordCount")
-                        .HasColumnType("bigint")
-                        .HasColumnName("record_count");
-
-                    b.Property<Guid>("RequestedByAccountId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("requested_by_account_id");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("status");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.HasKey("ExportPackageId");
-
-                    b.HasIndex("TenantId", "Status", "CreatedAt")
-                        .HasDatabaseName("ix_tenant_export_packages_tenant_status_created_at");
-
-                    b.ToTable("tenant_export_packages", (string)null);
                 });
 
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantFeatureOverride", b =>
@@ -1105,10 +1043,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("from_status");
-
-                    b.Property<string>("Reason")
-                        .HasColumnType("text")
-                        .HasColumnName("reason");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -1388,17 +1322,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.HasOne("BizConnect.PlatformTenant.Domain.Entities.Tenant", "Tenant")
                         .WithOne("Branding")
                         .HasForeignKey("BizConnect.PlatformTenant.Domain.Entities.TenantBranding", "TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Tenant");
-                });
-
-            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantExportPackage", b =>
-                {
-                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.Tenant", "Tenant")
-                        .WithMany()
-                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 

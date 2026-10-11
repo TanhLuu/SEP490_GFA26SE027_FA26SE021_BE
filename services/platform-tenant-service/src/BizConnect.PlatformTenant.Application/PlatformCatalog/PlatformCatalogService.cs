@@ -1,5 +1,6 @@
 using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Application.AiAdministration;
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
 
@@ -7,7 +8,7 @@ namespace BizConnect.PlatformTenant.Application.PlatformCatalog;
 
 public sealed class PlatformCatalogService(
     IPlatformCatalogRepository repository,
-    TimeProvider timeProvider) : IPlatformCatalogService
+    TimeProvider timeProvider, IAiAdministrationClient? aiClient = null) : IPlatformCatalogService
 {
     public async Task<PlatformPlanDetailResponse> GetAdminPlanAsync(Guid planId, CancellationToken ct) =>
         MapPlanDetail(await repository.GetPlanWithVersionsAsync(planId, ct)
@@ -66,6 +67,8 @@ public sealed class PlatformCatalogService(
         if (request.Configuration is { } configuration)
         {
             ImplementedCatalog.ValidateConfiguration(configuration, timeProvider.GetUtcNow());
+            await ValidateAiModelsAsync(configuration.AiModels,
+                configuration.Features.Any(f => f.Code == "AI_ACCESS"), cancellationToken);
             await repository.SaveConfiguredPlanAsync(plan, true, configuration, timeProvider.GetUtcNow(), cancellationToken);
             return MapPlan((await repository.GetPlanWithVersionsAsync(plan.PlanId, cancellationToken))!);
         }
@@ -94,6 +97,10 @@ public sealed class PlatformCatalogService(
         if (request.Configuration is { } configuration)
         {
             ImplementedCatalog.ValidateConfiguration(configuration, timeProvider.GetUtcNow());
+            var latest = (await repository.GetPlanWithVersionsAsync(planId, cancellationToken))!.Versions.OrderByDescending(v => v.VersionNo).FirstOrDefault();
+            if (!MatchesConfiguration(latest, configuration))
+                await ValidateAiModelsAsync(configuration.AiModels ?? latest?.AiModels,
+                    configuration.Features.Any(f => f.Code == "AI_ACCESS"), cancellationToken);
             await repository.SaveConfiguredPlanAsync(plan, false, configuration, timeProvider.GetUtcNow(), cancellationToken);
             return MapPlan((await repository.GetPlanWithVersionsAsync(planId, cancellationToken))!);
         }
@@ -130,7 +137,7 @@ public sealed class PlatformCatalogService(
             request.EffectiveTo,
             timeProvider.GetUtcNow(),
             request.Features.Select(item => item.FeatureId),
-            request.Quotas.Select(item => (item.QuotaId, item.LimitValue)));
+            request.Quotas.Select(item => (item.QuotaId, item.LimitValue)), request.AiModels);
 
         var plan = await repository.GetPlanForUpdateAsync(planId, cancellationToken)
             ?? throw new NotFoundException($"Platform plan '{planId}' was not found.");
@@ -162,6 +169,14 @@ public sealed class PlatformCatalogService(
             quotas.Select(quota => quota.QuotaId),
             "QuotaDefinition");
 
+        foreach (var item in request.Quotas)
+        {
+            var code = quotas.Single(q => q.QuotaId == item.QuotaId).Code;
+            ImplementedCatalog.ValidateAiLimit(code, item.LimitValue);
+            if (code.StartsWith("AI_", StringComparison.Ordinal) && !features.Any(f => f.Code == "AI_ACCESS"))
+                throw new ApplicationValidationException("AI quotas require AI_ACCESS in the same package.");
+        }
+        await ValidateAiModelsAsync(request.AiModels, features.Any(f => f.Code == "AI_ACCESS"), cancellationToken);
         await repository.AddPlanVersionAtomicAsync(planVersion, cancellationToken, request.VersionNo == 0);
 
         var persisted = await repository.GetPlanVersionWithDetailsAsync(
@@ -259,6 +274,38 @@ public sealed class PlatformCatalogService(
         return MapQuota(quota);
     }
 
+    private static bool MatchesConfiguration(PlanVersion? version, PlanConfigurationRequest configuration) => version is not null &&
+        version.PriceAmount == configuration.PriceAmount && version.BillingPeriod == configuration.BillingPeriod &&
+        (configuration.EffectiveFrom is null || configuration.EffectiveFrom == version.EffectiveFrom) && configuration.EffectiveTo == version.EffectiveTo &&
+        version.Features.Select(f => f.Feature.Code).ToHashSet().SetEquals(configuration.Features.Select(f => f.Code)) &&
+        version.Quotas.Select(q => (q.Quota.Code, q.LimitValue)).ToHashSet().SetEquals(configuration.Features.SelectMany(f => f.Quotas).Select(q => (q.Code, q.LimitValue))) &&
+        (version.AiModels ?? []).SequenceEqual(configuration.AiModels ?? version.AiModels ?? []);
+
+    private async Task ValidateAiModelsAsync(IReadOnlyList<PlanAiModel>? models, bool aiEnabled, CancellationToken ct)
+    {
+        if (models is null)
+        {
+            if (aiEnabled) throw new ApplicationValidationException("Select AI models for the new package configuration.");
+            return;
+        }
+        if (models.Count > 8 || models.Distinct().Count() != models.Count ||
+            models.Any(m => m is null || !System.Text.RegularExpressions.Regex.IsMatch(m.ProviderCode ?? "", "^[A-Za-z0-9._:-]{1,64}$") ||
+                !System.Text.RegularExpressions.Regex.IsMatch(m.ModelCode ?? "", "^[A-Za-z0-9._:-]{1,64}$")) ||
+            (aiEnabled && models.Count == 0) || (!aiEnabled && models.Count != 0))
+            throw new ApplicationValidationException("AI-enabled packages require one to eight distinct CHAT models; packages without AI must have no models.");
+        if (models.Count == 0) return;
+        if (aiClient is null) throw new AiAdministrationFailure(503, "AI_ADMIN_NOT_CONFIGURED");
+        var correlation = Guid.NewGuid().ToString("D");
+        var providers = (AiProviderResponse[])await aiClient.SendAsync(AiAdminOperation.Providers, null, null, null, correlation, ct);
+        var catalog = (AiModelResponse[])await aiClient.SendAsync(AiAdminOperation.Models, null, null, null, correlation, ct);
+        foreach (var entry in models)
+        {
+            var provider = providers.SingleOrDefault(p => p.Code == entry.ProviderCode && p.IsEnabled);
+            if (provider is null || !catalog.Any(m => m.ProviderId == provider.Id && m.Code == entry.ModelCode && m.IsEnabled && m.ModelKind == "CHAT"))
+                throw new ApplicationValidationException("Choose enabled CHAT models belonging to enabled AI providers.");
+        }
+    }
+
     private static void EnsureAllReferencesExist(
         IReadOnlyCollection<Guid> requestedIds,
         IEnumerable<Guid> existingIds,
@@ -339,7 +386,7 @@ public sealed class PlatformCatalogService(
                     item.Quota.Name,
                     item.Quota.Unit,
                     item.LimitValue))
-                .ToArray());
+                .ToArray(), version.AiModels);
 
     private static FeatureDefinitionResponse MapFeature(FeatureDefinition feature) =>
         new(

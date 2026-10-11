@@ -1,4 +1,5 @@
 using System.Net;
+using BizConnect.PlatformTenant.Application.AiAdministration;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -22,6 +23,7 @@ public sealed class ConfiguredPlanTests
     public async Task OneSaveCreatesCompletePackage_EditChangesAllBenefits_AndStaleSaveIsAtomic()
     {
         await using var host = new PlatformTenantWebApplicationFactory(true);
+        host.ConfigureIntegration = builder => builder.ConfigureServices(services => services.AddSingleton<IAiAdministrationClient, PackageAiModelPolicyTests.Catalog>());
         using var sa = host.CreateAuthenticatedClient(superAdmin: true);
         using var ordinary = host.CreateAuthenticatedClient();
         var config = Configuration(host.Clock.GetUtcNow().AddDays(-1)) with { BillingPeriod = BillingPeriod.YEARLY };
@@ -47,7 +49,7 @@ public sealed class ConfiguredPlanTests
         Assert.Equal(BillingPeriod.YEARLY, Assert.Single(unchanged.Versions).BillingPeriod);
         var changed = config with { PriceAmount = 240000, BillingPeriod = BillingPeriod.YEARLY, EffectiveFrom = null,
             ExpectedPlanVersionId = plan.Configuration.PlanVersionId,
-            Features = [new("EVENT_CREATION", [new("EVENTS_PER_MONTH", 7)])] };
+            Features = [new("EVENT_CREATION", [new("EVENTS_PER_MONTH", 7)])], AiModels = [] };
         using var update = await sa.PutAsJsonAsync(route, new UpdatePlatformPlanRequest("Updated", "All settings", CatalogStatus.INACTIVE, changed), Json);
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);
         var updated = (await update.Content.ReadFromJsonAsync<PlatformPlanResponse>(Json))!;
@@ -71,6 +73,7 @@ public sealed class ConfiguredPlanTests
     public async Task InvalidQuotaAssociationCreatesNeitherPackageNorDefinitions()
     {
         await using var host = new PlatformTenantWebApplicationFactory(true);
+        host.ConfigureIntegration = builder => builder.ConfigureServices(services => services.AddSingleton<IAiAdministrationClient, PackageAiModelPolicyTests.Catalog>());
         using var sa = host.CreateAuthenticatedClient(superAdmin: true);
         var config = Configuration(host.Clock.GetUtcNow()) with { Features = [new("AI_ACCESS", [new("ACTIVE_MEMBERS", 3)])] };
         using var response = await sa.PostAsJsonAsync("/api/admin/platform/plans", new CreatePlatformPlanRequest(null, "Invalid", null, CatalogStatus.ACTIVE, config), Json);
@@ -84,6 +87,7 @@ public sealed class ConfiguredPlanTests
     public async Task EditingAndStoppingSalePreservePurchasedTermPriceBenefitsAndExpiry()
     {
         await using var host = new PlatformTenantWebApplicationFactory(true);
+        host.ConfigureIntegration = builder => builder.ConfigureServices(services => services.AddSingleton<IAiAdministrationClient, PackageAiModelPolicyTests.Catalog>());
         host.Clock.SetUtcNow(new(2027, 11, 1, 8, 0, 0, TimeSpan.Zero));
         using var sa = host.CreateAuthenticatedClient(superAdmin: true);
         var setup = await TenantOperationsApiTests.CreateActiveTenantAsync(host, sa, sa, true);
@@ -130,5 +134,5 @@ public sealed class ConfiguredPlanTests
 
     private static PlanConfigurationRequest Configuration(DateTimeOffset? from) =>
         new(120000, BillingPeriod.MONTHLY, from, null,
-            [new("MEMBERSHIP_ACTIVATION", [new("ACTIVE_MEMBERS", 3)]), new("AI_ACCESS", [])]);
+            [new("MEMBERSHIP_ACTIVATION", [new("ACTIVE_MEMBERS", 3)]), new("AI_ACCESS", [])], AiModels: [new("local", "chat1")]);
 }

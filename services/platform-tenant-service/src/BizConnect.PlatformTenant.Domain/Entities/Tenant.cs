@@ -22,10 +22,6 @@ public sealed class Tenant
 
     public TenantStatus Status { get; private set; }
 
-    public string Timezone { get; private set; } = string.Empty;
-
-    public string Locale { get; private set; } = string.Empty;
-
     public DateTimeOffset? ProvisionedAt { get; private set; }
 
     public DateTimeOffset? ActivatedAt { get; private set; }
@@ -52,8 +48,6 @@ public sealed class Tenant
         Guid tenantId,
         string? tenantCode,
         string? legalName,
-        string? timezone,
-        string? locale,
         Guid changedByAccountId,
         DateTimeOffset createdAt)
     {
@@ -66,8 +60,6 @@ public sealed class Tenant
             TenantCode = Guard.Required(tenantCode, 50, nameof(TenantCode)),
             LegalName = Guard.Required(legalName, 255, nameof(LegalName)),
             Status = TenantStatus.PENDING,
-            Timezone = Guard.Required(timezone, 50, nameof(Timezone)),
-            Locale = Guard.Required(locale, 20, nameof(Locale)),
             CreatedAt = timestamp,
             UpdatedAt = timestamp,
             Version = 1
@@ -76,7 +68,6 @@ public sealed class Tenant
             tenantId,
             fromStatus: null,
             TenantStatus.PENDING,
-            "Association registration approved",
             changedByAccountId,
             timestamp));
         return tenant;
@@ -103,7 +94,6 @@ public sealed class Tenant
             TenantId,
             TenantStatus.PENDING,
             TenantStatus.PROVISIONING,
-            "Platform subscription payment verified; onboarding provisioning started.",
             changedByAccountId: null,
             timestamp));
         return true;
@@ -132,50 +122,37 @@ public sealed class Tenant
             TenantId,
             TenantStatus.PROVISIONING,
             TenantStatus.ACTIVE,
-            "Tenant provisioning completed.",
             changedByAccountId: null,
             timestamp));
         return true;
     }
 
-    public bool Suspend(string? reason, Guid changedByAccountId, DateTimeOffset changedAt)
-    {
-        if (Status == TenantStatus.SUSPENDED)
-        {
-            return false;
-        }
-
-        return Transition(
-            TenantStatus.ACTIVE,
-            TenantStatus.SUSPENDED,
-            reason,
-            changedByAccountId,
-            changedAt);
-    }
-
-    public bool Reactivate(string? reason, Guid changedByAccountId, DateTimeOffset changedAt)
+    public bool Reactivate(Guid changedByAccountId, DateTimeOffset changedAt)
     {
         if (Status == TenantStatus.ACTIVE)
         {
             return false;
         }
 
-        return Transition(
-            TenantStatus.SUSPENDED,
-            TenantStatus.ACTIVE,
-            reason,
-            changedByAccountId,
-            changedAt);
+        if (Status != TenantStatus.CLOSED)
+        {
+            throw new DomainValidationException(
+                $"Tenant cannot be reactivated while status is {Status}.");
+        }
+
+        var changed = Transition(Status, TenantStatus.ACTIVE, changedByAccountId, changedAt);
+        ClosedAt = null;
+        return changed;
     }
 
-    public bool StartClosing(string? reason, Guid changedByAccountId, DateTimeOffset changedAt)
+    public bool StartClosing(Guid changedByAccountId, DateTimeOffset changedAt)
     {
         if (Status == TenantStatus.CLOSING)
         {
             return false;
         }
 
-        if (Status is not (TenantStatus.ACTIVE or TenantStatus.SUSPENDED))
+        if (Status != TenantStatus.ACTIVE)
         {
             throw new DomainValidationException(
                 $"Tenant cannot start closing while status is {Status}.");
@@ -191,13 +168,12 @@ public sealed class Tenant
             TenantId,
             fromStatus,
             TenantStatus.CLOSING,
-            Guard.Required(reason, nameof(reason)),
             changedByAccountId,
             timestamp));
         return true;
     }
 
-    public bool Close(string? reason, Guid changedByAccountId, DateTimeOffset changedAt)
+    public bool Close(Guid changedByAccountId, DateTimeOffset changedAt)
     {
         if (Status == TenantStatus.CLOSED)
         {
@@ -207,7 +183,6 @@ public sealed class Tenant
         var changed = Transition(
             TenantStatus.CLOSING,
             TenantStatus.CLOSED,
-            reason,
             changedByAccountId,
             changedAt);
         ClosedAt = changedAt.ToUniversalTime();
@@ -217,7 +192,6 @@ public sealed class Tenant
     private bool Transition(
         TenantStatus requiredStatus,
         TenantStatus nextStatus,
-        string? reason,
         Guid changedByAccountId,
         DateTimeOffset changedAt)
     {
@@ -236,7 +210,6 @@ public sealed class Tenant
             TenantId,
             requiredStatus,
             nextStatus,
-            Guard.Required(reason, nameof(reason)),
             changedByAccountId,
             timestamp));
         return true;

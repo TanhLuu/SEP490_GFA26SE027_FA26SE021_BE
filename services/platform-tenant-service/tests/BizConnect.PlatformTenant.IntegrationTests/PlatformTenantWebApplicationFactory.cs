@@ -20,8 +20,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
-public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDatabase = false, IInterceptor? databaseInterceptor = null,
-    ITenantIdentityGenerator? tenantIdentityGenerator = null)
+public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDatabase = false, IInterceptor? databaseInterceptor = null)
     : WebApplicationFactory<Program>
 {
     public const string Issuer = "BizConnect.IAM.Tests";
@@ -44,8 +43,6 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
     public AdjustableTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
 
     public FakeIamTenantAccessService IamTenantAccess { get; } = new();
-
-    public FakeIamAccountService IamAccount { get; } = new();
 
     public HttpClient CreateAuthenticatedClient(
         bool superAdmin = false,
@@ -81,13 +78,6 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
             services.AddSingleton<TimeProvider>(Clock);
             services.RemoveAll<IIamTenantAccessService>();
             services.AddSingleton<IIamTenantAccessService>(IamTenantAccess);
-            services.RemoveAll<IIamAccountService>();
-            services.AddSingleton<IIamAccountService>(IamAccount);
-            if (tenantIdentityGenerator is not null)
-            {
-                services.RemoveAll<ITenantIdentityGenerator>();
-                services.AddSingleton(tenantIdentityGenerator);
-            }
         });
 
         if (useRelationalDatabase)

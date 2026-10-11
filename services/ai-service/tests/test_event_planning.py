@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from app.main import create_app
+from app.models.entitlement import AiEntitlementProjection
 from app.models import AiExecution, AiTenantConfiguration, AiTokenBudgetReservation
 from app.prompts.registry import PROMPTS
 from app.schemas.event_planning import EventPlanProposal
@@ -119,9 +120,8 @@ async def test_event_planning_budget_idempotency_and_failure_workflow(tmp_path):
             async def limits(value):
                 async with database.sessions.begin() as session:
                     await lock_tenant(session, tenant)
-                    row = await session.scalar(select(AiTenantConfiguration).where(AiTenantConfiguration.tenant_id == tenant))
-                    row.daily_total_token_budget = row.monthly_total_token_budget = value
-                    row.max_output_tokens = 1500
+                    row = await session.get(AiEntitlementProjection, (tenant, "AI_ACCESS"))
+                    row.ai_token_policy = dict(daily_total_token_budget=value, monthly_total_token_budget=value, max_output_tokens=1500)
             async def saved(identity):
                 async with database.sessions() as session:
                     return await session.scalar(select(AiTokenBudgetReservation).where(AiTokenBudgetReservation.execution_id == UUID(identity)))

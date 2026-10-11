@@ -1,7 +1,6 @@
 from dataclasses import dataclass
-from uuid import UUID
 
-from app.schemas.admin import ModelBody, ProviderBody, TenantConfigurationBody
+from app.schemas.admin import ModelBody, ProviderBody
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,6 +16,17 @@ class PutModelCommand:
 
 
 @dataclass(frozen=True, slots=True)
-class ConfigureTenantCommand:
-    tenant_id: UUID
-    body: TenantConfigurationBody
+class TestConnectionCommand:
+    provider_code: str
+    model_code: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DeleteProviderCommand:
+    code: str
+
+
+@dataclass(frozen=True, slots=True)
+class DeleteModelCommand:
+    provider_code: str
+    code: str

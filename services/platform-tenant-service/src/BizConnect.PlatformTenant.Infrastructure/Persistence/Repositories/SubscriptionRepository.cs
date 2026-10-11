@@ -63,7 +63,7 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db) : ISubscr
             var next = TenantSubscription.CreateNext(tenantId, target.PlanVersionId, target.BillingPeriod, current.EndsAt > now ? current.EndsAt : now, now, operation);
             db.TenantSubscriptions.Add(next);
             db.OutboxMessages.Add(SubscriptionInvoiceRequest.Create(next, target, now));
-            var warnings = await GetWarningsAsync(tenantId, target, next.StartsAt, ct);
+            var warnings = await GetWarningsAsync(tenantId, target, ct);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return new(Map(next, now), warnings);
@@ -127,19 +127,17 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db) : ISubscr
         return changed;
     }
 
-    private async Task<IReadOnlyList<QuotaChangeWarning>> GetWarningsAsync(Guid tenantId, PlanVersion target, DateTimeOffset effectiveAt, CancellationToken ct)
+    private async Task<IReadOnlyList<QuotaChangeWarning>> GetWarningsAsync(Guid tenantId, PlanVersion target, CancellationToken ct)
     {
         var usageQuery = db.TenantUsageSnapshots.AsNoTracking().Where(s => s.TenantId == tenantId);
         if (db.Database.IsNpgsql())
             usageQuery = usageQuery.Where(s => !db.TenantUsageSnapshots.Any(newer =>
                 newer.TenantId == tenantId && newer.QuotaId == s.QuotaId && newer.CapturedAt > s.CapturedAt));
         var rows = await usageQuery.ToArrayAsync(ct);
-        var overrides = await db.TenantQuotaOverrides.AsNoTracking().Where(o => o.TenantId == tenantId).ToArrayAsync(ct);
         var warnings = new List<QuotaChangeWarning>();
         foreach (var latest in rows.GroupBy(s => s.QuotaId).Select(g => g.OrderByDescending(s => s.CapturedAt).First()))
         {
-            var limit = overrides.SingleOrDefault(o => o.QuotaId == latest.QuotaId && o.IsEffectiveAt(effectiveAt))?.LimitValue
-                ?? target.Quotas.SingleOrDefault(q => q.QuotaId == latest.QuotaId)?.LimitValue;
+            var limit = target.Quotas.SingleOrDefault(q => q.QuotaId == latest.QuotaId)?.LimitValue;
             if (limit.HasValue && latest.UsageValue > limit.Value)
                 warnings.Add(new(latest.QuotaId, latest.UsageValue, limit.Value, "USAGE_EXCEEDS_TARGET_QUOTA"));
         }

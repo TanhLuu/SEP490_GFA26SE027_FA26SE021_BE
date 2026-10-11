@@ -36,12 +36,12 @@ public sealed class AiAdministrationTests
             }));
             using var anonymous = host.CreateClient(); using var other = host.CreateAuthenticatedClient();
             using var sa = host.CreateAuthenticatedClient(superAdmin: true);
-            foreach (var route in new[] { "/providers", "/models", $"/tenants/{Guid.NewGuid()}/configuration", $"/tenants/{Guid.NewGuid()}/token-usage" })
+            foreach (var route in new[] { "/providers", "/models", "/statistics", $"/tenants/{Guid.NewGuid()}/token-usage", $"/tenants/{Guid.NewGuid()}/model-policy" })
             {
                 Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(Prefix + route)).StatusCode);
                 Assert.Equal(HttpStatusCode.Forbidden, (await other.GetAsync(Prefix + route)).StatusCode);
             }
-            foreach (var route in new[] { "/providers/local", "/models/chat", $"/tenants/{Guid.NewGuid()}/configuration" })
+            foreach (var route in new[] { "/providers/local", "/models/chat" })
             {
                 Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PutAsJsonAsync(Prefix + route, new { })).StatusCode);
                 Assert.Equal(HttpStatusCode.Forbidden, (await other.PutAsJsonAsync(Prefix + route, new { })).StatusCode);
@@ -51,15 +51,54 @@ public sealed class AiAdministrationTests
             Assert.Equal(HttpStatusCode.OK, (await sa.PutAsJsonAsync(Prefix + "/providers/local", new AiProviderRequest("Local", "LOCAL", "OPENAI_COMPATIBLE", "http://localhost:11434/v1", null, false))).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await sa.GetAsync(Prefix + "/models")).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await sa.PutAsJsonAsync(Prefix + "/models/chat", new AiModelRequest("local", "Chat", "qwen", "CHAT", 4096, 512, true))).StatusCode);
+            foreach (var route in new[] { "/providers/local/test", "/models/chat/test" })
+            {
+                Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync(Prefix + route, new { providerCode = "local" })).StatusCode);
+                Assert.Equal(HttpStatusCode.Forbidden, (await other.PostAsJsonAsync(Prefix + route, new { providerCode = "local" })).StatusCode);
+                var check = await sa.PostAsJsonAsync(Prefix + route, new { providerCode = "local" });
+                Assert.Equal(HttpStatusCode.OK, check.StatusCode);
+                var result = await check.Content.ReadAsStringAsync();
+                Assert.Contains("AI_CONNECTION_OK", result); Assert.DoesNotContain("extraSecret", result);
+            }
+            Assert.Equal(HttpStatusCode.OK, (await sa.GetAsync(Prefix + "/statistics")).StatusCode);
             var before = upstream.Calls;
+            foreach (var route in new[] { "/providers/local", "/models/chat?providerCode=local" })
+            {
+                Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.DeleteAsync(Prefix + route)).StatusCode);
+                Assert.Equal(HttpStatusCode.Forbidden, (await other.DeleteAsync(Prefix + route)).StatusCode);
+                var deleted = await sa.DeleteAsync(Prefix + route);
+                Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+                Assert.True((await deleted.Content.ReadFromJsonAsync<AiDeletionResponse>())!.Deleted);
+            }
+            Assert.Equal(HttpStatusCode.BadRequest, (await sa.DeleteAsync(Prefix + "/models/chat")).StatusCode);
+            before = upstream.Calls;
             Assert.Equal(HttpStatusCode.NotFound, (await sa.GetAsync(Prefix + $"/tenants/{Guid.NewGuid()}/configuration")).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await sa.PutAsJsonAsync(Prefix + "/providers/invalid", new AiProviderRequest("", "FAKE", "OPENAI_COMPATIBLE", "x", "plaintext", true))).StatusCode);
             Assert.Equal(before, upstream.Calls);
             var setup = await TenantOperationsApiTests.CreateActiveTenantAsync(host, sa, sa, false);
+            using (var scope = host.Services.CreateScope())
+            {
+                var database = scope.ServiceProvider.GetRequiredService<BizConnect.PlatformTenant.Infrastructure.Persistence.PlatformTenantDbContext>();
+                var existing = database.PlanVersions.First();
+                database.PlanVersions.Add(BizConnect.PlatformTenant.Domain.Entities.PlanVersion.Create(
+                    existing.PlanId, 999, 100000, existing.BillingPeriod,
+                    host.Clock.GetUtcNow(), null, host.Clock.GetUtcNow(), [], [],
+                    [new("local", "chat")]));
+                await database.SaveChangesAsync();
+            }
+            before = upstream.Calls;
+            foreach (var route in new[] { "/providers/local", "/models/chat?providerCode=local" })
+            {
+                var blocked = await sa.DeleteAsync(Prefix + route);
+                Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+                Assert.Contains("AI_ADMIN_PACKAGE_REFERENCE", await blocked.Content.ReadAsStringAsync());
+            }
+            Assert.Equal(before, upstream.Calls);
             upstream.Tenant = setup.TenantId;
+            Assert.Equal(HttpStatusCode.OK, (await sa.GetAsync(Prefix + $"/tenants/{setup.TenantId}/model-policy")).StatusCode);
             var target = Prefix + $"/tenants/{setup.TenantId}/configuration";
-            Assert.Equal(HttpStatusCode.OK, (await sa.GetAsync(target)).StatusCode);
-            Assert.Equal(HttpStatusCode.OK, (await sa.PutAsJsonAsync(target, new AiTenantRequest("local", "chat", true, 512, 10000, 100000))).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await sa.GetAsync(target)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await sa.PutAsJsonAsync(target, new { isEnabled = true })).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await sa.GetAsync(Prefix + $"/tenants/{setup.TenantId}/token-usage")).StatusCode);
             upstream.Status = HttpStatusCode.Conflict;
             var conflict = await sa.PutAsJsonAsync(Prefix + "/models/chat", new AiModelRequest("local", "Chat", "changed", "CHAT", null, null, true));
@@ -68,7 +107,7 @@ public sealed class AiAdministrationTests
             upstream.Status = HttpStatusCode.Unauthorized;
             Assert.Equal(HttpStatusCode.ServiceUnavailable, (await sa.GetAsync(Prefix + "/providers")).StatusCode);
             upstream.Status = HttpStatusCode.OK; upstream.WrongTenant = true;
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await sa.GetAsync(target)).StatusCode);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await sa.GetAsync(Prefix + $"/tenants/{setup.TenantId}/token-usage")).StatusCode);
             before = upstream.Calls; host.RevokeClient(sa);
             Assert.Equal(HttpStatusCode.Unauthorized, (await sa.GetAsync(Prefix + "/providers")).StatusCode); Assert.Equal(before, upstream.Calls);
         }
@@ -119,19 +158,31 @@ public sealed class AiAdministrationTests
             Assert.Single(request.Headers.GetValues("X-Correlation-Id"));
             if (request.Content is not null)
             {
-                var body = await request.Content.ReadAsStringAsync(ct); Assert.Contains("is_enabled", body);
+                var body = await request.Content.ReadAsStringAsync(ct); if (request.Method == HttpMethod.Put) Assert.Contains("is_enabled", body);
+                if (request.RequestUri!.AbsolutePath.EndsWith("/models/chat/test")) Assert.Contains("provider_code", body);
                 Assert.DoesNotContain("isEnabled", body); Assert.DoesNotContain("Authorization", body);
             }
             if (Html) return new(HttpStatusCode.OK) { Content = new StringContent("<html>sensitive upstream</html>", Encoding.UTF8, "text/html") };
             if (Status != HttpStatusCode.OK) return new(Status) { Content = JsonContent.Create(new { code = "AI_ADMIN_HISTORICAL_IDENTITY_CONFLICT", extraSecret = "sensitive" }) };
+            if (request.Method == HttpMethod.Delete)
+            {
+                Assert.NotNull(request.Content);
+                Assert.Equal("application/json", request.Content.Headers.ContentType!.MediaType);
+                Assert.Equal("{}", await request.Content.ReadAsStringAsync(ct));
+                if (request.RequestUri!.AbsolutePath.Contains("/models/")) Assert.Equal("?provider_code=local", request.RequestUri.Query);
+                return new(HttpStatusCode.OK) { Content = JsonContent.Create(new { deleted = true, extraSecret = "sensitive" }) };
+            }
             var at = DateTimeOffset.UtcNow;
             object provider = new { id = Guid.NewGuid(), code = "local", display_name = "Local", provider_kind = "LOCAL", adapter_type = "OPENAI_COMPATIBLE", base_url = "http://localhost:11434/v1", is_enabled = true, created_at = at, updated_at = at, extraSecret = "sensitive" };
             object model = new { id = Guid.NewGuid(), provider_id = Guid.NewGuid(), code = "chat", display_name = "Chat", provider_model_name = "qwen", model_kind = "CHAT", is_enabled = true, created_at = at, updated_at = at };
             var tenant = WrongTenant ? Guid.NewGuid() : Tenant;
             var period = new { period_start = at, period_end = at.AddDays(1), budget = (long?)10000, used_tokens = 20L, reserved_tokens = 0L, remaining_tokens = 9980L, unlimited = false, reset_at = at.AddDays(1) };
             object output = request.RequestUri!.AbsolutePath switch {
+                var p when p.EndsWith("/test") => new { success = true, code = "AI_CONNECTION_OK", provider_code = "local", model_code = p.Contains("/models/") ? "chat" : null, model_available = (bool?)true, checked_at = at, extraSecret = "sensitive" },
+                "/internal/ai/admin/statistics" => new { models = Array.Empty<object>(), accounted_tokens_all_time = 0, extraSecret = "sensitive" },
                 "/internal/ai/admin/providers" => new[] { provider }, "/internal/ai/admin/models" => new[] { model },
                 var p when p.Contains("/providers/") => provider, var p when p.Contains("/models/") => model,
+                var p when p.EndsWith("model-policy") => new { tenant_id = tenant, ai_models = new[] { new { provider_code = "local", model_code = "chat" } }, source_plan_version_id = Guid.NewGuid(), effective_until = at.AddMinutes(2) },
                 var p when p.EndsWith("token-usage") => new { tenant_id = tenant, daily = period, monthly = period },
                 _ => new { tenant_id = tenant, default_provider_code = "local", default_model_code = "chat", is_enabled = true, created_at = at, updated_at = at }
             };

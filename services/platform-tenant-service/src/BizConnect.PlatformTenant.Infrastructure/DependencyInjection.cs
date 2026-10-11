@@ -19,6 +19,7 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         services.AddDbContext<PlatformTenantDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IPlatformCatalogRepository, PlatformCatalogRepository>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.AiAdministration.IAiAdministrationDeletionGuard, AiAdministrationDeletionGuard>();
         services.AddScoped<IAssociationRegistrationRepository, AssociationRegistrationRepository>();
         services.AddScoped<IAdminTenantSetup, AdminTenantSetup>();
         var iamOptions = new IamTransportOptions
@@ -84,7 +85,6 @@ public static class DependencyInjection
             .RemoveAllLoggers();
         services.AddScoped<IIamTenantAccessService>(provider => provider.GetRequiredService<PlatformMachineClient>());
         services.AddScoped<ITenantRepository, TenantRepository>();
-        services.AddSingleton<ITenantIdentityGenerator, TenantIdentityGenerator>();
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
         services.AddScoped<IPlatformListQueries, PlatformListQueries>();
         services.AddScoped<ITenantActivationRepository, TenantActivationRepository>();
@@ -114,18 +114,6 @@ public static class DependencyInjection
         services.AddSingleton(Delivery.RabbitMqOptions.Read(configuration));
         services.AddHostedService<Delivery.BillingInvoiceWorker>();
         services.AddHostedService<SubscriptionTermWorker>();
-        var defaultTimezone = configuration["TenantDefaults:Timezone"];
-        var defaultLocale = configuration["TenantDefaults:Locale"];
-        if (string.IsNullOrWhiteSpace(defaultTimezone)
-            || defaultTimezone.Length > 50
-            || string.IsNullOrWhiteSpace(defaultLocale)
-            || defaultLocale.Length > 20)
-        {
-            throw new InvalidOperationException(
-                "TenantDefaults:Timezone and TenantDefaults:Locale must be configured within their length limits.");
-        }
-
-        services.AddSingleton(new TenantDefaults(defaultTimezone, defaultLocale));
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.B2B.IReferralCapabilityReader, BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories.ReferralCapabilityReader>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Insights.IInsightsReader,Persistence.InsightsReader>();
         return services;

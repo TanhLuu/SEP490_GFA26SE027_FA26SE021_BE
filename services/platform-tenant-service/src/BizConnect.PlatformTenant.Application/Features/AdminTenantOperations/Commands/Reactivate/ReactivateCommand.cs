@@ -5,5 +5,4 @@ using MediatR;
 namespace BizConnect.PlatformTenant.Application.Features.AdminTenantOperations.Commands.Reactivate;
 
 public sealed record ReactivateCommand(
-    Guid TenantId,
-    TenantLifecycleRequest Request) : ICommand<TenantLifecycleResponse>;
+    Guid TenantId) : ICommand<TenantLifecycleResponse>;

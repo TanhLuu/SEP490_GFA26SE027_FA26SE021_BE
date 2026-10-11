@@ -21,7 +21,7 @@
 - Bỏ thông báo kỹ thuật PLATFORM AGGREGATION CONTRACT GAP khỏi giao diện.
 - Hiển thị capturedAt cũ nhất trong các dòng đóng góp để dữ liệu mới không che nguồn cũ. Tổng hợp trả aggregationScope=SYNCED_TENANTS và sourceTenantCount; UI ghi rõ chưa bảo đảm bao phủ mọi hiệp hội.
 - Hiển thị lý do rõ ràng khi Backend trả REPORT_DATA_UNAVAILABLE.
-- Audit đổi cột Chi tiết thành Liên kết sự kiện và nút thành Xem sự kiện cùng mã. Đây vẫn là bộ lọc correlation, không phải một API chi tiết mới.
+- Audit có cột Kết quả và Chi tiết riêng. Hành động đóng/mở hiệp hội, kết quả và loại người thực hiện dùng nhãn tiếng Việt; mã gốc và scope nằm trong chi tiết. Nút Xem sự kiện cùng mã vẫn là bộ lọc correlation, không phải API chi tiết mới. Bộ lọc UUID/chính xác nằm trong Bộ lọc nâng cao.
 - Mô tả tài chính ghi rõ tiền thu thành công chưa trừ hoàn tiền/điều chỉnh, không gọi là doanh thu thuần.
 
 ## Nguồn dữ liệu đã đối chiếu trong source

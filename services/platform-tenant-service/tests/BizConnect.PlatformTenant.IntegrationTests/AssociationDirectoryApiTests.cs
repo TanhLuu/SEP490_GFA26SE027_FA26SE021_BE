@@ -23,7 +23,7 @@ public sealed class AssociationDirectoryApiTests
         using var applicant = factory.CreateAuthenticatedClient(superAdmin: true, accountId: Guid.NewGuid());
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
         using var reader = factory.CreateAuthenticatedClient(accountId: Guid.NewGuid());
-        var tenantId = (await TenantActivationApiTests.CreateApprovedTenantAsync(applicant, admin)).Tenant.TenantId;
+        var tenantId = (await TenantActivationApiTests.CreateApprovedTenantAsync(factory, applicant, admin)).Tenant.TenantId;
 
         async Task<PagedResponse<AssociationDirectoryItemResponse>> List(string query = "") =>
             (await reader.GetFromJsonAsync<PagedResponse<AssociationDirectoryItemResponse>>("/api/associations" + query, Json))!;
@@ -36,8 +36,8 @@ public sealed class AssociationDirectoryApiTests
             var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
             await db.Tenants.Where(t => t.TenantId == tenantId).ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, TenantStatus.ACTIVE));
         }
-        var otherTenant = (await TenantActivationApiTests.CreateApprovedTenantAsync(applicant, admin, "_DIR_TWO")).Tenant.TenantId;
-        var hiddenTenant = (await TenantActivationApiTests.CreateApprovedTenantAsync(applicant, admin, "_DIR_HIDDEN")).Tenant.TenantId;
+        var otherTenant = (await TenantActivationApiTests.CreateApprovedTenantAsync(factory, applicant, admin, "_DIR_TWO")).Tenant.TenantId;
+        var hiddenTenant = (await TenantActivationApiTests.CreateApprovedTenantAsync(factory, applicant, admin, "_DIR_HIDDEN")).Tenant.TenantId;
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
@@ -70,7 +70,7 @@ public sealed class AssociationDirectoryApiTests
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-            await db.Tenants.Where(t => t.TenantId == tenantId).ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, TenantStatus.SUSPENDED));
+            await db.Tenants.Where(t => t.TenantId == tenantId).ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, TenantStatus.CLOSING));
         }
         Assert.DoesNotContain((await List()).Items, item => item.TenantId == tenantId);
 

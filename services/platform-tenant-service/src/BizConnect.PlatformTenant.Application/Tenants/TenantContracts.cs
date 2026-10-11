@@ -2,8 +2,6 @@ using BizConnect.PlatformTenant.Domain.Enums;
 
 namespace BizConnect.PlatformTenant.Application.Tenants;
 
-public sealed record TenantDefaults(string Timezone, string Locale);
-
 public sealed record TenantProfileResponse(
     string DisplayName,
     string? ShortName,
@@ -37,7 +35,6 @@ public sealed record TenantStatusHistoryResponse(
     Guid HistoryId,
     TenantStatus? FromStatus,
     TenantStatus ToStatus,
-    string? Reason,
     Guid? ChangedByAccountId,
     DateTimeOffset ChangedAt);
 
@@ -46,8 +43,6 @@ public sealed record TenantSummaryResponse(
     string TenantCode,
     string LegalName,
     TenantStatus Status,
-    string Timezone,
-    string Locale,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     long Version,
@@ -58,8 +53,6 @@ public sealed record TenantDetailResponse(
     string TenantCode,
     string LegalName,
     TenantStatus Status,
-    string Timezone,
-    string Locale,
     DateTimeOffset? ProvisionedAt,
     DateTimeOffset? ActivatedAt,
     DateTimeOffset? ClosedAt,
@@ -72,9 +65,3 @@ public sealed record TenantDetailResponse(
     Guid? SourceAssociationRegistrationId,
     IReadOnlyCollection<TenantStatusHistoryResponse> StatusHistory);
 
-public sealed record AssociationRegistrationApprovalResponse(
-    Guid AssociationRegistrationId,
-    AssociationRegistrationStatus RegistrationStatus,
-    DateTimeOffset ApprovedAt,
-    TenantSummaryResponse Tenant,
-    TenantSubscriptionResponse Subscription);

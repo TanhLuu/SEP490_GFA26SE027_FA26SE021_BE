@@ -101,7 +101,9 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
     }
     private IQueryable<AuditEvent> AuditQuery(Guid? tenant,AuditFilter f)
     {
-        var query=db.AuditEvents.AsNoTracking().Where(x=>x.TenantId==tenant && x.OccurredAt>=f.Start && x.OccurredAt<f.End);
+        // A null scope is authorized platform oversight, including tenant-owned evidence.
+        // Tenant callers always pass their explicit tenant after ReportingService authorization.
+        var query=db.AuditEvents.AsNoTracking().Where(x=>(tenant==null || x.TenantId==tenant) && x.OccurredAt>=f.Start && x.OccurredAt<f.End);
         if(f.Category is not null)query=query.Where(x=>x.Category==f.Category);
         if(f.Action is not null)query=query.Where(x=>x.Action==f.Action);
         if(f.ResourceType is not null)query=query.Where(x=>x.ResourceType==f.ResourceType);
@@ -139,22 +141,26 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
             var aggregate = PlatformAggregation.Sum(raw, period);
             // Do not compare different tenant cohorts as if coverage were identical.
             return new(code, null, period, aggregate, [], aggregate.Count == 0 ? "NOT_AVAILABLE" : "OBSERVED_DATA",
-                "SYNCED_TENANTS", raw.Select(x => x.TenantId).Distinct().Count());
+                "SYNCED_TENANTS", raw.Select(x => x.TenantId).Distinct().Count(),
+                PlatformAggregation.Breakdown(raw), PlatformAggregation.Trend(raw));
         }
 
+        IReadOnlyList<MetricRow> currentSnapshots = [];
         async Task<IReadOnlyList<MetricRow>> Read(PeriodFilter p) {
             var rows=await (from s in db.MetricSnapshots.AsNoTracking() join d in db.MetricDefinitions.AsNoTracking() on s.MetricDefinitionId equals d.MetricDefinitionId
                 where s.TenantId==tenant && (s.DimensionLabel==null || !s.DimensionLabel.StartsWith("LOCAL DEMO -")) && codes.Contains(d.Code) && s.PeriodStart>=p.Start && s.PeriodEnd<=p.End && (d.Description!="CURRENT_STATE_AT_CAPTURE" || s.CapturedAt<p.End)
                 orderby d.Code,s.PeriodStart,s.DimensionId
                 select new MetricRow(d.Code,d.Unit,d.Description!,s.DimensionType,s.DimensionId,s.DimensionLabel,s.NumericValue,s.PeriodStart,s.PeriodEnd,s.CapturedAt)).Take(5001).ToArrayAsync(ct);
             ReportingRules.Require(rows.Length<=5000,"REPORT_LIMIT_EXCEEDED",413);
+            if (tenant is null && p == period) currentSnapshots = rows;
             return rows.GroupBy(x=>new{x.Code,x.DimensionType,x.DimensionId}).Select(g=> {
                 var latest=g.OrderByDescending(x=>x.CapturedAt).First();
                 return latest.Semantics=="CURRENT_STATE_AT_CAPTURE"?latest:latest with{Value=g.Sum(x=>x.Value),Start=p.Start,End=p.End};
             }).OrderBy(x=>x.Code).ThenBy(x=>x.DimensionId).ToArray();
         }
         var current=await Read(period);var previous=await Read(new(period.Start-(period.End-period.Start),period.Start));
-        return new(code,tenant,period,current,previous,current.Count==0?"NOT_AVAILABLE":"OBSERVED_DATA");
+        return new(code,tenant,period,current,previous,current.Count==0?"NOT_AVAILABLE":"OBSERVED_DATA",
+            Trend: tenant is null ? PlatformAggregation.Trend(currentSnapshots.Select(x => new TenantMetric(Guid.Empty, x)).ToArray(), global: true) : null);
     }
     public async Task<PageResult<EngagementRiskProjection>> RisksAsync(Guid tenant,int page,int size,CancellationToken ct,string? riskLevel=null)
     {ReportingRules.Require(riskLevel is null or "LOW" or "MEDIUM" or "HIGH","INVALID_RISK_LEVEL"); var q=db.EngagementRisks.AsNoTracking().Where(x=>x.TenantId==tenant && (riskLevel==null || x.RiskLevel==riskLevel)).OrderByDescending(x=>x.SourceCalculatedAt).ThenBy(x=>x.CompanyId);return new(await q.Skip((page-1)*size).Take(size).ToArrayAsync(ct),page,size,await q.CountAsync(ct));}

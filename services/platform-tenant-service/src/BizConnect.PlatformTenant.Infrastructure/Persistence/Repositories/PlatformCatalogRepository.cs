@@ -140,14 +140,18 @@ public sealed class PlatformCatalogRepository(PlatformTenantDbContext dbContext)
                 }
             }
             // A metadata/status-only edit must not replace a purchased snapshot or publish a duplicate.
+            var modelPolicy = configuration.AiModels ?? previous?.AiModels;
             var same = previous is not null && previous.PriceAmount == configuration.PriceAmount &&
                 previous.BillingPeriod == configuration.BillingPeriod &&
+                (previous.AiModels ?? []).SequenceEqual(modelPolicy ?? []) &&
                 previous.Features.Select(f => f.FeatureId).ToHashSet().SetEquals(selected) &&
                 previous.Quotas.Select(q => (q.QuotaId, q.LimitValue)).ToHashSet().SetEquals(limits) &&
                 (configuration.EffectiveFrom is null || configuration.EffectiveFrom == previous.EffectiveFrom) &&
                 configuration.EffectiveTo == previous.EffectiveTo;
             if (!same)
             {
+                if (configuration.Features.Any(f => f.Code == "AI_ACCESS") && (modelPolicy is null || modelPolicy.Count == 0))
+                    throw new ApplicationValidationException("Select AI models for the new package configuration.");
                 var start = configuration.EffectiveFrom ?? now;
                 if (previous is not null)
                 {
@@ -157,7 +161,7 @@ public sealed class PlatformCatalogRepository(PlatformTenantDbContext dbContext)
                 }
                 var version = PlanVersion.Create(plan.PlanId, checked((previous?.VersionNo ?? 0) + 1),
                     configuration.PriceAmount, configuration.BillingPeriod, start, configuration.EffectiveTo,
-                    now, selected, limits);
+                    now, selected, limits, modelPolicy);
                 dbContext.PlanVersions.Add(version);
             }
             await dbContext.SaveChangesAsync(ct);

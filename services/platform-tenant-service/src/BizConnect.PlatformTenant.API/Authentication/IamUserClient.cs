@@ -2,14 +2,13 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Json;
-using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Application.Common;
 using Microsoft.Extensions.Options;
 
 namespace BizConnect.PlatformTenant.API.Authentication;
 
 // Request-only live authority; never store or cache IAM profiles, sessions or RBAC responses.
-public sealed class IamUserClient(HttpClient http, IHttpContextAccessor accessor, IOptions<JwtOptions> options) : IIamAccountService
+public sealed class IamUserClient(HttpClient http, IHttpContextAccessor accessor, IOptions<JwtOptions> options)
 {
     public async Task<bool> ProjectAsync(ClaimsPrincipal principal, CancellationToken ct)
     {
@@ -61,22 +60,6 @@ public sealed class IamUserClient(HttpClient http, IHttpContextAccessor accessor
             if (!string.IsNullOrWhiteSpace(value) && value.Length <= 100) identity.AddClaim(new(options.Value.PermissionClaim, value));
         }
         return superAdmin;
-    }
-    public async Task<IamAccountStatusResult> GetAccountStatusAsync(Guid accountId, CancellationToken ct)
-    {
-        using var profile = await GetAsync("api/accounts/me", ct);
-        if (profile is null) return new(accountId, true, false, false, false, false);
-        try
-        {
-            var root = profile.RootElement;
-            var matches = root.GetProperty("accountId").GetGuid() == accountId;
-            var active = root.GetProperty("status").GetString() == "ACTIVE";
-            var verified = root.GetProperty("emailVerifiedAt").ValueKind == JsonValueKind.String
-                && root.GetProperty("emailVerifiedAt").TryGetDateTimeOffset(out _);
-            return new(accountId, true, matches, matches && active, matches && verified, matches && active);
-        }
-        catch (Exception error) when (error is InvalidOperationException or KeyNotFoundException or FormatException)
-        { throw new ServiceUnavailableException("IAM account response is invalid."); }
     }
     private async Task<JsonDocument?> GetAsync(string path, CancellationToken ct)
     {

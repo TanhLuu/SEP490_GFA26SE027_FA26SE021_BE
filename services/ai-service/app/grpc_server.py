@@ -1,6 +1,7 @@
 """gRPC server for BizConnect internal service-to-service communication."""
 from datetime import datetime
 import logging
+import json
 from uuid import UUID
 
 import grpc
@@ -102,9 +103,11 @@ class AiInternalServicer(ai_service_pb2_grpc.AiInternalServiceServicer):
                 source_plan_version_id=UUID(request.source_plan_version_id) if request.source_plan_version_id else None,
                 source_revision=request.source_revision,
                 source_evaluated_at=datetime.fromisoformat(request.source_evaluated_at),
+                ai_models=json.loads(request.ai_models_json) if request.HasField("ai_models_json") else None,
+                ai_token_policy=json.loads(request.ai_token_policy_json) if request.HasField("ai_token_policy_json") else None,
             )
             await SyncEntitlementCommandHandler(self.database, self.settings).handle(SyncEntitlementCommand(snapshot))
-            return ai_service_pb2.SyncEntitlementsResponse(success=True, message="Entitlements synchronized successfully")
+            return ai_service_pb2.SyncEntitlementsResponse(success=True, message="Entitlements synchronized successfully", model_policy_applied=request.HasField("ai_models_json"), token_policy_applied=request.HasField("ai_token_policy_json"))
         except grpc.RpcError:
             raise
         except ExecutionError as error:

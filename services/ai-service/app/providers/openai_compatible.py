@@ -8,6 +8,7 @@ from pydantic import SecretStr
 from app.core.config import Settings
 from app.providers.base import ProviderCompletion
 from app.providers.capacity import ProviderCapacity
+from app.providers.endpoints import openai_endpoint
 from app.schemas.execution import Message
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.model_selector import SelectedModel
@@ -43,9 +44,11 @@ class OpenAiCompatibleTransport:
                     timeout=httpx.Timeout(self.timeout, connect=min(self.timeout, 5)),
                     verify=True, follow_redirects=False, trust_env=False,
                 ) as client:
-                    async with client.stream("POST", selection.base_url + "/v1/chat/completions", json=payload, headers=headers) as response:
+                    async with client.stream("POST", openai_endpoint(selection.base_url, "chat/completions"), json=payload, headers=headers) as response:
                         if not 200 <= response.status_code < 300:
-                            raise ExecutionError(ErrorCode.REJECTED)
+                            raise ExecutionError(ErrorCode.REJECTED,
+                                provider_retryable=response.status_code in {401, 403, 408, 429} or response.status_code >= 500,
+                                usage_uncertain=response.status_code == 408 or response.status_code >= 500)
                         body = bytearray()
                         async for chunk in response.aiter_bytes():
                             if len(body) + len(chunk) > 1048576:

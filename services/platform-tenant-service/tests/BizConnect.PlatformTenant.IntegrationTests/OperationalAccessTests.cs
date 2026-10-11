@@ -22,7 +22,7 @@ public sealed class OperationalAccessTests
         factory.Clock.SetUtcNow(new DateTimeOffset(2027, 8, 1, 9, 0, 0, TimeSpan.Zero));
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
         using var applicant = factory.CreateAuthenticatedClient(superAdmin: true);
-        var approved = await TenantActivationApiTests.CreateApprovedTenantAsync(applicant, admin);
+        var approved = await TenantActivationApiTests.CreateApprovedTenantAsync(factory, applicant, admin);
         await using var scope = factory.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<IOutboxDispatcher>().DispatchDueAsync(default);
         await scope.ServiceProvider.GetRequiredService<IPlatformSubscriptionPaymentHandler>().HandleAsync(new(Guid.NewGuid(), Guid.NewGuid(),
@@ -31,7 +31,7 @@ public sealed class OperationalAccessTests
         return (approved.Tenant.TenantId, approved.Subscription.SubscriptionId, approved.Subscription.PlanVersionId);
     }
     [Fact]
-    public async Task Expiry_blocks_workspace_at_boundary_but_preserves_history_support_export_and_paid_renewal_recovery()
+    public async Task Expiry_blocks_workspace_at_boundary_but_preserves_history_support_and_paid_renewal_recovery()
     {
         await using var factory = new PlatformTenantWebApplicationFactory(true);
         var active = await Activate(factory);
@@ -49,7 +49,7 @@ public sealed class OperationalAccessTests
             new UpdateTenantProfileRequest("Expired attempt", null, null, null, null, null, null), Json)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/subscriptions")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/support-requests")).StatusCode);
-        Assert.Equal(HttpStatusCode.Created, (await tenant.PostAsync($"/api/tenants/{active.Tenant}/exports", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await tenant.PostAsync($"/api/tenants/{active.Tenant}/exports", null)).StatusCode);
         var renewed = await tenant.PostAsJsonAsync($"/api/tenants/{active.Tenant}/subscriptions/renew", new { targetPlanVersionId = active.PlanVersion });
         Assert.True(renewed.StatusCode == HttpStatusCode.Created, await renewed.Content.ReadAsStringAsync());
         var term = (await renewed.Content.ReadFromJsonAsync<SubscriptionChangeResponse>(Json))!.Subscription;
@@ -64,24 +64,26 @@ public sealed class OperationalAccessTests
         Assert.Equal(2, await db.TenantSubscriptions.CountAsync(s => s.TenantId == active.Tenant));
     }
     [Fact]
-    public async Task Suspend_denies_workspace_immediately_and_lifecycle_commands_are_versioned_without_duplicate_history()
+    public async Task Closing_denies_workspace_immediately_and_lifecycle_commands_are_versioned_without_duplicate_history()
     {
         await using var factory = new PlatformTenantWebApplicationFactory(true);
         var active = await Activate(factory);
         using var tenant = factory.CreateAuthenticatedClient(tenantId: active.Tenant, role: "ASSOCIATION_ADMIN");
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
-        foreach (var action in new[] { "suspend", "suspend" })
-            Assert.Equal(HttpStatusCode.OK, (await admin.PostAsJsonAsync($"/api/admin/tenants/{active.Tenant}/{action}", new { reason = "Security review" })).StatusCode);
+        foreach (var action in new[] { "start-closing", "start-closing" })
+            Assert.Equal(HttpStatusCode.OK, (await admin.PostAsJsonAsync($"/api/admin/tenants/{active.Tenant}/{action}", new { })).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/profile")).StatusCode);
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
         var revoked = Assert.Single(await db.OutboxMessages.Where(m => m.EventType == IntegrationEventTypes.AssociationAdminAccessRevocationRequested).ToArrayAsync());
         var fence = JsonSerializer.Deserialize<AssociationAdminAccessCommand>(revoked.Payload, Json)!;
         Assert.Equal((await db.Tenants.AsNoTracking().SingleAsync(t => t.TenantId == active.Tenant)).Version, fence.LifecycleVersion);
-        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsJsonAsync($"/api/admin/tenants/{active.Tenant}/reactivate", new { reason = "Review complete" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync($"/api/admin/tenants/{active.Tenant}/reactivate", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/api/admin/tenants/{active.Tenant}/close", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsJsonAsync($"/api/admin/tenants/{active.Tenant}/reactivate", new { })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/profile")).StatusCode);
         Assert.Equal(2, await db.OutboxMessages.CountAsync(m => m.EventType == IntegrationEventTypes.AssociationAdminAccessActivationRequested));
-        Assert.Equal(5, await db.TenantStatusHistory.CountAsync(h => h.TenantId == active.Tenant));
+        Assert.Equal(6, await db.TenantStatusHistory.CountAsync(h => h.TenantId == active.Tenant));
     }
     [Fact]
     public async Task Mutable_signed_claims_headers_and_revoked_sessions_cannot_replace_live_IAM_authority()

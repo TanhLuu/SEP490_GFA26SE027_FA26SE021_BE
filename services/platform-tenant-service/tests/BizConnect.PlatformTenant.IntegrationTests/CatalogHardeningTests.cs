@@ -1,4 +1,5 @@
 using System.Net;
+using BizConnect.PlatformTenant.Application.AiAdministration;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -17,12 +18,13 @@ public sealed class CatalogHardeningTests
     public async Task ImplementedCatalog_ValidatesMappingsAndUnits_AndReferencedDefinitionsCannotBeDeleted()
     {
         await using var host = new PlatformTenantWebApplicationFactory(true);
+        host.ConfigureIntegration = builder => builder.ConfigureServices(services => services.AddSingleton<IAiAdministrationClient, PackageAiModelPolicyTests.Catalog>());
         using var sa = host.CreateAuthenticatedClient(superAdmin: true);
         using var user = host.CreateAuthenticatedClient();
         Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/admin/platform/catalog-capabilities")).StatusCode);
         var catalog = await sa.GetFromJsonAsync<ImplementedCatalogResponse>("/api/admin/platform/catalog-capabilities", Json);
         Assert.Equal(new[] { "ADVANCED_ANALYTICS", "AI_ACCESS", "B2B_NETWORKING", "EVENT_CREATION", "MEMBERSHIP_ACTIVATION", "REPORT_EXPORT", "SURVEYS", "VOTING" }, catalog!.Features.Select(x => x.Code).Order(StringComparer.Ordinal));
-        Assert.Equal(new[] { "ACTIVE_MEMBERS", "EVENTS_PER_MONTH" }, catalog.Quotas.Select(x => x.Code));
+        Assert.Equal(new[] { "ACTIVE_MEMBERS", "EVENTS_PER_MONTH", "AI_OUTPUT_TOKENS", "AI_TOKENS_PER_DAY", "AI_TOKENS_PER_MONTH" }, catalog.Quotas.Select(x => x.Code));
         Assert.Equal(3, catalog.BillingPeriods.Count);
         Assert.Equal(HttpStatusCode.BadRequest, (await sa.PostAsJsonAsync("/api/admin/platform/features", new CreateFeatureDefinitionRequest("FAKE", "Fake", null, CatalogStatus.ACTIVE), Json)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await sa.PostAsJsonAsync("/api/admin/platform/quotas", new CreateQuotaDefinitionRequest("FAKE", "Fake", "x", null), Json)).StatusCode);
@@ -72,7 +74,7 @@ public sealed class CatalogHardeningTests
     private static async Task<PlanVersionResponse> PostVersion(HttpClient client, string route, DateTimeOffset at,
         CreatePlanVersionFeatureRequest[] features, CreatePlanVersionQuotaRequest[] quotas)
     {
-        using var response = await client.PostAsJsonAsync(route, new CreatePlanVersionRequest { PriceAmount = 100000, BillingPeriod = BillingPeriod.MONTHLY, EffectiveFrom = at, Features = features, Quotas = quotas }, Json);
+        using var response = await client.PostAsJsonAsync(route, new CreatePlanVersionRequest { PriceAmount = 100000, BillingPeriod = BillingPeriod.MONTHLY, EffectiveFrom = at, Features = features, Quotas = quotas, AiModels = features.Length > 0 ? [new("local", "chat1")] : [] }, Json);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<PlanVersionResponse>(Json))!;
     }

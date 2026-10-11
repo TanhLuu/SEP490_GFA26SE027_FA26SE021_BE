@@ -5,8 +5,8 @@ from app.services.admin_configuration import AdminConfiguration
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.token_budget import TokenBudget
 
-from .commands import ConfigureTenantCommand, PutModelCommand, PutProviderCommand
-from .queries import GetTenantConfigurationQuery, GetTokenUsageQuery, ListModelsQuery, ListProvidersQuery
+from .commands import DeleteModelCommand, DeleteProviderCommand, PutModelCommand, PutProviderCommand, TestConnectionCommand
+from .queries import GetStatisticsQuery, GetTenantModelPolicyQuery, GetTokenUsageQuery, ListModelsQuery, ListProvidersQuery
 
 
 def configuration_service(database: Database, settings: Settings) -> AdminConfiguration:
@@ -23,6 +23,22 @@ class ListProvidersQueryHandler:
         return await self.service.list_metadata(AiProvider)
 
 
+class DeleteProviderCommandHandler:
+    def __init__(self, database: Database, settings: Settings):
+        self.service = configuration_service(database, settings)
+
+    async def handle(self, command: DeleteProviderCommand):
+        return await self.service.delete_provider(command.code)
+
+
+class DeleteModelCommandHandler:
+    def __init__(self, database: Database, settings: Settings):
+        self.service = configuration_service(database, settings)
+
+    async def handle(self, command: DeleteModelCommand):
+        return await self.service.delete_model(command.provider_code, command.code)
+
+
 class ListModelsQueryHandler:
     def __init__(self, database: Database, settings: Settings):
         self.service = configuration_service(database, settings)
@@ -31,12 +47,12 @@ class ListModelsQueryHandler:
         return await self.service.list_metadata(AiModel)
 
 
-class GetTenantConfigurationQueryHandler:
+class GetTenantModelPolicyQueryHandler:
     def __init__(self, database: Database, settings: Settings):
         self.service = configuration_service(database, settings)
 
-    async def handle(self, query: GetTenantConfigurationQuery):
-        return await self.service.tenant(query.tenant_id)
+    async def handle(self, query: GetTenantModelPolicyQuery):
+        return await self.service.model_policy(query.tenant_id)
 
 
 class GetTokenUsageQueryHandler:
@@ -64,9 +80,18 @@ class PutModelCommandHandler:
         return await self.service.put_model(command.code, command.body)
 
 
-class ConfigureTenantCommandHandler:
+class TestConnectionCommandHandler:
     def __init__(self, database: Database, settings: Settings):
         self.service = configuration_service(database, settings)
 
-    async def handle(self, command: ConfigureTenantCommand):
-        return await self.service.tenant(command.tenant_id, command.body)
+    async def handle(self, command: TestConnectionCommand):
+        return await self.service.test_connection(command.provider_code, command.model_code)
+
+
+class GetStatisticsQueryHandler:
+    def __init__(self, database: Database, settings: Settings):
+        configuration_service(database, settings)
+        self.service = TokenBudget(database, settings)
+
+    async def handle(self, query: GetStatisticsQuery):
+        return await self.service.statistics()

@@ -2,41 +2,6 @@ using BizConnect.PlatformTenant.Domain.Enums;
 
 namespace BizConnect.PlatformTenant.Application.AssociationRegistrations;
 
-public sealed record CreateAssociationRegistrationRequest(
-    string LegalName,
-    string? ShortName,
-    string ContactEmail,
-    string? ContactPhone,
-    string? AddressText,
-    string RepresentativeName,
-    string RepresentativeEmail,
-    Guid? RequestedPlanVersionId);
-
-public sealed record UpdateAssociationRegistrationRequest(
-    string LegalName,
-    string? ShortName,
-    string ContactEmail,
-    string? ContactPhone,
-    string? AddressText,
-    string RepresentativeName,
-    string RepresentativeEmail,
-    Guid? RequestedPlanVersionId);
-
-public sealed record AddAssociationRegistrationDocumentRequest(
-    string DocumentType,
-    string FileName,
-    string ObjectKey,
-    string? MimeType,
-    string? Checksum);
-
-public sealed record WithdrawAssociationRegistrationRequest(string? Reason);
-
-public sealed record RequestRegistrationInformationRequest(string Message);
-
-public sealed record RespondRegistrationInformationRequest(string Message);
-
-public sealed record RejectAssociationRegistrationRequest(string Reason);
-
 public sealed record RequestedPlanVersionResponse(
     Guid PlanVersionId,
     Guid PlanId,

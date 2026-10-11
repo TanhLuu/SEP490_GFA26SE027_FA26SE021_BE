@@ -10,7 +10,7 @@ migrations. The two capability/target lookup P1 gaps are connected through priva
 | Company owner | `GET /api/companies/{id}` + `/memberships?page=&pageSize=` using original IAM bearer | Ownership, Company ACTIVE, tenant membership verified |
 | Company private lookup | Tenant-bound typed target batch, Company membership/unit context, voting eligibility | Active same-tenant tier/unit/company validation; frozen membership IDs |
 | IAM private lookup | Tenant-bound account batch -> usable verified account + scoped assignment/company ID | ACCOUNT validation without impersonating tenant admin |
-| Platform voting | Tenant-bound `VOTING` read using existing effective feature resolver | Tenant ACTIVE + current ACTIVE subscription + resolved plan/override/preference |
+| Platform voting | Tenant-bound `VOTING` read using existing effective feature resolver | Tenant ACTIVE + current ACTIVE subscription + purchased plan/preference |
 | AI | Private `POST /internal/ai/events/plan`, dedicated Community service RS256 JWT | Connected; AI retains entitlement/config/budget/provider authority |
 | Billing / Notification | Existing Community ports/inbox/outbox retained | No transport implemented in this task; payment not audited |
 
@@ -73,8 +73,8 @@ include each service's above trust settings; base Compose variables do not survi
 
 Voting uses canonical case-sensitive `VOTING`; SuperAdmin must explicitly define/assign it in
 Platform's existing catalog. No production feature/plan seed, price inference or default grant.
-Missing feature/current term/inactive Tenant returns false. Existing plan, privileged override,
-protected preference semantics remain authoritative. Community gates each Voting application entry
+Missing feature/current term/inactive Tenant returns false. Purchased PlanVersion and narrowing
+protected preference semantics remain authoritative; historical overrides are ignored. Community gates each Voting application entry
 once, before its repository work. Disabled -> 403; unavailable/malformed/wrong-tenant/trust error -> 503.
 
 Article and Survey validate multiple typed targets in bounded batches. Same-tenant ACTIVE tier/unit

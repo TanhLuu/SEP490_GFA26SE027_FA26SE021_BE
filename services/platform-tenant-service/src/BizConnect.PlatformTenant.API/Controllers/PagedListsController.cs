@@ -24,6 +24,12 @@ public sealed class PagedListsController(IMediator mediator, ICurrentAccount acc
     public async Task<ActionResult<PagedResponse<AssociationDirectoryItemResponse>>> Associations(CancellationToken ct, string? search = null, int page = 1, int pageSize = 20) =>
         Ok(await mediator.Send(new CQRS.PagedLists.Queries.AssociationDirectory.AssociationDirectoryQuery(search, page, pageSize), ct));
 
+    /// <summary>Public visual colors only; does not grant tenant workspace access.</summary>
+    [HttpGet("api/associations/{tenantId:guid}/colors")]
+    [Authorize(Policy = AuthorizationPolicies.Authenticated)]
+    public async Task<ActionResult<AssociationColorsResponse>> Colors(Guid tenantId, CancellationToken ct) =>
+        Ok(await mediator.Send(new CQRS.PagedLists.Queries.AssociationColors.AssociationColorsQuery(tenantId), ct));
+
     [HttpGet("api/tenants/{tenantId:guid}/support-requests/page")]
     [Authorize(Policy = AuthorizationPolicies.TenantScopedOperator)]
     public async Task<ActionResult<PagedResponse<SupportRequestListItemResponse>>> TenantSupport(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20)

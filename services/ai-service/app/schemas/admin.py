@@ -4,7 +4,6 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 PositiveInt = Annotated[int, Field(strict=True, ge=1, le=2147483647)]
-TokenBudgetValue = Annotated[int, Field(strict=True, ge=1, le=9223372036854775807)]
 Code = Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")]
 
 
@@ -46,10 +45,5 @@ class ModelBody(AdminBody):
         return self
 
 
-class TenantConfigurationBody(AdminBody):
-    default_provider_code: Code
-    default_model_code: Code
-    is_enabled: bool = Field(strict=True)
-    max_output_tokens: PositiveInt | None = None
-    daily_total_token_budget: TokenBudgetValue | None = None
-    monthly_total_token_budget: TokenBudgetValue | None = None
+class ModelConnectionBody(AdminBody):
+    provider_code: Code

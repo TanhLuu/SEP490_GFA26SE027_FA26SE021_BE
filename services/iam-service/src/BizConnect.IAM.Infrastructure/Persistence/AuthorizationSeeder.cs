@@ -17,6 +17,20 @@ public sealed class AuthorizationSeeder(IAMDbContext db, TimeProvider clock) : I
         try
         {
             await AuthorizationStore.LockAsync(db, ct);
+            // Retire only permissions for the removed Platform tenant data-export APIs.
+            // Remove dependent mappings first; keep all other canonical consistency checks.
+            var retired = await db.Permissions.Where(p =>
+                p.Code == "TENANT_EXPORT_READ" || p.Code == "TENANT_EXPORT_REQUEST").ToListAsync(ct);
+            if (retired.Count > 0)
+            {
+                var retiredIds = retired.Select(p => p.PermissionId).ToArray();
+                db.RolePermissions.RemoveRange(await db.RolePermissions
+                    .Where(p => retiredIds.Contains(p.PermissionId)).ToListAsync(ct));
+                db.PermissionScopes.RemoveRange(await db.PermissionScopes
+                    .Where(p => retiredIds.Contains(p.PermissionId)).ToListAsync(ct));
+                db.Permissions.RemoveRange(retired);
+                await db.SaveChangesAsync(ct);
+            }
             var roles = await db.Roles.Where(r => r.RoleType == RoleType.SYSTEM || IamAuthorizationCatalog.SystemRoles.Contains(r.Code)).ToListAsync(ct);
             if (roles.Any(r => !IamAuthorizationCatalog.SystemRoles.Contains(r.Code) || r.RoleType != RoleType.SYSTEM || r.OwnerScopeType != OwnerScopeType.PLATFORM || r.OwnerScopeId != null) ||
                 roles.GroupBy(r => r.Code).Any(g => g.Count() > 1)) throw new InvalidOperationException("Canonical IAM system roles are inconsistent.");

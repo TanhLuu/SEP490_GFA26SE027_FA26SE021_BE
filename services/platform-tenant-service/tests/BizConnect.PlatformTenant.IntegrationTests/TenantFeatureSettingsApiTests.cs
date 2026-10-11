@@ -60,11 +60,11 @@ public sealed class TenantFeatureSettingsApiTests
             Assert.Empty(await db.TenantFeatureOverrides.ToArrayAsync());
             Assert.Single(await db.PlanVersions.ToArrayAsync());
         }
-        using var suspend = await admin.PostAsJsonAsync($"/api/admin/tenants/{setup.TenantId}/suspend", new { reason = "Review" });
-        Assert.Equal(HttpStatusCode.OK, suspend.StatusCode);
-        var suspended = await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>($"{route}/feature-settings", JsonOptions);
-        Assert.False(Assert.Single(suspended!.Features).OperationalEnabled);
-        Assert.True(Assert.Single(suspended.Features).PlatformEnabled);
+        using var closing = await admin.PostAsJsonAsync($"/api/admin/tenants/{setup.TenantId}/start-closing", new { });
+        Assert.Equal(HttpStatusCode.OK, closing.StatusCode);
+        var closingEntitlements = await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>($"{route}/feature-settings", JsonOptions);
+        Assert.False(Assert.Single(closingEntitlements!.Features).OperationalEnabled);
+        Assert.True(Assert.Single(closingEntitlements.Features).PlatformEnabled);
         using var blocked = await tenantAdmin.PutAsJsonAsync($"{route}/feature-settings/{Code}", new { enabled = false });
         Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
     }
@@ -89,8 +89,8 @@ public sealed class TenantFeatureSettingsApiTests
         using var read = await staff.GetAsync($"/api/tenants/{setup.TenantId}/feature-settings");
         Assert.Equal(expected, read.StatusCode);
         using var platformOverride = await staff.PostAsJsonAsync($"/api/admin/tenants/{setup.TenantId}/feature-overrides",
-            new CreateFeatureOverrideRequest(setup.FeatureId, true, "Not permitted", Now, null), JsonOptions);
-        Assert.Equal(HttpStatusCode.Forbidden, platformOverride.StatusCode);
+            new { featureId = setup.FeatureId, isEnabled = true }, JsonOptions);
+        Assert.Equal(HttpStatusCode.NotFound, platformOverride.StatusCode);
     }
 
     [Fact]
@@ -115,13 +115,12 @@ public sealed class TenantFeatureSettingsApiTests
                 TenantPermissions.SettingUpdate, HttpStatusCode.OK),
             (HttpMethod.Post, "support-requests", new { category = "TECHNICAL", subject = "Help", description = "Details" },
                 TenantPermissions.SupportCreate, HttpStatusCode.Created),
-            (HttpMethod.Post, "exports", null, TenantPermissions.ExportRequest, HttpStatusCode.Created),
             (HttpMethod.Post, "subscriptions/renew", new RenewSubscriptionRequest(planVersionId),
                 TenantPermissions.SubscriptionManage, HttpStatusCode.Created)
         ];
         using var reader = factory.CreateAuthenticatedClient(tenantId: setup.TenantId, role: "CUSTOM_STAFF",
             permissions: [TenantPermissions.ProfileRead, TenantPermissions.BrandingRead, TenantPermissions.SettingRead,
-                TenantPermissions.SupportRead, TenantPermissions.ExportRead, TenantPermissions.SubscriptionRead]);
+                TenantPermissions.SupportRead, TenantPermissions.SubscriptionRead]);
         foreach (var operation in operations)
         {
             using var deniedRequest = new HttpRequestMessage(operation.Method, $"{route}/{operation.Path}")

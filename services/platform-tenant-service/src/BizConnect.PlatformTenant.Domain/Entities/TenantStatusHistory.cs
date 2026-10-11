@@ -13,7 +13,6 @@ public sealed class TenantStatusHistory
         Guid tenantId,
         TenantStatus? fromStatus,
         TenantStatus toStatus,
-        string? reason,
         Guid? changedByAccountId,
         DateTimeOffset changedAt)
     {
@@ -27,7 +26,6 @@ public sealed class TenantStatusHistory
         TenantId = tenantId;
         FromStatus = fromStatus;
         ToStatus = Guard.Defined(toStatus, nameof(ToStatus));
-        Reason = Guard.Optional(reason);
         ChangedByAccountId = changedByAccountId;
         ChangedAt = changedAt.ToUniversalTime();
     }
@@ -39,8 +37,6 @@ public sealed class TenantStatusHistory
     public TenantStatus? FromStatus { get; private set; }
 
     public TenantStatus ToStatus { get; private set; }
-
-    public string? Reason { get; private set; }
 
     public Guid? ChangedByAccountId { get; private set; }
 

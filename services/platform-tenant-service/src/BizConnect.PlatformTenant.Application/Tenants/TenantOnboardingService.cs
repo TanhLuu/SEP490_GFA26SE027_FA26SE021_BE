@@ -8,29 +8,8 @@ namespace BizConnect.PlatformTenant.Application.Tenants;
 
 public sealed class TenantOnboardingService(
     ITenantRepository repository,
-    ICurrentAccount currentAccount,
-    TenantDefaults defaults,
     TimeProvider timeProvider) : ITenantOnboardingService
 {
-    public async Task<AssociationRegistrationApprovalResponse> ApproveRegistrationAsync(
-        Guid registrationId,
-        CancellationToken cancellationToken)
-    {
-        var result = await repository.ApproveRegistrationAsync(
-            registrationId,
-            GetCurrentAccountId(),
-            timeProvider.GetUtcNow(),
-            defaults,
-            cancellationToken);
-        return new AssociationRegistrationApprovalResponse(
-            result.Registration.AssociationRegistrationId,
-            result.Registration.Status,
-            result.Registration.ReviewedAt
-                ?? throw new InvalidOperationException("Approved registration has no ReviewedAt."),
-            MapSummary(result.Tenant),
-            MapSubscription(result.Subscription));
-    }
-
     public async Task<PagedResponse<TenantSummaryResponse>> GetTenantsAsync(
         TenantStatus? status,
         int page,
@@ -73,8 +52,6 @@ public sealed class TenantOnboardingService(
             tenant.TenantCode,
             tenant.LegalName,
             tenant.Status,
-            tenant.Timezone,
-            tenant.Locale,
             tenant.ProvisionedAt,
             tenant.ActivatedAt,
             tenant.ClosedAt,
@@ -91,19 +68,12 @@ public sealed class TenantOnboardingService(
                 .ToArray());
     }
 
-    private Guid GetCurrentAccountId() =>
-        currentAccount.AccountId
-        ?? throw new ForbiddenException(
-            "The authenticated principal does not contain a valid account ID.");
-
     private TenantSummaryResponse MapSummary(Tenant tenant) =>
         new(
             tenant.TenantId,
             tenant.TenantCode,
             tenant.LegalName,
             tenant.Status,
-            tenant.Timezone,
-            tenant.Locale,
             tenant.CreatedAt,
             tenant.UpdatedAt,
             tenant.Version,
@@ -155,7 +125,6 @@ public sealed class TenantOnboardingService(
             history.HistoryId,
             history.FromStatus,
             history.ToStatus,
-            history.Reason,
             history.ChangedByAccountId,
             history.ChangedAt);
 }

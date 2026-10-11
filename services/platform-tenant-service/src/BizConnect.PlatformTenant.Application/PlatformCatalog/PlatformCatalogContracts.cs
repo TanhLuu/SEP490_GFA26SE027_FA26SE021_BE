@@ -1,4 +1,5 @@
 using BizConnect.PlatformTenant.Domain.Enums;
+using BizConnect.PlatformTenant.Domain.Entities;
 using System.Text.Json.Serialization;
 
 namespace BizConnect.PlatformTenant.Application.PlatformCatalog;
@@ -21,7 +22,7 @@ public sealed record PlanConfigurationFeatureRequest(string Code,
 public sealed record PlanConfigurationQuotaRequest(string Code, decimal LimitValue);
 public sealed record PlanConfigurationRequest(decimal PriceAmount, BillingPeriod BillingPeriod,
     DateTimeOffset? EffectiveFrom, DateTimeOffset? EffectiveTo,
-    IReadOnlyCollection<PlanConfigurationFeatureRequest> Features, Guid? ExpectedPlanVersionId = null);
+    IReadOnlyCollection<PlanConfigurationFeatureRequest> Features, Guid? ExpectedPlanVersionId = null, IReadOnlyList<PlanAiModel>? AiModels = null);
 
 public sealed record CreateFeatureDefinitionRequest(
     string Code,
@@ -54,6 +55,8 @@ public sealed record CreatePlanVersionQuotaRequest(
 
 public sealed record CreatePlanVersionRequest
 {
+    public IReadOnlyList<PlanAiModel>? AiModels { get; init; }
+
     public int VersionNo { get; init; }
 
     public decimal PriceAmount { get; init; }
@@ -131,7 +134,7 @@ public sealed record PlanVersionResponse(
     DateTimeOffset? EffectiveTo,
     DateTimeOffset CreatedAt,
     IReadOnlyCollection<PlanVersionFeatureResponse> Features,
-    IReadOnlyCollection<PlanVersionQuotaResponse> Quotas);
+    IReadOnlyCollection<PlanVersionQuotaResponse> Quotas, IReadOnlyList<PlanAiModel>? AiModels = null);
 
 public sealed record PlatformPlanDetailResponse(
     Guid PlanId,

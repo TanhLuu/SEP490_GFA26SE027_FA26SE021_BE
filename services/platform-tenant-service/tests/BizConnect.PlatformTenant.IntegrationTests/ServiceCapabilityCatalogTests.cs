@@ -13,7 +13,8 @@ public sealed class ServiceCapabilityCatalogTests
         Assert.Equal(8, catalog.Features.Count);
         Assert.Equal(7, catalog.Features.Count(f => !f.IsCore));
         Assert.True(catalog.Features.Single(f => f.Code == "MEMBERSHIP_ACTIVATION").IsCore);
-        Assert.Equal(2, catalog.Quotas.Count);
+        Assert.Equal(5, catalog.Quotas.Count);
+        Assert.Equal(3, catalog.Quotas.Count(q => q.FeatureCode == "AI_ACCESS"));
         Assert.Equal("Company & Membership", catalog.Features.Single(f => f.Code == "MEMBERSHIP_ACTIVATION").Consumer);
         Assert.Equal("Community & Event", catalog.Features.Single(f => f.Code == "EVENT_CREATION").Consumer);
         Assert.Equal("Community & Event", catalog.Features.Single(f => f.Code == "VOTING").Consumer);

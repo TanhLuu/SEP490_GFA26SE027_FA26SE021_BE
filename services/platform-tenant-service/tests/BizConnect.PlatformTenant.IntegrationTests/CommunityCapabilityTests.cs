@@ -13,7 +13,7 @@ namespace BizConnect.PlatformTenant.IntegrationTests;
 public sealed class CommunityCapabilityTests
 {
     [Fact]
-    public async Task PrivateRead_UsesPlanOverridePreferenceTenantAndCurrentTerm_WithoutWrites()
+    public async Task PrivateRead_UsesPurchasedPlanPreferenceTenantAndCurrentTerm_IgnoresLegacyOverrides()
     {
         using var signer=new CommunityTestSigner();
         using var original=new PlatformTenantWebApplicationFactory(true);
@@ -25,7 +25,7 @@ public sealed class CommunityCapabilityTests
         var f=FeatureDefinition.Create("VOTING","Voting",null,CatalogStatus.ACTIVE);
         var p=PlatformPlan.Create("VOTE_"+Guid.NewGuid().ToString("N"),"Voting",null,CatalogStatus.ACTIVE,at);
         var v=PlanVersion.Create(p.PlanId,1,1,BillingPeriod.MONTHLY,at.AddDays(-1),null,at,[f.FeatureId],[]);
-        var t=Tenant.CreatePending(Guid.NewGuid(),"V_"+Guid.NewGuid().ToString("N"),"Voting","UTC","en",Guid.NewGuid(),at);
+        var t=Tenant.CreatePending(Guid.NewGuid(),"V_"+Guid.NewGuid().ToString("N"),"Voting",Guid.NewGuid(),at);
         t.StartProvisioning(at);t.Activate(at);
         var s=TenantSubscription.CreateInitial(t.TenantId,v.PlanVersionId,BillingPeriod.MONTHLY,at);
         s.ConfirmVerifiedPayment(Guid.NewGuid(),at);s.Activate(at,BillingPeriod.MONTHLY);
@@ -44,10 +44,10 @@ public sealed class CommunityCapabilityTests
         var pref=TenantSetting.Create(t.TenantId,TenantFeaturePreferences.Key("VOTING"),"false",TenantSettingValueType.BOOLEAN,at);
         db.Add(pref);await db.SaveChangesAsync();Assert.False(await Read(t.TenantId));
         db.Remove(pref);db.Add(TenantFeatureOverride.Create(t.TenantId,f.FeatureId,false,"Disable",at,at.AddHours(1),Guid.NewGuid(),at));
-        await db.SaveChangesAsync();Assert.False(await Read(t.TenantId));
+        await db.SaveChangesAsync();Assert.True(await Read(t.TenantId));
         original.Clock.SetUtcNow(at.AddHours(2));Assert.True(await Read(t.TenantId));
         original.Clock.SetUtcNow(s.EndsAt);Assert.False(await Read(t.TenantId));
-        original.Clock.SetUtcNow(at);t.Suspend("Suspended",Guid.NewGuid(),at);await db.SaveChangesAsync();Assert.False(await Read(t.TenantId));
+        original.Clock.SetUtcNow(at);t.StartClosing(Guid.NewGuid(),at);await db.SaveChangesAsync();Assert.False(await Read(t.TenantId));
         Assert.Equal(tv+1,t.Version);Assert.Equal(sv,s.Version);
     }
     [Fact]

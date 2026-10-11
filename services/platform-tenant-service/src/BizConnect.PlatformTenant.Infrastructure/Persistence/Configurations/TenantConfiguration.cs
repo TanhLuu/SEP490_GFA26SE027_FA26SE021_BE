@@ -27,14 +27,6 @@ public sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .HasConversion<string>()
             .HasMaxLength(30)
             .IsRequired();
-        builder.Property(tenant => tenant.Timezone)
-            .HasColumnName("timezone")
-            .HasMaxLength(50)
-            .IsRequired();
-        builder.Property(tenant => tenant.Locale)
-            .HasColumnName("locale")
-            .HasMaxLength(20)
-            .IsRequired();
         builder.Property(tenant => tenant.ProvisionedAt)
             .HasColumnName("provisioned_at")
             .HasColumnType("timestamp with time zone");

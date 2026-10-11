@@ -23,11 +23,16 @@ public sealed class AiAdministrationClient(HttpClient http, IConfiguration confi
             throw new AiAdministrationFailure(503, "AI_ADMIN_NOT_CONFIGURED");
         var (path, type) = operation switch
         {
+            AiAdminOperation.Statistics => ("statistics", typeof(AiStatistics)),
+            AiAdminOperation.TenantModelPolicy => ($"tenants/{tenant:D}/model-policy", typeof(AiTenantModelPolicy)),
+            AiAdminOperation.TestProvider => ($"providers/{Uri.EscapeDataString(code!)}/test", typeof(AiConnectionResponse)),
+            AiAdminOperation.TestModel => ($"models/{Uri.EscapeDataString(code!)}/test", typeof(AiConnectionResponse)),
             AiAdminOperation.Providers => ("providers", typeof(AiProviderResponse[])),
             AiAdminOperation.PutProvider => ($"providers/{Uri.EscapeDataString(code!)}", typeof(AiProviderResponse)),
             AiAdminOperation.Models => ("models", typeof(AiModelResponse[])),
             AiAdminOperation.PutModel => ($"models/{Uri.EscapeDataString(code!)}", typeof(AiModelResponse)),
-            AiAdminOperation.Tenant or AiAdminOperation.PutTenant => ($"tenants/{tenant:D}/configuration", typeof(AiTenantResponse)),
+            AiAdminOperation.DeleteProvider => ($"providers/{Uri.EscapeDataString(code!)}", typeof(AiDeletionResponse)),
+            AiAdminOperation.DeleteModel => ($"models/{Uri.EscapeDataString(code!)}?provider_code={Uri.EscapeDataString(((AiModelConnectionRequest)body!).ProviderCode)}", typeof(AiDeletionResponse)),
             AiAdminOperation.TokenUsage => ($"tenants/{tenant:D}/token-usage", typeof(AiTokenUsage)),
             _ => throw new AiAdministrationFailure(400, "AI_ADMIN_INVALID_OPERATION")
         };
@@ -47,10 +52,12 @@ public sealed class AiAdministrationClient(HttpClient http, IConfiguration confi
                     ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") },
                 SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256)
             });
-            using var request = new HttpRequestMessage(body is null ? HttpMethod.Get : HttpMethod.Put, new Uri(root, $"internal/ai/admin/{path}"));
+            var deleting = operation is AiAdminOperation.DeleteProvider or AiAdminOperation.DeleteModel;
+            using var request = new HttpRequestMessage(deleting ? HttpMethod.Delete : operation is AiAdminOperation.TestProvider or AiAdminOperation.TestModel ? HttpMethod.Post : body is null ? HttpMethod.Get : HttpMethod.Put, new Uri(root, $"internal/ai/admin/{path}"));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             request.Headers.Add("X-Correlation-Id", Regex.IsMatch(correlation, "^[A-Za-z0-9._:-]{1,128}$") ? correlation : Guid.NewGuid().ToString("D"));
-            if (body is not null) request.Content = JsonContent.Create(body, body.GetType(), options: Json);
+            if (deleting) request.Content = JsonContent.Create(new { });
+            else if (body is not null) request.Content = JsonContent.Create(body, body.GetType(), options: Json);
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             if (response.Content.Headers.ContentType?.MediaType != "application/json") throw new AiAdministrationFailure(503, "AI_ADMIN_INVALID_RESPONSE");
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
@@ -71,7 +78,7 @@ public sealed class AiAdministrationClient(HttpClient http, IConfiguration confi
             }
             // Typed allowlists remove unexpected secret-bearing downstream properties.
             var result = json.RootElement.Deserialize(type, Json) ?? throw new JsonException();
-            if (result is AiTenantResponse cfg && cfg.TenantId != tenant || result is AiTokenUsage usage && usage.TenantId != tenant)
+            if (result is AiTenantModelPolicy policy && policy.TenantId != tenant || result is AiTokenUsage usage && usage.TenantId != tenant)
                 throw new AiAdministrationFailure(503, "AI_ADMIN_INVALID_RESPONSE");
             return result;
         }

@@ -35,7 +35,7 @@ public sealed class PlatformListQueries(PlatformTenantDbContext db) : IPlatformL
         return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 
-    // Only ACTIVE tenants are operational associations; pending/provisioning/suspended/closing/closed stay hidden.
+    // Only ACTIVE tenants are operational associations; pending/provisioning/closing/closed stay hidden.
     // Exposes the public display identity only (no contacts, registration or subscription data).
     public async Task<PagedResponse<AssociationDirectoryItemResponse>> GetAssociationDirectoryAsync(string? search, int page, int pageSize, CancellationToken ct)
     {
@@ -56,6 +56,21 @@ public sealed class PlatformListQueries(PlatformTenantDbContext db) : IPlatformL
         var items = await query.OrderBy(x => x.DisplayName).ThenBy(x => x.TenantId).Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new AssociationDirectoryItemResponse(x.TenantId, x.DisplayName, x.ShortName)).ToArrayAsync(ct);
         return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
+    }
+
+    public async Task<AssociationColorsResponse> GetAssociationColorsAsync(Guid tenantId, CancellationToken ct)
+    {
+        // Like the directory, only expose visual identity for ACTIVE associations.
+        // This does not grant workspace or membership authorization.
+        var query = from tenant in db.Tenants.AsNoTracking()
+                    where tenant.TenantId == tenantId && tenant.Status == TenantStatus.ACTIVE
+                    join branding in db.TenantBranding.AsNoTracking() on tenant.TenantId equals branding.TenantId into colors
+                    from branding in colors.DefaultIfEmpty()
+                    select new AssociationColorsResponse(tenant.TenantId,
+                        branding == null ? null : branding.PrimaryColor,
+                        branding == null ? null : branding.SecondaryColor);
+        return await query.SingleOrDefaultAsync(ct)
+            ?? throw new NotFoundException("Active association was not found.");
     }
 
     private static void Validate(int page, int pageSize)

@@ -43,9 +43,19 @@ public static class ImplementedCatalog
             if (feature.Quotas.Select(q => q.Code).Distinct(StringComparer.Ordinal).Count() != feature.Quotas.Count)
                 throw new ApplicationValidationException("Each feature quota may appear only once.");
             foreach (var quota in feature.Quotas)
+            {
+                ValidateAiLimit(quota.Code, quota.LimitValue);
                 if (!Definition.Quotas.Any(q => q.Code == quota.Code && q.FeatureCode == feature.Code) ||
                     quota.LimitValue < 0 || quota.LimitValue != decimal.Truncate(quota.LimitValue))
                     throw new ApplicationValidationException("Use non-negative whole limits belonging to the selected feature.");
+            }
         }
     }
+    public static void ValidateAiLimit(string code, decimal value)
+    {
+        var maximum = code == "AI_OUTPUT_TOKENS" ? int.MaxValue : 9007199254740991m;
+        if (code.StartsWith("AI_", StringComparison.Ordinal) && (value < 0 || value != decimal.Truncate(value) || value > maximum))
+            throw new ApplicationValidationException("AI token limits must be whole numbers within the supported range.");
+    }
+
 }

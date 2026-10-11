@@ -23,48 +23,52 @@ public sealed class TenantOperationsApiTests
 
     [Fact]
     [Trait("Category", "Critical")]
-    public async Task OverridesUsageLifecycleSupportAndExport_PreserveTenantHistoryAndScope()
+    public async Task PurchasedPlanUsageLifecycleSupport_PreserveTenantHistoryAndScope()
     {
         await using var factory = new PlatformTenantWebApplicationFactory(useRelationalDatabase: true);
         factory.Clock.SetUtcNow(Now);
         var applicantId = Guid.NewGuid();
         using var applicant = factory.CreateAuthenticatedClient(superAdmin: true, accountId: applicantId);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
-        var setup = await CreateActiveTenantAsync(factory, applicant, admin);
+        var setup = await CreateActiveTenantAsync(factory, applicant, admin, featureEnabled: true);
         using var tenantAdmin = factory.CreateAuthenticatedClient(
             accountId: applicantId, tenantId: setup.TenantId, role: "ASSOCIATION_ADMIN");
         using var wrongTenant = factory.CreateAuthenticatedClient(
             tenantId: Guid.NewGuid(), role: "ASSOCIATION_ADMIN");
 
-        var featureOverride = await PostCreatedAsync<TenantFeatureOverrideResponse>(
-            admin,
-            $"/api/admin/tenants/{setup.TenantId}/feature-overrides",
-            new CreateFeatureOverrideRequest(
-                setup.FeatureId, true, "Controlled trial", Now, Now.AddDays(14)));
-        var quotaOverride = await PostCreatedAsync<TenantQuotaOverrideResponse>(
-            admin,
-            $"/api/admin/tenants/{setup.TenantId}/quota-overrides",
-            new CreateQuotaOverrideRequest(
-                setup.QuotaId, 200m, "Temporary capacity", Now, Now.AddDays(14)));
-        Assert.True(featureOverride.IsEnabled);
-        Assert.Equal(200m, quotaOverride.LimitValue);
-
-        using var overlapping = await admin.PostAsJsonAsync(
-            $"/api/admin/tenants/{setup.TenantId}/feature-overrides",
-            new CreateFeatureOverrideRequest(
-                setup.FeatureId, false, "Overlap", Now.AddDays(1), Now.AddDays(2)),
-            JsonOptions);
-        Assert.Equal(HttpStatusCode.Conflict, overlapping.StatusCode);
+        // Legacy rows remain readable as history, but cannot change purchased rights.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var legacyDb = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+            legacyDb.Add(BizConnect.PlatformTenant.Domain.Entities.TenantFeatureOverride.Create(
+                setup.TenantId, setup.FeatureId, false, "Historical restriction", Now, Now.AddDays(14), Guid.NewGuid(), Now));
+            legacyDb.Add(BizConnect.PlatformTenant.Domain.Entities.TenantQuotaOverride.Create(
+                setup.TenantId, setup.QuotaId, 200m, "Historical capacity", Now, Now.AddDays(14), Guid.NewGuid(), Now));
+            await legacyDb.SaveChangesAsync();
+        }
+        foreach (var area in new[] { "feature-overrides", "quota-overrides" })
+        {
+            var route = $"/api/admin/tenants/{setup.TenantId}/{area}";
+            using var read = await admin.GetAsync(route);
+            using var create = await admin.PostAsJsonAsync(route, new { }, JsonOptions);
+            using var expire = await admin.PostAsync($"{route}/{Guid.NewGuid()}/expire", null);
+            Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, create.StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, expire.StatusCode);
+        }
 
         var entitlements = await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>(
             $"/api/tenants/{setup.TenantId}/entitlements", JsonOptions);
         var effectiveFeature = Assert.Single(entitlements!.Features);
         Assert.True(entitlements.TenantOperational);
         Assert.True(effectiveFeature.IsEnabled);
-        Assert.Equal("OVERRIDE", effectiveFeature.Source);
+        Assert.Equal("PLAN", effectiveFeature.Source);
+        Assert.Null(effectiveFeature.OverrideId);
         var quotas = await tenantAdmin.GetFromJsonAsync<EffectiveQuotasResponse>(
             $"/api/tenants/{setup.TenantId}/quotas", JsonOptions);
-        Assert.Equal(200m, Assert.Single(quotas!.Quotas).LimitValue);
+        Assert.Equal(100m, Assert.Single(quotas!.Quotas).LimitValue);
+        Assert.Equal("PLAN", Assert.Single(quotas.Quotas).Source);
+        Assert.Null(Assert.Single(quotas.Quotas).OverrideId);
         using var wrongTenantRead = await wrongTenant.GetAsync(
             $"/api/tenants/{setup.TenantId}/entitlements");
         Assert.Equal(HttpStatusCode.Forbidden, wrongTenantRead.StatusCode);
@@ -78,7 +82,7 @@ public sealed class TenantOperationsApiTests
         }
         var usage = await tenantAdmin.GetFromJsonAsync<TenantUsageResponse[]>(
             $"/api/tenants/{setup.TenantId}/usage?quotaId={setup.QuotaId}", JsonOptions);
-        Assert.Equal(75m, Assert.Single(usage!).PercentageUsed);
+        Assert.Equal(150m, Assert.Single(usage!).PercentageUsed);
 
         var support = await PostCreatedAsync<SupportRequestResponse>(
             tenantAdmin,
@@ -112,57 +116,19 @@ public sealed class TenantOperationsApiTests
                     Now.AddMinutes(2), CancellationToken.None));
         }
 
-        Assert.Equal(TenantStatus.SUSPENDED, (await PostOkAsync<TenantLifecycleResponse>(
-            admin, $"/api/admin/tenants/{setup.TenantId}/suspend",
-            new TenantLifecycleRequest("Compliance review"))).Status);
-        using var suspendedMutation = await tenantAdmin.PutAsJsonAsync(
-            $"/api/tenants/{setup.TenantId}/profile",
-            new UpdateTenantProfileRequest("Blocked", null, null, null, null, null, null),
-            JsonOptions);
-        Assert.Equal(HttpStatusCode.Conflict, suspendedMutation.StatusCode);
-        var suspendedEntitlements = await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>(
-            $"/api/tenants/{setup.TenantId}/entitlements", JsonOptions);
-        Assert.False(suspendedEntitlements!.TenantOperational);
-        Assert.Equal(TenantStatus.ACTIVE, (await PostOkAsync<TenantLifecycleResponse>(
-            admin, $"/api/admin/tenants/{setup.TenantId}/reactivate",
-            new TenantLifecycleRequest("Review completed"))).Status);
         Assert.Equal(TenantStatus.CLOSING, (await PostOkAsync<TenantLifecycleResponse>(
-            admin, $"/api/admin/tenants/{setup.TenantId}/start-closing",
-            new TenantLifecycleRequest("Tenant requested closure"))).Status);
+            admin, $"/api/admin/tenants/{setup.TenantId}/start-closing", new { })).Status);
+        using var closingMutation = await tenantAdmin.PutAsJsonAsync(
+            $"/api/tenants/{setup.TenantId}/profile",
+            new UpdateTenantProfileRequest("Blocked", null, null, null, null, null, null), JsonOptions);
+        Assert.Equal(HttpStatusCode.Conflict, closingMutation.StatusCode);
+        var closingEntitlements = await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>(
+            $"/api/tenants/{setup.TenantId}/entitlements", JsonOptions);
+        Assert.False(closingEntitlements!.TenantOperational);
 
-        var export = await PostCreatedAsync<TenantExportPackageResponse>(
-            tenantAdmin,
-            $"/api/tenants/{setup.TenantId}/exports",
-            body: null);
-        using var requestedExportClose = await admin.PostAsJsonAsync(
-            $"/api/admin/tenants/{setup.TenantId}/close",
-            new TenantLifecycleRequest("Decommission complete"), JsonOptions);
-        Assert.Equal(HttpStatusCode.Conflict, requestedExportClose.StatusCode);
-        await using (var exportScope = factory.Services.CreateAsyncScope())
-        {
-            await exportScope.ServiceProvider.GetRequiredService<ITenantExportProcessor>()
-                .StartAsync(export.ExportPackageId, CancellationToken.None);
-        }
-        using var blockedClose = await admin.PostAsJsonAsync(
-            $"/api/admin/tenants/{setup.TenantId}/close",
-            new TenantLifecycleRequest("Decommission complete"), JsonOptions);
-        Assert.Equal(HttpStatusCode.Conflict, blockedClose.StatusCode);
-        await using (var exportScope = factory.Services.CreateAsyncScope())
-        {
-            await exportScope.ServiceProvider.GetRequiredService<ITenantExportProcessor>()
-                .CompleteAsync(
-                    export.ExportPackageId,
-                    new CompleteTenantExportPackage(
-                        $"tenant-exports/{setup.TenantId}/{export.ExportPackageId}.zip",
-                        new string('a', 64),
-                        25,
-                        Now.AddMinutes(10),
-                        Now.AddDays(7)),
-                    CancellationToken.None);
-        }
         var closed = await PostOkAsync<TenantLifecycleResponse>(
             admin, $"/api/admin/tenants/{setup.TenantId}/close",
-            new TenantLifecycleRequest("Decommission complete"));
+            new { });
         Assert.Equal(TenantStatus.CLOSED, closed.Status);
         Assert.NotNull(closed.ClosedAt);
         var closedCurrent = await tenantAdmin.GetFromJsonAsync<SubscriptionResponse>(
@@ -171,14 +137,6 @@ public sealed class TenantOperationsApiTests
         Assert.False((await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>(
             $"/api/tenants/{setup.TenantId}/entitlements", JsonOptions))!.TenantOperational);
 
-        using var closedOverride = await admin.PostAsJsonAsync(
-            $"/api/admin/tenants/{setup.TenantId}/quota-overrides",
-            new CreateQuotaOverrideRequest(
-                setup.QuotaId, 300m, "Not allowed", Now.AddDays(1), null), JsonOptions);
-        Assert.Equal(HttpStatusCode.Conflict, closedOverride.StatusCode);
-        using var closedExport = await tenantAdmin.PostAsync(
-            $"/api/tenants/{setup.TenantId}/exports", content: null);
-        Assert.Equal(HttpStatusCode.Conflict, closedExport.StatusCode);
         var historicalUsage = await tenantAdmin.GetFromJsonAsync<TenantUsageResponse[]>(
             $"/api/tenants/{setup.TenantId}/usage", JsonOptions);
         Assert.Single(historicalUsage!);
@@ -190,7 +148,46 @@ public sealed class TenantOperationsApiTests
         Assert.Equal(1, await db.TenantUsageSnapshots.CountAsync());
         Assert.Equal(1, await db.SupportRequests.CountAsync());
         Assert.Equal(1, await db.SupportAccessGrants.CountAsync());
-        Assert.Equal(1, await db.TenantExportPackages.CountAsync());
+    }
+
+    [Fact]
+    public async Task LegacyOverrides_CannotGrantUnpurchasedFeatureOrQuota()
+    {
+        await using var factory = new PlatformTenantWebApplicationFactory(useRelationalDatabase: true);
+        factory.Clock.SetUtcNow(Now);
+        using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
+        var setup = await CreateActiveTenantAsync(factory, admin, admin);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+        var extraQuota = BizConnect.PlatformTenant.Domain.Entities.QuotaDefinition.Create(
+            "LEGACY_QUOTA", "Historical quota", "items", null);
+        db.Add(extraQuota);
+        db.Add(BizConnect.PlatformTenant.Domain.Entities.TenantFeatureOverride.Create(
+            setup.TenantId, setup.FeatureId, true, "Historical grant", Now, null, Guid.NewGuid(), Now));
+        db.Add(BizConnect.PlatformTenant.Domain.Entities.TenantQuotaOverride.Create(
+            setup.TenantId, setup.QuotaId, 0, "Historical restriction", Now, null, Guid.NewGuid(), Now));
+        db.Add(BizConnect.PlatformTenant.Domain.Entities.TenantQuotaOverride.Create(
+            setup.TenantId, extraQuota.QuotaId, 999, "Historical grant", Now, null, Guid.NewGuid(), Now));
+        await db.SaveChangesAsync();
+
+        var repository = scope.ServiceProvider.GetRequiredService<ITenantOperationsRepository>();
+        var feature = Assert.Single((await repository.GetEffectiveFeaturesAsync(setup.TenantId, Now, default)).Features);
+        Assert.False(feature.PlatformEnabled);
+        Assert.False(feature.OperationalEnabled);
+        Assert.Equal("PLAN", feature.Source);
+        Assert.Null(feature.OverrideId);
+        var quota = Assert.Single((await repository.GetEffectiveQuotasAsync(setup.TenantId, Now, default)).Quotas);
+        Assert.Equal(setup.QuotaId, quota.QuotaId);
+        Assert.Equal(100m, quota.LimitValue);
+        Assert.Equal("PLAN", quota.Source);
+        Assert.Null(quota.OverrideId);
+        var policy = await scope.ServiceProvider.GetRequiredService<IQuotaPolicyReader>()
+            .ReadAsync(setup.TenantId, "ACTIVE_MEMBERS", default);
+        Assert.True(policy.Operational);
+        Assert.Equal(100m, policy.LimitValue);
+        var voting = await scope.ServiceProvider.GetRequiredService<IPackageCapabilityReader>()
+            .ReadAsync(setup.TenantId, "VOTING", default);
+        Assert.False(voting.IsEnabled);
     }
 
     internal static async Task<SetupResult> CreateActiveTenantAsync(
@@ -216,17 +213,7 @@ public sealed class TenantOperationsApiTests
                 Features = featureEnabled ? [new CreatePlanVersionFeatureRequest(feature.FeatureId)] : [],
                 Quotas = [new CreatePlanVersionQuotaRequest(quota.QuotaId, 100m)]
             });
-        var registration = await PostCreatedAsync<AssociationRegistrationResponse>(applicant,
-            "/api/association-registrations",
-            new CreateAssociationRegistrationRequest(
-                "Phase 6 Association", "PHASE6", "contact@example.com", null, null,
-                "Representative", "representative@example.com", version.PlanVersionId));
-        _ = await PostOkAsync<AssociationRegistrationResponse>(applicant,
-            $"/api/association-registrations/{registration.AssociationRegistrationId}/submit");
-        _ = await PostOkAsync<AssociationRegistrationResponse>(admin,
-            $"/api/admin/association-registrations/{registration.AssociationRegistrationId}/start-review");
-        var approved = await PostOkAsync<AssociationRegistrationApprovalResponse>(admin,
-            $"/api/admin/association-registrations/{registration.AssociationRegistrationId}/approve");
+        var approved = await EstablishedAssociationSeed.CreateAsync(factory, applicant, version.PlanVersionId, "Operations Association");
         await using (var paymentScope = factory.Services.CreateAsyncScope())
         {
             await paymentScope.ServiceProvider.GetRequiredService<IPlatformSubscriptionPaymentHandler>()

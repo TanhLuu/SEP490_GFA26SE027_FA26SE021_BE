@@ -1,4 +1,5 @@
 using System.Net;
+using BizConnect.PlatformTenant.Application.AiAdministration;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -30,10 +31,11 @@ public sealed class SubscriptionApiTests
     public async Task RegistrationThroughFutureTerm_EndToEndPreservesHistoryAndIsolation(bool changePlan, bool samePlan)
     {
         await using var factory = new PlatformTenantWebApplicationFactory(true);
+        factory.ConfigureIntegration = builder => builder.ConfigureServices(services => services.AddSingleton<IAiAdministrationClient, PackageAiModelPolicyTests.Catalog>());
         factory.Clock.SetUtcNow(Now);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
         using var applicant = factory.CreateAuthenticatedClient(superAdmin: true);
-        var approved = await TenantActivationApiTests.CreateApprovedTenantAsync(applicant, admin);
+        var approved = await TenantActivationApiTests.CreateApprovedTenantAsync(factory, applicant, admin);
         var id = approved.Tenant.TenantId;
         Assert.Equal(TenantStatus.PENDING, approved.Tenant.Status);
         using var initialReader = factory.CreateAuthenticatedClient(tenantId: id, role: "ASSOCIATION_ADMIN");
@@ -82,12 +84,18 @@ public sealed class SubscriptionApiTests
                 BillingPeriod = BillingPeriod.MONTHLY,
                 EffectiveFrom = Now.AddHours(-1),
                 Features = [new(feature.FeatureId)],
+                AiModels = [new("local", "chat1")],
                 Quotas = [new(quota.QuotaId, 10m)]
             }, HttpStatusCode.Created);
             targetVersion = version.PlanVersionId;
             await using var usageScope = factory.Services.CreateAsyncScope();
             await usageScope.ServiceProvider.GetRequiredService<ITenantUsageRecorder>().RecordAsync(
                 new RecordTenantUsageSnapshot(id, quota.QuotaId, 50m, Now.AddDays(-1), Now, Now), default);
+            // Old tenant exceptions must not hide a purchased target-plan quota warning.
+            var legacyDb = usageScope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+            legacyDb.Add(BizConnect.PlatformTenant.Domain.Entities.TenantQuotaOverride.Create(
+                id, quota.QuotaId, 1000m, "Historical capacity", Now, null, Guid.NewGuid(), Now));
+            await legacyDb.SaveChangesAsync();
         }
         var route = $"/api/tenants/{id}/subscriptions/{(changePlan ? "change-plan" : "renew")}";
         var created = await Post<SubscriptionChangeResponse>(tenant, route, new RenewSubscriptionRequest(targetVersion), HttpStatusCode.Created);
@@ -178,8 +186,8 @@ public sealed class SubscriptionApiTests
         Assert.Equal(TenantSubscriptionStatus.CANCELLED, ended!.Status);
         var historicalUsage = await tenant.GetFromJsonAsync<TenantUsageResponse[]>($"/api/tenants/{id}/usage", Json);
         if (changePlan) Assert.Null(Assert.Single(historicalUsage!).EffectiveLimit);
-        await Post<TenantLifecycleResponse>(admin, $"/api/admin/tenants/{id}/start-closing", new TenantLifecycleRequest("End service"), HttpStatusCode.OK);
-        await Post<TenantLifecycleResponse>(admin, $"/api/admin/tenants/{id}/close", new TenantLifecycleRequest("Closed"), HttpStatusCode.OK);
+        await Post<TenantLifecycleResponse>(admin, $"/api/admin/tenants/{id}/start-closing", new { }, HttpStatusCode.OK);
+        await Post<TenantLifecycleResponse>(admin, $"/api/admin/tenants/{id}/close", new { }, HttpStatusCode.OK);
         Assert.Equal(HttpStatusCode.Conflict, (await tenant.PostAsJsonAsync(route, new RenewSubscriptionRequest(targetVersion), Json)).StatusCode);
         Assert.Equal(2, (await tenant.GetFromJsonAsync<PagedResponse<SubscriptionResponse>>($"/api/tenants/{id}/subscriptions", Json))!.TotalCount);
     }
@@ -204,13 +212,14 @@ public sealed class SubscriptionApiTests
     private static PlatformSubscriptionPaymentVerified Payment(Guid tenantId, Guid subscriptionId) => new(Guid.NewGuid(), Guid.NewGuid(), tenantId, subscriptionId, Now, Now, null);
     [Fact]
     [Trait("Category", "Critical")]
-    public async Task PendingCancellation_AllowsReplacementAndSuspensionBlocksNewChanges()
+    public async Task PendingCancellation_AllowsReplacementAndClosingBlocksNewChanges()
     {
         await using var factory = new PlatformTenantWebApplicationFactory(true);
+        factory.ConfigureIntegration = builder => builder.ConfigureServices(services => services.AddSingleton<IAiAdministrationClient, PackageAiModelPolicyTests.Catalog>());
         factory.Clock.SetUtcNow(Now);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
         using var applicant = factory.CreateAuthenticatedClient(superAdmin: true);
-        var approved = await TenantActivationApiTests.CreateApprovedTenantAsync(applicant, admin);
+        var approved = await TenantActivationApiTests.CreateApprovedTenantAsync(factory, applicant, admin);
         var id = approved.Tenant.TenantId;
         await Pay(factory, Payment(id, approved.Subscription.SubscriptionId));
         await using (var scope = factory.Services.CreateAsyncScope())
@@ -228,7 +237,7 @@ public sealed class SubscriptionApiTests
         var replacement = await Post<SubscriptionChangeResponse>(tenant, route, request, HttpStatusCode.Created);
         Assert.NotEqual(cancelled.SubscriptionId, replacement.Subscription.SubscriptionId);
         await Post<SubscriptionResponse>(tenant, $"/api/tenants/{id}/subscriptions/{replacement.Subscription.SubscriptionId}/cancel", new CancelSubscriptionRequest("Stop pending order"), HttpStatusCode.OK);
-        await Post<TenantLifecycleResponse>(admin, $"/api/admin/tenants/{id}/suspend", new TenantLifecycleRequest("Review"), HttpStatusCode.OK);
+        await Post<TenantLifecycleResponse>(admin, $"/api/admin/tenants/{id}/start-closing", new { }, HttpStatusCode.OK);
         Assert.Equal(HttpStatusCode.Conflict, (await tenant.PostAsJsonAsync(route, request, Json)).StatusCode);
         var current = await tenant.GetFromJsonAsync<SubscriptionResponse>($"/api/tenants/{id}/subscriptions/current", Json);
         Assert.False(current!.TenantOperational);

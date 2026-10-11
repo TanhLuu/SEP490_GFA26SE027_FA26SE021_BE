@@ -5,10 +5,6 @@ namespace BizConnect.PlatformTenant.Application.Tenants;
 
 public interface ITenantOnboardingService
 {
-    Task<AssociationRegistrationApprovalResponse> ApproveRegistrationAsync(
-        Guid registrationId,
-        CancellationToken cancellationToken);
-
     Task<PagedResponse<TenantSummaryResponse>> GetTenantsAsync(
         TenantStatus? status,
         int page,

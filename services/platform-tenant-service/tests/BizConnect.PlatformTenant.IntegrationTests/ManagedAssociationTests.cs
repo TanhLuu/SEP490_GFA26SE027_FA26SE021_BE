@@ -24,8 +24,8 @@ public sealed class ManagedAssociationTests
         Assert.Equal(tenant, registration.ApprovedTenantId);
         Assert.Equal(AssociationRegistrationStatus.APPROVED, registration.Status);
         Assert.Null(registration.RequestedPlanVersionId);
-        Assert.Equal(TenantStatus.PENDING, Tenant.CreatePending(tenant, "TEN-TEST", registration.LegalName, "UTC", "vi-VN", admin, Now).Status);
-        Assert.Throws<DomainValidationException>(() => registration.Submit(owner, Now));
+        Assert.Equal(TenantStatus.PENDING, Tenant.CreatePending(tenant, "TEN-TEST", registration.LegalName, admin, Now).Status);
+        Assert.Throws<DomainValidationException>(() => registration.EstablishBySuperAdmin(Guid.NewGuid(), admin, Now));
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class ManagedAssociationTests
         using var anonymous = factory.CreateClient();
         using var ordinary = factory.CreateAuthenticatedClient();
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
-        foreach (var route in new[] { "/api/association-registrations", "/api/admin/tenants" })
+        foreach (var route in new[] { "/api/admin/tenants" })
         {
             using var unauthenticated = await anonymous.PostAsJsonAsync(route, new { });
             using var forbidden = await ordinary.PostAsJsonAsync(route, new { });
@@ -61,7 +61,7 @@ public sealed class ManagedAssociationTests
             Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         }
         using var blockedSubmit = await ordinary.PostAsync($"/api/association-registrations/{Guid.NewGuid()}/submit", null);
-        Assert.Equal(HttpStatusCode.Forbidden, blockedSubmit.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, blockedSubmit.StatusCode);
         using var invalid = await admin.PostAsJsonAsync("/api/admin/tenants", new { clientRequestId = Guid.Empty });
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
     }

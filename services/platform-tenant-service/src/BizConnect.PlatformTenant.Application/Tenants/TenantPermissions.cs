@@ -17,11 +17,9 @@ public static class TenantPermissions
     public const string SupportRead = "TENANT_SUPPORT_READ";
     public const string SupportCreate = "TENANT_SUPPORT_CREATE";
     public const string SupportCancel = "TENANT_SUPPORT_CANCEL";
-    public const string ExportRead = "TENANT_EXPORT_READ";
-    public const string ExportRequest = "TENANT_EXPORT_REQUEST";
 
     public static bool IsKnown(string permission) => permission is
         ProfileRead or ProfileUpdate or BrandingRead or BrandingUpdate or SettingRead or SettingUpdate
         or FeatureRead or FeatureConfigure or QuotaRead or UsageRead or SubscriptionRead or SubscriptionManage
-        or SupportRead or SupportCreate or SupportCancel or ExportRead or ExportRequest;
+        or SupportRead or SupportCreate or SupportCancel;
 }

@@ -7,10 +7,12 @@ import hashlib
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import select, text
+from sqlalchemy import select, text, func, case
 
 from app.db.base import utc_now
-from app.models import AiExecution, AiTenantConfiguration, AiTokenBudgetReservation, AiTokenUsagePeriod
+from app.models import AiExecution, AiModel, AiProvider, AiTokenBudgetReservation, AiTokenUsagePeriod
+from app.models.entitlement import AiEntitlementProjection
+from app.services.package_policy import current_policy
 from app.services.errors import ErrorCode, ExecutionError
 
 
@@ -44,11 +46,9 @@ class TokenBudget:
         # Claim and reservation commit atomically. A quota rejection rolls back
         # the claim, so there is no orphan execution or consumed idempotency key.
         await lock_tenant(session, request.tenant_id)
-        config = await session.scalar(select(AiTenantConfiguration).where(AiTenantConfiguration.tenant_id == request.tenant_id))
-        if config is None:
-            raise ExecutionError(ErrorCode.TENANT_NOT_CONFIGURED)
-        if not config.is_enabled:
-            raise ExecutionError(ErrorCode.TENANT_DISABLED)
+        config = await current_policy(session, request.tenant_id)
+        if config.max_output_tokens is not None:
+            normal_output_limit = min(normal_output_limit, config.max_output_tokens) if normal_output_limit is not None else config.max_output_tokens
         estimated = estimate_input_tokens(request.messages)
         periods = []
         allowances = [] if normal_output_limit is None else [normal_output_limit]
@@ -78,7 +78,48 @@ class TokenBudget:
         await session.flush()
         return output
 
-    async def reconcile(self, session, execution_id, *, actual_total=None, clear_failure=False):
+    async def reserve_failover(self, session, execution_id, request, normal_output_limit, *, previous_uncertain, previous_output):
+        """Keep one claim and accumulate uncertain attempts in its original UTC windows."""
+        await lock_tenant(session, request.tenant_id)
+        config = await current_policy(session, request.tenant_id)
+        if config.max_output_tokens is not None:
+            normal_output_limit = min(normal_output_limit, config.max_output_tokens) if normal_output_limit is not None else config.max_output_tokens
+        reservation = await session.scalar(select(AiTokenBudgetReservation).where(
+            AiTokenBudgetReservation.execution_id == execution_id).with_for_update())
+        if reservation is None or reservation.status != "RESERVED":
+            raise ExecutionError(ErrorCode.STALE_RECOVERED, execution_id)
+        if not previous_uncertain:
+            # Explicit rejection spent no generation quota; reuse its reservation.
+            output = min(previous_output, normal_output_limit) if normal_output_limit is not None else previous_output
+            if output <= 0:
+                raise ExecutionError(ErrorCode.TOKEN_BUDGET_EXCEEDED)
+            for period_id, limit in zip((reservation.daily_period_id, reservation.monthly_period_id),
+                                       (config.daily_total_token_budget, config.monthly_total_token_budget)):
+                period = await session.get(AiTokenUsagePeriod, period_id)
+                if limit is not None and period.used_tokens + period.reserved_tokens > limit:
+                    raise ExecutionError(ErrorCode.TOKEN_BUDGET_EXCEEDED)
+            return output
+        estimated = estimate_input_tokens(request.messages)
+        periods = [await session.get(AiTokenUsagePeriod, identity) for identity in
+                   (reservation.daily_period_id, reservation.monthly_period_id)]
+        allowances = [] if normal_output_limit is None else [normal_output_limit]
+        for period, limit in zip(periods, (config.daily_total_token_budget, config.monthly_total_token_budget)):
+            if limit is not None:
+                allowances.append(limit - period.used_tokens - period.reserved_tokens - estimated)
+        output = min(allowances) if allowances else self.settings.token_reservation_default_output_tokens
+        if output <= 0:
+            raise ExecutionError(ErrorCode.TOKEN_BUDGET_EXCEEDED)
+        total = estimated + output
+        for period in periods:
+            period.reserved_tokens += total
+        reservation.estimated_input_tokens += estimated
+        reservation.reserved_output_tokens += output
+        reservation.reserved_total_tokens += total
+        reservation.updated_at = utc_now()
+        await session.flush()
+        return output
+
+    async def reconcile(self, session, execution_id, *, actual_total=None, clear_failure=False, estimated=False):
         identity = await session.scalar(select(AiTokenBudgetReservation.tenant_id).where(AiTokenBudgetReservation.execution_id == execution_id))
         if identity is None:
             return False  # Historical executions predate reservation accounting.
@@ -94,7 +135,7 @@ class TokenBudget:
             period.used_tokens += amount
         reservation.status = "RELEASED" if clear_failure else "FINALIZED"
         reservation.final_accounted_tokens = amount
-        reservation.accounting_source = None if clear_failure else "ACTUAL_PROVIDER_USAGE" if actual_total is not None else "ESTIMATED_RESERVATION"
+        reservation.accounting_source = None if clear_failure else "ACTUAL_PROVIDER_USAGE" if actual_total is not None and not estimated else "ESTIMATED_RESERVATION"
         reservation.finalized_at = reservation.updated_at = utc_now()
         await session.flush()
         return True
@@ -127,17 +168,42 @@ class TokenBudget:
         return count
 
     async def usage(self, tenant):
-        async with self.database.sessions.begin() as session:
-            await lock_tenant(session, tenant)
-            config = await session.scalar(select(AiTenantConfiguration).where(AiTenantConfiguration.tenant_id == tenant))
-            if config is None:
-                raise ExecutionError(ErrorCode.TENANT_NOT_CONFIGURED)
+        # Statistics is read-only and remains available after a subscription expires.
+        async with self.database.sessions() as session:
+            projection = await session.get(AiEntitlementProjection, (tenant, "AI_ACCESS"))
+            raw_policy = getattr(projection, "ai_token_policy", None)
+            limits = (raw_policy.get("daily_total_token_budget"), raw_policy.get("monthly_total_token_budget")) if raw_policy is not None else (None, None)
             result = {}
-            for (kind, start, end), limit in zip(period_windows(utc_now()), (config.daily_total_token_budget, config.monthly_total_token_budget)):
+            for (kind, start, end), limit in zip(period_windows(utc_now()), limits):
                 row = await session.scalar(select(AiTokenUsagePeriod).where(AiTokenUsagePeriod.tenant_id == tenant,
                     AiTokenUsagePeriod.period_kind == kind, AiTokenUsagePeriod.period_start_utc == start))
                 used, reserved = (row.used_tokens, row.reserved_tokens) if row else (0, 0)
                 result[kind.lower()] = dict(period_start=start, period_end=end, budget=limit, used_tokens=used,
                     reserved_tokens=reserved, remaining_tokens=None if limit is None else max(limit-used-reserved, 0),
                     unlimited=limit is None, reset_at=end)
-            return {"tenant_id": tenant, **result}
+            statistics = await self._statistics(session, tenant)
+            return {"tenant_id": tenant, "policy_configured": raw_policy is not None, **statistics, **result}
+
+    async def statistics(self):
+        async with self.database.sessions() as session:
+            return await self._statistics(session)
+
+    async def _statistics(self, session, tenant=None):
+        # Execution tokens describe the final recorded provider result. Unknown failed
+        # attempts are accounted conservatively in reservations, not attributed to a model.
+        rows = (await session.execute(select(AiProvider.code, AiModel.code, AiModel.display_name,
+            func.count(AiExecution.id), func.sum(case((AiExecution.status == "SUCCEEDED", 1), else_=0)),
+            func.sum(case((AiExecution.status == "FAILED", 1), else_=0)),
+            func.coalesce(func.sum(AiExecution.input_tokens), 0),
+            func.coalesce(func.sum(AiExecution.output_tokens), 0),
+            func.coalesce(func.sum(AiExecution.total_tokens), 0))
+            .select_from(AiExecution)
+            .join(AiModel, AiExecution.model_id == AiModel.id).join(AiProvider, AiExecution.provider_id == AiProvider.id)
+            .where(*([AiExecution.tenant_id == tenant] if tenant is not None else []))
+            .group_by(AiProvider.code, AiModel.code, AiModel.display_name)
+            .order_by(AiProvider.code, AiModel.code))).all()
+        models = [dict(provider_code=r[0], model_code=r[1], display_name=r[2], requests=r[3],
+            succeeded=r[4], failed=r[5], input_tokens=r[6], output_tokens=r[7], total_tokens=r[8]) for r in rows]
+        accounted = await session.scalar(select(func.coalesce(func.sum(AiTokenBudgetReservation.final_accounted_tokens), 0))
+            .where(*([AiTokenBudgetReservation.tenant_id == tenant] if tenant is not None else [])))
+        return {"models": models, "accounted_tokens_all_time": accounted}

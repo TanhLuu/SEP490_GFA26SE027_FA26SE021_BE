@@ -1,16 +1,16 @@
 # Platform → AI entitlement synchronization
 
-`AI_ACCESS` is the one canonical, case-sensitive `FeatureDefinition.Code` for provider-backed AI access. Create the definition using the existing SuperAdmin catalog API with name `Provider-backed AI access`. Assign its boolean explicitly when creating a PlanVersion, or grant a reasoned tenant feature override. No migration assigns it to existing plans. Missing definition/mapping is denied. Plan names, prices, Billing events and Platform quotas do not determine AI access or token budgets.
+`AI_ACCESS` is the one canonical, case-sensitive `FeatureDefinition.Code` for provider-backed AI access. Create the definition using the existing SuperAdmin catalog API with name `Provider-backed AI access`. Assign its boolean explicitly when creating a PlanVersion. No migration assigns it to existing plans. Missing definition/mapping is denied. Plan names, prices, Billing events and AI_ACCESS determines access; purchased AI token/output quotas determine the signed token policy.
 
-The reconciliation source calls the existing effective feature resolver: current ACTIVE subscription and immutable PlanVersion mapping → active privileged override → tenant preference → Tenant ACTIVE. The exported boolean is `OperationalEnabled`. An ACTIVE Tenant with no current ACTIVE subscription produces a denied snapshot. Catalog INACTIVE retains the existing immutable-rights semantics; this integration does not redesign that rule.
+The reconciliation source calls the existing effective feature resolver: current ACTIVE subscription and immutable PlanVersion mapping → tenant preference → Tenant ACTIVE. The exported boolean is `OperationalEnabled`. An ACTIVE Tenant with no current ACTIVE subscription produces a denied snapshot. Catalog INACTIVE retains the existing immutable-rights semantics; this integration does not redesign that rule.
 
 ## Ordering and validity
 
-Migration `20261006062314_AddAiEntitlementRevision` adds PostgreSQL BIGINT sequence `platform_ai_entitlement_revision_seq`; no table, column or business aggregate version changes. Each evaluation uses a READ COMMITTED transaction, a transaction-scoped advisory lock keyed by `PLATFORM_AI_ENTITLEMENT:<tenant UUID>`, then the existing tenant row lock. SHARE locks fence independent subscription/override/preference/catalog updates during resolver reads. Current time is sampled **after** acquiring these locks. Do not switch to repeatable-read with a snapshot taken before waiting for the lock: that could attach a newer revision to an older evaluation.
+Migration `20261006062314_AddAiEntitlementRevision` adds PostgreSQL BIGINT sequence `platform_ai_entitlement_revision_seq`; no table, column or business aggregate version changes. Each evaluation uses a READ COMMITTED transaction, a transaction-scoped advisory lock keyed by `PLATFORM_AI_ENTITLEMENT:<tenant UUID>`, then the existing tenant row lock. SHARE locks fence independent subscription/preference/catalog updates during resolver reads. Current time is sampled **after** acquiring these locks. Do not switch to repeatable-read with a snapshot taken before waiting for the lock: that could attach a newer revision to an older evaluation.
 
 After resolving the current state, the source allocates `nextval`, constructs an immutable snapshot and commits. HTTP happens after commit. Sequence gaps on rollback are safe; revisions need not be consecutive. They are integration ordering, never Tenant.Version or Subscription.Version.
 
-The half-open validity interval starts at evaluation and ends at the earliest future relevant subscription/AI override/plan-version boundary, capped by `AiEntitlement:ValiditySeconds` (default120, range10–3600). Historical plan-version selection boundaries do not revoke an in-use immutable version; only a future boundary shortens this conservative lease. A grant expires locally in AI even if reconciliation stops. Unexpected mutations propagate on the next sync; the lease bounds the delay. Admission already committed before a later change may finish; this does not cancel an in-flight provider call.
+The half-open validity interval starts at evaluation and ends at the earliest future relevant subscription/plan-version boundary, capped by `AiEntitlement:ValiditySeconds` (default120, range10–3600). Historical plan-version selection boundaries do not revoke an in-use immutable version; only a future boundary shortens this conservative lease. A grant expires locally in AI even if reconciliation stops. Unexpected mutations propagate on the next sync; the lease bounds the delay. Admission already committed before a later change may finish; this does not cancel an in-flight provider call.
 
 Do not reset this sequence during normal deployment. Database restore requires coordinated Platform/AI projection recovery preserving revision ordering; do not restore a lower source counter while retaining newer AI projections.
 
@@ -41,7 +41,7 @@ Run the existing Platform owned-database migration operator first. Then invoke t
 dotnet BizConnect.PlatformTenant.API.dll --sync-ai-entitlements --page-size=50 --max-pages=10
 ```
 
-This mode starts no HTTP listener or hosted workers. Normal externally injected service configuration and owned DB credentials remain required. It emits only `Sent` and `NextTenant`, never tokens/content. UUID keyset pagination includes all Tenant states, including previously established tenants, so suspended/closed/expired tenants receive denies. Bounds: page-size1–200, max-pages1–100. Continue unfinished runs with `--after-tenant=<NextTenant>`. Stop when `NextTenant=DONE`. Run without a cursor again for the next complete reconciliation cycle. Inserts before a cursor are discovered in the following full cycle.
+This mode starts no HTTP listener or hosted workers. Normal externally injected service configuration and owned DB credentials remain required. It emits only `Sent` and `NextTenant`, never tokens/content. UUID keyset pagination includes all Tenant states, including previously established tenants, so closing/closed/expired tenants receive denies. Bounds: page-size1–200, max-pages1–100. Continue unfinished runs with `--after-tenant=<NextTenant>`. Stop when `NextTenant=DONE`. Run without a cursor again for the next complete reconciliation cycle. Inserts before a cursor are discovered in the following full cycle.
 
 Schedule externally using the existing operator/deployment-job convention. With the default120-second lease, aim to revisit **every tenant** within30–60 seconds; size/partition jobs and follow continuation cursors accordingly. An individual HTTP request times out after15 seconds. On failure the job exits nonzero without advancing its returned cursor; resume from the last completed cursor or repeat the batch. Re-evaluation produces a newer ordered snapshot. Re-sending the same immutable snapshot is safe. Alert on failures and on cycles exceeding the configured lease; downtime causes safe denial, not unlimited access.
 
@@ -89,3 +89,44 @@ Troubleshooting: no completion means inspect sanitized exit code, DB connectivit
 Verification should measure two tenants across automatic cycles, revisions and revisit intervals; pause/stop the scheduler past a finite lease and verify403 with zero provider/reservation/usage delta; restart and verify newer projection; run one entitled strict Ollama proposal. Check Platform `/health/live` and `/health/ready`, and AI `/health` and `/health/ready`, privately after explicit migrations. No Gateway change is needed.
 
 For key rotation, provision a new dedicated RSA pair externally, add its public key to AI's existing ring, then coordinate the AI pin and Platform signing kid/private reference. There is one exact active writer pin, so a mismatched rollout temporarily denies sync; deploy within the lease or accept safe temporary AI denial. Retire the old public/private key after old120-second tokens expire and new cycles cover every tenant. Never relax the pin or permit a second subject to avoid downtime.
+
+
+## Ordered package model policy
+
+`20261010132046_AddPackageAiModelPriority` adds nullable text `plan_versions.ai_model_policy_json`.
+The PlanVersion owns an immutable ordered list of provider/model codes (`AiModels`).
+New AI-enabled configurations must choose 1-8 distinct enabled CHAT models from enabled
+providers; Platform validates the real AI metadata through its existing signed admin client.
+Metadata/status-only edits preserve the current policy without requiring provider availability.
+Price, benefits or model-policy edits publish a successor; purchased subscriptions keep their
+original version until renewal/change-plan. Billing-period immutability remains unchanged.
+No cross-service FK, provider key, URL, token or credential is stored in this policy.
+
+Evaluation exports that purchased version's list in `ai_models`, alongside the existing
+boolean AI_ACCESS decision, revision and validity lease. REST and gRPC carry identical
+ordered identities. gRPC uses optional `ai_models_json` and a `model_policy_applied`
+acknowledgement so an old receiver cannot silently ignore the extension. Missing acknowledgement
+falls back to the securely authenticated REST path; an unsupported contract fails closed.
+NULL on a legacy version denies model execution until package policy is configured and synced. Explicit [] is a policy
+without AI models and never falls back to that default. New configurations cannot use NULL
+to bypass model selection. No migration grants models to existing subscriptions.
+
+Apply the Platform migration and AI `e91ac042f773` then `f30b98e176a4` before deploying their updated processes,
+then use the existing bootstrap/periodic sync operator. No automatic schema migration was
+added at application startup. Connection checks only probe stored provider `/v1/models`;
+execution does not perform health probes. The first eligible model is selected; provider
+availability failure may advance once per candidate through the purchased package list.
+Entitlement and token budget are rechecked before each next attempt. Invalid completed
+output or business validation does not trigger failover.
+
+
+The purchased ai_token_policy contains max_output_tokens, daily_total_token_budget and
+monthly_total_token_budget from AI_OUTPUT_TOKENS, AI_TOKENS_PER_DAY and AI_TOKENS_PER_MONTH.
+An omitted quota is serialized as null (no package ceiling); 0 permits no further usage.
+These limits are per Tenant and UTC period, not a shared pool for all subscribers to a plan.
+No counter reset or legacy operational configuration write is performed by sync. REST and gRPC
+carry the same object. Missing token_policy_applied acknowledgement triggers secure REST fallback.
+A receiver rejects a newer revision attempting to mutate an established policy for the same
+purchased PlanVersion. All normal subscription/lease/authentication checks remain in place.
+
+Historical tenant feature/quota overrides are ignored. Their administrative APIs were removed; package-only resolution preserves existing history without a schema migration.

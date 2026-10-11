@@ -22,7 +22,10 @@ async, asyncpg and Alembic; PEP 621 packaging with pip. AI owns only `ai_db` /
 Provider/model selection uses AI-owned database configuration. Credentials resolve
 from external `env://NAME` references, never caller overrides or database secret
 values. REMOTE providers require HTTPS outside the Test loopback exception. TLS
-verification stays enabled; no redirect, retry or fallback.
+verification stays enabled; the HTTP transport follows no redirects and retries no request.
+Ordered package models support bounded orchestration failover on provider availability
+errors; see [policy and conservative accounting](docs/PLATFORM-ENTITLEMENTS.md#package-model-priority-extension).
+Legacy single-model configuration and invalid-output paths do not fail over.
 
 Approved projection text and validated explanation/engagement derivatives are
 retained. Execution rows store metadata/hashes, not raw prompts/provider envelopes.
@@ -31,6 +34,9 @@ Optional bounded conversation mode persists successful USER/ASSISTANT pairs.
 Physical purge is disabled by default and preserves execution/advisory history.
 
 ## Start
+
+For Windows, macOS/Linux and Docker setup, see the current
+[AI Service startup guide](../../docs/update/AI-SERVICE-STARTUP.md).
 
 From this directory, with Python 3.12 available:
 
@@ -48,7 +54,8 @@ Local HTTP API: **5901**; private gRPC: **5900**. Gateway intentionally has no p
 Production requires externally provisioned issuer/audience, exact service-subject
 allowlist and RSA PUBLIC keys; invalid trust fails before startup. Development
 without trust exposes health/docs but cannot authorize business calls. No automatic
-`.env` loading or startup migration.
+startup migration. Current settings load the service-local `.env`; process environment
+variables take precedence.
 
 `GET /health`: liveness 200 even during DB outage.
 `GET /health/ready`: PostgreSQL readiness 200/503.
@@ -355,4 +362,4 @@ the provider. This is local controlled deployment evidence, not live IAM/Interne
 
 # Platform subscription entitlement
 
-Provider execution now fails closed unless a current authoritative `AI_ACCESS` snapshot permits it. Operational configuration and budgets remain independent. See [Platform entitlement contract](docs/PLATFORM-ENTITLEMENTS.md) for private service authentication, migration, ordering, replay and expiry behavior.
+Provider execution now fails closed unless a current authoritative `AI_ACCESS` snapshot permits it. Model selection and token/output ceilings come from the signed purchased package policy; no Tenant configuration is required. See [Platform entitlement contract](docs/PLATFORM-ENTITLEMENTS.md) for private service authentication, migration, ordering, replay and expiry behavior.

@@ -17,7 +17,7 @@ public sealed class SupportRepository(
     {
         var tenant = await dbContext.Tenants.AsNoTracking().SingleOrDefaultAsync(item => item.TenantId == tenantId, cancellationToken)
             ?? throw new NotFoundException($"Tenant '{tenantId}' was not found.");
-        if (tenant.Status is not (TenantStatus.ACTIVE or TenantStatus.SUSPENDED))
+        if (tenant.Status != TenantStatus.ACTIVE)
             throw new ConflictException($"Support requests cannot be created while Tenant status is {tenant.Status}.");
         var entity = SupportRequest.Create(tenantId, requesterId, request.Category, request.Subject, request.Description, now);
         dbContext.SupportRequests.Add(entity);

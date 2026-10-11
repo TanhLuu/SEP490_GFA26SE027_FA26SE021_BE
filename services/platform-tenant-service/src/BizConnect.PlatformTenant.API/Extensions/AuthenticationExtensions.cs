@@ -40,7 +40,6 @@ public static class AuthenticationExtensions
         services.AddHttpClient<IamUserClient>(http => http.Timeout = TimeSpan.FromSeconds(5))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .RedactLoggedHeaders(["Authorization"]);
-        services.AddScoped<IIamAccountService>(provider => provider.GetRequiredService<IamUserClient>());
         if (jwt.UseJwks)
         {
             services.AddHttpClient(IamJwksRetriever.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(5))

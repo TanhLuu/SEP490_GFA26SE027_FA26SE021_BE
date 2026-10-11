@@ -7,5 +7,5 @@ public sealed class CloseCommandHandler(ITenantOperationsService service)
     : IRequestHandler<CloseCommand, TenantLifecycleResponse>
 {
     public Task<TenantLifecycleResponse> Handle(CloseCommand request, CancellationToken cancellationToken) =>
-        service.CloseAsync(request.TenantId, request.Request, cancellationToken);
+        service.CloseAsync(request.TenantId, cancellationToken);
 }

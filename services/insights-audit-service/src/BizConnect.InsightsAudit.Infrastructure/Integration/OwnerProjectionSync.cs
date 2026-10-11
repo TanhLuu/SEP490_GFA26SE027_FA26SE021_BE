@@ -212,7 +212,6 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
         ReportingRules.Require(tenant is not null || producer is "platform-tenant-service" or "iam-service", "TENANT_SCOPE_REQUIRED");
         var correlation = Guid.NewGuid();
         var snapshots = 0;
-        var evidence = 0;
 
         for (var day = start; day < end; day = day.AddDays(1))
         {
@@ -226,6 +225,16 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
             }
         }
 
+        var evidence = await SyncEvidenceAsync(producer, tenant, maxPages, ct);
+        return new(snapshots, evidence);
+    }
+
+    public async Task<int> SyncEvidenceAsync(string producer, Guid? tenant, int maxPages, CancellationToken ct)
+    {
+        ReportingRules.Require(Channels.ContainsKey(producer) && maxPages is >= 1 and <= 10000, "INVALID_SYNC_SOURCE");
+        ReportingRules.Require(tenant != Guid.Empty && (tenant is not null || producer is "platform-tenant-service" or "iam-service"), "TENANT_SCOPE_REQUIRED");
+        var correlation = Guid.NewGuid();
+        var evidence = 0;
         foreach (var channel in Channels[producer])
         {
             Guid? after = null;
@@ -246,6 +255,6 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
             }
             ReportingRules.Require(complete, "SOURCE_SCAN_INCOMPLETE", 503); // Never announce success for truncated coverage.
         }
-        return new(snapshots, evidence);
+        return evidence;
     }
 }

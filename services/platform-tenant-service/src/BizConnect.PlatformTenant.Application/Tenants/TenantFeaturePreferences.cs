@@ -23,15 +23,14 @@ public static class TenantFeaturePreferences
     }
 
     public static EffectiveFeatureResponse Resolve(FeatureDefinition feature, bool baseline,
-        TenantFeatureOverride? effectiveOverride, TenantSetting? preference, TenantStatus status)
+        TenantSetting? preference, TenantStatus status)
     {
-        var platformEnabled = effectiveOverride?.IsEnabled ?? baseline;
+        var platformEnabled = baseline;
         // Missing preference preserves existing availability. Malformed legacy values fail closed.
         var tenantEnabled = preference is null || (preference.ValueType == TenantSettingValueType.BOOLEAN
             && bool.TryParse(preference.SettingValue, out var enabled) && enabled);
         return new EffectiveFeatureResponse(feature.FeatureId, feature.Code, feature.Name, platformEnabled,
-            effectiveOverride is null ? "PLAN" : "OVERRIDE", effectiveOverride?.OverrideId,
-            effectiveOverride?.EffectiveFrom, effectiveOverride?.EffectiveTo, tenantEnabled,
+            "PLAN", null, null, null, tenantEnabled,
             status == TenantStatus.ACTIVE && platformEnabled && tenantEnabled);
     }
 }

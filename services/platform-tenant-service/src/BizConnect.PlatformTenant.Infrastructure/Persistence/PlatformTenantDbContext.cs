@@ -55,8 +55,6 @@ public sealed class PlatformTenantDbContext(DbContextOptions<PlatformTenantDbCon
 
     public DbSet<SupportAccessGrant> SupportAccessGrants => Set<SupportAccessGrant>();
 
-    public DbSet<TenantExportPackage> TenantExportPackages => Set<TenantExportPackage>();
-
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

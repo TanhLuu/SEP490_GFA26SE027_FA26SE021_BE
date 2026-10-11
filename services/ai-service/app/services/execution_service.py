@@ -22,8 +22,9 @@ from app.services.execution_grounding import ExecutionGrounding
 from app.services.model_selector import ModelSelector, PostgresModelRepository, SelectedModel
 from app.services.secret_resolver import EnvironmentSecretResolver, SecretResolver
 from app.services.output_validation import OutputValidator
-from app.services.token_budget import TokenBudget, lock_tenant
-from app.services.entitlement import require_entitlement
+from app.services.token_budget import TokenBudget, lock_tenant, estimate_input_tokens
+from app.services.entitlement import require_entitlement, require_selected_model
+from app.services.package_policy import token_policy
 
 SuccessWriter = Callable[[AsyncSession, UUID, str], Awaitable[None]]
 
@@ -65,8 +66,10 @@ class ExecutionService:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)
         try:
             async with self.database.sessions() as session:
-                await require_entitlement(session, request.tenant_id)
-            selection = await self.selector.select(request)
+                entitlement = await require_entitlement(session, request.tenant_id)
+            policy = token_policy(entitlement)
+            selection = await self.selector.select(request, ai_models=entitlement.ai_models,
+                                                   max_output_tokens=policy.max_output_tokens)
             # Internal conversation orchestration supplies a stable caller-input
             # hash so replay does not depend on history grown by the original turn.
             fingerprint = request_identity if request_identity is not None else request_fingerprint(request, selection, grounding, prompt, response_schema)
@@ -78,34 +81,64 @@ class ExecutionService:
         claim, output_cap = claim
         selection = replace(selection, max_output_tokens=output_cap)
         completion = None
+        uncertain_tokens = 0
+        attempted = set()
+        in_flight = False
         try:
-            credential = self.secrets.resolve(selection.secret_reference)
-            # Transaction A is committed and no ORM connection/transaction is
-            # held during provider I/O. Conversation orchestration may separately
-            # hold a dedicated session advisory-lock connection (no transaction).
-            completion = await self.transport.complete(selection, request.messages, credential, response_schema=response_schema)
+            while True:
+                attempted.add((selection.provider_code, selection.model_code))
+                credential = self.secrets.resolve(selection.secret_reference)
+                try:
+                    # Provider I/O never holds an ORM transaction. Each package
+                    # candidate is attempted once, under the same idempotency claim.
+                    in_flight = True
+                    completion = await self.transport.complete(selection, request.messages, credential, response_schema=response_schema)
+                    in_flight = False
+                    break
+                except ExecutionError as failure:
+                    in_flight = False
+                    if entitlement.ai_models is not None and failure.usage_uncertain:
+                        uncertain_tokens += estimate_input_tokens(request.messages) + selection.max_output_tokens
+                    if entitlement.ai_models is None or not failure.provider_retryable:
+                        raise
+                    try:
+                        next_model = await self.selector.select(request, ai_models=entitlement.ai_models, excluded=attempted,
+                                                                max_output_tokens=policy.max_output_tokens)
+                    except ExecutionError as exhausted:
+                        if exhausted.code == ErrorCode.MODEL_NOT_CONFIGURED:
+                            raise failure from None
+                        raise
+                    cap = await self._advance_attempt(claim, request, next_model,
+                        previous_uncertain=failure.usage_uncertain, previous_output=selection.max_output_tokens)
+                    selection = replace(next_model, max_output_tokens=cap)
+                finally:
+                    credential = None
             if validator is not None:
                 completion = replace(completion, content=validator.validate(completion.content))
         except asyncio.CancelledError:
+            if in_flight and entitlement.ai_models is not None:
+                uncertain_tokens += estimate_input_tokens(request.messages) + selection.max_output_tokens
             try:
-                await asyncio.shield(self._finish(claim, "CANCELLED", ErrorCode.CANCELLED, completion=completion))
+                await asyncio.shield(self._finish(claim, "CANCELLED", ErrorCode.CANCELLED, completion=completion, uncertain_tokens=uncertain_tokens))
             except Exception:
                 pass  # Best effort; bounded stale recovery repairs a surviving claim.
             raise
         except ExecutionError as failure:
             code = validator.failure_code if validator is not None and failure.code == ErrorCode.INVALID_RESPONSE else failure.code
-            await self._finish(claim, "FAILED", code, completion=completion)
+            await self._finish(claim, "FAILED", code, completion=completion, uncertain_tokens=uncertain_tokens)
             raise ExecutionError(code, claim) from None
         except Exception:
-            await self._finish(claim, "FAILED", ErrorCode.UNAVAILABLE, completion=completion)
+            if in_flight and entitlement.ai_models is not None:
+                uncertain_tokens += estimate_input_tokens(request.messages) + selection.max_output_tokens
+            await self._finish(claim, "FAILED", ErrorCode.UNAVAILABLE, completion=completion, uncertain_tokens=uncertain_tokens)
             raise ExecutionError(ErrorCode.UNAVAILABLE, claim) from None
         finally:
             credential = None  # Limit the resolved credential reference lifetime.
         try:
-            await self._finish(claim, "SUCCEEDED", completion=completion, success_writer=success_writer)
+            await self._finish(claim, "SUCCEEDED", completion=completion, success_writer=success_writer, uncertain_tokens=uncertain_tokens)
         except asyncio.CancelledError:
             try:
-                await asyncio.shield(self._finish(claim, "CANCELLED", ErrorCode.CANCELLED, completion=completion))
+                await asyncio.shield(self._finish(claim, "CANCELLED", ErrorCode.CANCELLED, completion=completion, uncertain_tokens=uncertain_tokens))
             except Exception:
                 pass
             raise
@@ -113,7 +146,7 @@ class ExecutionService:
             if success_writer is not None:
                 # The success/result transaction rolled back together. Never
                 # automatically repeat the already-completed provider operation.
-                await self._finish(claim, "FAILED", ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE, completion=completion)
+                await self._finish(claim, "FAILED", ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE, completion=completion, uncertain_tokens=uncertain_tokens)
                 raise ExecutionError(ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE, claim) from None
             raise
         return ExecutionResult(claim, "SUCCEEDED", selection.provider_id, selection.model_id,
@@ -127,7 +160,8 @@ class ExecutionService:
         identity = uuid4()
         async with self.database.sessions.begin() as session:
             await lock_tenant(session, request.tenant_id)
-            await require_entitlement(session, request.tenant_id)
+            entitlement = await require_entitlement(session, request.tenant_id)
+            require_selected_model(entitlement, selection)
             statement = insert(AiExecution).values(
                 id=identity, tenant_id=request.tenant_id, capability=request.capability,
                 provider_id=selection.provider_id, model_id=selection.model_id,
@@ -159,7 +193,19 @@ class ExecutionService:
                                    output_tokens=existing.output_tokens, total_tokens=existing.total_tokens,
                                    error_code=existing.error_code, retrieved_chunk_count=existing.retrieved_chunk_count)
 
-    async def _finish(self, identity: UUID, status: str, error: ErrorCode | None = None, completion: ProviderCompletion | None = None, success_writer: SuccessWriter | None = None) -> None:
+    async def _advance_attempt(self, identity, request, selection, *, previous_uncertain, previous_output):
+        async with self.database.sessions.begin() as session:
+            await lock_tenant(session, request.tenant_id)
+            require_selected_model(await require_entitlement(session, request.tenant_id), selection)
+            changed = await session.scalar(update(AiExecution).where(
+                AiExecution.id == identity, AiExecution.status == "RUNNING"
+            ).values(provider_id=selection.provider_id, model_id=selection.model_id, updated_at=utc_now()).returning(AiExecution.id))
+            if changed is None:
+                raise ExecutionError(ErrorCode.STALE_RECOVERED, identity)
+            return await self.budget.reserve_failover(session, identity, request, selection.max_output_tokens,
+                previous_uncertain=previous_uncertain, previous_output=previous_output)
+
+    async def _finish(self, identity: UUID, status: str, error: ErrorCode | None = None, completion: ProviderCompletion | None = None, success_writer: SuccessWriter | None = None, *, uncertain_tokens: int = 0) -> None:
         try:
             async with self.database.sessions.begin() as session:
                 tenant = await session.scalar(select(AiExecution.tenant_id).where(AiExecution.id == identity))
@@ -175,7 +221,10 @@ class ExecutionService:
                     # completion, nor gain a fabricated advisory success row.
                     raise ExecutionError(ErrorCode.STALE_RECOVERED, identity)
                 if completion is not None:
-                    await self.budget.reconcile(session, identity, actual_total=completion.total_tokens)
+                    amount = None if completion.total_tokens is None else completion.total_tokens + uncertain_tokens
+                    await self.budget.reconcile(session, identity, actual_total=amount, estimated=bool(uncertain_tokens))
+                elif uncertain_tokens:
+                    await self.budget.reconcile(session, identity, actual_total=uncertain_tokens, estimated=True)
                 elif error is not None and error.value in TokenBudget.CLEAR_FAILURES:
                     await self.budget.reconcile(session, identity, clear_failure=True)
                 # Timeout/cancel/unknown failure leaves RESERVED for bounded

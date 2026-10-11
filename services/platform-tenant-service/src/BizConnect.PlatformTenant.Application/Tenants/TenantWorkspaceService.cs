@@ -60,6 +60,8 @@ public sealed class TenantWorkspaceService(
     {
         accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.BrandingUpdate);
         await operationalGate.EnsureAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
+        ValidateColor(request.PrimaryColor, nameof(request.PrimaryColor));
+        ValidateColor(request.SecondaryColor, nameof(request.SecondaryColor));
         var branding = await repository.UpsertBrandingAsync(
             tenantId,
             request.LogoObjectKey,
@@ -110,6 +112,14 @@ public sealed class TenantWorkspaceService(
             profile.ContactPhone,
             profile.AddressText,
             profile.UpdatedAt);
+
+    private static void ValidateColor(string? value, string name)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return;
+        var color = value.Trim();
+        if (color.Length != 7 || color[0] != '#' || !color.Skip(1).All(Uri.IsHexDigit))
+            throw new ApplicationValidationException($"{name} must be a hexadecimal color in #RRGGBB format.");
+    }
 
     private static TenantBrandingResponse MapBranding(TenantBranding branding) =>
         new(

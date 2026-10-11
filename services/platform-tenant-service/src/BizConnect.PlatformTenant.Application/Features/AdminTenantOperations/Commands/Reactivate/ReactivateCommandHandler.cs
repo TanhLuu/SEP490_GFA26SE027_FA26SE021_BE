@@ -7,5 +7,5 @@ public sealed class ReactivateCommandHandler(ITenantOperationsService service)
     : IRequestHandler<ReactivateCommand, TenantLifecycleResponse>
 {
     public Task<TenantLifecycleResponse> Handle(ReactivateCommand request, CancellationToken cancellationToken) =>
-        service.ReactivateAsync(request.TenantId, request.Request, cancellationToken);
+        service.ReactivateAsync(request.TenantId, cancellationToken);
 }

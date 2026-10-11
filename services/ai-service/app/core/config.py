@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
@@ -5,9 +6,16 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
+_SERVICE_ENV = Path(__file__).resolve().parent.parent.parent / ".env"
+
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(hide_input_in_errors=True)
+    model_config = SettingsConfigDict(
+        hide_input_in_errors=True,
+        env_file=(_SERVICE_ENV, ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
     environment: Literal["Development", "Test", "Production"] = Field(
         default="Production", validation_alias="AI_ENVIRONMENT"

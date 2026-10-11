@@ -2,6 +2,7 @@ from sqlalchemy import exists, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.api.dependencies.service_auth import BoundaryError
+from app.models.entitlement import AiEntitlementProjection
 from app.models import AiExecution, AiModel, AiProvider, AiTenantConfiguration
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.model_selector import validate_base_url
@@ -18,6 +19,64 @@ def metadata(row):
 class AdminConfiguration:
     def __init__(self, database, settings):
         self.database, self.settings = database, settings
+
+    async def delete_provider(self, code):
+        return await self._delete(code)
+
+    async def delete_model(self, provider_code, code):
+        return await self._delete(provider_code, code)
+
+    async def _delete(self, provider_code, model_code=None):
+        try:
+            async with self.database.sessions.begin() as session:
+                provider = await session.scalar(select(AiProvider).where(AiProvider.code == provider_code).with_for_update())
+                if provider is None:
+                    raise BoundaryError("AI_ADMIN_PROVIDER_NOT_FOUND", 404)
+                row = provider
+                policy = {"provider_code": provider_code}
+                if model_code is None:
+                    referenced = await session.scalar(select(exists().where(AiModel.provider_id == provider.id)))
+                    if referenced:
+                        raise BoundaryError("AI_ADMIN_PROVIDER_HAS_MODELS", 409)
+                    historical = exists().where(AiExecution.provider_id == provider.id)
+                    legacy = exists().where(AiTenantConfiguration.default_provider_id == provider.id)
+                else:
+                    row = await session.scalar(select(AiModel).where(AiModel.provider_id == provider.id, AiModel.code == model_code).with_for_update())
+                    if row is None:
+                        raise BoundaryError("AI_ADMIN_MODEL_NOT_FOUND", 404)
+                    policy["model_code"] = model_code
+                    historical = exists().where(AiExecution.model_id == row.id)
+                    legacy = exists().where(AiTenantConfiguration.default_model_id == row.id)
+                if await session.scalar(select(historical | legacy)):
+                    raise BoundaryError("AI_ADMIN_RESOURCE_IN_USE", 409)
+                if await session.scalar(select(exists().where(AiEntitlementProjection.ai_models.contains([policy])))):
+                    raise BoundaryError("AI_ADMIN_PACKAGE_REFERENCE", 409)
+                await session.delete(row)
+                await session.flush()
+                return {"deleted": True}
+        except IntegrityError:
+            # RESTRICT FKs remain the final protection against concurrent use.
+            raise BoundaryError("AI_ADMIN_RESOURCE_IN_USE", 409) from None
+        except SQLAlchemyError:
+            raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None
+
+    async def test_connection(self, provider_code, model_code=None):
+        from app.services.provider_connection import ProviderConnectionTester
+        try:
+            async with self.database.sessions() as session:
+                provider = await session.scalar(select(AiProvider).where(AiProvider.code == provider_code))
+                if provider is None:
+                    raise BoundaryError("AI_ADMIN_PROVIDER_NOT_FOUND", 404)
+                model = None
+                if model_code is not None:
+                    model = await session.scalar(select(AiModel).where(AiModel.provider_id == provider.id, AiModel.code == model_code))
+                    if model is None:
+                        raise BoundaryError("AI_ADMIN_MODEL_NOT_FOUND", 404)
+                provider_data, model_data = metadata(provider), metadata(model) if model else None
+            # The database session is closed before outbound HTTP.
+            return await ProviderConnectionTester(self.settings).test(provider_data, model_data)
+        except SQLAlchemyError:
+            raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None
 
     async def list_metadata(self, model):
         try:
@@ -71,34 +130,13 @@ class AdminConfiguration:
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None
 
-    async def tenant(self, tenant_id, body=None):
+    async def model_policy(self, tenant_id):
         try:
-            async with self.database.sessions.begin() as session:
-                await lock_tenant(session, tenant_id)
-                row = await session.scalar(select(AiTenantConfiguration).where(AiTenantConfiguration.tenant_id == tenant_id))
-                if body is not None:
-                    provider = await session.scalar(select(AiProvider).where(AiProvider.code == body.default_provider_code))
-                    model = await session.scalar(select(AiModel).where(AiModel.provider_id == provider.id, AiModel.code == body.default_model_code)) if provider else None
-                    if provider is None or model is None:
-                        raise BoundaryError("AI_ADMIN_DEFAULTS_INVALID", 400)
-                    # Disabled preconfiguration is allowed. Enabled configuration
-                    # requires usable CHAT defaults; later disable is fail-closed.
-                    if body.is_enabled and (not provider.is_enabled or not model.is_enabled or model.model_kind != "CHAT"):
-                        raise BoundaryError("AI_ADMIN_DEFAULTS_INVALID", 400)
-                    if row is None:
-                        row = AiTenantConfiguration(tenant_id=tenant_id)
-                        session.add(row)
-                    row.default_provider_id, row.default_model_id = provider.id, model.id
-                    for key, value in body.model_dump(exclude={"default_provider_code", "default_model_code"}).items():
-                        setattr(row, key, value)
-                    await session.flush()
-                if row is None:
-                    raise BoundaryError("AI_ADMIN_TENANT_CONFIGURATION_NOT_FOUND", 404)
-                provider = await session.get(AiProvider, row.default_provider_id) if row.default_provider_id else None
-                model = await session.get(AiModel, row.default_model_id) if row.default_model_id else None
-                return dict(tenant_id=row.tenant_id, default_provider_code=provider.code if provider else None,
-                    default_model_code=model.code if model else None, is_enabled=row.is_enabled, max_output_tokens=row.max_output_tokens,
-                    daily_total_token_budget=row.daily_total_token_budget, monthly_total_token_budget=row.monthly_total_token_budget,
-                    created_at=row.created_at, updated_at=row.updated_at)
+            async with self.database.sessions() as session:
+                row = await session.get(AiEntitlementProjection, (tenant_id, "AI_ACCESS"))
+                return dict(tenant_id=tenant_id, ai_models=row.ai_models if row else None,
+                    ai_token_policy=row.ai_token_policy if row else None,
+                    source_plan_version_id=row.source_plan_version_id if row else None,
+                    effective_until=row.effective_until if row else None)
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None

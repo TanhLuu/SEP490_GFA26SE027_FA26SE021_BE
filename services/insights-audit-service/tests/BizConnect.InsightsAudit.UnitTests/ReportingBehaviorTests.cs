@@ -14,19 +14,20 @@ public sealed class ReportingBehaviorTests
     public class StoreProxy : DispatchProxy
     {
         public int Writes;
+        public Action? OnSearch;
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
             if (method!.Name == nameof(IReportingStore.ReportAsync))
                 return Task.FromResult(new ReportResult("PLATFORM", null, (PeriodFilter)args![2]!, [], [], "NOT_AVAILABLE"));
             if (method.Name == nameof(IReportingStore.SearchAsync))
-                return Task.FromResult(new PageResult<AuditEvent>([], 1, 50, 0));
+            { OnSearch?.Invoke(); return Task.FromResult(new PageResult<AuditEvent>([], 1, 50, 0)); }
             if (method.Name == nameof(IReportingStore.PrivilegedAsync)) { Writes++; return Task.CompletedTask; }
             throw new InvalidOperationException("Unexpected store call: " + method.Name);
         }
     }
 
     private static Actor Admin => new(Guid.NewGuid(), null, "SUPER_ADMIN",
-        new HashSet<string> { "INSIGHTS_REPORT_READ", "INSIGHTS_EXPORT", "INSIGHTS_AUDIT_READ" });
+        new HashSet<string> { "INSIGHTS_REPORT_READ", "INSIGHTS_FINANCIAL_READ", "INSIGHTS_EXPORT", "INSIGHTS_AUDIT_READ" });
     private static PeriodFilter Period => new(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow);
 
     [Fact]
@@ -49,5 +50,68 @@ public sealed class ReportingBehaviorTests
         await new ReportingService(Admin, store).Handle(new SearchAudit(
             tenantScope ? Guid.NewGuid() : null, new(period.Start, period.End), null), default);
         Assert.Equal(expectedWrites, ((StoreProxy)store).Writes);
+    }
+
+    private sealed class Refresh(string status) : IPlatformAuditRefresh
+    {
+        public int Calls;
+        public Task<AuditSynchronization> RefreshAsync(CancellationToken ct)
+        { Calls++; return Task.FromResult(new AuditSynchronization(status, null)); }
+    }
+
+    [Theory]
+    [InlineData("UPDATED")]
+    [InlineData("UNAVAILABLE")]
+    public async Task AdminRefreshesBeforeReadingAndReturnsDependencyStateWithoutSearchAuditNoise(string status)
+    {
+        var store = DispatchProxy.Create<IReportingStore, StoreProxy>();
+        var refresh = new Refresh(status);
+        ((StoreProxy)store).OnSearch = () => Assert.Equal(1, refresh.Calls);
+        var period = Period;
+        var result = await new ReportingService(Admin, store, auditRefresh: refresh).Handle(
+            new SearchAudit(null, new(period.Start, period.End), null), default);
+        Assert.Equal(status, result.Synchronization!.Status);
+        Assert.Equal(0, ((StoreProxy)store).Writes);
+    }
+
+    [Theory]
+    [InlineData("ASSOCIATION_ADMIN", false)]
+    [InlineData("CUSTOM", false)]
+    [InlineData("ASSOCIATION_ADMIN", true)]
+    public async Task UnprivilegedGlobalAndForeignTenantReadsNeverRefreshOrReadStore(string role, bool foreignTenant)
+    {
+        var store = DispatchProxy.Create<IReportingStore, StoreProxy>();
+        ((StoreProxy)store).OnSearch = () => Assert.Fail("Unauthorized request reached the store.");
+        var actor = new Actor(Guid.NewGuid(), Guid.NewGuid(), role, new HashSet<string> { "INSIGHTS_AUDIT_READ" });
+        var refresh = new Refresh("UPDATED"); var period = Period;
+        var error = await Assert.ThrowsAsync<InsightsFailure>(() => new ReportingService(actor, store, auditRefresh: refresh).Handle(
+            new SearchAudit(foreignTenant ? Guid.NewGuid() : null, new(period.Start, period.End), null), default));
+        Assert.Equal(403, error.Status); Assert.Equal(0, refresh.Calls);
+    }
+
+    [Fact]
+    public async Task OwnTenantAuditRemainsIndependentOfGlobalRefresh()
+    {
+        var store = DispatchProxy.Create<IReportingStore, StoreProxy>();
+        var tenant = Guid.NewGuid(); var refresh = new Refresh("UPDATED"); var period = Period;
+        var actor = new Actor(Guid.NewGuid(), tenant, "ASSOCIATION_ADMIN", new HashSet<string> { "INSIGHTS_AUDIT_READ" });
+        var result = await new ReportingService(actor, store, auditRefresh: refresh).Handle(
+            new SearchAudit(tenant, new(period.Start, period.End), null), default);
+        Assert.Null(result.Synchronization); Assert.Equal(0, refresh.Calls);
+    }
+
+    [Theory]
+    [InlineData("PAYMENT", false)]
+    [InlineData("ENGAGEMENT", false)]
+    [InlineData("PLATFORM", true)]
+    public async Task UnsupportedScopeIsRejectedForBothReportsAndExports(string code, bool tenantScope)
+    {
+        var service = new ReportingService(Admin, DispatchProxy.Create<IReportingStore, StoreProxy>());
+        Guid? tenant = tenantScope ? Guid.NewGuid() : null;
+        var read = await Assert.ThrowsAsync<InsightsFailure>(() => service.Handle(new GetReport(tenant, code, Period), default));
+        var export = await Assert.ThrowsAsync<InsightsFailure>(() => service.Handle(new QueueExport(tenant, new(code, "CSV", Period), null, null), default));
+        Assert.Equal("REPORT_NOT_SUPPORTED_IN_SCOPE", read.Code);
+        Assert.Equal("REPORT_NOT_SUPPORTED_IN_SCOPE", export.Code);
+        Assert.Equal(400, read.Status); Assert.Equal(400, export.Status);
     }
 }

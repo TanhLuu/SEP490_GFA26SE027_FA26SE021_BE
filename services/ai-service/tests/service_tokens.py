@@ -28,11 +28,14 @@ INTERNAL_PATHS = {
 }
 
 ADMIN_PATHS = {
+    "/internal/ai/admin/statistics": ("get",),
+    "/internal/ai/admin/tenants/{tenant_id}/model-policy": ("get",),
+    "/internal/ai/admin/providers/{provider_code}/test": ("post",),
+    "/internal/ai/admin/models/{model_code}/test": ("post",),
     "/internal/ai/admin/providers": ("get",),
-    "/internal/ai/admin/providers/{provider_code}": ("put",),
+    "/internal/ai/admin/providers/{provider_code}": ("put", "delete"),
     "/internal/ai/admin/models": ("get",),
-    "/internal/ai/admin/models/{model_code}": ("put",),
-    "/internal/ai/admin/tenants/{tenant_id}/configuration": ("get", "put"),
+    "/internal/ai/admin/models/{model_code}": ("put", "delete"),
     "/internal/ai/admin/tenants/{tenant_id}/token-usage": ("get",),
 }
 
@@ -48,7 +51,7 @@ class ServiceTokens:
         self.public_path.write_bytes(self.key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
 
     def settings(self, environment="Test", connection=None, **extra):
-        return Settings(AI_ENVIRONMENT=environment, ConnectionStrings__DefaultConnection=connection,
+        return Settings(_env_file=None, AI_ENVIRONMENT=environment, ConnectionStrings__DefaultConnection=connection,
             AI_IAM_ISSUER="https://localhost:5100", AI_IAM_AUDIENCE="bizconnect.local",
             AI_IAM_EXPECTED_KID=self.kid, AI_IAM_PUBLIC_KEY_PATH=str(self.public_path),
             AI_ALLOWED_SERVICE_SUBJECTS=self.subject, **extra)

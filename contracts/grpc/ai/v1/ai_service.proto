@@ -21,11 +21,15 @@ message SyncEntitlementsRequest {
   string source_plan_version_id = 7;
   int64 source_revision = 8;
   string source_evaluated_at = 9;
+  optional string ai_models_json = 10;
+  optional string ai_token_policy_json = 11;
 }
 
 message SyncEntitlementsResponse {
   bool success = 1;
   string message = 2;
+  bool model_policy_applied = 3;
+  bool token_policy_applied = 4;
 }
 
 message SyncCompanyMembershipRequest {

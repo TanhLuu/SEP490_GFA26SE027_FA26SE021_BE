@@ -17,7 +17,7 @@ Current Test Baseline
 | Component | Source | Total | Passed | Failed | Skipped | Status |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
 | IAM Service | Backend final | 51 | 51 | 0 | 0 | VERIFIED |
-| Platform & Tenant Service | Backend final | 24 | 24 | 0 | 0 | VERIFIED |
+| Platform & Tenant Service | Backend final; managed onboarding replacements | 24 | 23 | 0 | 0 | 1 PostgreSQL case NOT_VERIFIED |
 | Company & Membership Service | Backend final; RabbitMQ tests removed | 25 | 25 | 0 | 0 | VERIFIED (2026-10-08) |
 | Community & Event Service | Backend final | 18 | 18 | 0 | 0 | VERIFIED |
 | B2B Networking Service | Current integrated remediation | 18 | 18 | 0 | 0 | VERIFIED (2026-10-08); 6 PostgreSQL |
@@ -29,7 +29,7 @@ Current Test Baseline
 
 Base: `feature/integration_BackendCoreExperiences-final` at `6e07ce759653a6a2b3b1506dc5e8c36992b605b7`; local/origin matched at entry. Work branch: `chore/report5-test-curation`. Community production stays at the base; curated test source belongs to the same local commit as this catalog, not the unmodified backend-final ref. Historical B2B inventory was two scaffold cases plus 74 separate-branch pending cases. Current source merges audited `d89c991` into Backend final baseline `ebb0d896` and remediates the compact 18-case suite on `feature/integration_B2BNetworkingService`. Source/test commit means the commit containing this catalog; no self-referential commit hash is fabricated. Insights has20 verified cases on `feature/integration_InsightsAuditService`; real owner reads, IAM/Gateway authorization and actual AI-owned engagement scoring from public Community activity passed. Runtime proof is separate evidence, not an extra runner case. AI uses the explicit engagement-risk-v1 metadata formula; no provider call or private chat is claimed.
 
-Overall: **256 reportable cases = 255 Passed + 1 Failed + 0 Pending; 0 Skipped, 0 N/A**. Primary levels: **49 Unit / 207 Integration / 0 System / 0 Acceptance**. Execution coverage **100%**; successful execution **99.609375%**; measured code coverage unavailable. Existing unrelated AI failure remains unchanged.
+Overall: **256 reportable cases = 254 Passed + 1 Failed + 1 Pending; 0 Skipped, 0 N/A**. Primary levels: **49 Unit / 207 Integration / 0 System / 0 Acceptance**. Execution coverage **99.609375%**; successful execution **99.6078431372549%**; measured code coverage unavailable. Existing unrelated AI failure remains unchanged.
 
 2026-10-08: removed six RabbitMQ workflow runner cases (Company 28 ? 25; Billing 19 ? 16), dedicated helpers/fixtures and three RabbitMQ-specific Unit assertion steps. Both remaining Release suites pass. Main service CI/image workflows remain; obsolete broker test preparation is removed. Production RabbitMQ behavior is unchanged. No current System case remains in this catalog. The existing AI Windows loopback failure is preserved; AI was not rerun. B2B is now replaced by the actually executed 18-case current suite, not relabeled old Pending cases.
 
@@ -7709,12 +7709,12 @@ services:
   - Use PlatformTenantWebApplicationFactory with real RS256 validation and controlled live-IAM responses. Default persistence is test SQLite;
     explicit PostgreSQL scopes require ConnectionStrings__DefaultConnection targeting disposable platform_tenant_db_test and own random schemas.
   summary:
-    passed: 24
+    passed: 23
     failed: 0
-    pending: 0
+    pending: 1
     na: 0
     skipped: 0
-    not_verified: 0
+    not_verified: 1
     total_reportable_cases: 24
   unit_tests: []
   other_tests:
@@ -8108,156 +8108,62 @@ services:
       resolve within source_snapshots. No external repository lookup needed.
   - test_case_id: PLT-IT-004
     service_code: PLT
-    feature: Association Registration
+    feature: Managed Association Onboarding
     requirement_area: Association Registration
     test_requirement: 'Verify approve Creates Pending Tenant Atomically And Retry Is Idempotent. Required observable result: Observed equality:
       HttpStatusCode.Forbidden, forbiddenApproval.StatusCode.'
-    description: 'Verify approve Creates Pending Tenant Atomically And Retry Is Idempotent. Required observable result: Observed equality: HttpStatusCode.Forbidden,
-      forbiddenApproval.StatusCode.'
+    description: Verify the retired association submission and review HTTP routes cannot be invoked even by Super Admin; association creation uses
+      the managed-tenant endpoint.
     preconditions:
-    - Use PlatformTenantWebApplicationFactory with real RS256 validation and controlled live-IAM responses. Default persistence is test SQLite;
-      explicit PostgreSQL scopes require ConnectionStrings__DefaultConnection targeting disposable platform_tenant_db_test and own random schemas.
+    - ASP.NET Core TestServer with synthetic Super Admin identity; no real database/network.
     test_level: INTEGRATION
     test_types:
+    - API_CONTRACT
     - FUNCTIONAL
-    - AUTHORIZATION
-    - LIFECYCLE
-    - DATA_INTEGRITY
-    - IDEMPOTENCY
-    - RELIABILITY
-    - FAILURE_HANDLING
-    - INTEGRATION
     result: Passed
     verification_status: VERIFIED
     failure_or_unverified_reason: null
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BizConnect.PlatformTenant.IntegrationTests.AssociationRegistrationApiTests.Approve_CreatesPendingTenantAtomicallyAndRetryIsIdempotent
+    notes: Updated in the uncommitted working tree on 2026-10-11. Prior review-workflow rounds and source snapshots are historical evidence, not
+      verification of this replacement case.
+    source_test_name: BizConnect.PlatformTenant.IntegrationTests.AssociationRegistrationApiTests.Retired_registration_review_and_self_submission_routes_are_not_exposed_even_to_super_admin
     source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/AssociationRegistrationApiTests.cs
-    source_test_line: 60
+    source_test_line: null
     source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
+    source_commit: null
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/PLT-final/Platform-corrected_net8.0_20261007204020.trx
+    evidence: .artifacts/association-onboarding-cleanup/verified-final.trx
     production_source_path: null
-    scenario_source: |-
-      [Fact]
-          [Trait("Category", "Critical")]
-          public async Task Approve_CreatesPendingTenantAtomicallyAndRetryIsIdempotent()
-          {
-              await using var factory = CreateFactory();
-              factory.Clock.SetUtcNow(Now);
-              var applicantId = Guid.NewGuid();
-              using var applicant = factory.CreateAuthenticatedClient(accountId: applicantId);
-              using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
-              using var normalUser = factory.CreateAuthenticatedClient();
-              using var unauthenticated = factory.CreateClient();
-              var version = await CreateCurrentPlanVersionAsync(admin, "APPROVAL_SUCCESS", Now);
-              var registration = await CreateDraftAsync(applicant, version.PlanVersionId);
-              _ = await PostAndReadAsync<AssociationRegistrationResponse>(
-                  applicant,
-                  $"/api/association-registrations/{registration.AssociationRegistrationId}/submit",
-                  body: null);
-              _ = await PostAndReadAsync<AssociationRegistrationResponse>(
-                  admin,
-                  $"/api/admin/association-registrations/{registration.AssociationRegistrationId}/start-review",
-                  body: null);
-
-              using var forbiddenApproval = await normalUser.PostAsync(
-                  $"/api/admin/association-registrations/{registration.AssociationRegistrationId}/approve",
-                  content: null);
-              using var unauthorizedApproval = await unauthenticated.PostAsync(
-                  $"/api/admin/association-registrations/{registration.AssociationRegistrationId}/approve",
-                  content: null);
-              Assert.Equal(HttpStatusCode.Forbidden, forbiddenApproval.StatusCode);
-              Assert.Equal(HttpStatusCode.Unauthorized, unauthorizedApproval.StatusCode);
-
-              factory.Clock.SetUtcNow(Now.AddMinutes(1));
-              var approved = await PostAndReadAsync<AssociationRegistrationApprovalResponse>(
-                  admin,
-                  $"/api/admin/association-registrations/{registration.AssociationRegistrationId}/approve",
-                  body: null);
-
-              Assert.Equal(AssociationRegistrationStatus.APPROVED, approved.RegistrationStatus);
-              Assert.Equal(TenantStatus.PENDING, approved.Tenant.Status);
-              Assert.NotEqual(Guid.Empty, approved.Tenant.TenantId);
-              Assert.Equal("Asia/Ho_Chi_Minh", approved.Tenant.Timezone);
-              Assert.Equal("vi-VN", approved.Tenant.Locale);
-              Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, approved.Subscription.Status);
-              Assert.Null(approved.Subscription.BillingInvoiceId);
-              Assert.False(approved.Subscription.AutoRenew);
-              Assert.Equal(Now.AddMinutes(1).AddMonths(1), approved.Subscription.EndsAt);
-
-              Guid prepareId;
-              await using (var approvalScope = factory.Services.CreateAsyncScope())
-              {
-                  var db = approvalScope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-                  var messages = await db.OutboxMessages.ToArrayAsync();
-                  Assert.Equal(2, messages.Length);
-                  Assert.Single(messages, message => message.EventType == SubscriptionInvoiceRequest.EventType);
-                  var prepare = Assert.Single(messages, message => message.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested);
-                  prepareId = prepare.EventId;
-                  Assert.Equal(OutboxMessageStatus.PENDING, prepare.Status);
-                  Assert.Equal(Now.AddMinutes(1), prepare.OccurredAt);
-                  Assert.Equal(1, prepare.PayloadVersion);
-                  var payload = JsonSerializer.Deserialize<AssociationAdminAccessCommand>(prepare.Payload, JsonOptions)!;
-                  Assert.Equal(applicantId, payload.AccountId);
-                  Assert.Equal(approved.Tenant.TenantId, payload.TenantId);
-                  Assert.Equal(prepare.EventId, payload.CommandId);
-                  Assert.DoesNotContain(messages, message => message.EventType == IntegrationEventTypes.AssociationAdminAccessActivationRequested);
-              }
-              Assert.Equal(0, factory.IamTenantAccess.PrepareCallCount);
-              Assert.Equal(0, factory.IamTenantAccess.ActivateCallCount);
-
-              var retry = await PostAndReadAsync<AssociationRegistrationApprovalResponse>(
-                  admin,
-                  $"/api/admin/association-registrations/{registration.AssociationRegistrationId}/approve",
-                  body: null);
-              Assert.Equal(approved.Tenant.TenantId, retry.Tenant.TenantId);
-              Assert.Equal(approved.Subscription.SubscriptionId, retry.Subscription.SubscriptionId);
-
-              var registrationAfterApproval = await applicant.GetFromJsonAsync<AssociationRegistrationResponse>(
-                  $"/api/association-registrations/{registration.AssociationRegistrationId}",
-                  JsonOptions);
-              Assert.Equal(approved.Tenant.TenantId, registrationAfterApproval!.ApprovedTenantId);
-              Assert.Contains(
-                  registrationAfterApproval.History,
-                  history => history.FromStatus == AssociationRegistrationStatus.UNDER_REVIEW
-                      && history.ToStatus == AssociationRegistrationStatus.APPROVED);
-
-              var tenantPage = await admin.GetFromJsonAsync<PagedResponse<TenantSummaryResponse>>(
-                  "/api/admin/tenants?status=PENDING&page=1&pageSize=10",
-                  JsonOptions);
-              Assert.Equal(approved.Tenant.TenantId, Assert.Single(tenantPage!.Items).TenantId);
-              var detail = await admin.GetFromJsonAsync<TenantDetailResponse>(
-                  $"/api/admin/tenants/{approved.Tenant.TenantId}",
-                  JsonOptions);
-              Assert.Equal(registration.AssociationRegistrationId, detail!.SourceAssociationRegistrationId);
-              Assert.Equal("Example Association", detail.Profile!.DisplayName);
-              Assert.Null(detail.Branding);
-              var tenantHistory = Assert.Single(detail.StatusHistory);
-              Assert.Null(tenantHistory.FromStatus);
-              Assert.Equal(TenantStatus.PENDING, tenantHistory.ToStatus);
-
-              using var forbiddenList = await normalUser.GetAsync("/api/admin/tenants");
-              using var unauthorizedList = await unauthenticated.GetAsync("/api/admin/tenants");
-              Assert.Equal(HttpStatusCode.Forbidden, forbiddenList.StatusCode);
-              Assert.Equal(HttpStatusCode.Unauthorized, unauthorizedList.StatusCode);
-
-              await using var scope = factory.Services.CreateAsyncScope();
-              var dbContext = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-              Assert.Equal(1, await dbContext.Tenants.CountAsync());
-              Assert.Equal(1, await dbContext.TenantProfiles.CountAsync());
-              Assert.Equal(1, await dbContext.TenantSubscriptions.CountAsync());
-              Assert.Equal(1, await dbContext.TenantStatusHistory.CountAsync());
-              Assert.Equal(0, await dbContext.TenantBranding.CountAsync());
-              Assert.Equal(0, await dbContext.TenantSettings.CountAsync());
-              Assert.Equal(2, await dbContext.OutboxMessages.CountAsync());
-              Assert.Equal(prepareId, (await dbContext.OutboxMessages.SingleAsync(
-                  message => message.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested)).EventId);
-              Assert.Equal(1, await dbContext.AssociationRegistrationHistory.CountAsync(
-                  history => history.ToStatus == AssociationRegistrationStatus.APPROVED));
-          }
+    scenario_source: "using System.Net;\nusing System.Net.Http.Json;\nusing BizConnect.PlatformTenant.Application.AssociationRegistrations;\nusing\
+      \ BizConnect.PlatformTenant.Domain.Entities;\nusing BizConnect.PlatformTenant.Infrastructure.Persistence;\nusing Microsoft.EntityFrameworkCore;\n\
+      using Microsoft.Extensions.DependencyInjection;\nusing Xunit;\n\nnamespace BizConnect.PlatformTenant.IntegrationTests;\n\npublic sealed class\
+      \ AssociationRegistrationApiTests\n{\n    [Fact]\n    public async Task Assigned_administrator_discovery_remains_owned_and_admin_list_filters_tenant_state()\n\
+      \    {\n        await using var factory = new PlatformTenantWebApplicationFactory(true);\n        var ownerId = Guid.NewGuid();\n        var\
+      \ tenantId = Guid.NewGuid();\n        var now = factory.Clock.GetUtcNow();\n        var registration = AssociationRegistration.CreateDraft(ownerId,\
+      \ \"Managed Association\", null,\n            \"contact@example.test\", null, null, \"Administrator\", \"owner@example.test\", null, now);\n\
+      \        registration.EstablishBySuperAdmin(tenantId, Guid.NewGuid(), now);\n        await using (var scope = factory.Services.CreateAsyncScope())\n\
+      \        {\n            var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();\n            db.AddRange(registration,\
+      \ Tenant.CreatePending(tenantId, \"TEN-TEST\", \"Managed Association\", Guid.NewGuid(), now));\n            await db.SaveChangesAsync();\n\
+      \        }\n        using var owner = factory.CreateAuthenticatedClient(accountId: ownerId);\n        using var other = factory.CreateAuthenticatedClient();\n\
+      \        using var admin = factory.CreateAuthenticatedClient(superAdmin: true);\n        using var mine = await owner.GetAsync(\"/api/association-registrations/mine\"\
+      );\n        Assert.Equal(HttpStatusCode.OK, mine.StatusCode);\n        Assert.Contains(registration.AssociationRegistrationId.ToString(),\
+      \ await mine.Content.ReadAsStringAsync());\n        using var owned = await owner.GetAsync($\"/api/association-registrations/{registration.AssociationRegistrationId}\"\
+      );\n        using var denied = await other.GetAsync($\"/api/association-registrations/{registration.AssociationRegistrationId}\");\n     \
+      \   Assert.Equal(HttpStatusCode.OK, owned.StatusCode);\n        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);\n        using var\
+      \ pending = await admin.GetAsync(\"/api/admin/tenants?status=PENDING&page=1&pageSize=20\");\n        using var active = await admin.GetAsync(\"\
+      /api/admin/tenants?status=ACTIVE&page=1&pageSize=20\");\n        Assert.Equal(HttpStatusCode.OK, pending.StatusCode);\n        Assert.Equal(HttpStatusCode.OK,\
+      \ active.StatusCode);\n        using var pendingBody = System.Text.Json.JsonDocument.Parse(await pending.Content.ReadAsStringAsync());\n \
+      \       using var activeBody = System.Text.Json.JsonDocument.Parse(await active.Content.ReadAsStringAsync());\n        Assert.Equal(1, pendingBody.RootElement.GetProperty(\"\
+      totalCount\").GetInt32());\n        Assert.Equal(0, activeBody.RootElement.GetProperty(\"totalCount\").GetInt32());\n        Assert.Equal(tenantId,\
+      \ pendingBody.RootElement.GetProperty(\"items\")[0].GetProperty(\"tenantId\").GetGuid());\n    }\n\n    [Fact]\n    public async Task Retired_registration_review_and_self_submission_routes_are_not_exposed_even_to_super_admin()\n\
+      \    {\n        await using var factory = new PlatformTenantWebApplicationFactory();\n        using var admin = factory.CreateAuthenticatedClient(superAdmin:\
+      \ true);\n        var id = Guid.NewGuid();\n        foreach (var route in new[] { \"/api/admin/association-registrations\", $\"/api/admin/association-registrations/{id}\"\
+      \ })\n        {\n            using var response = await admin.GetAsync(route);\n            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);\n\
+      \        }\n        foreach (var route in new[] {\n            $\"/api/admin/association-registrations/{id}/start-review\",\n            $\"\
+      /api/admin/association-registrations/{id}/request-information\",\n            $\"/api/admin/association-registrations/{id}/reject\",\n   \
+      \         $\"/api/admin/association-registrations/{id}/approve\",\n            $\"/api/association-registrations/{id}/submit\",\n        \
+      \    $\"/api/association-registrations/{id}/withdraw\" })\n        {\n            using var response = await admin.PostAsync(route, null);\n\
+      \            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);\n        }\n        using var create = await admin.PostAsync(\"/api/association-registrations\"\
+      , null);\n        Assert.Equal(HttpStatusCode.NotFound, create.StatusCode);\n    }\n}\n"
     composed_assertion_steps:
     - description: Create Factory.
       source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/AssociationRegistrationApiTests.cs
@@ -8286,6 +8192,28 @@ services:
     rounds:
     - round: 1
       result: Passed
+      test_date: '2026-10-11'
+      tester: Automated Test Runner
+      note: Replacement case verified by final Release TestServer suite.
+    class_name: AssociationRegistrationApiTests
+    function_name: Retired registration review and self submission routes are not exposed even to super admin
+    sheet_name_hint: Platform - Managed Onboarding
+    procedure:
+    - Authenticate as Super Admin in the isolated test host.
+    - Request the old registration queue and detail routes.
+    - POST to the retired review, approval, submit, withdraw and draft-creation routes.
+    - Inspect each HTTP status; do not invoke managed creation or change persisted data.
+    expected_results:
+    - All retired routes return 404 and no former review action is exposed.
+    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+    round_2: Recorded in rounds
+    round_3: null
+    test_source_revision: Pinned unchanged source commit
+    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
+      resolve within source_snapshots. No external repository lookup needed.
+    archived_rounds_before_workflow_retirement:
+    - round: 1
+      result: Passed
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: Initial task DB name platform_report5 violates fixture name safeguard; four cases failed setup, no source change.
@@ -8294,69 +8222,8 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: Corrected disposable platform_tenant_db_test; full 24-case scope rerun.
-    class_name: AssociationRegistrationApiTests
-    function_name: Approve Creates Pending Tenant Atomically And Retry Is Idempotent
-    sheet_name_hint: Platform - Association Registra
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - Arrange concrete variants in scenario_source and invoke the stated production function/handler using isolated fake dependencies.
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.Forbidden, forbiddenApproval.StatusCode.'
-    - 'Observed equality: HttpStatusCode.Unauthorized, unauthorizedApproval.StatusCode.'
-    - 'Observed equality: AssociationRegistrationStatus.APPROVED, approved.RegistrationStatus.'
-    - 'Observed equality: TenantStatus.PENDING, approved.Tenant.Status.'
-    - 'Required predicate: Assert.NotEqual(Guid.Empty, approved.Tenant.TenantId).'
-    - 'Observed equality: "Asia/Ho_Chi_Minh", approved.Tenant.Timezone.'
-    - 'Observed equality: "vi-VN", approved.Tenant.Locale.'
-    - 'Observed equality: TenantSubscriptionStatus.PENDING_PAYMENT, approved.Subscription.Status.'
-    - 'Required predicate: Assert.Null(approved.Subscription.BillingInvoiceId).'
-    - 'Required predicate: Assert.False(approved.Subscription.AutoRenew).'
-    - 'Observed equality: Now.AddMinutes(1).AddMonths(1), approved.Subscription.EndsAt.'
-    - 'Observed equality: 2, messages.Length.'
-    - 'Exactly one matching record/value: messages, message => message.EventType == SubscriptionInvoiceRequest.EventType.'
-    - 'Exactly one matching record/value: messages, message => message.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested.'
-    - 'Observed equality: OutboxMessageStatus.PENDING, prepare.Status.'
-    - 'Observed equality: Now.AddMinutes(1), prepare.OccurredAt.'
-    - 'Observed equality: 1, prepare.PayloadVersion.'
-    - 'Observed equality: applicantId, payload.AccountId.'
-    - 'Observed equality: approved.Tenant.TenantId, payload.TenantId.'
-    - 'Observed equality: prepare.EventId, payload.CommandId.'
-    - 'Excluded from output/state: messages, message => message.EventType == IntegrationEventTypes.AssociationAdminAccessActivationRequested.'
-    - 'Observed equality: 0, factory.IamTenantAccess.PrepareCallCount.'
-    - 'Observed equality: 0, factory.IamTenantAccess.ActivateCallCount.'
-    - 'Observed equality: approved.Tenant.TenantId, retry.Tenant.TenantId.'
-    - 'Observed equality: approved.Subscription.SubscriptionId, retry.Subscription.SubscriptionId.'
-    - 'Observed equality: approved.Tenant.TenantId, registrationAfterApproval!.ApprovedTenantId.'
-    - 'Required predicate: Assert.Contains( registrationAfterApproval.History, history => history.FromStatus == AssociationRegistrationStatus.UNDER_REVIEW
-      && history.ToStatus == AssociationRegistrationStatus.APPROVED).'
-    - 'Observed equality: approved.Tenant.TenantId, Assert.Single(tenantPage!.Items).TenantId.'
-    - 'Exactly one matching record/value: tenantPage!.Items.'
-    - 'Observed equality: registration.AssociationRegistrationId, detail!.SourceAssociationRegistrationId.'
-    - 'Observed equality: "Example Association", detail.Profile!.DisplayName.'
-    - 'Required predicate: Assert.Null(detail.Branding).'
-    - 'Exactly one matching record/value: detail.StatusHistory.'
-    - 'Required predicate: Assert.Null(tenantHistory.FromStatus).'
-    - 'Observed equality: TenantStatus.PENDING, tenantHistory.ToStatus.'
-    - 'Observed equality: HttpStatusCode.Forbidden, forbiddenList.StatusCode.'
-    - 'Observed equality: HttpStatusCode.Unauthorized, unauthorizedList.StatusCode.'
-    - 'Observed equality: 1, await dbContext.Tenants.CountAsync().'
-    - 'Observed equality: 1, await dbContext.TenantProfiles.CountAsync().'
-    - 'Observed equality: 1, await dbContext.TenantSubscriptions.CountAsync().'
-    - 'Observed equality: 1, await dbContext.TenantStatusHistory.CountAsync().'
-    - 'Observed equality: 0, await dbContext.TenantBranding.CountAsync().'
-    - 'Observed equality: 0, await dbContext.TenantSettings.CountAsync().'
-    - 'Observed equality: 2, await dbContext.OutboxMessages.CountAsync().'
-    - 'Observed equality: prepareId, (await dbContext.OutboxMessages.SingleAsync( message => message.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested)).EventId.'
-    - 'Observed equality: 1, await dbContext.AssociationRegistrationHistory.CountAsync( history => history.ToStatus == AssociationRegistrationStatus.APPROVED).'
-    - 'Required predicate: Assert.True( response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync()).'
-    - 'Observed equality: HttpStatusCode.Created, versionResponse.StatusCode.'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: Recorded in rounds
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    scenario_source_auxiliary: []
+    source_assertions: []
   - test_case_id: PLT-IT-005
     service_code: PLT
     feature: Authentication
@@ -8695,10 +8562,8 @@ services:
     service_code: PLT
     feature: Operational Access
     requirement_area: Operational Access
-    test_requirement: 'Verify expiry blocks workspace at boundary but preserves history support export and paid renewal recovery. Required observable
-      result: Observed equality: HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/profile")).StatusCode.'
-    description: 'Verify expiry blocks workspace at boundary but preserves history support export and paid renewal recovery. Required observable
-      result: Observed equality: HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/profile")).StatusCode.'
+    test_requirement: "Verify that subscription expiry blocks operational workspace access while preserving history, support and paid renewal; removed data-export routes return 404."
+    description: "Verify that subscription expiry blocks operational workspace access while preserving history, support and paid renewal; removed data-export routes return 404."
     preconditions:
     - Use PlatformTenantWebApplicationFactory with real RS256 validation and controlled live-IAM responses. Default persistence is test SQLite;
       explicit PostgreSQL scopes require ConnectionStrings__DefaultConnection targeting disposable platform_tenant_db_test and own random schemas.
@@ -8714,19 +8579,17 @@ services:
     result: Passed
     verification_status: VERIFIED
     failure_or_unverified_reason: null
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BizConnect.PlatformTenant.IntegrationTests.OperationalAccessTests.Expiry_blocks_workspace_at_boundary_but_preserves_history_support_export_and_paid_renewal_recovery
+    notes: "Export-specific assertions removed; remaining invariants verified in SQLite TestServer. Historical rounds retained."
+    source_test_name: BizConnect.PlatformTenant.IntegrationTests.OperationalAccessTests.Expiry_blocks_workspace_at_boundary_but_preserves_history_support_and_paid_renewal_recovery
     source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/OperationalAccessTests.cs
-    source_test_line: 33
+    source_test_line: 34
     source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
+    source_commit: null
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/PLT-final/Platform-corrected_net8.0_20261007204020.trx
+    evidence: .artifacts/export-removal/test-results/export-colors.trx
     production_source_path: null
     scenario_source: |-
-      [Fact]
-          public async Task Expiry_blocks_workspace_at_boundary_but_preserves_history_support_export_and_paid_renewal_recovery()
+          public async Task Expiry_blocks_workspace_at_boundary_but_preserves_history_support_and_paid_renewal_recovery()
           {
               await using var factory = new PlatformTenantWebApplicationFactory(true);
               var active = await Activate(factory);
@@ -8744,7 +8607,7 @@ services:
                   new UpdateTenantProfileRequest("Expired attempt", null, null, null, null, null, null), Json)).StatusCode);
               Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/subscriptions")).StatusCode);
               Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/support-requests")).StatusCode);
-              Assert.Equal(HttpStatusCode.Created, (await tenant.PostAsync($"/api/tenants/{active.Tenant}/exports", null)).StatusCode);
+              Assert.Equal(HttpStatusCode.NotFound, (await tenant.PostAsync($"/api/tenants/{active.Tenant}/exports", null)).StatusCode);
               var renewed = await tenant.PostAsJsonAsync($"/api/tenants/{active.Tenant}/subscriptions/renew", new { targetPlanVersionId = active.PlanVersion });
               Assert.True(renewed.StatusCode == HttpStatusCode.Created, await renewed.Content.ReadAsStringAsync());
               var term = (await renewed.Content.ReadFromJsonAsync<SubscriptionChangeResponse>(Json))!.Subscription;
@@ -8758,16 +8621,7 @@ services:
               Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/profile")).StatusCode);
               Assert.Equal(2, await db.TenantSubscriptions.CountAsync(s => s.TenantId == active.Tenant));
           }
-    composed_assertion_steps:
-    - description: Create Authenticated Client.
-      source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/PlatformTenantWebApplicationFactory.cs
-      source_snapshot_id: SRC-9983135c110a4a53
-    - description: Set Utc Now.
-      source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/PlatformTenantWebApplicationFactory.cs
-      source_snapshot_id: SRC-341ddd0670027e0a
-    - description: Create Access Token.
-      source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/PlatformTenantWebApplicationFactory.cs
-      source_snapshot_id: SRC-8573c875447bca04
+    composed_assertion_steps: []
     rounds:
     - round: 1
       result: Passed
@@ -8779,32 +8633,34 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: Corrected disposable platform_tenant_db_test; full 24-case scope rerun.
+    - round: 3
+      result: Passed
+      test_date: "2026-10-11"
+      tester: Automated Test Runner
+      note: "Focused SQLite TestServer verification after tenant data-export removal."
     class_name: OperationalAccessTests
-    function_name: Expiry blocks workspace at boundary but preserves history support export and paid renewal recovery
+    function_name: "Expiry blocks workspace at boundary but preserves history support and paid renewal recovery"
     sheet_name_hint: Platform - Operational Access
     procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Send backend request with stated route/payload: var renewed = await tenant.PostAsJsonAsync($"/api/tenants/{active.Tenant}/subscriptions/renew",
-      new { targetPlanVersionId = active.PlanVersion });'
-    - 'Invoke production operation with arranged inputs: await verification.ServiceProvider.GetRequiredService<IPlatformSubscriptionPaymentHandler>().HandleAsync(new(Guid.NewGuid(),
-      Guid.NewGuid(),'
-    - Read response and, for writes, persisted rows; check expected observations below.
+    - Arrange the isolated SQLite TestServer and the identities/entities specified in scenario_source.
+    - Send the listed authenticated API requests and simulate the controlled dependency results.
+    - Read responses and persisted state; verify expected_results.
     expected_results:
-    - 'Observed equality: HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/profile")).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/{path}")).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Forbidden, (await tenant.PutAsJsonAsync($"/api/tenants/{active.Tenant}/profile", new UpdateTenantProfileRequest("Expired
-      attempt", null, null, null, null, null, null), Json)).StatusCode.'
-    - 'Observed equality: HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/subscriptions")).StatusCode.'
-    - 'Observed equality: HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/support-requests")).StatusCode.'
-    - 'Observed equality: HttpStatusCode.Created, (await tenant.PostAsync($"/api/tenants/{active.Tenant}/exports", null)).StatusCode.'
-    - 'Required predicate: Assert.True(renewed.StatusCode == HttpStatusCode.Created, await renewed.Content.ReadAsStringAsync()).'
-    - 'Observed equality: ends, term.StartsAt.'
-    - 'Observed equality: TenantStatus.ACTIVE, (await db.Tenants.SingleAsync(t => t.TenantId == active.Tenant)).Status.'
-    - 'Observed equality: 2, await db.TenantSubscriptions.CountAsync(s => s.TenantId == active.Tenant).'
+    - "Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($\"/api/tenants/{active.Tenant}/profile\")).StatusCode);"
+    - "Assert.Equal(HttpStatusCode.Forbidden, (await tenant.GetAsync($\"/api/tenants/{active.Tenant}/{path}\")).StatusCode);"
+    - "Assert.Equal(HttpStatusCode.Forbidden, (await tenant.PutAsJsonAsync($\"/api/tenants/{active.Tenant}/profile\","
+    - "Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($\"/api/tenants/{active.Tenant}/subscriptions\")).StatusCode);"
+    - "Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($\"/api/tenants/{active.Tenant}/support-requests\")).StatusCode);"
+    - "Assert.Equal(HttpStatusCode.NotFound, (await tenant.PostAsync($\"/api/tenants/{active.Tenant}/exports\", null)).StatusCode);"
+    - "Assert.True(renewed.StatusCode == HttpStatusCode.Created, await renewed.Content.ReadAsStringAsync());"
+    - "Assert.Equal(ends, term.StartsAt);"
+    - "Assert.Equal(TenantStatus.ACTIVE, (await db.Tenants.SingleAsync(t => t.TenantId == active.Tenant)).Status);"
+    - "Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($\"/api/tenants/{active.Tenant}/profile\")).StatusCode);"
+    - "Assert.Equal(2, await db.TenantSubscriptions.CountAsync(s => s.TenantId == active.Tenant));"
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
     round_2: Recorded in rounds
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
+    round_3: Recorded in rounds
+    test_source_revision: "Current uncommitted source; verified after export removal"
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
       resolve within source_snapshots. No external repository lookup needed.
   - test_case_id: PLT-IT-010
@@ -9010,69 +8866,72 @@ services:
       resolve within source_snapshots. No external repository lookup needed.
   - test_case_id: PLT-IT-012
     service_code: PLT
-    feature: Postgre Sql Concurrency
+    feature: Managed Association Onboarding
     requirement_area: Postgre Sql Concurrency
     test_requirement: 'Verify approval Concurrent Requests Produce Exactly One Aggregate And Both Outbox Events. Required observable result: Observed
       equality: HttpStatusCode.OK, response.StatusCode.'
-    description: 'Verify approval Concurrent Requests Produce Exactly One Aggregate And Both Outbox Events. Required observable result: Observed
-      equality: HttpStatusCode.OK, response.StatusCode.'
+    description: Verify simultaneous initial-plan selection by the assigned administrator creates one pending-payment subscription and one invoice-request
+      outbox event.
     preconditions:
-    - Use PlatformTenantWebApplicationFactory with real RS256 validation and controlled live-IAM responses. Default persistence is test SQLite;
-      explicit PostgreSQL scopes require ConnectionStrings__DefaultConnection targeting disposable platform_tenant_db_test and own random schemas.
+    - Disposable PostgreSQL test environment accepted by the existing fixture.
+    - SA-established PENDING association owned by the authenticated administrator; selectable active plan.
     test_level: INTEGRATION
     test_types:
     - FUNCTIONAL
     - CONCURRENCY
-    - FAILURE_HANDLING
-    - INTEGRATION
-    result: Passed
-    verification_status: VERIFIED
-    failure_or_unverified_reason: null
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BizConnect.PlatformTenant.IntegrationTests.PostgreSqlConcurrencyTests.Approval_ConcurrentRequests_ProduceExactlyOneAggregateAndBothOutboxEvents
+    - DATA_INTEGRITY
+    - IDEMPOTENCY
+    result: Pending
+    verification_status: NOT_VERIFIED
+    failure_or_unverified_reason: 'Compiled but not executed: existing PostgreSQL fixture creates a disposable DB/schema, which is outside current
+      local database authorization.'
+    notes: Updated in the uncommitted working tree on 2026-10-11. Prior review-workflow rounds and source snapshots are historical evidence, not
+      verification of this replacement case.
+    source_test_name: BizConnect.PlatformTenant.IntegrationTests.PostgreSqlConcurrencyTests.Initial_plan_selection_concurrent_requests_create_one_subscription_and_invoice_request
     source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/PostgreSqlConcurrencyTests.cs
-    source_test_line: 29
+    source_test_line: null
     source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
+    source_commit: null
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/PLT-final/Platform-corrected_net8.0_20261007204020.trx
+    evidence: null
     production_source_path: null
-    scenario_source: |-
-      [PostgreSqlFact]
-          [Trait("Category", "Critical")]
-          public async Task Approval_ConcurrentRequests_ProduceExactlyOneAggregateAndBothOutboxEvents()
-          {
-              using var provider = new PostgreSqlTestScope();
-              var gate = new LockGate();
-              await using var factory = new PlatformTenantWebApplicationFactory(true, gate);
-              var seed = await Seed(factory);
-              gate.Arm("association_registrations");
-              using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
-              var results = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => admin.PostAsync($"/api/admin/association-registrations/{seed.RegistrationId}/approve", null)));
-              var tenantIds = new List<Guid>();
-              foreach (var response in results)
-              {
-                  Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-                  using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-                  tenantIds.Add(body.RootElement.GetProperty("tenant").GetProperty("tenantId").GetGuid());
-                  response.Dispose();
-              }
-              Assert.Equal(tenantIds[0], tenantIds[1]);
-              gate.AssertExecuted();
-              await using var scope = factory.Services.CreateAsyncScope();
-              var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-              Assert.Single(await db.Tenants.ToArrayAsync());
-              Assert.Single(await db.TenantProfiles.ToArrayAsync());
-              Assert.Single(await db.TenantSubscriptions.ToArrayAsync());
-              Assert.Single(await db.TenantStatusHistory.ToArrayAsync());
-              var registration = await db.AssociationRegistrations.Include(r => r.History).SingleAsync();
-              Assert.Equal(AssociationRegistrationStatus.APPROVED, registration.Status);
-              Assert.Equal(tenantIds[0], registration.ApprovedTenantId);
-              Assert.Single(registration.History, h => h.ToStatus == AssociationRegistrationStatus.APPROVED);
-              Assert.Equal(1, await db.OutboxMessages.CountAsync(m => m.EventType == SubscriptionInvoiceRequest.EventType));
-              Assert.Equal(1, await db.OutboxMessages.CountAsync(m => m.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested));
-          }
+    scenario_source: "using System.Collections.Concurrent;\nusing System.Data.Common;\nusing System.Net;\nusing System.Net.Http.Json;\nusing BizConnect.PlatformTenant.Application.Integration;\n\
+      using BizConnect.PlatformTenant.Domain.Entities;\nusing BizConnect.PlatformTenant.Domain.Enums;\nusing BizConnect.PlatformTenant.Infrastructure.Persistence;\n\
+      using Microsoft.EntityFrameworkCore;\nusing Microsoft.EntityFrameworkCore.Diagnostics;\nusing Microsoft.Extensions.DependencyInjection;\n\
+      using Xunit;\n\nnamespace BizConnect.PlatformTenant.IntegrationTests;\n\n[Trait(\"Category\", \"PostgreSql\")]\n[Collection(\"PostgreSql verification\"\
+      )]\npublic sealed class PostgreSqlConcurrencyTests\n{\n    [PostgreSqlFact]\n    [Trait(\"Category\", \"Critical\")]\n    public async Task\
+      \ Initial_plan_selection_concurrent_requests_create_one_subscription_and_invoice_request()\n    {\n        using var provider = new PostgreSqlTestScope();\n\
+      \        var gate = new LockGate();\n        await using var factory = new PlatformTenantWebApplicationFactory(true, gate);\n        var now\
+      \ = new DateTimeOffset(2027, 8, 1, 9, 0, 0, TimeSpan.Zero);\n        factory.Clock.SetUtcNow(now);\n        var owner = Guid.NewGuid();\n\
+      \        var tenantId = Guid.NewGuid();\n        Guid registrationId;\n        Guid versionId;\n        await using (var scope = factory.Services.CreateAsyncScope())\n\
+      \        {\n            var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();\n            Assert.True(db.Database.IsNpgsql());\n\
+      \            var plan = PlatformPlan.Create(\"PG_\" + Guid.NewGuid().ToString(\"N\"), \"Plan\", null, CatalogStatus.ACTIVE, now);\n      \
+      \      var version = PlanVersion.Create(plan.PlanId, 1, 100m, BillingPeriod.MONTHLY, now.AddDays(-1), null, now, [], []);\n            var\
+      \ registration = AssociationRegistration.CreateDraft(owner, \"Association\", null, \"contact@example.test\", null, null, \"Admin\", \"admin@example.test\"\
+      , null, now);\n            registration.EstablishBySuperAdmin(tenantId, Guid.NewGuid(), now);\n            db.AddRange(plan, version, registration,\
+      \ Tenant.CreatePending(tenantId, \"TEN-\" + tenantId.ToString(\"N\"), \"Association\", Guid.NewGuid(), now));\n            await db.SaveChangesAsync();\n\
+      \            registrationId = registration.AssociationRegistrationId;\n            versionId = version.PlanVersionId;\n        }\n       \
+      \ gate.Arm();\n        using var client = factory.CreateAuthenticatedClient(accountId: owner);\n        var results = await Task.WhenAll(Enumerable.Range(0,\
+      \ 2).Select(_ => client.PostAsJsonAsync($\"/api/association-registrations/{registrationId}/select-plan\", new { planVersionId = versionId\
+      \ })));\n        var ids = new List<Guid>();\n        foreach (var response in results)\n        {\n            using (response)\n       \
+      \     {\n                Assert.Equal(HttpStatusCode.OK, response.StatusCode);\n                var body = await response.Content.ReadFromJsonAsync<Selection>();\n\
+      \                ids.Add(body!.SubscriptionId);\n            }\n        }\n        Assert.Equal(ids[0], ids[1]);\n        gate.AssertExecuted();\n\
+      \        await using var check = factory.Services.CreateAsyncScope();\n        var saved = check.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();\n\
+      \        var subscription = Assert.Single(await saved.TenantSubscriptions.ToArrayAsync());\n        Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT,\
+      \ subscription.Status);\n        Assert.Equal(1, await saved.OutboxMessages.CountAsync(m => m.EventType == SubscriptionInvoiceRequest.EventType));\n\
+      \        Assert.Equal(TenantStatus.PENDING, (await saved.Tenants.SingleAsync()).Status);\n    }\n\n    private sealed record Selection(Guid\
+      \ SubscriptionId);\n    private sealed class LockGate : DbCommandInterceptor\n    {\n        private bool _armed;\n        private int _arrivals;\n\
+      \        private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);\n        private readonly\
+      \ ConcurrentBag<string> _executed = [];\n        public void Arm() => _armed = true;\n        private bool Matches(DbCommand command) => _armed\
+      \ && command.CommandText.Contains(\"FROM association_registrations\", StringComparison.OrdinalIgnoreCase) && command.CommandText.Contains(\"\
+      FOR UPDATE\", StringComparison.OrdinalIgnoreCase);\n        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand\
+      \ command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)\n        {\n\
+      \            if (Matches(command) && Interlocked.Increment(ref _arrivals) <= 2)\n            {\n                if (Volatile.Read(ref _arrivals)\
+      \ == 2) _ready.TrySetResult();\n                await _ready.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);\n            }\n\
+      \            return result;\n        }\n        public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData\
+      \ eventData, DbDataReader result, CancellationToken cancellationToken = default)\n        {\n            if (Matches(command)) _executed.Add(command.CommandText);\n\
+      \            return ValueTask.FromResult(result);\n        }\n        public void AssertExecuted() => Assert.True(_executed.Count >= 2, \"\
+      Both PostgreSQL row locks must execute.\");\n    }\n}\n"
     composed_assertion_steps:
     - description: Arm.
       source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/PostgreSqlConcurrencyTests.cs
@@ -9086,7 +8945,26 @@ services:
     - description: Create Access Token.
       source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/PlatformTenantWebApplicationFactory.cs
       source_snapshot_id: SRC-8573c875447bca04
-    rounds:
+    rounds: []
+    class_name: PostgreSqlConcurrencyTests
+    function_name: Initial plan selection concurrent requests create one subscription and invoice request
+    sheet_name_hint: Platform - Managed Onboarding
+    procedure:
+    - Seed the established association and selectable plan in the isolated fixture.
+    - Synchronize two requests at the PostgreSQL association-registration row lock.
+    - POST the same planVersionId to the owned select-plan endpoint concurrently.
+    - Read responses, persisted subscription, tenant state and invoice-request outbox records.
+    expected_results:
+    - Both requests return the same subscriptionId.
+    - Exactly one INITIAL PENDING_PAYMENT subscription and one invoice request exist.
+    - Tenant remains PENDING; selecting a plan does not activate it.
+    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
+    round_2: Recorded in rounds
+    round_3: null
+    test_source_revision: Pinned unchanged source commit
+    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
+      resolve within source_snapshots. No external repository lookup needed.
+    archived_rounds_before_workflow_retirement:
     - round: 1
       result: Failed
       test_date: '2026-10-07'
@@ -9097,35 +8975,8 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: Corrected disposable platform_tenant_db_test; full 24-case scope rerun.
-    class_name: PostgreSqlConcurrencyTests
-    function_name: Approval Concurrent Requests Produce Exactly One Aggregate And Both Outbox Events
-    sheet_name_hint: Platform - Postgre Sql Concurre
-    procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Start competing operations together and retain outcomes: var results = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => admin.PostAsync($"/api/admin/association-registrations/{seed.RegistrationId}/approve",
-      null)));'
-    - 'Invoke production operation with arranged inputs: public void AssertExecuted() => Assert.True(_executed.Count >= 2, "Both PostgreSQL FOR
-      UPDATE commands must actually execute.");'
-    - Read response and, for writes, persisted rows; check expected observations below.
-    expected_results:
-    - 'Observed equality: HttpStatusCode.OK, response.StatusCode.'
-    - 'Observed equality: tenantIds[0], tenantIds[1].'
-    - 'Exactly one matching record/value: await db.Tenants.ToArrayAsync().'
-    - 'Exactly one matching record/value: await db.TenantProfiles.ToArrayAsync().'
-    - 'Exactly one matching record/value: await db.TenantSubscriptions.ToArrayAsync().'
-    - 'Exactly one matching record/value: await db.TenantStatusHistory.ToArrayAsync().'
-    - 'Observed equality: AssociationRegistrationStatus.APPROVED, registration.Status.'
-    - 'Observed equality: tenantIds[0], registration.ApprovedTenantId.'
-    - 'Exactly one matching record/value: registration.History, h => h.ToStatus == AssociationRegistrationStatus.APPROVED.'
-    - 'Observed equality: 1, await db.OutboxMessages.CountAsync(m => m.EventType == SubscriptionInvoiceRequest.EventType).'
-    - 'Observed equality: 1, await db.OutboxMessages.CountAsync(m => m.EventType == IntegrationEventTypes.AssociationAdminAccessPreparationRequested).'
-    - 'Required predicate: Assert.True(_executed.Count >= 2, "Both PostgreSQL FOR UPDATE commands must actually execute.").'
-    test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
-    round_2: Recorded in rounds
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
-    source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
-      resolve within source_snapshots. No external repository lookup needed.
+    scenario_source_auxiliary: []
+    source_assertions: []
   - test_case_id: PLT-IT-013
     service_code: PLT
     feature: Postgre Sql Outbox Claim
@@ -10987,10 +10838,8 @@ services:
     service_code: PLT
     feature: Tenant Feature Settings
     requirement_area: Tenant Feature Settings
-    test_requirement: 'Verify existing Mutations Require Their Own Permission Not Read Permission. Required observable result: Observed equality:
-      HttpStatusCode.Forbidden, denied.StatusCode.'
-    description: 'Verify existing Mutations Require Their Own Permission Not Read Permission. Required observable result: Observed equality: HttpStatusCode.Forbidden,
-      denied.StatusCode.'
+    test_requirement: "Verify each remaining workspace mutation requires its own write permission; read-only tenant permissions do not authorize writes."
+    description: "Verify each remaining workspace mutation requires its own write permission; read-only tenant permissions do not authorize writes."
     preconditions:
     - Use PlatformTenantWebApplicationFactory with real RS256 validation and controlled live-IAM responses. Default persistence is test SQLite;
       explicit PostgreSQL scopes require ConnectionStrings__DefaultConnection targeting disposable platform_tenant_db_test and own random schemas.
@@ -11003,23 +10852,20 @@ services:
     result: Passed
     verification_status: VERIFIED
     failure_or_unverified_reason: null
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
+    notes: "Export-specific assertions removed; remaining invariants verified in SQLite TestServer. Historical rounds retained."
     source_test_name: BizConnect.PlatformTenant.IntegrationTests.TenantFeatureSettingsApiTests.ExistingMutations_RequireTheirOwnPermission_NotReadPermission
     source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/TenantFeatureSettingsApiTests.cs
-    source_test_line: 94
+    source_test_line: 98
     source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
+    source_commit: null
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/PLT-final/Platform-corrected_net8.0_20261007204020.trx
+    evidence: .artifacts/export-removal/test-results/export-colors.trx
     production_source_path: null
     scenario_source: |-
-      [Fact]
-          [Trait("Category", "Critical")]
           public async Task ExistingMutations_RequireTheirOwnPermission_NotReadPermission()
           {
               await using var factory = Factory();
-              using var applicant = factory.CreateAuthenticatedClient();
+              using var applicant = factory.CreateAuthenticatedClient(superAdmin: true);
               using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
               var setup = await TenantOperationsApiTests.CreateActiveTenantAsync(factory, applicant, admin, true);
               Guid planVersionId;
@@ -11036,13 +10882,12 @@ services:
                       TenantPermissions.SettingUpdate, HttpStatusCode.OK),
                   (HttpMethod.Post, "support-requests", new { category = "TECHNICAL", subject = "Help", description = "Details" },
                       TenantPermissions.SupportCreate, HttpStatusCode.Created),
-                  (HttpMethod.Post, "exports", null, TenantPermissions.ExportRequest, HttpStatusCode.Created),
                   (HttpMethod.Post, "subscriptions/renew", new RenewSubscriptionRequest(planVersionId),
                       TenantPermissions.SubscriptionManage, HttpStatusCode.Created)
               ];
               using var reader = factory.CreateAuthenticatedClient(tenantId: setup.TenantId, role: "CUSTOM_STAFF",
                   permissions: [TenantPermissions.ProfileRead, TenantPermissions.BrandingRead, TenantPermissions.SettingRead,
-                      TenantPermissions.SupportRead, TenantPermissions.ExportRead, TenantPermissions.SubscriptionRead]);
+                      TenantPermissions.SupportRead, TenantPermissions.SubscriptionRead]);
               foreach (var operation in operations)
               {
                   using var deniedRequest = new HttpRequestMessage(operation.Method, $"{route}/{operation.Path}")
@@ -11060,22 +10905,7 @@ services:
                   Assert.True(allowed.StatusCode == operation.Expected, await allowed.Content.ReadAsStringAsync());
               }
           }
-    composed_assertion_steps:
-    - description: Factory.
-      source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/TenantFeatureSettingsApiTests.cs
-      source_snapshot_id: SRC-5c2c2a0c41302dd1
-    - description: Create Authenticated Client.
-      source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/PlatformTenantWebApplicationFactory.cs
-      source_snapshot_id: SRC-9983135c110a4a53
-    - description: Create Active Tenant Async.
-      source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/TenantOperationsApiTests.cs
-      source_snapshot_id: SRC-7184a60799a5ec6b
-    - description: Set Utc Now.
-      source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/PlatformTenantWebApplicationFactory.cs
-      source_snapshot_id: SRC-341ddd0670027e0a
-    - description: Create Access Token.
-      source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/PlatformTenantWebApplicationFactory.cs
-      source_snapshot_id: SRC-8573c875447bca04
+    composed_assertion_steps: []
     rounds:
     - round: 1
       result: Passed
@@ -11087,20 +10917,25 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: Corrected disposable platform_tenant_db_test; full 24-case scope rerun.
+    - round: 3
+      result: Passed
+      test_date: "2026-10-11"
+      tester: Automated Test Runner
+      note: "Focused SQLite TestServer verification after tenant data-export removal."
     class_name: TenantFeatureSettingsApiTests
-    function_name: Existing Mutations Require Their Own Permission Not Read Permission
+    function_name: "ExistingMutations RequireTheirOwnPermission NotReadPermission"
     sheet_name_hint: Platform - Tenant Feature Setti
     procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Invoke production operation with arranged inputs: .HandleAsync(new PlatformSubscriptionPaymentVerified('
-    - Read response and, for writes, persisted rows; check expected observations below.
+    - Arrange the isolated SQLite TestServer and the identities/entities specified in scenario_source.
+    - Send the listed authenticated API requests and simulate the controlled dependency results.
+    - Read responses and persisted state; verify expected_results.
     expected_results:
-    - 'Observed equality: HttpStatusCode.Forbidden, denied.StatusCode.'
-    - 'Required predicate: Assert.True(allowed.StatusCode == operation.Expected, await allowed.Content.ReadAsStringAsync()).'
+    - "Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);"
+    - "Assert.True(allowed.StatusCode == operation.Expected, await allowed.Content.ReadAsStringAsync());"
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
     round_2: Recorded in rounds
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
+    round_3: Recorded in rounds
+    test_source_revision: "Current uncommitted source; verified after export removal"
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
       resolve within source_snapshots. No external repository lookup needed.
   - test_case_id: PLT-IT-023
@@ -11251,10 +11086,8 @@ services:
     service_code: PLT
     feature: Tenant Operations
     requirement_area: Tenant Operations
-    test_requirement: 'Verify overrides Usage Lifecycle Support And Export Preserve Tenant History And Scope. Required observable result: Required
-      predicate: Assert.True(featureOverride.IsEnabled).'
-    description: 'Verify overrides Usage Lifecycle Support And Export Preserve Tenant History And Scope. Required observable result: Required
-      predicate: Assert.True(featureOverride.IsEnabled).'
+    test_requirement: "Verify purchased rights cannot be changed by legacy tenant overrides; usage, scoped support and closure history remain available."
+    description: "Verify purchased rights cannot be changed by legacy tenant overrides; usage, scoped support and closure history remain available."
     preconditions:
     - Use PlatformTenantWebApplicationFactory with real RS256 validation and controlled live-IAM responses. Default persistence is test SQLite;
       explicit PostgreSQL scopes require ConnectionStrings__DefaultConnection targeting disposable platform_tenant_db_test and own random schemas.
@@ -11270,61 +11103,62 @@ services:
     result: Passed
     verification_status: VERIFIED
     failure_or_unverified_reason: null
-    notes: Primary level follows dependencies, not project folder. Keys/tokens/credentials here are synthetic/generated test data; no external
-      provider acceptance claimed.
-    source_test_name: BizConnect.PlatformTenant.IntegrationTests.TenantOperationsApiTests.OverridesUsageLifecycleSupportAndExport_PreserveTenantHistoryAndScope
+    notes: "Export-specific assertions removed; remaining invariants verified in SQLite TestServer. Historical rounds retained."
+    source_test_name: BizConnect.PlatformTenant.IntegrationTests.TenantOperationsApiTests.PurchasedPlanUsageLifecycleSupport_PreserveTenantHistoryAndScope
     source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/TenantOperationsApiTests.cs
-    source_test_line: 23
+    source_test_line: 26
     source_branch: feature/integration_BackendCoreExperiences-final
-    source_commit: 6e07ce759653a6a2b3b1506dc5e8c36992b605b7
+    source_commit: null
     runner_data_row: null
-    evidence: .artifacts/report5-test-curation/PLT-final/Platform-corrected_net8.0_20261007204020.trx
+    evidence: .artifacts/export-removal/test-results/export-colors.trx
     production_source_path: null
     scenario_source: |-
-      [Fact]
-          [Trait("Category", "Critical")]
-          public async Task OverridesUsageLifecycleSupportAndExport_PreserveTenantHistoryAndScope()
+          public async Task PurchasedPlanUsageLifecycleSupport_PreserveTenantHistoryAndScope()
           {
               await using var factory = new PlatformTenantWebApplicationFactory(useRelationalDatabase: true);
               factory.Clock.SetUtcNow(Now);
               var applicantId = Guid.NewGuid();
-              using var applicant = factory.CreateAuthenticatedClient(accountId: applicantId);
+              using var applicant = factory.CreateAuthenticatedClient(superAdmin: true, accountId: applicantId);
               using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
-              var setup = await CreateActiveTenantAsync(factory, applicant, admin);
+              var setup = await CreateActiveTenantAsync(factory, applicant, admin, featureEnabled: true);
               using var tenantAdmin = factory.CreateAuthenticatedClient(
                   accountId: applicantId, tenantId: setup.TenantId, role: "ASSOCIATION_ADMIN");
               using var wrongTenant = factory.CreateAuthenticatedClient(
                   tenantId: Guid.NewGuid(), role: "ASSOCIATION_ADMIN");
 
-              var featureOverride = await PostCreatedAsync<TenantFeatureOverrideResponse>(
-                  admin,
-                  $"/api/admin/tenants/{setup.TenantId}/feature-overrides",
-                  new CreateFeatureOverrideRequest(
-                      setup.FeatureId, true, "Controlled trial", Now, Now.AddDays(14)));
-              var quotaOverride = await PostCreatedAsync<TenantQuotaOverrideResponse>(
-                  admin,
-                  $"/api/admin/tenants/{setup.TenantId}/quota-overrides",
-                  new CreateQuotaOverrideRequest(
-                      setup.QuotaId, 200m, "Temporary capacity", Now, Now.AddDays(14)));
-              Assert.True(featureOverride.IsEnabled);
-              Assert.Equal(200m, quotaOverride.LimitValue);
-
-              using var overlapping = await admin.PostAsJsonAsync(
-                  $"/api/admin/tenants/{setup.TenantId}/feature-overrides",
-                  new CreateFeatureOverrideRequest(
-                      setup.FeatureId, false, "Overlap", Now.AddDays(1), Now.AddDays(2)),
-                  JsonOptions);
-              Assert.Equal(HttpStatusCode.Conflict, overlapping.StatusCode);
+              // Legacy rows remain readable as history, but cannot change purchased rights.
+              await using (var scope = factory.Services.CreateAsyncScope())
+              {
+                  var legacyDb = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+                  legacyDb.Add(BizConnect.PlatformTenant.Domain.Entities.TenantFeatureOverride.Create(
+                      setup.TenantId, setup.FeatureId, false, "Historical restriction", Now, Now.AddDays(14), Guid.NewGuid(), Now));
+                  legacyDb.Add(BizConnect.PlatformTenant.Domain.Entities.TenantQuotaOverride.Create(
+                      setup.TenantId, setup.QuotaId, 200m, "Historical capacity", Now, Now.AddDays(14), Guid.NewGuid(), Now));
+                  await legacyDb.SaveChangesAsync();
+              }
+              foreach (var area in new[] { "feature-overrides", "quota-overrides" })
+              {
+                  var route = $"/api/admin/tenants/{setup.TenantId}/{area}";
+                  using var read = await admin.GetAsync(route);
+                  using var create = await admin.PostAsJsonAsync(route, new { }, JsonOptions);
+                  using var expire = await admin.PostAsync($"{route}/{Guid.NewGuid()}/expire", null);
+                  Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
+                  Assert.Equal(HttpStatusCode.NotFound, create.StatusCode);
+                  Assert.Equal(HttpStatusCode.NotFound, expire.StatusCode);
+              }
 
               var entitlements = await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>(
                   $"/api/tenants/{setup.TenantId}/entitlements", JsonOptions);
               var effectiveFeature = Assert.Single(entitlements!.Features);
               Assert.True(entitlements.TenantOperational);
               Assert.True(effectiveFeature.IsEnabled);
-              Assert.Equal("OVERRIDE", effectiveFeature.Source);
+              Assert.Equal("PLAN", effectiveFeature.Source);
+              Assert.Null(effectiveFeature.OverrideId);
               var quotas = await tenantAdmin.GetFromJsonAsync<EffectiveQuotasResponse>(
                   $"/api/tenants/{setup.TenantId}/quotas", JsonOptions);
-              Assert.Equal(200m, Assert.Single(quotas!.Quotas).LimitValue);
+              Assert.Equal(100m, Assert.Single(quotas!.Quotas).LimitValue);
+              Assert.Equal("PLAN", Assert.Single(quotas.Quotas).Source);
+              Assert.Null(Assert.Single(quotas.Quotas).OverrideId);
               using var wrongTenantRead = await wrongTenant.GetAsync(
                   $"/api/tenants/{setup.TenantId}/entitlements");
               Assert.Equal(HttpStatusCode.Forbidden, wrongTenantRead.StatusCode);
@@ -11338,7 +11172,7 @@ services:
               }
               var usage = await tenantAdmin.GetFromJsonAsync<TenantUsageResponse[]>(
                   $"/api/tenants/{setup.TenantId}/usage?quotaId={setup.QuotaId}", JsonOptions);
-              Assert.Equal(75m, Assert.Single(usage!).PercentageUsed);
+              Assert.Equal(150m, Assert.Single(usage!).PercentageUsed);
 
               var support = await PostCreatedAsync<SupportRequestResponse>(
                   tenantAdmin,
@@ -11372,57 +11206,19 @@ services:
                           Now.AddMinutes(2), CancellationToken.None));
               }
 
-              Assert.Equal(TenantStatus.SUSPENDED, (await PostOkAsync<TenantLifecycleResponse>(
-                  admin, $"/api/admin/tenants/{setup.TenantId}/suspend",
-                  new TenantLifecycleRequest("Compliance review"))).Status);
-              using var suspendedMutation = await tenantAdmin.PutAsJsonAsync(
-                  $"/api/tenants/{setup.TenantId}/profile",
-                  new UpdateTenantProfileRequest("Blocked", null, null, null, null, null, null),
-                  JsonOptions);
-              Assert.Equal(HttpStatusCode.Conflict, suspendedMutation.StatusCode);
-              var suspendedEntitlements = await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>(
-                  $"/api/tenants/{setup.TenantId}/entitlements", JsonOptions);
-              Assert.False(suspendedEntitlements!.TenantOperational);
-              Assert.Equal(TenantStatus.ACTIVE, (await PostOkAsync<TenantLifecycleResponse>(
-                  admin, $"/api/admin/tenants/{setup.TenantId}/reactivate",
-                  new TenantLifecycleRequest("Review completed"))).Status);
               Assert.Equal(TenantStatus.CLOSING, (await PostOkAsync<TenantLifecycleResponse>(
-                  admin, $"/api/admin/tenants/{setup.TenantId}/start-closing",
-                  new TenantLifecycleRequest("Tenant requested closure"))).Status);
+                  admin, $"/api/admin/tenants/{setup.TenantId}/start-closing", new { })).Status);
+              using var closingMutation = await tenantAdmin.PutAsJsonAsync(
+                  $"/api/tenants/{setup.TenantId}/profile",
+                  new UpdateTenantProfileRequest("Blocked", null, null, null, null, null, null), JsonOptions);
+              Assert.Equal(HttpStatusCode.Conflict, closingMutation.StatusCode);
+              var closingEntitlements = await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>(
+                  $"/api/tenants/{setup.TenantId}/entitlements", JsonOptions);
+              Assert.False(closingEntitlements!.TenantOperational);
 
-              var export = await PostCreatedAsync<TenantExportPackageResponse>(
-                  tenantAdmin,
-                  $"/api/tenants/{setup.TenantId}/exports",
-                  body: null);
-              using var requestedExportClose = await admin.PostAsJsonAsync(
-                  $"/api/admin/tenants/{setup.TenantId}/close",
-                  new TenantLifecycleRequest("Decommission complete"), JsonOptions);
-              Assert.Equal(HttpStatusCode.Conflict, requestedExportClose.StatusCode);
-              await using (var exportScope = factory.Services.CreateAsyncScope())
-              {
-                  await exportScope.ServiceProvider.GetRequiredService<ITenantExportProcessor>()
-                      .StartAsync(export.ExportPackageId, CancellationToken.None);
-              }
-              using var blockedClose = await admin.PostAsJsonAsync(
-                  $"/api/admin/tenants/{setup.TenantId}/close",
-                  new TenantLifecycleRequest("Decommission complete"), JsonOptions);
-              Assert.Equal(HttpStatusCode.Conflict, blockedClose.StatusCode);
-              await using (var exportScope = factory.Services.CreateAsyncScope())
-              {
-                  await exportScope.ServiceProvider.GetRequiredService<ITenantExportProcessor>()
-                      .CompleteAsync(
-                          export.ExportPackageId,
-                          new CompleteTenantExportPackage(
-                              $"tenant-exports/{setup.TenantId}/{export.ExportPackageId}.zip",
-                              new string('a', 64),
-                              25,
-                              Now.AddMinutes(10),
-                              Now.AddDays(7)),
-                          CancellationToken.None);
-              }
               var closed = await PostOkAsync<TenantLifecycleResponse>(
                   admin, $"/api/admin/tenants/{setup.TenantId}/close",
-                  new TenantLifecycleRequest("Decommission complete"));
+                  new { });
               Assert.Equal(TenantStatus.CLOSED, closed.Status);
               Assert.NotNull(closed.ClosedAt);
               var closedCurrent = await tenantAdmin.GetFromJsonAsync<SubscriptionResponse>(
@@ -11431,14 +11227,6 @@ services:
               Assert.False((await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>(
                   $"/api/tenants/{setup.TenantId}/entitlements", JsonOptions))!.TenantOperational);
 
-              using var closedOverride = await admin.PostAsJsonAsync(
-                  $"/api/admin/tenants/{setup.TenantId}/quota-overrides",
-                  new CreateQuotaOverrideRequest(
-                      setup.QuotaId, 300m, "Not allowed", Now.AddDays(1), null), JsonOptions);
-              Assert.Equal(HttpStatusCode.Conflict, closedOverride.StatusCode);
-              using var closedExport = await tenantAdmin.PostAsync(
-                  $"/api/tenants/{setup.TenantId}/exports", content: null);
-              Assert.Equal(HttpStatusCode.Conflict, closedExport.StatusCode);
               var historicalUsage = await tenantAdmin.GetFromJsonAsync<TenantUsageResponse[]>(
                   $"/api/tenants/{setup.TenantId}/usage", JsonOptions);
               Assert.Single(historicalUsage!);
@@ -11450,21 +11238,8 @@ services:
               Assert.Equal(1, await db.TenantUsageSnapshots.CountAsync());
               Assert.Equal(1, await db.SupportRequests.CountAsync());
               Assert.Equal(1, await db.SupportAccessGrants.CountAsync());
-              Assert.Equal(1, await db.TenantExportPackages.CountAsync());
           }
-    composed_assertion_steps:
-    - description: Set Utc Now.
-      source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/PlatformTenantWebApplicationFactory.cs
-      source_snapshot_id: SRC-341ddd0670027e0a
-    - description: Create Authenticated Client.
-      source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/PlatformTenantWebApplicationFactory.cs
-      source_snapshot_id: SRC-9983135c110a4a53
-    - description: Create Active Tenant Async.
-      source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/TenantOperationsApiTests.cs
-      source_snapshot_id: SRC-7184a60799a5ec6b
-    - description: Create Access Token.
-      source_test_path: services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/PlatformTenantWebApplicationFactory.cs
-      source_snapshot_id: SRC-8573c875447bca04
+    composed_assertion_steps: []
     rounds:
     - round: 1
       result: Passed
@@ -11476,59 +11251,51 @@ services:
       test_date: '2026-10-07'
       tester: Automated Test Runner
       note: Corrected disposable platform_tenant_db_test; full 24-case scope rerun.
+    - round: 3
+      result: Passed
+      test_date: "2026-10-11"
+      tester: Automated Test Runner
+      note: "Focused SQLite TestServer verification after tenant data-export removal."
     class_name: TenantOperationsApiTests
-    function_name: Overrides Usage Lifecycle Support And Export Preserve Tenant History And Scope
+    function_name: "PurchasedPlanUsageLifecycleSupport PreserveTenantHistoryAndScope"
     sheet_name_hint: Platform - Tenant Operations
     procedure:
-    - Prepare stated isolated environment and arrange fixture identities/entities below.
-    - 'Invoke production operation with arranged inputs: .HandleAsync(new PlatformSubscriptionPaymentVerified('
-    - Read response and, for writes, persisted rows; check expected observations below.
+    - Arrange the isolated SQLite TestServer and the identities/entities specified in scenario_source.
+    - Send the listed authenticated API requests and simulate the controlled dependency results.
+    - Read responses and persisted state; verify expected_results.
     expected_results:
-    - 'Required predicate: Assert.True(featureOverride.IsEnabled).'
-    - 'Observed equality: 200m, quotaOverride.LimitValue.'
-    - 'Observed equality: HttpStatusCode.Conflict, overlapping.StatusCode.'
-    - 'Exactly one matching record/value: entitlements!.Features.'
-    - 'Required predicate: Assert.True(entitlements.TenantOperational).'
-    - 'Required predicate: Assert.True(effectiveFeature.IsEnabled).'
-    - 'Observed equality: "OVERRIDE", effectiveFeature.Source.'
-    - 'Observed equality: 200m, Assert.Single(quotas!.Quotas).LimitValue.'
-    - 'Exactly one matching record/value: quotas!.Quotas.'
-    - 'Observed equality: HttpStatusCode.Forbidden, wrongTenantRead.StatusCode.'
-    - 'Observed equality: 75m, Assert.Single(usage!).PercentageUsed.'
-    - 'Exactly one matching record/value: usage!.'
-    - 'No matching records/values: support.AccessGrants.'
-    - 'Required predicate: Assert.True(await access.IsSupportAccessGrantedAsync( supportAccountId, setup.TenantId, SupportAccessScopes.TenantSupportDiagnostics,
-      Now.AddMinutes(1), CancellationToken.None)).'
-    - 'Required predicate: Assert.False(await revokedScope.ServiceProvider.GetRequiredService<ISupportAccessService>() .IsSupportAccessGrantedAsync(
-      supportAccountId, setup.TenantId, SupportAccessScopes.TenantSupportDiagnostics, Now.AddMinutes(2), CancellationToken.None)).'
-    - 'Observed equality: TenantStatus.SUSPENDED, (await PostOkAsync<TenantLifecycleResponse>( admin, $"/api/admin/tenants/{setup.TenantId}/suspend",
-      new TenantLifecycleRequest("Compliance review"))).Status.'
-    - 'Observed equality: HttpStatusCode.Conflict, suspendedMutation.StatusCode.'
-    - 'Required predicate: Assert.False(suspendedEntitlements!.TenantOperational).'
-    - 'Observed equality: TenantStatus.ACTIVE, (await PostOkAsync<TenantLifecycleResponse>( admin, $"/api/admin/tenants/{setup.TenantId}/reactivate",
-      new TenantLifecycleRequest("Review completed"))).Status.'
-    - 'Observed equality: TenantStatus.CLOSING, (await PostOkAsync<TenantLifecycleResponse>( admin, $"/api/admin/tenants/{setup.TenantId}/start-closing",
-      new TenantLifecycleRequest("Tenant requested closure"))).Status.'
-    - 'Observed equality: HttpStatusCode.Conflict, requestedExportClose.StatusCode.'
-    - 'Observed equality: HttpStatusCode.Conflict, blockedClose.StatusCode.'
-    - 'Observed equality: TenantStatus.CLOSED, closed.Status.'
-    - 'Required predicate: Assert.NotNull(closed.ClosedAt).'
-    - 'Required predicate: Assert.False(closedCurrent!.TenantOperational).'
-    - 'Required predicate: Assert.False((await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>( $"/api/tenants/{setup.TenantId}/entitlements",
-      JsonOptions))!.TenantOperational).'
-    - 'Observed equality: HttpStatusCode.Conflict, closedOverride.StatusCode.'
-    - 'Observed equality: HttpStatusCode.Conflict, closedExport.StatusCode.'
-    - 'Exactly one matching record/value: historicalUsage!.'
-    - 'Observed equality: 1, await db.TenantFeatureOverrides.CountAsync().'
-    - 'Observed equality: 1, await db.TenantQuotaOverrides.CountAsync().'
-    - 'Observed equality: 1, await db.TenantUsageSnapshots.CountAsync().'
-    - 'Observed equality: 1, await db.SupportRequests.CountAsync().'
-    - 'Observed equality: 1, await db.SupportAccessGrants.CountAsync().'
-    - 'Observed equality: 1, await db.TenantExportPackages.CountAsync().'
+    - "Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);"
+    - "Assert.Equal(HttpStatusCode.NotFound, create.StatusCode);"
+    - "Assert.Equal(HttpStatusCode.NotFound, expire.StatusCode);"
+    - "Assert.True(entitlements.TenantOperational);"
+    - "Assert.True(effectiveFeature.IsEnabled);"
+    - "Assert.Equal(\"PLAN\", effectiveFeature.Source);"
+    - "Assert.Null(effectiveFeature.OverrideId);"
+    - "Assert.Equal(100m, Assert.Single(quotas!.Quotas).LimitValue);"
+    - "Assert.Equal(\"PLAN\", Assert.Single(quotas.Quotas).Source);"
+    - "Assert.Null(Assert.Single(quotas.Quotas).OverrideId);"
+    - "Assert.Equal(HttpStatusCode.Forbidden, wrongTenantRead.StatusCode);"
+    - "Assert.Equal(150m, Assert.Single(usage!).PercentageUsed);"
+    - "Assert.Empty(support.AccessGrants);"
+    - "Assert.True(await access.IsSupportAccessGrantedAsync("
+    - "Assert.False(await revokedScope.ServiceProvider.GetRequiredService<ISupportAccessService>()"
+    - "Assert.Equal(TenantStatus.CLOSING, (await PostOkAsync<TenantLifecycleResponse>("
+    - "Assert.Equal(HttpStatusCode.Conflict, closingMutation.StatusCode);"
+    - "Assert.False(closingEntitlements!.TenantOperational);"
+    - "Assert.Equal(TenantStatus.CLOSED, closed.Status);"
+    - "Assert.NotNull(closed.ClosedAt);"
+    - "Assert.False(closedCurrent!.TenantOperational);"
+    - "Assert.False((await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>("
+    - "Assert.Single(historicalUsage!);"
+    - "Assert.Equal(1, await db.TenantFeatureOverrides.CountAsync());"
+    - "Assert.Equal(1, await db.TenantQuotaOverrides.CountAsync());"
+    - "Assert.Equal(1, await db.TenantUsageSnapshots.CountAsync());"
+    - "Assert.Equal(1, await db.SupportRequests.CountAsync());"
+    - "Assert.Equal(1, await db.SupportAccessGrants.CountAsync());"
     test_case_classification_basis: Primary level reflects actual dependencies; one runner case may protect multiple functions/invariants.
     round_2: Recorded in rounds
-    round_3: null
-    test_source_revision: Pinned unchanged source commit
+    round_3: Recorded in rounds
+    test_source_revision: "Current uncommitted source; verified after export removal"
     source_context_policy: Procedure and expected results include composed invariants; exact runner body is in scenario_source and called helpers
       resolve within source_snapshots. No external repository lookup needed.
   test_source_branch: feature/integration_BackendCoreExperiences-final
@@ -37490,25 +37257,25 @@ services:
   test_source_revision: Unchanged pinned source
 statistics:
   total:
-    passed: 255
+    passed: 254
     failed: 1
-    pending: 0
+    pending: 1
     na: 0
     skipped: 0
-    not_verified: 0
+    not_verified: 1
     total_reportable_cases: 256
   primary_levels:
     UNIT: 49
     INTEGRATION: 207
     SYSTEM: 0
     ACCEPTANCE: 0
-  executed_reportable_cases: 256
-  test_execution_coverage_percent: 100.0
-  test_successful_coverage_percent: 99.609375
+  executed_reportable_cases: 255
+  test_execution_coverage_percent: 99.609375
+  test_successful_coverage_percent: 99.6078431372549
   code_coverage_percent: null
-  not_verified_definition: Overlapping qualification; zero unverified current catalog cases. Existing unrelated
-    failed AI result retained.
-  result_count_equation: 255 Passed + 1 Failed + 0 Pending + 0 Skipped + 0 N/A = 256
+  not_verified_definition: Overlapping qualification; one replacement PostgreSQL catalog case is pending/not verified. Historical unrelated AI
+    failure remains unchanged.
+  result_count_equation: 254 Passed + 1 Failed + 1 Pending + 0 Skipped + 0 N/A = 256
 unit_function_list:
 - function_code: IAM-FN-F2C8B8BC
   service_code: IAM

@@ -5,5 +5,4 @@ using MediatR;
 namespace BizConnect.PlatformTenant.Application.Features.AdminTenantOperations.Commands.Close;
 
 public sealed record CloseCommand(
-    Guid TenantId,
-    TenantLifecycleRequest Request) : ICommand<TenantLifecycleResponse>;
+    Guid TenantId) : ICommand<TenantLifecycleResponse>;
