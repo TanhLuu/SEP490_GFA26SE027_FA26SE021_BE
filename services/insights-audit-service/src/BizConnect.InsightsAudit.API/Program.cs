@@ -13,7 +13,7 @@ builder.Services.AddControllers().AddJsonOptions(o=>o.JsonSerializerOptions.Unma
     o.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement{{new Microsoft.OpenApi.Models.OpenApiSecurityScheme{Reference=new(){Type=Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,Id="Bearer"}},Array.Empty<string>()}});
 });builder.Services.AddProblemDetails();
 builder.Services.AddApplication();builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddTrustedAuthentication();builder.Services.AddHostedService<ExportWorker>();
+builder.Services.AddTrustedAuthentication();builder.Services.AddHostedService<ExportWorker>();builder.Services.AddHostedService<OwnerSyncWorker>();
 builder.Services.AddHealthChecks().AddCheck<DatabaseReadiness>("owned_database",tags:["ready"]);
 var app=builder.Build();
 if(args.Contains("database-migrate",StringComparer.Ordinal)) {

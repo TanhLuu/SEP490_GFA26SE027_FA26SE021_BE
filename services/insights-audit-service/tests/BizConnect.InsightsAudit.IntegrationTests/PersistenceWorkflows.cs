@@ -16,7 +16,7 @@ public sealed class PersistenceWorkflows(DatabaseFixture f)
         await using var db=f.Open();
         var shape=await db.Database.SqlQueryRaw<int>("SELECT COUNT(*)::int AS \"Value\" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'").SingleAsync();Assert.Equal(86,shape);
         await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);
-        Assert.Equal(18,await db.MetricDefinitions.CountAsync());
+        Assert.Equal(20,await db.MetricDefinitions.CountAsync());
         Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());
         Assert.False(await db.Database.SqlQueryRaw<bool>("SELECT rolsuper AS \"Value\" FROM pg_roles WHERE rolname=current_user").SingleAsync());
         var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);

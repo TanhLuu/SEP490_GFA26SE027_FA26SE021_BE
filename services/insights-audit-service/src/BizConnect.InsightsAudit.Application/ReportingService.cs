@@ -2,7 +2,7 @@ using BizConnect.InsightsAudit.Domain;
 using BizConnect.InsightsAudit.Domain.Entities;
 using MediatR;
 namespace BizConnect.InsightsAudit.Application;
-public sealed class ReportingService(ICurrentActor actor, IReportingStore store) :
+public sealed class ReportingService(ICurrentActor actor, IReportingStore store, IInsightsPackagePolicy? packagePolicy = null) :
     IRequestHandler<SearchAudit,PageResult<AuditEvent>>, IRequestHandler<GetReport,ReportResult>,
     IRequestHandler<GetRisks,PageResult<EngagementRiskProjection>>, IRequestHandler<QueueExport,ExportStatus>,
     IRequestHandler<GetExport,ExportStatus>, IRequestHandler<DownloadExport,ExportDownload>
@@ -21,7 +21,7 @@ public sealed class ReportingService(ICurrentActor actor, IReportingStore store)
     {
         var id=Authorize(request.TenantId,"INSIGHTS_AUDIT_READ"); Validate(request.Filter);
         var result=await store.SearchAsync(request.TenantId,request.Filter,ct);
-        if(actor.Role=="SUPER_ADMIN") await store.PrivilegedAsync(id,request.TenantId,"AUDIT_SEARCH",null,request.Correlation,ct);
+        if(actor.Role=="SUPER_ADMIN" && request.TenantId is not null) await store.PrivilegedAsync(id,request.TenantId,"AUDIT_SEARCH",null,request.Correlation,ct);
         return result;
     }
     public Task<ReportResult> Handle(GetReport request,CancellationToken ct)
@@ -41,6 +41,8 @@ public sealed class ReportingService(ICurrentActor actor, IReportingStore store)
             ReportingCatalog.Validate(request.Report.ReportCode,request.Report.Period);
             ReportingRules.Require(request.Report.ReportCode!="PLATFORM" || actor.Role=="SUPER_ADMIN","FORBIDDEN",403);
             ReportingRules.Require(request.Report.Format is "CSV" or "XLSX" or "PDF","FORMAT_NOT_SUPPORTED");
+            var report = await store.ReportAsync(request.TenantId, request.Report.ReportCode, request.Report.Period, ct);
+            ReportingRules.Require(report.Current.Count > 0 && report.Availability is "OBSERVED_DATA" or "LATEST_AI_PROJECTION", "REPORT_DATA_UNAVAILABLE", 409);
         } else { Authorize(request.TenantId,"INSIGHTS_AUDIT_READ"); Validate(request.Audit!); }
         var job=await store.QueueAsync(request.TenantId,id,request.Report,request.Audit,ct,request.Correlation);
         return job;
@@ -56,6 +58,10 @@ public sealed class ReportingService(ICurrentActor actor, IReportingStore store)
         // Recheck the current permission for the stored report family, including finance.
         var job=await store.StatusAsync(request.Id,request.Audit,request.TenantId,id,ct) ?? throw new InsightsFailure(404,"EXPORT_NOT_FOUND");
         Authorize(request.TenantId,request.Audit?"INSIGHTS_AUDIT_READ":job.Kind=="PAYMENT"?"INSIGHTS_FINANCIAL_READ":"INSIGHTS_REPORT_READ");
+        if (request.TenantId is { } tenant && job.Kind == "ENGAGEMENT") {
+            ReportingRules.Require(packagePolicy is not null, "PACKAGE_DEPENDENCY_UNAVAILABLE", 503);
+            await packagePolicy!.RequireAsync(tenant, "ADVANCED_ANALYTICS", ct);
+        }
         return await store.DownloadAsync(request.Id,request.Audit,request.TenantId,id,ct);
     }
     public static void Validate(AuditFilter f)
