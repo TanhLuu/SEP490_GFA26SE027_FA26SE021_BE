@@ -19,6 +19,13 @@ public sealed class AuthenticationController(IMediator mediator, ICurrentAccount
     [ProducesResponseType<TokenPair>(200)]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
         => Ok(await mediator.Send(new LoginCommand(request, HttpContext.Connection.RemoteIpAddress), ct));
+    [HttpPost("initial-password"), AllowAnonymous, EnableRateLimiting("iam-login")]
+    [ProducesResponseType(204)]
+    public async Task<IActionResult> InitialPassword(InitialPasswordRequest request, CancellationToken ct)
+    {
+        await mediator.Send(new BizConnect.IAM.Application.Features.Authentication.Commands.CompleteInitialPassword.CompleteInitialPasswordCommand(request), ct);
+        return NoContent();
+    }
     [HttpPost("refresh"), AllowAnonymous, EnableRateLimiting("iam-refresh")]
     public Task<TokenPair> Refresh(RefreshRequest request, CancellationToken ct)
         => mediator.Send(new RefreshSessionCommand(request), ct);

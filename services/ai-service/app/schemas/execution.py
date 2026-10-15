@@ -38,8 +38,19 @@ class ExecutionRequest(BaseModel):
 
 
 @dataclass(frozen=True)
+class ContextCitation:
+    source_type: str
+    external_source_id: str
+    external_document_id: str
+    title: str | None
+    excerpt: str = field(repr=False)
+    score: float
+    source_version: str
+
+
+@dataclass(frozen=True)
 class ExecutionResult:
-    execution_id: UUID
+    execution_id: UUID | None
     status: ExecutionStatus
     provider_id: UUID | None
     model_id: UUID | None
@@ -51,3 +62,6 @@ class ExecutionResult:
     error_code: str | None = None
     retrieved_chunk_count: int | None = None
     history_message_count_used: int | None = None
+    citations: tuple[ContextCitation, ...] = field(default=(), repr=False)
+    no_evidence: bool = False
+    embedding_identity: str | None = field(default=None, repr=False)

@@ -1,7 +1,7 @@
 from app.application.features.admin.commands import DeleteModelCommand, DeleteProviderCommand, PutModelCommand, PutProviderCommand, TestConnectionCommand
-from app.application.features.admin.queries import GetStatisticsQuery, GetTenantModelPolicyQuery, GetTokenUsageQuery, ListModelsQuery, ListProvidersQuery
+from app.application.features.admin.queries import AvailableModelsQuery, GetStatisticsQuery, GetTenantModelPolicyQuery, GetTokenUsageQuery, ListAdaptersQuery, ListModelsQuery, ListProvidersQuery
 from app.application.features.admin.handlers import (
-    GetTokenUsageQueryHandler,
+    AvailableModelsQueryHandler, GetTokenUsageQueryHandler, ListAdaptersQueryHandler,
     ListModelsQueryHandler, ListProvidersQueryHandler, PutModelCommandHandler, PutProviderCommandHandler,
     GetStatisticsQueryHandler, TestConnectionCommandHandler, GetTenantModelPolicyQueryHandler,
     DeleteModelCommandHandler, DeleteProviderCommandHandler,
@@ -42,6 +42,11 @@ def response(call, value):
     return JSONResponse(jsonable_encoder(value), headers={"X-Correlation-Id": call.correlation_id, "Cache-Control": "no-store"})
 
 
+@router.get("/adapters")
+async def adapters(request: Request, call: Call):
+    return response(call, await ListAdaptersQueryHandler(request.app.state.database, request.app.state.settings).handle(ListAdaptersQuery()))
+
+
 @router.get("/providers")
 async def providers(request: Request, call: Call):
     return response(call, await ListProvidersQueryHandler(request.app.state.database, request.app.state.settings).handle(ListProvidersQuery()))
@@ -60,6 +65,11 @@ async def models(request: Request, call: Call):
 @router.post("/providers/{provider_code}/test")
 async def test_provider(provider_code: CodePath, request: Request, call: Call):
     return response(call, await TestConnectionCommandHandler(request.app.state.database, request.app.state.settings).handle(TestConnectionCommand(provider_code)))
+
+
+@router.get("/providers/{provider_code}/available-models")
+async def available_models(provider_code: CodePath, request: Request, call: Call):
+    return response(call, await AvailableModelsQueryHandler(request.app.state.database, request.app.state.settings).handle(AvailableModelsQuery(provider_code)))
 
 
 @router.post("/models/{model_code}/test")

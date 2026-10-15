@@ -17,7 +17,7 @@ public sealed class GrpcReconciliationTests
     }
 
     [Fact]
-    public async Task PlatformAuditRefreshCoalescesConcurrentReadsAndPreservesLastSuccessOnSourceRejection()
+    public async Task AuditRefreshCoalescesConcurrentReadsAndPreservesLastSuccessOnSourceRejection()
     {
         var path = Path.GetTempFileName(); using var rsa = RSA.Create(2048);
         await File.WriteAllTextAsync(path, rsa.ExportPkcs8PrivateKeyPem());
@@ -36,20 +36,22 @@ public sealed class GrpcReconciliationTests
             var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> {
                 ["OwnerSync:platform-tenant-service:BaseUrl"] = "https://platform.local/",
                 ["OwnerSync:platform-tenant-service:AllowedAuthority"] = "platform.local",
+                ["OwnerSync:iam-service:BaseUrl"] = "https://iam.local/",
+                ["OwnerSync:iam-service:AllowedAuthority"] = "iam.local",
                 ["OwnerSync:Issuer"] = "tests", ["OwnerSync:KeyId"] = "tests", ["OwnerSync:PrivateKeyPath"] = path,
             }).Build();
             using var provider = new ServiceCollection().AddScoped(_ => new OwnerProjectionSync(http, config, null!, clock)).BuildServiceProvider();
-            using var refresh = new PlatformAuditRefresh(provider.GetRequiredService<IServiceScopeFactory>(), config, clock, NullLogger<PlatformAuditRefresh>.Instance);
-            var results = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => refresh.RefreshAsync(default)));
+            using var refresh = new AuditRefresh(provider.GetRequiredService<IServiceScopeFactory>(), config, clock, NullLogger<AuditRefresh>.Instance);
+            var results = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => refresh.RefreshAsync(null, default)));
             Assert.All(results, result => { Assert.Equal("UPDATED", result.Status); Assert.Equal(clock.Now, result.LastSynchronizedAt); });
-            Assert.Single(wire.Paths); // One authenticated evidence scan; no metric scan or REST retry.
+            Assert.Equal(2, wire.Paths.Count); // IAM and Platform evidence; no metric scan or REST retry.
             var lastSuccess = clock.Now;
             clock.Now = clock.Now.AddSeconds(6); rejected = true;
-            var failure = await refresh.RefreshAsync(default);
+            var failure = await refresh.RefreshAsync(null, default);
             Assert.Equal("UNAVAILABLE", failure.Status); Assert.Equal(lastSuccess, failure.LastSynchronizedAt);
-            Assert.Equal(2, wire.Paths.Count);
-            Assert.Equal(failure, await refresh.RefreshAsync(default));
-            Assert.Equal(2, wire.Paths.Count); // Failed reads coalesce too.
+            Assert.Equal(4, wire.Paths.Count);
+            Assert.Equal(failure, await refresh.RefreshAsync(null, default));
+            Assert.Equal(4, wire.Paths.Count); // Failed reads coalesce too.
         }
         finally { File.Delete(path); }
     }
@@ -58,9 +60,9 @@ public sealed class GrpcReconciliationTests
     public async Task UnconfiguredPlatformRefreshDoesNotResolveOwnerClientOrInventFreshness()
     {
         using var provider = new ServiceCollection().BuildServiceProvider();
-        using var refresh = new PlatformAuditRefresh(provider.GetRequiredService<IServiceScopeFactory>(),
-            new ConfigurationBuilder().Build(), TimeProvider.System, NullLogger<PlatformAuditRefresh>.Instance);
-        var result = await refresh.RefreshAsync(default);
+        using var refresh = new AuditRefresh(provider.GetRequiredService<IServiceScopeFactory>(),
+            new ConfigurationBuilder().Build(), TimeProvider.System, NullLogger<AuditRefresh>.Instance);
+        var result = await refresh.RefreshAsync(null, default);
         Assert.Equal("NOT_CONFIGURED", result.Status); Assert.Null(result.LastSynchronizedAt);
     }
 

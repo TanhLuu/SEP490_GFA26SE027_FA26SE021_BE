@@ -19,7 +19,8 @@ public sealed class OutboxRepository(B2BNetworkingDbContext db, IClock clock) : 
     public async Task<IReadOnlyList<OutboxMessage>> GetPendingAsync(int limit, CancellationToken cancellationToken)
     {
         if (limit is < 1 or > 100) throw new RequestFailure(400, "INVALID_OUTBOX_BATCH");
-        return await db.Outbox.AsNoTracking().Where(x => x.Status == "PENDING" || x.Status == "FAILED")
+        return await db.Outbox.AsNoTracking().Where(x => (x.Status == "PENDING" || x.Status == "FAILED")
+            && x.EventType != Integration.MemberBenefitReleaseQueue.EventType)
             .OrderBy(x => x.OccurredAt).ThenBy(x => x.EventId).Take(limit).ToListAsync(cancellationToken);
     }
     public async Task MarkPublishedAsync(Guid eventId, CancellationToken cancellationToken)

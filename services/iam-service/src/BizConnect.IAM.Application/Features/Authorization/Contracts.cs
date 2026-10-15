@@ -13,7 +13,8 @@ public sealed record RoleView(Guid RoleId, string Code, string Name, string? Des
     OwnerScopeType OwnerScopeType, Guid? OwnerScopeId, string Status, long Version);
 public sealed record AssignmentView(Guid AssignmentId, Guid AccountId, Guid RoleId, ScopeType TargetScopeType,
     Guid? TargetScopeId, string Status, DateTimeOffset EffectiveFrom, DateTimeOffset? ExpiresAt,
-    DateTimeOffset? RevokedAt, Guid? RevokedByAccountId, string? RevokeReason, string GrantSourceType, long Version);
+    DateTimeOffset? RevokedAt, Guid? RevokedByAccountId, string? RevokeReason, string GrantSourceType, long Version,
+    string? AccountName = null, string? RoleName = null, string? RevokedByAccountName = null);
 public sealed record Page<T>(IReadOnlyList<T> Items, int PageNumber, int PageSize, int Total);
 public sealed class CreateRoleRequest
 {
@@ -55,10 +56,8 @@ public static class IamAuthorizationCatalog
         new PermissionDefinition("iam.roles.read", true, ScopeType.PLATFORM, ScopeType.TENANT, ScopeType.COMPANY),
         new PermissionDefinition("iam.roles.manage", true, ScopeType.TENANT),
         new PermissionDefinition("iam.role_permissions.manage", true, ScopeType.TENANT),
-        new PermissionDefinition("iam.role_assignments.read", true, ScopeType.PLATFORM, ScopeType.TENANT, ScopeType.UNIT, ScopeType.COMPANY),
-        new PermissionDefinition("iam.role_assignments.manage", true, ScopeType.TENANT, ScopeType.UNIT),
-        new PermissionDefinition("iam.access_invitations.read", true, ScopeType.TENANT, ScopeType.UNIT),
-        new PermissionDefinition("iam.access_invitations.manage", true, ScopeType.TENANT, ScopeType.UNIT),
+        new PermissionDefinition("iam.role_assignments.read", true, ScopeType.PLATFORM, ScopeType.TENANT, ScopeType.COMPANY),
+        new PermissionDefinition("iam.role_assignments.manage", true, ScopeType.TENANT),
         new PermissionDefinition("iam.accounts.read", false, ScopeType.PLATFORM),
         new PermissionDefinition("iam.accounts.manage", false, ScopeType.PLATFORM),
         new PermissionDefinition("iam.sessions.force_revoke", false, ScopeType.PLATFORM),
@@ -66,8 +65,6 @@ public static class IamAuthorizationCatalog
         new PermissionDefinition("TENANT_PROFILE_UPDATE", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_BRANDING_READ", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_BRANDING_UPDATE", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_SETTING_READ", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_SETTING_UPDATE", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_FEATURE_READ", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_FEATURE_CONFIGURE", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_QUOTA_READ", true, ScopeType.TENANT),
@@ -81,8 +78,6 @@ public static class IamAuthorizationCatalog
         new PermissionDefinition("INSIGHTS_AUDIT_READ", true, ScopeType.PLATFORM, ScopeType.TENANT),
         new PermissionDefinition("INSIGHTS_FINANCIAL_READ", true, ScopeType.PLATFORM, ScopeType.TENANT),
         new PermissionDefinition("INSIGHTS_EXPORT", true, ScopeType.PLATFORM, ScopeType.TENANT),
-        new PermissionDefinition("B2B_OPPORTUNITY_MANAGE", true, ScopeType.TENANT),
-        new PermissionDefinition("B2B_INTRODUCTION_MANAGE", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_CONTENT_READ", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_CONTENT_MANAGE", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_SURVEY_READ", true, ScopeType.TENANT),

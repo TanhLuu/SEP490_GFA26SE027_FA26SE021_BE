@@ -12,7 +12,7 @@ using Xunit;
 namespace Reconciliation;
 public sealed class GrpcReconciliationTests
 {
-    private sealed class Actor(Guid tenant):ICurrentActor { public bool IsAuthenticated=>true;public Guid? AccountId=>Guid.NewGuid();public string? Role=>"ASSOCIATION_ADMIN";public IReadOnlySet<string> Permissions=>new HashSet<string>();public Guid? TenantId=>tenant;public Guid? UnitId=>null;public Guid? CompanyId=>null;public string? Scope=>"TENANT"; }
+    private sealed class Actor(Guid tenant):ICurrentActor { public bool IsAuthenticated=>true;public Guid? AccountId=>Guid.NewGuid();public string? Role=>"ASSOCIATION_ADMIN";public IReadOnlySet<string> Permissions=>new HashSet<string>();public Guid? TenantId=>tenant;public Guid? CompanyId=>null;public string? Scope=>"TENANT"; }
     private sealed class Environment:IHostEnvironment {public string EnvironmentName{get;set;}="Development";public string ApplicationName{get;set;}="test";public string ContentRootPath{get;set;}=".";public IFileProvider ContentRootFileProvider{get;set;}=new NullFileProvider();}
     [Theory] [InlineData(StatusCode.OK)] [InlineData(StatusCode.PermissionDenied)] [InlineData(StatusCode.Unauthenticated)] [InlineData(StatusCode.InvalidArgument)] [InlineData(StatusCode.FailedPrecondition)]
     public async Task Voting_rpc_preserves_capability_scope_and_terminal_rejection(StatusCode status)

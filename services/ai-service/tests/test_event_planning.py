@@ -174,7 +174,10 @@ async def test_event_planning_budget_idempotency_and_failure_workflow(tmp_path):
                 assert (await client.post(PATH, json=body, headers={**headers,"Idempotency-Key":"timeout"})).status_code == 504
                 async with database.sessions() as session:
                     execution = await session.scalar(select(AiExecution).where(AiExecution.idempotency_key == "timeout"))
-                assert (await saved(str(execution.id))).status == "RESERVED"
+                # Package-policy executions charge a possibly spent timeout as an estimate
+                # immediately (same rule as model failover) instead of waiting for stale recovery.
+                timed_out = await saved(str(execution.id))
+                assert timed_out.status == "FINALIZED" and timed_out.accounting_source == "ESTIMATED_RESERVATION"
                 calls = len(server.calls)
                 duplicate_failure = (await client.post(PATH, json=body, headers={**headers,"Idempotency-Key":"timeout"})).json()
                 assert duplicate_failure["duplicate"] and duplicate_failure["status"] == "FAILED" and duplicate_failure["proposal"] is None

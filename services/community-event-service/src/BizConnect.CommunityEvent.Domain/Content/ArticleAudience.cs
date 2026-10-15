@@ -15,7 +15,7 @@ public sealed class ArticleAudience
         ArgumentNullException.ThrowIfNull(target);
         ContentRules.Id(articleId);
         ContentRules.Id(target.AudienceId);
-        if (target.AudienceType is not ("ACCOUNT" or "COMPANY" or "MEMBERSHIP_TIER" or "ORGANIZATION_UNIT"))
+        if (target.AudienceType is not ("ACCOUNT" or "COMPANY" or "MEMBERSHIP_PACKAGE"))
             throw new ArgumentException("Invalid audience type.");
         return new ArticleAudience
         {

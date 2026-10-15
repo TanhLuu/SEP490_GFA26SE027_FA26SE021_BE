@@ -3,10 +3,8 @@ namespace BizConnect.PlatformTenant.Application.Support;
 public interface ISupportService
 {
     Task<SupportRequestResponse> CreateAsync(Guid tenantId, CreateSupportRequest request, CancellationToken cancellationToken);
-    Task<IReadOnlyList<SupportRequestResponse>> GetTenantRequestsAsync(Guid tenantId, CancellationToken cancellationToken);
     Task<SupportRequestResponse> GetTenantRequestAsync(Guid tenantId, Guid requestId, CancellationToken cancellationToken);
     Task<SupportRequestResponse> CancelAsync(Guid tenantId, Guid requestId, CancellationToken cancellationToken);
-    Task<IReadOnlyList<SupportRequestResponse>> GetAllAsync(CancellationToken cancellationToken);
     Task<SupportRequestResponse> GetByIdAsync(Guid requestId, CancellationToken cancellationToken);
     Task<SupportRequestResponse> StartAsync(Guid requestId, CancellationToken cancellationToken);
     Task<SupportRequestResponse> ResolveAsync(Guid requestId, CancellationToken cancellationToken);

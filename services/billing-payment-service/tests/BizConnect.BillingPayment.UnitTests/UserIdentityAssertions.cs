@@ -40,10 +40,9 @@ public sealed class UserIdentityAssertions
         foreach(var token in new[]{Token(issuer:"wrong"),Token(audience:"wrong"),Token(kid:"unknown"),Token(signer:wrong),Token(age:-1800),Token(age:1000),Token(algorithm:SecurityAlgorithms.RsaSha512),Token(sid:"not-guid"),"eyJhbGciOiJub25lIn0.e30."})
             Assert.Null(await verifier.VerifyAsync(token,default));
         Assert.Equal(calls,handler.Calls); // Invalid signatures never reach IAM.
-        foreach(var kind in new[]{"CUSTOM","UNIT","BUSINESS_OWNER"}) {
+        foreach(var kind in new[]{"CUSTOM","BUSINESS_OWNER"}) {
             handler.Role=kind=="BUSINESS_OWNER"?kind:"ASSOCIATION_ADMIN";handler.Kind=kind=="CUSTOM"?"CUSTOM":"SYSTEM";
-            if(kind=="UNIT"){context.HttpContext.Request.QueryString=new("?iamScopeType=UNIT&iamScopeId="+tenant);handler.Scope="UNIT";}
-            else {context.HttpContext.Request.QueryString=new("?iamScopeType=TENANT&iamScopeId="+tenant);handler.Scope="TENANT";}
+            context.HttpContext.Request.QueryString=new("?iamScopeType=TENANT&iamScopeId="+tenant);handler.Scope="TENANT";
             actor.SetVerifiedIdentity((await verifier.VerifyAsync(Token(),default))!);Assert.Equal(403,Assert.Throws<BillingException>(()=>actor.Association(tenant)).Status);
         }
         handler.Scope="TENANT";handler.Role="ASSOCIATION_ADMIN";handler.Kind="SYSTEM";

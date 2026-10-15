@@ -20,10 +20,6 @@ public sealed class TenantSupportRequestsController(IMediator mediator) : Contro
         return CreatedAtAction(nameof(GetById), new { tenantId, requestId = response.SupportRequestId }, response);
     }
 
-    [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<SupportRequestResponse>>> GetAll(Guid tenantId, CancellationToken cancellationToken) =>
-        Ok(await mediator.Send(new CQRS.TenantSupportRequests.Queries.GetAll.GetAllQuery(tenantId), cancellationToken));
-
     [HttpGet("{requestId:guid}")]
     public async Task<ActionResult<SupportRequestResponse>> GetById(Guid tenantId, Guid requestId, CancellationToken cancellationToken) =>
         Ok(await mediator.Send(new CQRS.TenantSupportRequests.Queries.GetById.GetByIdQuery(tenantId, requestId), cancellationToken));

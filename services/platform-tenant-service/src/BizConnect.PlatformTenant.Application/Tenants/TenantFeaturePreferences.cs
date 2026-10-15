@@ -8,12 +8,6 @@ public static class TenantFeaturePreferences
 {
     public static string Key(string canonicalCode) => $"feature.{canonicalCode}.enabled";
 
-    public static void EnsureGenericKeyAllowed(string key)
-    {
-        if (key.Trim().StartsWith("feature.", StringComparison.OrdinalIgnoreCase))
-            throw new ApplicationValidationException("The feature.* namespace is reserved. Use the feature-settings API.");
-    }
-
     public static void EnsureCanWrite(TenantStatus status, bool platformEnabled, bool enabled)
     {
         if (status != TenantStatus.ACTIVE)
@@ -26,9 +20,8 @@ public static class TenantFeaturePreferences
         TenantSetting? preference, TenantStatus status)
     {
         var platformEnabled = baseline;
-        // Missing preference preserves existing availability. Malformed legacy values fail closed.
-        var tenantEnabled = preference is null || (preference.ValueType == TenantSettingValueType.BOOLEAN
-            && bool.TryParse(preference.SettingValue, out var enabled) && enabled);
+        // Missing preference preserves existing availability.
+        var tenantEnabled = preference is null || preference.IsEnabled;
         return new EffectiveFeatureResponse(feature.FeatureId, feature.Code, feature.Name, platformEnabled,
             "PLAN", null, null, null, tenantEnabled,
             status == TenantStatus.ACTIVE && platformEnabled && tenantEnabled);

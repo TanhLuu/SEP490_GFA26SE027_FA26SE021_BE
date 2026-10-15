@@ -1,9 +1,8 @@
 using System.Security.Claims;
-using BizConnect.CompanyMembership.API.GrpcServices;
+using BizConnect.CompanyMembership.API.Controllers;
 using BizConnect.CompanyMembership.Application.Business;
 using BizConnect.CompanyMembership.Infrastructure.Business;
 using BizConnect.Contracts.Billing.V1;
-using BizConnect.Contracts.Company.V1;
 using Grpc.Core;
 using Microsoft.AspNetCore.Http;
 using Xunit;
@@ -23,27 +22,27 @@ public sealed class GrpcReconciliationTests
         Assert.Single(wire.Paths);
     }
     [Theory] [InlineData(StatusCode.Unauthenticated)] [InlineData(StatusCode.PermissionDenied)] [InlineData(StatusCode.InvalidArgument)] [InlineData(StatusCode.FailedPrecondition)]
-    public async Task Billing_policy_rejection_is_terminal(StatusCode rejection)
+    public async Task Billing_invoice_rejection_is_terminal(StatusCode rejection)
     {
         using var wire=new Wire(_=>Task.FromResult(Wire.Rpc(code:rejection)));
         using var client=new BillingMembershipFeeClient(new HttpClient(wire),new Credentials(),"https://localhost:5600/");
-        var error=await Assert.ThrowsAsync<BusinessException>(()=>client.ApplicableRuleCountAsync(Guid.NewGuid(),Guid.NewGuid(),DateTimeOffset.UtcNow,default));
+        var error=await Assert.ThrowsAsync<BusinessException>(()=>client.CreateAsync(new MembershipFeeInvoiceRequestV1(Guid.NewGuid(),Guid.NewGuid(),Guid.NewGuid(),Guid.NewGuid(),DateTimeOffset.UtcNow.AddDays(1)),default));
         Assert.Equal(rejection == StatusCode.InvalidArgument ? 400 : rejection == StatusCode.FailedPrecondition ? 409 : 503,error.Status);Assert.Single(wire.Paths);
     }
     [Fact]
-    public async Task Billing_rule_unavailable_preserves_422_without_rest_downgrade()
+    public async Task Billing_invoice_rejection_preserves_422_without_rest_downgrade()
     {
         using var wire=new Wire(_=> {var response=Wire.Rpc(code:StatusCode.InvalidArgument); response.TrailingHeaders.Add("http-status","422");return Task.FromResult(response);});
         using var client=new BillingMembershipFeeClient(new HttpClient(wire),new Credentials(),"https://localhost:5600/");
-        var error=await Assert.ThrowsAsync<BusinessException>(()=>client.ApplicableRuleCountAsync(Guid.NewGuid(),Guid.NewGuid(),DateTimeOffset.UtcNow,default));
+        var error=await Assert.ThrowsAsync<BusinessException>(()=>client.CreateAsync(new MembershipFeeInvoiceRequestV1(Guid.NewGuid(),Guid.NewGuid(),Guid.NewGuid(),Guid.NewGuid(),DateTimeOffset.UtcNow.AddDays(1)),default));
         Assert.Equal(422,error.Status);Assert.Equal("BILLING_RULE_UNAVAILABLE",error.Code);Assert.Single(wire.Paths);
     }
     [Theory] [InlineData("PLATFORM")] [InlineData("OTHER_TENANT")]
     public async Task Engagement_requires_exact_tenant_before_query(string scope)
     {
         var http=new DefaultHttpContext();http.User=new ClaimsPrincipal(new ClaimsIdentity([new Claim("insights.read.tenant",scope=="PLATFORM"?scope:Guid.NewGuid().ToString("D"))]));
-        var called=false;var service=new GrpcCompanyEngagementSourceService(Sender.Create(_=>{called=true;throw new Exception("Must not query");}));
-        var error=await Assert.ThrowsAsync<RpcException>(()=>service.GetEngagementMembership(new GetEngagementMembershipRequest {TenantId=Guid.NewGuid().ToString("D"),CompanyId=Guid.NewGuid().ToString("D")},new Call(http)));
-        Assert.Equal(StatusCode.PermissionDenied,error.StatusCode);Assert.False(called);
+        var called=false;var service=new InsightsReadController(Sender.Create(_=>{called=true;throw new Exception("Must not query");})){ControllerContext=new Microsoft.AspNetCore.Mvc.ControllerContext{HttpContext=http}};
+        var result=await service.EngagementSignals(Guid.NewGuid(),Guid.NewGuid(),DateTimeOffset.UtcNow.AddDays(-30),DateTimeOffset.UtcNow,default);
+        Assert.IsType<Microsoft.AspNetCore.Mvc.ForbidResult>(result);Assert.False(called);
     }
 }

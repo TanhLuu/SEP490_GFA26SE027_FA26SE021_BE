@@ -18,6 +18,8 @@ public interface IBusinessNeedRepository
     Task<bool> IsCompanyActiveAsync(Guid companyId, CancellationToken cancellationToken);
     Task<bool> AreScopesEligibleAsync(Guid companyId, IReadOnlyCollection<Guid> tenantIds, CancellationToken cancellationToken);
     Task<BusinessNeed?> GetForMutationAsync(Guid companyId, Guid needId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<Guid>> ActiveReferencesAsync(Guid companyId, Guid tenantId, CancellationToken ct) =>
+        Task.FromException<IReadOnlyList<Guid>>(new RequestFailure(503, "MEMBERSHIP_BENEFIT_SOURCE_UNAVAILABLE"));
     void Add(BusinessNeed need);
     Task<PagedResult<BusinessNeedView>> GetMineAsync(GetMyBusinessNeedsQuery query, CancellationToken cancellationToken);
     Task<BusinessNeedView?> GetOwnedAsync(Guid companyId, Guid needId, CancellationToken cancellationToken);

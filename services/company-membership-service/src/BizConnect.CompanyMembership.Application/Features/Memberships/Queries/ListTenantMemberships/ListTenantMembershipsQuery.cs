@@ -5,4 +5,4 @@ using BizConnect.CompanyMembership.Domain.Enums;
 
 namespace BizConnect.CompanyMembership.Application.Features.Memberships.Queries.ListTenantMemberships;
 
-public sealed record ListTenantMembershipsQuery(Guid TenantId, MembershipStatus? Status, Guid? TagId, int PageNumber, int PageSize) : IQuery<MembershipPage<Membership>>;
+public sealed record ListTenantMembershipsQuery(Guid TenantId, MembershipStatus? Status, int PageNumber, int PageSize) : IQuery<MembershipPage<Membership>>;

@@ -129,11 +129,6 @@ public sealed partial class AuthorizationWorkflowTests : IAsyncLifetime
         await Reject(() => As(manager, session, s => s.GrantAsync(new() { AccountId = manager.AccountId, RoleId = strong.RoleId, TargetScopeType = ScopeType.TENANT, TargetScopeId = admin.Scope.Id })), "FORBIDDEN");
     }
 
-    private sealed class Relationships(Guid tenant, Guid unit) : IScopeRelationshipValidator
-    {
-        public Task<bool> IsUnitWithinTenantAsync(Guid u, Guid t, CancellationToken ct) => Task.FromResult(u == unit && t == tenant);
-    }
-
     private async Task<RegisteredAccount> Register()
     {
         using var client = api.CreateClient();
@@ -174,7 +169,7 @@ public sealed partial class AuthorizationWorkflowTests : IAsyncLifetime
     {
         const string code = "ASSOCIATION_ADMIN";
         await AssertActorCannotDelegateUnownedAuthority();
-        await AssertSuperAdminAndUnitScopes();
+        await AssertSuperAdminScopes();
         await AssertLegacyStaffCannotManageDefinitionsButCanManageStaff();
 
         using var anonymous = api.CreateClient();

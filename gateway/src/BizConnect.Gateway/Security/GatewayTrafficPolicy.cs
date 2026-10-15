@@ -50,7 +50,7 @@ public sealed class GatewayTrafficPolicy
 
     public bool IsProxyRequest(PathString path) =>
         // The signed provider callback must not share the opt-in browser bucket.
-        !path.Equals(new PathString("/billing-payment/api/billing/momo/ipn"))
+        !path.Equals(new PathString("/billing-payment/api/billing/payos/webhook"))
         && proxyPrefixes.Any(prefix => path.StartsWithSegments(prefix, StringComparison.OrdinalIgnoreCase));
 
     public void ConfigureRateLimiter(RateLimiterOptions options)

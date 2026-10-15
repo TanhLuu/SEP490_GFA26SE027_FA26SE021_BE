@@ -46,7 +46,7 @@ public sealed class GlobalSmtpPersistenceTests
     }
 
     [Fact]
-    public async Task Demo_provider_is_not_listed_cannot_be_saved_activated_verified_or_used_for_delivery()
+    public async Task Demo_provider_cannot_be_saved_activated_verified_or_used_for_delivery()
     {
         await using var fixture = new PostgresFixture(); await fixture.InitializeAsync(); await Seed(fixture);
         var cipher = new CredentialCipher(new Keys());
@@ -55,8 +55,6 @@ public sealed class GlobalSmtpPersistenceTests
             Name = "Obsolete demonstration", Channel = NotificationChannel.EMAIL, Status = CatalogStatus.ACTIVE };
         if (db.Entry(demo).State == EntityState.Detached) db.NotificationProviders.Add(demo);
         demo.Status = CatalogStatus.ACTIVE; await db.SaveChangesAsync();
-        var providers = await Run(fixture, cipher, s => s.GetProviders(default));
-        Assert.Equal("PLATFORM_SMTP", Assert.Single(providers).ProviderCode);
         var current = await Run(fixture, cipher, s => s.GetConfiguration(default));
         var request = new SaveEmailConfiguration(demo.NotificationProviderId, current.Configuration?.Version, "smtp.example.test", 25,
             SmtpSecurityMode.NONE, EmailAuthType.NONE, null, null, "sender@example.test", "Sender", null);

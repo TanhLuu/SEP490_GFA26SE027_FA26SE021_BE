@@ -6,14 +6,21 @@ namespace BizConnect.CompanyMembership.API.Controllers;
 // Private, machine-only, metadata-only read projection. Public Gateway blocks /api/internal.
 [ApiController,Authorize(AuthenticationSchemes="InsightsRead"),Route("api/internal/insights")]
 public sealed class InsightsReadController(ISender mediator):ControllerBase {
- [HttpGet("engagement/{companyId:guid}")]
- public async Task<IActionResult> Engagement(Guid companyId,Guid tenantId,CancellationToken ct){
-  if(!Scope(tenantId))return Forbid("InsightsRead");
-  if(tenantId==Guid.Empty||companyId==Guid.Empty)return BadRequest();
-  var result=await mediator.Send(new ReadEngagementActivity(tenantId,companyId),ct);
-  return result is null?NotFound():Ok(result);
- }
  private bool Scope(Guid? tenant)=>User.FindFirst("insights.read.tenant")?.Value==(tenant?.ToString("D")??"PLATFORM");
+ [HttpGet("engagement-signals/{companyId:guid}")]
+ public async Task<IActionResult> EngagementSignals(Guid companyId,Guid tenantId,DateTimeOffset start,DateTimeOffset end,CancellationToken ct,int expiringWithinDays=30){
+  if(!Scope(tenantId))return Forbid("InsightsRead");
+  if(tenantId==Guid.Empty||companyId==Guid.Empty||start.Offset!=TimeSpan.Zero||end.Offset!=TimeSpan.Zero||start>=end||end-start>TimeSpan.FromDays(366)||
+   end>DateTimeOffset.UtcNow.AddMinutes(1)||expiringWithinDays is <0 or >366)return BadRequest();
+  return Ok(await mediator.Send(new ReadEngagementSignals(tenantId,companyId,start,end,expiringWithinDays),ct));
+ }
+ // tenantId omitted = every association; only a PLATFORM-scoped Insights token may ask for that.
+ [HttpGet("engagement-members")]
+ public async Task<IActionResult> EngagementMembers(Guid? tenantId,CancellationToken ct,Guid? after=null,int size=200){
+  if(!Scope(tenantId))return Forbid("InsightsRead");
+  if(tenantId==Guid.Empty||after==Guid.Empty||size is <1 or >500)return BadRequest();
+  return Ok(await mediator.Send(new ReadEngagementMembers(tenantId,after,size),ct));
+ }
  [HttpGet("snapshot")]
  public async Task<IActionResult> Snapshot(Guid? tenantId,DateTimeOffset start,DateTimeOffset end,CancellationToken ct){
   if(!Scope(tenantId))return Forbid("InsightsRead");

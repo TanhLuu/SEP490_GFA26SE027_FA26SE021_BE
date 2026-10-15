@@ -27,6 +27,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<BusinessErrors>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IBusinessActor, BusinessActor>();
+builder.Services.AddScoped<BizConnect.CompanyMembership.API.Controllers.KnowledgeUploadBudget>();
 builder.Services.AddAuthentication("IAM").AddScheme<AuthenticationSchemeOptions, IamAuthentication>("IAM", _ => { });
 builder.Services.AddAuthorization();
 builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.CompanyMembership.API.GrpcServices.GrpcFaultInterceptor>());
@@ -39,6 +40,7 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.CompanyMembership.API.Security.B2BLookupAuthentication>(BizConnect.CompanyMembership.API.Security.B2BLookupAuthentication.SchemeName, _ => { });
 
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,BizConnect.CompanyMembership.API.Security.InsightsReadAuthentication>("InsightsRead",_=>{});
+builder.Services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, MembershipBenefitAuthentication>(MembershipBenefitAuthentication.SchemeName, _ => { });
 var app = builder.Build();
 
 // Operator-only bootstrap/reconciliation mode. No HTTP export endpoint or end-user auth bypass.
@@ -80,7 +82,6 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapGrpcService<BizConnect.CompanyMembership.API.GrpcServices.GrpcCompanyMembershipContextService>();
 app.MapGrpcService<BizConnect.CompanyMembership.API.GrpcServices.GrpcCompanyB2BDirectoryService>();
-app.MapGrpcService<BizConnect.CompanyMembership.API.GrpcServices.GrpcCompanyEngagementSourceService>();
 app.MapGrpcService<BizConnect.CompanyMembership.API.GrpcServices.GrpcInsightsSyncService>();
 // Preserve /health liveness; readiness separately checks DB and the opt-in broker consumer.
 app.MapHealthChecks("/health", new() { Predicate = _ => false }).AllowAnonymous();

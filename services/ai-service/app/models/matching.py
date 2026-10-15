@@ -38,7 +38,7 @@ class AiRecommendationRun(IdentityTimestamps, Base):
     __table_args__ = (
         Index("uq_ai_recommendation_runs_idempotency", "tenant_id", "subject_type", "external_subject_id", "idempotency_key", unique=True, postgresql_where=text("idempotency_key IS NOT NULL")),
         Index("ix_ai_recommendation_runs_tenant_id", "tenant_id"),
-        CheckConstraint("subject_type IN ('NEED', 'OPPORTUNITY')", name="ck_ai_recommendation_runs_subject"),
+        CheckConstraint("subject_type = 'NEED'", name="ck_ai_recommendation_runs_subject"),
         CheckConstraint("btrim(external_subject_id) <> ''", name="ck_ai_recommendation_runs_external_id"),
         CheckConstraint("btrim(subject_version) <> ''", name="ck_ai_recommendation_runs_version"),
         CheckConstraint("query_sha256 ~ '^[0-9a-f]{64}$'", name="ck_ai_recommendation_runs_query_hash"),
@@ -73,8 +73,8 @@ class AiRecommendationResult(Base):
         UniqueConstraint("recommendation_run_id", "candidate_id", name="uq_ai_recommendation_results_candidate"),
         CheckConstraint("rank >= 1", name="ck_ai_recommendation_results_rank"),
         CheckConstraint("score >= 0 AND score < 'Infinity'::double precision", name="ck_ai_recommendation_results_score"),
-        CheckConstraint("score_kind = 'LEXICAL_FTS'", name="ck_ai_recommendation_results_kind"),
-        CheckConstraint("reason_code = 'LEXICAL_MATCH'", name="ck_ai_recommendation_results_reason"),
+        CheckConstraint("score_kind IN ('LEXICAL_FTS', 'EMBEDDING_COSINE')", name="ck_ai_recommendation_results_kind"),
+        CheckConstraint("reason_code IN ('LEXICAL_MATCH', 'SEMANTIC_MATCH')", name="ck_ai_recommendation_results_reason"),
     )
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
     recommendation_run_id: Mapped[UUID] = mapped_column(ForeignKey("ai_recommendation_runs.id", ondelete="RESTRICT"))

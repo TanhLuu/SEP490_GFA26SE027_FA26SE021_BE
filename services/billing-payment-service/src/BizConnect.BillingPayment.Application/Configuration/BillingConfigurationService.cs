@@ -5,7 +5,7 @@ using static BizConnect.BillingPayment.Application.Configuration.BillingActor;
 
 namespace BizConnect.BillingPayment.Application.Configuration;
 
-public sealed class BillingConfigurationService(IBillingConfigurationStore store, IBillingActor actor, TimeProvider clock)
+public sealed class BillingConfigurationService(IBillingConfigurationStore store, IBillingActor actor, TimeProvider clock, IMerchantReadiness? readiness = null)
 {
     private static void PageAndStatus(int page, int size, ActiveStatus? status)
     {
@@ -76,13 +76,21 @@ public sealed class BillingConfigurationService(IBillingConfigurationStore store
     }
     public async Task<PaymentChannelView> ChannelAsync(CancellationToken ct)
     {
-        actor.ChannelReader(); var channel=await store.MoMoChannelAsync(ct) ?? throw new BillingException(404,"MOMO_CHANNEL_NOT_CONFIGURED");
+        actor.ChannelReader(); var channel=await store.CanonicalChannelAsync(ct) ?? throw new BillingException(404,"PAYMENT_CHANNEL_NOT_CONFIGURED");
         return new(channel.PaymentChannelId,channel.Code,channel.ProviderCode,channel.ChannelType,channel.DisplayName,channel.Status);
     }
-    private async Task<PaymentChannel> ActiveChannel(CancellationToken ct)
+    public async Task<IReadOnlyList<PaymentChannelView>> AvailableChannelsAsync(Guid tenantId, CancellationToken ct)
     {
-        var channel=await store.MoMoChannelAsync(ct) ?? throw new BillingException(409,"MOMO_CHANNEL_NOT_CONFIGURED");
-        Require(channel.Status==ActiveStatus.ACTIVE,409,"MOMO_CHANNEL_INACTIVE"); return channel;
+        actor.Association(tenantId);
+        return (await store.ChannelsAsync(ct)).Where(ConfigurationRules.SupportedChannel)
+            .Select(c => new PaymentChannelView(c.PaymentChannelId,c.Code,c.ProviderCode,c.ChannelType,c.DisplayName,c.Status)).ToArray();
+    }
+    private async Task<PaymentChannel> TenantChannel(Guid id, CancellationToken ct)
+    {
+        var channel=await store.ChannelByIdAsync(id,ct);
+        // Channel status selects the platform gateway; each tenant selects its own merchant configuration.
+        Require(channel is not null && ConfigurationRules.SupportedChannel(channel),400,"TENANT_PAYMENT_CHANNEL_UNSUPPORTED");
+        return channel!;
     }
     private static void Metadata(string destination, string? reference, VerificationMethod method)
     {
@@ -96,7 +104,7 @@ public sealed class BillingConfigurationService(IBillingConfigurationStore store
         Metadata(input.DestinationReference,input.SecretReference,input.VerificationMethod);
         return store.InTenantTransactionAsync(input.TenantId,async () =>
         {
-            var channel=await ActiveChannel(ct); Require(input.PaymentChannelId==channel.PaymentChannelId,400,"NON_CANONICAL_PAYMENT_CHANNEL");
+            var channel=await TenantChannel(input.PaymentChannelId,ct);
             var now=clock.GetUtcNow();
             var c=new TenantPaymentConfiguration { TenantPaymentConfigurationId=Guid.NewGuid(),TenantId=input.TenantId,PaymentChannelId=channel.PaymentChannelId,
                 DestinationType=DestinationType.MERCHANT_ACCOUNT,DestinationReference=input.DestinationReference,SecretReference=input.SecretReference,
@@ -129,7 +137,10 @@ public sealed class BillingConfigurationService(IBillingConfigurationStore store
         return store.InTenantTransactionAsync(tenantId,async () =>
         {
             var c=await Configuration(tenantId,id,ct);
-            if(active){var channel=await ActiveChannel(ct); Require(c.PaymentChannelId==channel.PaymentChannelId,409,"NON_CANONICAL_PAYMENT_CHANNEL");}
+            if(active) {
+                var channel=await TenantChannel(c.PaymentChannelId,ct);
+                if(readiness is not null)await readiness.TenantAsync(c,channel.ProviderCode,ct);
+            }
             c.Status=active ? ActiveStatus.ACTIVE : ActiveStatus.INACTIVE; if(!active)c.IsDefault=false;
             c.UpdatedAt=clock.GetUtcNow();await store.SaveAsync(ct);return View(c);
         },ct);
@@ -139,9 +150,11 @@ public sealed class BillingConfigurationService(IBillingConfigurationStore store
         actor.Association(tenantId);
         return store.InTenantTransactionAsync(tenantId,async () =>
         {
-            var c=await Configuration(tenantId,id,ct);var channel=await ActiveChannel(ct);
-            Require(c.Status==ActiveStatus.ACTIVE && c.PaymentChannelId==channel.PaymentChannelId,409,"DEFAULT_CONFIGURATION_NOT_ACTIVE");
-            foreach(var previous in await store.DefaultsAsync(tenantId,channel.PaymentChannelId,ct))
+            var c=await Configuration(tenantId,id,ct);var channel=await TenantChannel(c.PaymentChannelId,ct);
+            Require(c.Status==ActiveStatus.ACTIVE,409,"DEFAULT_CONFIGURATION_NOT_ACTIVE");
+            if(readiness is not null)await readiness.TenantAsync(c,channel.ProviderCode,ct);
+            // The tenant lock serializes switches across providers, not just within one channel.
+            foreach(var previous in await store.DefaultsAsync(tenantId,ct))
             { previous.IsDefault=false;previous.UpdatedAt=clock.GetUtcNow(); }
             // Flush old defaults before setting the new one: PostgreSQL partial uniqueness is immediate.
             // Both saves commit atomically; failure restores the previous default.

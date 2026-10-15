@@ -19,10 +19,10 @@ public sealed class AdministrationApiTests
         var template=Guid.NewGuid(); var version=Guid.NewGuid();
         var routes=new (HttpMethod Method,string Path)[] {
             (HttpMethod.Get,"/api/admin/email-configuration"),(HttpMethod.Put,"/api/admin/email-configuration"),
-            (HttpMethod.Get,"/api/admin/email-configuration/providers"),(HttpMethod.Post,"/api/admin/email-configuration/activate"),
+            (HttpMethod.Post,"/api/admin/email-configuration/activate"),
             (HttpMethod.Post,"/api/admin/email-configuration/deactivate"),(HttpMethod.Post,"/api/admin/email-configuration/test"),
             (HttpMethod.Get,"/api/admin/email-templates"),(HttpMethod.Get,$"/api/admin/email-templates/{template}"),
-            (HttpMethod.Get,$"/api/admin/email-templates/{template}/versions"),(HttpMethod.Post,$"/api/admin/email-templates/{template}/versions"),
+            (HttpMethod.Post,$"/api/admin/email-templates/{template}/versions"),
             (HttpMethod.Post,$"/api/admin/email-templates/{template}/versions/{version}/activate") };
         await using(var host=Host(fixture))
         {
@@ -56,7 +56,6 @@ public sealed class AdministrationApiTests
         await using var fixture=new PostgresFixture(); await fixture.InitializeAsync();
         await using var host=Host(fixture); using var client=host.CreateClient(); client.DefaultRequestHeaders.Add("X-Test-Actor","SUPER_ADMIN");
         var empty=await Read<ConfigurationState>(await client.GetAsync("/api/admin/email-configuration")); Assert.False(empty.Configured); Assert.Null(empty.Configuration);
-        var providers=await Read<ProviderView[]>(await client.GetAsync("/api/admin/email-configuration/providers")); Assert.Equal("PLATFORM_SMTP",Assert.Single(providers).ProviderCode);
         var secret=Convert.ToBase64String(RandomNumberGenerator.GetBytes(24));
         var request=new SaveEmailConfiguration(null,null,"mail.example.test",2525,
             SmtpSecurityMode.STARTTLS,EmailAuthType.USER_PASSWORD,"mailer@example.test",secret,"mailer@example.test","BizConnect",null);
@@ -105,12 +104,12 @@ public sealed class AdministrationApiTests
         var created=await Read<TemplateVersionView>(response); Assert.Equal(2,created.VersionNo); Assert.False(created.IsActive);
         var activated=await Read<TemplateVersionView>(await client.PostAsJsonAsync($"{path}/versions/{created.TemplateVersionId}/activate",new ActivateTemplateVersion(first.TemplateVersionId),Json)); Assert.True(activated.IsActive);
         var stale=await client.PostAsJsonAsync($"{path}/versions/{original.TemplateVersionId}/activate",new ActivateTemplateVersion(first.TemplateVersionId),Json); Assert.Equal(HttpStatusCode.Conflict,stale.StatusCode);
-        var versions=await Read<TemplateVersionView[]>(await client.GetAsync($"{path}/versions")); Assert.Equal(2,versions.Length); Assert.Single(versions,v=>v.IsActive);
+        var versions=(await Read<TemplateView>(await client.GetAsync(path))).Versions; Assert.Equal(2,versions.Length); Assert.Single(versions,v=>v.IsActive);
         Assert.Equal(original.BodyTemplate,versions.Single(v=>v.TemplateVersionId==original.TemplateVersionId).BodyTemplate);
         Assert.NotNull(versions.Single(v=>v.TemplateVersionId==original.TemplateVersionId).ActivatedAt);
         Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync($"/api/admin/email-templates/{Guid.NewGuid()}")).StatusCode);
         var missing=await client.PostAsJsonAsync($"{path}/versions/{Guid.NewGuid()}/activate",new ActivateTemplateVersion(created.TemplateVersionId),Json); Assert.Equal(HttpStatusCode.NotFound,missing.StatusCode);
-        var swagger=JsonDocument.Parse(await client.GetStringAsync("/swagger/v1/swagger.json")); Assert.Equal(10,swagger.RootElement.GetProperty("paths").EnumerateObject().Count());
+        var swagger=JsonDocument.Parse(await client.GetStringAsync("/swagger/v1/swagger.json")); Assert.Equal(9,swagger.RootElement.GetProperty("paths").EnumerateObject().Count());
         Assert.True(swagger.RootElement.GetProperty("components").GetProperty("securitySchemes").TryGetProperty("Bearer",out _));
     }
     private static async Task<T> Read<T>(HttpResponseMessage response)

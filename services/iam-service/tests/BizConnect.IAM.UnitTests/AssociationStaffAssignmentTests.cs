@@ -26,7 +26,7 @@ public sealed class AssociationStaffAssignmentTests
         var store = new DelegationStore(custom, [], [new(authority, admin, permission, [ScopeType.PLATFORM, ScopeType.TENANT])], assignment);
         var service = new RoleManagementService(store, accounts,
             new OwnedPermissions("iam.role_assignments.manage", "iam.role_assignments.read", "iam.roles.read"),
-            new TestActor(actor, Guid.NewGuid()), new ScopeRules(new NoRelationships()), TimeProvider.System);
+            new TestActor(actor, Guid.NewGuid()), new ScopeRules(), TimeProvider.System);
         async Task Denied()
         {
             Assert.Equal("ASSOCIATION_ADMIN_REQUIRED", (await Assert.ThrowsAsync<IamException>(() => service.GrantAsync(new()
@@ -46,9 +46,5 @@ public sealed class AssociationStaffAssignmentTests
         Assert.Equal("REVOKED", revoked.Status);
         Assert.Equal(actor, assignment.RevokedByAccountId);
         Assert.Equal(1, accounts.Events);
-    }
-    private sealed class NoRelationships : IScopeRelationshipValidator
-    {
-        public Task<bool> IsUnitWithinTenantAsync(Guid unitId, Guid tenantId, CancellationToken ct) => Task.FromResult(false);
     }
 }

@@ -16,10 +16,6 @@ public sealed class NotificationAdministration(NotificationDbContext db, ICreden
         var current = await Current(ct);
         return new(current is not null, current is null ? null : await View(current, ct));
     }
-    public async Task<ProviderView[]> GetProviders(CancellationToken ct) => await db.NotificationProviders.AsNoTracking()
-        .Where(p => p.NotificationProviderId == GlobalSmtp.ProviderId && p.Channel == NotificationChannel.EMAIL &&
-            (p.ProviderCode == GlobalSmtp.ProviderCode || p.ProviderCode == GlobalSmtp.LegacyProviderCode))
-        .Select(p => new ProviderView(p.NotificationProviderId, GlobalSmtp.ProviderCode, p.Name, p.Status)).ToArrayAsync(ct);
     public async Task<EmailConfigurationView> SaveConfiguration(SaveEmailConfiguration request, Guid actor, CancellationToken ct)
     {
         AdminValidation.RawConfiguration(request);

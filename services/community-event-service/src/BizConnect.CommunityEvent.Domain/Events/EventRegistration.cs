@@ -50,6 +50,12 @@ public sealed class EventRegistration
         if (Status is not ("PENDING_PAYMENT" or "CANCELLED")) throw new EventStateException();
         BillingInvoiceId = invoice;
     }
+    public void CancelFailedPayment(DateTimeOffset now)
+    {
+        if (Status == "CANCELLED") return;
+        if (Status != "PENDING_PAYMENT") throw new EventStateException();
+        Status = "CANCELLED"; CancelledAt = now.ToUniversalTime();
+    }
     public void ConfirmVerifiedPayment(Event e, Guid invoice, long occupied)
     {
         if (!e.PaymentRequired || invoice == Guid.Empty || BillingInvoiceId != invoice) throw new EventStateException("Invoice reference mismatch.");

@@ -9,6 +9,12 @@ internal sealed class ControlledPackageAccess : IB2BPackageAccess
     public Task RequireAsync(object request, CancellationToken ct) => Check();
     public Task RequireCompanyAsync(Guid company, CancellationToken ct) => Check();
     public Task RequireConversationAsync(Guid company, Guid conversation, CancellationToken ct) => Check();
+    public async Task<bool> IsTenantEnabledAsync(Guid tenant, CancellationToken ct)
+    {
+        if (Unavailable) throw new RequestFailure(503, "PLATFORM_CAPABILITY_UNAVAILABLE");
+        await Task.CompletedTask;
+        return Enabled;
+    }
     private Task Check()
     {
         if (Unavailable) throw new RequestFailure(503, "PLATFORM_CAPABILITY_UNAVAILABLE");

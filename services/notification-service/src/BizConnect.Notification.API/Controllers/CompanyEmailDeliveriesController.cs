@@ -17,7 +17,8 @@ public sealed class CompanyEmailDeliveriesController(IMediator mediator, ILogger
     [HttpPost]
     public async Task<IActionResult> Deliver(InternalEmailDelivery request, CancellationToken ct)
     {
-        if (request.TemplateCode != "MEMBERSHIP_INVITATION")
+        // Company-owned templates only: membership invitations and package renewal reminders.
+        if (request.TemplateCode is not ("MEMBERSHIP_INVITATION" or "MEMBERSHIP_RENEWAL_REMINDER"))
             throw new AdminFault(400, "EMAIL_TEMPLATE_NOT_SUPPORTED");
         if (request.CorrelationId is not { Length: > 0 and <= 64 } ||
             !request.CorrelationId.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.') ||

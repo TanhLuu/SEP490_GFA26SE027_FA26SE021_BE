@@ -8,7 +8,7 @@ public sealed class Membership : IVersionedEntity
     public Guid MembershipId { get; set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
-    public Guid TierId { get; set; }
+    public Guid? PackageId { get; set; }
     public MembershipSourceType SourceType { get; set; }
     public Guid? SourceId { get; set; }
     public MembershipStatus Status { get; set; }

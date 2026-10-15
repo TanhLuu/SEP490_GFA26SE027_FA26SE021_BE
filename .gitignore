@@ -7,4 +7,6 @@ TestResults/
 *.suo
 .env
 .artifacts/
+# Local document storage (uploaded/seed files); never commit.
+services/company-membership-service/src/BizConnect.CompanyMembership.API/.local/
 

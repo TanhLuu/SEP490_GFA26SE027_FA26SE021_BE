@@ -21,7 +21,7 @@ from app.services.execution_service import ExecutionService
 
 def provider(code="local", **changes):
     return dict(code=code, base_url="http://localhost:11434/v1", provider_kind="LOCAL",
-                secret_reference=None, **changes)
+                adapter_type="OPENAI_COMPATIBLE", **changes)
 
 
 @pytest.mark.parametrize("root", ["http://localhost:11434", "http://localhost:11434/v1/"])
@@ -77,7 +77,7 @@ class Repository:
 async def test_priority_skips_disabled_candidate_and_never_uses_tenant_default():
     repo = Repository()
     owner = SimpleNamespace(id=uuid4(), code="local", is_enabled=True, adapter_type="OPENAI_COMPATIBLE",
-                            base_url="http://localhost:11434", provider_kind="LOCAL", secret_reference=None)
+                            base_url="http://localhost:11434", provider_kind="LOCAL")
     def model(code, enabled):
         return SimpleNamespace(id=uuid4(), code=code, is_enabled=enabled, model_kind="CHAT", provider_model_name=code, max_output_tokens=50)
     repo.rows = {("local", "first"): (model("first", False), owner),
@@ -135,7 +135,7 @@ async def test_provider_failover_is_package_scoped_and_never_repairs_invalid_out
     policy = [{"provider_code": "local", "model_code": name} for name in ("first", "second")]
     repo = Repository()
     owner = SimpleNamespace(id=uuid4(), code="local", is_enabled=True, adapter_type="OPENAI_COMPATIBLE",
-                            base_url="http://localhost:11434", provider_kind="LOCAL", secret_reference=None)
+                            base_url="http://localhost:11434", provider_kind="LOCAL")
     repo.rows = {("local", name): (SimpleNamespace(id=uuid4(), code=name, is_enabled=True,
         model_kind="CHAT", provider_model_name=name, max_output_tokens=50), owner) for name in ("first", "second")}
     @asynccontextmanager
@@ -175,7 +175,7 @@ async def test_provider_failover_is_package_scoped_and_never_repairs_invalid_out
     monkeypatch.setattr(service, "_claim", claim)
     monkeypatch.setattr(service, "_advance_attempt", advance)
     monkeypatch.setattr(service, "_finish", finish)
-    request = SimpleNamespace(tenant_id=uuid4(), requested_max_output_tokens=80, idempotency_key=None, messages=())
+    request = SimpleNamespace(tenant_id=uuid4(), requested_max_output_tokens=80, idempotency_key=None, messages=(), capability="assistant.grounded")
     if len(expected_calls) == 2 and second_failure is None:
         result = await service.execute(request)
         assert result.model_id == repo.rows[("local", "second")][0].id

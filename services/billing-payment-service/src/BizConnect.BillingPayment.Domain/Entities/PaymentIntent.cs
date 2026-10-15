@@ -8,6 +8,7 @@ public sealed class PaymentIntent
     public Guid InvoiceId { get; set; }
     public Guid PaymentChannelId { get; set; }
     public Guid? TenantPaymentConfigurationId { get; set; }
+    public Guid? MerchantCredentialId { get; set; }
     public string? DestinationReferenceSnapshot { get; set; }
     public Guid ClientRequestId { get; set; }
     public decimal RequestedAmount { get; set; }

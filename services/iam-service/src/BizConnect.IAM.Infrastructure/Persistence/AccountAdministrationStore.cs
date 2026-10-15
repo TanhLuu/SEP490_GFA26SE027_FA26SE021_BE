@@ -54,6 +54,10 @@ public sealed class AccountAdministrationStore(IAMDbContext db) : IAccountAdmini
                 grant.EffectiveFrom <= now && (grant.ExpiresAt == null || grant.ExpiresAt > now) && grant.TargetScopeType == ScopeType.PLATFORM && grant.TargetScopeId == null &&
                 role.RoleType == RoleType.SYSTEM && role.Code == "SUPER_ADMIN" && role.Status == RoleStatus.ACTIVE && role.OwnerScopeType == OwnerScopeType.PLATFORM && role.OwnerScopeId == null
             select a.AccountId).Distinct();
+    public Task<bool> HasAnySuperAdminAssignmentAsync(CancellationToken ct) =>
+        (from grant in db.AccountRoleAssignments join role in db.Roles on grant.RoleId equals role.RoleId
+            where role.Code == "SUPER_ADMIN" && role.RoleType == RoleType.SYSTEM
+            select grant.AssignmentId).AnyAsync(ct);
     public Task<bool> HasUsableSuperAdminAsync(DateTimeOffset now, CancellationToken ct) => UsableSuperAdmins(now).AnyAsync(ct);
     public async Task EnsureCanDisableAsync(Guid accountId, DateTimeOffset now, CancellationToken ct)
     {

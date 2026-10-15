@@ -36,12 +36,23 @@ class CandidateProjectionRequest(BaseModel):
 class MatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
     tenant_id: UUID
-    subject_type: Literal["NEED", "OPPORTUNITY"]
+    subject_type: Literal["NEED"]
     external_subject_id: str = Field(min_length=1, max_length=128)
     subject_version: str = Field(min_length=1, max_length=128)
     query_text: str = Field(min_length=1, max_length=16000, repr=False)
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
     top_k: int | None = Field(default=None, ge=1, le=100, strict=True)
+    # Optional caller-owned candidate namespace (e.g. "b2b:") and caller-side exclusions
+    # (the subject owner, blocked or dismissed partners). Only narrows the tenant candidate set.
+    candidate_id_prefix: str | None = Field(default=None, min_length=2, max_length=17, pattern=r"^[a-z0-9]{1,16}:$")
+    exclude_external_candidate_ids: list[str] = Field(default_factory=list, max_length=1000)
+
+    @field_validator("exclude_external_candidate_ids")
+    @classmethod
+    def exclusions(cls, value: list[str]) -> list[str]:
+        if any(not item.strip() or len(item) > 128 or any(ord(c) < 32 or ord(c) == 127 for c in item) for item in value):
+            raise ValueError("Excluded candidate identifiers must be nonblank symbolic identities")
+        return sorted(set(value))
 
     @field_validator("external_subject_id", "subject_version")
     @classmethod

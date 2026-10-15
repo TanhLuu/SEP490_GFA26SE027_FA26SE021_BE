@@ -7,5 +7,5 @@ namespace BizConnect.CompanyMembership.Application.Features.Memberships.Queries.
 public sealed class ListTenantMembershipsQueryHandler(MembershipLifecycleService lifecycle) : IRequestHandler<ListTenantMembershipsQuery, MembershipPage<Membership>>
 {
     public Task<MembershipPage<Membership>> Handle(ListTenantMembershipsQuery request, CancellationToken cancellationToken)
-        => lifecycle.ListAsync(request.TenantId, request.Status, request.TagId, request.PageNumber, request.PageSize, cancellationToken);
+        => lifecycle.ListAsync(request.TenantId, request.Status, request.PageNumber, request.PageSize, cancellationToken);
 }

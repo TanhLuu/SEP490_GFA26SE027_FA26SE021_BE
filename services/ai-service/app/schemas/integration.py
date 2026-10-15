@@ -36,11 +36,22 @@ class CandidateBody(CandidateDeactivationBody):
 
 
 class RecommendationBody(TenantBody):
-    subject_type: Literal["NEED", "OPPORTUNITY"]
+    subject_type: Literal["NEED"]
     external_subject_id: str = Field(min_length=1, max_length=128)
     subject_version: str = Field(min_length=1, max_length=128)
     query_text: str = Field(min_length=1, max_length=16000, repr=False)
     top_k: int | None = Field(default=None, ge=1, le=100, strict=True)
+    # Optional caller-owned candidate namespace (e.g. "b2b:") and caller-side exclusions
+    # (the subject owner, blocked or dismissed partners). Only narrows the tenant candidate set.
+    candidate_id_prefix: str | None = Field(default=None, min_length=2, max_length=17, pattern=r"^[a-z0-9]{1,16}:$")
+    exclude_external_candidate_ids: list[str] = Field(default_factory=list, max_length=1000)
+
+    @field_validator("exclude_external_candidate_ids")
+    @classmethod
+    def exclusions(cls, value: list[str]) -> list[str]:
+        if any(not item.strip() or len(item) > 128 or any(ord(c) < 32 or ord(c) == 127 for c in item) for item in value):
+            raise ValueError("Excluded candidate identifiers must be nonblank symbolic identities")
+        return sorted(set(value))
 
 
 class ExplanationBody(TenantBody):
@@ -56,9 +67,17 @@ class RetrievalBody(TenantBody):
 
 
 class AssistantBody(RetrievalBody):
+    association_document_ids: tuple[str, ...] | None = None
+    no_evidence_message: str | None = Field(default=None, min_length=1, max_length=4000, repr=False)
     user_message: str = Field(min_length=1, max_length=16000, repr=False)
     conversation_id: UUID | None = None
     external_actor_id: str | None = Field(default=None, min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
+
+
+class ContextDocumentActivationBody(ContextDeactivationBody):
+    external_document_id: str = Field(min_length=1, max_length=128)
+    source_version: str = Field(min_length=1, max_length=128)
+    is_active: bool
 
 
 class ConversationBody(TenantBody):
@@ -70,6 +89,7 @@ class ConversationCreateBody(ConversationBody):
 
 
 class EngagementBody(RetrievalBody):
+    external_source_ids: tuple[str, ...] | None = Field(default=None, min_length=1, max_length=32)
     subject_type: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
     external_subject_id: str = Field(min_length=1, max_length=128)
     subject_version: str = Field(min_length=1, max_length=128)

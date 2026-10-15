@@ -6,6 +6,8 @@ public interface IB2BPackageAccess
     Task RequireAsync(object request, CancellationToken ct);
     Task RequireCompanyAsync(Guid company, CancellationToken ct);
     Task RequireConversationAsync(Guid company, Guid conversation, CancellationToken ct);
+    /// <summary>Actor-free check used by background jobs (e.g. recommendation refresh).</summary>
+    Task<bool> IsTenantEnabledAsync(Guid tenant, CancellationToken ct);
 }
 public sealed class B2BPackageBehavior<TRequest, TResponse>(IB2BPackageAccess access) : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull

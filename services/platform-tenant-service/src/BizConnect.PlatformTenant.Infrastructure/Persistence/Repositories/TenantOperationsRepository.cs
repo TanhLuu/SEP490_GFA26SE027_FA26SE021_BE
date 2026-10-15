@@ -61,15 +61,14 @@ public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext
             var key = TenantFeaturePreferences.Key(definition.Code);
             var preference = await dbContext.TenantSettings.SingleOrDefaultAsync(
                 item => item.TenantId == tenantId && item.SettingKey == key, cancellationToken);
-            var value = enabled ? "true" : "false";
             if (preference is null)
             {
-                preference = TenantSetting.Create(tenantId, key, value, TenantSettingValueType.BOOLEAN, at);
+                preference = TenantSetting.Create(tenantId, key, enabled, at);
                 dbContext.TenantSettings.Add(preference);
             }
             else
             {
-                preference.Update(value, TenantSettingValueType.BOOLEAN, at);
+                preference.Update(enabled, at);
             }
             await SaveConflictAsync("Feature preference changed concurrently.", cancellationToken);
             await transaction.CommitAsync(cancellationToken);

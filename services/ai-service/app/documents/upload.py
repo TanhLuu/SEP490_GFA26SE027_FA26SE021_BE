@@ -8,7 +8,8 @@ from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException
 
 from app.documents.models import DocumentError
-from app.documents.service import extract_document, validate_filename_type
+from app.documents.extractors import docx_declared_pages
+from app.documents.service import enforce_association_pages, extract_document, require_association_type, validate_filename_type
 from app.schemas.context import ContextIngestionRequest
 from app.services.context_ingestion import ContextIngestionService
 
@@ -50,7 +51,16 @@ async def ingest_uploaded_document(request):
                 command = ContextIngestionRequest(**metadata, content="pending extraction")
             except ValidationError:
                 raise DocumentError("AI_DOCUMENT_INVALID_FILE", 400) from None
+            call = getattr(request.state, "service_call", None)
+            if call is None or call.tenant_id != str(command.tenant_id):
+                raise DocumentError("AI_AUTH_CALLER_FORBIDDEN", 403)
+            if command.source_type == settings.association_document_source_type and (
+                call.subject != "company-membership-service" or command.external_source_id != call.tenant_id):
+                raise DocumentError("AI_AUTH_CALLER_FORBIDDEN", 403)
             validate_filename_type(upload.filename, upload.content_type)
+            association = command.source_type == settings.association_document_source_type
+            if association:
+                require_association_type(upload.filename)
             if upload.size is not None and upload.size > settings.document_upload_max_bytes:
                 raise DocumentError("AI_DOCUMENT_FILE_TOO_LARGE", 413)
             data = await upload.read(settings.document_upload_max_bytes + 1)
@@ -63,6 +73,9 @@ async def ingest_uploaded_document(request):
                 partial(extract_document, data, upload.filename, upload.content_type, settings),
                 limiter=request.app.state.document_extraction_limiter,
             )
+            if association:
+                declared = docx_declared_pages(data) if document.detected_file_type == "DOCX" else None
+                document = enforce_association_pages(document, settings, declared)
             result = await ContextIngestionService(request.app.state.database, settings).ingest(
                 command.model_copy(update={"content": document.text}))
             return result, document, command.source_version

@@ -5,17 +5,8 @@ using BizConnect.CompanyMembership.Application.Insights;
 using Microsoft.EntityFrameworkCore;
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence;
 public sealed class InsightsReader(CompanyMembershipDbContext db):IInsightsReader {
- public async Task<MembershipActivity?> EngagementAsync(Guid tenant,Guid company,CancellationToken ct){
-  await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead,ct);
-  var captured=await db.Database.SqlQueryRaw<DateTimeOffset>("SELECT transaction_timestamp() AS \"Value\"").SingleAsync(ct);
-  var member=await db.Memberships.AsNoTracking().SingleOrDefaultAsync(x=>x.TenantId==tenant&&x.CompanyId==company,ct);
-  var result=member is null?null:new MembershipActivity(tenant,company,member.MembershipId,
-   member.Status==BizConnect.CompanyMembership.Domain.Enums.MembershipStatus.ACTIVE&&(member.StartsAt==null||member.StartsAt<=captured)&&(member.EndsAt==null||captured<member.EndsAt),captured);
-  await tx.CommitAsync(ct);return result;
- }
  private const string Producer="company-membership-service";
  private static Guid EvidenceId(string channel,Guid source,Guid? tenant)=>new(SHA256.HashData(Encoding.UTF8.GetBytes($"{Producer}:{channel}:{source:D}:{tenant}" )).AsSpan(0,16));
- private static DateTimeOffset Micro(DateTimeOffset value)=>new(value.UtcTicks/10*10,TimeSpan.Zero);
  private static InsightEvidence Evidence(string channel,Guid source,Guid? tenant,string category,string action,string resource,Guid resourceId,DateTimeOffset at,Guid? actor=null)=>new(EvidenceId(channel,source,tenant),Producer,$"{Producer}.{channel}.v1",1,tenant,category,action,resource,resourceId,"SUCCESS",actor,null,at);
  // Cursor is the ORIGINAL owner UUID, never a timestamp/lookback. A full bounded
  // scan is replayed each operator cycle; late commits are picked up next cycle.
@@ -33,9 +24,9 @@ public sealed class InsightsReader(CompanyMembershipDbContext db):IInsightsReade
   if(current){
    Add("MEMBERSHIP_ACTIVE",await memberships.CountAsync(x=>x.Status==BizConnect.CompanyMembership.Domain.Enums.MembershipStatus.ACTIVE,ct));
    Add("MEMBERSHIP_SUSPENDED",await memberships.CountAsync(x=>x.Status==BizConnect.CompanyMembership.Domain.Enums.MembershipStatus.SUSPENDED,ct));
-   var tiers=await (from m in memberships join t in db.MembershipTiers on m.TierId equals t.TierId where m.Status==BizConnect.CompanyMembership.Domain.Enums.MembershipStatus.ACTIVE group m by new{m.TierId,t.Name} into g select new {g.Key.TierId,g.Key.Name,Count=g.Count()}).OrderBy(x=>x.TierId).Take(101).ToArrayAsync(ct);
-   if(tiers.Length>100)throw new InvalidOperationException("Dimension limit exceeded.");
-   foreach(var tier in tiers)Add("MEMBERSHIP_ACTIVE",tier.Count,"TIER",tier.TierId,tier.Name);
+   var packages=await (from m in memberships join t in db.MembershipPackages on m.PackageId equals t.PackageId where m.Status==BizConnect.CompanyMembership.Domain.Enums.MembershipStatus.ACTIVE group m by new{m.PackageId,t.Name} into g select new {g.Key.PackageId,g.Key.Name,Count=g.Count()}).OrderBy(x=>x.PackageId).Take(101).ToArrayAsync(ct);
+   if(packages.Length>100)throw new InvalidOperationException("Dimension limit exceeded.");
+   foreach(var package in packages)Add("MEMBERSHIP_ACTIVE",package.Count,"PACKAGE",package.PackageId,package.Name);
   }
   await tx.CommitAsync(ct);return rows;
  }

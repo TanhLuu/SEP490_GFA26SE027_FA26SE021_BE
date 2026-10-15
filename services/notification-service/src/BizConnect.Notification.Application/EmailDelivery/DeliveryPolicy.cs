@@ -9,16 +9,17 @@ public static class DeliveryPolicy
     {
         "EMAIL_VERIFICATION" => "EMAIL_VERIFICATION_EMAIL",
         "ASSOCIATION_ADMIN_WELCOME" => "ASSOCIATION_ADMIN_WELCOME_EMAIL",
+        "ASSOCIATION_STAFF_WELCOME" => "ASSOCIATION_STAFF_WELCOME_EMAIL",
         "PASSWORD_RESET" => "PASSWORD_RESET_EMAIL",
-        "ASSOCIATION_STAFF_INVITATION" => "ASSOCIATION_STAFF_INVITATION_EMAIL",
         "MEMBERSHIP_INVITATION" => "MEMBERSHIP_INVITATION_EMAIL",
+        "MEMBERSHIP_RENEWAL_REMINDER" => "MEMBERSHIP_RENEWAL_REMINDER_EMAIL",
         _ => throw new AdminFault(400, "EMAIL_TEMPLATE_NOT_SUPPORTED")
     };
     public static void ValidateRequest(EmailDeliveryRequest request, bool allowDevelopmentLoopbackHttp = false)
     {
         PersistedCode(request.TemplateCode);
         if (request.RequestId == Guid.Empty || request.RecipientAccountId == Guid.Empty ||
-            request.RecipientAccountId is null && request.TemplateCode != "ASSOCIATION_STAFF_INVITATION" || request.CorrelationId == Guid.Empty ||
+            request.RecipientAccountId is null || request.CorrelationId == Guid.Empty ||
             !ValidAddress(request.RecipientEmail) ||
             request.RecipientDisplayName is not null && (request.RecipientDisplayName.Length > 256 || request.RecipientDisplayName.Any(char.IsControl)) ||
             request.TemplateVariables is null || request.TemplateVariables.Count > 8)

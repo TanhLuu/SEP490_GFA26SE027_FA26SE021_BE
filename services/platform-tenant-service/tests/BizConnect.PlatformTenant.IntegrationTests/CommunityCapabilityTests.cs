@@ -41,7 +41,7 @@ public sealed class CommunityCapabilityTests
         }
         Assert.True(await Read(t.TenantId));Assert.False(await Read(Guid.NewGuid()));
         var tv=t.Version;var sv=s.Version;
-        var pref=TenantSetting.Create(t.TenantId,TenantFeaturePreferences.Key("VOTING"),"false",TenantSettingValueType.BOOLEAN,at);
+        var pref=TenantSetting.Create(t.TenantId,TenantFeaturePreferences.Key("VOTING"),false,at);
         db.Add(pref);await db.SaveChangesAsync();Assert.False(await Read(t.TenantId));
         db.Remove(pref);db.Add(TenantFeatureOverride.Create(t.TenantId,f.FeatureId,false,"Disable",at,at.AddHours(1),Guid.NewGuid(),at));
         await db.SaveChangesAsync();Assert.True(await Read(t.TenantId));

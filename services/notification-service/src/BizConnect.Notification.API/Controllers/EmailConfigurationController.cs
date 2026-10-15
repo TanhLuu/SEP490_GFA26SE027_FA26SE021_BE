@@ -5,7 +5,6 @@ using BizConnect.Notification.Application.Features.EmailConfigurations.Commands.
 using BizConnect.Notification.Application.Features.EmailConfigurations.Commands.SetConfigurationActive;
 using BizConnect.Notification.Application.Features.EmailConfigurations.Commands.TestConfiguration;
 using BizConnect.Notification.Application.Features.EmailConfigurations.Queries.GetEmailConfiguration;
-using BizConnect.Notification.Application.Features.EmailConfigurations.Queries.GetEmailProviders;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -19,8 +18,6 @@ public sealed class EmailConfigurationController(IMediator mediator) : Controlle
     private Guid Actor => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     [HttpGet]
     public Task<ConfigurationState> Get(CancellationToken ct) => mediator.Send(new GetEmailConfigurationQuery(), ct);
-    [HttpGet("providers")]
-    public Task<ProviderView[]> Providers(CancellationToken ct) => mediator.Send(new GetEmailProvidersQuery(), ct);
     [HttpPut]
     public Task<EmailConfigurationView> Save(SaveEmailConfiguration request, CancellationToken ct) => mediator.Send(new SaveConfigurationCommand(request, Actor), ct);
     [HttpPost("activate")]

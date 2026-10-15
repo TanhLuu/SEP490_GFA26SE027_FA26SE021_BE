@@ -142,10 +142,10 @@ public static class ReportingModel
         });
         metricSnapshot.ToTable("MetricSnapshot", t => {
             t.HasCheckConstraint("ck_snapshot_period", "period_start < period_end");
-            t.HasCheckConstraint("ck_snapshot_dimension", "dimension_type IN ('NONE','TIER','INDUSTRY','UNIT','EVENT_TYPE','OTHER') AND ((dimension_type = 'NONE' AND dimension_id IS NULL) OR (dimension_type <> 'NONE' AND dimension_id IS NOT NULL))");
+            t.HasCheckConstraint("ck_snapshot_dimension", "dimension_type IN ('NONE','PACKAGE','INDUSTRY','EVENT_TYPE','OTHER') AND ((dimension_type = 'NONE' AND dimension_id IS NULL) OR (dimension_type <> 'NONE' AND dimension_id IS NOT NULL))");
         });
         engagementRiskProjection.ToTable("EngagementRiskProjection", t => {
-            t.HasCheckConstraint("ck_risk_level", "risk_level IN ('LOW','MEDIUM','HIGH')");
+            t.HasCheckConstraint("ck_risk_level", "(score IS NULL AND risk_level = 'UNKNOWN') OR (score BETWEEN 0 AND 100 AND score IS NOT NULL AND risk_level IN ('LOW','MEDIUM','HIGH'))");
         });
         reportExportJob.ToTable("ReportExportJob", t => {
             t.HasCheckConstraint("ck_report_format", "format IN ('CSV','XLSX','PDF')");

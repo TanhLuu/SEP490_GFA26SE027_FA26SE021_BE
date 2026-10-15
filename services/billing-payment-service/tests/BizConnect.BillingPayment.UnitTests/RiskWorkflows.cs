@@ -19,25 +19,18 @@ public sealed class RiskWorkflows
     }
     [Fact] public async System.Threading.Tasks.Task U3_CryptographyAndTransport()
     {
-        new FinancialPolicyTests().RefundCanonicalization_UsesOfficialOrderInvariantUtf8AndStableIdentities();
         await new FinancialPolicyTests().ExternalSecretResolver_IsExactReferenceFailClosedAndRedacted();
-        new MoMoProtocolTests().CanonicalHmac_StableUtf8SignatureRejectsModifiedFieldsMissingValuesAndWrongKeys();
-        await new MoMoProtocolTests().ProductionHttpAdapter_SignsCreateQueryVerifiesCreateResponseAndIpnUsingControlledHttp();
-        await new MoMoProtocolTests().ProviderFailure_SanitizesNetworkTimeoutMalformedJsonAndHonorsCancellation();
-        await new MoMoProtocolTests().RuntimeConfiguration_RequiresExternalSecretsAndHttpsCallbacksAndRejectsArbitraryProviderEndpoint();
         await new ServiceAuthenticationTests().RealRs256Verifier_EnforcesIssuerAudienceSignatureAlgorithmLifetimeAndFailClosedKeyConfiguration();
         await new UserIdentityAssertions().ValidateLocalJwtAndLiveIamAuthority();
     }
-    [Fact] public void U4_RefundReconciliation()
+    [Fact] public void U4_Receipts()
     {
-        new FinancialPolicyTests().RefundValidation_AuthorityAmountsAndCollectedPaymentAreRequired();
-        new FinancialPolicyTests().ReconciliationMatching_RequiresIdentityAmountAndBothSides();
+        new FinancialPolicyTests().ReceiptPayment_RequiresVerifiedCollectedPayment();
     }
     [Fact] public void U5_MessagingReminderPolicy()
     {
         new DeliveryRulesTests().Envelope_PreservesEightFieldsAndRejectsMalformedOrOversizedContracts();
         new DeliveryRulesTests().Backoff_IsBoundedAndLegacyMetadataDoesNotBreakRecovery();
         new DeliveryRulesTests().Reminder_RequiresOutstandingStatusBalanceAndReachedSchedule();
-        new DeliveryRulesTests().ScheduledWindow_UsesUtcGridAndStableBatchIdWithoutInventingCadence();
     }
 }

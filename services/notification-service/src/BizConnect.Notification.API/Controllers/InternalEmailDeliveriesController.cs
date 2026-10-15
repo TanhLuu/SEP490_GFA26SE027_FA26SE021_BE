@@ -30,7 +30,7 @@ public sealed class InternalEmailDeliveriesController(IMediator mediator, ILogge
     [HttpPost]
     public async Task<IActionResult> Deliver(InternalEmailDelivery request, CancellationToken ct)
     {
-        if (request.TemplateCode is not ("EMAIL_VERIFICATION" or "PASSWORD_RESET" or "ASSOCIATION_STAFF_INVITATION" or "ASSOCIATION_ADMIN_WELCOME"))
+        if (request.TemplateCode is not ("EMAIL_VERIFICATION" or "PASSWORD_RESET" or "ASSOCIATION_ADMIN_WELCOME" or "ASSOCIATION_STAFF_WELCOME"))
             throw new AdminFault(400, "EMAIL_TEMPLATE_NOT_SUPPORTED");
         if (request.CorrelationId is not { Length: > 0 and <= 64 } ||
             !request.CorrelationId.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.') ||

@@ -14,7 +14,7 @@ public sealed class ReminderDeliveryTests(PostgreSqlFixture fixture)
     /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Reminder_StatusBalanceAndTimingMatrixEnqueuesOnlyOutstandingOccurrences()
     {
         await using var database=await fixture.CreateDatabaseAsync();await using var db=database.OpenContext();var clock=new DeliveryClock(DateTimeOffset.UtcNow);
-        var invoices=Enum.GetValues<InvoiceStatus>().Select(status=>DeliveryArrange.Invoice(clock.Now,status,status is InvoiceStatus.PAID or InvoiceStatus.REFUNDED?500000:0)).ToList();
+        var invoices=Enum.GetValues<InvoiceStatus>().Select(status=>DeliveryArrange.Invoice(clock.Now,status,status is InvoiceStatus.PAID?500000:0)).ToList();
         var zero=DeliveryArrange.Invoice(clock.Now,InvoiceStatus.ISSUED,500000);var over=DeliveryArrange.Invoice(clock.Now,InvoiceStatus.ISSUED,600000);
         var future=DeliveryArrange.Invoice(clock.Now,due:clock.Now.AddDays(1));invoices.AddRange([zero,over,future]);db.AddRange(invoices);
         foreach(var invoice in invoices)db.Add(new PaymentReminder{PaymentReminderId=Guid.NewGuid(),InvoiceId=invoice.InvoiceId,ReminderType=ReminderType.DUE,

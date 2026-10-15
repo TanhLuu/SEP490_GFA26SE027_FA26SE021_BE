@@ -33,7 +33,7 @@ public static class PlatformAggregation
                 global ? 0 : g.Select(x => x.TenantId).Distinct().Count()))
             .OrderBy(x => x.Code).ThenBy(x => x.Start).ToArray();
 
-    // Only source totals, never both totals and their tier/industry breakdowns.
+    // Only source totals, never both totals and their package/industry breakdowns.
     public static IReadOnlyList<MetricRow> Sum(IReadOnlyList<TenantMetric> source, PeriodFilter period)
     {
         return Breakdown(source).SelectMany(x => x.Metrics)

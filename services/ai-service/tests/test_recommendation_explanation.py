@@ -44,7 +44,7 @@ async def test_recommendation_explanation_preserves_ranking_and_idempotency_work
         request = ExplanationRequest(tenant_id=tenant, recommendation_run_id=recommendation.recommendation_run_id,
             recommendation_result_id=result.id, subject_text="\r\n"+subject+"\r\n", correlation_id="explanation-test", idempotency_key="first")
         with controlled_provider("  Lexical evidence supports this advisory rank.\r\n", secret) as server:
-            await configure_provider(database, server, tenant, secret_reference="env://AI_CONTROLLED_TEST_SECRET")
+            await configure_provider(database, server, tenant, api_key=secret)
             service = create_recommendation_explanation_service(database, settings)
             response = await service.explain(request)
             assert response.explanation_sha256 == sha(response.explanation_text) and not response.duplicate

@@ -9,7 +9,6 @@ from sqlalchemy import select
 from app.db.session import Database
 from app.models import AiModel, AiProvider
 from app.schemas.execution import ExecutionRequest
-from app.services.secret_resolver import EnvironmentSecretResolver
 from app.services.errors import ErrorCode, ExecutionError
 
 
@@ -44,10 +43,14 @@ class SelectedModel:
     model_id: UUID
     provider_model_name: str
     base_url: str = field(repr=False)
-    secret_reference: str | None = field(repr=False)
+    # Sealed provider key (ciphertext only); resolved by ProviderCredentials per call.
+    credential_ciphertext: bytes | None = field(repr=False)
     max_output_tokens: int | None
     provider_code: str | None = None
     model_code: str | None = None
+    credential_key_version: str | None = field(default=None, repr=False)
+    adapter_type: str = "OPENAI_COMPATIBLE"
+    model_kind: str = "CHAT"
 
 
 def validate_base_url(value: str | None, provider_kind: str, environment: str) -> str:
@@ -81,20 +84,31 @@ class ModelSelector:
 
     async def select(self, request: ExecutionRequest, *, ai_models: list[dict] | None = None,
                      excluded: set[tuple[str, str]] | None = None, max_output_tokens: int | None = None) -> SelectedModel:
+        # Local import: the registry's adapters import SelectedModel from here.
+        from app.providers.registry import descriptor, is_supported
         if ai_models is not None:
             for entry in ai_models:
                 if (entry["provider_code"], entry["model_code"]) in (excluded or set()):
                     continue
                 model, provider = await self.repository.policy_model(entry["provider_code"], entry["model_code"])
-                if model is None or provider is None or not model.is_enabled or model.model_kind != "CHAT" or not provider.is_enabled or provider.adapter_type != "OPENAI_COMPATIBLE":
+                kind = "EMBEDDING" if getattr(request, "capability", None) == "embedding.generate" else "CHAT"
+                if model is None or provider is None or not model.is_enabled or model.model_kind != kind or not provider.is_enabled or not is_supported(provider.adapter_type):
+                    continue
+                if kind == "EMBEDDING" and not descriptor(provider.adapter_type).supports_embeddings:
+                    continue
+                ciphertext = getattr(provider, "credential_ciphertext", None)
+                key_version = getattr(provider, "credential_key_version", None)
+                # A missing required key skips the candidate; an unreadable stored
+                # key surfaces as AI_PROVIDER_SECRET_UNAVAILABLE at execution.
+                if descriptor(provider.adapter_type).requires_api_key and ciphertext is None:
                     continue
                 try:
                     base_url = validate_base_url(provider.base_url, provider.provider_kind, self.environment)
-                    EnvironmentSecretResolver().resolve(provider.secret_reference)
                 except ExecutionError:
                     continue
                 limits = [v for v in (max_output_tokens, model.max_output_tokens, request.requested_max_output_tokens) if v is not None]
-                return SelectedModel(provider.id, model.id, model.provider_model_name, base_url, provider.secret_reference,
-                                     min(limits) if limits else None, provider.code, model.code)
+                return SelectedModel(provider.id, model.id, model.provider_model_name, base_url, ciphertext,
+                                     min(limits) if limits else None, provider.code, model.code,
+                                     credential_key_version=key_version, adapter_type=provider.adapter_type, model_kind=kind)
             raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)
         raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)

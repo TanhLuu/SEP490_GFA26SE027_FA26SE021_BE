@@ -12,7 +12,7 @@ from service_tokens import ADMIN_PATHS, INTERNAL_PATHS, ServiceTokens
 
 
 async def test_service_safety_workflow(tmp_path):
-    settings = Settings(AI_ENVIRONMENT="Development", ConnectionStrings__DefaultConnection=None, DevelopmentSeed__Enabled=False)
+    settings = Settings(AI_ENVIRONMENT="Development", ConnectionStrings__DefaultConnection=None)
     application = create_app(settings)
     async with application.router.lifespan_context(application):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=application), base_url="http://test") as client:
@@ -23,11 +23,11 @@ async def test_service_safety_workflow(tmp_path):
             assert (await client.get("/swagger")).status_code == 200
             document = (await client.get("/swagger/v1/swagger.json")).json()
             assert set(document["paths"]) == {"/health", "/health/ready", "/api/system/info"} | set(INTERNAL_PATHS) | set(ADMIN_PATHS)
-            assert sum(len(operations) for operations in document["paths"].values()) == 25
+            assert sum(len(operations) for operations in document["paths"].values()) == 33
             assert not {"password", "connection_string", "secret_reference", "token"} & set(response.json())
 
     keys = ServiceTokens(tmp_path / "public.pem")
-    production = create_app(keys.settings("Production", DevelopmentSeed__Enabled=True))
+    production = create_app(keys.settings("Production"))
     async with production.router.lifespan_context(production):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=production), base_url="http://test") as client:
             for route in ("/swagger", "/swagger/v1/swagger.json", "/redoc", "/docs", "/openapi.json"):

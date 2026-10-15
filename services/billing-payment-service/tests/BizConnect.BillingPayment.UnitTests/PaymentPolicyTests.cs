@@ -13,13 +13,11 @@ public sealed class PaymentPolicyTests
     {
         var invoice = new Invoice { Status = InvoiceStatus.PARTIALLY_PAID, TotalAmount = 100000, PaidAmount = 20000 };
         Assert.Equal(80000, PaymentRules.Payable(invoice));
-        foreach (var status in new[] { InvoiceStatus.DRAFT, InvoiceStatus.VOID, InvoiceStatus.PAID, InvoiceStatus.REFUNDED })
+        foreach (var status in new[] { InvoiceStatus.DRAFT, InvoiceStatus.VOID, InvoiceStatus.PAID })
         { invoice.Status = status; Assert.Equal(409, Assert.Throws<BillingException>(() => PaymentRules.Payable(invoice)).Status); }
         invoice.Status = InvoiceStatus.ISSUED;
         foreach (var amount in new[] { 999m, 1000.01m, 50000001m })
         { invoice.TotalAmount = amount; invoice.PaidAmount = 0; Assert.Equal(422, Assert.Throws<BillingException>(() => PaymentRules.Payable(invoice)).Status); }
-        Assert.True(PaymentRules.Succeeded(0)); Assert.True(PaymentRules.Succeeded(9000)); Assert.True(PaymentRules.FinalFailure(1006));
-        Assert.False(PaymentRules.Succeeded(1000)); Assert.False(PaymentRules.FinalFailure(7000)); Assert.False(PaymentRules.FinalFailure(42));
     }
     /* Named assertion step retained by RiskWorkflows.cs. */
     public void PaymentAuthority_IsVerifiedPayerOrScopedReaderNeverCustomOrSpoofedTenant()

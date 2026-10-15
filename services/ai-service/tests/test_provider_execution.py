@@ -1,5 +1,7 @@
 import asyncio
 import logging
+import socket
+import threading
 from uuid import uuid4
 
 import pytest
@@ -13,6 +15,7 @@ from app.services.errors import ErrorCode, ExecutionError
 from app.services.execution_service import create_execution_service
 from conftest import migrate, test_database_url as database_url
 from controlled_provider import controlled_provider
+from advisory_helpers import seal_api_key
 
 
 async def test_provider_execution_idempotency_and_failure_workflow(monkeypatch, caplog):
@@ -26,9 +29,10 @@ async def test_provider_execution_idempotency_and_failure_workflow(monkeypatch, 
     try:
         with controlled_provider(output_marker, input_marker+secret_marker) as provider_server:
             async with database.sessions.begin() as session:
-                provider = AiProvider(code="controlled-"+uuid4().hex, display_name="Controlled HTTP", provider_kind="LOCAL", adapter_type="OPENAI_COMPATIBLE", base_url=provider_server.base_url, secret_reference="env://AI_CONTROLLED_TEST_SECRET", is_enabled=True)
+                provider = AiProvider(code="controlled-"+uuid4().hex, display_name="Controlled HTTP", provider_kind="LOCAL", adapter_type="OPENAI_COMPATIBLE", base_url=provider_server.base_url, is_enabled=True)
                 session.add(provider)
                 await session.flush()
+                seal_api_key(provider, secret_marker)
                 model = AiModel(provider_id=provider.id, code="controlled", display_name="Controlled model", provider_model_name="controlled-model", model_kind="CHAT", max_output_tokens=60, is_enabled=True)
                 session.add(model)
                 await session.flush()
@@ -79,7 +83,7 @@ async def test_provider_execution_idempotency_and_failure_workflow(monkeypatch, 
             # No credential configured: local HTTP must omit Authorization.
             async with database.sessions.begin() as session:
                 saved = await session.get(AiProvider, provider.id)
-                saved.secret_reference = None
+                seal_api_key(saved, None)
             provider_server.mode = "no-usage"
             no_usage = await service.execute(request.model_copy(update={"idempotency_key":"no-usage"}))
             assert no_usage.content == output_marker and no_usage.input_tokens is no_usage.output_tokens is no_usage.total_tokens is None
@@ -100,16 +104,31 @@ async def test_provider_execution_idempotency_and_failure_workflow(monkeypatch, 
                 assert failed_duplicate.duplicate and failed_duplicate.status == "FAILED" and len(provider_server.calls) == previous_calls + 1
             assert all(call["path"] == "/v1/chat/completions" for call in provider_server.calls)
 
-            async with database.sessions.begin() as session:
-                saved = await session.get(AiProvider, provider.id)
-                saved.base_url = "http://127.0.0.1:1"
-            with pytest.raises(ExecutionError) as unavailable:
-                await service.execute(request.model_copy(update={"idempotency_key":"unavailable"}))
+            # A listener that drops every connection fails fast on every OS (a closed port is
+            # retried for seconds on Windows and would surface as a timeout instead).
+            dropper = socket.socket(); dropper.bind(("127.0.0.1", 0)); dropper.listen()
+            def drop_connections():
+                while True:
+                    try:
+                        connection, _ = dropper.accept()
+                    except OSError:
+                        return
+                    connection.close()
+            threading.Thread(target=drop_connections, daemon=True).start()
+            try:
+                async with database.sessions.begin() as session:
+                    saved = await session.get(AiProvider, provider.id)
+                    saved.base_url = f"http://127.0.0.1:{dropper.getsockname()[1]}"
+                with pytest.raises(ExecutionError) as unavailable:
+                    await service.execute(request.model_copy(update={"idempotency_key":"unavailable"}))
+            finally:
+                dropper.close()
             assert unavailable.value.code == ErrorCode.UNAVAILABLE
             async with database.sessions.begin() as session:
                 saved = await session.get(AiProvider, provider.id)
                 saved.base_url = provider_server.base_url
-                saved.secret_reference = "secret://development/not-configured"
+                # A stored key that no longer authenticates (rotated envelope key, tampering).
+                saved.credential_ciphertext, saved.credential_key_version = bytes([1]) + bytes(40), "test-v1"
             previous_calls = len(provider_server.calls)
             with pytest.raises(ExecutionError) as secret_failure:
                 await service.execute(request.model_copy(update={"idempotency_key":"secret-failure"}))
@@ -117,7 +136,7 @@ async def test_provider_execution_idempotency_and_failure_workflow(monkeypatch, 
 
             async with database.sessions.begin() as session:
                 saved = await session.get(AiProvider, provider.id)
-                saved.secret_reference = None
+                seal_api_key(saved, None)
             provider_server.mode = "blocked"
             provider_server.started.clear(); provider_server.release.clear()
             cancellation_request = request.model_copy(update={"idempotency_key":"cancelled"})

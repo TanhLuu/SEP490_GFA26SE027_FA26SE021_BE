@@ -25,19 +25,15 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
             x.IntroducerType == "BUSINESS" && x.IntroducerId == company);
     private IQueryable<Connection> OwnConnections(Guid company) =>
         db.Connections.AsNoTracking().Where(x => x.CompanyAId == company || x.CompanyBId == company);
-    private static readonly Expression<Func<BusinessIntroduction, IntroductionView>> IntroductionProjection =
+    private Expression<Func<BusinessIntroduction, IntroductionView>> IntroductionProjection =>
         x => new(x.IntroductionId, x.IntroducerType, x.IntroducerId, x.FromCompanyId, x.ToCompanyId,
-            x.BusinessNeedId, x.TradeOpportunityId, x.Message, x.Status, x.CreatedAt);
+            x.BusinessNeedId, x.Message, x.Status, x.CreatedAt,
+            db.Companies.Where(c => c.CompanyId == x.FromCompanyId).Select(c => c.DisplayName).FirstOrDefault(),
+            db.Companies.Where(c => c.CompanyId == x.ToCompanyId).Select(c => c.DisplayName).FirstOrDefault());
     private static readonly Expression<Func<Connection, ConnectionView>> ConnectionProjection =
         x => new(x.ConnectionId, x.CompanyAId, x.CompanyBId, x.RequestedByCompanyId, x.Status, x.RequestedAt, x.ConnectedAt, x.ClosedAt, x.Version);
     public Task<IntroductionView?> GetIntroductionViewAsync(Guid company, Guid id, CancellationToken ct) =>
         OwnIntroductions(company).Where(x => x.IntroductionId == id).Select(IntroductionProjection).SingleOrDefaultAsync(ct);
-    public Task<PagedResult<IntroductionView>> ListSentIntroductionsAsync(Guid tenant, string? status, int page, int size, CancellationToken ct)
-    {
-        var query = db.BusinessIntroductions.AsNoTracking().Where(x => x.IntroducerType == "ASSOCIATION" && x.IntroducerId == tenant);
-        if (status is not null) query = query.Where(x => x.Status == status);
-        return PageAsync(query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.IntroductionId).Select(IntroductionProjection), page, size, ct);
-    }
     public Task<PagedResult<IntroductionView>> ListIntroductionsAsync(Guid company, string? status, int page, int size, CancellationToken ct)
     {
         var query = OwnIntroductions(company);
@@ -66,7 +62,10 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
         var query = db.ConnectionHistories.AsNoTracking().Where(x => x.ConnectionId == id)
             .OrderByDescending(x => x.OccurredAt).ThenBy(x => x.ConnectionHistoryId)
             .Select(x => new ConnectionHistoryView(x.ConnectionHistoryId, x.ConnectionId, x.FromStatus, x.ToStatus,
-                x.ChangedByAccountId, x.Reason, x.OccurredAt));
+                x.ChangedByAccountId, x.Reason, x.OccurredAt,
+                db.BusinessCards.Where(c => c.OwnerAccountId == x.ChangedByAccountId && c.Status == "ACTIVE" &&
+                    OwnConnections(company).Any(connection => connection.ConnectionId == id && (connection.CompanyAId == c.CompanyId || connection.CompanyBId == c.CompanyId)))
+                    .OrderByDescending(c => c.IssuedAt).Select(c => c.DisplayName).FirstOrDefault()));
         return await PageAsync(query, page, size, ct);
     }
     public Task<PagedResult<InteractionView>> InteractionsAsync(Guid company, int page, int size, CancellationToken ct)
@@ -79,7 +78,7 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
             ResourceId = x.IntroductionId,
             OccurredAt = x.CreatedAt,
             Status = (string?)x.Status,
-            TenantId = x.IntroducerType == "ASSOCIATION" ? x.IntroducerId : null,
+            TenantId = (Guid?)null,
             SourceType = (string?)null,
             SourceRefId = (Guid?)null
         });

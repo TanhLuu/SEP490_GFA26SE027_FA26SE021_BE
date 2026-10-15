@@ -31,6 +31,7 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
     public MessagingTestState Messaging { get; } = new();
     public MeetingTestState Meetings { get; } = new();
     public MatchingTestState Matching { get; } = new();
+    public TestRecommendationNotifier RecommendationPushes { get; } = new();
     private readonly bool verifiedMatching;
     private readonly bool verifiedMeetingAccounts;
     private readonly IClock? clock;
@@ -39,7 +40,7 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
     private readonly bool verifiedStorage;
     private readonly string? postgresConnectionString;
     private readonly IInterceptor[] postgresInterceptors;
-    public FoundationFactory(IClock? clock = null, bool associationTestBoundary = false,
+    public FoundationFactory(IClock? clock = null,
         bool memberReferralEnabled = false, bool eventVerificationEnabled = false, bool verifiedStorage = false, bool verifiedMeetingAccounts = false,
         bool verifiedMatching = false, string? postgresConnectionString = null, IInterceptor[]? postgresInterceptors = null)
     {
@@ -66,7 +67,9 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
             ["B2BUserAuthentication:PublicKeyPem"] = IamContractFixture.PublicKey,
             ["B2BUserAuthentication:IamBaseUrl"] = "https://localhost:5100/",
             ["B2BUserAuthentication:AllowedAuthority"] = "localhost:5100",
-            ["Logging:LogLevel:Default"] = "Warning"
+            ["Logging:LogLevel:Default"] = "Warning",
+            // Tests drive recommendation refresh explicitly (RecommendationMaintenance/RecommendationRefresher).
+            ["PartnerRecommendations:Enabled"] = "false"
         }) builder.UseSetting(pair.Key, pair.Value);
         if (verifiedMatching) builder.UseSetting("Matching:TimeoutSeconds", "1");
         builder.ConfigureServices(services =>
@@ -97,6 +100,8 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
                 services.AddScoped<Application.Networking.IEventConnectionVerifier, TestEventConnectionVerifier>();
             }
             services.AddSingleton(Messaging);
+            services.RemoveAll<Application.Recommendations.IRecommendationNotifier>();
+            services.AddSingleton<Application.Recommendations.IRecommendationNotifier>(RecommendationPushes);
             if (verifiedMatching)
             {
                 services.AddSingleton(Matching);
@@ -168,18 +173,17 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
     }
 }
 
-// Synthetic Phase-4 contracts only; none is a production role/catalog/entitlement.
-public sealed class TestAssociationIntroductionAccess(ICurrentActor actor) : Application.Networking.IAssociationIntroductionAccess
+public sealed class TestRecommendationNotifier : Application.Recommendations.IRecommendationNotifier
 {
-    public Guid RequireManager(Guid tenant)
+    public List<(Guid Owner, Guid Need, Guid Tenant, int NewCount)> Pushes { get; } = [];
+    public Task NewRecommendationsAsync(Guid ownerCompanyId, Guid businessNeedId, Guid tenantId, int newCount, CancellationToken ct)
     {
-        if (actor.AccountId is null) throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
-        if (tenant == Guid.Empty || actor.ScopeType != "TENANT" || actor.TenantId != tenant ||
-            !(actor.Role == "ASSOCIATION_ADMIN" || actor.Role == "CUSTOM" && actor.Permissions.Contains("B2B_OPPORTUNITY_MANAGE")))
-            throw new RequestFailure(403, "ASSOCIATION_TENANT_ACTOR_REQUIRED");
-        return actor.AccountId.Value;
+        lock (Pushes) Pushes.Add((ownerCompanyId, businessNeedId, tenantId, newCount));
+        return Task.CompletedTask;
     }
 }
+
+// Synthetic Phase-4 contracts only; none is a production role/catalog/entitlement.
 public sealed class TestMemberReferralFeatureGate(B2BNetworkingDbContext db) : Application.Networking.IMemberReferralFeatureGate
 {
     public Task RequireEnabledAsync(Guid tenant, Guid company, CancellationToken ct)
@@ -224,14 +228,15 @@ public sealed class SqliteNeedModelCustomizer(ModelCustomizerDependencies depend
         base.Customize(modelBuilder, context);
         foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(x =>
             x.ClrType == typeof(Domain.BusinessNeed) || x.ClrType == typeof(Domain.BusinessNeedScope) ||
-            x.ClrType == typeof(Domain.TradeOpportunity) || x.ClrType == typeof(Domain.OpportunityInvitation) ||
-            x.ClrType == typeof(Domain.SavedOpportunity) || x.ClrType == typeof(Domain.BusinessIntroduction) ||
+            x.ClrType == typeof(Domain.SavedPost) || x.ClrType == typeof(Domain.BusinessIntroduction) ||
             x.ClrType == typeof(Domain.Connection) || x.ClrType == typeof(Domain.ConnectionContext) ||
             x.ClrType == typeof(Domain.ConnectionHistory) || x.ClrType == typeof(Domain.Conversation) ||
             x.ClrType == typeof(Domain.Message) || x.ClrType == typeof(Domain.MessageReceipt) ||
             x.ClrType == typeof(Domain.Meeting) || x.ClrType == typeof(Domain.MeetingParticipant) ||
             x.ClrType == typeof(Domain.MeetingHistory) || x.ClrType == typeof(Domain.ConnectionOutcome) ||
-            x.ClrType == typeof(Domain.OutcomeConfirmation) || x.ClrType == typeof(Domain.BusinessCard)))
+            x.ClrType == typeof(Domain.OutcomeConfirmation) || x.ClrType == typeof(Domain.BusinessCard) ||
+            x.ClrType == typeof(Domain.NeedRecommendationSet) ||
+            x.ClrType == typeof(Domain.NeedRecommendationFeedback) || x.ClrType == typeof(Infrastructure.Persistence.AiCandidateSync)))
             foreach (var property in entity.GetProperties().Where(x =>
                 (Nullable.GetUnderlyingType(x.ClrType) ?? x.ClrType) == typeof(DateTimeOffset)))
                 property.SetValueConverter(new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTimeOffset, long>(
@@ -240,15 +245,3 @@ public sealed class SqliteNeedModelCustomizer(ModelCustomizerDependencies depend
 }
 
 // Synthetic test authorization only. No production IAM permission or staff role is invented.
-public sealed class TestAssociationOpportunityAccess(ICurrentActor actor) : Application.Opportunities.IAssociationOpportunityAccess
-{
-    public Guid RequireManager(Guid tenantId)
-    {
-        if (actor.AccountId is null || actor.AccountId == Guid.Empty) throw new RequestFailure(401, "TRUSTED_ACTOR_REQUIRED");
-        if (actor.ScopeType != "TENANT" || actor.TenantId != tenantId ||
-            !(actor.Role == "ASSOCIATION_ADMIN" ||
-              actor.Role == "CUSTOM" && actor.Permissions.Contains("B2B_OPPORTUNITY_MANAGE")))
-            throw new RequestFailure(403, "ASSOCIATION_TENANT_ACTOR_REQUIRED");
-        return actor.AccountId.Value;
-    }
-}

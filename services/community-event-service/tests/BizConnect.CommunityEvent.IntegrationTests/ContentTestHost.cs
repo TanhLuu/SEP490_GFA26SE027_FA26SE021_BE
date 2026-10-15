@@ -127,7 +127,7 @@ internal sealed class ContentTestHost : WebApplicationFactory<Program>
     }
 
     public HttpClient Client(string role = "ASSOCIATION_ADMIN", Guid? tenant = null, Guid? account = null,
-        bool permission = false, string? scope = null, Guid? unit = null, bool surveyPermissions = false, bool votingPermissions = false,
+        bool permission = false, string? scope = null, bool surveyPermissions = false, bool votingPermissions = false,
         bool eventPermissions = false, Guid? company = null, bool checkInPermissions = false, bool planningPermissions = false)
     {
         var client = CreateClient();
@@ -148,7 +148,6 @@ internal sealed class ContentTestHost : WebApplicationFactory<Program>
             claims.Add(new("permission", "COMMUNITY_SURVEY_MANAGE"));
             claims.Add(new("permission", "COMMUNITY_SURVEY_RESPOND"));
         }
-        if (unit is not null) claims.Add(new("unit_id", unit.ToString()!));
         if (votingPermissions)
         {
             claims.Add(new("permission", "COMMUNITY_VOTING_READ"));
@@ -189,8 +188,7 @@ internal sealed class TestMembershipBoundary : IContentMembershipBoundary
     public bool ValidAudience { get; set; } = true;
     public bool Active { get; set; }
     public bool CompanyUsable { get; set; } = true;
-    public Guid[] TierIds { get; set; } = [];
-    public Guid[] UnitIds { get; set; } = [];
+    public Guid[] PackageIds { get; set; } = [];
     public bool WrongContext { get; set; }
     public Task<bool> ValidateAudienceAsync(Guid tenantId, AudienceTarget target, CancellationToken ct)
     {
@@ -201,7 +199,7 @@ internal sealed class TestMembershipBoundary : IContentMembershipBoundary
     {
         if (Unavailable) throw new ExternalDependencyUnavailableException();
         return Task.FromResult(new ContentReaderContext(WrongContext ? Guid.NewGuid() : tenantId, accountId, companyId,
-            CompanyUsable, Active, TierIds, UnitIds));
+            CompanyUsable, Active, PackageIds));
     }
 }
 

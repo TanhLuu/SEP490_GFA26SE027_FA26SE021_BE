@@ -18,7 +18,7 @@ public sealed class InternalPackageCapabilitiesController(IPackageCapabilityRead
         {
             "community-event-service" => ["EVENT_CREATION", "SURVEYS", "VOTING", "AI_ACCESS"],
             "b2b-networking-service" => ["B2B_NETWORKING"],
-            "insights-audit-service" => ["ADVANCED_ANALYTICS", "REPORT_EXPORT"],
+            "insights-audit-service" => ["ADVANCED_ANALYTICS", "REPORT_EXPORT", "AI_ACCESS", "B2B_NETWORKING", "EVENT_CREATION", "SURVEYS", "VOTING"],
             _ => []
         };
         if (tenantId == Guid.Empty || boundTenant != tenantId.ToString("D") || !allowed.Contains(code, StringComparer.Ordinal))

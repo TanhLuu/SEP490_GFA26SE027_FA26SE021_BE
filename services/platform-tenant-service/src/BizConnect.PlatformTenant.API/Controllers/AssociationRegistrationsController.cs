@@ -16,14 +16,6 @@ public sealed class AssociationRegistrationsController(IMediator mediator) : Con
     public async Task<ActionResult<object>> SelectInitialPlan(Guid id, BizConnect.PlatformTenant.Application.Tenants.SelectInitialPlanRequest request, CancellationToken ct)
         => Ok(new { subscriptionId = await mediator.Send(new BizConnect.PlatformTenant.Application.Tenants.SelectInitialPlanCommand(id, request.PlanVersionId), ct) });
 
-    [HttpGet("mine")]
-    [ProducesResponseType<IReadOnlyList<AssociationRegistrationListItemResponse>>(
-        StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<IReadOnlyList<AssociationRegistrationListItemResponse>>> GetMine(
-        CancellationToken cancellationToken) =>
-        Ok(await mediator.Send(new CQRS.AssociationRegistrations.Queries.GetMine.GetMineQuery(), cancellationToken));
-
     [HttpGet("{id:guid}")]
     [ProducesResponseType<AssociationRegistrationResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

@@ -3,7 +3,7 @@ using BizConnect.InsightsAudit.Domain.Entities;
 using MediatR;
 namespace BizConnect.InsightsAudit.Application;
 public sealed class ReportingService(ICurrentActor actor, IReportingStore store, IInsightsPackagePolicy? packagePolicy = null,
-    IPlatformAuditRefresh? auditRefresh = null) :
+    IAuditRefresh? auditRefresh = null) :
     IRequestHandler<SearchAudit,PageResult<AuditEvent>>, IRequestHandler<GetReport,ReportResult>,
     IRequestHandler<GetRisks,PageResult<EngagementRiskProjection>>, IRequestHandler<QueueExport,ExportStatus>,
     IRequestHandler<GetExport,ExportStatus>, IRequestHandler<DownloadExport,ExportDownload>
@@ -22,8 +22,8 @@ public sealed class ReportingService(ICurrentActor actor, IReportingStore store,
     {
         var id=Authorize(request.TenantId,"INSIGHTS_AUDIT_READ"); Validate(request.Filter);
         // Authorization precedes reconciliation: unauthorized requests never invoke an owner service.
-        var sync = request.TenantId is null && auditRefresh is not null
-            ? await auditRefresh.RefreshAsync(ct) : null;
+        var sync = auditRefresh is not null
+            ? await auditRefresh.RefreshAsync(request.TenantId, ct) : null;
         var result=await store.SearchAsync(request.TenantId,request.Filter,ct);
         if(actor.Role=="SUPER_ADMIN" && request.TenantId is not null) await store.PrivilegedAsync(id,request.TenantId,"AUDIT_SEARCH",null,request.Correlation,ct);
         return result with { Synchronization = sync };
@@ -76,6 +76,7 @@ public sealed class ReportingService(ICurrentActor actor, IReportingStore store,
         ReportingRules.Require(f.Category is null or "SECURITY" or "BUSINESS" or "ADMIN" or "PAYMENT" or "PRIVILEGED_ACCESS");
         ReportingRules.Require(f.Result is null or "SUCCESS" or "FAILURE" or "DENIED");
         ReportingRules.Require(new[]{f.Action,f.ResourceType}.All(x=>x is null || x.Length is >0 and <=200));
+        ReportingRules.Require(f.Search is null || f.Search.Length <= 200);
     }
     private static void ValidateReportScope(Guid? tenant, string code) => ReportingRules.Require(
         tenant is null ? code is "PLATFORM" or "MEMBERSHIP" or "EVENT_AND_COMMUNICATION" or "TRADE_PROMOTION"

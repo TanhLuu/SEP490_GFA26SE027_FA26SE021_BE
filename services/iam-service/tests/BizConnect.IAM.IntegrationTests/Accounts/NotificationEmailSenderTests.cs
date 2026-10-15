@@ -92,20 +92,15 @@ public sealed class NotificationEmailSenderTests
         await sender.SendAsync(account, "account@example.test", "Name", AccountActionTokenPurpose.EMAIL_VERIFICATION, token, expiry, default);
         await sender.SendAsync(account, "account@example.test", "Name", AccountActionTokenPurpose.EMAIL_VERIFICATION, token, expiry, default);
         await sender.SendAsync(account, "account@example.test", "Name", AccountActionTokenPurpose.PASSWORD_RESET, token, expiry, default);
-        var invitation = Guid.NewGuid(); await sender.SendInvitationAsync(invitation, "staff@example.test", "Inviter", "Staff", ScopeType.TENANT, Guid.NewGuid(), token, expiry, default);
         Assert.Equal(receiver.Bodies[0].GetProperty("requestId").GetGuid(), receiver.Bodies[1].GetProperty("requestId").GetGuid());
         Assert.NotEqual(receiver.Bodies[0].GetProperty("requestId").GetGuid(), receiver.Bodies[2].GetProperty("requestId").GetGuid());
-        Assert.Equal(invitation, receiver.Bodies[3].GetProperty("requestId").GetGuid());
-        foreach (var (body, path) in receiver.Bodies.Zip(new[] { "verify-email", "verify-email", "reset-password", "accept-invitation" }))
+        foreach (var (body, path) in receiver.Bodies.Zip(new[] { "verify-email", "verify-email", "reset-password" }))
         {
             var variables = body.GetProperty("templateVariables").EnumerateArray().ToDictionary(v => v.GetProperty("name").GetString()!, v => v.GetProperty("value").GetString());
             Assert.Equal("https://web.example.test/" + path + "?token=" + Uri.EscapeDataString(token), variables["actionUrl"]);
             Assert.Equal(expiry, DateTimeOffset.Parse(variables["expiresAt"]!));
         }
         Assert.Equal(account, receiver.Bodies[0].GetProperty("recipientAccountId").GetGuid());
-        Assert.Equal(JsonValueKind.Null, receiver.Bodies[3].GetProperty("recipientAccountId").ValueKind);
-        Assert.DoesNotContain(receiver.Bodies[3].GetProperty("templateVariables").EnumerateArray(),
-            v => v.GetProperty("name").GetString() == "associationName");
         receiver.Fail = true;
         await sender.SendAsync(account, "account@example.test", "Name", AccountActionTokenPurpose.PASSWORD_RESET, token, expiry, default);
         Assert.Contains(logs.Entries, x => x.Contains("UNCONFIRMED"));

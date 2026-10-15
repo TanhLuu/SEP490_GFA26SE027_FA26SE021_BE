@@ -19,7 +19,7 @@ async def test_package_selection_works_without_any_tenant_configuration():
     model = SimpleNamespace(id=uuid4(), code="chat", is_enabled=True, model_kind="CHAT",
                             provider_model_name="chat", max_output_tokens=500)
     owner = SimpleNamespace(id=uuid4(), code="local", is_enabled=True, provider_kind="LOCAL",
-        adapter_type="OPENAI_COMPATIBLE", base_url="http://localhost:11434", secret_reference=None)
+        adapter_type="OPENAI_COMPATIBLE", base_url="http://localhost:11434")
     class Repository:
         async def tenant_configuration(self, tenant):
             raise AssertionError("Legacy tenant configuration must never be read")

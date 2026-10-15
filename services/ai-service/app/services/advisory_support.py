@@ -43,7 +43,7 @@ def scoped_execution_key(scope, key):
     return None if key is None else sha(json.dumps([scope, key], separators=(",", ":")))
 
 
-async def find_result(database, model, filters, fingerprint, conflict, *, tenant_id, execution_id=None, timeout=0):
+async def find_result(database, model, filters, fingerprint, conflict, *, tenant_id, execution_id=None, timeout=0, caller_fingerprint=None):
     if database.sessions is None:
         raise ExecutionError(ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE)
     deadline = monotonic() + timeout
@@ -54,7 +54,9 @@ async def find_result(database, model, filters, fingerprint, conflict, *, tenant
             async with database.sessions() as session:
                 row = await session.scalar(select(model).where(*filters))
                 if row is not None:
-                    if row.input_fingerprint != fingerprint:
+                    stored_caller = getattr(row, "request_fingerprint", None)
+                    matches = stored_caller == caller_fingerprint if caller_fingerprint is not None and stored_caller is not None else row.input_fingerprint == fingerprint
+                    if not matches:
                         raise ExecutionError(conflict)
                     return row
                 if execution_id is not None:

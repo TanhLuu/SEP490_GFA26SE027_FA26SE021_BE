@@ -14,7 +14,6 @@ from app.api.errors import safe_error, domain_status
 from app.services.errors import ExecutionError
 from app.core.config import Settings
 from app.core.logging import configure_logging
-from app.db.seed import seed_development
 from app.db.session import Database
 from app.api.middleware import InternalBodyLimitMiddleware
 from app.providers.capacity import ProviderCapacity
@@ -36,11 +35,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         database.provider_capacity = ProviderCapacity(settings)
         application.state.maintenance_task = None
         try:
-            try:
-                await seed_development(settings, database)
-            except Exception:
-                # An optional development seed outage must not prevent liveness.
-                logger.warning("development_seed_failed")
             try:
                 recovered = await ExecutionRecovery(database, settings).recover_stale()
                 await TokenBudget(database, settings).recover_stale()

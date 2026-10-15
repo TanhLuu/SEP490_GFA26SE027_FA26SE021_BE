@@ -133,15 +133,6 @@ public sealed class PlanVersion
         return version;
     }
 
-    public bool Overlaps(DateTimeOffset effectiveFrom, DateTimeOffset? effectiveTo)
-    {
-        var candidateFrom = effectiveFrom.ToUniversalTime();
-        var candidateTo = effectiveTo?.ToUniversalTime();
-
-        return (!EffectiveTo.HasValue || EffectiveTo.Value > candidateFrom)
-            && (!candidateTo.HasValue || EffectiveFrom < candidateTo.Value);
-    }
-
     public void AssignNewVersionNumber(int number)
     {
         if (number <= 0) throw new DomainValidationException("VersionNo must be greater than zero.");

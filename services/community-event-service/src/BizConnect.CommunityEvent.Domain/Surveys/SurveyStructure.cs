@@ -30,7 +30,7 @@ public sealed class SurveyAudience
     {
         ArgumentNullException.ThrowIfNull(input);
         SurveyRules.Id(surveyId);
-        if (input.AudienceType is not ("ALL_MEMBERS" or "MEMBERSHIP_TIER" or "ORGANIZATION_UNIT" or "COMPANY") ||
+        if (input.AudienceType is not ("ALL_MEMBERS" or "MEMBERSHIP_PACKAGE" or "COMPANY") ||
             (input.AudienceType == "ALL_MEMBERS" ? input.AudienceId is not null : input.AudienceId is null || input.AudienceId == Guid.Empty))
             throw new ArgumentException("Invalid survey audience.");
         return new()

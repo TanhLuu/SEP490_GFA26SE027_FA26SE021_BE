@@ -29,6 +29,9 @@ public sealed class TenantStatusHistoryConfiguration
             .IsRequired();
         builder.Property(history => history.ChangedByAccountId)
             .HasColumnName("changed_by_account_id");
+        builder.Property(history => history.IpAddress)
+            .HasColumnName("ip_address")
+            .HasMaxLength(45);
         builder.Property(history => history.ChangedAt)
             .HasColumnName("changed_at")
             .HasColumnType("timestamp with time zone")

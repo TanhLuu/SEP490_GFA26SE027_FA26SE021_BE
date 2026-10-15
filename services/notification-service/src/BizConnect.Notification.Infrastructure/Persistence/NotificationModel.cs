@@ -40,13 +40,13 @@ internal static class NotificationModel
         Text(notification, "Title", 300, false); Text(notification, "SourceObjectType", 80, false);
         notification.Property(e => e.Body).HasColumnType("text");
         notification.HasIndex(e => new { e.TenantId, e.CreatedAt });
-        notification.HasIndex(e => new { e.SourceService, e.SourceEventId }).HasFilter("source_event_id IS NOT NULL");
+        // One producer event creates at most one notification (in-app producer idempotency).
+        notification.HasIndex(e => new { e.SourceService, e.SourceEventId }).IsUnique().HasFilter("source_event_id IS NOT NULL");
         notification.HasOne<NotificationTopic>().WithMany().HasForeignKey(e => e.NotificationTopicId).OnDelete(DeleteBehavior.Restrict);
 
         var recipient = Table<NotificationRecipient>(model, "notification_recipient", nameof(NotificationRecipient.NotificationRecipientId));
         Enum<NotificationRecipient, RecipientStatus>(recipient, "InAppStatus", "in_app_status");
-        recipient.Property(e => e.AccountId).IsRequired(false);
-        recipient.HasIndex(e => e.NotificationId).IsUnique().HasFilter("account_id IS NULL");
+        recipient.Property(e => e.AccountId).IsRequired();
         Check(recipient, "read_time", "(read_at IS NULL OR read_at >= created_at) AND (in_app_status <> 'UNREAD' OR read_at IS NULL)");
         recipient.HasIndex(e => new { e.NotificationId, e.AccountId }).IsUnique();
         recipient.HasIndex(e => new { e.AccountId, e.InAppStatus });

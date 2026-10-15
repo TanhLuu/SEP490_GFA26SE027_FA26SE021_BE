@@ -33,13 +33,9 @@ public sealed class GrpcCompanyMembershipContextService(IMediator mediator) : Co
             MembershipId = result.MembershipId?.ToString("D") ?? string.Empty,
             ActiveMembership = result.ActiveMembership
         };
-        foreach (var tierId in result.MembershipTierIds)
+        foreach (var packageId in result.MembershipPackageIds)
         {
-            response.MembershipTierIds.Add(tierId.ToString("D"));
-        }
-        foreach (var unitId in result.OrganizationUnitIds)
-        {
-            response.OrganizationUnitIds.Add(unitId.ToString("D"));
+            response.MembershipPackageIds.Add(packageId.ToString("D"));
         }
         return response;
     }
@@ -79,23 +75,15 @@ public sealed class GrpcCompanyMembershipContextService(IMediator mediator) : Co
             throw new RpcException(new Status(StatusCode.PermissionDenied, "SERVICE_TENANT_SCOPE_MISMATCH"));
         }
 
-        if (request.MembershipTierIds.Any(id => !Guid.TryParse(id, out var value) || value == Guid.Empty) || request.MembershipTierIds.Select(Guid.Parse).Distinct().Count() != request.MembershipTierIds.Count)
+        if (request.MembershipPackageIds.Any(id => !Guid.TryParse(id, out var value) || value == Guid.Empty) || request.MembershipPackageIds.Select(Guid.Parse).Distinct().Count() != request.MembershipPackageIds.Count)
             throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_TARGET_IDS"));
 
-        var tierIds = request.MembershipTierIds
+        var packageIds = request.MembershipPackageIds
             .Select(id => Guid.TryParse(id, out var g) ? g : Guid.Empty)
             .Where(g => g != Guid.Empty)
             .ToList();
 
-        if (request.OrganizationUnitIds.Any(id => !Guid.TryParse(id, out var value) || value == Guid.Empty) || request.OrganizationUnitIds.Select(Guid.Parse).Distinct().Count() != request.OrganizationUnitIds.Count)
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_TARGET_IDS"));
-
-        var unitIds = request.OrganizationUnitIds
-            .Select(id => Guid.TryParse(id, out var g) ? g : Guid.Empty)
-            .Where(g => g != Guid.Empty)
-            .ToList();
-
-        var input = new EligibilityInput(tierIds, unitIds);
+        var input = new EligibilityInput(packageIds);
         var result = await mediator.Send(new GetCommunityEligibilityQuery(tenantId, input), context.CancellationToken);
 
         var response = new VotingEligibilityResponse

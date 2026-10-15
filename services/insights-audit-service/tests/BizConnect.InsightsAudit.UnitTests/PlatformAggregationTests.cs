@@ -6,7 +6,7 @@ namespace BizConnect.InsightsAudit.UnitTests;
 public sealed class PlatformAggregationTests
 {
     [Fact]
-    public void UsesLatestGaugePerTenantAndIgnoresTierBreakdowns()
+    public void UsesLatestGaugePerTenantAndIgnoresPackageBreakdowns()
     {
         var a = Guid.NewGuid(); var b = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
@@ -15,7 +15,7 @@ public sealed class PlatformAggregationTests
                 value, now.AddDays(-1), now, captured);
         var rows = PlatformAggregation.Sum([
             new(a, Row(2, now.AddHours(-3))), new(a, Row(5, now.AddHours(-1))),
-            new(a, Row(5, now, "TIER")), new(b, Row(7, now.AddHours(-2)))
+            new(a, Row(5, now, "PACKAGE")), new(b, Row(7, now.AddHours(-2)))
         ], new(now.AddDays(-2), now));
         var total = Assert.Single(rows);
         Assert.Equal(12, total.Value);
@@ -44,7 +44,7 @@ public sealed class PlatformAggregationTests
             new(code, "COUNT", "CURRENT_STATE_AT_CAPTURE", dimension, null, null,
                 value, now.AddDays(-1), now, now.AddHours(hours));
         TenantMetric[] source = [new(a, Row("MEMBERSHIP_ACTIVE", 2, -3)),
-            new(a, Row("MEMBERSHIP_ACTIVE", 5, -1)), new(a, Row("MEMBERSHIP_ACTIVE", 5, 0, "TIER")),
+            new(a, Row("MEMBERSHIP_ACTIVE", 5, -1)), new(a, Row("MEMBERSHIP_ACTIVE", 5, 0, "PACKAGE")),
             new(b, Row("MEMBERSHIP_ACTIVE", 7, -2)), new(a, Row("MEMBERSHIP_SUSPENDED", 1, -1))];
         var details = PlatformAggregation.Breakdown(source);
         Assert.Equal(2, details.Count);

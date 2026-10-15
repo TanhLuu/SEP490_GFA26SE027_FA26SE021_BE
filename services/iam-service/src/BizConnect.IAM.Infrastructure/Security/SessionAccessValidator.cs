@@ -17,6 +17,8 @@ public sealed class SessionAccessValidator(IAMDbContext db, IAccountLifecycleSto
             // SELECT FOR UPDATE is a lock, not a per-request activity UPDATE.
             var account = await accounts.LockAccountAsync(accountId, cancel);
             if (account?.Status != AccountStatus.ACTIVE || account.EmailVerifiedAt is null) return false;
+            var credential = await accounts.CredentialAsync(accountId, cancel);
+            if (credential is null || credential.MustChangePassword) return false;
             var state = await db.AccountSecurityStates.AsNoTracking().SingleOrDefaultAsync(x => x.AccountId == accountId, cancel);
             if (state?.SecurityStamp != stamp) return false;
             var session = await db.Sessions.SingleOrDefaultAsync(x => x.SessionId == sessionId && x.AccountId == accountId, cancel);

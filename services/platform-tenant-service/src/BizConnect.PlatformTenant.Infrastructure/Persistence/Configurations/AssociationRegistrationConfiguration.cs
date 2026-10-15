@@ -51,16 +51,11 @@ public sealed class AssociationRegistrationConfiguration
             .IsRequired();
         builder.Property(registration => registration.ApprovedTenantId)
             .HasColumnName("approved_tenant_id");
-        builder.Property(registration => registration.SubmittedAt)
-            .HasColumnName("submitted_at")
+        builder.Property(registration => registration.EstablishedAt)
+            .HasColumnName("established_at")
             .HasColumnType("timestamp with time zone");
-        builder.Property(registration => registration.ReviewedAt)
-            .HasColumnName("reviewed_at")
-            .HasColumnType("timestamp with time zone");
-        builder.Property(registration => registration.ReviewedByAccountId)
-            .HasColumnName("reviewed_by_account_id");
-        builder.Property(registration => registration.RejectionReason)
-            .HasColumnName("rejection_reason");
+        builder.Property(registration => registration.EstablishedByAccountId)
+            .HasColumnName("established_by_account_id");
         builder.Property(registration => registration.CreatedAt)
             .HasColumnName("created_at")
             .HasColumnType("timestamp with time zone")
@@ -89,7 +84,5 @@ public sealed class AssociationRegistrationConfiguration
             .IsUnique()
             .HasFilter("approved_tenant_id IS NOT NULL")
             .HasDatabaseName("ux_association_registrations_approved_tenant_id");
-        builder.HasIndex(registration => new { registration.Status, registration.SubmittedAt })
-            .HasDatabaseName("ix_association_registrations_status_submitted_at");
     }
 }

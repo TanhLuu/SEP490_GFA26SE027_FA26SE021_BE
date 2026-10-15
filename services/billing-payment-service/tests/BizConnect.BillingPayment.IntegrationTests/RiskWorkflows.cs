@@ -6,33 +6,20 @@ public sealed class RiskWorkflows(PostgreSqlFixture fixture)
     [Fact] public async System.Threading.Tasks.Task I1_PostgreSqlFrozenSchema()
     {
         await new PersistenceTests(fixture).InitialSchema_ExactShapeAndConstraints_RollbackAndReapply();
-        await new PersistenceTests(fixture).MoMoOnlyAndFinancialPartyRules_RejectUnsupportedValuesAndInvalidAmounts();
+        await new PersistenceTests(fixture).PayOsOnlyAndFinancialPartyRules_RejectUnsupportedValuesAndInvalidAmounts();
         await new PersistenceTests(fixture).IdempotencyAndDestinationIndexes_RejectDuplicatesAllowNullReferences();
         await new PersistenceTests(fixture).ProviderEventsAndInboxOutbox_RoundTripJsonAndProtectFinancialReferences();
         await new PersistenceTests(fixture).InvoiceVersion_AdvancesOnUpdatesAndRejectsStaleWriter();
     }
-    [Fact] public async System.Threading.Tasks.Task I10_RefundRacesAndOverRefund()
+    [Fact] public async System.Threading.Tasks.Task I11_ReminderOperations()
     {
-        await new FinancialLifecycleTests(fixture).Refund_RequestIdempotencyReservationsAndAuthorizationAcrossHosts();
-        await new FinancialLifecycleTests(fixture).Refund_ExecuteRaceCallsProviderOnceRejectsInvalidCorrelationAndFinalFailure();
-        await new FinancialLifecycleTests(fixture).Refund_RecoveryCommitFailureRollsBackMoneyHistoryAndOutbox();
-    }
-    [Fact] public async System.Threading.Tasks.Task I11_ReconciliationReminderOperations()
-    {
-        await new DeliveryOperationsTests(fixture).RecoveryApi_RequiresSystemPlatformSuperAdminAndOnlyRetriesFailedRows();
-        await new DeliveryOperationsTests(fixture).RecoverySwaggerAndRuntimeIdentityRemainFailClosedWithoutHeaderBypass();
         await new DeliveryOperationsTests(fixture).Readiness_TracksDatabaseAndEnabledBrokerWhileLivenessStaysIndependent();
         await new DeliveryOperationsTests(fixture).Workers_DefaultDisabledEnabledRunInvalidConfigAndGracefulStopAreSafe();
-        await new FinancialLifecycleTests(fixture).Reconciliation_CleanBatchConcurrentRetryClosesWithoutFinancialMutation();
-        await new FinancialLifecycleTests(fixture).Reconciliation_MismatchMissingSidesStayNeedReviewWithoutBlindRepair();
-        await new FinancialLifecycleTests(fixture).Reconciliation_InvalidUnresolvedAndUnauthorizedRequestsFailSafely();
         await new HealthTests().Health_ReturnsOk_WithoutDatabaseConnection();
         await new ReminderDeliveryTests(fixture).Reminder_StatusBalanceAndTimingMatrixEnqueuesOnlyOutstandingOccurrences();
         await new ReminderDeliveryTests(fixture).Reminder_TwoInstancesAndRetryCreateOneLogicalOverdueEvent();
         await new ReminderDeliveryTests(fixture).Reminder_SaveFailureRollsBackScheduleAndOutboxThenRetrySucceeds();
-        await new ScaffoldTests().DevelopmentSwagger_ExposesConfigurationInvoiceAndMoMoApis_WithoutDatabaseOrProvider();
-        await new ScheduledReconciliationTests(fixture).Scheduler_UsesExistingAlgorithmAndDatabaseLockForOneLogicalWindowAcrossInstances();
-        await new ScheduledReconciliationTests(fixture).Scheduler_ProviderOutageRetriesOpenBatchAcrossWindowAndMismatchNeedsReviewWithoutRepair();
+        await new ScaffoldTests().DevelopmentSwagger_ExposesConfigurationInvoiceAndPayOsApis_WithoutDatabaseOrProvider();
     }
     [Fact] public async System.Threading.Tasks.Task I2_ConfigurationAndServiceAuthority()
     {
@@ -40,7 +27,6 @@ public sealed class RiskWorkflows(PostgreSqlFixture fixture)
         await new ConfigurationWorkflowTests(fixture).ChargeRules_ValidateFilterHistoryAndConcurrentOverlap();
         await new ConfigurationWorkflowTests(fixture).TenantConfigurations_ValidateSafeMetadataAndAtomicDefaults();
         await new ConfigurationWorkflowTests(fixture).Authorization_FailsClosedScopesResourcesAndRejectsMassAssignment();
-        await new ConfigurationWorkflowTests(fixture).MoMoDescriptor_ContainsOnlyExternalReferencesAndNoExecution();
         await new MembershipFeePolicyTests(fixture).PolicyAuthorization_UsesRealJwtNarrowScopeTenantRestrictionAndPreservesPublicUserBoundary();
         await new MembershipFeePolicyTests(fixture).PolicyResolution_FiltersAtServerUtcMinimizesResponseAndNeverWritesFinancialFacts();
         await new MembershipFeePolicyTests(fixture).MultipleApplicableRules_FailClosedWithConflictAndNoFinancialSideEffects();
@@ -69,28 +55,23 @@ public sealed class RiskWorkflows(PostgreSqlFixture fixture)
     }
     [Fact] public async System.Threading.Tasks.Task I6_VerifiedPartialFullSettlement()
     {
-        await new PaymentWorkflowTests(fixture).SignedIpn_SettlesAtomicallyAndDuplicateReplayLeavesOneFinancialTransitionAndSafeEvent();
-        await new PaymentWorkflowTests(fixture).InvalidIpn_SignatureAmountPartnerRequestAndMalformedFieldsCannotMutateMoney();
+        await new PaymentWorkflowTests(fixture).SignedWebhook_SettlesAtomicallyAndDuplicateReplayLeavesOneFinancialTransitionAndSafeEvent();
+        await new PaymentWorkflowTests(fixture).InvalidWebhook_SignatureMalformedForeignOrderAndAmountMismatchCannotMutateMoney();
         await new PaymentWorkflowTests(fixture).PartialPayment_UsesExactVerifiedOutstandingAttemptThenNewIntentCollectsOnlyRemaining();
     }
     [Fact] public async System.Threading.Tasks.Task I7_PaymentRacesReplayRollback()
     {
-        await new PaymentWorkflowTests(fixture).ConcurrentIpn_AcrossIndependentHostsAppliesOneTransactionAllocationHistoryAndOutbox();
-        await new PaymentWorkflowTests(fixture).ConcurrentQueryAndIpn_UsesCommittedStateInsteadOfStaleSnapshot();
+        await new PaymentWorkflowTests(fixture).ConcurrentWebhooks_AcrossIndependentHostsApplyOneTransactionAllocationHistoryAndOutbox();
+        await new PaymentWorkflowTests(fixture).ConcurrentRefreshAndWebhook_UseCommittedStateInsteadOfStaleSnapshot();
         await new PaymentWorkflowTests(fixture).DuplicateProviderTransaction_OnDifferentIntentAndOverpaymentNeverDoubleAllocates();
         await new PaymentWorkflowTests(fixture).SettlementFailure_AfterSqlBeforeCommitRollsBackAllFinancialRecordsAndAllowsSafeRetry();
     }
     [Fact] public async System.Threading.Tasks.Task I8_ReceiptReadAndUserBoundary()
     {
         await new FinancialLifecycleTests(fixture).Receipt_IssuesOnceAcrossHostsValidatesPaymentAndPreservesHistory();
-        await new FinancialLifecycleTests(fixture).ReceiptAndRefund_RejectPendingAndForeignInvoiceCorrelation();
+        await new FinancialLifecycleTests(fixture).Receipt_RejectPendingAndForeignInvoiceCorrelation();
         await new FinancialLifecycleTests(fixture).Phase5SwaggerAndRuntimeAuth_AreProtectedWithoutBypass();
         await new UserBoundaryAssertions(fixture).ProductionUserAdapterUsesLiveIamAndNeverIdentityHeaders();
     }
-    [Fact] public async System.Threading.Tasks.Task I9_RefundLifecycleRecovery()
-    {
-        await new FinancialLifecycleTests(fixture).Refund_PartialThenFullKeepsGrossCollectionReceiptAndAtomicEvents();
-        await new FinancialLifecycleTests(fixture).Refund_TimeoutRecoversSameProviderIdentityWithoutSecondExecute();
-        await new FinancialLifecycleTests(fixture).Refund_RejectAndInvalidRequestsDoNotCallProvider();
-    }
+
 }

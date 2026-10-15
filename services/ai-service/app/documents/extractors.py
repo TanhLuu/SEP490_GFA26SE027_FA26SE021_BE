@@ -1,6 +1,7 @@
 """Parsers never execute content, fetch URLs or extract archives to paths."""
 from io import BytesIO
 import logging
+import re
 from pathlib import PurePosixPath
 import stat
 from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
@@ -108,7 +109,16 @@ def validate_docx_archive(data: bytes, settings: Settings) -> None:
             raise DocumentError("AI_DOCUMENT_INVALID_FILE")
 
 
-def extract_docx(data: bytes, settings: Settings) -> tuple[str, None]:
+def docx_declared_pages(data: bytes) -> int | None:
+    """Page count Word stored in docProps/app.xml, when present; never trusted below the length estimate."""
+    with ZipFile(BytesIO(data)) as archive:
+        if "docProps/app.xml" not in archive.namelist():
+            return None
+        match = re.search(rb"<(?:\w+:)?Pages>(\d{1,6})</(?:\w+:)?Pages>", archive.read("docProps/app.xml")[:65536])
+    return int(match.group(1)) if match else None
+
+
+def extract_docx(data: bytes, settings: Settings) -> tuple[str, int | None]:
     validate_docx_archive(data, settings)
     document = Document(BytesIO(data))
     def text_blocks(container):

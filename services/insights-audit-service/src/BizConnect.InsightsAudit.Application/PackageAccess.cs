@@ -11,7 +11,7 @@ public sealed class InsightsPackageBehavior<TRequest, TResponse>(ICurrentActor a
     {
         var tenant = request switch
         {
-            GetReport r => r.TenantId, GetRisks r => r.TenantId, AnalyzeEngagement r => r.TenantId,
+            GetReport r => r.TenantId, GetRisks r => r.TenantId, AnalyzeEngagement r => r.TenantId, QueueEngagementNarrative r => r.TenantId, GetEngagementNarrativeJob r => r.TenantId,
             QueueExport r => r.TenantId, GetExport r => r.TenantId, DownloadExport r => r.TenantId,
             _ => null
         };
@@ -22,6 +22,7 @@ public sealed class InsightsPackageBehavior<TRequest, TResponse>(ICurrentActor a
             : request is GetReport report && report.Code == "PAYMENT" ? "INSIGHTS_FINANCIAL_READ" : "INSIGHTS_REPORT_READ");
         if (request is GetReport { Code: "ENGAGEMENT" } or GetRisks or AnalyzeEngagement || request is QueueExport { Report.ReportCode: "ENGAGEMENT" })
             await policy.RequireAsync(tenant.Value, "ADVANCED_ANALYTICS", ct);
+        // AI jobs queue and status use local authorization only; the durable worker rechecks both package groups.
         if (request is QueueExport or GetExport or DownloadExport)
             await policy.RequireAsync(tenant.Value, "REPORT_EXPORT", ct);
         return await next();

@@ -146,4 +146,14 @@ class AnalyzeRiskCommandHandler:
         self.service = EngagementRiskService(database)
 
     async def handle(self, command: AnalyzeRiskCommand):
-        return await self.service.analyze(command.body, command.correlation_id, command.idempotency_key)
+        analyze = self.service.analyze_v2
+        return await analyze(command.body, command.correlation_id, command.idempotency_key)
+
+
+class SyncAssociationProfileCommandHandler:
+    def __init__(self, database, settings):
+        from app.services.association_knowledge import AssociationKnowledge
+        self.service = AssociationKnowledge(database, settings)
+
+    async def handle(self, command):
+        return await self.service.ingest(command.snapshot)

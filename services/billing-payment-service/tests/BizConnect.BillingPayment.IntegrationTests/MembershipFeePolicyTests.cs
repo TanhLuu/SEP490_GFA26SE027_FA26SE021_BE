@@ -20,7 +20,7 @@ public sealed class MembershipFeePolicyTests(PostgreSqlFixture fixture)
 {
     private const string Scope = "billing.membership-fee.policy.read";
     private const string Route = "/api/internal/billing/membership-fee-policy";
-    private static string Path(Guid tenant, Guid tier) => $"{Route}?tenantId={tenant:D}&membershipTierId={tier:D}";
+    private static string Path(Guid tenant, Guid package) => $"{Route}?tenantId={tenant:D}&membershipPackageId={package:D}";
     private static async Task<JsonElement> Body(HttpResponseMessage response, HttpStatusCode expected)
     {
         using (response)
@@ -33,17 +33,17 @@ public sealed class MembershipFeePolicyTests(PostgreSqlFixture fixture)
     {
         public override DateTimeOffset GetUtcNow() => now;
     }
-    private static ChargeRule Rule(Guid tenant, Guid tier, DateTimeOffset from, DateTimeOffset? to = null,
+    private static ChargeRule Rule(Guid tenant, Guid package, DateTimeOffset from, DateTimeOffset? to = null,
         ActiveStatus status = ActiveStatus.ACTIVE, ChargeType type = ChargeType.MEMBERSHIP_FEE) => new()
     {
-        ChargeRuleId = Guid.NewGuid(), TenantId = tenant, SourceRefId = tier, ChargeType = type,
+        ChargeRuleId = Guid.NewGuid(), TenantId = tenant, SourceRefId = package, ChargeType = type,
         Amount = 500000m, BillingCycle = BillingCycle.ONE_TIME, Status = status,
         EffectiveFrom = from, EffectiveTo = to, CreatedAt = from
     };
     private static async Task NoFinancialWrites(TestDatabase database)
     {
         foreach (var table in new[] { "Invoice", "InvoiceLine", "InvoiceStatusHistory", "PaymentIntent", "PaymentTransaction",
-            "PaymentAllocation", "Receipt", "Refund", "InboxMessage", "OutboxMessage", "TenantPaymentConfiguration" })
+            "PaymentAllocation", "Receipt", "InboxMessage", "OutboxMessage", "TenantPaymentConfiguration" })
             Assert.Equal(0L, await database.ScalarAsync<long>($"SELECT count(*) FROM \"{table}\""));
     }
 
@@ -51,9 +51,9 @@ public sealed class MembershipFeePolicyTests(PostgreSqlFixture fixture)
     public async Task PolicyAuthorization_UsesRealJwtNarrowScopeTenantRestrictionAndPreservesPublicUserBoundary()
     {
         await using var database = await fixture.CreateDatabaseAsync();
-        using var keys = new ServiceTokens(); using var transport = new MoMoFixture();
+        using var keys = new ServiceTokens(); using var transport = new PayOsFixture();
         await using var api = new PaymentApi(database, transport, keys);
-        var tier = Guid.NewGuid(); var path = Path(BillingApi.TenantA, tier);
+        var package = Guid.NewGuid(); var path = Path(BillingApi.TenantA, package);
         using var allowed = api.Client(keys.Token(scope: Scope));
         await Body(await allowed.GetAsync(path), HttpStatusCode.OK);
         Assert.Equal(MembershipFeePolicyService.ReadScope, Scope);
@@ -86,7 +86,7 @@ public sealed class MembershipFeePolicyTests(PostgreSqlFixture fixture)
         await Body(await aa.GetAsync(publicPath), HttpStatusCode.OK);
         await Body(await aa.GetAsync("/api/billing/charge-rules?tenantId=" + BillingApi.TenantB), HttpStatusCode.Forbidden);
         await Body(await allowed.GetAsync(publicPath), HttpStatusCode.Unauthorized);
-        foreach (var user in new[] { "sa", "bo", "custom", "unit" })
+        foreach (var user in new[] { "sa", "bo", "custom" })
         {
             using var deniedUser = api.Client(user);
             await Body(await deniedUser.GetAsync(publicPath), HttpStatusCode.Forbidden);
@@ -109,7 +109,7 @@ public sealed class MembershipFeePolicyTests(PostgreSqlFixture fixture)
     public async Task PolicyResolution_FiltersAtServerUtcMinimizesResponseAndNeverWritesFinancialFacts()
     {
         await using var database = await fixture.CreateDatabaseAsync();
-        using var keys = new ServiceTokens(); using var transport = new MoMoFixture();
+        using var keys = new ServiceTokens(); using var transport = new PayOsFixture();
         await using var api = new PaymentApi(database, transport, keys);
         var now = new DateTimeOffset(2035, 1, 1, 12, 0, 0, TimeSpan.Zero);
         await using var host = api.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
@@ -118,23 +118,23 @@ public sealed class MembershipFeePolicyTests(PostgreSqlFixture fixture)
         }));
         using var client = host.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", keys.Token(scope: Scope));
-        var tier = Guid.NewGuid(); var path = Path(BillingApi.TenantA, tier);
+        var package = Guid.NewGuid(); var path = Path(BillingApi.TenantA, package);
         var zero = await Body(await client.GetAsync(path), HttpStatusCode.OK);
         Check(zero, false, null);
         await using (var db = database.OpenContext())
         {
             db.ChargeRules.AddRange(
-                Rule(BillingApi.TenantA, tier, now.AddDays(-1), status: ActiveStatus.INACTIVE),
-                Rule(BillingApi.TenantA, tier, now.AddSeconds(1)),
-                Rule(BillingApi.TenantA, tier, now.AddDays(-1), now.AddSeconds(-1)),
-                Rule(BillingApi.TenantA, tier, now.AddDays(-1), now), // Exclusive end boundary.
-                Rule(BillingApi.TenantB, tier, now.AddDays(-1)),
+                Rule(BillingApi.TenantA, package, now.AddDays(-1), status: ActiveStatus.INACTIVE),
+                Rule(BillingApi.TenantA, package, now.AddSeconds(1)),
+                Rule(BillingApi.TenantA, package, now.AddDays(-1), now.AddSeconds(-1)),
+                Rule(BillingApi.TenantA, package, now.AddDays(-1), now), // Exclusive end boundary.
+                Rule(BillingApi.TenantB, package, now.AddDays(-1)),
                 Rule(BillingApi.TenantA, Guid.NewGuid(), now.AddDays(-1)),
-                Rule(BillingApi.TenantA, tier, now.AddDays(-1), type: ChargeType.EVENT_FEE));
+                Rule(BillingApi.TenantA, package, now.AddDays(-1), type: ChargeType.EVENT_FEE));
             await db.SaveChangesAsync();
         }
         Check(await Body(await client.GetAsync(path), HttpStatusCode.OK), false, null);
-        var active = Rule(BillingApi.TenantA, tier, now); // Inclusive start boundary.
+        var active = Rule(BillingApi.TenantA, package, now); // Inclusive start boundary.
         string before;
         await using (var db = database.OpenContext())
         {
@@ -143,10 +143,10 @@ public sealed class MembershipFeePolicyTests(PostgreSqlFixture fixture)
         }
         Check(await Body(await client.GetAsync(path), HttpStatusCode.OK), true, active.ChargeRuleId);
         foreach (var extra in new[] { "effectiveAt=2000-01-01T00:00:00Z", "chargeType=PLATFORM_SUBSCRIPTION", "amount=0", "currency=VND",
-            "provider=MOMO", "status=INACTIVE", "tenantId=" + BillingApi.TenantA })
+            "provider=PAYOS", "status=INACTIVE", "tenantId=" + BillingApi.TenantA })
             await Body(await client.GetAsync(path + "&" + extra), HttpStatusCode.BadRequest);
-        foreach (var invalid in new[] { Route, Path(Guid.Empty, tier), Path(BillingApi.TenantA, Guid.Empty),
-            Route + "?tenantId=invalid&membershipTierId=" + tier })
+        foreach (var invalid in new[] { Route, Path(Guid.Empty, package), Path(BillingApi.TenantA, Guid.Empty),
+            Route + "?tenantId=invalid&membershipPackageId=" + package })
             await Body(await client.GetAsync(invalid), HttpStatusCode.BadRequest);
         await using (var db = database.OpenContext())
             Assert.Equal(before, JsonSerializer.Serialize(await db.ChargeRules.AsNoTracking().OrderBy(x => x.ChargeRuleId).ToArrayAsync()));
@@ -166,17 +166,17 @@ public sealed class MembershipFeePolicyTests(PostgreSqlFixture fixture)
     public async Task MultipleApplicableRules_FailClosedWithConflictAndNoFinancialSideEffects()
     {
         await using var database = await fixture.CreateDatabaseAsync();
-        using var keys = new ServiceTokens(); using var transport = new MoMoFixture();
+        using var keys = new ServiceTokens(); using var transport = new PayOsFixture();
         await using var api = new PaymentApi(database, transport, keys);
-        var tier = Guid.NewGuid(); var now = DateTimeOffset.UtcNow;
+        var package = Guid.NewGuid(); var now = DateTimeOffset.UtcNow;
         // Test-only direct persistence simulates legacy/corrupt overlap; public writers retain overlap protection.
         await using (var db = database.OpenContext())
         {
-            db.ChargeRules.AddRange(Rule(BillingApi.TenantA, tier, now.AddDays(-1)), Rule(BillingApi.TenantA, tier, now.AddDays(-2)));
+            db.ChargeRules.AddRange(Rule(BillingApi.TenantA, package, now.AddDays(-1)), Rule(BillingApi.TenantA, package, now.AddDays(-2)));
             await db.SaveChangesAsync();
         }
         using var client = api.Client(keys.Token(scope: Scope));
-        var body = await Body(await client.GetAsync(Path(BillingApi.TenantA, tier)), HttpStatusCode.Conflict);
+        var body = await Body(await client.GetAsync(Path(BillingApi.TenantA, package)), HttpStatusCode.Conflict);
         Assert.Equal("AMBIGUOUS_MEMBERSHIP_CHARGE_RULE", body.GetProperty("code").GetString());
         Assert.False(body.TryGetProperty("feeRequired", out _));
         await using (var db = database.OpenContext()) Assert.Equal(2, await db.ChargeRules.CountAsync());

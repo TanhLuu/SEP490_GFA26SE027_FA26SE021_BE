@@ -22,7 +22,7 @@ internal static class EstablishedAssociationSeed
         var now = factory.Clock.GetUtcNow();
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-        var registration = AssociationRegistration.CreateDraft(accountId, name, null, "contact@example.test",
+        var registration = AssociationRegistration.CreatePendingAssignment(accountId, name, null, "contact@example.test",
             null, null, "Administrator", "admin@example.test", null, now);
         registration.EstablishBySuperAdmin(tenantId, adminId, now);
         registration.SelectInitialPlan(versionId, accountId, now);

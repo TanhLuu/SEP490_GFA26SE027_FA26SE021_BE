@@ -1,0 +1,69 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using BizConnect.CompanyMembership.Domain.Entities;
+using BizConnect.CompanyMembership.Domain.Enums;
+
+namespace BizConnect.CompanyMembership.Application.Business;
+
+/// <summary>
+/// Membership facts that become Business Owner notifications (in-app, and email for renewal reminders).
+/// The facts are written to the Company outbox in the same transaction as the state change.
+/// </summary>
+public static class MembershipNotifications
+{
+    public const string Created = "company.membership.created.v1";
+    public const string Activated = "company.membership.activated.v1";
+    public const string Expired = "company.membership.expired.v1";
+    public const string JoinRejectedEvent = "company.membership.join_rejected.v1";
+    public const string RenewalDue = "company.membership.renewal_due.v1";
+    public static readonly string[] EventTypes = [Created, Activated, Expired, JoinRejectedEvent, RenewalDue];
+
+    /// <summary>Reminder thresholds before a paid term ends.</summary>
+    public static readonly TimeSpan[] RenewalReminders = [TimeSpan.FromDays(7), TimeSpan.FromDays(1)];
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
+
+    public static OutboxMessage JoinRejected(MembershipApplication application, DateTimeOffset at) => new()
+    {
+        EventId = Guid.NewGuid(), EventType = JoinRejectedEvent, AggregateType = "MembershipApplication",
+        AggregateId = application.ApplicationId, PayloadVersion = 1, OccurredAt = at, Status = OutboxStatus.PENDING,
+        Payload = JsonSerializer.Serialize(new { application.ApplicationId, application.TenantId, application.CompanyId }, Json)
+    };
+
+    /// <summary>Deterministic id: re-scanning the same term and threshold never queues a second reminder.</summary>
+    public static OutboxMessage RenewalReminder(Membership member, TimeSpan threshold, DateTimeOffset at)
+    {
+        var key = $"renewal-due:{member.MembershipId:D}:{member.EndsAt!.Value.UtcTicks}:{(int)threshold.TotalHours}";
+        return new()
+        {
+            EventId = DeterministicId(key), EventType = RenewalDue, AggregateType = "Membership", AggregateId = member.MembershipId,
+            PayloadVersion = 1, OccurredAt = at, Status = OutboxStatus.PENDING,
+            Payload = JsonSerializer.Serialize(new { member.MembershipId, member.TenantId, member.CompanyId, member.EndsAt }, Json)
+        };
+    }
+
+    public static Guid DeterministicId(string key)
+    {
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes("bizconnect-company-notification:" + key));
+        hash[6] = (byte)((hash[6] & 0x0F) | 0x50); hash[8] = (byte)((hash[8] & 0x3F) | 0x80);
+        return new Guid(hash.AsSpan(0, 16));
+    }
+
+    /// <summary>Display time for Vietnamese Business Owners.</summary>
+    public static string Display(DateTimeOffset value) =>
+        value.ToOffset(VietnamOffset).ToString("HH:mm 'ngày' dd/MM/yyyy", CultureInfo.InvariantCulture);
+}
+
+/// <summary>In-app notification request accepted by Notification (topic codes are owned by Notification's catalog).</summary>
+public sealed record InAppNotice(Guid EventId, string TopicCode, Guid TenantId, string Title, string Body,
+    string ObjectType, Guid ObjectId, IReadOnlyList<Guid> RecipientAccountIds);
+
+public interface IMembershipNotificationSender
+{
+    Task SendInAppAsync(InAppNotice notice, CancellationToken ct);
+    /// <summary>Renewal reminder email per owner; the request id is stable so a retry is not re-sent as a new email.</summary>
+    Task SendRenewalEmailAsync(Guid requestId, CompanyOwnerRecipient owner, string companyName, DateTimeOffset endsAt, CancellationToken ct);
+}

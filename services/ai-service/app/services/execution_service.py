@@ -20,7 +20,6 @@ from app.schemas.execution import ExecutionRequest, ExecutionResult
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.execution_grounding import ExecutionGrounding
 from app.services.model_selector import ModelSelector, PostgresModelRepository, SelectedModel
-from app.services.secret_resolver import EnvironmentSecretResolver, SecretResolver
 from app.services.output_validation import OutputValidator
 from app.services.token_budget import TokenBudget, lock_tenant, estimate_input_tokens
 from app.services.entitlement import require_entitlement, require_selected_model
@@ -54,9 +53,16 @@ def request_fingerprint(request: ExecutionRequest, selection: SelectedModel, gro
 
 
 class ExecutionService:
-    def __init__(self, database: Database, selector: ModelSelector, transport: ProviderTransport, secrets: SecretResolver, settings: Settings | None = None):
+    def __init__(self, database: Database, selector: ModelSelector, transport, secrets, settings: Settings | None = None):
+        # ``transport`` is an AdapterRegistry (one adapter per provider protocol) or
+        # a single ProviderTransport used for every selection. ``secrets`` resolves
+        # the sealed provider key carried by a SelectedModel.
         self.database, self.selector, self.transport, self.secrets = database, selector, transport, secrets
         self.budget = TokenBudget(database, settings or Settings(AI_ENVIRONMENT="Test"))
+
+    def _transport_for(self, selection: SelectedModel) -> ProviderTransport:
+        registry_get = getattr(self.transport, "get", None)
+        return registry_get(selection.adapter_type) if registry_get is not None else self.transport
 
     async def execute(self, request: ExecutionRequest, *, grounding: ExecutionGrounding | None = None,
                       prompt: PromptContract | None = None, validator: OutputValidator | None = None,
@@ -87,16 +93,18 @@ class ExecutionService:
         try:
             while True:
                 attempted.add((selection.provider_code, selection.model_code))
-                credential = self.secrets.resolve(selection.secret_reference)
+                credential = self.secrets.resolve(selection)
                 try:
                     # Provider I/O never holds an ORM transaction. Each package
                     # candidate is attempted once, under the same idempotency claim.
                     in_flight = True
-                    completion = await self.transport.complete(selection, request.messages, credential, response_schema=response_schema)
+                    completion = await self._transport_for(selection).complete(selection, request.messages, credential, response_schema=response_schema)
                     in_flight = False
                     break
                 except ExecutionError as failure:
                     in_flight = False
+                    if failure.completion is not None:
+                        completion = failure.completion
                     if entitlement.ai_models is not None and failure.usage_uncertain:
                         uncertain_tokens += estimate_input_tokens(request.messages) + selection.max_output_tokens
                     if entitlement.ai_models is None or not failure.provider_retryable:
@@ -152,7 +160,11 @@ class ExecutionService:
         return ExecutionResult(claim, "SUCCEEDED", selection.provider_id, selection.model_id,
                                content=completion.content, input_tokens=completion.input_tokens,
                                output_tokens=completion.output_tokens, total_tokens=completion.total_tokens,
-                               retrieved_chunk_count=grounding.retrieved_chunk_count if grounding else None)
+                               retrieved_chunk_count=grounding.retrieved_chunk_count if grounding else None,
+                               embedding_identity=hashlib.sha256(json.dumps({"model": str(selection.model_id),
+                                   "provider": str(selection.provider_id), "name": selection.provider_model_name,
+                                   "endpoint": selection.base_url, "adapter": selection.adapter_type}, sort_keys=True).encode()).hexdigest()
+                               if request.capability == "embedding.generate" else None)
 
     async def _claim(self, request: ExecutionRequest, selection: SelectedModel, fingerprint: str | None, grounding: ExecutionGrounding | None = None, prompt: PromptContract | None = None) -> tuple[UUID, int] | ExecutionResult:
         if self.database.sessions is None:
@@ -239,9 +251,11 @@ class ExecutionService:
 
 
 def create_execution_service(database: Database, settings: Settings) -> ExecutionService:
-    from app.providers.openai_compatible import OpenAiCompatibleTransport
     from app.providers.capacity import ProviderCapacity
+    from app.providers.registry import AdapterRegistry
+    from app.services.provider_credentials import ProviderCredentials
     if database.provider_capacity is None:
         database.provider_capacity = ProviderCapacity(settings)
+    credentials = ProviderCredentials(settings)
     return ExecutionService(database, ModelSelector(PostgresModelRepository(database), settings.environment),
-                            OpenAiCompatibleTransport(settings, database.provider_capacity), EnvironmentSecretResolver(), settings)
+                            AdapterRegistry(settings, database.provider_capacity), credentials, settings)

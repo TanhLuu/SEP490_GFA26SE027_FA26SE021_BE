@@ -7,7 +7,6 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence;
 public sealed class InsightsReader(BillingPaymentDbContext db):IInsightsReader {
  private const string Producer="billing-payment-service";
  private static Guid EvidenceId(string channel,Guid source,Guid? tenant)=>new(SHA256.HashData(Encoding.UTF8.GetBytes($"{Producer}:{channel}:{source:D}:{tenant}" )).AsSpan(0,16));
- private static DateTimeOffset Micro(DateTimeOffset value)=>new(value.UtcTicks/10*10,TimeSpan.Zero);
  private static InsightEvidence Evidence(string channel,Guid source,Guid? tenant,string category,string action,string resource,Guid resourceId,DateTimeOffset at,Guid? actor=null)=>new(EvidenceId(channel,source,tenant),Producer,$"{Producer}.{channel}.v1",1,tenant,category,action,resource,resourceId,"SUCCESS",actor,null,at);
  // Cursor is the ORIGINAL owner UUID, never a timestamp/lookback. A full bounded
  // scan is replayed each operator cycle; late commits are picked up next cycle.

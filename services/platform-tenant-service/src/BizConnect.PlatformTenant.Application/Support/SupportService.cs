@@ -16,12 +16,6 @@ public sealed class SupportService(
         return repository.CreateAsync(tenantId, GetAccountId(), request, timeProvider.GetUtcNow(), cancellationToken);
     }
 
-    public Task<IReadOnlyList<SupportRequestResponse>> GetTenantRequestsAsync(Guid tenantId, CancellationToken cancellationToken)
-    {
-        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.SupportRead);
-        return repository.GetTenantRequestsAsync(tenantId, cancellationToken);
-    }
-
     public async Task<SupportRequestResponse> GetTenantRequestAsync(Guid tenantId, Guid requestId, CancellationToken cancellationToken)
     {
         accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.SupportRead);
@@ -34,8 +28,6 @@ public sealed class SupportService(
         accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.SupportCancel);
         return repository.CancelAsync(tenantId, requestId, cancellationToken);
     }
-
-    public Task<IReadOnlyList<SupportRequestResponse>> GetAllAsync(CancellationToken cancellationToken) => repository.GetAllAsync(cancellationToken);
 
     public async Task<SupportRequestResponse> GetByIdAsync(Guid requestId, CancellationToken cancellationToken) =>
         await repository.GetByIdAsync(requestId, cancellationToken)

@@ -11,7 +11,7 @@ public sealed class MembershipBillingRulesTests
     {
         foreach (var status in Enum.GetValues<MembershipStatus>())
             Assert.Equal(status == MembershipStatus.ACTIVE, MembershipBillingRules.ActiveCapability(status));
-        foreach (var status in new[] { "DRAFT", "ISSUED", "OVERDUE", "PARTIALLY_PAID", "PAID", "VOID", "REFUNDED" }) Assert.True(MembershipBillingRules.InvoiceStatus(status));
+        foreach (var status in new[] { "DRAFT", "ISSUED", "OVERDUE", "PARTIALLY_PAID", "PAID", "VOID" }) Assert.True(MembershipBillingRules.InvoiceStatus(status));
         Assert.False(MembershipBillingRules.InvoiceStatus("browser-success")); Assert.False(MembershipBillingRules.InvoiceStatus("paid"));
         var persisted = new DateTimeOffset(2026, 10, 4, 0, 0, 0, TimeSpan.Zero);
         Assert.True(MembershipBillingRules.SamePersistedInstant(persisted, persisted.AddTicks(9)));

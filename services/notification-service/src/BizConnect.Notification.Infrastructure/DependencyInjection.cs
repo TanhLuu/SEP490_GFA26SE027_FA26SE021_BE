@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddSingleton<ISmtpSessionFactory, MailKitSessionFactory>();
         services.AddScoped<IEmailTransport, MailKitEmailTransport>();
         services.AddScoped<IEmailDeliveryStore, PostgresEmailDeliveryStore>();
+        services.AddScoped<Application.InApp.IInAppNotificationStore, InApp.PostgresInAppNotificationStore>();
         services.AddScoped<NotificationSeedService>();
         services.AddHostedService<NotificationSeedStartup>();
         services.AddHealthChecks().AddCheck<NotificationReadinessCheck>("notification_database", tags: ["ready"]);

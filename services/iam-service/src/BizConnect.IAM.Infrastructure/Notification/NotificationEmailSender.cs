@@ -36,7 +36,7 @@ public sealed class NotificationEmailOptions
 /// <summary>Only transient post-commit content leaves IAM; no token HTML, DB access, durable secret queue or automatic resend.</summary>
 public sealed class NotificationEmailSender(HttpClient http, IOptions<NotificationEmailOptions> options,
     IHostEnvironment environment, ILogger<NotificationEmailSender> logger)
-    : IAccountActionMessageSender, IAccessInvitationMessageSender
+    : IAccountActionMessageSender, IStaffWelcomeMessageSender
 {
     public Task SendAsync(Guid accountId, string email, string displayName, AccountActionTokenPurpose purpose,
         string rawToken, DateTimeOffset expiresAt, CancellationToken cancellationToken)
@@ -55,12 +55,6 @@ public sealed class NotificationEmailSender(HttpClient http, IOptions<Notificati
         return SendCoreAsync(id, accountId, email, displayName, code, path, rawToken, expiresAt,
             [new("displayName", displayName)], cancellationToken);
     }
-
-    public Task SendInvitationAsync(Guid invitationId, string email, string inviterDisplayName, string roleName,
-        ScopeType type, Guid scopeId, string rawToken, DateTimeOffset expiresAt, CancellationToken ct)
-        => SendCoreAsync(invitationId, null, email, null, "ASSOCIATION_STAFF_INVITATION", "accept-invitation",
-            // IAM has a scope identifier, not an authoritative Association display name.
-            rawToken, expiresAt, [new("roleName", roleName), new("inviterDisplayName", inviterDisplayName)], ct);
 
     private Task SendCoreAsync(Guid id, Guid? accountId, string email, string? displayName, string code,
         string path, string token, DateTimeOffset expiresAt, Variable[] variables, CancellationToken ct)
@@ -82,6 +76,17 @@ public sealed class NotificationEmailSender(HttpClient http, IOptions<Notificati
         var login = new Uri(new Uri(config.WebBaseUrl), "login").AbsoluteUri;
         return SendDeliveryAsync(requestId, accountId, email, displayName, "ASSOCIATION_ADMIN_WELCOME",
             [new("displayName", displayName), new("temporaryPassword", password), new("actionUrl", login)], ct);
+    }
+
+    public Task<bool> SendStaffWelcomeAsync(Guid requestId, Guid accountId, string email, string displayName, string roleName,
+        string creatorDisplayName, string temporaryPassword, CancellationToken ct)
+    {
+        var config = options.Value;
+        if (!config.Enabled || !config.IsValid(environment.IsDevelopment())) return Task.FromResult(false);
+        var login = new Uri(new Uri(config.WebBaseUrl), "login").AbsoluteUri;
+        return SendDeliveryAsync(requestId, accountId, email, displayName, "ASSOCIATION_STAFF_WELCOME",
+            [new("displayName", displayName), new("temporaryPassword", temporaryPassword), new("actionUrl", login),
+             new("roleName", roleName), new("inviterDisplayName", creatorDisplayName)], ct);
     }
 
     private async Task<bool> SendDeliveryAsync(Guid id, Guid? accountId, string email, string? displayName, string code,

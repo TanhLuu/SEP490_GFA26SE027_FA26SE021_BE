@@ -57,6 +57,8 @@ public interface ICompanyStore
         (await ListAsync(predicate, ct)).Count;
     Task<T> SerializedAsync<T>(Guid key, Func<Task<T>> operation, CancellationToken ct);
     Task<Membership?> LockMembershipAsync(Guid id, Guid tenantId, CancellationToken ct);
+    Task<MembershipPackageSubscription?> LockPackageSubscriptionAsync(Guid id, CancellationToken ct) =>
+        FindAsync<MembershipPackageSubscription>(x => x.SubscriptionId == id, ct);
     Task<MembershipInvitation?> LockInvitationAsync(Guid id, Guid? tenantId, Guid? companyId, CancellationToken ct);
     Task<MembershipPage<MembershipInvitation>> InvitationsAsync(Guid? tenantId, Guid? companyId, MembershipInvitationStatus? status, int page, int pageSize, DateTimeOffset now, CancellationToken ct);
     Task<T?> FindAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class;
@@ -64,10 +66,9 @@ public interface ICompanyStore
     Task<MembershipPage<T>> PageAsync<T>(Expression<Func<T, bool>> predicate, Expression<Func<T, Guid>> order, int page, int size, CancellationToken ct) where T : class;
     Task<RegistrationPage> RegistrationsAsync(BusinessRegistrationStatus? status, string? search, int page, int pageSize, CancellationToken ct);
     Task<MyRegistrationPage> MyRegistrationsAsync(Guid applicantAccountId, BusinessRegistrationStatus? status, int page, int pageSize, CancellationToken ct);
-    Task<MembershipPage<CompanyLookupItem>> ActiveCompaniesAsync(string search, int page, int pageSize, CancellationToken ct);
+    Task<AdminCompanyPage> VerifiedCompaniesAsync(CompanyStatus? status, string? search, int page, int pageSize, CancellationToken ct);
     Task<IReadOnlyList<Industry>> IndustriesAsync(string? search, int page, int pageSize, CancellationToken ct);
-    Task<MembershipPage<MembershipTier>> TiersAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct);
-    Task<MembershipPage<MembershipRequirement>> RequirementsAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct);
+    Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct);
     Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenantId, MembershipApplicationStatus? status, Guid? companyId, string? search, int page, int pageSize, CancellationToken ct);
     void Add<T>(T entity) where T : class;
     void Remove<T>(T entity) where T : class;
@@ -147,6 +148,14 @@ public sealed record MyRegistrationItem(Guid RegistrationId, Guid CompanyId, Bus
     string LegalName, string DisplayName, string? DecisionReason, DateTimeOffset? SubmittedAt, DateTimeOffset? ReviewedAt,
     DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, long Version);
 public sealed record MyRegistrationPage(IReadOnlyList<MyRegistrationItem> Items, int Page, int PageSize, int Total);
+/// <summary>SA directory row of a company the platform has verified (its registration was approved).</summary>
+public sealed record AdminCompanyItem(Guid CompanyId, string TaxId, string LegalName, string DisplayName, CompanyStatus Status,
+    DateTimeOffset? VerifiedAt, DateTimeOffset CreatedAt, int ActiveMemberships);
+public sealed record AdminCompanyPage(IReadOnlyList<AdminCompanyItem> Items, int Page, int PageSize, int Total);
+public sealed record AdminCompanyMembership(Guid MembershipId, Guid TenantId, MembershipStatus Status,
+    DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, DateTimeOffset CreatedAt);
+/// <summary>SA view of one verified company: full profile, the approved registration (documents) and every association membership.</summary>
+public sealed record AdminCompanyDetail(OwnerProfile Profile, Guid? RegistrationId, IReadOnlyList<AdminCompanyMembership> Memberships);
 /// <summary>Minimal identification of an ACTIVE company for Association membership invitation (public display name only).</summary>
 public sealed record CompanyLookupItem(Guid CompanyId, string DisplayName);
 public sealed record IndustryView(Guid IndustryId, string Code, string Name, bool IsPrimary);

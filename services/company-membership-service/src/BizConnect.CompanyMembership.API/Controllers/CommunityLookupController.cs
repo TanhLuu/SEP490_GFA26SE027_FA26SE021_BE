@@ -19,4 +19,8 @@ public sealed class CommunityLookupController(IMediator mediator) : ControllerBa
     [HttpPost("voting-eligibility")]
     public async Task<ActionResult<EligibilityResult>> Eligibility(Guid tenantId, EligibilityInput input, CancellationToken ct)
     { if (!Bound(tenantId)) return Forbid(CommunityLookupAuthentication.SchemeName); return Ok(await mediator.Send(new GetCommunityEligibilityQuery(tenantId, input), ct)); }
+    // Notification fan-out: Business Owner accounts of ACTIVE member companies, 100 companies per page.
+    [HttpGet("member-owner-accounts")]
+    public async Task<ActionResult<MemberOwnerAccounts>> MemberOwners(Guid tenantId, CancellationToken ct, [FromQuery] int page = 1)
+    { if (!Bound(tenantId)) return Forbid(CommunityLookupAuthentication.SchemeName); return Ok(await mediator.Send(new GetMemberOwnerAccountsQuery(tenantId, page), ct)); }
 }

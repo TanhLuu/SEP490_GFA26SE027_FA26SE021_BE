@@ -10,8 +10,11 @@ public sealed class MembershipFeeInvoiceRequestV1
     public Guid MembershipFeeObligationId { get; init; }
     public Guid TenantId { get; init; }
     public Guid CompanyId { get; init; }
-    public Guid MembershipTierId { get; init; }
+    public Guid MembershipPackageId { get; init; }
     public DateTimeOffset DueAt { get; init; }
+    public Guid? PackageVersionId { get; init; }
+    public decimal? Amount { get; init; }
+    public string? BillingCycle { get; init; }
 }
 public sealed record InvoiceResultV1(Guid InvoiceId, string InvoiceNumber, Guid TenantId, InvoiceSourceType SourceType, Guid SourceId,
     PayerType PayerType, Guid PayerId, PayeeType PayeeType, Guid? PayeeId, decimal Subtotal, decimal TotalAmount,
@@ -55,6 +58,14 @@ public sealed class BillingServiceActor
         BillingActor.Require(Identity!.ServiceName == "platform-tenant-service" && Identity.TenantId == tenant
             && Identity.Permissions?.Contains(permission, StringComparer.Ordinal) == true, 403, "PLATFORM_SUBSCRIPTION_CALLER_FORBIDDEN");
     }
+    /// <summary>Community & Event (event fees): its service token must be bound to the same tenant.</summary>
+    public void EventFeeCaller(Guid tenant, string permission)
+    {
+        BillingActor.Require(tenant != Guid.Empty, 400, "INVALID_TENANT_ID");
+        BillingActor.Require(Identity is not null, 401, "UNAUTHENTICATED_SERVICE");
+        BillingActor.Require(Identity!.ServiceName == "community-event-service" && Identity.TenantId == tenant
+            && Identity.Permissions?.Contains(permission, StringComparer.Ordinal) == true, 403, "EVENT_FEE_CALLER_FORBIDDEN");
+    }
     public void MembershipCaller(Guid tenant, string permission = "billing.membership-fee.create")
     {
         BillingActor.Require(tenant != Guid.Empty, 400, "INVALID_TENANT_ID");
@@ -72,7 +83,8 @@ public interface IInvoiceStore
     Task<Page<Invoice>> ListAsync(InvoiceQuery query, Guid? authorizedTenant, CancellationToken ct);
     Task<IReadOnlyList<InvoiceLine>> LinesAsync(Guid id, CancellationToken ct);
     Task<IReadOnlyList<InvoiceStatusHistory>> HistoryAsync(Guid id, CancellationToken ct);
-    Task<IReadOnlyList<ChargeRule>> EffectiveMembershipRulesAsync(Guid tenant, Guid tier, DateTimeOffset now, CancellationToken ct);
+    Task<IReadOnlyList<ChargeRule>> EffectiveMembershipRulesAsync(Guid tenant, Guid package, DateTimeOffset now, CancellationToken ct);
+    Task<IReadOnlyList<ChargeRule>> EffectiveEventRulesAsync(Guid tenant, Guid eventId, DateTimeOffset now, CancellationToken ct);
     void AddInvoice(Invoice invoice, IReadOnlyList<InvoiceLine> lines, InvoiceStatusHistory initial);
     void AddHistory(InvoiceStatusHistory history);
     void AddEvent(OutboxMessage message);

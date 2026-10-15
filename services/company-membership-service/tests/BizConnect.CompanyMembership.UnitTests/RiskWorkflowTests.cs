@@ -6,11 +6,10 @@ namespace BizConnect.CompanyMembership.UnitTests;
 public sealed class RiskWorkflowTests
 {
     [Fact]
-    public async Task MembershipLifecycleAndApplicationEvidence()
+    public async Task MembershipLifecycleAndJoiningAuthority()
     {
-        new MembershipRulesTests().ApplicationAndInformationTransitions_AreClosed_AndOnlyDraftMoreInfoAreEditable();
-        new MembershipRulesTests().Completeness_RequiresMeaningfulInformation_AndDocumentLinkedToExactApplicationSnapshot();
-        new MembershipRulesTests().Snapshots_CopyDefinitions_AndTierSelectionIsActiveSameTenant_WithoutFeeOrLegalAuthority();
+        new MembershipRulesTests().JoinTransitionsOnlyAllowSubmissionAcceptanceRejection();
+        new MembershipRulesTests().PackageSelectionRequiresActiveSameTenantAndJoiningCannotAssignAuthority();
         new InvitationRulesTests().ExpiryAndTransitions_AreClosed_AndCallerCannotAssignProvenanceOrSystemFields();
         new Phase5RulesTests().LifecycleMatrix_OnlyExplicitTransitionsAndReviewedReactivation();
         await Task.CompletedTask;
@@ -18,7 +17,6 @@ public sealed class RiskWorkflowTests
     [Fact]
     public async Task FeePolicyAndFinancialCorrelationFailClosed()
     {
-        await new FeePolicyTests().Policy_ExactZeroOneDto_RejectsContradictionsMalformedFieldsAndFailureStatuses();
         new MembershipBillingRulesTests().OnlyActiveMembershipSatisfiesActiveCapabilities_AndClosedFinancialStatusesAreRecognized();
         new MembershipBillingRulesTests().InvoiceCorrelationRejectsEveryMaterialMismatchWithoutFinancialAuthority();
         await Task.CompletedTask;
@@ -38,13 +36,12 @@ public sealed class RiskWorkflowTests
         new BusinessRulesTests().Visibility_RequiresActiveAndExplicitPublic_AndDefaultsArePrivate();
         new BusinessRulesTests().VersionsAndOwnerDto_ProtectLegalAndSystemFields();
         await new DependencyInjectionTests().AddApplication_PreservesExistingRegistrations();
-        new Phase5RulesTests().RequestContracts_RequireVersionReasonContactNameAndBoundedTagName();
+        new Phase5RulesTests().RequestContracts_RequireVersionReasonAndContactName();
         await Task.CompletedTask;
     }
     [Fact]
-    public async Task OrganizationHierarchyAndActiveOfferEligibility()
+    public async Task ActiveOfferEligibility()
     {
-        new Phase5RulesTests().Hierarchy_RejectsSelfCycleAndMissingParent_AllowsFlexibleTrees();
         new Phase5RulesTests().OfferVisibility_RequiresActiveMembershipAndHalfOpenUtcPeriod();
         await Task.CompletedTask;
     }

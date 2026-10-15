@@ -1,10 +1,33 @@
 using BizConnect.PlatformTenant.Domain.Entities;
+using BizConnect.PlatformTenant.Application.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence;
 
-public sealed class PlatformTenantDbContext(DbContextOptions<PlatformTenantDbContext> options) : DbContext(options)
+public sealed class PlatformTenantDbContext(DbContextOptions<PlatformTenantDbContext> options,
+    ICurrentAccount? currentAccount = null) : DbContext(options)
 {
+    private void CaptureOriginatingIp()
+    {
+        if (currentAccount?.IsAuthenticated != true || currentAccount.AccountId is not { } actor) return;
+        ChangeTracker.DetectChanges();
+        foreach (var entry in ChangeTracker.Entries<TenantStatusHistory>()
+                     .Where(entry => entry.State == EntityState.Added && entry.Entity.ChangedByAccountId == actor))
+            entry.Entity.CaptureIpAddress(currentAccount.IpAddress);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        CaptureOriginatingIp();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        CaptureOriginatingIp();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
     public DbSet<PlatformPlan> PlatformPlans => Set<PlatformPlan>();
 
     public DbSet<PlanVersion> PlanVersions => Set<PlanVersion>();
@@ -20,12 +43,6 @@ public sealed class PlatformTenantDbContext(DbContextOptions<PlatformTenantDbCon
     public DbSet<AssociationRegistration> AssociationRegistrations =>
         Set<AssociationRegistration>();
 
-    public DbSet<AssociationRegistrationDocument> AssociationRegistrationDocuments =>
-        Set<AssociationRegistrationDocument>();
-
-    public DbSet<AssociationRegistrationInformationRequest> AssociationRegistrationInformationRequests =>
-        Set<AssociationRegistrationInformationRequest>();
-
     public DbSet<AssociationRegistrationHistory> AssociationRegistrationHistory =>
         Set<AssociationRegistrationHistory>();
 
@@ -34,6 +51,7 @@ public sealed class PlatformTenantDbContext(DbContextOptions<PlatformTenantDbCon
     public DbSet<TenantProfile> TenantProfiles => Set<TenantProfile>();
 
     public DbSet<TenantBranding> TenantBranding => Set<TenantBranding>();
+    public DbSet<TenantLandingSettings> TenantLandingSettings => Set<TenantLandingSettings>();
 
     public DbSet<TenantSetting> TenantSettings => Set<TenantSetting>();
 

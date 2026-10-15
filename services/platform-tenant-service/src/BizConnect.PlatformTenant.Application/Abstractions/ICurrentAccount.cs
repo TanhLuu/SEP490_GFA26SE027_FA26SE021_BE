@@ -4,6 +4,8 @@ public interface ICurrentAccount
 {
     bool IsAuthenticated { get; }
 
+    string? IpAddress => null;
+
     Guid? AccountId { get; }
 
     Guid? TenantId { get; }

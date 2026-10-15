@@ -1,12 +1,13 @@
 import asyncio
 import json
 import logging
+import math
 
 import httpx
 from pydantic import SecretStr
 
 from app.core.config import Settings
-from app.providers.base import ProviderCompletion
+from app.providers.base import AdapterDescriptor, ConnectionProbe, ProviderCompletion
 from app.providers.capacity import ProviderCapacity
 from app.providers.endpoints import openai_endpoint
 from app.schemas.execution import Message
@@ -15,9 +16,16 @@ from app.services.model_selector import SelectedModel
 
 
 class OpenAiCompatibleTransport:
-    def __init__(self, settings: Settings, capacity: ProviderCapacity | None = None):
+    descriptor = AdapterDescriptor(
+        code="OPENAI_COMPATIBLE", display_name="Tương thích OpenAI", default_base_url=None,
+        requires_api_key=False, supports_structured_output=True, supports_model_list=True, supports_embeddings=True,
+    )
+
+    def __init__(self, settings: Settings, capacity: ProviderCapacity | None = None,
+                 *, http_transport: httpx.AsyncBaseTransport | None = None):
         self.timeout = settings.provider_timeout_seconds
         self.capacity = capacity or ProviderCapacity(settings)
+        self.http_transport = http_transport
         # HTTP-core DEBUG transcripts can include untrusted response headers.
         # Keep protocol diagnostics off even if the hosting root logger is DEBUG.
         for name in ("httpx", "httpcore"):
@@ -26,9 +34,12 @@ class OpenAiCompatibleTransport:
     async def complete(self, selection: SelectedModel, messages: tuple[Message, ...], secret: SecretStr | None,
                        *, response_schema: dict | None = None) -> ProviderCompletion:
         payload = {"model": selection.provider_model_name, "messages": [message.model_dump() for message in messages]}
-        if selection.max_output_tokens is not None:
+        embedding = selection.model_kind == "EMBEDDING"
+        if embedding:
+            payload = {"model": selection.provider_model_name, "input": [message.content for message in messages], "encoding_format": "float"}
+        if selection.max_output_tokens is not None and not embedding:
             payload["max_tokens"] = selection.max_output_tokens
-        if response_schema is not None:
+        if response_schema is not None and not embedding:
             # Application-owned contract, never a caller-selectable format.
             # Unsupported providers fail safely; no retry without the schema.
             payload["response_format"] = {"type": "json_schema", "json_schema": {
@@ -43,8 +54,9 @@ class OpenAiCompatibleTransport:
                 async with httpx.AsyncClient(
                     timeout=httpx.Timeout(self.timeout, connect=min(self.timeout, 5)),
                     verify=True, follow_redirects=False, trust_env=False,
+                    **({"transport": self.http_transport} if self.http_transport is not None else {}),
                 ) as client:
-                    async with client.stream("POST", openai_endpoint(selection.base_url, "chat/completions"), json=payload, headers=headers) as response:
+                    async with client.stream("POST", openai_endpoint(selection.base_url, "embeddings" if embedding else "chat/completions"), json=payload, headers=headers) as response:
                         if not 200 <= response.status_code < 300:
                             raise ExecutionError(ErrorCode.REJECTED,
                                 provider_retryable=response.status_code in {401, 403, 408, 429} or response.status_code >= 500,
@@ -54,11 +66,81 @@ class OpenAiCompatibleTransport:
                             if len(body) + len(chunk) > 1048576:
                                 raise ExecutionError(ErrorCode.INVALID_RESPONSE)
                             body.extend(chunk)
-                        return self.parse_response(body)
+                        return self.parse_embeddings(body, len(messages)) if embedding else self.parse_response(body)
         except (httpx.TimeoutException, TimeoutError):
             raise ExecutionError(ErrorCode.TIMEOUT) from None
         except httpx.RequestError:
             raise ExecutionError(ErrorCode.UNAVAILABLE) from None
+
+    async def probe(self, base_url: str, secret: SecretStr | None, model_name: str | None) -> ConnectionProbe:
+        """Read-only /models probe: no completion, token reservation or saved credential."""
+        headers = {"Authorization": "Bearer " + secret.get_secret_value()} if secret is not None else {}
+        timeout = min(10, self.timeout)
+        try:
+            async with asyncio.timeout(timeout), httpx.AsyncClient(timeout=timeout, verify=True,
+                    follow_redirects=False, trust_env=False, transport=self.http_transport) as client:
+                async with client.stream("GET", openai_endpoint(base_url, "models"), headers=headers) as response:
+                    if response.status_code in {401, 403}:
+                        return ConnectionProbe("AI_CONNECTION_AUTH_REJECTED")
+                    if response.status_code in {404, 405, 501}:
+                        return ConnectionProbe("AI_CONNECTION_MODELS_UNSUPPORTED")
+                    if response.status_code == 429:
+                        return ConnectionProbe("AI_CONNECTION_RATE_LIMITED")
+                    if not 200 <= response.status_code < 300:
+                        return ConnectionProbe("AI_CONNECTION_FAILED")
+                    if response.headers.get("content-type", "").split(";", 1)[0].lower() != "application/json":
+                        return ConnectionProbe("AI_CONNECTION_INVALID_RESPONSE")
+                    body = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        if len(body) + len(chunk) > 1048576:
+                            return ConnectionProbe("AI_CONNECTION_INVALID_RESPONSE")
+                        body.extend(chunk)
+            document = json.loads(body)
+            rows = document.get("data") if isinstance(document, dict) else None
+            if not isinstance(rows, list) or any(not isinstance(row, dict) or not isinstance(row.get("id"), str) for row in rows):
+                return ConnectionProbe("AI_CONNECTION_INVALID_RESPONSE")
+            if model_name is not None:
+                available = any(row["id"] == model_name for row in rows)
+                return ConnectionProbe("AI_CONNECTION_OK" if available else "AI_CONNECTION_MODEL_NOT_FOUND", available)
+            names = tuple(sorted({row["id"] for row in rows if 0 < len(row["id"]) <= 128
+                                  and not any(ord(c) < 32 for c in row["id"])}))[:200]
+            return ConnectionProbe("AI_CONNECTION_OK", models=names)
+        except (httpx.TimeoutException, TimeoutError):
+            return ConnectionProbe("AI_CONNECTION_TIMEOUT")
+        except httpx.RequestError:
+            return ConnectionProbe("AI_CONNECTION_FAILED")
+        except (ValueError, TypeError, UnicodeError):
+            return ConnectionProbe("AI_CONNECTION_INVALID_RESPONSE")
+
+    @staticmethod
+    def parse_embeddings(body: bytes | bytearray, count: int) -> ProviderCompletion:
+        try:
+            document = json.loads(body)
+            rows = document["data"]
+            if not isinstance(rows, list) or len(rows) != count:
+                raise ValueError
+            vectors = [None] * count
+            dimension = None
+            for row in rows:
+                index, vector = row["index"], row["embedding"]
+                if type(index) is not int or not 0 <= index < count or vectors[index] is not None:
+                    raise ValueError
+                if not isinstance(vector, list) or not 1 <= len(vector) <= 8192 or any(
+                    type(v) not in (int, float) or not math.isfinite(v) for v in vector):
+                    raise ValueError
+                if dimension is not None and len(vector) != dimension:
+                    raise ValueError
+                dimension = len(vector)
+                if not any(vector):
+                    raise ValueError
+                vectors[index] = vector
+            usage = document.get("usage") or {}
+            tokens = usage.get("prompt_tokens")
+            if tokens is not None and (type(tokens) is not int or not 0 <= tokens <= 2147483647):
+                raise ValueError
+            return ProviderCompletion(json.dumps(vectors, separators=(",", ":")), tokens, 0 if tokens is not None else None, tokens)
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError, UnicodeError, OverflowError):
+            raise ExecutionError(ErrorCode.INVALID_RESPONSE) from None
 
     @staticmethod
     def parse_response(body: bytes | bytearray) -> ProviderCompletion:
@@ -79,5 +161,5 @@ class OpenAiCompatibleTransport:
                 # successful content, but don't persist invented actual numbers.
                 values = [None, None, None]
             return ProviderCompletion(content, *values)
-        except (ValueError, TypeError, KeyError, IndexError, AttributeError, UnicodeError):
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError, UnicodeError, OverflowError):
             raise ExecutionError(ErrorCode.INVALID_RESPONSE) from None

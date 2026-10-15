@@ -18,12 +18,12 @@ namespace BizConnect.Notification.IntegrationTests;
 public sealed class InternalDeliveryApiTests
 {
     private static string Credential() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-    private static InternalEmailDelivery Request(string marker, Guid? account = null, string code = "ASSOCIATION_STAFF_INVITATION") => new()
+    private static InternalEmailDelivery Request(string marker, Guid? account = null, string code = "PASSWORD_RESET") => new()
     {
-        RequestId = Guid.NewGuid(), TemplateCode = code, RecipientAccountId = account,
+        RequestId = Guid.NewGuid(), TemplateCode = code, RecipientAccountId = account ?? Guid.NewGuid(),
         RecipientEmail = "invitee@example.test", CorrelationId = Guid.NewGuid().ToString("N"),
         TemplateVariables = [new("actionUrl", "https://app.example.test/action?token=" + marker), new("expiresAt", "2030-01-01T00:00:00Z"),
-            new("displayName", "Invitee"), new("inviterDisplayName", "Verified inviter"), new("roleName", "Staff")]
+            new("displayName", "Recipient")]
     };
     [Fact, Trait("Suite", "API")]
     public async Task Internal_route_requires_separate_IAM_credential_rejects_user_roles_and_free_form_payloads_and_stays_out_of_Swagger()
@@ -63,20 +63,20 @@ public sealed class InternalDeliveryApiTests
         await using var db = fixture.Context(); Assert.Empty(await db.DeliveryAttempts.ToListAsync());
     }
     [Fact, Trait("Suite", "API")]
-    public async Task Authenticated_transient_delivery_handles_new_invitees_duplicates_distinct_attempts_and_failure_without_secret_persistence()
+    public async Task Authenticated_transient_delivery_handles_existing_accounts_duplicates_distinct_attempts_and_failure_without_secret_persistence()
     {
         await using var fixture = new PostgresFixture(); await fixture.InitializeAsync(); var key = Credential();
         var cipher = new CredentialCipher(new Keys()); await EmailDeliveryPersistenceTests.Prepare(fixture, cipher, Credential());
-        await using var db = fixture.Context(); var template = await db.NotificationTemplates.SingleAsync(t => t.Code == "ASSOCIATION_STAFF_INVITATION_EMAIL");
+        await using var db = fixture.Context(); var template = await db.NotificationTemplates.SingleAsync(t => t.Code == "PASSWORD_RESET_EMAIL");
         var version = await Run(fixture, cipher, admin => admin.CreateTemplateVersion(template.NotificationTemplateId,
-            new( "Association invitation", "<p>{{inviterDisplayName}} invited you as {{roleName}}</p><a href=\"{{actionUrl}}\">Accept</a>{{expiresAt}}"), default));
+            new( "Reset password", "<p>{{displayName}}</p><a href=\"{{actionUrl}}\">Continue</a>{{expiresAt}}"), default));
         await Run(fixture, cipher, admin => admin.SetTemplateVersionActive(template.NotificationTemplateId, version.TemplateVersionId, new(null), default));
         var transport = new MemoryTransport();
         await using var host = Host(fixture, transport: transport).WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string,string?> { ["InternalEmail:Credentials:current"] = key })));
         using var client = host.CreateClient(); client.DefaultRequestHeaders.Add(InternalDeliveryAuthentication.KeyHeader, "current");
         client.DefaultRequestHeaders.Add(InternalDeliveryAuthentication.CredentialHeader, key);
-        var marker = "RAW-INVITATION-NOT-PERSIST-" + Guid.NewGuid().ToString("N"); var request = Request(marker);
+        var marker = "RAW-RESET-NOT-PERSIST-" + Guid.NewGuid().ToString("N"); var request = Request(marker);
         client.DefaultRequestHeaders.Add("X-Correlation-ID", request.CorrelationId);
         // Two HTTP scopes share only PostgreSQL. Hold the first SMTP operation to observe a durable PENDING claim.
         transport.Hold = true;
@@ -100,7 +100,7 @@ public sealed class InternalDeliveryApiTests
             Assert.False((await response.Content.ReadAsStringAsync()).Contains(marker, StringComparison.Ordinal));
         }
         Assert.Single(transport.Messages); Assert.True(transport.Messages[0].HtmlBody.Contains(marker, StringComparison.Ordinal));
-        Assert.Null((await db.NotificationRecipients.SingleAsync()).AccountId);
+        Assert.Equal(request.RecipientAccountId, (await db.NotificationRecipients.SingleAsync()).AccountId);
         await EmailDeliveryPersistenceTests.AssertNotInDatabase(fixture, marker, transport.Messages[0].HtmlBody, key);
         var second = Request("RAW-FAILED-NOT-PERSIST-" + Guid.NewGuid().ToString("N")); transport.Fail = true;
         client.DefaultRequestHeaders.Remove("X-Correlation-ID"); client.DefaultRequestHeaders.Add("X-Correlation-ID", second.CorrelationId);

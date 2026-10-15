@@ -1,10 +1,6 @@
 using MediatR;
 namespace BizConnect.B2BNetworking.Application.Networking;
 
-public sealed class SendAssociationIntroductionHandler(NetworkingMutations m) : IRequestHandler<SendAssociationIntroductionCommand, IntroductionView>
-{
-    public Task<IntroductionView> Handle(SendAssociationIntroductionCommand r, CancellationToken ct) => m.AssociationAsync(r, ct);
-}
 public sealed class SendBusinessIntroductionHandler(NetworkingMutations m) : IRequestHandler<SendBusinessIntroductionCommand, IntroductionView>
 {
     public Task<IntroductionView> Handle(SendBusinessIntroductionCommand r, CancellationToken ct) => m.BusinessAsync(r, ct);

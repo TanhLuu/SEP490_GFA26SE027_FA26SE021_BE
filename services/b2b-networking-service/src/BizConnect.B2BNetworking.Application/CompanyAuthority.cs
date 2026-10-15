@@ -27,8 +27,6 @@ public sealed class CompanyAuthorityBehavior<TRequest, TResponse>(ICurrentActor 
             if ((mutation || directory) && !active) throw new RequestFailure(403, "ACTIVE_COMPANY_REQUIRED");
         }
         if (directory) await source.RefreshDirectoryAsync(ct);
-        if (request is Opportunities.InviteCompanyToOpportunityCommand invitation &&
-            !await source.RefreshAsync(invitation.CompanyId, ct)) throw new RequestFailure(403, "ACTIVE_COMPANY_REQUIRED");
         if (mutation)
             foreach (var property in new[] { "FromCompanyId", "ToCompanyId", "TargetCompanyId" })
                 if (type.GetProperty(property)?.GetValue(request) is Guid company && company != actor.CompanyId)
@@ -38,7 +36,7 @@ public sealed class CompanyAuthorityBehavior<TRequest, TResponse>(ICurrentActor 
 }
 public sealed record CompanySnapshotIndustry(Guid IndustryId, string IndustryName, bool IsPrimary);
 public sealed record CompanySnapshotCapability(Guid CapabilityId, string Name, string Description, string VisibilityLevel, string Status);
-public sealed record CompanySnapshotMembership(Guid MembershipId, Guid TenantId, Guid TierId, string Status, long SourceVersion, DateTimeOffset UpdatedAt);
+public sealed record CompanySnapshotMembership(Guid MembershipId, Guid TenantId, Guid? PackageId, string Status, long SourceVersion, DateTimeOffset UpdatedAt);
 public sealed record CompanySnapshot(Guid CompanyId, string DisplayName, string? Description, string? LogoObjectKey,
     string ProfileVisibility, string Status, long SourceVersion, DateTimeOffset UpdatedAt,
     IReadOnlyList<CompanySnapshotIndustry> Industries, IReadOnlyList<CompanySnapshotCapability> Capabilities, IReadOnlyList<CompanySnapshotMembership> Memberships);

@@ -65,44 +65,50 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
             }
             if (error is null)
             {
-                var member = await store.FindAsync<Membership>(x => x.SourceId == payload!.SourceId && x.TenantId == payload.TenantId && x.CompanyId == payload.PayerId, ct);
-                if (member is null) error = "BILLING_EVENT_CORRELATION_MISMATCH";
-                else
-                {
-                    member = await store.LockMembershipAsync(member.MembershipId, payload!.TenantId, ct);
-                    var app = await store.FindAsync<MembershipApplication>(x => x.ApplicationId == payload.SourceId && x.TenantId == payload.TenantId && x.CompanyId == payload.PayerId, ct);
-                    if (member!.BillingInvoiceId != payload.InvoiceId || member.TenantId != payload.PayeeId ||
-                        app?.Status != MembershipApplicationStatus.APPROVED || app.ApprovedTierId != member.TierId)
-                        error = "BILLING_EVENT_CORRELATION_MISMATCH";
-                    else if (payload.OccurredAt < member.CreatedAt || payload.OccurredAt > clock.GetUtcNow().AddSeconds(30))
-                        error = "BILLING_EVENT_STALE_OR_FUTURE";
-                    else if (payload.ToStatus == "PAID" && member.Status == MembershipStatus.PENDING_FEE)
-                    {
-                        // A delayed PAID event cannot activate after the authoritative invoice was reversed.
-                        BillingInvoiceReference? current = null;
-                        try { current = await billing.FindBySourceAsync(member.TenantId, member.SourceId!.Value, ct); }
-                        catch (BusinessException failure) { error = failure.Code; }
-                        if (error is null && (current?.Status != "PAID" || current.InvoiceId != member.BillingInvoiceId ||
-                            current.TenantId != member.TenantId || current.SourceType != "MEMBERSHIP_FEE" || current.SourceId != member.SourceId ||
-                            current.PayerType != "COMPANY" || current.PayerId != member.CompanyId || current.PayeeType != "TENANT" || current.PayeeId != member.TenantId))
-                            error = "BILLING_CURRENT_PAID_EVIDENCE_REQUIRED";
-                        if (error is null)
-                        {
-                        var now = clock.GetUtcNow(); var from = member.Status;
-                        member.Status = MembershipStatus.ACTIVE; member.StartsAt ??= now; member.ActivatedAt ??= now;
-                        member.UpdatedAt = now; store.Touch(member);
-                        store.Add(MembershipBillingRules.History(member, "ACTIVATED", from, null, now, "VERIFIED_BILLING_PAID"));
-                        store.Add(MembershipBillingRules.Fact(member, "company.membership.activated.v1",
-                            new { member.MembershipId, member.TenantId, member.CompanyId }, now));
-                    }
-                    }
-                    // Non-PAID, refund and already active events never force cancellation/reactivation.
-                }
+                var term = await store.FindAsync<MembershipPackageSubscription>(x => x.SubscriptionId == payload!.SourceId, ct);
+                if (term is not null)
+                    error = await ApplyPackagePaymentAsync(term, payload!, ct);
+                else error = "BILLING_EVENT_CORRELATION_MISMATCH";
             }
             inbox.Status = error is null ? InboxStatus.PROCESSED : InboxStatus.FAILED;
             inbox.LastError = error; inbox.ProcessedAt = error is null ? clock.GetUtcNow() : null;
             await store.SaveAsync(ct);
             return new(error is null, false, error);
         }, ct);
+    }
+
+    private async Task<string?> ApplyPackagePaymentAsync(MembershipPackageSubscription term, InvoiceStatusChangedV1 payload, CancellationToken ct)
+    {
+        var member = await store.LockMembershipAsync(term.MembershipId, payload.TenantId, ct);
+        // Reload under the membership lock: distinct delivery IDs can describe the same payment.
+        term = await store.LockPackageSubscriptionAsync(term.SubscriptionId, ct) ?? term;
+        if (member is null || member.CompanyId != payload.PayerId || member.TenantId != payload.PayeeId || term.BillingInvoiceId != payload.InvoiceId)
+            return "BILLING_EVENT_CORRELATION_MISMATCH";
+        if (payload.OccurredAt < term.CreatedAt || payload.OccurredAt > clock.GetUtcNow().AddSeconds(30)) return "BILLING_EVENT_STALE_OR_FUTURE";
+        if (term.Status != "PENDING") return null; // Another PAID event cannot append a second period.
+        BillingInvoiceReference? current;
+        try { current = await billing.FindBySourceAsync(member.TenantId, term.SubscriptionId, ct); }
+        catch (BusinessException failure) { return failure.Code; }
+        if (current is null || current.InvoiceId != payload.InvoiceId || current.SourceId != term.SubscriptionId ||
+            current.TenantId != member.TenantId || current.PayerId != member.CompanyId || current.PayeeId != member.TenantId ||
+            current.SourceType != "MEMBERSHIP_FEE" || current.PayerType != "COMPANY" || current.PayeeType != "TENANT")
+            return "BILLING_CURRENT_PAID_EVIDENCE_REQUIRED";
+        if (payload.ToStatus == "VOID" && current.Status == "VOID") { term.Status = "VOID"; return null; }
+        if (payload.ToStatus != "PAID") return null;
+        if (current.Status != "PAID") return "BILLING_CURRENT_PAID_EVIDENCE_REQUIRED";
+        if (member.Status is MembershipStatus.CANCELLED or MembershipStatus.SUSPENDED) return "MEMBERSHIP_PAYMENT_ACTIVATION_NOT_ALLOWED";
+        var offer = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == term.PackageVersionId, ct);
+        if (offer is null) return "PACKAGE_VERSION_MISSING";
+        var now = clock.GetUtcNow();
+        var start = member.EndsAt is { } end && end > now ? end : now;
+        term.StartsAt = start; term.EndsAt = PackageTermRules.End(start, offer.BillingCycle); term.Status = "PAID";
+        var from = member.Status;
+        member.Status = MembershipStatus.ACTIVE; member.PackageId = offer.PackageId;
+        member.StartsAt ??= start; member.EndsAt = term.EndsAt; member.ActivatedAt ??= now;
+        member.BillingInvoiceId = payload.InvoiceId; member.UpdatedAt = now; store.Touch(member);
+        store.Add(MembershipBillingRules.History(member, "PACKAGE_PAID", from, null, now, "VERIFIED_BILLING_PAID"));
+        store.Add(MembershipBillingRules.Fact(member, "company.membership.activated.v1",
+            new { member.MembershipId, member.TenantId, member.CompanyId, member.PackageId, term.SubscriptionId, term.PackageVersionId, member.EndsAt }, now));
+        return null;
     }
 }

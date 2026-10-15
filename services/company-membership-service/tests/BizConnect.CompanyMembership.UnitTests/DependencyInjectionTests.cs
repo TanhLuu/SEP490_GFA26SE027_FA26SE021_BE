@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using BizConnect.CompanyMembership.Application;
 using BizConnect.CompanyMembership.Application.Business;
-using BizConnect.CompanyMembership.Application.Features.MembershipCatalog.Queries.GetTier;
+using BizConnect.CompanyMembership.Application.Features.MembershipCatalog.Queries.GetPackage;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
@@ -32,10 +32,9 @@ public sealed class DependencyInjectionTests
         public Task<MembershipPage<T>> PageAsync<T>(Expression<Func<T, bool>> predicate, Expression<Func<T, Guid>> order, int page, int size, CancellationToken ct) where T : class => throw new NotImplementedException();
         public Task<RegistrationPage> RegistrationsAsync(BusinessRegistrationStatus? status, string? search, int page, int pageSize, CancellationToken ct) => throw new NotImplementedException();
         public Task<MyRegistrationPage> MyRegistrationsAsync(Guid applicantAccountId, BusinessRegistrationStatus? status, int page, int pageSize, CancellationToken ct) => throw new NotImplementedException();
-        public Task<MembershipPage<CompanyLookupItem>> ActiveCompaniesAsync(string search, int page, int pageSize, CancellationToken ct) => throw new NotImplementedException();
+        public Task<AdminCompanyPage> VerifiedCompaniesAsync(CompanyStatus? status, string? search, int page, int pageSize, CancellationToken ct) => throw new NotImplementedException();
         public Task<IReadOnlyList<Industry>> IndustriesAsync(string? search, int page, int pageSize, CancellationToken ct) => throw new NotImplementedException();
-        public Task<MembershipPage<MembershipTier>> TiersAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct) => throw new NotImplementedException();
-        public Task<MembershipPage<MembershipRequirement>> RequirementsAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct) => throw new NotImplementedException();
+        public Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct) => throw new NotImplementedException();
         public Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenantId, MembershipApplicationStatus? status, Guid? companyId, string? search, int page, int pageSize, CancellationToken ct) => throw new NotImplementedException();
         public void Add<T>(T entity) where T : class { }
         public void Remove<T>(T entity) where T : class { }
@@ -70,7 +69,7 @@ public sealed class DependencyInjectionTests
         var mediator = provider.GetRequiredService<IMediator>();
         Assert.NotNull(mediator);
 
-        var query = new GetTierQuery(Guid.NewGuid(), Guid.NewGuid());
+        var query = new GetPackageQuery(Guid.NewGuid(), Guid.NewGuid());
         var ex = await Assert.ThrowsAsync<BusinessException>(() => mediator.Send(query));
         Assert.Equal("FORBIDDEN", ex.Code);
     }

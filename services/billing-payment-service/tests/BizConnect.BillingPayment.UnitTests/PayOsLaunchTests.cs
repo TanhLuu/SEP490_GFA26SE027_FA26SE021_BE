@@ -1,0 +1,143 @@
+using System.Text.Json;
+using BizConnect.BillingPayment.Application.Configuration;
+using BizConnect.BillingPayment.Application.Payments;
+using BizConnect.BillingPayment.Domain.Entities;
+using BizConnect.BillingPayment.Domain.Enums;
+using Xunit;
+
+namespace BizConnect.BillingPayment.UnitTests;
+public sealed class PayOsLaunchTests
+{
+    [Fact]
+    public async Task NineCharacterDescriptionAndReturnReferencesDoNotChangeRetryIdentity()
+    {
+        var store = new Store { ForbidPlatformLookup = true }; store.Invoice.PayeeId = store.Invoice.TenantId;
+        store.Channel!.Status = ActiveStatus.INACTIVE;
+        var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(), "BUSINESS_OWNER", "SYSTEM", "COMPANY", store.Invoice.PayerId));
+        var payos = new PayOs();
+        var service = new PaymentService(store, actor, payos, payos, TimeProvider.System);
+        var request = new CreatePaymentIntent(Guid.NewGuid());
+        var first = await service.CreateAsync(store.Invoice.InvoiceId, request, default);
+        Assert.Equal(PaymentIntentStatus.PENDING, first.Intent.Status);
+        Assert.InRange(payos.Order!.OrderCode, 1, 9007199254740991);
+        Assert.Equal(9, payos.Order.Description.Length);
+        Assert.Contains("paymentIntentId=" + first.Intent.PaymentIntentId.ToString("D"), payos.Destination!.ReturnUrl.Query);
+        Assert.Contains("paymentIntentId=" + first.Intent.PaymentIntentId.ToString("D"), payos.Destination.CancelUrl.Query);
+        var originalChannel = store.Intent!.PaymentChannelId;
+        store.Channel = new() { PaymentChannelId = Guid.NewGuid(), Code = "PAYOS", ProviderCode = PaymentProvider.PAYOS };
+        var retry = await service.CreateAsync(store.Invoice.InvoiceId, request, default);
+        Assert.Equal(first.Intent.PaymentIntentId, retry.Intent.PaymentIntentId);
+        Assert.Equal(originalChannel,store.Intent.PaymentChannelId);
+        Assert.Equal(1, payos.Creates);
+    }
+    [Fact]
+    public async Task TenantWithoutSelectedMerchantDoesNotUsePlatformCredentials()
+    {
+        var store = new Store { ForbidPlatformLookup = true, HasTenantDefault = false };
+        store.Invoice.PayeeId = store.Invoice.TenantId;
+        var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(),"BUSINESS_OWNER","SYSTEM","COMPANY",store.Invoice.PayerId));
+        var payos = new PayOs();
+        var service = new PaymentService(store,actor,payos,payos,TimeProvider.System);
+        var error = await Assert.ThrowsAsync<BillingException>(() => service.CreateAsync(store.Invoice.InvoiceId,new(Guid.NewGuid()),default));
+        Assert.Equal("TENANT_PAYMENT_CONFIGURATION_NOT_AVAILABLE",error.Code);
+        Assert.Null(store.Intent); Assert.Equal(0,payos.Creates);
+    }
+    [Fact]
+    public async Task MissingPlatformChannelReportsPayOsChannelNotActive()
+    {
+        var store = new Store { Channel = null };
+        store.Invoice.SourceType = InvoiceSourceType.PLATFORM_SUBSCRIPTION;
+        store.Invoice.PayerType = PayerType.TENANT;
+        var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(), "ASSOCIATION_ADMIN", "SYSTEM", "TENANT", store.Invoice.PayerId));
+        var service = new PaymentService(store, actor, null!, null!, TimeProvider.System);
+        var error = await Assert.ThrowsAsync<BillingException>(() => service.CreateAsync(store.Invoice.InvoiceId, new(Guid.NewGuid()), default));
+        Assert.Equal("PAYOS_CHANNEL_NOT_ACTIVE", error.Code);
+        Assert.Null(store.Intent);
+    }
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MerchantChangeKeepsPendingIntentOnOriginalCredentialVersion(bool platform)
+    {
+        var store = new Store();
+        var credential = new MerchantCredential { MerchantCredentialId = Guid.NewGuid(), ScopeType = platform ? "PLATFORM" : "TENANT",
+            ScopeId = platform ? Guid.Empty : store.Invoice.TenantId, PaymentChannelId = store.Channel!.PaymentChannelId,
+            ProviderCode = PaymentProvider.PAYOS, MerchantId = "test-client", IsCurrent = true };
+        var reference = MerchantReferences.Of(credential.MerchantCredentialId);
+        if (platform)
+        {
+            store.Invoice.SourceType = InvoiceSourceType.PLATFORM_SUBSCRIPTION; store.Invoice.PayerType = PayerType.TENANT;
+            store.Invoice.PayerId = store.Invoice.TenantId; store.Invoice.PayeeType = PayeeType.PLATFORM;
+        }
+        else
+        {
+            store.Invoice.PayeeId = store.Invoice.TenantId;
+            store.OverrideConfiguration = new() { TenantPaymentConfigurationId = Guid.NewGuid(), TenantId = store.Invoice.TenantId,
+                PaymentChannelId = store.Channel.PaymentChannelId, DestinationType = DestinationType.MERCHANT_ACCOUNT,
+                DestinationReference = "test-client", SecretReference = reference, IsDefault = true, Status = ActiveStatus.ACTIVE };
+            credential.TenantPaymentConfigurationId = store.OverrideConfiguration.TenantPaymentConfigurationId;
+        }
+        var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(), platform ? "ASSOCIATION_ADMIN" : "BUSINESS_OWNER",
+            "SYSTEM", platform ? "TENANT" : "COMPANY", store.Invoice.PayerId));
+        var payos = new PayOs { PlatformReference = reference };
+        var service = new PaymentService(store, actor, payos, payos, TimeProvider.System,
+            merchants: new Credentials(credential));
+        var launch = await service.CreateAsync(store.Invoice.InvoiceId, new(Guid.NewGuid()), default);
+        Assert.Equal(credential.MerchantCredentialId, store.Intent!.MerchantCredentialId);
+        credential.IsCurrent = false;
+        payos.PlatformClient = "new-client"; payos.PlatformReference = "secret://replacement";
+        if (store.OverrideConfiguration is { } configuration) { configuration.DestinationReference = "new-client"; configuration.SecretReference = "secret://replacement"; }
+        var error = await Assert.ThrowsAsync<BillingException>(() => service.RefreshAsync(launch.Intent.PaymentIntentId, default));
+        Assert.Equal("CONTROLLED_QUERY", error.Code);
+        Assert.Equal("test-client", payos.Destination!.ClientId); Assert.Equal(reference, payos.Destination.SecretReference);
+        Assert.Equal(1, payos.Creates);
+    }
+    private sealed class Credentials(MerchantCredential credential) : IMerchantCredentialSource
+    {
+        public Task<MerchantCredential?> FindAsync(Guid id, CancellationToken ct) => Task.FromResult<MerchantCredential?>(id == credential.MerchantCredentialId ? credential : null);
+        public Task<MerchantCredential?> CurrentPlatformAsync(PaymentProvider provider, CancellationToken ct) => Task.FromResult<MerchantCredential?>(credential);
+        public Task<PayOsCredentials?> PayOsAsync(string reference, CancellationToken ct) => throw new NotImplementedException();
+    }
+    private sealed class PayOs : IPayOsClient, IPayOsRuntime
+    {
+        public PayOsOrder? Order { get; private set; }
+        public PayOsDestination? Destination { get; private set; }
+        public int Creates { get; private set; }
+        public string PlatformClient { get; set; } = "test-client";
+        public string PlatformReference { get; set; } = "secret://test/payos";
+        public Task<PayOsDestination> PlatformAsync(CancellationToken ct) => DestinationAsync(PlatformClient, PlatformReference, ct);
+        public Task<PayOsDestination> DestinationAsync(string clientId, string reference, CancellationToken ct) => Task.FromResult(new PayOsDestination(clientId, reference, new("https://api-merchant.payos.vn/"), new("https://web.example/payment/return"), new("https://web.example/payment/cancel")));
+        public Task<PayOsCreateResult> CreateAsync(PayOsDestination destination, PayOsOrder order, CancellationToken ct) { Creates++; Order = order; Destination = destination; return Task.FromResult(new PayOsCreateResult(true,"https://pay.payos.vn/web/test")); }
+        public Task<PayOsPaymentState> QueryAsync(PayOsDestination destination, long orderCode, CancellationToken ct) { Destination = destination; throw new BillingException(503,"CONTROLLED_QUERY"); }
+        public Task<bool> VerifyWebhookAsync(PayOsDestination destination, JsonElement data, string signature, CancellationToken ct) => throw new NotImplementedException();
+    }
+    private sealed class Store : IPaymentStore
+    {
+        public Invoice Invoice { get; } = new() { InvoiceId = Guid.NewGuid(), SourceType = InvoiceSourceType.EVENT_FEE, TenantId = Guid.NewGuid(), PayerId = Guid.NewGuid(), PayerType = PayerType.COMPANY, PayeeType = PayeeType.TENANT, TotalAmount = 50000, Status = InvoiceStatus.ISSUED };
+        public PaymentChannel? Channel { get; set; } = new() { PaymentChannelId = Guid.NewGuid(), Code = "PAYOS", ProviderCode = PaymentProvider.PAYOS, Status = ActiveStatus.ACTIVE };
+        public PaymentIntent? Intent { get; private set; }
+        public bool ForbidPlatformLookup { get; set; }
+        public bool HasTenantDefault { get; set; } = true;
+        public TenantPaymentConfiguration? OverrideConfiguration { get; set; }
+        public Task<T> InRequestAsync<T>(Guid key, Func<Task<T>> action, CancellationToken ct) => action();
+        public Task LockInvoiceAsync(Guid id, CancellationToken ct) => Task.CompletedTask;
+        public Task LockProviderTransactionAsync(string id, CancellationToken ct) => throw new NotImplementedException();
+        public Task<Invoice?> InvoiceAsync(Guid id, CancellationToken ct) => Task.FromResult<Invoice?>(Invoice);
+        public Task<PaymentIntent?> ByRequestAsync(Guid id, CancellationToken ct) => Task.FromResult(Intent);
+        public Task<PaymentIntent?> IntentAsync(Guid id, CancellationToken ct) => Task.FromResult(Intent);
+        public Task<PaymentIntent?> ByOrderAsync(string order, CancellationToken ct) => throw new NotImplementedException();
+        public Task<PaymentChannel?> ChannelAsync(CancellationToken ct) => ForbidPlatformLookup ? throw new InvalidOperationException("Tenant payments cannot use the platform selection.") : Task.FromResult(Channel);
+        public Task<PaymentChannel?> ChannelByIdAsync(Guid id, CancellationToken ct) => Task.FromResult(Channel);
+        public Task<TenantPaymentConfiguration?> ConfigurationAsync(Guid id, CancellationToken ct) => throw new NotImplementedException();
+        public Task<TenantPaymentConfiguration?> DefaultForTenantAsync(Guid tenant, CancellationToken ct) => Task.FromResult<TenantPaymentConfiguration?>(OverrideConfiguration ?? (HasTenantDefault ? new() { TenantPaymentConfigurationId = Guid.NewGuid(), TenantId = tenant, PaymentChannelId = Channel!.PaymentChannelId, DestinationType = DestinationType.MERCHANT_ACCOUNT, DestinationReference = "test-client", SecretReference = "secret://test/payos", IsDefault = true, Status = ActiveStatus.ACTIVE } : null));
+        public Task<PaymentTransaction?> TransactionAsync(string providerId, CancellationToken ct) => throw new NotImplementedException();
+        public Task<PaymentWebhookEvent?> WebhookAsync(PaymentProvider provider, string eventId, CancellationToken ct) => throw new NotImplementedException();
+        public Task<decimal> AllocatedAsync(Guid invoice, CancellationToken ct) => throw new NotImplementedException();
+        public void AddIntent(PaymentIntent intent) { Intent = intent; }
+        public void AddTransaction(PaymentTransaction transaction, PaymentAllocation allocation) { }
+        public void AddWebhook(PaymentWebhookEvent webhook) { }
+        public void AddTransition(InvoiceStatusHistory history, OutboxMessage outgoing) { }
+        public Task SaveAsync(CancellationToken ct) => Task.CompletedTask;
+    }
+
+}

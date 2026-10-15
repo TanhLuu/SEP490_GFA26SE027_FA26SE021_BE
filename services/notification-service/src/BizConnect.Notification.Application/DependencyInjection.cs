@@ -9,6 +9,7 @@ public static class DependencyInjection
     {
         services.AddSingleton<SafeTemplateRenderer>();
         services.AddScoped<IEmailDeliveryService, EmailDeliveryService>();
+        services.AddScoped<InApp.InAppNotificationService>();
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssembly(
                 typeof(DependencyInjection).Assembly));

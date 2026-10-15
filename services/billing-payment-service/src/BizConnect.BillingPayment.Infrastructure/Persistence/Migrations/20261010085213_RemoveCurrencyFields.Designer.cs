@@ -530,7 +530,7 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_PaymentChannel_channel_type", "\"channel_type\" IN ('ONLINE_GATEWAY')");
 
-                            t.HasCheckConstraint("CK_PaymentChannel_provider_code", "\"provider_code\" IN ('MOMO')");
+                            t.HasCheckConstraint("CK_PaymentChannel_provider_code", "\"provider_code\" IN ('PAYOS')");
 
                             t.HasCheckConstraint("CK_PaymentChannel_status", "\"status\" IN ('ACTIVE', 'INACTIVE')");
                         });
@@ -783,7 +783,7 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
 
                     b.ToTable("PaymentWebhookEvent", null, t =>
                         {
-                            t.HasCheckConstraint("CK_PaymentWebhookEvent_provider_code", "\"provider_code\" IN ('MOMO')");
+                            t.HasCheckConstraint("CK_PaymentWebhookEvent_provider_code", "\"provider_code\" IN ('PAYOS')");
 
                             t.HasCheckConstraint("CK_PaymentWebhookEvent_status", "\"status\" IN ('RECEIVED', 'PROCESSED', 'REJECTED', 'FAILED')");
                         });
@@ -870,7 +870,7 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_ReconciliationBatch_period", "\"period_end\" > \"period_start\"");
 
-                            t.HasCheckConstraint("CK_ReconciliationBatch_provider_code", "\"provider_code\" IN ('MOMO')");
+                            t.HasCheckConstraint("CK_ReconciliationBatch_provider_code", "\"provider_code\" IN ('PAYOS')");
 
                             t.HasCheckConstraint("CK_ReconciliationBatch_status", "\"status\" IN ('OPEN', 'MATCHED', 'NEED_REVIEW', 'CLOSED')");
                         });

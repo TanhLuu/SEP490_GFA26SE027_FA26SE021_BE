@@ -2,6 +2,15 @@ namespace BizConnect.Gateway.Security;
 
 public static class PublicProxyHeaderPolicy
 {
+    public static void ForwardClientIp(HttpContext context)
+    {
+        // Sanitize has removed ALL caller-supplied forwarding headers. Forward only
+        // the socket peer; downstream trusts this header only from configured proxies.
+        var address = context.Connection.RemoteIpAddress;
+        if (address is not null)
+            context.Request.Headers["X-Forwarded-For"] = address.IsIPv4MappedToIPv6
+                ? address.MapToIPv4().ToString() : address.ToString();
+    }
     public static void Sanitize(IHeaderDictionary headers)
     {
         RemoveHopByHop(headers);
@@ -18,7 +27,7 @@ public static class PublicProxyHeaderPolicy
         headers.Remove("X-Forwarded-Authorization");
 
         // No trusted upstream proxy is configured. Caller-supplied infrastructure
-        // claims must not cross this boundary; no proxy IPs/identities are invented.
+        // claims must not cross this boundary. A fresh socket IP is added separately.
         headers.Remove("Forwarded");
         headers.Remove("X-Forwarded-For");
         headers.Remove("X-Forwarded-Proto");

@@ -14,7 +14,7 @@ public sealed class MfaChallengeTokens(IRsaSigningKeys keys, JwtOptions jwt, Tot
     public string Audience => jwt.Audience + ".MfaChallenge";
     public MfaChallengeResult Issue(Guid accountId, Guid sessionId, Guid stamp, string purpose, DateTimeOffset now)
     {
-        if (purpose is not ("MFA_VERIFY" or "MFA_ENROLL")) throw new ArgumentException("Unsupported challenge purpose.");
+        if (purpose is not ("MFA_VERIFY" or "MFA_ENROLL" or "PASSWORD_CHANGE")) throw new ArgumentException("Unsupported challenge purpose.");
         var expires = now + options.MfaChallengeLifetime;
         var token = new JwtSecurityToken(jwt.Issuer, Audience, new[]
         {
@@ -22,9 +22,9 @@ public sealed class MfaChallengeTokens(IRsaSigningKeys keys, JwtOptions jwt, Tot
             new Claim("purpose", purpose), new Claim("jti", Guid.NewGuid().ToString()),
             new Claim("iat", now.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture), ClaimValueTypes.Integer64)
         }, now.UtcDateTime, expires.UtcDateTime, new SigningCredentials(keys.PrivateKey, SecurityAlgorithms.RsaSha256));
-        return new() { AuthenticationStatus = purpose == "MFA_ENROLL" ? "MFA_ENROLLMENT_REQUIRED" : "MFA_REQUIRED",
+        return new() { AuthenticationStatus = purpose == "PASSWORD_CHANGE" ? "PASSWORD_CHANGE_REQUIRED" : purpose == "MFA_ENROLL" ? "MFA_ENROLLMENT_REQUIRED" : "MFA_REQUIRED",
             MfaChallengeToken = new JwtSecurityTokenHandler().WriteToken(token), ChallengeExpiresAt = expires,
-            AvailableMethods = purpose == "MFA_ENROLL" ? new[] { "TOTP_ENROLLMENT" } : new[] { "TOTP", "RECOVERY_CODE" } };
+            AvailableMethods = purpose == "PASSWORD_CHANGE" ? new[] { "PASSWORD_CHANGE" } : purpose == "MFA_ENROLL" ? new[] { "TOTP_ENROLLMENT" } : new[] { "TOTP", "RECOVERY_CODE" } };
     }
     public MfaChallengeIdentity Validate(string token, string purpose)
     {

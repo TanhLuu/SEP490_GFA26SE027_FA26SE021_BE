@@ -2,6 +2,12 @@ using BizConnect.PlatformTenant.Domain.Enums;
 
 namespace BizConnect.PlatformTenant.Application.AssociationRegistrations;
 
+// Read-only operational state; an ESTABLISHED allocation does not mean the tenant is ACTIVE.
+public sealed record AssociationActivationResponse(
+    Guid TenantId,
+    TenantStatus TenantStatus,
+    TenantSubscriptionStatus? InitialSubscriptionStatus);
+
 public sealed record RequestedPlanVersionResponse(
     Guid PlanVersionId,
     Guid PlanId,
@@ -13,30 +19,10 @@ public sealed record RequestedPlanVersionResponse(
     DateTimeOffset EffectiveFrom,
     DateTimeOffset? EffectiveTo);
 
-public sealed record AssociationRegistrationDocumentResponse(
-    Guid AssociationRegistrationDocumentId,
-    string DocumentType,
-    string FileName,
-    string ObjectKey,
-    string? MimeType,
-    string? Checksum,
-    Guid UploadedByAccountId,
-    DateTimeOffset CreatedAt);
-
-public sealed record AssociationRegistrationInformationRequestResponse(
-    Guid InformationRequestId,
-    Guid RequestedByAccountId,
-    string RequestMessage,
-    InformationRequestStatus Status,
-    DateTimeOffset RequestedAt,
-    DateTimeOffset? RespondedAt,
-    string? ResponseMessage,
-    DateTimeOffset? ClosedAt);
-
 public sealed record AssociationRegistrationHistoryResponse(
     Guid AssociationRegistrationHistoryId,
-    AssociationRegistrationStatus? FromStatus,
-    AssociationRegistrationStatus ToStatus,
+    string? FromStatus,
+    string ToStatus,
     string? Reason,
     Guid? ChangedByAccountId,
     DateTimeOffset ChangedAt);
@@ -54,16 +40,13 @@ public sealed record AssociationRegistrationResponse(
     RequestedPlanVersionResponse? RequestedPlanVersion,
     AssociationRegistrationStatus Status,
     Guid? ApprovedTenantId,
-    DateTimeOffset? SubmittedAt,
-    DateTimeOffset? ReviewedAt,
-    Guid? ReviewedByAccountId,
-    string? RejectionReason,
+    DateTimeOffset? EstablishedAt,
+    Guid? EstablishedByAccountId,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     long Version,
-    IReadOnlyCollection<AssociationRegistrationDocumentResponse> Documents,
-    IReadOnlyCollection<AssociationRegistrationInformationRequestResponse> InformationRequests,
-    IReadOnlyCollection<AssociationRegistrationHistoryResponse> History);
+    IReadOnlyCollection<AssociationRegistrationHistoryResponse> History,
+    AssociationActivationResponse? Activation = null);
 
 public sealed record AssociationRegistrationListItemResponse(
     Guid AssociationRegistrationId,
@@ -72,10 +55,10 @@ public sealed record AssociationRegistrationListItemResponse(
     string? ShortName,
     AssociationRegistrationStatus Status,
     RequestedPlanVersionResponse? RequestedPlanVersion,
-    DateTimeOffset? SubmittedAt,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    long Version);
+    long Version,
+    AssociationActivationResponse? Activation = null);
 
 public sealed record PagedResponse<T>(
     IReadOnlyCollection<T> Items,

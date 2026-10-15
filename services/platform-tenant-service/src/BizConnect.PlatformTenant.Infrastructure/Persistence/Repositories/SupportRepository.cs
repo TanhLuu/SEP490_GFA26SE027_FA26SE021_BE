@@ -25,13 +25,6 @@ public sealed class SupportRepository(
         return Map(entity);
     }
 
-    public async Task<IReadOnlyList<SupportRequestResponse>> GetTenantRequestsAsync(Guid tenantId, CancellationToken cancellationToken)
-    {
-        await EnsureTenantExistsAsync(tenantId, cancellationToken);
-        var rows = await Query().Where(item => item.TenantId == tenantId).ToArrayAsync(cancellationToken);
-        return rows.OrderByDescending(item => item.CreatedAt).Select(Map).ToArray();
-    }
-
     public async Task<SupportRequestResponse?> GetTenantRequestAsync(Guid tenantId, Guid requestId, CancellationToken cancellationToken)
     {
         var entity = await Query().SingleOrDefaultAsync(item => item.TenantId == tenantId && item.SupportRequestId == requestId, cancellationToken);
@@ -45,12 +38,6 @@ public sealed class SupportRepository(
             ?? throw new NotFoundException($"SupportRequest '{requestId}' was not found.");
         await TransitionAsync(entity.Cancel, cancellationToken);
         return Map(entity);
-    }
-
-    public async Task<IReadOnlyList<SupportRequestResponse>> GetAllAsync(CancellationToken cancellationToken)
-    {
-        var rows = await Query().ToArrayAsync(cancellationToken);
-        return rows.OrderByDescending(item => item.CreatedAt).Select(Map).ToArray();
     }
 
     public async Task<SupportRequestResponse?> GetByIdAsync(Guid requestId, CancellationToken cancellationToken)
@@ -140,12 +127,6 @@ public sealed class SupportRepository(
         try { transition(); await dbContext.SaveChangesAsync(cancellationToken); }
         catch (DomainValidationException exception) { throw new ConflictException(exception.Message, exception); }
         catch (DbUpdateException exception) { throw new ConflictException("Support request changed concurrently.", exception); }
-    }
-
-    private async Task EnsureTenantExistsAsync(Guid tenantId, CancellationToken cancellationToken)
-    {
-        if (!await dbContext.Tenants.AsNoTracking().AnyAsync(item => item.TenantId == tenantId, cancellationToken))
-            throw new NotFoundException($"Tenant '{tenantId}' was not found.");
     }
 
     private static SupportRequestResponse Map(SupportRequest item) =>

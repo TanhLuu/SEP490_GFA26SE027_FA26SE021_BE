@@ -33,9 +33,7 @@ internal static class AdministrationTestSupport
     {
         await using var db = fixture.Context();
         await new NotificationSeedService(db, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>
-        { ["ReferenceSeed:Enabled"]="true", ["DevelopmentSeed:Enabled"]="true" }).Build(), new EnvironmentStub(), TimeProvider.System).SeedReferenceAsync();
-        await new NotificationSeedService(db, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>
-        { ["DevelopmentSeed:Enabled"]="true" }).Build(), new EnvironmentStub(), TimeProvider.System).SeedDevelopmentAsync();
+        { ["ReferenceSeed:Enabled"]="true" }).Build(), TimeProvider.System).SeedReferenceAsync();
     }
     public static async Task<T> Run<T>(PostgresFixture fixture, ICredentialCipher cipher, Func<NotificationAdministration,Task<T>> work)
     {
@@ -49,7 +47,7 @@ internal static class AdministrationTestSupport
         {
             builder.UseEnvironment("Development"); builder.UseSetting("ConnectionStrings:DefaultConnection", fixture.ConnectionString);
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string,string?>
-            { ["ConnectionStrings:DefaultConnection"]=fixture.ConnectionString, ["ReferenceSeed:Enabled"]="true", ["DevelopmentSeed:Enabled"]="true",
+            { ["ConnectionStrings:DefaultConnection"]=fixture.ConnectionString, ["ReferenceSeed:Enabled"]="true",
               ["CredentialEncryption:CurrentKeyVersion"]=configuredKey ? "test" : null, ["CredentialEncryption:Keys:test"]=configuredKey ? testKey : null }));
             builder.ConfigureServices(services =>
             {

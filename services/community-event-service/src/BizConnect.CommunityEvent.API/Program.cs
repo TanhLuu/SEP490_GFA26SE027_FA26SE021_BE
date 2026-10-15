@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
+// Private engagement reads carry at most 16 KiB of membership-period JSON before URL encoding.
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestLineSize = 64 * 1024);
 // Framework exception logging includes raw exception messages; our handler logs only status/trace.
 builder.Logging.AddFilter("Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware", LogLevel.None);
 
@@ -56,7 +58,6 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapGrpcService<BizConnect.CommunityEvent.API.GrpcServices.GrpcCommunityEngagementSourceService>();
 app.MapGrpcService<BizConnect.CommunityEvent.API.GrpcServices.GrpcInsightsSyncService>();
 app.MapControllers();
 app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();

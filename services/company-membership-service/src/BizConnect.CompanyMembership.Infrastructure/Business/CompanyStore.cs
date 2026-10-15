@@ -38,6 +38,12 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
         if (row is not null) await db.Entry(row).ReloadAsync(ct);
         return row;
     }
+    public async Task<MembershipPackageSubscription?> LockPackageSubscriptionAsync(Guid id, CancellationToken ct)
+    {
+        var row = await db.MembershipPackageSubscriptions.FromSqlInterpolated($"SELECT * FROM \"MembershipPackageSubscription\" WHERE subscription_id = {id} FOR UPDATE").SingleOrDefaultAsync(ct);
+        if (row is not null) await db.Entry(row).ReloadAsync(ct);
+        return row;
+    }
     public Task<MembershipInvitation?> LockInvitationAsync(Guid id, Guid? tenantId, Guid? companyId, CancellationToken ct)
     {
         // Invitations have no version column. Lock the scoped row inside the existing transaction
@@ -117,6 +123,25 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
         return new(await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.RegistrationId)
             .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct), page, pageSize, total);
     }
+    public async Task<AdminCompanyPage> VerifiedCompaniesAsync(CompanyStatus? status, string? search, int page, int pageSize, CancellationToken ct)
+    {
+        Rules.Require(status is null || (Enum.IsDefined(status.Value) && status != CompanyStatus.PENDING_VERIFICATION), 400, "INVALID_STATUS");
+        var query = db.Companies.AsNoTracking().Where(x => x.VerifiedAt != null);
+        if (status is not null) query = query.Where(x => x.Status == status);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = "%" + search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            query = query.Where(c => EF.Functions.ILike(c.TaxId, pattern, "\\") || EF.Functions.ILike(c.LegalName, pattern, "\\")
+                || EF.Functions.ILike(c.DisplayName, pattern, "\\"));
+        }
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderByDescending(x => x.VerifiedAt).ThenBy(x => x.CompanyId)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(c => new AdminCompanyItem(c.CompanyId, c.TaxId, c.LegalName, c.DisplayName, c.Status, c.VerifiedAt, c.CreatedAt,
+                db.Memberships.Count(m => m.CompanyId == c.CompanyId && m.Status == MembershipStatus.ACTIVE)))
+            .ToArrayAsync(ct);
+        return new(items, page, pageSize, total);
+    }
     public async Task<MyRegistrationPage> MyRegistrationsAsync(Guid applicantAccountId, BusinessRegistrationStatus? status, int page, int pageSize, CancellationToken ct)
     {
         Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
@@ -132,36 +157,18 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
                 x.r.DecisionReason, x.r.SubmittedAt, x.r.ReviewedAt, x.r.CreatedAt, x.r.UpdatedAt, x.r.Version)).ToArrayAsync(ct);
         return new(items, page, pageSize, total);
     }
-    // Display/legal name fragment; returns only the public display identity of ACTIVE companies.
-    public async Task<MembershipPage<CompanyLookupItem>> ActiveCompaniesAsync(string search, int page, int pageSize, CancellationToken ct)
-    {
-        var lowered = search.ToLowerInvariant();
-        var query = db.Companies.AsNoTracking().Where(c => c.Status == CompanyStatus.ACTIVE &&
-            (c.DisplayName.ToLower().Contains(lowered) || c.LegalName.ToLower().Contains(lowered)));
-        var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(c => c.DisplayName).ThenBy(c => c.CompanyId).Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(c => new CompanyLookupItem(c.CompanyId, c.DisplayName)).ToArrayAsync(ct);
-        return new(items, page, pageSize, total);
-    }
     public async Task<IReadOnlyList<Industry>> IndustriesAsync(string? search, int page, int pageSize, CancellationToken ct)
     {
         var query = db.Industries.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(search)) query = query.Where(x => x.Name.Contains(search) || x.Code.Contains(search));
         return await query.OrderBy(x => x.Code).ThenBy(x => x.IndustryId).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct);
     }
-    public async Task<MembershipPage<MembershipTier>> TiersAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct)
+    public async Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct)
     {
-        var query = db.MembershipTiers.AsNoTracking().Where(x => x.TenantId == tenantId);
+        var query = db.MembershipPackages.AsNoTracking().Where(x => x.TenantId == tenantId);
         if (status is not null) query = query.Where(x => x.Status == status);
         var total = await query.CountAsync(ct);
-        return new(await query.OrderBy(x => x.Code).ThenBy(x => x.TierId).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct), page, pageSize, total);
-    }
-    public async Task<MembershipPage<MembershipRequirement>> RequirementsAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct)
-    {
-        var query = db.MembershipRequirements.AsNoTracking().Where(x => x.TenantId == tenantId);
-        if (status is not null) query = query.Where(x => x.Status == status);
-        var total = await query.CountAsync(ct);
-        return new(await query.OrderBy(x => x.SortOrder).ThenBy(x => x.Code).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct), page, pageSize, total);
+        return new(await query.OrderBy(x => x.Code).ThenBy(x => x.PackageId).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct), page, pageSize, total);
     }
     public async Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenantId, MembershipApplicationStatus? status, Guid? companyId, string? search, int page, int pageSize, CancellationToken ct)
     {

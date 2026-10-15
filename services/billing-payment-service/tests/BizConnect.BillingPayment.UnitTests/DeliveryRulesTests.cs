@@ -22,7 +22,7 @@ public sealed class DeliveryRulesTests
             Assert.Throws<BillingException>(()=>bad.Validate());
         Assert.Throws<JsonException>(()=>JsonSerializer.Deserialize<IntegrationEnvelope>(
             JsonSerializer.Serialize(envelope,IntegrationEnvelope.Json).TrimEnd('}')+",\"role\":\"SUPER_ADMIN\"}",IntegrationEnvelope.Json));
-        foreach(var type in new[]{"billing.membership_fee.invoice_issued.v1","billing.invoice.status_changed.v1","billing.refund.status_changed.v1",DeliveryRules.ReminderDue})
+        foreach(var type in new[]{"billing.membership_fee.invoice_issued.v1","billing.invoice.status_changed.v1",DeliveryRules.ReminderDue})
         { Assert.True(DeliveryRules.SupportedOutbox(type,1)); Assert.False(DeliveryRules.SupportedOutbox(type,2)); }
         Assert.False(DeliveryRules.SupportedOutbox("invented",1));
         var deep=string.Concat(Enumerable.Repeat("{\"nested\":",24))+"{}"+new string('}',24);
@@ -55,14 +55,5 @@ public sealed class DeliveryRulesTests
         invoice.PaidAmount=0;reminder.ScheduledAt=Now.AddSeconds(1);Assert.False(DeliveryRules.ReminderEligible(invoice,reminder,Now));
         reminder.ScheduledAt=Now;reminder.Status=ReminderStatus.TRIGGERED;Assert.False(DeliveryRules.ReminderEligible(invoice,reminder,Now));
         Assert.Equal(DeliveryRules.OverdueId(invoice),DeliveryRules.OverdueId(invoice));
-    }
-    /* Named assertion step retained by RiskWorkflows.cs. */ public void ScheduledWindow_UsesUtcGridAndStableBatchIdWithoutInventingCadence()
-    {
-        var a=DeliveryRules.Window(Now,60,3600);var b=DeliveryRules.Window(Now.AddSeconds(10),60,3600);
-        Assert.Equal(a,b);Assert.Equal(DateTimeOffset.Parse("2026-10-04T01:00:00Z"),a.End);
-        Assert.Equal(TimeSpan.FromHours(1),a.End-a.Start);Assert.NotEqual(a.BatchId,DeliveryRules.Window(Now.AddMinutes(1),60,3600).BatchId);
-        Assert.Equal(a,DeliveryRules.Window(Now.ToOffset(TimeSpan.FromHours(7)),60,3600));
-        foreach(var pair in new[]{(0,3600),(59,3600),(60,59),(60,32*86400)})
-            Assert.Throws<BillingException>(()=>DeliveryRules.Window(Now,pair.Item1,pair.Item2));
     }
 }

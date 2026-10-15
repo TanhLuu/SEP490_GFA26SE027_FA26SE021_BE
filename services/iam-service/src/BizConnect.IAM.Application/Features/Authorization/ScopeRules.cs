@@ -5,10 +5,9 @@ using BizConnect.IAM.Domain.Enums;
 
 namespace BizConnect.IAM.Application.Features.Authorization;
 
-/// <summary>Separates role ownership from assignment coverage and permits inheritance only with authoritative relationship evidence.</summary>
-/// <remarks>Tenant IDs belong to Platform/Tenant; company and unit IDs belong to Company/Membership. UUID equality alone
-/// cannot prove UNIT-to-TENANT membership, and no IAM code may query those services' databases.</remarks>
-public sealed class ScopeRules(IScopeRelationshipValidator relationships)
+/// <summary>Separates role ownership from assignment coverage: a grant covers exactly its own target scope.</summary>
+/// <remarks>Tenant IDs belong to Platform/Tenant and company IDs to Company/Membership; no IAM code may query those services' databases.</remarks>
+public sealed class ScopeRules
 {
     public async Task RequireAssociationAdminAsync(IAuthorizationStore store, Guid actor, Scope target,
         DateTimeOffset now, CancellationToken ct, bool hidden = false)
@@ -41,27 +40,20 @@ public sealed class ScopeRules(IScopeRelationshipValidator relationships)
     public static bool SystemCompatible(string code, Scope scope) => Valid(scope) && code switch
     { "SUPER_ADMIN" => scope.Type == ScopeType.PLATFORM, "ASSOCIATION_ADMIN" => scope.Type == ScopeType.TENANT,
       "BUSINESS_OWNER" => scope.Type == ScopeType.COMPANY, _ => false };
-    public async Task<bool> CompatibleAsync(Role role, Scope target, CancellationToken ct)
+    public Task<bool> CompatibleAsync(Role role, Scope target, CancellationToken ct) => Task.FromResult(Compatible(role, target));
+    private static bool Compatible(Role role, Scope target)
     {
         if (!Valid(target)) return false;
         if (role.RoleType == RoleType.SYSTEM) return role.OwnerScopeType == OwnerScopeType.PLATFORM && role.OwnerScopeId is null && SystemCompatible(role.Code, target);
         if (role.RoleType != RoleType.CUSTOM || role.OwnerScopeId is null || role.OwnerScopeId == Guid.Empty) return false;
         // COMPANY remains the fixed BUSINESS_OWNER assignment scope, never a CUSTOM owner or staff target.
-        if (role.OwnerScopeType != OwnerScopeType.TENANT) return false;
-        return target.Type == ScopeType.TENANT ? target.Id == role.OwnerScopeId : target.Type == ScopeType.UNIT &&
-            await relationships.IsUnitWithinTenantAsync(target.Id!.Value, role.OwnerScopeId.Value, ct);
+        return role.OwnerScopeType == OwnerScopeType.TENANT && target.Type == ScopeType.TENANT && target.Id == role.OwnerScopeId;
     }
-    public async Task<bool> CoversAsync(Role role, Scope assignment, Scope requested, CancellationToken ct)
+    public Task<bool> CoversAsync(Role role, Scope assignment, Scope requested, CancellationToken ct)
     {
-        if (!Valid(assignment) || !Valid(requested)) return false;
-        // Direct UNIT grants were validated when created. Exact-unit evaluation needs no external inheritance query.
-        var validRole = role.RoleType == RoleType.CUSTOM && role.OwnerScopeType == OwnerScopeType.TENANT &&
-            role.OwnerScopeId is not null && role.OwnerScopeId != Guid.Empty && assignment.Type == ScopeType.UNIT;
-        if (!validRole && !await CompatibleAsync(role, assignment, ct)) return false;
-        if (role.RoleType == RoleType.SYSTEM && role.Code == "SUPER_ADMIN" && assignment.Type == ScopeType.PLATFORM) return true;
-        if (assignment.Type == requested.Type) return assignment.Id == requested.Id;
-        return assignment.Type == ScopeType.TENANT && requested.Type == ScopeType.UNIT &&
-            await relationships.IsUnitWithinTenantAsync(requested.Id!.Value, assignment.Id!.Value, ct);
+        if (!Valid(assignment) || !Valid(requested) || !Compatible(role, assignment)) return Task.FromResult(false);
+        if (role.RoleType == RoleType.SYSTEM && role.Code == "SUPER_ADMIN" && assignment.Type == ScopeType.PLATFORM) return Task.FromResult(true);
+        return Task.FromResult(assignment.Type == requested.Type && assignment.Id == requested.Id);
     }
     public static string RoleCode(string? code)
     {

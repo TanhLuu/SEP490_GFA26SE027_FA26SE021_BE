@@ -13,7 +13,7 @@ public sealed class ReceiptService(IFinancialStore store, IPaymentStore payments
         FinancialRules.Payment(invoice,payment);
         var intent=await payments.IntentAsync(payment.PaymentIntentId!.Value,ct);
         BillingActor.Require(intent?.InvoiceId==invoiceId,409,"PAYMENT_INVOICE_MISMATCH");
-        BillingActor.Require(invoice.Status is BizConnect.BillingPayment.Domain.Enums.InvoiceStatus.PAID or BizConnect.BillingPayment.Domain.Enums.InvoiceStatus.PARTIALLY_PAID or BizConnect.BillingPayment.Domain.Enums.InvoiceStatus.REFUNDED,422,"RECEIPT_INVOICE_NOT_COLLECTED");
+        BillingActor.Require(invoice.Status is BizConnect.BillingPayment.Domain.Enums.InvoiceStatus.PAID or BizConnect.BillingPayment.Domain.Enums.InvoiceStatus.PARTIALLY_PAID,422,"RECEIPT_INVOICE_NOT_COLLECTED");
         var previous=await store.ReceiptByTransactionAsync(transactionId,ct);
         if(previous is not null)return FinancialRules.View(previous);
         var receipt=new Receipt{ReceiptId=Guid.NewGuid(),InvoiceId=invoiceId,PaymentTransactionId=transactionId,

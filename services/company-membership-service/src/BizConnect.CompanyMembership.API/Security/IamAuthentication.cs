@@ -56,7 +56,7 @@ public sealed class BusinessActor(IHttpContextAccessor accessor, IIamIdentity ia
     {
         Rules.Require(tenantId != Guid.Empty, 400, "INVALID_TENANT_ID");
         // No delegated membership permission identifiers exist in the audited IAM catalog.
-        // CUSTOM/UNIT staff and SUPER_ADMIN must not inherit Association membership administration.
+        // CUSTOM staff and SUPER_ADMIN must not inherit Association membership administration.
         return RequireRoleAsync("ASSOCIATION_ADMIN", "TENANT", tenantId, ct);
     }
 }

@@ -79,20 +79,19 @@ public sealed class EmailDeliveryPersistenceTests
         Assert.Equal("new-sender@example.test",second.Message.From.Mailboxes.Single().Address);Assert.Equal("New persisted subject",second.Message.Subject);Assert.Contains("New template",second.Message.HtmlBody);
         Assert.Equal(credential,second.AuthenticatedCredential);Assert.Equal(2,await inspect.DeliveryAttempts.CountAsync());
         await AssertNotInDatabase(fixture,next.TemplateVariables.Single(v=>v.Name=="actionUrl").Value!,second.Message.HtmlBody!,credential);
-        foreach(var logicalCode in new[]{"PASSWORD_RESET","ASSOCIATION_STAFF_INVITATION"})
+        foreach(var logicalCode in new[]{"PASSWORD_RESET"})
         {
             var persistedCode=DeliveryPolicy.PersistedCode(logicalCode);
             var securityTemplate=await inspect.NotificationTemplates.SingleAsync(t=>t.Code==persistedCode);
             var securityVersion=await inspect.NotificationTemplateVersions.SingleAsync(v=>v.NotificationTemplateId==securityTemplate.NotificationTemplateId && v.VersionNo==1);
             await Run(fixture,cipher,s=>s.SetTemplateVersionActive(securityTemplate.NotificationTemplateId,securityVersion.TemplateVersionId,new(null),default));
             var securityRequest=Request("other-action-"+Guid.NewGuid().ToString("N")) with{TemplateCode=logicalCode};
-            if(logicalCode=="ASSOCIATION_STAFF_INVITATION")securityRequest=securityRequest with{TemplateVariables=securityRequest.TemplateVariables.Append(new EmailVariable("associationName","<img src=x onerror=alert(1)>")).ToArray()};
             Assert.True((await Deliver(fixture,cipher,sessions,securityRequest)).Accepted);
             var securityMessage=sessions.Created.Last().Message!;
             Assert.DoesNotContain("<img src=x",securityMessage.HtmlBody);
             await AssertNotInDatabase(fixture,securityRequest.TemplateVariables.Single(v=>v.Name=="actionUrl").Value!,securityMessage.HtmlBody!,credential);
         }
-        Assert.Equal(4,await inspect.DeliveryAttempts.CountAsync());
+        Assert.Equal(3,await inspect.DeliveryAttempts.CountAsync());
     }
     [Fact,Trait("Suite","Infrastructure")]
     public async Task Missing_inactive_or_invalid_delivery_state_fails_safely_and_failed_claims_are_not_retried_with_raw_tokens()

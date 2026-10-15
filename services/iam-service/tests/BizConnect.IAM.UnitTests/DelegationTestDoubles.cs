@@ -42,7 +42,6 @@ internal sealed class DelegationStore(Role role, IReadOnlyList<PermissionView> p
         => assignment is null ? throw Unexpected() : Task.FromResult<AccountRoleAssignment?>(id == assignment.AssignmentId ? assignment : null);
     public Task ExpireAssignmentsAsync(Guid a, DateTimeOffset n, CancellationToken ct) => throw Unexpected();
     public Task<AccountRoleAssignment?> ActiveAssignmentAsync(Guid a, CancellationToken ct) => throw Unexpected();
-    public Task<AccountRoleAssignment?> DuplicateAsync(Guid a, Guid r, Scope s, CancellationToken ct) => throw Unexpected();
     public Task<Page<AssignmentView>> AssignmentsAsync(Scope s, Guid? a, Guid? r, RoleAssignmentStatus? st, int p, int z, CancellationToken ct) => throw Unexpected();
     public void Add(Role r) => throw Unexpected();
     public void Add(AccountRoleAssignment a) => throw Unexpected();
@@ -57,6 +56,7 @@ internal sealed class NoAccountWrites : IAccountLifecycleStore
     public Task<T> TransactionAsync<T>(Func<CancellationToken, Task<T>> w, CancellationToken ct) => throw Unexpected();
     public Task<Account?> FindByEmailAsync(string e, CancellationToken ct) => throw Unexpected();
     public Task<Account?> FindAccountAsync(Guid a, CancellationToken ct) => throw Unexpected();
+    public Task<bool> WasProvisionedAsAssociationAdministratorAsync(Guid a, CancellationToken ct) => throw Unexpected();
     public Task<Account?> LockAccountAsync(Guid a, CancellationToken ct) => throw Unexpected();
     public Task<PasswordCredential?> CredentialAsync(Guid a, CancellationToken ct) => throw Unexpected();
     public Task<AccountSecurityState?> SecurityAsync(Guid a, CancellationToken ct) => throw Unexpected();

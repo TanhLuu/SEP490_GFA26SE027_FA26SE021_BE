@@ -5,11 +5,10 @@ namespace BizConnect.PlatformTenant.Application.Support;
 public static class SupportAccessScopes
 {
     public const string TenantProfileRead = "TENANT_PROFILE_READ";
-    public const string TenantSettingsRead = "TENANT_SETTINGS_READ";
     public const string TenantSupportDiagnostics = "TENANT_SUPPORT_DIAGNOSTICS";
 
     public static bool IsSupported(string scopeCode) => scopeCode is
-        TenantProfileRead or TenantSettingsRead or TenantSupportDiagnostics;
+        TenantProfileRead or TenantSupportDiagnostics;
 }
 
 public sealed record CreateSupportRequest(

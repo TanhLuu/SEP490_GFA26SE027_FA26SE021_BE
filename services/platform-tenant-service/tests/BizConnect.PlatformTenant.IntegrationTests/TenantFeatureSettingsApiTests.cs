@@ -53,8 +53,7 @@ public sealed class TenantFeatureSettingsApiTests
             var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
             var setting = Assert.Single(await db.TenantSettings.ToArrayAsync());
             Assert.Equal($"feature.{Code}.enabled", setting.SettingKey);
-            Assert.Equal(TenantSettingValueType.BOOLEAN, setting.ValueType);
-            Assert.Equal("true", setting.SettingValue);
+            Assert.True(setting.IsEnabled);
             Assert.Equal((await db.FeatureDefinitions.SingleAsync()).FeatureId,
                 (await db.PlanVersionFeatures.SingleAsync()).FeatureId);
             Assert.Empty(await db.TenantFeatureOverrides.ToArrayAsync());
@@ -111,15 +110,13 @@ public sealed class TenantFeatureSettingsApiTests
                 TenantPermissions.ProfileUpdate, HttpStatusCode.OK),
             (HttpMethod.Put, "branding", new UpdateTenantBrandingRequest(null, null, "#112233", "#445566"),
                 TenantPermissions.BrandingUpdate, HttpStatusCode.OK),
-            (HttpMethod.Put, "settings/notifications.enabled", new UpsertTenantSettingRequest("true", TenantSettingValueType.BOOLEAN),
-                TenantPermissions.SettingUpdate, HttpStatusCode.OK),
             (HttpMethod.Post, "support-requests", new { category = "TECHNICAL", subject = "Help", description = "Details" },
                 TenantPermissions.SupportCreate, HttpStatusCode.Created),
             (HttpMethod.Post, "subscriptions/renew", new RenewSubscriptionRequest(planVersionId),
                 TenantPermissions.SubscriptionManage, HttpStatusCode.Created)
         ];
         using var reader = factory.CreateAuthenticatedClient(tenantId: setup.TenantId, role: "CUSTOM_STAFF",
-            permissions: [TenantPermissions.ProfileRead, TenantPermissions.BrandingRead, TenantPermissions.SettingRead,
+            permissions: [TenantPermissions.ProfileRead, TenantPermissions.BrandingRead,
                 TenantPermissions.SupportRead, TenantPermissions.SubscriptionRead]);
         foreach (var operation in operations)
         {

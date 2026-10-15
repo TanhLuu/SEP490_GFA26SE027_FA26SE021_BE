@@ -20,20 +20,26 @@ public sealed class PaymentsController(IMediator mediator) : ControllerBase
     public Task<PaymentIntentView> Refresh(Guid id, CancellationToken ct) => mediator.Send(new CQRS.Payments.Commands.Refresh.RefreshCommand(id), ct);
 }
 
-[ApiController, Route("api/billing/momo/ipn"), RequestSizeLimit(16384)]
+[ApiController, Route("api/billing/payos/webhook"), RequestSizeLimit(16384)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class MoMoIpnController(IMediator mediator) : ControllerBase
+public sealed class PayOsWebhookController(IMediator mediator, ILogger<PayOsWebhookController> logger) : ControllerBase
 {
+    /// <summary>
+    /// PayOS authenticates by HMAC over `data`, never by user Bearer. The notification only triggers settlement:
+    /// the payment state is re-read from PayOS. PayOS requires a 2xx answer, including for its URL check.
+    /// </summary>
     [AllowAnonymous, HttpPost]
-    public async Task<IActionResult> Ipn(JsonElement payload, CancellationToken ct)
+    public async Task<IActionResult> Webhook(JsonElement payload, CancellationToken ct)
     {
-        // MoMo authenticates by HMAC, never by user Bearer. Optional provider fields are not persisted.
-        if (payload.ValueKind != JsonValueKind.Object ||
-            payload.EnumerateObject().Select(x => x.Name.ToLowerInvariant()).Distinct().Count() != payload.EnumerateObject().Count())
-            throw new BillingException(400, "INVALID_MOMO_IPN");
-        MoMoIpn request;
-        try { request = payload.Deserialize<MoMoIpn>(new JsonSerializerOptions(JsonSerializerDefaults.Web))!; }
-        catch (JsonException) { throw new BillingException(400, "INVALID_MOMO_IPN"); }
-        await mediator.Send(new CQRS.MoMoIpn.Commands.Ipn.IpnCommand(request), ct); return NoContent();
+        if (payload.ValueKind != JsonValueKind.Object || !payload.TryGetProperty("data", out var data) ||
+            data.ValueKind != JsonValueKind.Object || !payload.TryGetProperty("signature", out var signature) ||
+            signature.ValueKind != JsonValueKind.String)
+            throw new BillingException(400, "INVALID_PAYOS_WEBHOOK");
+        // Order code only: never log the signed payload, signature or bank details.
+        var order = data.TryGetProperty("orderCode", out var code) ? code.ToString() : "?";
+        logger.LogInformation("PayOS webhook received for order {OrderCode}", order);
+        await mediator.Send(new CQRS.PayOsWebhook.Commands.Webhook.WebhookCommand(data.Clone(), signature.GetString()!), ct);
+        logger.LogInformation("PayOS webhook for order {OrderCode} accepted", order);
+        return Ok(new { success = true });
     }
 }

@@ -4,12 +4,6 @@ using BizConnect.IAM.Domain.Enums;
 
 namespace BizConnect.IAM.Application.Abstractions;
 
-/// <summary>Asks the authoritative Company/Membership integration whether a unit belongs to a tenant; unknown means false.</summary>
-/// <remarks>External UUIDs are not evidence of membership. IAM must not read the owner's database.</remarks>
-public interface IScopeRelationshipValidator
-{
-    Task<bool> IsUnitWithinTenantAsync(Guid unitId, Guid tenantId, CancellationToken ct);
-}
 /// <summary>Evaluates active role-permission paths, target scope and current MFA/session state; denies missing evidence.</summary>
 public interface IScopedAuthorizationService
 {
@@ -45,7 +39,6 @@ public interface IAuthorizationStore
     Task<AccountRoleAssignment?> AssignmentAsync(Guid id, CancellationToken ct);
     Task ExpireAssignmentsAsync(Guid accountId, DateTimeOffset now, CancellationToken ct);
     Task<AccountRoleAssignment?> ActiveAssignmentAsync(Guid accountId, CancellationToken ct);
-    Task<AccountRoleAssignment?> DuplicateAsync(Guid accountId, Guid roleId, Scope scope, CancellationToken ct);
     Task<Page<AssignmentView>> AssignmentsAsync(Scope scope, Guid? accountId, Guid? roleId, RoleAssignmentStatus? status, int page, int size, CancellationToken ct);
     void Add(Role role);
     void Add(AccountRoleAssignment assignment);

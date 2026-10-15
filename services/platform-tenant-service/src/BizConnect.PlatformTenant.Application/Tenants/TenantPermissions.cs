@@ -6,8 +6,6 @@ public static class TenantPermissions
     public const string ProfileUpdate = "TENANT_PROFILE_UPDATE";
     public const string BrandingRead = "TENANT_BRANDING_READ";
     public const string BrandingUpdate = "TENANT_BRANDING_UPDATE";
-    public const string SettingRead = "TENANT_SETTING_READ";
-    public const string SettingUpdate = "TENANT_SETTING_UPDATE";
     public const string FeatureRead = "TENANT_FEATURE_READ";
     public const string FeatureConfigure = "TENANT_FEATURE_CONFIGURE";
     public const string QuotaRead = "TENANT_QUOTA_READ";
@@ -19,7 +17,7 @@ public static class TenantPermissions
     public const string SupportCancel = "TENANT_SUPPORT_CANCEL";
 
     public static bool IsKnown(string permission) => permission is
-        ProfileRead or ProfileUpdate or BrandingRead or BrandingUpdate or SettingRead or SettingUpdate
+        ProfileRead or ProfileUpdate or BrandingRead or BrandingUpdate
         or FeatureRead or FeatureConfigure or QuotaRead or UsageRead or SubscriptionRead or SubscriptionManage
         or SupportRead or SupportCreate or SupportCancel;
 }

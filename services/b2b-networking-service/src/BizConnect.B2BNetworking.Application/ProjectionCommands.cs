@@ -18,7 +18,7 @@ public sealed record UpsertCompanyCapabilityProjectionCommand(IntegrationEnvelop
     long SourceVersion, DateTimeOffset UpdatedAt) : IRequest<ProjectionResult>;
 
 public sealed record UpsertCompanyMembershipProjectionCommand(IntegrationEnvelope Event, Guid MembershipId,
-    Guid TenantId, Guid CompanyId, Guid? TierId, string Status, long SourceVersion,
+    Guid TenantId, Guid CompanyId, Guid? PackageId, string Status, long SourceVersion,
     DateTimeOffset UpdatedAt) : IRequest<ProjectionResult>;
 
 public static class ProjectionValidation
@@ -116,7 +116,7 @@ public sealed class UpsertCompanyMembershipProjectionHandler(IProjectionReposito
     {
         ProjectionValidation.Envelope(request.Event);
         ProjectionValidation.Require(request.MembershipId != Guid.Empty && request.TenantId != Guid.Empty &&
-            request.CompanyId != Guid.Empty && request.TierId != Guid.Empty);
+            request.CompanyId != Guid.Empty && request.PackageId != Guid.Empty);
         ProjectionValidation.Text(request.Status, 30);
         ProjectionValidation.Version(request.SourceVersion, request.UpdatedAt);
         return processor.ProcessAsync(request.Event, ct => repository.UpsertAsync(new CompanyMembershipProjection
@@ -124,7 +124,7 @@ public sealed class UpsertCompanyMembershipProjectionHandler(IProjectionReposito
             MembershipId = request.MembershipId,
             TenantId = request.TenantId,
             CompanyId = request.CompanyId,
-            TierId = request.TierId,
+            PackageId = request.PackageId,
             Status = request.Status,
             SourceVersion = request.SourceVersion,
             UpdatedAt = request.UpdatedAt

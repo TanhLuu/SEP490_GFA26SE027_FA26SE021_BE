@@ -18,7 +18,6 @@ public sealed class MembershipScenario
     public string OtherAdmin { get; private set; } = "";
     public string SuperAdmin { get; private set; } = "";
     public string Custom { get; private set; } = "";
-    public string UnitStaff { get; private set; } = "";
     public string Catalog => "/api/association/tenants/" + Tenant;
     public string OtherCatalog => "/api/association/tenants/" + OtherTenant;
     public string Intake => "/api/companies/" + Company.CompanyId + "/membership-applications";
@@ -27,23 +26,21 @@ public sealed class MembershipScenario
     public string Review(Guid id) => Catalog + "/membership-applications/" + id;
     public async Task SeedAsync(TestDatabase database, BusinessApi api)
     {
-        await using var db = database.OpenContext(); db.AddRange(Company, OtherCompany); await db.SaveChangesAsync();
+        await using var db = database.OpenContext(); db.AddRange(Company, OtherCompany);
+        db.AddRange(new BusinessRegistration { RegistrationId = Guid.NewGuid(), CompanyId = Company.CompanyId, ApplicantAccountId = ApplicantId, Status = BusinessRegistrationStatus.APPROVED }, new BusinessRegistration { RegistrationId = Guid.NewGuid(), CompanyId = OtherCompany.CompanyId, ApplicantAccountId = Guid.NewGuid(), Status = BusinessRegistrationStatus.APPROVED });
+        await db.SaveChangesAsync();
         Owner = api.Iam.Add(ApplicantId, role: "BUSINESS_OWNER", companyId: Company.CompanyId);
         OtherOwner = api.Iam.Add(Guid.NewGuid(), role: "BUSINESS_OWNER", companyId: OtherCompany.CompanyId);
         Admin = api.Iam.Add(ReviewerId, role: "ASSOCIATION_ADMIN", tenantId: Tenant);
         OtherAdmin = api.Iam.Add(Guid.NewGuid(), role: "ASSOCIATION_ADMIN", tenantId: OtherTenant);
         SuperAdmin = api.Iam.Add(Guid.NewGuid(), role: "SUPER_ADMIN");
         Custom = api.Iam.Add(Guid.NewGuid(), role: "ASSOCIATION_STAFF", type: "CUSTOM", tenantId: Tenant);
-        UnitStaff = api.Iam.Add(Guid.NewGuid(), role: "UNIT_STAFF", type: "CUSTOM");
     }
-    public async Task<MembershipTier> TierAsync(BusinessApi api, string code = "STANDARD", bool otherTenant = false) =>
-        await api.PostAsync<MembershipTier>((otherTenant ? OtherCatalog : Catalog) + "/membership-tiers",
-            new { code, name = "Descriptive tier", description = "No fee assertion" }, otherTenant ? OtherAdmin : Admin, HttpStatusCode.Created);
-    public async Task<MembershipRequirement> RequirementAsync(BusinessApi api, string code, string type, bool required = true, bool otherTenant = false) =>
-        await api.PostAsync<MembershipRequirement>((otherTenant ? OtherCatalog : Catalog) + "/membership-requirements",
-            new { code, name = code, requirementType = type, isRequired = required, sortOrder = 0 }, otherTenant ? OtherAdmin : Admin, HttpStatusCode.Created);
-    public async Task<MembershipApplicationView> CreateAsync(BusinessApi api, Guid? tierId = null, Guid? tenantId = null) =>
-        await api.PostAsync<MembershipApplicationView>(Intake, new { tenantId = tenantId ?? Tenant, requestedTierId = tierId }, Owner, HttpStatusCode.Created);
+    public async Task<MembershipPackage> PackageAsync(BusinessApi api, string code = "STANDARD", bool otherTenant = false) =>
+        await api.PostAsync<MembershipPackage>((otherTenant ? OtherCatalog : Catalog) + "/membership-packages",
+            new { code, name = "Member package", description = "Package description", price = 120000m, billingCycle = "MONTHLY", benefits = "Networking" }, otherTenant ? OtherAdmin : Admin, HttpStatusCode.Created);
+    public async Task<MembershipApplicationView> CreateAsync(BusinessApi api, Guid? tenantId = null) =>
+        await api.PostAsync<MembershipApplicationView>(Intake, new { tenantId = tenantId ?? Tenant }, Owner, HttpStatusCode.Created);
     public async Task<long> VersionAsync(BusinessApi api, Guid id) => (await api.GetAsync<MembershipApplicationView>(Application(id), Owner)).Application.Version;
     private static Company NewCompany(string tax) => new() { CompanyId = Guid.NewGuid(), TaxId = tax, LegalName = "Legal", DisplayName = "Active company",
         Status = CompanyStatus.ACTIVE, VerifiedAt = DateTimeOffset.UtcNow, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow };

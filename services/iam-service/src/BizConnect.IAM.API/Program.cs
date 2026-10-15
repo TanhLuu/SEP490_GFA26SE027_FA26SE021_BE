@@ -5,7 +5,22 @@ using BizConnect.IAM.API.Middleware;
 using Microsoft.AspNetCore.Mvc;
 using System.Text.Json.Serialization;
 
-var builder = WebApplication.CreateBuilder(args);
+if (args.Contains("--bootstrap-super-admin", StringComparer.Ordinal))
+{
+    if (args.Length == 2 && args[1] == "--help")
+    {
+        Console.WriteLine("Run --bootstrap-super-admin alone. Configure BootstrapSuperAdmin:Enabled, Email, DisplayName and InitialPassword through a secret provider. No API or worker is started.");
+        return;
+    }
+    if (args.Length != 1)
+    {
+        Console.Error.WriteLine("Bootstrap accepts no additional arguments. Supply credentials through a secret provider, never command-line arguments.");
+        Environment.ExitCode = 2;
+        return;
+    }
+}
+var bootstrapCommand = args is ["--bootstrap-super-admin"];
+var builder = WebApplication.CreateBuilder(bootstrapCommand ? Array.Empty<string>() : args);
 
 builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.IAM.API.GrpcServices.GrpcFaultInterceptor>());
 
@@ -64,14 +79,10 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy<string, LoginRatePolicy>("iam-login");
     options.AddPolicy<string, RefreshRatePolicy>("iam-refresh");
     options.AddPolicy<string, MfaRateLimitPolicy>("iam-mfa");
-    options.AddPolicy<string, InvitationRateLimitPolicy>("iam-invitations");
 });
 builder.Services.AddOptions<MfaRateLimitOptions>().Bind(builder.Configuration.GetSection("MfaRateLimit"))
     .Validate(x => x.PermitLimit > 0 && x.PermitLimit <= 10000 && x.WindowSeconds > 0 && x.WindowSeconds <= 3600,
         "MFA rate configuration is invalid.").ValidateOnStart();
-builder.Services.AddOptions<InvitationRateLimitOptions>().Bind(builder.Configuration.GetSection("InvitationRateLimit"))
-    .Validate(x => x.PermitLimit > 0 && x.PermitLimit <= 10000 && x.WindowSeconds > 0 && x.WindowSeconds <= 3600,
-        "Invitation rate limit configuration is invalid.").ValidateOnStart();
 
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.IAM.API.Extensions.CommunityLookupAuthentication>(BizConnect.IAM.API.Extensions.CommunityLookupAuthentication.SchemeName, _ => { });
 
@@ -80,6 +91,12 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.IAM.API.Security.InsightsReadAuthentication>("InsightsRead", _ => { });
 
 var app = builder.Build();
+if (bootstrapCommand)
+{
+    Environment.ExitCode = await BizConnect.IAM.API.Administration.SuperAdminBootstrapCommand.RunAsync(app.Services);
+    await app.DisposeAsync();
+    return;
+}
 
 app.UseForwardedHeaders();
 app.UseMiddleware<RequestSecurityMiddleware>();

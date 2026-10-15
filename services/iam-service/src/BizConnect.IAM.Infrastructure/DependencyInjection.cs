@@ -100,26 +100,16 @@ public static class DependencyInjection
         services.AddScoped<IMfaStore, MfaStore>();
         services.AddScoped<IMfaRequirementEvaluator, MfaStore>();
         services.AddScoped<IAuthorizationStore, AuthorizationStore>();
-        services.TryAddSingleton<IScopeRelationshipValidator, UnverifiedScopeRelationshipValidator>();
         services.AddScoped<IAuthorizationSeeder, AuthorizationSeeder>();
         services.AddHostedService<AuthorizationSeedStartup>();
-        services.AddScoped<IAccessInvitationStore, AccessInvitationStore>();
         services.AddScoped<IAccountAdministrationStore, AccountAdministrationStore>();
         services.AddScoped<ILastSuperAdminGuard, AccountAdministrationStore>();
-        services.AddTransient<IAccessInvitationMessageSender>(sp => sp.GetRequiredService<NotificationEmailSender>());
-        services.AddOptions<Application.Features.Invitations.AccessInvitationOptions>().Bind(configuration.GetSection("AccessInvitation"))
-            .Validate(x => x.IsValid(), "Access invitation lifetime/cooldown configuration is invalid.").ValidateOnStart();
-        services.AddSingleton(sp => sp.GetRequiredService<IOptions<Application.Features.Invitations.AccessInvitationOptions>>().Value);
+        services.AddTransient<IStaffWelcomeMessageSender>(sp => sp.GetRequiredService<NotificationEmailSender>());
         // Creation inputs are validated under the RBAC lock only when provisioning is needed.
         // A usable administrator makes bootstrap a no-op even after inputs change or are removed.
         services.AddOptions<Application.Features.Administration.BootstrapSuperAdminOptions>().Bind(configuration.GetSection("BootstrapSuperAdmin"));
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<Application.Features.Administration.BootstrapSuperAdminOptions>>().Value);
-        // Seed precedes bootstrap. Bootstrap is disabled by default and has no HTTP route.
-        services.AddHostedService<SuperAdminBootstrapStartup>();
-        services.AddScoped<DevelopmentSuperAdminSeeder>();
-        services.AddHostedService<DevelopmentSuperAdminStartup>();
-        services.AddScoped<DevelopmentDataSeeder>();
-        services.AddHostedService<DevelopmentDataStartup>();
+        // Account creation is operator-only via --bootstrap-super-admin, never API startup.
         services.AddScoped<IntegrationContext>();
         services.AddOptions<MessagingOptions>().Bind(configuration.GetSection("Messaging"))
             .Validate(x => x.IsValid(), "Messaging budgets are invalid.").ValidateOnStart();
@@ -130,6 +120,9 @@ public static class DependencyInjection
         services.AddHostedService<OutboxWorker>();
         services.AddScoped<BizConnect.IAM.Application.Features.B2B.ICompanyRepresentationReader, BizConnect.IAM.Infrastructure.Persistence.CompanyRepresentationReader>();
         services.AddScoped<BizConnect.IAM.Application.Insights.IInsightsReader, InsightsReader>();
+        services.AddScoped<EngagementSignalReader>();
+        services.AddScoped<BizConnect.IAM.Application.Insights.IEngagementSignalReader>(sp=>sp.GetRequiredService<EngagementSignalReader>());
+        services.AddScoped<BizConnect.IAM.Application.Insights.ITenantAdministratorReader>(sp=>sp.GetRequiredService<EngagementSignalReader>());
         return services;
     }
 }

@@ -21,6 +21,8 @@ public sealed class B2BPackageAccess(B2BNetworkingDbContext db, PrivateAuthority
         return result.IsEnabled;
     }
 
+    public Task<bool> IsTenantEnabledAsync(Guid tenant, CancellationToken ct) => EnabledAsync(tenant, ct);
+
     private async Task RequireAnyAsync(IEnumerable<Guid> tenants, CancellationToken ct)
     {
         RequestFailure? unavailable = null;
@@ -125,13 +127,10 @@ public sealed class B2BPackageAccess(B2BNetworkingDbContext db, PrivateAuthority
                 var intro = await db.BusinessIntroductions.AsNoTracking().SingleOrDefaultAsync(x => x.IntroductionId == introduction
                     && (x.FromCompanyId == own || x.ToCompanyId == own), ct) ?? throw new RequestFailure(404, "INTRODUCTION_NOT_FOUND");
                 var shared = memberships.Intersect(await MembershipsAsync(intro.FromCompanyId, ct)).Intersect(await MembershipsAsync(intro.ToCompanyId, ct));
-                if (intro.IntroducerType == "ASSOCIATION") shared = shared.Where(t => t == intro.IntroducerId);
                 await RequireAnyAsync(shared, ct); return;
             }
             await RequireAnyAsync(memberships, ct); return;
         }
-        if (tenant is null || tenant == Guid.Empty || actor.TenantId != tenant || actor.Role is not ("ASSOCIATION_ADMIN" or "CUSTOM"))
-            throw new RequestFailure(403, "TENANT_CONTEXT_REQUIRED");
-        await RequireAnyAsync([tenant.Value], ct);
+        throw new RequestFailure(403, "COMPANY_OWNER_REQUIRED");
     }
 }

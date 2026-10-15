@@ -95,41 +95,6 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext,
         return branding;
     }
 
-    public async Task<IReadOnlyList<TenantSetting>> GetSettingsAsync(
-        Guid tenantId,
-        CancellationToken cancellationToken)
-    {
-        var tenant = await GetTenantAsync(tenantId, tracking: false, requireActive: false, cancellationToken);
-        return tenant.Settings.OrderBy(setting => setting.SettingKey).ToArray();
-    }
-
-    public async Task<TenantSetting> UpsertSettingAsync(
-        Guid tenantId,
-        string key,
-        string value,
-        TenantSettingValueType valueType,
-        DateTimeOffset updatedAt,
-        CancellationToken cancellationToken)
-    {
-        TenantFeaturePreferences.EnsureGenericKeyAllowed(key);
-        await using var transaction = await BeginWriteAsync(tenantId, cancellationToken);
-        var tenant = await GetTenantAsync(tenantId, tracking: true, requireActive: true, cancellationToken);
-        var setting = tenant.Settings.SingleOrDefault(item => item.SettingKey == key);
-        if (setting is null)
-        {
-            setting = TenantSetting.Create(tenantId, key, value, valueType, updatedAt);
-            dbContext.TenantSettings.Add(setting);
-        }
-        else
-        {
-            setting.Update(value, valueType, updatedAt);
-        }
-
-        await SaveAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return setting;
-    }
-
     private async Task<Tenant> GetTenantAsync(
         Guid tenantId,
         bool tracking,
@@ -139,7 +104,6 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext,
         var query = dbContext.Tenants
             .Include(tenant => tenant.Profile)
             .Include(tenant => tenant.Branding)
-            .Include(tenant => tenant.Settings)
             .AsSplitQuery();
         if (!tracking)
         {

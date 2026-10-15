@@ -45,31 +45,6 @@
       ]
     },
     {
-      "topicId": "62000000-0000-4000-8000-000000000003",
-      "topicCode": "ASSOCIATION_STAFF_INVITATION",
-      "topicName": "Association Staff invitation",
-      "mandatory": true,
-      "id": "63000000-0000-4000-8000-000000000003",
-      "code": "ASSOCIATION_STAFF_INVITATION_EMAIL",
-      "name": "Association Staff onboarding",
-      "versions": [
-        {
-          "id": "64000000-0000-4000-8000-000000000003",
-          "number": 1,
-          "channel": "EMAIL",
-          "subject": "Lời mời tham gia hiệp hội BizConnect",
-          "body": "Bạn được mời tham gia {{associationName}}. Hãy mở {{actionUrl}} trước {{expiresAt}}. IAM xác thực người nhận và xử lý lời mời."
-        },
-        {
-          "id": "64000000-0000-4000-8000-000000000004",
-          "number": 2,
-          "channel": "EMAIL",
-          "subject": "Lời mời nhân viên BizConnect",
-          "body": "<p>{{inviterDisplayName}} mời bạn tham gia với vai trò {{roleName}}.</p><p><a href=\"{{actionUrl}}\">Kiểm tra và nhận lời mời</a> trước {{expiresAt}}. IAM xác thực người nhận và xử lý lời mời.</p>"
-        }
-      ]
-    },
-    {
       "topicId": "62000000-0000-4000-8000-000000000004",
       "topicCode": "MEMBERSHIP_INVITATION",
       "topicName": "Membership invitation",
@@ -102,6 +77,42 @@
           "channel": "EMAIL",
           "subject": "Tài khoản quản trị hiệp hội BizConnect",
           "body": "<p>Xin chào {{displayName}}. Super Admin đã tạo hiệp hội cho bạn.</p><p>Mật khẩu tạm: {{temporaryPassword}}</p><p><a href=\"{{actionUrl}}\">Đăng nhập BizConnect</a>, đổi mật khẩu trong tài khoản và chọn gói dịch vụ. Hiệp hội chỉ được hoạt động sau khi thanh toán được hệ thống xác nhận.</p>"
+        }
+      ]
+    },
+    {
+      "topicId": "62000000-0000-4000-8000-000000000010",
+      "topicCode": "MEMBERSHIP_RENEWAL_DUE",
+      "topicName": "Nhắc gia hạn gói hội viên",
+      "mandatory": false,
+      "id": "63000000-0000-4000-8000-000000000010",
+      "code": "MEMBERSHIP_RENEWAL_REMINDER_EMAIL",
+      "name": "Membership package renewal reminder",
+      "versions": [
+        {
+          "id": "64000000-0000-4000-8000-000000000010",
+          "number": 1,
+          "channel": "EMAIL",
+          "subject": "Gói hội viên sắp hết hạn",
+          "body": "<p>Xin chào {{displayName}}. Gói hội viên của doanh nghiệp {{companyName}} sẽ hết hạn lúc {{expiresAt}}.</p><p><a href=\"{{actionUrl}}\">Đăng nhập để gia hạn</a>. Quyền hội viên chỉ được duy trì khi kỳ mới đã được thanh toán.</p>"
+        }
+      ]
+    },
+    {
+      "topicId": "62000000-0000-4000-8000-000000000011",
+      "topicCode": "ASSOCIATION_STAFF_WELCOME",
+      "topicName": "Association Staff account",
+      "mandatory": true,
+      "id": "63000000-0000-4000-8000-000000000011",
+      "code": "ASSOCIATION_STAFF_WELCOME_EMAIL",
+      "name": "Association Staff welcome",
+      "versions": [
+        {
+          "id": "64000000-0000-4000-8000-000000000011",
+          "number": 1,
+          "channel": "EMAIL",
+          "subject": "Tài khoản nhân sự hiệp hội BizConnect",
+          "body": "<p>Xin chào {{displayName}}.</p><p>{{inviterDisplayName}} đã tạo tài khoản nhân sự hiệp hội cho bạn với vai trò <strong>{{roleName}}</strong>.</p><p>Mật khẩu tạm: <strong>{{temporaryPassword}}</strong></p><p><a href=\"{{actionUrl}}\">Đăng nhập BizConnect</a> bằng email này và mật khẩu tạm. Bạn sẽ được yêu cầu đặt mật khẩu mới ngay ở lần đăng nhập đầu tiên.</p><p>Nếu bạn không biết về yêu cầu này, hãy bỏ qua email.</p>"
         }
       ]
     }

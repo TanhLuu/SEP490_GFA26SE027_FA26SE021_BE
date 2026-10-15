@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 from contextlib import asynccontextmanager
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import timedelta
 
 from sqlalchemy import func, select, text
@@ -14,10 +14,10 @@ from app.db.base import utc_now
 from app.models import AiConversation, AiConversationMessage, AiExecution
 from app.prompts.registry import PROMPTS
 from app.schemas.context import GroundedExecutionRequest
-from app.schemas.execution import ExecutionResult, Message
+from app.schemas.execution import ContextCitation, ExecutionResult, Message
 from app.services.advisory_support import data_block
 from app.services.errors import ErrorCode, ExecutionError
-from app.services.output_validation import PlainTextOutputValidator
+from app.services.output_validation import PlainTextOutputValidator, GroundedOutputValidator
 
 
 def lock_key(identity):
@@ -84,6 +84,8 @@ class ConversationService:
             raise ExecutionError(ErrorCode.CONVERSATION_INVALID_INPUT)
         try:
             async with self.database.sessions.begin() as session:
+                from app.services.entitlement import require_entitlement
+                await require_entitlement(session, tenant)
                 conversation = AiConversation(tenant_id=tenant, owner_service_subject=subject,
                     external_actor_id=actor, expires_at=expires_at or maximum, created_at=now, updated_at=now)
                 session.add(conversation)
@@ -106,11 +108,11 @@ class ConversationService:
             raise ExecutionError(ErrorCode.CONVERSATION_INVALID_INPUT)
         if len(message) > self.settings.conversation_message_max_chars:
             raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE)
-        prompt = PROMPTS["assistant.grounded.v2"]
+        prompt = PROMPTS["assistant.grounded.v3"]
         # Stable logical request identity, intentionally excludes mutable history,
         # current DB templates/model/context and correlation ID. Existing stateless
         # replay keeps its original full-context fingerprint behavior.
-        logical = request.model_dump(mode="json", exclude={"correlation_id", "idempotency_key", "user_message"})
+        logical = request.model_dump(mode="json", exclude={"correlation_id", "idempotency_key", "user_message", "no_evidence_message", "association_document_ids"})
         logical.update(subject=subject, user_message=message, prompt_key=prompt.key, prompt_version=prompt.version)
         fingerprint = hashlib.sha256(json.dumps(logical, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         async with self.serialized(request.conversation_id):
@@ -122,10 +124,15 @@ class ConversationService:
                     if old is not None:
                         if old.request_fingerprint != fingerprint:
                             raise ExecutionError(ErrorCode.IDEMPOTENCY_CONFLICT)
+                        saved = await session.scalar(select(AiConversationMessage).where(
+                            AiConversationMessage.conversation_id == request.conversation_id,
+                            AiConversationMessage.execution_id == old.id,
+                            AiConversationMessage.role == "ASSISTANT")) if old.status == "SUCCEEDED" else None
                         return ExecutionResult(old.id, old.status, old.provider_id, old.model_id, duplicate=True,
+                            content=saved.content if saved is not None else None,
                             input_tokens=old.input_tokens, output_tokens=old.output_tokens, total_tokens=old.total_tokens,
                             error_code=old.error_code, retrieved_chunk_count=old.retrieved_chunk_count,
-                            history_message_count_used=0)
+                            history_message_count_used=0, citations=tuple(ContextCitation(**item) for item in (saved.citations or [])) if saved else ())
                 count = await session.scalar(select(func.count()).select_from(AiConversationMessage).where(
                     AiConversationMessage.conversation_id == request.conversation_id))
                 if count + 2 > self.settings.conversation_max_messages:
@@ -133,7 +140,7 @@ class ConversationService:
                 history = (await session.scalars(select(AiConversationMessage).where(
                     AiConversationMessage.conversation_id == request.conversation_id).order_by(
                     AiConversationMessage.sequence_number.desc()).limit(self.settings.conversation_history_max_messages))).all()
-            command = GroundedExecutionRequest(**request.model_dump(exclude={"user_message", "conversation_id", "external_actor_id"}),
+            command = GroundedExecutionRequest(**request.model_dump(exclude={"user_message", "conversation_id", "external_actor_id", "no_evidence_message"}),
                 capability=prompt.key, messages=(Message(role="user", content=data_block("USER", message)),))
             augmented, grounding = await grounded.prepare(command, prompt=prompt)
             base_chars = sum(len(m.content) for m in augmented.messages)
@@ -162,11 +169,13 @@ class ConversationService:
                     subject, request.external_actor_id, row_lock=True)
                 for offset, role, value in ((1, "USER", message), (2, "ASSISTANT", content)):
                     session.add(AiConversationMessage(conversation_id=conversation.id, sequence_number=count + offset,
-                        role=role, content=value, content_sha256=hashlib.sha256(value.encode()).hexdigest(), execution_id=execution_id))
+                        role=role, content=value, content_sha256=hashlib.sha256(value.encode()).hexdigest(), execution_id=execution_id,
+                        citations=[asdict(item) for item in grounding.citations] if role == "ASSISTANT" else []))
                 conversation.updated_at = utc_now()
 
             result = await grounded.execution.execute(augmented, grounding=grounding, prompt=prompt,
                 request_identity=fingerprint if request.idempotency_key is not None else None,
-                validator=PlainTextOutputValidator(min(self.settings.assistant_max_output_chars,
-                    self.settings.conversation_message_max_chars), ErrorCode.ASSISTANT_INVALID_RESPONSE), success_writer=persist_pair)
-            return replace(result, history_message_count_used=len(selected))
+                validator=GroundedOutputValidator(PlainTextOutputValidator(min(self.settings.assistant_max_output_chars,
+                    self.settings.conversation_message_max_chars), ErrorCode.ASSISTANT_INVALID_RESPONSE), grounding.retrieved_chunk_count), success_writer=persist_pair)
+            return replace(result, history_message_count_used=len(selected),
+                citations=grounding.citations if result.status == "SUCCEEDED" and result.content is not None else ())

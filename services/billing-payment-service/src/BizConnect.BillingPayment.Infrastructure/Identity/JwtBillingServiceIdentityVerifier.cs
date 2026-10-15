@@ -19,7 +19,12 @@ public sealed class JwtBillingServiceIdentityVerifier(IConfiguration configurati
         if (bearer.Length > 8192) return null;
         string subject;
         try { subject = new JsonWebToken(bearer).Subject; } catch (ArgumentException) { return null; }
-        var prefix = subject == "platform-tenant-service" ? "BillingPlatformServiceAuthentication" : "BillingServiceAuthentication";
+        var prefix = subject switch
+        {
+            "platform-tenant-service" => "BillingPlatformServiceAuthentication",
+            "community-event-service" => "BillingCommunityServiceAuthentication",
+            _ => "BillingServiceAuthentication"
+        };
         var issuer = configuration[$"{prefix}:Issuer"];
         var pem = configuration[$"{prefix}:PublicKeyPem"];
         var kid = configuration[$"{prefix}:KeyId"];

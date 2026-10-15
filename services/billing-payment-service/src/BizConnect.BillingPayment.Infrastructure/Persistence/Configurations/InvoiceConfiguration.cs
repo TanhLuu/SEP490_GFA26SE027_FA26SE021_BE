@@ -13,7 +13,7 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
             table.HasCheckConstraint("CK_Invoice_payer_type", "\"payer_type\" IN ('TENANT', 'COMPANY')");
             table.HasCheckConstraint("CK_Invoice_payee_type", "\"payee_type\" IN ('PLATFORM', 'TENANT')");
             table.HasCheckConstraint("CK_Invoice_source_type", "\"source_type\" IN ('PLATFORM_SUBSCRIPTION', 'MEMBERSHIP_FEE', 'EVENT_FEE')");
-            table.HasCheckConstraint("CK_Invoice_status", "\"status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'VOID', 'REFUNDED')");
+            table.HasCheckConstraint("CK_Invoice_status", "\"status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'VOID')");
             table.HasCheckConstraint("CK_Invoice_amounts", "\"subtotal\" >= 0 AND \"total_amount\" >= 0 AND \"paid_amount\" >= 0");
             table.HasCheckConstraint("CK_Invoice_charge_parties", "(\"source_type\" = 'PLATFORM_SUBSCRIPTION' AND \"payer_type\" = 'TENANT' AND \"payee_type\" = 'PLATFORM' AND \"payee_id\" IS NULL) OR (\"source_type\" IN ('MEMBERSHIP_FEE','EVENT_FEE') AND \"payer_type\" = 'COMPANY' AND \"payee_type\" = 'TENANT' AND \"payee_id\" IS NOT NULL)");
         });

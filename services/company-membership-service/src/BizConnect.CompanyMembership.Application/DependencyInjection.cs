@@ -10,13 +10,16 @@ public static class DependencyInjection
         services.AddScoped<Business.RegistrationService>();
         services.AddScoped<Business.CompanyProfileService>();
         services.AddScoped<Business.MembershipCatalogService>();
+        services.AddScoped<Business.MembershipBenefitService>();
+        services.AddScoped<Business.AssociationKnowledgeService>();
+        services.AddScoped<Business.MembershipDisplayReader>();
         services.AddScoped<Business.MembershipApplicationService>();
         services.AddScoped<Business.MembershipInvitationService>();
         services.AddScoped<Business.MembershipApprovalService>();
+        services.AddScoped<Business.MembershipPackageService>();
         services.AddScoped<Business.BillingInvoiceStatusHandler>();
         services.AddScoped<Business.MembershipLifecycleService>();
         services.AddScoped<Business.MembershipMetadataService>();
-        services.AddScoped<Business.OrganizationUnitService>();
         services.AddScoped<Business.MemberOfferService>();
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssembly(

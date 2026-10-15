@@ -52,8 +52,3 @@ public interface IOutboxRepository
     Task MarkFailedAsync(Guid eventId, CancellationToken cancellationToken);
 }
 
-// No publisher implementation is registered without an authoritative transport.
-public interface IOutboxPublisher
-{
-    Task PublishAsync(OutboxMessage message, CancellationToken cancellationToken);
-}

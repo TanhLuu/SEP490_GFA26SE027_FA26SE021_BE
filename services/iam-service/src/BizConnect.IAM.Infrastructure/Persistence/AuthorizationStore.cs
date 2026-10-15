@@ -107,7 +107,6 @@ public sealed class AuthorizationStore(IAMDbContext db) : IAuthorizationStore
     }
     public Task<AccountRoleAssignment?> ActiveAssignmentAsync(Guid accountId, CancellationToken ct) =>
         db.AccountRoleAssignments.AsNoTracking().SingleOrDefaultAsync(a => a.AccountId == accountId && a.Status == RoleAssignmentStatus.ACTIVE, ct);
-    public Task<AccountRoleAssignment?> DuplicateAsync(Guid accountId, Guid roleId, Scope scope, CancellationToken ct) => db.AccountRoleAssignments.SingleOrDefaultAsync(a => a.AccountId == accountId && a.RoleId == roleId && a.TargetScopeType == scope.Type && a.TargetScopeId == scope.Id && a.Status == RoleAssignmentStatus.ACTIVE, ct);
     public async Task<Page<AssignmentView>> AssignmentsAsync(Scope scope, Guid? accountId, Guid? roleId, RoleAssignmentStatus? status, int page, int size, CancellationToken ct)
     {
         var query = db.AccountRoleAssignments.AsNoTracking().Where(a => a.TargetScopeType == scope.Type && a.TargetScopeId == scope.Id);
@@ -116,16 +115,15 @@ public sealed class AuthorizationStore(IAMDbContext db) : IAuthorizationStore
         if (status.HasValue) query = query.Where(a => a.Status == status);
         var count = await query.CountAsync(ct);
         var rows = await query.OrderBy(a => a.CreatedAt).ThenBy(a => a.AssignmentId).Skip((page - 1) * size).Take(size).ToListAsync(ct);
-        return new(rows.Select(ScopeRules.View).ToArray(), page, size, count);
+        var accountIds = rows.Select(x => x.AccountId).Concat(rows.Where(x => x.RevokedByAccountId.HasValue).Select(x => x.RevokedByAccountId!.Value)).Distinct().ToArray();
+        var roleIds = rows.Select(x => x.RoleId).Distinct().ToArray();
+        var names = await db.Accounts.AsNoTracking().Where(x => accountIds.Contains(x.AccountId)).ToDictionaryAsync(x => x.AccountId, x => x.DisplayName, ct);
+        var roles = await db.Roles.AsNoTracking().Where(x => roleIds.Contains(x.RoleId)).ToDictionaryAsync(x => x.RoleId, x => x.Name, ct);
+        return new(rows.Select(x => ScopeRules.View(x) with { AccountName = names.GetValueOrDefault(x.AccountId),
+            RoleName = roles.GetValueOrDefault(x.RoleId), RevokedByAccountName = x.RevokedByAccountId is { } id ? names.GetValueOrDefault(id) : null }).ToArray(), page, size, count);
     }
     public void Add(Role role) => db.Roles.Add(role);
     public void Add(AccountRoleAssignment assignment) => db.AccountRoleAssignments.Add(assignment);
     public void Touch(Role role, DateTimeOffset now)
     { role.UpdatedAt = now; db.Entry(role).Property(r => r.UpdatedAt).IsModified = true; }
-}
-
-public sealed class UnverifiedScopeRelationshipValidator : IScopeRelationshipValidator
-{
-    // Association Service owns the relationship. No authoritative integration is available in Phase 5.
-    public Task<bool> IsUnitWithinTenantAsync(Guid unitId, Guid tenantId, CancellationToken ct) => Task.FromResult(false);
 }

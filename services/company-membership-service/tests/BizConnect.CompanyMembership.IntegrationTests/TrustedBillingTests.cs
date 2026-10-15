@@ -16,7 +16,7 @@ using Xunit;
 
 namespace BizConnect.CompanyMembership.IntegrationTests;
 
-// An in-process HTTP host enforcing the inspected Billing RS256 trust contract. No Billing DB or MoMo.
+// An in-process HTTP host enforcing the inspected Billing RS256 trust contract. No Billing DB or payment provider.
 internal sealed class TrustedBillingHost : IDisposable
 {
     internal const string Issuer = "controlled-company-service-issuer";
@@ -53,8 +53,7 @@ internal sealed class TrustedBillingHost : IDisposable
             !token.TryGetPayloadValue<string>("service", out var service) || service != token.Subject ||
             !token.TryGetPayloadValue<string>("scope", out var scope)) { context.Response.StatusCode = 401; return; }
         var path = context.Request.Path.Value!;
-        var expected = path.EndsWith("membership-fee-policy", StringComparison.Ordinal) ? "billing.membership-fee.policy.read" :
-            context.Request.Method == "POST" ? "billing.membership-fee.create" : "billing.membership-fee.read";
+        var expected = context.Request.Method == "POST" ? "billing.membership-fee.create" : "billing.membership-fee.read";
         if (service != "company-membership-service" || !scope.Split(' ').Contains(expected)) { context.Response.StatusCode = 403; return; }
         var query = context.Request.Query;
         MembershipFeeInvoiceRequestV1? command = context.Request.Method == "POST" ? await context.Request.ReadFromJsonAsync<MembershipFeeInvoiceRequestV1>() : null;
@@ -62,15 +61,9 @@ internal sealed class TrustedBillingHost : IDisposable
         if (token.TryGetPayloadValue<string>("tenant_id", out var scopedTenant) && scopedTenant != tenant.ToString("D")) { context.Response.StatusCode = 403; return; }
         VerifiedCalls++;
         if (Failure is { } failure) { context.Response.StatusCode = (int)failure; await context.Response.WriteAsJsonAsync(new { code = "CONTROLLED_PROVIDER_FAILURE" }); return; }
-        if (expected == "billing.membership-fee.policy.read")
-        {
-            Assert.Equal(2, query.Count); Assert.True(Guid.TryParse(query["membershipTierId"], out _));
-            if (Rules > 1) { context.Response.StatusCode = 409; await context.Response.WriteAsJsonAsync(new { code = "AMBIGUOUS_MEMBERSHIP_CHARGE_RULE" }); return; }
-            await context.Response.WriteAsJsonAsync(new { feeRequired = Rules == 1, chargeRuleId = Rules == 1 ? (Guid?)Guid.NewGuid() : null, evaluatedAt = DateTimeOffset.UtcNow }); return;
-        }
         if (command is not null)
         {
-            if (Rules == 0) { context.Response.StatusCode = 422; return; }
+            if (Rules == 0 && command.PackageVersionId is null) { context.Response.StatusCode = 422; return; }
             if (Original is not null && Original != command) { context.Response.StatusCode = 409; return; }
             context.Response.StatusCode = Original is null ? 201 : 200; Original ??= command; await context.Response.WriteAsJsonAsync(Invoice()); return;
         }
@@ -80,7 +73,7 @@ internal sealed class TrustedBillingHost : IDisposable
     }
     private object Invoice() => new { invoiceId, tenantId = Original!.TenantId, sourceType = "MEMBERSHIP_FEE", sourceId = Original.MembershipFeeObligationId,
         payerType = "COMPANY", payerId = Original.CompanyId, payeeType = "TENANT", payeeId = Original.TenantId, dueAt = Original.DueAt, status = "ISSUED" };
-    internal string Mint(string service = "company-membership-service", string scope = "billing.membership-fee.policy.read", string issuer = Issuer,
+    internal string Mint(string service = "company-membership-service", string scope = "billing.membership-fee.read", string issuer = Issuer,
         string audience = "billing-payment-service", string kid = Kid, int ttl = 120, RSA? key = null)
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -95,26 +88,27 @@ internal sealed class TrustedBillingHost : IDisposable
 public sealed class TrustedBillingTests
 {
     // Assertion step composed by a named risk workflow; not independently discovered.
-    public async Task ProductionClientAndSigner_AcceptedByBillingCompatibleHost_PolicyCreateRetryConflictRecoveryAnd422()
+    public async Task ProductionClientAndSigner_AcceptedByBillingCompatibleHost_CreateRetryConflictRecoveryAnd422()
     {
         using var host = new TrustedBillingHost(); using var client = host.Client();
         var input = new MembershipFeeInvoiceRequestV1(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow.AddDays(2));
-        foreach (var rules in new[] { 0, 1 }) { host.Rules = rules; Assert.Equal(rules, await client.ApplicableRuleCountAsync(input.TenantId, input.MembershipTierId, DateTimeOffset.UtcNow, default)); }
-        host.Rules = 2; Assert.Equal("BILLING_POLICY_AMBIGUOUS", (await Assert.ThrowsAsync<BusinessException>(() => client.ApplicableRuleCountAsync(input.TenantId, input.MembershipTierId, DateTimeOffset.UtcNow, default))).Code);
         host.Rules = 1; var created = await client.CreateAsync(input, default); Assert.Equal(created.InvoiceId, (await client.CreateAsync(input, default)).InvoiceId);
         Assert.Equal("BILLING_OBLIGATION_CONFLICT", (await Assert.ThrowsAsync<BusinessException>(() => client.CreateAsync(input with { CompanyId = Guid.NewGuid() }, default))).Code);
         Assert.Equal(created, await client.FindBySourceAsync(input.TenantId, input.MembershipFeeObligationId, default));
         Assert.Null(await client.FindBySourceAsync(input.TenantId, Guid.NewGuid(), default));
         host.Rules = 0; Assert.Equal("BILLING_RULE_UNAVAILABLE", (await Assert.ThrowsAsync<BusinessException>(() => client.CreateAsync(input, default))).Code);
         foreach (var status in new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden, HttpStatusCode.ServiceUnavailable })
-        { host.Failure = status; Assert.Equal(503, (await Assert.ThrowsAsync<BusinessException>(() => client.ApplicableRuleCountAsync(input.TenantId, input.MembershipTierId, DateTimeOffset.UtcNow, default))).Status); }
-        Assert.True(host.VerifiedCalls >= 12);
+        {
+            host.Failure = status;
+            Assert.Equal(503, (await Assert.ThrowsAsync<BusinessException>(() => client.CreateAsync(input, default))).Status);
+        }
+        Assert.True(host.VerifiedCalls >= 9);
     }
     // Assertion step composed by a named risk workflow; not independently discovered.
     public async Task TrustedHost_RejectsWrongSignatureKidIssuerAudienceLifetimeScopeServiceAndIdentityHeaders()
     {
         using var host = new TrustedBillingHost(); using var wrong = RSA.Create(2048); using var http = host.Http();
-        var path = $"/api/internal/billing/membership-fee-policy?tenantId={Guid.NewGuid()}&membershipTierId={Guid.NewGuid()}";
+        var path = $"/api/billing/invoices/by-source/MEMBERSHIP_FEE/{Guid.NewGuid()}?tenantId={Guid.NewGuid()}";
         foreach (var (token, expected) in new[] { (host.Mint(key: wrong), 401), (host.Mint(kid: "wrong"), 401), (host.Mint(issuer: "wrong"), 401),
             (host.Mint(audience: "wrong"), 401), (host.Mint(ttl: 301), 401), (host.Mint(scope: "billing.membership-fee.create"), 403), (host.Mint(service: "wrong-service"), 403) })
         {
@@ -129,25 +123,22 @@ public sealed class TrustedBillingTests
 public sealed class TrustedBillingApprovalTests(PostgreSqlFixture fixture)
 {
     // Assertion step composed by a named risk workflow; not independently discovered.
-    public async Task CompanyApproval_UsesProductionJwtAcrossHttp_RequiredFeeAndStableRecoverySource()
+    public async Task OwnerPurchase_UsesVerifiedBillingAndSeparateObligation()
     {
         foreach (var rules in new[] { 0, 1 })
         {
             await using var db = await fixture.CreateDatabaseAsync(); using var host = new TrustedBillingHost { Rules = rules }; using var client = host.Client();
             await using var api = new BusinessApi(db, billing: client); var s = new MembershipScenario(); await s.SeedAsync(db, api);
-            var tier = await s.TierAsync(api); var app = await s.CreateAsync(api, tier.TierId);
+            var package = await s.PackageAsync(api); var app = await s.CreateAsync(api);
             app = await api.PostAsync<MembershipApplicationView>(MembershipScenario.Application(app.Application.ApplicationId) + "/submit", new { version = app.Application.Version }, s.Owner);
-            if (rules == 0)
-            {
-                Assert.Contains("MEMBERSHIP_FEE_CONFIGURATION_REQUIRED", await api.SendAsync(HttpMethod.Post, s.Review(app.Application.ApplicationId) + "/approve",
-                    new { version = app.Application.Version, approvedTierId = tier.TierId }, s.Admin, HttpStatusCode.Conflict));
-                Assert.Null(host.Original); continue;
-            }
-            var approved = await api.PostAsync<MembershipApprovalResult>(s.Review(app.Application.ApplicationId) + "/approve", new { version = app.Application.Version,
-                approvedTierId = tier.TierId, decisionReason = "Reviewed", membershipFeeDueAt = DateTimeOffset.UtcNow.AddDays(2) }, s.Admin);
-            Assert.Equal(MembershipStatus.PENDING_FEE, approved.Membership.Status);
-            { Assert.Equal(app.Application.ApplicationId, host.Original!.MembershipFeeObligationId); Assert.NotNull(approved.Membership.BillingInvoiceId); Assert.Null(approved.Membership.ActivatedAt); }
+            var approved = await api.PostAsync<MembershipApprovalResult>(s.Review(app.Application.ApplicationId) + "/approve", new { version = app.Application.Version, decisionReason = "Reviewed" }, s.Admin);
+            Assert.Equal(MembershipStatus.PENDING_FEE, approved.Membership.Status); Assert.Null(approved.Membership.BillingInvoiceId); Assert.Null(host.Original);
+            var purchase = await api.PostAsync<PackagePurchaseResult>($"/api/companies/{s.Company.CompanyId}/memberships/{approved.Membership.MembershipId}/package-subscriptions", new { packageVersionId = package.CurrentVersionId, clientRequestId = Guid.NewGuid() }, s.Owner);
+            Assert.Equal(purchase.Purchase.Subscription.SubscriptionId, host.Original!.MembershipFeeObligationId);
+            Assert.NotEqual(app.Application.ApplicationId, host.Original.MembershipFeeObligationId);
+            Assert.Equal(package.CurrentVersionId, host.Original.PackageVersionId); Assert.Null(approved.Membership.ActivatedAt);
             Assert.True(host.VerifiedCalls > 0);
+
         }
     }
 }

@@ -25,11 +25,11 @@ public sealed class DeliveryPolicyTests
         Assert.Throws<AdminFault>(() => DeliveryPolicy.ValidateRequest(request with { TemplateVariables = request.TemplateVariables.Where(v => v.Name != "actionUrl").ToArray() }));
     }
     private static readonly SafeTemplateRenderer Renderer = new();
-    private static EmailDeliveryRequest Request() => new(Guid.NewGuid(), "ASSOCIATION_STAFF_INVITATION",  Guid.NewGuid(),
-        "recipient@example.test", "Recipient", [new("displayName", "<script>alert(1)</script>"), new("associationName", "<img src=x onerror=alert(1)>"),
-        new("roleName", "<b>Staff</b>"), new("actionUrl", "https://app.example.test/action?token=transient&kind=invite"), new("expiresAt", "2030-01-01T00:00:00Z")]);
-    private static ActiveEmailTemplate Template() => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "ASSOCIATION_STAFF_INVITATION_EMAIL",
-        "Invitation for {{displayName}}", "<p>{{displayName}} {{associationName}} {{roleName}}</p><a href=\"{{actionUrl}}\">Accept</a> {{expiresAt}}");
+    private static EmailDeliveryRequest Request() => new(Guid.NewGuid(), "ASSOCIATION_STAFF_WELCOME",  Guid.NewGuid(),
+        "recipient@example.test", "Recipient", [new("displayName", "<script>alert(1)</script>"), new("inviterDisplayName", "<img src=x onerror=alert(1)>"),
+        new("roleName", "<b>Staff</b>"), new("actionUrl", "https://app.example.test/action?token=transient&kind=welcome"), new("temporaryPassword", "2030-01-01T00:00:00Z")]);
+    private static ActiveEmailTemplate Template() => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "ASSOCIATION_STAFF_WELCOME_EMAIL",
+        "Account for {{displayName}}", "<p>{{displayName}} {{inviterDisplayName}} {{roleName}}</p><a href=\"{{actionUrl}}\">Sign in</a> {{temporaryPassword}}");
     [Fact]
     public void Rendering_encodes_untrusted_text_and_url_attributes_and_rejects_unsafe_or_incomplete_templates()
     {
@@ -45,23 +45,23 @@ public sealed class DeliveryPolicyTests
             request.TemplateVariables.Select(v=>v.Name=="actionUrl"?v with{Value="javascript:alert(1)"}:v).ToArray(),
             request.TemplateVariables.Select(v=>v.Name=="actionUrl"?v with{Value="https://app.example.test/%0d%0aInjected"}:v).ToArray(),
             request.TemplateVariables.Select(v=>v.Name=="displayName"?v with{Value="{{actionUrl}}"}:v).ToArray(),
-            request.TemplateVariables.Select(v=>v.Name=="expiresAt"?v with{Value=null}:v).ToArray() })
+            request.TemplateVariables.Select(v=>v.Name=="temporaryPassword"?v with{Value=null}:v).ToArray() })
             Assert.Throws<AdminFault>(()=>Renderer.Render(Template(), request with{TemplateVariables=variables}));
         foreach (var body in new[]{"<script>{{displayName}}</script>","<p onclick=\"{{displayName}}\">x</p>",
             "<img alt=\"{{displayName}}\">", "<a href={{actionUrl}}>x</a>", "<a href=\"prefix{{actionUrl}}\">x</a>", "{{object.Method()}}"})
-            Assert.Throws<AdminFault>(()=>Renderer.Render(Template() with{Body=body+" {{associationName}} {{actionUrl}} {{expiresAt}}"},request));
+            Assert.Throws<AdminFault>(()=>Renderer.Render(Template() with{Body=body+" {{inviterDisplayName}} {{actionUrl}} {{temporaryPassword}}"},request));
         Assert.Throws<AdminFault>(()=>Renderer.Render(Template() with{Subject="{{actionUrl}}"},request));
         var oversized = request with { TemplateVariables = request.TemplateVariables.Select(v => v.Name == "actionUrl"
             ? v with { Value = "https://app.example.test/action?token=" + new string('x', 3900) } : v).ToArray() };
-        Assert.Throws<AdminFault>(() => Renderer.Render(Template() with { Body = string.Concat(Enumerable.Repeat("{{actionUrl}}", 100)) + " {{associationName}} {{expiresAt}}" }, oversized));
+        Assert.Throws<AdminFault>(() => Renderer.Render(Template() with { Body = string.Concat(Enumerable.Repeat("{{actionUrl}}", 100)) + " {{inviterDisplayName}} {{temporaryPassword}}" }, oversized));
     }
     [Fact]
     public void Internal_request_only_accepts_supported_templates_logical_identity_and_safe_address_headers()
     {
         var request=Request(); DeliveryPolicy.ValidateRequest(request);
-        foreach(var code in new[]{"EMAIL_VERIFICATION","PASSWORD_RESET","ASSOCIATION_STAFF_INVITATION"}) Assert.EndsWith("_EMAIL",DeliveryPolicy.PersistedCode(code));
+        foreach(var code in new[]{"EMAIL_VERIFICATION","PASSWORD_RESET","ASSOCIATION_STAFF_WELCOME"}) Assert.EndsWith("_EMAIL",DeliveryPolicy.PersistedCode(code));
         foreach(var bad in new[]{request with{TemplateCode="DEMO_NOTICE"},request with{TemplateCode="BUSINESS_STAFF_INVITATION"},
-            request with{RequestId=Guid.Empty},request with{RecipientAccountId=Guid.Empty},
+            request with{RequestId=Guid.Empty},request with{RecipientAccountId=Guid.Empty},request with{RecipientAccountId=null},
             request with{RecipientEmail="invalid"},request with{RecipientEmail="recipient@example.test\r\nBcc: other@example.test"},
             request with{RecipientDisplayName="Name\nInjected"},request with{RecipientDisplayName=new string('x',257)},request with{TemplateVariables=null!}})
             Assert.Throws<AdminFault>(()=>DeliveryPolicy.ValidateRequest(bad));
@@ -85,7 +85,7 @@ public sealed class DeliveryPolicyTests
     {
         var request = Request();
         EmailDeliveryRequest WithUrl(string url) => request with { TemplateVariables = request.TemplateVariables.Select(v => v.Name == "actionUrl" ? v with { Value = url } : v).ToArray() };
-        var local = WithUrl("http://localhost:5173/accept-invitation?token=transient");
+        var local = WithUrl("http://localhost:5173/login?token=transient");
         Assert.Throws<AdminFault>(() => Renderer.Render(Template(), local));
         var development = new SafeTemplateRenderer(true);
         development.ValidateRequest(local);

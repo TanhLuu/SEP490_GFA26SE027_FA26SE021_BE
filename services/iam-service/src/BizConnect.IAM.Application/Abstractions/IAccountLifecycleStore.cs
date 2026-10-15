@@ -11,6 +11,7 @@ public interface IAccountLifecycleStore
     Task<T> TransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken);
     Task<Account?> FindByEmailAsync(string email, CancellationToken ct);
     Task<Account?> FindAccountAsync(Guid accountId, CancellationToken ct);
+    Task<bool> WasProvisionedAsAssociationAdministratorAsync(Guid accountId, CancellationToken ct);
     Task<Account?> LockAccountAsync(Guid accountId, CancellationToken ct);
     Task<PasswordCredential?> CredentialAsync(Guid accountId, CancellationToken ct);
     Task<AccountSecurityState?> SecurityAsync(Guid accountId, CancellationToken ct);

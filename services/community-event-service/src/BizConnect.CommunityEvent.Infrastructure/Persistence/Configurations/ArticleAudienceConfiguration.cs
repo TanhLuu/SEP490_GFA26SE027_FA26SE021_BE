@@ -10,7 +10,7 @@ public sealed class ArticleAudienceConfiguration : IEntityTypeConfiguration<Arti
     {
         builder.ToTable("article_audiences", table =>
         {
-            table.HasCheckConstraint("ck_article_audiences_type", "audience_type IN ('MEMBERSHIP_TIER', 'ORGANIZATION_UNIT', 'COMPANY', 'ACCOUNT')");
+            table.HasCheckConstraint("ck_article_audiences_type", "audience_type IN ('MEMBERSHIP_PACKAGE', 'COMPANY', 'ACCOUNT')");
         });
         builder.HasKey(x => x.ArticleAudienceId);
         builder.Property(x => x.ArticleAudienceId).ValueGeneratedNever();

@@ -9,8 +9,8 @@ public sealed class MembershipHistory
     public string EventType { get; set; } = string.Empty;
     public MembershipStatus? FromStatus { get; set; }
     public MembershipStatus? ToStatus { get; set; }
-    public Guid? FromTierId { get; set; }
-    public Guid? ToTierId { get; set; }
+    public Guid? FromPackageId { get; set; }
+    public Guid? ToPackageId { get; set; }
     public string? Reason { get; set; }
     public Guid? ChangedByAccountId { get; set; }
     public DateTimeOffset OccurredAt { get; set; }

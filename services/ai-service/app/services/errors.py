@@ -1,5 +1,9 @@
 from enum import StrEnum
 from uuid import UUID
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.providers.base import ProviderCompletion
 
 
 class ErrorCode(StrEnum):
@@ -59,9 +63,10 @@ class ErrorCode(StrEnum):
 
 class ExecutionError(Exception):
     """Only allowlisted codes and optional safe execution identity, never raw errors."""
-    def __init__(self, code: ErrorCode, execution_id: UUID | None = None, *, provider_retryable: bool | None = None, usage_uncertain: bool | None = None):
+    def __init__(self, code: ErrorCode, execution_id: UUID | None = None, *, provider_retryable: bool | None = None, usage_uncertain: bool | None = None, completion: "ProviderCompletion | None" = None):
         self.code = ErrorCode(code)
         self.execution_id = execution_id
+        self.completion = completion
         self.provider_retryable = self.code in {ErrorCode.TIMEOUT, ErrorCode.UNAVAILABLE} if provider_retryable is None else provider_retryable
         self.usage_uncertain = self.code in {ErrorCode.TIMEOUT, ErrorCode.UNAVAILABLE, ErrorCode.INVALID_RESPONSE} if usage_uncertain is None else usage_uncertain
         super().__init__(self.code.value)

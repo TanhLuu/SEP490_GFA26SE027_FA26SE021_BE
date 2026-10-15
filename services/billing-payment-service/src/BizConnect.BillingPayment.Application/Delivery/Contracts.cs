@@ -57,7 +57,7 @@ public static class DeliveryRules
 {
     public const string ReminderDue = "billing.payment_reminder.due.v1";
     public static bool SupportedOutbox(string type, int version) => version == 1 && type is
-        "billing.membership_fee.invoice_issued.v1" or "billing.invoice.status_changed.v1" or "billing.refund.status_changed.v1" or ReminderDue;
+        "billing.membership_fee.invoice_issued.v1" or "billing.invoice.status_changed.v1" or ReminderDue;
     public static string Failure(string code, DateTimeOffset? next) => JsonSerializer.Serialize(new { code, nextAttemptAt = next }, IntegrationEnvelope.Json);
     public static DateTimeOffset? NextAttempt(string? metadata)
     {
@@ -71,18 +71,7 @@ public static class DeliveryRules
         reminder.Status == ReminderStatus.SCHEDULED && reminder.ScheduledAt <= now && Outstanding(invoice);
     public static Guid Id(string text) => new(SHA256.HashData(Encoding.UTF8.GetBytes(text)).AsSpan(0, 16));
     public static Guid OverdueId(Invoice invoice) => Id($"overdue:{invoice.InvoiceId:D}:{invoice.DueAt!.Value.ToUnixTimeMilliseconds()}");
-    public static Guid ScheduledBatchId(DateTimeOffset start,DateTimeOffset end) => Id($"momo-scheduled:{start:O}:{end:O}");
-    public static ReconciliationWindow Window(DateTimeOffset now, int intervalSeconds, int lookbackSeconds)
-    {
-        BillingActor.Require(intervalSeconds is >= 60 and <= 86400 && lookbackSeconds >= intervalSeconds &&
-            lookbackSeconds <= 31 * 86400, 400, "INVALID_RECONCILIATION_SCHEDULE");
-        var end = DateTimeOffset.FromUnixTimeSeconds(now.ToUnixTimeSeconds() / intervalSeconds * intervalSeconds);
-        var start = end.AddSeconds(-lookbackSeconds);
-        return new(ScheduledBatchId(start,end), start, end);
-    }
 }
-public sealed record ReconciliationWindow(Guid BatchId, DateTimeOffset Start, DateTimeOffset End);
-public interface IScheduledReconciliation { Task RunScheduledAsync(ReconciliationWindow window, CancellationToken ct); }
 public enum InboxOutcome { Processed, Duplicate, Retry, Rejected, Conflict }
 public interface IIntegrationEventHandler
 {
@@ -95,9 +84,3 @@ public interface IInboxProcessor
     Task<InboxOutcome> DispatchVerifiedAsync(string verifiedProducer, IntegrationEnvelope envelope, CancellationToken ct);
 }
 public interface IReminderProcessor { Task<int> RunAsync(int batchSize, CancellationToken ct); }
-public interface IReconciliationScheduler { Task<bool> RunAsync(int intervalSeconds, int lookbackSeconds, CancellationToken ct); }
-public interface IEventRecovery
-{
-    Task RetryOutboxAsync(Guid id, CancellationToken ct);
-    Task RetryInboxAsync(Guid id, CancellationToken ct);
-}

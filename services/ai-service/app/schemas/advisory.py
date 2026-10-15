@@ -24,12 +24,15 @@ class GroundedAdvisoryRequest(AdvisoryRequest):
 
 
 class AssistantRequest(GroundedAdvisoryRequest):
+    association_document_ids: tuple[str, ...] | None = None
+    no_evidence_message: str | None = Field(default=None, min_length=1, max_length=4000, repr=False)
     user_message: str = Field(min_length=1, max_length=16000, repr=False)
     conversation_id: UUID | None = None
     external_actor_id: str | None = Field(default=None, min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
 
 
 class EngagementRequest(GroundedAdvisoryRequest):
+    external_source_ids: tuple[str, ...] | None = Field(default=None, min_length=1, max_length=32)
     subject_type: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
     external_subject_id: str = Field(min_length=1, max_length=128)
     subject_version: str = Field(min_length=1, max_length=128)

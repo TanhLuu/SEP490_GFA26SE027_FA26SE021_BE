@@ -24,107 +24,6 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("BizConnect.IAM.Domain.Entities.AccessInvitation", b =>
-                {
-                    b.Property<Guid>("InvitationId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("invitation_id");
-
-                    b.Property<DateTimeOffset?>("AcceptedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("accepted_at");
-
-                    b.Property<Guid?>("AcceptedByAccountId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("accepted_by_account_id");
-
-                    b.Property<DateTimeOffset?>("CancelledAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("cancelled_at");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<DateTimeOffset>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("expires_at");
-
-                    b.Property<string>("InviteeEmail")
-                        .IsRequired()
-                        .HasMaxLength(320)
-                        .HasColumnType("character varying(320)")
-                        .HasColumnName("invitee_email");
-
-                    b.Property<Guid>("InviterAccountId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("inviter_account_id");
-
-                    b.Property<Guid>("RoleId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("role_id");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
-                    b.Property<Guid>("TargetScopeId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("target_scope_id");
-
-                    b.Property<string>("TargetScopeType")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("target_scope_type");
-
-                    b.Property<byte[]>("TokenHash")
-                        .IsRequired()
-                        .HasColumnType("bytea")
-                        .HasColumnName("token_hash");
-
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasDefaultValue(0L)
-                        .HasColumnName("version");
-
-                    b.HasKey("InvitationId")
-                        .HasName("pk_access_invitation");
-
-                    b.HasIndex("AcceptedByAccountId")
-                        .HasDatabaseName("ix_access_invitation_accepted_by_account_id");
-
-                    b.HasIndex("InviteeEmail")
-                        .HasDatabaseName("ix_access_invitation_invitee_email");
-
-                    b.HasIndex("InviterAccountId")
-                        .HasDatabaseName("ix_access_invitation_inviter_account_id");
-
-                    b.HasIndex("RoleId")
-                        .HasDatabaseName("ix_access_invitation_role_id");
-
-                    b.HasIndex("TokenHash")
-                        .IsUnique()
-                        .HasDatabaseName("ux_access_invitation_token_hash");
-
-                    b.HasIndex("Status", "ExpiresAt")
-                        .HasDatabaseName("ix_access_invitation_status_expires_at");
-
-                    b.HasIndex("TargetScopeType", "TargetScopeId")
-                        .HasDatabaseName("ix_access_invitation_target_scope_type_target_scope_id");
-
-                    b.ToTable("access_invitation", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_access_invitation_status", "status IN ('PENDING', 'ACCEPTED', 'CANCELLED', 'EXPIRED')");
-
-                            t.HasCheckConstraint("ck_access_invitation_target_scope_type", "target_scope_type IN ('TENANT', 'UNIT')");
-                        });
-                });
-
             modelBuilder.Entity("BizConnect.IAM.Domain.Entities.Account", b =>
                 {
                     b.Property<Guid>("AccountId")
@@ -361,13 +260,13 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
 
                     b.ToTable("account_role_assignment", null, t =>
                         {
-                            t.HasCheckConstraint("ck_account_role_assignment_grant_source_type", "grant_source_type IN ('BOOTSTRAP', 'INVITATION', 'MANUAL', 'DOMAIN_EVENT')");
+                            t.HasCheckConstraint("ck_account_role_assignment_grant_source_type", "grant_source_type IN ('BOOTSTRAP', 'MANUAL', 'DOMAIN_EVENT')");
 
                             t.HasCheckConstraint("ck_account_role_assignment_status", "status IN ('ACTIVE', 'REVOKED', 'EXPIRED')");
 
-                            t.HasCheckConstraint("ck_account_role_assignment_structure_1", "(target_scope_type = 'PLATFORM' AND target_scope_id IS NULL) OR (target_scope_type IN ('TENANT', 'UNIT', 'COMPANY') AND target_scope_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_account_role_assignment_structure_1", "(target_scope_type = 'PLATFORM' AND target_scope_id IS NULL) OR (target_scope_type IN ('TENANT', 'COMPANY') AND target_scope_id IS NOT NULL)");
 
-                            t.HasCheckConstraint("ck_account_role_assignment_target_scope_type", "target_scope_type IN ('PLATFORM', 'TENANT', 'UNIT', 'COMPANY')");
+                            t.HasCheckConstraint("ck_account_role_assignment_target_scope_type", "target_scope_type IN ('PLATFORM', 'TENANT', 'COMPANY')");
                         });
                 });
 
@@ -837,7 +736,7 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
 
                     b.ToTable("permission_scope", null, t =>
                         {
-                            t.HasCheckConstraint("ck_permission_scope_scope_type", "scope_type IN ('PLATFORM', 'TENANT', 'UNIT', 'COMPANY')");
+                            t.HasCheckConstraint("ck_permission_scope_scope_type", "scope_type IN ('PLATFORM', 'TENANT', 'COMPANY')");
                         });
                 });
 
@@ -1083,29 +982,6 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_session_structure_1", "idle_expires_at <= absolute_expires_at");
                         });
-                });
-
-            modelBuilder.Entity("BizConnect.IAM.Domain.Entities.AccessInvitation", b =>
-                {
-                    b.HasOne("BizConnect.IAM.Domain.Entities.Account", null)
-                        .WithMany()
-                        .HasForeignKey("AcceptedByAccountId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_access_invitation_accepted_by_account_id");
-
-                    b.HasOne("BizConnect.IAM.Domain.Entities.Account", null)
-                        .WithMany()
-                        .HasForeignKey("InviterAccountId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_access_invitation_inviter_account_id");
-
-                    b.HasOne("BizConnect.IAM.Domain.Entities.Role", null)
-                        .WithMany()
-                        .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_access_invitation_role_id");
                 });
 
             modelBuilder.Entity("BizConnect.IAM.Domain.Entities.Account", b =>

@@ -4,7 +4,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using BizConnect.CompanyMembership.Application.Business;
 using BizConnect.CompanyMembership.Infrastructure.Business;
-using Microsoft.AspNetCore.WebUtilities;
 
 namespace BizConnect.CompanyMembership.IntegrationTests;
 
@@ -21,8 +20,6 @@ public sealed class ControlledBilling : HttpMessageHandler
     public Credentials Auth { get; } = new();
     public ConcurrentQueue<(string Path, string? Json)> Calls { get; } = new();
     public ConcurrentQueue<MembershipFeeInvoiceRequestV1> Requests { get; } = new();
-    public int RuleCount { get; set; } = 1;
-    public HttpStatusCode RuleStatus { get; set; } = HttpStatusCode.OK;
     public HttpStatusCode CreateStatus { get; set; } = HttpStatusCode.Created;
     public HttpStatusCode LookupStatus { get; set; } = HttpStatusCode.NotFound;
     public bool TimeoutCreate { get; set; }
@@ -51,17 +48,6 @@ public sealed class ControlledBilling : HttpMessageHandler
         Xunit.Assert.NotNull(request.Headers.Authorization);
         if (TimeoutAll) throw new TaskCanceledException("private controlled failure");
         if (Malformed) return new(HttpStatusCode.OK) { Content = new StringContent("{}") };
-        if (request.RequestUri.AbsolutePath == "/api/internal/billing/membership-fee-policy")
-        {
-            if (RuleStatus != HttpStatusCode.OK) return Failure(RuleStatus);
-            var query = QueryHelpers.ParseQuery(request.RequestUri.Query);
-            Xunit.Assert.NotEqual(Guid.Empty, Guid.Parse(query["tenantId"]!));
-            Xunit.Assert.NotEqual(Guid.Empty, Guid.Parse(query["membershipTierId"]!));
-            Xunit.Assert.Equal(2, query.Count);
-            if (RuleCount > 1) return Failure(HttpStatusCode.Conflict);
-            return new(HttpStatusCode.OK) { Content = JsonContent.Create(new { feeRequired = RuleCount == 1,
-                chargeRuleId = RuleCount == 1 ? (Guid?)Guid.NewGuid() : null, evaluatedAt = DateTimeOffset.UtcNow }) };
-        }
         if (request.Method == HttpMethod.Post)
         {
             var command = JsonSerializer.Deserialize<MembershipFeeInvoiceRequestV1>(text!, BusinessApi.Json)!;

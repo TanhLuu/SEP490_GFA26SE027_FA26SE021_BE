@@ -17,8 +17,6 @@ public sealed class EmailTemplatesController(IMediator mediator) : ControllerBas
     public Task<TemplateView[]> List(CancellationToken ct) => mediator.Send(new GetTemplatesQuery(), ct);
     [HttpGet("{templateId:guid}")]
     public Task<TemplateView> Detail(Guid templateId, CancellationToken ct) => mediator.Send(new GetTemplateQuery(templateId), ct);
-    [HttpGet("{templateId:guid}/versions")]
-    public async Task<TemplateVersionView[]> Versions(Guid templateId, CancellationToken ct) => (await mediator.Send(new GetTemplateQuery(templateId), ct)).Versions;
     [HttpPost("{templateId:guid}/versions")]
     public async Task<ActionResult<TemplateVersionView>> Create(Guid templateId, NewTemplateVersion request, CancellationToken ct)
     {

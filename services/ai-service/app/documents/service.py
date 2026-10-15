@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import PurePath
 from zipfile import BadZipFile
 
@@ -46,3 +47,24 @@ def extract_document(data: bytes, filename: str | None, content_type: str | None
         raise DocumentError("AI_DOCUMENT_TEXT_NOT_FOUND")
     normalized = normalize_content(text, settings)  # Same secret/length/normalization policy as JSON.
     return ExtractedDocument(kind, filename, normalized, len(normalized), pages)
+
+
+def require_association_type(filename: str | None) -> None:
+    """Association knowledge supports TXT and DOCX only."""
+    if PurePath(filename or "").suffix.lower() not in {".txt", ".docx"}:
+        raise DocumentError("AI_DOCUMENT_UNSUPPORTED_TYPE", 415)
+
+
+def estimated_pages(document: ExtractedDocument, settings: Settings, declared: int | None = None) -> int:
+    """Formats without fixed pages count one page per `document_chars_per_page` characters; a larger page
+    count declared by the file itself (DOCX metadata, PDF pages) wins."""
+    by_length = -(-document.extracted_character_count // settings.document_chars_per_page)
+    return max(by_length, document.page_count or 0, declared or 0, 1)
+
+
+def enforce_association_pages(document: ExtractedDocument, settings: Settings,
+                              declared: int | None = None) -> ExtractedDocument:
+    pages = estimated_pages(document, settings, declared)
+    if pages > settings.association_document_max_pages:
+        raise DocumentError("AI_DOCUMENT_TOO_MANY_PAGES", 413)
+    return replace(document, page_count=pages)

@@ -26,7 +26,7 @@ public sealed class CompanyAuthority(PrivateAuthorityClient http, B2BNetworkingD
         DateTimeOffset.Parse(res.UpdatedAt, CultureInfo.InvariantCulture),
         res.Industries.Select(i => new CompanySnapshotIndustry(Guid.Parse(i.IndustryId), i.IndustryName, i.IsPrimary)).ToArray(),
         res.Capabilities.Select(c => new CompanySnapshotCapability(Guid.Parse(c.CapabilityId), c.Name, c.Description, c.VisibilityLevel, c.Status)).ToArray(),
-        res.Memberships.Select(m => new CompanySnapshotMembership(Guid.Parse(m.MembershipId), Guid.Parse(m.TenantId), Guid.Parse(m.TierId), m.Status, m.SourceVersion, DateTimeOffset.Parse(m.UpdatedAt, CultureInfo.InvariantCulture))).ToArray()
+        res.Memberships.Select(m => new CompanySnapshotMembership(Guid.Parse(m.MembershipId), Guid.Parse(m.TenantId), string.IsNullOrEmpty(m.PackageId) ? null : Guid.Parse(m.PackageId), m.Status, m.SourceVersion, DateTimeOffset.Parse(m.UpdatedAt, CultureInfo.InvariantCulture))).ToArray()
     );
 
     public async Task<bool> RefreshAsync(Guid company, CancellationToken ct)
@@ -105,7 +105,7 @@ public sealed class CompanyAuthority(PrivateAuthorityClient http, B2BNetworkingD
             s.Capabilities.Any(x => x.CapabilityId == Guid.Empty || string.IsNullOrWhiteSpace(x.Name) || x.Name.Length > 200 || x.Description is null ||
                 x.VisibilityLevel is not ("PUBLIC" or "PRIVATE" or "MEMBERS_ONLY" or "CONNECTED_ONLY") || x.Status is not ("ACTIVE" or "ARCHIVED")) ||
             s.Capabilities.Select(x => x.CapabilityId).Distinct().Count() != s.Capabilities.Count ||
-            s.Memberships.Any(x => x.MembershipId == Guid.Empty || x.TenantId == Guid.Empty || x.TierId == Guid.Empty || x.SourceVersion < 0 || x.UpdatedAt == default || string.IsNullOrWhiteSpace(x.Status) || x.Status.Length > 30) ||
+            s.Memberships.Any(x => x.MembershipId == Guid.Empty || x.TenantId == Guid.Empty || x.PackageId == Guid.Empty || x.SourceVersion < 0 || x.UpdatedAt == default || string.IsNullOrWhiteSpace(x.Status) || x.Status.Length > 30) ||
             s.Memberships.Select(x => x.MembershipId).Distinct().Count() != s.Memberships.Count)
             throw new RequestFailure(503, "COMPANY_INVALID_SNAPSHOT");
         var payload = JsonSerializer.Serialize(s);
@@ -132,7 +132,7 @@ public sealed class CompanyAuthority(PrivateAuthorityClient http, B2BNetworkingD
             }
             foreach (var m in s.Memberships)
                 await projections.UpsertAsync(new CompanyMembershipProjection { MembershipId = m.MembershipId, CompanyId = s.CompanyId,
-                    TenantId = m.TenantId, TierId = m.TierId, Status = m.Status, SourceVersion = m.SourceVersion, UpdatedAt = m.UpdatedAt }, token);
+                    TenantId = m.TenantId, PackageId = m.PackageId, Status = m.Status, SourceVersion = m.SourceVersion, UpdatedAt = m.UpdatedAt }, token);
         }, ct);
     }
 }

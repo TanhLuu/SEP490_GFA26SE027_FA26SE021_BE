@@ -17,15 +17,15 @@ namespace BizConnect.CompanyMembership.API.Controllers;
 
 [ApiController, Authorize, Route("api/association/tenants/{tenantId:guid}/membership-invitations"), RequestSizeLimit(65536)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AssociationMembershipInvitationsController(IMediator mediator) : ControllerBase
+public sealed class AssociationMembershipInvitationsController(IMediator mediator, MembershipDisplayReader names) : ControllerBase
 {
     [HttpPost] public async Task<ActionResult<MembershipInvitationView>> Create(Guid tenantId, InvitationCreateInput input, CancellationToken ct)
     { var view = await mediator.Send(new CreateInvitationCommand(tenantId, input), ct); return CreatedAtAction(nameof(Get), new { tenantId, invitationId = view.Invitation.InvitationId }, view); }
-    [HttpGet] public Task<MembershipPage<MembershipInvitationView>> List(Guid tenantId, CancellationToken ct,
+    [HttpGet] public async Task<MembershipPage<MembershipInvitationView>> List(Guid tenantId, CancellationToken ct,
         [FromQuery] MembershipInvitationStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        mediator.Send(new ListTenantInvitationsQuery(tenantId, status, page, pageSize), ct);
-    [HttpGet("{invitationId:guid}")] public Task<MembershipInvitationView> Get(Guid tenantId, Guid invitationId, CancellationToken ct) =>
-        mediator.Send(new GetTenantInvitationQuery(tenantId, invitationId), ct);
+        await names.InvitationsAsync(await mediator.Send(new ListTenantInvitationsQuery(tenantId, status, page, pageSize), ct), ct);
+    [HttpGet("{invitationId:guid}")] public async Task<MembershipInvitationView> Get(Guid tenantId, Guid invitationId, CancellationToken ct) =>
+        await names.InvitationAsync(await mediator.Send(new GetTenantInvitationQuery(tenantId, invitationId), ct), ct);
     [HttpPost("{invitationId:guid}/cancel")] public Task<MembershipInvitationView> Cancel(Guid tenantId, Guid invitationId,
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] InvitationCommand? input, CancellationToken ct) =>
         mediator.Send(new CancelInvitationCommand(tenantId, invitationId), ct);
@@ -33,13 +33,13 @@ public sealed class AssociationMembershipInvitationsController(IMediator mediato
 
 [ApiController, Authorize, Route("api/companies/{companyId:guid}/membership-invitations"), RequestSizeLimit(65536)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class BusinessMembershipInvitationsController(IMediator mediator) : ControllerBase
+public sealed class BusinessMembershipInvitationsController(IMediator mediator, MembershipDisplayReader names) : ControllerBase
 {
-    [HttpGet] public Task<MembershipPage<MembershipInvitationView>> List(Guid companyId, CancellationToken ct,
+    [HttpGet] public async Task<MembershipPage<MembershipInvitationView>> List(Guid companyId, CancellationToken ct,
         [FromQuery] MembershipInvitationStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        mediator.Send(new ListCompanyInvitationsQuery(companyId, status, page, pageSize), ct);
-    [HttpGet("{invitationId:guid}")] public Task<MembershipInvitationView> Get(Guid companyId, Guid invitationId, CancellationToken ct) =>
-        mediator.Send(new GetCompanyInvitationQuery(companyId, invitationId), ct);
+        await names.InvitationsAsync(await mediator.Send(new ListCompanyInvitationsQuery(companyId, status, page, pageSize), ct), ct);
+    [HttpGet("{invitationId:guid}")] public async Task<MembershipInvitationView> Get(Guid companyId, Guid invitationId, CancellationToken ct) =>
+        await names.InvitationAsync(await mediator.Send(new GetCompanyInvitationQuery(companyId, invitationId), ct), ct);
     [HttpPost("{invitationId:guid}/accept")] public Task<InvitationAcceptanceView> Accept(Guid companyId, Guid invitationId,
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] InvitationCommand? input, CancellationToken ct) =>
         mediator.Send(new AcceptInvitationCommand(companyId, invitationId), ct);

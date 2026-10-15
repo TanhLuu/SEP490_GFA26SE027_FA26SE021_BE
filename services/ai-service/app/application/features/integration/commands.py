@@ -3,11 +3,12 @@ from uuid import UUID
 
 from fastapi import Request
 
+from app.schemas.association_knowledge import AssociationProfile
 from app.schemas.advisory import AssistantRequest, EngagementRequest, ExplanationRequest
 from app.schemas.company_membership import CompanyMembershipSnapshot
 from app.schemas.context import ContextIngestionRequest
 from app.schemas.entitlement import EntitlementSnapshot
-from app.schemas.engagement_risk import EngagementRiskBody
+from app.schemas.engagement_risk import EngagementRiskV2Body
 from app.schemas.event_planning import EventPlanningBody
 from app.schemas.integration import CandidateDeactivationBody, ContextDeactivationBody, ConversationBody, ConversationCreateBody
 from app.schemas.matching import CandidateProjectionRequest, MatchRequest
@@ -91,6 +92,11 @@ class AnalyzeCommand:
 
 @dataclass(frozen=True, slots=True)
 class AnalyzeRiskCommand:
-    body: EngagementRiskBody
+    body: EngagementRiskV2Body
     correlation_id: str
     idempotency_key: str
+
+
+@dataclass(frozen=True, slots=True)
+class SyncAssociationProfileCommand:
+    snapshot: AssociationProfile

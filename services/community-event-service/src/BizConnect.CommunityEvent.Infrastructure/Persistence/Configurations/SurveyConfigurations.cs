@@ -42,7 +42,7 @@ public sealed class SurveyAudienceConfiguration : IEntityTypeConfiguration<Surve
         builder.Property(x => x.AudienceType).HasColumnName("audience_type").HasMaxLength(30).IsRequired();
         builder.Property(x => x.AudienceId).HasColumnName("audience_id").HasColumnType("uuid");
         builder.ToTable("survey_audiences", t => t.HasCheckConstraint("ck_survey_audience",
-            "(audience_type = 'ALL_MEMBERS' AND audience_id IS NULL) OR (audience_type IN ('MEMBERSHIP_TIER', 'ORGANIZATION_UNIT', 'COMPANY') AND audience_id IS NOT NULL)"));
+            "(audience_type = 'ALL_MEMBERS' AND audience_id IS NULL) OR (audience_type IN ('MEMBERSHIP_PACKAGE', 'COMPANY') AND audience_id IS NOT NULL)"));
     }
 }
 

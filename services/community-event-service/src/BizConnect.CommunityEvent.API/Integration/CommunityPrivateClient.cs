@@ -30,7 +30,7 @@ public sealed class CommunityPrivateClient(HttpClient http, IHttpContextAccessor
         return (endpoint, token);
     }
 
-    public string CreateMachineToken(Guid tenant, string audience)
+    public string CreateMachineToken(Guid tenant, string audience, string scope = "community.lookup.read")
     {
         var issuer = config["CommunityLookupServiceAuthentication:Issuer"]; var kid = config["CommunityLookupServiceAuthentication:KeyId"];
         if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(kid)) throw new ExternalDependencyUnavailableException();
@@ -46,7 +46,7 @@ public sealed class CommunityPrivateClient(HttpClient http, IHttpContextAccessor
         return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
         {
             Issuer = issuer, Audience = audience, TokenType = "JWT",
-            Claims = new Dictionary<string, object> { ["sub"] = "community-event-service", ["service"] = "community-event-service", ["scope"] = "community.lookup.read",
+            Claims = new Dictionary<string, object> { ["sub"] = "community-event-service", ["service"] = "community-event-service", ["scope"] = scope,
                 ["tenant_id"] = tenant.ToString("D"), ["jti"] = Guid.NewGuid().ToString("D"), ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120 },
             SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256)
         });

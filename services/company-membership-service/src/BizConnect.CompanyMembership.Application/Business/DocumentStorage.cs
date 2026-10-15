@@ -17,6 +17,4 @@ public static class DocumentEvidence
         Rules.Require(docs.Any(x => x.DocumentType == RequiredLegalType), 400, "BUSINESS_REGISTRATION_CERTIFICATE_REQUIRED");
         foreach (var doc in docs) await storage.ReadAsync("registration", id, doc.ObjectKey, doc.ChecksumSha256, doc.FileName, ct);
     }
-    public static async Task MembershipAsync(IDocumentStorage storage, Guid id, IReadOnlyList<MembershipApplicationDocument> docs, CancellationToken ct)
-    { foreach (var doc in docs) await storage.ReadAsync("membership", id, doc.ObjectKey, doc.ChecksumSha256, doc.FileName, ct); }
 }

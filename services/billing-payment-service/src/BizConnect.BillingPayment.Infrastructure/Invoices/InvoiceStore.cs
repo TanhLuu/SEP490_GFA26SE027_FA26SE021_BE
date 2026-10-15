@@ -45,9 +45,13 @@ public sealed class InvoiceStore(BillingPaymentDbContext db) : IInvoiceStore
     public async Task<IReadOnlyList<InvoiceStatusHistory>> HistoryAsync(Guid id, CancellationToken ct) =>
         await db.InvoiceStatusHistories.AsNoTracking().Where(x => x.InvoiceId == id).OrderBy(x => x.ChangedAt)
             .ThenBy(x => x.FromStatus != null).ThenBy(x => x.InvoiceStatusHistoryId).ToArrayAsync(ct);
-    public async Task<IReadOnlyList<ChargeRule>> EffectiveMembershipRulesAsync(Guid tenant, Guid tier, DateTimeOffset now, CancellationToken ct) =>
+    public async Task<IReadOnlyList<ChargeRule>> EffectiveMembershipRulesAsync(Guid tenant, Guid package, DateTimeOffset now, CancellationToken ct) =>
         await db.ChargeRules.AsNoTracking().Where(x => x.TenantId == tenant && x.ChargeType == ChargeType.MEMBERSHIP_FEE &&
-            x.SourceRefId == tier && x.Status == ActiveStatus.ACTIVE && x.EffectiveFrom <= now && (x.EffectiveTo == null || now < x.EffectiveTo))
+            x.SourceRefId == package && x.Status == ActiveStatus.ACTIVE && x.EffectiveFrom <= now && (x.EffectiveTo == null || now < x.EffectiveTo))
+            .Take(2).ToArrayAsync(ct);
+    public async Task<IReadOnlyList<ChargeRule>> EffectiveEventRulesAsync(Guid tenant, Guid eventId, DateTimeOffset now, CancellationToken ct) =>
+        await db.ChargeRules.AsNoTracking().Where(x => x.TenantId == tenant && x.ChargeType == ChargeType.EVENT_FEE &&
+            x.SourceRefId == eventId && x.Status == ActiveStatus.ACTIVE && x.EffectiveFrom <= now && (x.EffectiveTo == null || now < x.EffectiveTo))
             .Take(2).ToArrayAsync(ct);
     public void AddInvoice(Invoice invoice, IReadOnlyList<InvoiceLine> lines, InvoiceStatusHistory initial)
     { db.Invoices.Add(invoice); db.InvoiceLines.AddRange(lines); db.InvoiceStatusHistories.Add(initial); }

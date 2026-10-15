@@ -11,7 +11,7 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
     public static InvoiceResultV1 View(Invoice invoice) => new(invoice.InvoiceId, invoice.InvoiceNumber, invoice.TenantId, invoice.SourceType, invoice.SourceId,
         invoice.PayerType, invoice.PayerId, invoice.PayeeType, invoice.PayeeId, invoice.Subtotal, invoice.TotalAmount,
         invoice.PaidAmount, invoice.Status, invoice.IssuedAt, invoice.DueAt, invoice.Version);
-    private static string MembershipDescription(Guid tier) => $"Membership Fee for tier {tier:D}";
+    private static string MembershipDescription(Guid package) => $"Membership Fee for package {package:D}";
     private static T Policy<T>(Func<T> action)
     {
         try { return action(); }
@@ -29,7 +29,7 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
     public Task<MembershipFeeInvoiceOutcome> CreateMembershipAsync(MembershipFeeInvoiceRequestV1 request, CancellationToken ct)
     {
         serviceActor.MembershipCaller(request.TenantId);
-        Require(request.MembershipFeeObligationId != Guid.Empty && request.CompanyId != Guid.Empty && request.MembershipTierId != Guid.Empty &&
+        Require(request.MembershipFeeObligationId != Guid.Empty && request.CompanyId != Guid.Empty && request.MembershipPackageId != Guid.Empty &&
             request.DueAt != default, 400, "INVALID_MEMBERSHIP_FEE_REQUEST");
         var due = InvoiceRules.Utc(request.DueAt);
         return store.InSourceTransactionAsync<MembershipFeeInvoiceOutcome>(InvoiceSourceType.MEMBERSHIP_FEE, request.MembershipFeeObligationId, request.TenantId, async () =>
@@ -43,22 +43,38 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
                 var invoice = existing[0]; var lines = await store.LinesAsync(invoice.InvoiceId, ct);
                 Require(invoice.TenantId == request.TenantId && invoice.PayerType == PayerType.COMPANY && invoice.PayerId == request.CompanyId &&
                     invoice.PayeeType == PayeeType.TENANT && invoice.PayeeId == request.TenantId && invoice.DueAt == due &&
-                    lines.Count == 1 && lines[0].DescriptionSnapshot == MembershipDescription(request.MembershipTierId) &&
-                    lines[0].SourceType == "CHARGE_RULE" && lines[0].SourceId is not null && lines[0].SourceId != Guid.Empty &&
+                    lines.Count == 1 && lines[0].DescriptionSnapshot == MembershipDescription(request.MembershipPackageId) &&
+                    ((request.PackageVersionId is null && lines[0].SourceType == "CHARGE_RULE") ||
+                     (request.PackageVersionId is not null && lines[0].SourceType == "MEMBERSHIP_PACKAGE_VERSION" &&
+                      lines[0].SourceId == request.PackageVersionId && lines[0].Amount == request.Amount)) &&
+                    lines[0].SourceId is not null && lines[0].SourceId != Guid.Empty &&
                     lines[0].Quantity == 1 && lines[0].UnitPrice == lines[0].Amount && lines[0].Amount > 0 &&
                     invoice.Subtotal == lines[0].Amount && invoice.TotalAmount == invoice.Subtotal,
                     409, "SOURCE_IDEMPOTENCY_CONFLICT");
                 return new(false, View(invoice));
             }
             var now = InvoiceRules.Utc(clock.GetUtcNow());
-            var prices = await store.EffectiveMembershipRulesAsync(request.TenantId, request.MembershipTierId, now, ct);
-            Require(prices.Count > 0, 422, "MEMBERSHIP_CHARGE_RULE_NOT_AVAILABLE");
-            Require(prices.Count == 1, 409, "AMBIGUOUS_MEMBERSHIP_CHARGE_RULE");
-            var price = prices[0];
-            Require(ConfigurationRules.Amount(price.Amount), 422, "INVALID_MEMBERSHIP_PRICE");
+            decimal amount;
+            Guid priceSource;
+            string priceSourceType;
+            if (request.PackageVersionId is { } versionId)
+            {
+                Require(versionId != Guid.Empty && request.Amount is { } offered && ConfigurationRules.Amount(offered)
+                    && request.BillingCycle is "MONTHLY" or "YEARLY", 400, "INVALID_MEMBERSHIP_PACKAGE_PRICE");
+                amount = request.Amount!.Value; priceSource = versionId; priceSourceType = "MEMBERSHIP_PACKAGE_VERSION";
+            }
+            else
+            {
+                // Legacy obligations retain their original Billing ChargeRule price and invoice identity.
+                var prices = await store.EffectiveMembershipRulesAsync(request.TenantId, request.MembershipPackageId, now, ct);
+                Require(prices.Count > 0, 422, "MEMBERSHIP_CHARGE_RULE_NOT_AVAILABLE");
+                Require(prices.Count == 1, 409, "AMBIGUOUS_MEMBERSHIP_CHARGE_RULE");
+                Require(ConfigurationRules.Amount(prices[0].Amount), 422, "INVALID_MEMBERSHIP_PRICE");
+                amount = prices[0].Amount; priceSource = prices[0].ChargeRuleId; priceSourceType = "CHARGE_RULE";
+            }
             var draft = Policy(() => InvoiceRules.CreateDraft(InvoiceSourceType.MEMBERSHIP_FEE, request.MembershipFeeObligationId,
                 new(request.TenantId, PayerType.COMPANY, request.CompanyId, PayeeType.TENANT, request.TenantId),
-                [new(MembershipDescription(request.MembershipTierId), 1, price.Amount, "CHARGE_RULE", price.ChargeRuleId)],
+                [new(MembershipDescription(request.MembershipPackageId), 1, amount, priceSourceType, priceSource)],
                 due, now, ActorType.SYSTEM, null));
             var issued = Policy(() => InvoiceRules.Transition(draft.Invoice, InvoiceStatus.ISSUED, 0, now, ActorType.SYSTEM, null, "Membership Fee obligation issued"));
             store.AddInvoice(draft.Invoice, draft.Lines, draft.InitialHistory); store.AddHistory(issued);
@@ -73,7 +89,7 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
         serviceActor.PlatformCaller(request.TenantId, "billing.platform-subscription.create");
         Require(request.SubscriptionId != Guid.Empty && request.PlanVersionId != Guid.Empty && request.DueAt != default
             && ConfigurationRules.Amount(request.Amount)
-            && request.BillingPeriod is "MONTHLY" or "QUARTERLY" or "YEARLY"
+            && request.BillingPeriod is "MONTHLY" or "YEARLY"
             && request.Operation is "INITIAL" or "RENEW" or "CHANGE_PLAN", 400, "INVALID_PLATFORM_SUBSCRIPTION_REQUEST");
         var due = InvoiceRules.Utc(request.DueAt);
         var description = $"Platform {request.Operation} {request.BillingPeriod}; PlanVersion {request.PlanVersionId:D}";

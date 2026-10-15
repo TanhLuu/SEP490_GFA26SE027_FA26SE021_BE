@@ -5,13 +5,6 @@ using BizConnect.BillingPayment.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.BillingPayment.Infrastructure.Delivery;
-public sealed class UnconfiguredEventTransport : IEventTransport
-{
-    public bool Configured => false;
-    public Task<bool> ReadyAsync(CancellationToken ct) => Task.FromResult(false);
-    public Task<PublishOutcome> PublishAsync(IntegrationEnvelope envelope, CancellationToken ct) =>
-        throw new Application.Configuration.BillingException(503, "BROKER_TRANSPORT_NOT_CONFIGURED");
-}
 public sealed class OutboxStore(BillingPaymentDbContext db) : IOutboxStore
 {
     public async Task<bool> ProcessNextAsync(DateTimeOffset now, Func<OutboxMessage, CancellationToken, Task> operation, CancellationToken ct)

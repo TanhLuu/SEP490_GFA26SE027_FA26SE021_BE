@@ -10,10 +10,10 @@ public sealed class AccountRoleAssignmentConfiguration : IEntityTypeConfiguratio
     {
         builder.ToTable("account_role_assignment", table =>
         {
-            table.HasCheckConstraint("ck_account_role_assignment_target_scope_type", "target_scope_type IN ('PLATFORM', 'TENANT', 'UNIT', 'COMPANY')");
+            table.HasCheckConstraint("ck_account_role_assignment_target_scope_type", "target_scope_type IN ('PLATFORM', 'TENANT', 'COMPANY')");
             table.HasCheckConstraint("ck_account_role_assignment_status", "status IN ('ACTIVE', 'REVOKED', 'EXPIRED')");
-            table.HasCheckConstraint("ck_account_role_assignment_grant_source_type", "grant_source_type IN ('BOOTSTRAP', 'INVITATION', 'MANUAL', 'DOMAIN_EVENT')");
-            table.HasCheckConstraint("ck_account_role_assignment_structure_1", "(target_scope_type = 'PLATFORM' AND target_scope_id IS NULL) OR (target_scope_type IN ('TENANT', 'UNIT', 'COMPANY') AND target_scope_id IS NOT NULL)");
+            table.HasCheckConstraint("ck_account_role_assignment_grant_source_type", "grant_source_type IN ('BOOTSTRAP', 'MANUAL', 'DOMAIN_EVENT')");
+            table.HasCheckConstraint("ck_account_role_assignment_structure_1", "(target_scope_type = 'PLATFORM' AND target_scope_id IS NULL) OR (target_scope_type IN ('TENANT', 'COMPANY') AND target_scope_id IS NOT NULL)");
         });
         builder.HasKey(x => x.AssignmentId).HasName("pk_account_role_assignment");
         builder.Property(x => x.AssignmentId).HasColumnName("assignment_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();

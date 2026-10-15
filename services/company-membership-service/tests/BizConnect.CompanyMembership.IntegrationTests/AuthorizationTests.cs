@@ -114,7 +114,7 @@ public sealed class AuthorizationTests(PostgreSqlFixture fixture)
         using var swagger = JsonDocument.Parse(await api.SendAsync(HttpMethod.Get, "/swagger/v1/swagger.json", null, null, HttpStatusCode.OK));
         var paths = swagger.RootElement.GetProperty("paths");
         Assert.True(paths.EnumerateObject().Count() > 69);
-        foreach (var feature in new[] { "/membership-tags", "/unit-types", "/units", "/offers", "/contacts", "/change-requests", "/suspend", "/expire", "/cancel" })
+        foreach (var feature in new[] { "/offers", "/contacts", "/change-requests", "/suspend", "/expire", "/cancel" })
             Assert.Contains(paths.EnumerateObject(), p => p.Name.Contains(feature, StringComparison.Ordinal));
         foreach (var path in paths.EnumerateObject())
         {

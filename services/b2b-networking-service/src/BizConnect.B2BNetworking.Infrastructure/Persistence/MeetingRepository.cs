@@ -7,6 +7,9 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence;
 
 public sealed class MeetingRepository(B2BNetworkingDbContext db) : IMeetingRepository
 {
+    public async Task<IReadOnlyList<Guid>> TenantContextsAsync(Guid connection, CancellationToken ct) =>
+        await db.ConnectionContexts.AsNoTracking().Where(x => x.ConnectionId == connection && x.TenantId != null)
+            .Select(x => x.TenantId!.Value).Distinct().OrderBy(x => x).ToArrayAsync(ct);
     // Fresh parent snapshot on both sides of external verification; never cached tracking state.
     public Task<Connection?> ConnectionAsync(Guid company, Guid id, CancellationToken ct) =>
         db.Connections.AsNoTracking().SingleOrDefaultAsync(x => x.ConnectionId == id && (x.CompanyAId == company || x.CompanyBId == company), ct);
@@ -27,7 +30,10 @@ public sealed class MeetingRepository(B2BNetworkingDbContext db) : IMeetingRepos
         if (meeting is null) return null;
         var participants = await db.MeetingParticipants.AsNoTracking().Where(x => x.MeetingId == id)
             .OrderBy(x => x.MeetingParticipantId).Select(x => new MeetingParticipantView(x.MeetingParticipantId, x.MeetingId,
-                x.CompanyId, x.AccountId, x.ResponseStatus, x.RespondedAt)).ToListAsync(ct);
+                x.CompanyId, x.AccountId, x.ResponseStatus, x.RespondedAt,
+                db.BusinessCards.Where(c => c.CompanyId == x.CompanyId && c.OwnerAccountId == x.AccountId && c.Status == "ACTIVE")
+                    .OrderByDescending(c => c.IssuedAt).Select(c => c.DisplayName).FirstOrDefault(),
+                db.Companies.Where(c => c.CompanyId == x.CompanyId).Select(c => c.DisplayName).FirstOrDefault())).ToListAsync(ct);
         return new(meeting, participants);
     }
     public Task<PagedResult<MeetingView>> ListAsync(Guid company, string? status, DateTimeOffset? from, DateTimeOffset? to, int page, int size, CancellationToken ct)

@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import Boolean, CHAR, CheckConstraint, Computed, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, Uuid, func, text, true
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.types import UserDefinedType
 
 from app.db.base import Base, IdentityTimestamps, utc_now
 
@@ -62,4 +63,24 @@ class AiContextChunk(Base):
     character_count: Mapped[int] = mapped_column(Integer)
     token_estimate: Mapped[int | None] = mapped_column(Integer)
     search_vector: Mapped[str] = mapped_column(TSVECTOR, Computed("to_tsvector('simple'::regconfig, content)", persisted=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, server_default=func.now())
+
+
+class ContextVectorType(UserDefinedType):
+    cache_ok = True
+
+    def get_col_spec(self, **kw):
+        return "vector"
+
+    def bind_processor(self, dialect):
+        return lambda value: "[" + ",".join(str(float(item)) for item in value) + "]"
+
+
+class AiContextEmbedding(Base):
+    __tablename__ = "ai_context_embeddings"
+    __table_args__ = (CheckConstraint("vector_dims(embedding) > 0", name="ck_ai_context_embeddings_dimension"),)
+    chunk_id: Mapped[UUID] = mapped_column(ForeignKey("ai_context_chunks.id", ondelete="CASCADE"), primary_key=True)
+    model_id: Mapped[UUID] = mapped_column(ForeignKey("ai_models.id", ondelete="RESTRICT"), primary_key=True)
+    model_identity: Mapped[str] = mapped_column(CHAR(64), primary_key=True)
+    embedding: Mapped[list[float]] = mapped_column(ContextVectorType())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, server_default=func.now())

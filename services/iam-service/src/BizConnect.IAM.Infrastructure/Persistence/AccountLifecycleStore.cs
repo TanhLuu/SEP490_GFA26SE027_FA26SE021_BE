@@ -41,6 +41,15 @@ public sealed class AccountLifecycleStore(IAMDbContext db, IntegrationContext? i
     public Task<Account?> FindAccountAsync(Guid accountId, CancellationToken ct)
         => db.Accounts.AsNoTracking().SingleOrDefaultAsync(x => x.AccountId == accountId, ct);
 
+    public Task<bool> WasProvisionedAsAssociationAdministratorAsync(Guid accountId, CancellationToken ct)
+        // Only evidence committed by the trusted Platform provisioning path identifies an AA.
+        // An ordinary staff invitation must never be interpreted as ASSOCIATION_ADMIN.
+        => db.InboxMessages.AsNoTracking().AnyAsync(x =>
+            x.EventType == "platform.association-administrator-created.v1"
+            && x.ProducerService == "platform-tenant-service" && x.PayloadVersion == 1
+            && x.AggregateType == "Tenant" && x.Status == InboxMessageStatus.PROCESSED
+            && x.Payload.RootElement.GetProperty("AccountId").GetString() == accountId.ToString(), ct);
+
     public async Task<Account?> LockAccountAsync(Guid accountId, CancellationToken ct)
     {
         // All account security workflows take this lock first. Subsequent statements use

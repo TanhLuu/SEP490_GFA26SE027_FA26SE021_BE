@@ -5,10 +5,8 @@ namespace BizConnect.PlatformTenant.Application.Abstractions;
 public interface ISupportRepository
 {
     Task<SupportRequestResponse> CreateAsync(Guid tenantId, Guid requesterId, CreateSupportRequest request, DateTimeOffset now, CancellationToken cancellationToken);
-    Task<IReadOnlyList<SupportRequestResponse>> GetTenantRequestsAsync(Guid tenantId, CancellationToken cancellationToken);
     Task<SupportRequestResponse?> GetTenantRequestAsync(Guid tenantId, Guid requestId, CancellationToken cancellationToken);
     Task<SupportRequestResponse> CancelAsync(Guid tenantId, Guid requestId, CancellationToken cancellationToken);
-    Task<IReadOnlyList<SupportRequestResponse>> GetAllAsync(CancellationToken cancellationToken);
     Task<SupportRequestResponse?> GetByIdAsync(Guid requestId, CancellationToken cancellationToken);
     Task<SupportRequestResponse> StartAsync(Guid requestId, CancellationToken cancellationToken);
     Task<SupportRequestResponse> ResolveAsync(Guid requestId, DateTimeOffset now, CancellationToken cancellationToken);

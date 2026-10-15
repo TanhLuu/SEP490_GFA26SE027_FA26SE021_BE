@@ -21,7 +21,7 @@ public sealed class AdminTenantSetup(PlatformTenantDbContext db, ICurrentAccount
         ValidateEmail(request.ContactEmail); ValidateEmail(request.AdministratorEmail);
         // Validate domain data before provisioning IAM. Request identity also fences retries across the two services.
         var tenantId = request.ClientRequestId;
-        var candidate = AssociationRegistration.CreateDraft(Guid.NewGuid(), request.LegalName, request.ShortName,
+        var candidate = AssociationRegistration.CreatePendingAssignment(Guid.NewGuid(), request.LegalName, request.ShortName,
             request.ContactEmail, request.ContactPhone, request.AddressText, request.AdministratorName,
             request.AdministratorEmail.Trim().ToLowerInvariant(), null, clock.GetUtcNow());
         var existing = await db.AssociationRegistrations.AsNoTracking().SingleOrDefaultAsync(r => r.ApprovedTenantId == tenantId, ct);
@@ -30,7 +30,7 @@ public sealed class AdminTenantSetup(PlatformTenantDbContext db, ICurrentAccount
             if (existing.LegalName != candidate.LegalName || existing.RepresentativeEmail != candidate.RepresentativeEmail
                 || existing.ContactEmail != candidate.ContactEmail || existing.ShortName != candidate.ShortName
                 || existing.ContactPhone != candidate.ContactPhone || existing.AddressText != candidate.AddressText
-                || existing.RepresentativeName != candidate.RepresentativeName || existing.ReviewedByAccountId != actorId)
+                || existing.RepresentativeName != candidate.RepresentativeName || existing.EstablishedByAccountId != actorId)
                 throw new ConflictException("ClientRequestId was already used with different association details.");
         }
         using var provisioningHttp = httpClients.CreateClient("IamAdministratorProvisioning");
@@ -43,7 +43,7 @@ public sealed class AdminTenantSetup(PlatformTenantDbContext db, ICurrentAccount
         existing = await db.AssociationRegistrations.AsNoTracking().SingleOrDefaultAsync(r => r.ApprovedTenantId == tenantId, ct);
         if (existing is not null) return new(tenantId, existing.AssociationRegistrationId, account.AccountId, account.EmailAccepted);
         var now = clock.GetUtcNow();
-        var registration = AssociationRegistration.CreateDraft(account.AccountId, candidate.LegalName, candidate.ShortName,
+        var registration = AssociationRegistration.CreatePendingAssignment(account.AccountId, candidate.LegalName, candidate.ShortName,
             candidate.ContactEmail, candidate.ContactPhone, candidate.AddressText, candidate.RepresentativeName,
             candidate.RepresentativeEmail, null, now);
         registration.EstablishBySuperAdmin(tenantId, actorId, now);
@@ -66,7 +66,7 @@ public sealed class AdminTenantSetup(PlatformTenantDbContext db, ICurrentAccount
         var registration = await db.AssociationRegistrations.FromSqlInterpolated(
             $"SELECT * FROM association_registrations WHERE association_registration_id = {registrationId} FOR UPDATE").SingleOrDefaultAsync(ct);
         if (registration is null || registration.SubmittedByAccountId != actor.AccountId) throw new NotFoundException("Association was not found.");
-        if (registration.Status != AssociationRegistrationStatus.APPROVED || registration.ApprovedTenantId is not { } tenantId)
+        if (registration.Status != AssociationRegistrationStatus.ESTABLISHED || registration.ApprovedTenantId is not { } tenantId)
             throw new ConflictException("Association must have been created by Super Admin.");
         var tenant = await db.Tenants.FromSqlInterpolated($"SELECT * FROM tenants WHERE tenant_id = {tenantId} FOR UPDATE").SingleAsync(ct);
         if (tenant.Status != TenantStatus.PENDING) throw new ConflictException("Initial plan selection requires a pending tenant.");

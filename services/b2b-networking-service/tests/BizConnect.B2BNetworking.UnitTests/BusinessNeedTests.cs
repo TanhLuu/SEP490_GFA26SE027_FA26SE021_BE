@@ -23,7 +23,7 @@ public sealed class BusinessNeedTests
             var scoped = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(), Details("ASSOCIATION_SCOPED"), [scope, scope], Now);
             Assert.Single(scoped.Scopes);
             foreach (var invalid in new[] { Details() with { Title = " " }, Details() with { Title = new string('a', 251) },
-                Details() with { Description = "" }, Details() with { NeedType = "SELL" }, Details("CONNECTED_ONLY"),
+                Details() with { Description = "" }, Details() with { NeedType = "FIND_PARTNER" }, Details("CONNECTED_ONLY"),
                 Details() with { ValidFrom = Now, ValidUntil = Now } })
                 Assert.Throws<BusinessNeedRuleViolation>(() => BusinessNeedPolicy.Validate(invalid, []));
             Assert.Throws<BusinessNeedRuleViolation>(() => BusinessNeedPolicy.Validate(Details(), [Guid.Empty]));

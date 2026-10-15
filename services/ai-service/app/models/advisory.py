@@ -38,12 +38,16 @@ class AiEngagementAnalysis(Base):
     __table_args__ = (
         UniqueConstraint("execution_id", name="uq_ai_engagement_analyses_execution"),
         Index("uq_ai_engagement_analyses_idempotency", "tenant_id", "subject_type", "external_subject_id", "idempotency_key", unique=True, postgresql_where=text("idempotency_key IS NOT NULL")),
+        Index("ix_ai_engagement_analyses_cache", "tenant_id", "subject_type", "external_subject_id", "cache_fingerprint", "cache_expires_at", postgresql_where=text("cache_fingerprint IS NOT NULL")),
+        CheckConstraint("(cache_fingerprint IS NULL AND cache_expires_at IS NULL) OR (cache_fingerprint IS NOT NULL AND cache_fingerprint ~ '^[0-9a-f]{64}$' AND cache_expires_at IS NOT NULL)", name="ck_ai_engagement_analyses_cache"),
+        CheckConstraint("request_fingerprint IS NULL OR request_fingerprint ~ '^[0-9a-f]{64}$'", name="ck_ai_engagement_analyses_request_hash"),
         CheckConstraint("btrim(subject_type) <> '' AND btrim(external_subject_id) <> '' AND btrim(subject_version) <> ''", name="ck_ai_engagement_analyses_subject"),
         CheckConstraint("input_fingerprint ~ '^[0-9a-f]{64}$'", name="ck_ai_engagement_analyses_input_hash"),
         CheckConstraint("context_fingerprint ~ '^[0-9a-f]{64}$'", name="ck_ai_engagement_analyses_context_hash"),
         CheckConstraint("rationale_sha256 ~ '^[0-9a-f]{64}$'", name="ck_ai_engagement_analyses_output_hash"),
-        CheckConstraint("retrieved_chunk_count >= 1 OR (retrieved_chunk_count = 0 AND prompt_key = 'engagement-risk-v1')", name="ck_ai_engagement_analyses_chunks"),
-        CheckConstraint("(prompt_key <> 'engagement-risk-v1' AND numeric_score IS NULL AND risk_level IS NULL AND membership_id IS NULL) OR (prompt_key = 'engagement-risk-v1' AND numeric_score IS NOT NULL AND numeric_score BETWEEN 0 AND 100 AND membership_id IS NOT NULL AND risk_level IS NOT NULL AND ((numeric_score >= 70 AND risk_level = 'LOW') OR (numeric_score >= 40 AND numeric_score < 70 AND risk_level = 'MEDIUM') OR (numeric_score < 40 AND risk_level = 'HIGH')))", name="ck_ai_engagement_analyses_risk"),
+        CheckConstraint("retrieved_chunk_count >= 1 OR (retrieved_chunk_count = 0 AND prompt_key IN ('engagement-risk-v1', 'engagement-risk-v2', 'engagement-risk-v3'))", name="ck_ai_engagement_analyses_chunks"),
+        # v2 thresholds are caller policy data, so only the structured shape is enforced for it.
+        CheckConstraint("(prompt_key NOT IN ('engagement-risk-v1', 'engagement-risk-v2', 'engagement-risk-v3') AND numeric_score IS NULL AND risk_level IS NULL AND membership_id IS NULL) OR (prompt_key = 'engagement-risk-v1' AND numeric_score IS NOT NULL AND numeric_score BETWEEN 0 AND 100 AND membership_id IS NOT NULL AND risk_level IS NOT NULL AND ((numeric_score >= 70 AND risk_level = 'LOW') OR (numeric_score >= 40 AND numeric_score < 70 AND risk_level = 'MEDIUM') OR (numeric_score < 40 AND risk_level = 'HIGH'))) OR (prompt_key = 'engagement-risk-v2' AND numeric_score IS NOT NULL AND numeric_score BETWEEN 0 AND 100 AND membership_id IS NOT NULL AND risk_level IS NOT NULL AND risk_level IN ('LOW', 'MEDIUM', 'HIGH')) OR (prompt_key = 'engagement-risk-v3' AND risk_level IS NOT NULL AND membership_id IS NOT NULL AND available_points IS NOT NULL AND available_points >= 0 AND ((numeric_score IS NULL AND risk_level = 'UNKNOWN') OR (numeric_score IS NOT NULL AND numeric_score BETWEEN 0 AND 100 AND risk_level IN ('LOW', 'MEDIUM', 'HIGH'))))", name="ck_ai_engagement_analyses_risk"),
         CheckConstraint("prompt_key ~ '[^[:space:]]' AND prompt_version ~ '[^[:space:]]'", name="ck_ai_engagement_analyses_prompt"),
         CheckConstraint("engagement_level IN ('LOW','MEDIUM','HIGH','UNKNOWN')", name="ck_ai_engagement_analyses_level"),
         CheckConstraint("rationale_text ~ '[^[:space:]]' AND char_length(rationale_text) <= 8000", name="ck_ai_engagement_analyses_text"),
@@ -67,3 +71,7 @@ class AiEngagementAnalysis(Base):
     membership_id: Mapped[UUID | None] = mapped_column(Uuid)  # External metadata, no FK.
     numeric_score: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
     risk_level: Mapped[str | None] = mapped_column(String(16))
+    available_points: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    request_fingerprint: Mapped[str | None] = mapped_column(CHAR(64))
+    cache_fingerprint: Mapped[str | None] = mapped_column(CHAR(64))
+    cache_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

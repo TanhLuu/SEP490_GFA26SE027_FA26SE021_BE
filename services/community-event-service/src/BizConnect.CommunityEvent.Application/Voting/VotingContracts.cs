@@ -10,8 +10,7 @@ public sealed record VotingWriteRequest(string Title, DateTimeOffset OpensAt, Da
     public VotingConfiguration Configuration() => new(Title, Description, OpensAt, ClosesAt, ResultVisibility,
         DecisionRule, ThresholdPercent, Options);
 }
-public sealed record VotingEligibilityRequest(IReadOnlyList<Guid>? MembershipTierIds = null,
-    IReadOnlyList<Guid>? OrganizationUnitIds = null)
+public sealed record VotingEligibilityRequest(IReadOnlyList<Guid>? MembershipPackageIds = null)
 {
     public VotingEligibilityRequest ValidatedCopy()
     {
@@ -20,7 +19,7 @@ public sealed record VotingEligibilityRequest(IReadOnlyList<Guid>? MembershipTie
             if (ids?.Count > 100 || ids?.Contains(Guid.Empty) == true) throw new ArgumentException("Invalid eligibility criteria.");
             return (ids ?? []).Distinct().ToArray();
         }
-        return new(Copy(MembershipTierIds), Copy(OrganizationUnitIds));
+        return new(Copy(MembershipPackageIds));
     }
 }
 public sealed record CastVoteRequest(Guid VotingOptionId);

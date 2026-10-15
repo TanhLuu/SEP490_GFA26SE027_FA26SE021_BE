@@ -1,12 +1,8 @@
 namespace BizConnect.PlatformTenant.Domain.Enums;
 
+// Internal allocation state, distinct from the operational Tenant lifecycle.
 public enum AssociationRegistrationStatus
 {
-    DRAFT,
-    SUBMITTED,
-    UNDER_REVIEW,
-    NEED_MORE_INFO,
-    APPROVED,
-    REJECTED,
-    WITHDRAWN
+    PENDING_CREATION,
+    ESTABLISHED
 }

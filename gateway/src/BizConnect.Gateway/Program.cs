@@ -48,6 +48,7 @@ app.UseCors(GatewayCorsPolicy.Name);
 app.Use(async (context, next) =>
 {
     PublicProxyHeaderPolicy.Sanitize(context.Request.Headers);
+    PublicProxyHeaderPolicy.ForwardClientIp(context);
     context.Response.OnStarting(() =>
     {
         PublicProxyHeaderPolicy.SanitizeResponse(context.Response.Headers);
@@ -62,6 +63,8 @@ app.UseHealthChecks("/health/ready");
 // semantics even when the shared public-proxy quota is exhausted.
 if (trafficPolicy.RateLimitingEnabled)
     app.UseWhen(context => trafficPolicy.IsProxyRequest(context.Request.Path), branch => branch.UseRateLimiter());
+// Realtime hubs (B2B chat, notifications) are proxied as WebSockets by the dedicated "/hubs" routes.
+app.UseWebSockets();
 await app.UseOcelot();
 await app.RunAsync();
 

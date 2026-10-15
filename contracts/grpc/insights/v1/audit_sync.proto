@@ -55,6 +55,8 @@ message OwnerEvidenceItem {
   string actor_id = 11;
   string correlation_id = 12;
   string occurred_at = 13;
+  // Originating user request, never the sync worker's connection address.
+  string ip_address = 14;
 }
 
 message GetEvidencePageResponse {

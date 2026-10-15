@@ -422,6 +422,7 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
                     b.HasIndex("NotificationTopicId");
 
                     b.HasIndex("SourceService", "SourceEventId")
+                        .IsUnique()
                         .HasFilter("source_event_id IS NOT NULL");
 
                     b.HasIndex("TenantId", "CreatedAt");
@@ -530,7 +531,7 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("notification_recipient_id");
 
-                    b.Property<Guid?>("AccountId")
+                    b.Property<Guid>("AccountId")
                         .HasColumnType("uuid")
                         .HasColumnName("account_id");
 
@@ -553,10 +554,6 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
                         .HasColumnName("read_at");
 
                     b.HasKey("NotificationRecipientId");
-
-                    b.HasIndex("NotificationId")
-                        .IsUnique()
-                        .HasFilter("account_id IS NULL");
 
                     b.HasIndex("AccountId", "InAppStatus");
 

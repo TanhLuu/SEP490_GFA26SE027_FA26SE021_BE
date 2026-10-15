@@ -6,7 +6,7 @@ namespace BizConnect.CommunityEvent.Application.Events.Commands.HandleEventFeeIn
 // Trusted integration ingress only; never mapped to a public controller.
 public sealed record HandleEventFeeInvoiceRejectedCommand(EventFeeNotice Notice) : IRequest;
 
-public sealed class HandleEventFeeInvoiceRejectedCommandHandler(EventFeeInboxProcessor inbox) : IRequestHandler<HandleEventFeeInvoiceRejectedCommand>
+public sealed class HandleEventFeeInvoiceRejectedCommandHandler(EventFeeInboxProcessor inbox, TimeProvider clock) : IRequestHandler<HandleEventFeeInvoiceRejectedCommand>
 {
     public Task Handle(HandleEventFeeInvoiceRejectedCommand message, CancellationToken ct)
     {
@@ -14,6 +14,7 @@ public sealed class HandleEventFeeInvoiceRejectedCommandHandler(EventFeeInboxPro
         return inbox.ProcessAsync(notice, "EventFeeInvoiceRejected", (e, registration) =>
         {
             if (registration.BillingInvoiceId is not null || registration.Status is not ("PENDING_PAYMENT" or "CANCELLED")) throw new ConflictException();
+            registration.CancelFailedPayment(clock.GetUtcNow());
             return Task.CompletedTask;
         }, ct);
     }

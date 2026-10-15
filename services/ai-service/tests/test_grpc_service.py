@@ -1,5 +1,5 @@
 """Actual grpc.aio rejection must abort before a handler or database is reached."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
@@ -70,37 +70,6 @@ async def test_valid_entitlement_reaches_shared_handler_and_conflict_does_not_be
     with pytest.raises(grpc.aio.AioRpcError) as error:
         await invoke(settings, tokens, "SyncEntitlements", request, metadata)
     assert error.value.code() == grpc.StatusCode.FAILED_PRECONDITION
-
-
-@pytest.mark.parametrize("fault", [None, "scope", "tenant", "company", "body_headers"])
-async def test_insights_scope_tenant_company_and_idempotency_are_bound(tmp_path, monkeypatch, fault):
-    tokens = ServiceTokens(tmp_path / "key.pem", subject="insights-audit-service")
-    settings = tokens.settings(AI_INSIGHTS_ENGAGEMENT_KEY_ID=tokens.kid)
-    tenant, company, member = uuid4(), uuid4(), uuid4()
-    now = datetime.now(timezone.utc)
-    request = pb.AnalyzeEngagementRiskRequest(tenant_id=str(tenant), company_id=str(company), membership_id=str(member),
-        membership_active=True, attended_events=2, responded_surveys=3, window_start=(now-timedelta(days=30)).isoformat(),
-        window_end=now.isoformat(), membership_captured_at=now.isoformat(), activity_captured_at=now.isoformat())
-    claims = {"scope":"ai.engagement.analyze", "tenant":str(tenant), "company_id":str(company)}
-    if fault == "scope": claims.pop("scope")
-    if fault == "tenant": claims["tenant"] = str(uuid4())
-    if fault == "company": claims["company_id"] = str(uuid4())
-    if fault == "body_headers": request.idempotency_key = "different"
-    handle = AsyncMock(return_value=SimpleNamespace(tenant_id=tenant, company_id=company, membership_id=member, score=80,
-        risk_level="LOW", explanation_summary="Controlled metadata", calculated_at=now, calculation_version="engagement-risk-v1",
-        analysis_id=uuid4(), duplicate=False))
-    factory = MagicMock(return_value=SimpleNamespace(handle=handle))
-    monkeypatch.setattr("app.grpc_server.AnalyzeRiskCommandHandler", factory)
-    metadata = [("authorization", "Bearer " + tokens.token(changes=claims)), ("x-correlation-id", str(uuid4())), ("idempotency-key", "stable-request")]
-    if fault:
-        with pytest.raises(grpc.aio.AioRpcError) as error:
-            await invoke(settings, tokens, "AnalyzeEngagementRisk", request, metadata)
-        assert error.value.code() in (grpc.StatusCode.PERMISSION_DENIED, grpc.StatusCode.INVALID_ARGUMENT)
-        factory.assert_not_called()
-    else:
-        result = await invoke(settings, tokens, "AnalyzeEngagementRisk", request, metadata)
-        assert result.tenant_id == str(tenant) and result.company_id == str(company)
-        assert handle.await_args.args[0].idempotency_key == "stable-request"
 
 
 async def test_company_sync_uses_company_identity_and_existing_projection(tmp_path, monkeypatch):

@@ -46,4 +46,20 @@ public sealed class PackageAccessTests
         await export.Handle(new(tenant, Guid.NewGuid(), true), _ => Task.FromResult<ExportStatus>(null!), default);
         Assert.Equal(["REPORT_EXPORT"], policy.Calls);
     }
+
+    [Fact]
+    public async Task NarrativeQueueAndStatusAuthorizeLocallyWithoutOwnerServiceCalls()
+    {
+        var tenant = Guid.NewGuid(); var policy = new Policy { Denied = "AI_ACCESS" };
+        var actor = new Actor(Guid.NewGuid(), tenant, "ASSOCIATION_ADMIN", new HashSet<string> { "INSIGHTS_REPORT_READ" });
+        var behavior = new InsightsPackageBehavior<QueueEngagementNarrative, EngagementNarrativeJobView>(actor, policy);
+        var request = new QueueEngagementNarrative(tenant, Guid.NewGuid(), Guid.NewGuid());
+        var called = false;
+        await behavior.Handle(request, _ => { called = true; return Task.FromResult<EngagementNarrativeJobView>(null!); }, default);
+        Assert.True(called); Assert.Empty(policy.Calls);
+        await Assert.ThrowsAsync<InsightsFailure>(() => behavior.Handle(request with { TenantId = Guid.NewGuid() }, _ => Task.FromResult<EngagementNarrativeJobView>(null!), default));
+        var status = new InsightsPackageBehavior<GetEngagementNarrativeJob, EngagementNarrativeJobView>(actor, policy);
+        await status.Handle(new(tenant, Guid.NewGuid()), _ => Task.FromResult<EngagementNarrativeJobView>(null!), default);
+        Assert.Empty(policy.Calls);
+    }
 }

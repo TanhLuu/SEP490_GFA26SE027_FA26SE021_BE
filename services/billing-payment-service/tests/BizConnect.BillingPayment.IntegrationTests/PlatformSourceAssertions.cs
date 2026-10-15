@@ -12,7 +12,7 @@ public sealed class PlatformSourceAssertions(PostgreSqlFixture fixture)
         await using var database = await fixture.CreateDatabaseAsync();
         using var company = new ServiceTokens();
         using var platform = new ServiceTokens();
-        using var provider = new MoMoFixture();
+        using var provider = new PayOsFixture();
         var settings = platform.Settings.ToDictionary(x => x.Key.Replace("BillingServiceAuthentication:", "BillingPlatformServiceAuthentication:"), x => x.Value);
         await using var api = new PaymentApi(database, provider, company, settings);
         const string route = "/api/internal/billing/platform-subscription-invoices";

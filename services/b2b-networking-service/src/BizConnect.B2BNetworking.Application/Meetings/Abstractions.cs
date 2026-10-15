@@ -37,12 +37,14 @@ public sealed record MeetingView(Guid MeetingId, Guid ConnectionId, string Title
         x.LocationText, x.MeetingUrl, x.StartsAt, x.EndsAt, x.Status, x.CreatedByAccountId, x.CreatedAt, x.Version);
 }
 public sealed record MeetingParticipantView(Guid MeetingParticipantId, Guid MeetingId, Guid CompanyId, Guid AccountId,
-    string ResponseStatus, DateTimeOffset? RespondedAt);
+    string ResponseStatus, DateTimeOffset? RespondedAt, string? AccountName = null, string? CompanyName = null);
 public sealed record MeetingHistoryView(Guid MeetingHistoryId, Guid MeetingId, string EventType, string? Details,
     Guid? ChangedByAccountId, DateTimeOffset OccurredAt);
 public sealed record MeetingDetailView(MeetingView Meeting, IReadOnlyList<MeetingParticipantView> Participants);
 public interface IMeetingRepository
 {
+    Task<IReadOnlyList<Guid>> TenantContextsAsync(Guid connection, CancellationToken ct) =>
+        Task.FromException<IReadOnlyList<Guid>>(new RequestFailure(503, "MEETING_CONTEXT_UNAVAILABLE"));
     Task<Connection?> ConnectionAsync(Guid company, Guid id, CancellationToken ct);
     Task<Meeting?> GetAsync(Guid company, Guid id, CancellationToken ct);
     Task<List<MeetingParticipant>> ParticipantsAsync(Guid id, CancellationToken ct);

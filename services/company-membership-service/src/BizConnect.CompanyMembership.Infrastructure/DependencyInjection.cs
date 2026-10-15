@@ -14,6 +14,9 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         services.AddDbContext<CompanyMembershipDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<Application.Business.ICompanyStore, Business.CompanyStore>();
+        services.AddSingleton(new Application.Business.MembershipBenefitClock(TimeZoneInfo.FindSystemTimeZoneById(
+            configuration["MembershipBenefits:TimeZone"] ?? throw new InvalidOperationException("MembershipBenefits:TimeZone must be configured."))));
+        services.AddHostedService<Business.MembershipTermExpiryWorker>();
         services.AddScoped<Application.Business.MembershipQuotaGuard>();
         services.AddScoped<Application.Business.IPlatformMembershipQuota>(provider =>
             new Business.PlatformMembershipQuotaClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
@@ -23,7 +26,31 @@ public static class DependencyInjection
         services.AddSingleton<Application.Business.IDocumentStorage, Business.DevelopmentDocumentStorage>();
         services.AddScoped<Application.Features.Community.Queries.ICommunityLookupReader, Business.CommunityLookupReader>();
         services.AddScoped<Application.Business.IAiMembershipSnapshotSource, Business.AiMembershipSnapshotSource>();
+        services.AddScoped<Application.Business.IAiAssistantClient>(provider =>
+            new Business.AiAssistantClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            { Timeout = TimeSpan.FromSeconds(65), MaxResponseContentBufferSize = 1048576 }, configuration,
+                provider.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>(), provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<Application.Business.ICompanyStore>()));
+        var knowledgeOptions = new Application.Business.AssociationKnowledgeOptions(
+            configuration.GetValue<long>("AssociationKnowledge:MaxFileBytes"),
+            configuration.GetValue<int>("AssociationKnowledge:MaxDocumentsPerTenant"),
+            configuration.GetSection("AssociationKnowledge:AllowedFileTypes").Get<string[]>() ?? [],
+            configuration.GetValue<long>("AssociationKnowledge:RequestOverheadBytes"),
+            TimeSpan.FromSeconds(configuration.GetValue<int>("AssociationKnowledge:ProcessingLeaseSeconds")),
+            configuration.GetValue<int>("AssociationKnowledge:MaxPages"));
+        if (knowledgeOptions.MaxFileBytes <= 0 || knowledgeOptions.MaxDocumentsPerTenant <= 0
+            || knowledgeOptions.RequestOverheadBytes <= 0 || knowledgeOptions.ProcessingLease <= TimeSpan.Zero || knowledgeOptions.MaxPages <= 0
+            || knowledgeOptions.AllowedFileTypes.Count == 0 || knowledgeOptions.AllowedFileTypes.Any(x => !x.StartsWith('.'))
+            || configuration.GetValue<int>("AssociationKnowledge:AiTimeoutSeconds") <= 0)
+            throw new InvalidOperationException("AssociationKnowledge upload settings must be configured.");
+        services.AddSingleton(knowledgeOptions);
+        services.AddScoped<Application.Business.IAiKnowledgeClient>(provider =>
+            new Business.AiKnowledgeClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            { Timeout = TimeSpan.FromSeconds(configuration.GetValue<int>("AssociationKnowledge:AiTimeoutSeconds")),
+                MaxResponseContentBufferSize = 65536 }, configuration,
+                provider.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>(), provider.GetRequiredService<TimeProvider>()));
         services.AddScoped<Application.Business.AiContextSync>();
+        services.AddHostedService<Business.AiMembershipSyncWorker>();
         services.AddScoped<Application.Business.IAiMembershipProjectionClient>(provider =>
             new Business.AiMembershipProjectionClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 16384 }, configuration,
@@ -48,6 +75,14 @@ public static class DependencyInjection
         services.AddScoped<Delivery.MembershipInvitationEmailDispatcher>();
         services.AddScoped<Application.Business.IMembershipInvitationDelivery>(provider => provider.GetRequiredService<Delivery.MembershipInvitationEmailDispatcher>());
         services.AddHostedService<Delivery.MembershipInvitationEmailWorker>();
+        // Business Owner notifications (in-app + renewal reminder email) from committed membership facts.
+        services.AddScoped<Application.Business.IMembershipNotificationSender>(provider =>
+            new Business.NotificationMembershipEventsClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+            { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 16384 }, configuration,
+                provider.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>()));
+        services.AddScoped<Delivery.MembershipNotificationDispatcher>();
+        services.AddScoped<Delivery.MembershipRenewalReminderScanner>();
+        services.AddHostedService<Delivery.MembershipNotificationWorker>();
         services.AddScoped<Delivery.CompanyOwnerOutboxDispatcher>();
         services.AddHostedService<Delivery.CompanyOwnerOutboxWorker>();
         services.AddHealthChecks().AddCheck<Delivery.CompanyReadiness>("company_readiness", tags: ["ready"]);
@@ -62,6 +97,10 @@ public static class DependencyInjection
             { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 262144 }, configuration["IamApi:BaseUrl"], configuration));
         services.AddScoped<BizConnect.CompanyMembership.Application.Features.B2B.IB2BSnapshotReader, BizConnect.CompanyMembership.Infrastructure.Business.B2BSnapshotReader>();
         services.AddScoped<BizConnect.CompanyMembership.Application.Insights.IInsightsReader,Persistence.InsightsReader>();
+        services.AddScoped<BizConnect.CompanyMembership.Application.PublicLanding.IPublicLandingReader,Persistence.PublicLandingReader>();
+        services.AddScoped<Persistence.EngagementSignalReader>();
+        services.AddScoped<BizConnect.CompanyMembership.Application.Insights.IEngagementSignalReader>(sp=>sp.GetRequiredService<Persistence.EngagementSignalReader>());
+        services.AddScoped<BizConnect.CompanyMembership.Application.Insights.IEngagementMemberReader>(sp=>sp.GetRequiredService<Persistence.EngagementSignalReader>());
         return services;
     }
 }

@@ -54,5 +54,14 @@ public sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .HasDatabaseName("ux_tenants_tenant_code");
         builder.HasIndex(tenant => tenant.Status)
             .HasDatabaseName("ix_tenants_status");
+        builder.Property(tenant => tenant.Subdomain)
+            .HasColumnName("subdomain")
+            .HasMaxLength(63);
+        builder.HasIndex(tenant => tenant.Subdomain)
+            .IsUnique()
+            .HasFilter("subdomain IS NOT NULL")
+            .HasDatabaseName("ux_tenants_subdomain");
+        builder.ToTable(table => table.HasCheckConstraint("ck_tenants_subdomain",
+            "subdomain IS NULL OR subdomain ~ '^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$'"));
     }
 }

@@ -38,18 +38,9 @@ public sealed partial class AdministrationWorkflowTests
         var inputs = BootstrapInputs();
         var normalized = inputs.Email;
         inputs.Email = " " + inputs.Email.ToUpperInvariant() + " ";
-        // Start the real hosted bootstrap with catalog seeding explicitly disabled on this host;
-        // bootstrap still reuses/awaits the canonical seeder before assignment.
-        using var bootstrapped = api.WithWebHostBuilder(builder =>
-        {
-            builder.UseSetting("AuthorizationSeed:Enabled", "false");
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<BootstrapSuperAdminOptions>();
-                services.AddSingleton(inputs);
-            });
-        });
-        using var client = bootstrapped.CreateClient();
+        // A normal API host never provisions an operator account, even when old startup flags exist.
+        using var client = api.CreateClient();
+        Assert.Equal(BootstrapSuperAdminResult.Created, await Bootstrap(inputs));
         await using var db = fixture.CreateContext();
         var account = await db.Accounts.AsNoTracking().SingleAsync();
         var state = await db.AccountSecurityStates.AsNoTracking().SingleAsync();
@@ -65,7 +56,7 @@ public sealed partial class AdministrationWorkflowTests
         Assert.Equal("ASPNETCORE_IDENTITY_PBKDF2_V3", credential.Algorithm);
         Assert.Equal(PasswordVerification.Success, await Service(sp => Task.FromResult(sp.GetRequiredService<IPasswordHasher>().Verify(credential.PasswordHash, inputs.InitialPassword))));
         Assert.Equal(PasswordVerification.Failed, await Service(sp => Task.FromResult(sp.GetRequiredService<IPasswordHasher>().Verify(credential.PasswordHash, inputs.InitialPassword.Trim()))));
-        Assert.False(credential.MustChangePassword); // No first-login change-password gate exists.
+        Assert.True(credential.MustChangePassword);
         Assert.Equal("SUPER_ADMIN", role.Code);
         Assert.Equal(RoleType.SYSTEM, role.RoleType);
         Assert.Equal(OwnerScopeType.PLATFORM, role.OwnerScopeType);
@@ -90,10 +81,18 @@ public sealed partial class AdministrationWorkflowTests
         using var login = await client.PostAsJsonAsync("/api/auth/login", new { email = normalized, password = inputs.InitialPassword });
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         var challenge = (await login.Content.ReadFromJsonAsync<MfaChallengeResult>())!;
-        Assert.Equal("MFA_ENROLLMENT_REQUIRED", challenge.AuthenticationStatus);
+        Assert.Equal("PASSWORD_CHANGE_REQUIRED", challenge.AuthenticationStatus);
         client.DefaultRequestHeaders.Authorization = new("Bearer", challenge.MfaChallengeToken);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/admin/accounts")).StatusCode);
         client.DefaultRequestHeaders.Authorization = null;
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/mfa/enroll/totp/setup", new { challengeToken = challenge.MfaChallengeToken })).StatusCode);
+        var newPassword = "New-Aa1!" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/auth/initial-password", new { challengeToken = challenge.MfaChallengeToken, newPassword })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/initial-password", new { challengeToken = challenge.MfaChallengeToken, newPassword })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/login", new { email = normalized, password = inputs.InitialPassword })).StatusCode);
+        using var relogin = await client.PostAsJsonAsync("/api/auth/login", new { email = normalized, password = newPassword });
+        challenge = (await relogin.Content.ReadFromJsonAsync<MfaChallengeResult>())!;
+        Assert.Equal("MFA_ENROLLMENT_REQUIRED", challenge.AuthenticationStatus);
         using var setupResponse = await client.PostAsJsonAsync("/api/auth/mfa/enroll/totp/setup", new { challengeToken = challenge.MfaChallengeToken });
         Assert.Equal(HttpStatusCode.OK, setupResponse.StatusCode);
         var setup = (await setupResponse.Content.ReadFromJsonAsync<MfaSetupResult>())!;
@@ -104,10 +103,10 @@ public sealed partial class AdministrationWorkflowTests
         client.DefaultRequestHeaders.Authorization = new("Bearer", enrollment.Tokens.AccessToken);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/admin/accounts")).StatusCode);
         var persistedFactor = await db.MfaFactors.AsNoTracking().SingleAsync();
-        var persistedSession = await db.Sessions.AsNoTracking().SingleAsync();
+        var persistedSession = await db.Sessions.AsNoTracking().SingleAsync(x => x.RevokedAt == null);
         Assert.Equal(BootstrapSuperAdminResult.ExistingAdmin, await Bootstrap(changedInputs));
         Assert.Equal(persistedFactor.SecretCiphertext, (await db.MfaFactors.AsNoTracking().SingleAsync()).SecretCiphertext);
-        Assert.Equal(persistedSession.RevokedAt, (await db.Sessions.AsNoTracking().SingleAsync()).RevokedAt);
+        Assert.Equal(persistedSession.RevokedAt, (await db.Sessions.AsNoTracking().SingleAsync(x => x.SessionId == persistedSession.SessionId)).RevokedAt);
         var serialized = JsonSerializer.Serialize(new { account, state, credential, assignment, events = await db.OutboxMessages.AsNoTracking().ToListAsync() });
         Assert.DoesNotContain(inputs.InitialPassword, serialized);
         Assert.All(api.Logs.Entries, entry => Assert.DoesNotContain(inputs.InitialPassword, entry));

@@ -13,11 +13,6 @@ namespace BizConnect.IAM.UnitTests;
 
 public sealed class MediatRSmokeTests
 {
-    private sealed class NoRelationship : IScopeRelationshipValidator
-    {
-        public Task<bool> IsUnitWithinTenantAsync(Guid unit, Guid tenant, CancellationToken ct) => Task.FromResult(false);
-    }
-
     [Fact]
     public async Task AddApplication_RegistersMediatR_AndDispatchesCommandToHandler()
     {
@@ -44,7 +39,6 @@ public sealed class MediatRSmokeTests
         services.AddSingleton<IAccountLifecycleStore>(accounts);
         services.AddSingleton<IScopedAuthorizationService>(authorization);
         services.AddSingleton<ICurrentAccount>(actor);
-        services.AddSingleton<IScopeRelationshipValidator>(new NoRelationship());
         services.AddSingleton<TimeProvider>(new FixedClock());
 
         var provider = services.BuildServiceProvider();

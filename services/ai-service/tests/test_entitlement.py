@@ -113,12 +113,16 @@ async def test_missing_false_expired_and_future_denied_before_reservation_provid
             await configure_provider(db, server, tenant)
             async with db.sessions.begin() as session:
                 await session.execute(delete(AiEntitlementProjection))
-            budget = TokenBudget(db, app.state.settings); before = await budget.usage(tenant)
+            budget = TokenBudget(db, app.state.settings)
+            # Token counters only: ingesting a package policy legitimately flips policy_configured.
+            async def counters():
+                return {k: v for k, v in (await budget.usage(tenant)).items() if k != "policy_configured"}
+            before = await counters()
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
                 async def denied():
                     response = await client.post(PLAN, json={"tenant_id":str(tenant), "objective":"ERP workshop"}, headers=headers(keys))
                     assert response.status_code == 403 and response.json()["code"] == "AI_ENTITLEMENT_DENIED"
-                    assert not server.calls and await budget.usage(tenant) == before
+                    assert not server.calls and await counters() == before
                     async with db.sessions() as session:
                         assert await session.scalar(select(func.count()).select_from(AiExecution)) == 0
                         assert await session.scalar(select(func.count()).select_from(AiTokenBudgetReservation)) == 0

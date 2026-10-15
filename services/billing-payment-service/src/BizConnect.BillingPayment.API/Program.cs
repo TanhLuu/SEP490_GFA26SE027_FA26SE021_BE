@@ -42,11 +42,5 @@ app.MapGrpcService<BizConnect.BillingPayment.API.GrpcServices.GrpcInsightsSyncSe
 app.MapControllers();
 app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = entry => entry.Tags.Contains("readiness") });
-// Explicit Development opt-in only. Schema deployment remains separate; this never migrates a database.
-if(app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("DevelopmentSeed:Enabled"))
-{
-    await using var scope=app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<IDevelopmentDataSeeder>().SeedAsync(true,true,app.Lifetime.ApplicationStopping);
-}
 app.Run();
 public partial class Program { }

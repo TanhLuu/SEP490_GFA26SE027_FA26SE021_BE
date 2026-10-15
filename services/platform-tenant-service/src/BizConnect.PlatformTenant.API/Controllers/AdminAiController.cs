@@ -12,6 +12,9 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 public sealed class AdminAiController(IMediator mediator) : ControllerBase
 {
     private string Correlation => HttpContext.TraceIdentifier;
+    [HttpGet("providers/{code}/available-models")]
+    public async Task<ActionResult<AiAvailableModelsResponse>> AvailableModels(string code, CancellationToken ct) =>
+        Ok(await mediator.Send(new AiAdminQuery(AiAdminOperation.AvailableModels, null, Correlation, code), ct));
     [HttpDelete("providers/{code}")]
     public async Task<ActionResult<AiDeletionResponse>> DeleteProvider(string code, CancellationToken ct) =>
         Ok(await mediator.Send(new AiAdminCommand(AiAdminOperation.DeleteProvider, code, null, new { }, Correlation), ct));
@@ -21,6 +24,12 @@ public sealed class AdminAiController(IMediator mediator) : ControllerBase
     [HttpGet("statistics")]
     public async Task<ActionResult<AiStatistics>> Statistics(CancellationToken ct) =>
         Ok(await mediator.Send(new AiAdminQuery(AiAdminOperation.Statistics, null, Correlation), ct));
+    [HttpGet("adapters")]
+    public async Task<ActionResult<IReadOnlyList<AiAdapterResponse>>> Adapters(CancellationToken ct) =>
+        Ok(await mediator.Send(new AiAdminQuery(AiAdminOperation.Adapters, null, Correlation), ct));
+    [HttpPost("entitlements/sync")]
+    public async Task<ActionResult<AiEntitlementResyncResponse>> SyncEntitlements([FromQuery] Guid? tenantId, CancellationToken ct) =>
+        Ok(await mediator.Send(new AiEntitlementResyncCommand(tenantId), ct));
     [HttpGet("providers")]
     public async Task<ActionResult<IReadOnlyList<AiProviderResponse>>> Providers(CancellationToken ct) =>
         Ok(await mediator.Send(new AiAdminQuery(AiAdminOperation.Providers, null, Correlation), ct));

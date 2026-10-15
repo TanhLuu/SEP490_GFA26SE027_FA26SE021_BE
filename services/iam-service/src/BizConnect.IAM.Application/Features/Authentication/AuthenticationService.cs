@@ -78,13 +78,14 @@ public sealed class AuthenticationService(IAccountLifecycleStore accounts, IAuth
             }
             security.Succeed(state, now);
             var requirement = await mfa.EvaluateAsync(account.AccountId, now, cancel);
-            if (requirement.Requirement != MfaRequirement.None)
+            if (credential.MustChangePassword || requirement.Requirement != MfaRequirement.None)
             {
                 var pending = new Session { SessionId = Guid.NewGuid(), AccountId = account.AccountId,
                     DeviceId = device?.DeviceId, IpAddress = ip, CreatedAt = now, LastSeenAt = now,
                     IdleExpiresAt = now + totp.MfaChallengeLifetime, AbsoluteExpiresAt = now + totp.MfaChallengeLifetime };
                 store.Add(pending);
                 return new Outcome(challenges.Issue(account.AccountId, pending.SessionId, state.SecurityStamp,
+                    credential.MustChangePassword ? "PASSWORD_CHANGE" :
                     requirement.Requirement == MfaRequirement.EnrollmentRequired ? "MFA_ENROLL" : "MFA_VERIFY", now), null);
             }
             return new Outcome(IssueSession(account, state, device, ip, now), null);
@@ -134,9 +135,10 @@ public sealed class AuthenticationService(IAccountLifecycleStore accounts, IAuth
                 await store.RevokeAsync(owner.Value, session.SessionId, null, "REFRESH_TOKEN_REUSE", now, cancel);
                 return new Outcome(null, InvalidRefresh());
             }
+            var credential = await accounts.CredentialAsync(owner.Value, cancel);
             var state = await accounts.SecurityAsync(owner.Value, cancel);
             var device = session.DeviceId is { } id ? await store.DeviceAsync(owner.Value, id, cancel) : null;
-            if (state is null || account.Status != AccountStatus.ACTIVE || account.EmailVerifiedAt is null ||
+            if (credential is null || credential.MustChangePassword || state is null || account.Status != AccountStatus.ACTIVE || account.EmailVerifiedAt is null ||
                 token.RevokedAt is not null || token.ExpiresAt <= now || session.RevokedAt is not null ||
                 session.IdleExpiresAt <= now || session.AbsoluteExpiresAt <= now ||
                 (session.DeviceId is not null && (device is null || device.RevokedAt is not null)))

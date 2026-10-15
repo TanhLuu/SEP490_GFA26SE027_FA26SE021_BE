@@ -67,17 +67,9 @@ public enum MembershipApplicationStatus
 {
     DRAFT,
     SUBMITTED,
-    NEED_MORE_INFO,
     APPROVED,
     REJECTED,
     WITHDRAWN
-}
-
-public enum InformationRequestStatus
-{
-    OPEN,
-    RESPONDED,
-    CLOSED
 }
 
 public enum MembershipInvitationStatus
@@ -107,8 +99,8 @@ public enum MembershipStatus
 
 public enum MembershipChangeRequestType
 {
-    UPGRADE_TIER,
-    DOWNGRADE_TIER,
+    UPGRADE_PACKAGE, // Read historical requests only; new purchases use package subscriptions.
+    DOWNGRADE_PACKAGE,
     LEAVE_ASSOCIATION,
     REACTIVATE
 }
@@ -119,19 +111,6 @@ public enum MembershipChangeRequestStatus
     APPROVED,
     REJECTED,
     CANCELLED
-}
-
-public enum OrganizationUnitStatus
-{
-    ACTIVE,
-    INACTIVE,
-    ARCHIVED
-}
-
-public enum OrganizationUnitMembershipStatus
-{
-    ACTIVE,
-    LEFT
 }
 
 public enum InboxStatus
@@ -154,10 +133,4 @@ public enum MemberOfferStatus
     ACTIVE,
     EXPIRED,
     ARCHIVED
-}
-
-public enum RequirementType
-{
-    INFORMATION,
-    DOCUMENT
 }

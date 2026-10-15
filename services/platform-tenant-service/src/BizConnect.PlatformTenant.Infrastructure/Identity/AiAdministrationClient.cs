@@ -34,6 +34,8 @@ public sealed class AiAdministrationClient(HttpClient http, IConfiguration confi
             AiAdminOperation.DeleteProvider => ($"providers/{Uri.EscapeDataString(code!)}", typeof(AiDeletionResponse)),
             AiAdminOperation.DeleteModel => ($"models/{Uri.EscapeDataString(code!)}?provider_code={Uri.EscapeDataString(((AiModelConnectionRequest)body!).ProviderCode)}", typeof(AiDeletionResponse)),
             AiAdminOperation.TokenUsage => ($"tenants/{tenant:D}/token-usage", typeof(AiTokenUsage)),
+            AiAdminOperation.Adapters => ("adapters", typeof(AiAdapterResponse[])),
+            AiAdminOperation.AvailableModels => ($"providers/{Uri.EscapeDataString(code!)}/available-models", typeof(AiAvailableModelsResponse)),
             _ => throw new AiAdministrationFailure(400, "AI_ADMIN_INVALID_OPERATION")
         };
         try
@@ -72,6 +74,8 @@ public sealed class AiAdministrationClient(HttpClient http, IConfiguration confi
             {
                 var error = json.RootElement.TryGetProperty("code", out var value) ? value.GetString() : null;
                 var status = (int)response.StatusCode;
+                // Deployment misconfiguration the administrator must see verbatim.
+                if (status == 503 && error == "AI_CREDENTIAL_ENCRYPTION_UNAVAILABLE") throw new AiAdministrationFailure(503, error);
                 if (status is 401 or 403 || status >= 500) throw new AiAdministrationFailure(503, "AI_ADMIN_UNAVAILABLE");
                 throw new AiAdministrationFailure(status is 400 or 404 or 409 or 422 or 429 ? status : 503,
                     error is not null && Regex.IsMatch(error, "^AI_[A-Z0-9_]{1,100}$") ? error : "AI_ADMIN_REJECTED");

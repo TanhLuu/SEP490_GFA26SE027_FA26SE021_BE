@@ -42,10 +42,15 @@ public sealed class MessagingRepository(B2BNetworkingDbContext db) : IMessagingR
         var partner = await db.MessageReceipts.AsNoTracking().Where(x => sentIds.Contains(x.MessageId))
             .GroupBy(x => x.MessageId).Select(g => new { MessageId = g.Key,
                 DeliveredAt = g.Min(x => x.DeliveredAt), ReadAt = g.Min(x => x.ReadAt) }).ToDictionaryAsync(x => x.MessageId, ct);
+        var senderIds = messages.Select(x => x.SenderAccountId).Distinct().ToArray();
+        var senderCompanies = messages.Select(x => x.SenderCompanyId).Distinct().ToArray();
+        var cards = await db.BusinessCards.AsNoTracking().Where(c => senderIds.Contains(c.OwnerAccountId) && senderCompanies.Contains(c.CompanyId) && c.Status == "ACTIVE")
+            .OrderByDescending(c => c.IssuedAt).ToListAsync(ct);
+        var names = cards.GroupBy(c => (c.OwnerAccountId, c.CompanyId)).ToDictionary(g => g.Key, g => g.First().DisplayName);
         var fileLookup = files.ToLookup(x => x.MessageId); var receiptLookup = receipts.ToDictionary(x => x.MessageId);
         return new(messages.Select(x => MessageView.From(x, fileLookup[x.MessageId].Select(AttachmentView.From).ToArray(),
             receiptLookup.TryGetValue(x.MessageId, out var receipt) ? new(receipt.DeliveredAt, receipt.ReadAt) : null,
-            partner.TryGetValue(x.MessageId, out var status) ? new(status.DeliveredAt, status.ReadAt) : null)).ToArray(), page, size, count);
+            partner.TryGetValue(x.MessageId, out var status) ? new(status.DeliveredAt, status.ReadAt) : null) with { SenderName = names.GetValueOrDefault((x.SenderAccountId, x.SenderCompanyId)) }).ToArray(), page, size, count);
     }
     public Task<int> UnreadAsync(Guid company, Guid account, CancellationToken ct) =>
         db.Messages.AsNoTracking().Where(m => m.SenderCompanyId != company && m.DeletedAt == null &&

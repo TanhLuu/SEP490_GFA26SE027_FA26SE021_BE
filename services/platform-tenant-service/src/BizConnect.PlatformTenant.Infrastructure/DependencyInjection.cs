@@ -89,6 +89,8 @@ public static class DependencyInjection
         services.AddScoped<IPlatformListQueries, PlatformListQueries>();
         services.AddScoped<ITenantActivationRepository, TenantActivationRepository>();
         services.AddScoped<ITenantWorkspaceRepository, TenantWorkspaceRepository>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.TenantSites.ITenantSiteStore, TenantSiteStore>();
+        services.AddSingleton<BizConnect.PlatformTenant.Application.TenantSites.ITenantSiteSettings, ConfiguredTenantSiteSettings>();
         services.AddScoped<ITenantOperationalGate, TenantOperationalGate>();
         services.AddScoped<OutboxMessageRepository>();
         services.AddScoped<IOutboxMessageRepository>(p => p.GetRequiredService<OutboxMessageRepository>());
@@ -114,6 +116,7 @@ public static class DependencyInjection
         services.AddSingleton(Delivery.RabbitMqOptions.Read(configuration));
         services.AddHostedService<Delivery.BillingInvoiceWorker>();
         services.AddHostedService<SubscriptionTermWorker>();
+        services.AddHostedService<AiEntitlementSyncWorker>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.B2B.IReferralCapabilityReader, BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories.ReferralCapabilityReader>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Insights.IInsightsReader,Persistence.InsightsReader>();
         return services;

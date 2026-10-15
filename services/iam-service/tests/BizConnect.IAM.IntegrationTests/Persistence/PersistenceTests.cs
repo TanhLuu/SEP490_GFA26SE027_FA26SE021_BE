@@ -21,7 +21,7 @@ public sealed class PersistenceTests(PostgresFixture fixture, ITestOutputHelper 
         "account", "account_security_state", "password_credential", "account_action_token",
         "device", "session", "refresh_token", "mfa_factor", "mfa_recovery_code", "role",
         "permission", "permission_scope", "role_permission", "account_role_assignment",
-        "access_invitation", "inbox_message", "outbox_message"
+        "inbox_message", "outbox_message"
     ];
 
 [Fact]
@@ -33,7 +33,7 @@ public async Task Migration_creates_exact_schema_and_physical_constraints()
     Assert.Equal(ExpectedTables.Order(), tables.Where(t => t != "__EFMigrationsHistory").Order());
     Assert.Contains("__EFMigrationsHistory", tables);
     Assert.DoesNotContain(tables, t => t.StartsWith("AspNet"));
-    Assert.Equal(2, (await db.Database.GetAppliedMigrationsAsync()).Count());
+    Assert.Equal(db.Database.GetMigrations().Count(), (await db.Database.GetAppliedMigrationsAsync()).Count());
     Assert.False(db.Database.HasPendingModelChanges());
     // Verify security-critical indexes and restrictive references rather than every ordinary column.
     var fks = await db.Database.SqlQueryRaw<ForeignKeyInfo>("""
@@ -44,7 +44,7 @@ public async Task Migration_creates_exact_schema_and_physical_constraints()
             JOIN pg_class p ON p.oid = c.confrelid JOIN pg_namespace pn ON pn.oid = p.relnamespace
             WHERE c.contype = 'f' AND n.nspname = current_schema()
             """).ToListAsync();
-    Assert.Equal(23, fks.Count);
+    Assert.Equal(20, fks.Count);
     Assert.All(fks, fk =>
     {
         Assert.Equal(fixture.Schema, fk.PrincipalSchema);
@@ -70,10 +70,10 @@ public async Task Migration_creates_exact_schema_and_physical_constraints()
             JOIN pg_namespace n ON n.oid = t.relnamespace
             WHERE n.nspname = current_schema() AND t.relname <> '__EFMigrationsHistory'
             """).ToListAsync();
-    Assert.Equal(17, constraints.Count(c => c.Type == "p"));
-    Assert.Equal(27, constraints.Count(c => c.Type == "c"));
+    Assert.Equal(16, constraints.Count(c => c.Type == "p"));
+    Assert.DoesNotContain(constraints, c => c.Name.StartsWith("ck_access_"));
     Assert.All(constraints, c => Assert.Matches("^[a-z0-9_]+$", c.Name));
-    output.WriteLine($"Verified 17 business tables, 23 restrictive FKs, 27 checks in {fixture.Schema}.");
+    output.WriteLine($"Verified 16 business tables and 20 restrictive FKs in {fixture.Schema}.");
     await VerifyUpgradeAndConflictGuard();
 }
 
@@ -104,7 +104,7 @@ public async Task Migration_creates_exact_schema_and_physical_constraints()
             await db.SaveChangesAsync();
             await migrator.MigrateAsync();
             await new AuthorizationSeeder(db, TimeProvider.System).SeedAsync();
-            Assert.Equal(2, (await db.Database.GetAppliedMigrationsAsync()).Count());
+            Assert.Equal(db.Database.GetMigrations().Count(), (await db.Database.GetAppliedMigrationsAsync()).Count());
             Assert.Equal(3, await db.RolePermissions.CountAsync(p => p.RoleId == business.RoleId));
             Assert.Equal(2, await db.AccountRoleAssignments.CountAsync(a => a.AccountId == account.AccountId));
             Assert.False(db.Database.HasPendingModelChanges());
@@ -113,10 +113,6 @@ public async Task Migration_creates_exact_schema_and_physical_constraints()
             var companyRole = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
             Assert.Equal("23514", ((PostgresException)companyRole.InnerException!).SqlState);
             db.ChangeTracker.Clear();
-            var invite = TestData.Invitation(account.AccountId, custom.RoleId); invite.TargetScopeType = AccessInvitationTargetScopeType.COMPANY;
-            db.AccessInvitations.Add(invite);
-            var companyInvite = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
-            Assert.Equal("23514", ((PostgresException)companyInvite.InnerException!).SqlState);
         }
         finally { await isolated.DisposeAsync(); }
     }

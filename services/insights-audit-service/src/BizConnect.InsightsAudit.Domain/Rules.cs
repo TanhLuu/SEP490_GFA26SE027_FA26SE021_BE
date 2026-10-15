@@ -6,6 +6,13 @@ public sealed class InsightsFailure(int status, string code) : Exception(code)
 }
 public static class ReportingRules
 {
+    public static string? NormalizeIpAddress(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return null;
+        Require(value.Length <= 45 && System.Net.IPAddress.TryParse(value, out _), "INVALID_EVIDENCE");
+        var address = System.Net.IPAddress.Parse(value);
+        return address.IsIPv4MappedToIPv6 ? address.MapToIPv4().ToString() : address.ToString();
+    }
     public static void Require(bool condition, string code = "INVALID_FILTER", int status = 400)
     { if (!condition) throw new InsightsFailure(status, code); }
     public static void Period(DateTimeOffset start, DateTimeOffset end)

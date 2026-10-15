@@ -17,6 +17,9 @@ public sealed class SuperAdminBootstrapService(BootstrapSuperAdminOptions option
         // Check globally before reading/validating creation inputs. MFA-less existing admins also count.
         if (await guard.HasUsableSuperAdminAsync(now, cancel)) return BootstrapSuperAdminResult.ExistingAdmin;
         if (!options.Enabled) return BootstrapSuperAdminResult.Disabled;
+        // Bootstrap is initial installation, not a recovery path for disabled/revoked administrators.
+        if (await guard.HasAnySuperAdminAssignmentAsync(cancel))
+            throw new InvalidOperationException("SUPER_ADMIN bootstrap refused: an administrator assignment already exists. Use the controlled account recovery process.");
         options.Validate(policy);
         var email = AccountValidation.Email(options.Email);
         if (await accounts.FindByEmailAsync(email, cancel) is not null)
@@ -33,7 +36,7 @@ public sealed class SuperAdminBootstrapService(BootstrapSuperAdminOptions option
             new PasswordCredential
             {
                 AccountId = account.AccountId, PasswordHash = passwords.HashPassword(options.InitialPassword), Algorithm = passwords.Algorithm,
-                PasswordChangedAt = now, CredentialVersion = 1, MustChangePassword = false
+                PasswordChangedAt = now, CredentialVersion = 1, MustChangePassword = true
             });
         // The trusted grant service must see/lock the new account. This flush does not commit;
         // failure during grant rolls back account, credential, security state and events together.

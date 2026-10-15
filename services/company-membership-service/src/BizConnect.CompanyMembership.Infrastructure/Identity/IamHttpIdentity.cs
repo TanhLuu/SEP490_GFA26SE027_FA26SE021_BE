@@ -60,7 +60,7 @@ public sealed class IamHttpIdentity(HttpClient client, string? baseUrl, IConfigu
     {
         await tokens.AccountAsync(bearer, ct);
         Rules.Require(scopeType == "PLATFORM" && scopeId is null ||
-            scopeType is "TENANT" or "COMPANY" or "UNIT" && scopeId is not null && scopeId != Guid.Empty,
+            scopeType is "TENANT" or "COMPANY" && scopeId is not null && scopeId != Guid.Empty,
             403, "SYSTEM_ROLE_SCOPE_REQUIRED");
 
         using var channel = GrpcChannel.ForAddress(BaseUri(), new GrpcChannelOptions { HttpClient = client, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(client.MaxResponseContentBufferSize, 1048576) });
@@ -146,7 +146,7 @@ public sealed class IamHttpIdentity(HttpClient client, string? baseUrl, IConfigu
     {
         await tokens.AccountAsync(bearer, ct);
         Rules.Require(scopeType == "PLATFORM" && scopeId is null ||
-            scopeType is "TENANT" or "COMPANY" or "UNIT" && scopeId is not null && scopeId != Guid.Empty,
+            scopeType is "TENANT" or "COMPANY" && scopeId is not null && scopeId != Guid.Empty,
             403, "SYSTEM_ROLE_SCOPE_REQUIRED");
         var path = "/api/accounts/me/permissions?scopeType=" + scopeType + (scopeId is null ? "" : "&scopeId=" + scopeId.Value.ToString("D"));
         using var json = await GetAsync(bearer, path, ct);

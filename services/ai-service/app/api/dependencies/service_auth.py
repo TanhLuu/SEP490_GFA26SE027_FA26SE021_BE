@@ -57,7 +57,7 @@ async def require_service_call(request: Request, credentials: HTTPAuthorizationC
     if credentials is None or len(request.headers.getlist("Authorization")) != 1:
         raise AuthError("AI_AUTH_INVALID_TOKEN", 401)
     subject = request.app.state.service_verifier.verify(credentials.credentials)
-    if request.url.path == "/internal/ai/entitlements":
+    if request.url.path in {"/internal/ai/entitlements", "/internal/ai/association-profiles"}:
         if subject != "platform-tenant-service":
             raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403)
         # Bind this writer to its dedicated trusted key, not merely to a claimed
@@ -69,7 +69,41 @@ async def require_service_call(request: Request, credentials: HTTPAuthorizationC
         if jwt.get_unverified_header(credentials.credentials).get("kid") != kid:
             raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403)
     trusted_tenant = None
-    if request.url.path == "/internal/ai/engagement/risk":
+    context_path = request.url.path.startswith("/internal/ai/context/")
+    company_scoped = subject == "company-membership-service" and (
+        context_path or request.url.path.startswith("/internal/ai/conversations") or request.url.path == "/internal/ai/assistant/answer")
+    if context_path:
+        writers = {item.strip() for item in request.app.state.settings.context_writer_service_subjects.split(",") if item.strip()}
+        if subject not in writers:
+            raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403)
+    if context_path or company_scoped:
+        import jwt
+        from uuid import UUID
+        claims = jwt.decode(credentials.credentials, options={"verify_signature": False})
+        if company_scoped:
+            kid = request.app.state.settings.company_context_key_id
+            if not kid or kid not in request.app.state.service_verifier.keys:
+                raise AuthError("AI_AUTH_CONFIGURATION_INVALID", 503)
+            if jwt.get_unverified_header(credentials.credentials).get("kid") != kid:
+                raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403)
+        try:
+            trusted_tenant = str(UUID(claims["tenant_id"]))
+            if UUID(trusted_tenant).int == 0:
+                raise ValueError
+        except (KeyError, ValueError, TypeError, AttributeError):
+            raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403) from None
+        # Multipart is checked after its bounded parser; JSON is already bounded by middleware.
+        if request.method not in {"GET", "HEAD"} and request.url.path != UPLOAD_PATH:
+            try:
+                body = await request.json()
+                if str(UUID(body["tenant_id"])) != trusted_tenant:
+                    raise ValueError
+                if context_path and body.get("source_type") == request.app.state.settings.association_document_source_type:
+                    if subject != "company-membership-service" or body.get("external_source_id") != trusted_tenant:
+                        raise ValueError
+            except (KeyError, ValueError, TypeError, AttributeError):
+                raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403) from None
+    if request.url.path in {"/internal/ai/engagement/risk/v2", "/internal/ai/engagement/analyze"}:
         import jwt
         from uuid import UUID
         kid = request.app.state.settings.insights_engagement_key_id
@@ -85,6 +119,14 @@ async def require_service_call(request: Request, credentials: HTTPAuthorizationC
                 raise ValueError("Invalid scope")
         except (KeyError, ValueError, TypeError, AttributeError):
             raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403) from None
+        if request.url.path == "/internal/ai/engagement/risk/v2" and "company_id" in claims:
+            try:
+                body = await request.json()
+                company = UUID(claims["company_id"])
+                if company.int == 0 or company != UUID(body["company_id"]):
+                    raise ValueError("Invalid company")
+            except (KeyError, ValueError, TypeError, AttributeError):
+                raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403) from None
         single_header(request, "Idempotency-Key", True)
     if request.url.path.startswith("/internal/ai/admin/"):
         require_admin_subject(request, subject)

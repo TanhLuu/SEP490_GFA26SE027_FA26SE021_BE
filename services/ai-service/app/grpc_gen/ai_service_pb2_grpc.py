@@ -49,11 +49,6 @@ class AiInternalServiceStub:
                 request_serializer=app_dot_grpc__gen_dot_ai__service__pb2.ProposeEventPlanRequest.SerializeToString,
                 response_deserializer=app_dot_grpc__gen_dot_ai__service__pb2.ProposeEventPlanResponse.FromString,
                 _registered_method=True)
-        self.AnalyzeEngagementRisk = channel.unary_unary(
-                '/bizconnect.ai.v1.AiInternalService/AnalyzeEngagementRisk',
-                request_serializer=app_dot_grpc__gen_dot_ai__service__pb2.AnalyzeEngagementRiskRequest.SerializeToString,
-                response_deserializer=app_dot_grpc__gen_dot_ai__service__pb2.AnalyzeEngagementRiskResponse.FromString,
-                _registered_method=True)
 
 
 class AiInternalServiceServicer:
@@ -77,12 +72,6 @@ class AiInternalServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
-    def AnalyzeEngagementRisk(self, request, context):
-        """Missing associated documentation comment in .proto file."""
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
 
 def add_AiInternalServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -100,11 +89,6 @@ def add_AiInternalServiceServicer_to_server(servicer, server):
                     servicer.ProposeEventPlan,
                     request_deserializer=app_dot_grpc__gen_dot_ai__service__pb2.ProposeEventPlanRequest.FromString,
                     response_serializer=app_dot_grpc__gen_dot_ai__service__pb2.ProposeEventPlanResponse.SerializeToString,
-            ),
-            'AnalyzeEngagementRisk': grpc.unary_unary_rpc_method_handler(
-                    servicer.AnalyzeEngagementRisk,
-                    request_deserializer=app_dot_grpc__gen_dot_ai__service__pb2.AnalyzeEngagementRiskRequest.FromString,
-                    response_serializer=app_dot_grpc__gen_dot_ai__service__pb2.AnalyzeEngagementRiskResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -188,33 +172,6 @@ class AiInternalService:
             '/bizconnect.ai.v1.AiInternalService/ProposeEventPlan',
             app_dot_grpc__gen_dot_ai__service__pb2.ProposeEventPlanRequest.SerializeToString,
             app_dot_grpc__gen_dot_ai__service__pb2.ProposeEventPlanResponse.FromString,
-            options,
-            channel_credentials,
-            insecure,
-            call_credentials,
-            compression,
-            wait_for_ready,
-            timeout,
-            metadata,
-            _registered_method=True)
-
-    @staticmethod
-    def AnalyzeEngagementRisk(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(
-            request,
-            target,
-            '/bizconnect.ai.v1.AiInternalService/AnalyzeEngagementRisk',
-            app_dot_grpc__gen_dot_ai__service__pb2.AnalyzeEngagementRiskRequest.SerializeToString,
-            app_dot_grpc__gen_dot_ai__service__pb2.AnalyzeEngagementRiskResponse.FromString,
             options,
             channel_credentials,
             insecure,

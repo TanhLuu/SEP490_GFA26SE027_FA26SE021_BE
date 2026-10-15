@@ -19,12 +19,25 @@ def entitled_projection(tenant, revision=1, provider_code="local", model_code="c
         ai_token_policy=dict(max_output_tokens=output, daily_total_token_budget=None, monthly_total_token_budget=None))
 
 
-async def configure_provider(database, server, *tenants, secret_reference=None):
+def seal_api_key(provider, api_key):
+    """Store an administrator-style sealed key on a flushed provider row."""
+    from app.core.config import Settings
+    from app.services.provider_credentials import ProviderCredentials
+    if api_key is None:
+        provider.credential_ciphertext = provider.credential_key_version = None
+        return
+    provider.credential_ciphertext, provider.credential_key_version = ProviderCredentials(
+        Settings(AI_ENVIRONMENT="Test")).protect(provider.id, api_key)
+    provider.credential_updated_at = utc_now()
+
+
+async def configure_provider(database, server, *tenants, api_key=None):
     async with database.sessions.begin() as session:
         provider = AiProvider(code="advisory-"+uuid4().hex, display_name="Controlled", provider_kind="LOCAL",
-            base_url=server.base_url, is_enabled=True, secret_reference=secret_reference)
+            base_url=server.base_url, is_enabled=True)
         session.add(provider)
         await session.flush()
+        seal_api_key(provider, api_key)
         model = AiModel(provider_id=provider.id, code="controlled", display_name="Controlled",
             provider_model_name="controlled-model", model_kind="CHAT", is_enabled=True)
         session.add(model)

@@ -43,22 +43,18 @@ public sealed class SecurityPolicyTests
                 Assert.Equal(type == expected, ScopeRules.SystemCompatible(code, new(type, type == ScopeType.PLATFORM ? null : Guid.NewGuid())));
     }
 
-    private sealed class NoRelationship : IScopeRelationshipValidator
-    { public Task<bool> IsUnitWithinTenantAsync(Guid unit, Guid tenant, CancellationToken ct) => Task.FromResult(false); }
-
-    [Fact] public async Task Custom_roles_reject_reserved_codes_cross_scope_and_unverified_inheritance()
+    [Fact] public async Task Custom_roles_reject_reserved_codes_and_cross_scope_targets()
     {
         Assert.Equal("FINANCE_01", ScopeRules.RoleCode(" finance_01 "));
         foreach (var code in new[] { "super_admin", " ASSOCIATION_ADMIN ", "business_owner", "", "a-b" })
             Assert.Throws<IamException>(() => ScopeRules.RoleCode(code));
-        var rules = new ScopeRules(new NoRelationship());
+        var rules = new ScopeRules();
         foreach (var owner in Enum.GetValues<OwnerScopeType>())
         {
             var id = Guid.NewGuid(); var target = owner == OwnerScopeType.TENANT ? ScopeType.TENANT : ScopeType.COMPANY;
             var role = new Role { Code = "STAFF", Name = "Staff", RoleType = RoleType.CUSTOM, OwnerScopeType = owner, OwnerScopeId = id };
             Assert.Equal(owner == OwnerScopeType.TENANT, await rules.CompatibleAsync(role, new(target, id), default));
             Assert.False(await rules.CompatibleAsync(role, new(target, Guid.NewGuid()), default));
-            Assert.False(await rules.CompatibleAsync(role, new(ScopeType.UNIT, Guid.NewGuid()), default));
         }
     }
 
@@ -78,7 +74,7 @@ public sealed class SecurityPolicyTests
         // Owning a PLATFORM-only permission cannot make it CUSTOM-assignable.
         var actor = new TestActor(Guid.NewGuid(), Guid.NewGuid());
         var authorization = new OwnedPermissions("iam.roles.read", "iam.roles.manage", "iam.role_permissions.manage", "iam.accounts.manage");
-        var service = new RoleManagementService(store, accounts, authorization, actor, new ScopeRules(new NoRelationship()), new FixedClock());
+        var service = new RoleManagementService(store, accounts, authorization, actor, new ScopeRules(), new FixedClock());
         var unowned = await Assert.ThrowsAsync<IamException>(() => service.ReplacePermissionsAsync(role.RoleId,
             new() { Version = role.Version, PermissionCodes = new() { "iam.role_assignments.manage" } }));
         Assert.Equal("FORBIDDEN", unowned.Code);

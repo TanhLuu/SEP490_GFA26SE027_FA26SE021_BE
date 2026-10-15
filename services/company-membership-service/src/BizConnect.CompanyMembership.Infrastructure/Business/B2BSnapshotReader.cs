@@ -32,7 +32,9 @@ public sealed class B2BSnapshotReader(CompanyMembershipDbContext db) : IB2BSnaps
             var caps = capabilities.Where(x => x.CompanyId == c.CompanyId).Select(x => new B2BCapability(x.CapabilityId,
                 x.VisibilityLevel is VisibilityLevel.PUBLIC or VisibilityLevel.ASSOCIATION_MEMBERS ? x.Name : "[redacted]",
                 x.VisibilityLevel is VisibilityLevel.PUBLIC or VisibilityLevel.ASSOCIATION_MEMBERS ? x.Description : "", Map(x.VisibilityLevel), x.Status.ToString())).ToArray();
-            var members = memberships.Where(x => x.CompanyId == c.CompanyId).Select(x => new B2BMembership(x.MembershipId, x.TenantId, x.TierId, x.Status.ToString(), x.Version, x.UpdatedAt)).ToArray();
+            // The expiry worker persists status and increments Version together. Never publish
+            // changing clock-derived content under the same projection source version.
+            var members = memberships.Where(x => x.CompanyId == c.CompanyId).Select(x => new B2BMembership(x.MembershipId, x.TenantId, x.PackageId, x.Status.ToString(), x.Version, x.UpdatedAt)).ToArray();
             if (i.Length > 100 || caps.Length > 1000 || members.Length > 1000) throw new BusinessException(503, "B2B_SNAPSHOT_TOO_LARGE");
             return new B2BCompanySnapshot(c.CompanyId, c.DisplayName, c.Description, c.LogoObjectKey, Map(visibility), c.Status.ToString(), c.Version, c.UpdatedAt, i, caps, members);
         }).ToArray();

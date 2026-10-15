@@ -11,10 +11,6 @@ public interface ITrustedNotificationIdentity
 {
     Task<ClaimsPrincipal?> Verify(HttpRequest request, CancellationToken ct);
 }
-public sealed class UnavailableNotificationIdentity : ITrustedNotificationIdentity
-{
-    public Task<ClaimsPrincipal?> Verify(HttpRequest request, CancellationToken ct) => Task.FromResult<ClaimsPrincipal?>(null);
-}
 public sealed class NotificationAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger, UrlEncoder encoder, ITrustedNotificationIdentity authority)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)

@@ -7,15 +7,17 @@ using BizConnect.InsightsAudit.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 var builder=WebApplication.CreateBuilder(args.Where(x=>x!="--sync-insights").ToArray());
+builder.Services.AddAuditForwarding(builder.Configuration);
 builder.WebHost.ConfigureKestrel(k=>k.Limits.MaxRequestBodySize=65536);
 builder.Services.AddControllers().AddJsonOptions(o=>o.JsonSerializerOptions.UnmappedMemberHandling=System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow);builder.Services.AddEndpointsApiExplorer();builder.Services.AddSwaggerGen(o=>{
     o.AddSecurityDefinition("Bearer",new Microsoft.OpenApi.Models.OpenApiSecurityScheme{Type=Microsoft.OpenApi.Models.SecuritySchemeType.Http,Scheme="bearer",BearerFormat="JWT"});
     o.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement{{new Microsoft.OpenApi.Models.OpenApiSecurityScheme{Reference=new(){Type=Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,Id="Bearer"}},Array.Empty<string>()}});
 });builder.Services.AddProblemDetails();
 builder.Services.AddApplication();builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddTrustedAuthentication();builder.Services.AddHostedService<ExportWorker>();builder.Services.AddHostedService<OwnerSyncWorker>();
+builder.Services.AddTrustedAuthentication();builder.Services.AddHostedService<ExportWorker>();builder.Services.AddHostedService<OwnerSyncWorker>();builder.Services.AddHostedService<EngagementAutomationWorker>();builder.Services.AddHostedService<EngagementNarrativeWorker>();
 builder.Services.AddHealthChecks().AddCheck<DatabaseReadiness>("owned_database",tags:["ready"]);
 var app=builder.Build();
+app.UseForwardedHeaders();
 if(args.Contains("database-migrate",StringComparer.Ordinal)) {
     using var scope=app.Services.CreateScope();await scope.ServiceProvider.GetRequiredService<InsightsAuditDbContext>().Database.MigrateAsync();await ((ReportingStore)scope.ServiceProvider.GetRequiredService<IReportingStore>()).SeedCatalogAsync(CancellationToken.None);return;
 }

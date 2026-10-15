@@ -1,0 +1,16 @@
+{
+  "benefits": [
+    { "code": "B2B_CONNECTION_REQUEST", "name": "Yêu cầu kết nối B2B", "description": "Số yêu cầu kết nối mới trong tháng.", "unit": "lượt", "measureKind": "COUNTER", "resetPeriod": "MONTH", "defaultWhenUnset": "UNLIMITED", "enforcedBy": "b2b-networking-service", "status": "ACTIVE", "displayOrder": 10, "createdAt": "2026-10-14T00:00:00Z", "updatedAt": "2026-10-14T00:00:00Z", "version": 0 },
+    { "code": "B2B_ACTIVE_BUSINESS_NEED", "name": "Bài đăng B2B đang mở", "description": "Số bài đăng B2B được mở cùng lúc trong mỗi hiệp hội; đóng bài sẽ trả lại suất.", "unit": "bài đăng", "measureKind": "CONCURRENT", "resetPeriod": "NONE", "defaultWhenUnset": "UNLIMITED", "enforcedBy": "b2b-networking-service", "status": "ACTIVE", "displayOrder": 20, "createdAt": "2026-10-14T00:00:00Z", "updatedAt": "2026-10-14T00:00:00Z", "version": 0 },
+    { "code": "B2B_MEETING_REQUEST", "name": "Yêu cầu lịch hẹn B2B", "description": "Số lịch hẹn mới trong tháng.", "unit": "lượt", "measureKind": "COUNTER", "resetPeriod": "MONTH", "defaultWhenUnset": "UNLIMITED", "enforcedBy": "b2b-networking-service", "status": "ACTIVE", "displayOrder": 30, "createdAt": "2026-10-14T00:00:00Z", "updatedAt": "2026-10-14T00:00:00Z", "version": 0 },
+    { "code": "AI_ASSISTANT_QUESTION", "name": "Câu hỏi trợ lý AI", "description": "Số câu hỏi gửi trợ lý AI trong tháng.", "unit": "câu hỏi", "measureKind": "COUNTER", "resetPeriod": "MONTH", "defaultWhenUnset": "UNLIMITED", "enforcedBy": "company-membership-service", "status": "ACTIVE", "displayOrder": 40, "createdAt": "2026-10-14T00:00:00Z", "updatedAt": "2026-10-14T00:00:00Z", "version": 0 }
+  ],
+  "categories": [
+    { "code": "CHARTER", "name": "Điều lệ", "status": "ACTIVE", "displayOrder": 10, "version": 0 },
+    { "code": "REGULATION", "name": "Quy chế", "status": "ACTIVE", "displayOrder": 20, "version": 0 },
+    { "code": "GUIDE", "name": "Hướng dẫn", "status": "ACTIVE", "displayOrder": 30, "version": 0 }
+  ],
+  "policies": [
+    { "scopeKey": "PLATFORM", "tenantId": null, "disclaimer": "Thông tin do trợ lý AI cung cấp chỉ để tham khảo. Vui lòng đối chiếu tài liệu chính thức và liên hệ hiệp hội khi cần xác nhận.", "noEvidenceMessage": "Không tìm thấy thông tin phù hợp trong tài liệu của hiệp hội. Vui lòng liên hệ hiệp hội để được hướng dẫn.", "updatedAt": "2026-10-14T00:00:00Z", "version": 0 }
+  ]
+}

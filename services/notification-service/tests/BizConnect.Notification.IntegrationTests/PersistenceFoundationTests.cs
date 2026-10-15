@@ -88,11 +88,11 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
         {
             await using var guarded = fixture.Context();
             var seed = Seed(guarded, environment, false, true);
-            await seed.SeedReferenceAsync(); await seed.SeedDevelopmentAsync();
+            await seed.SeedReferenceAsync();
             Assert.Empty(await guarded.NotificationTopics.ToListAsync());
         }
         await using (var disabled = fixture.Context())
-        { await Seed(disabled, "Development", false, false).SeedDevelopmentAsync(); Assert.Empty(await disabled.NotificationTopics.ToListAsync()); }
+        { await Seed(disabled, "Development", false, false).SeedReferenceAsync(); Assert.Empty(await disabled.NotificationTopics.ToListAsync()); }
         async Task RunReference()
         { await using var db = fixture.Context(); await Seed(db, "Production", true, false).SeedReferenceAsync(); }
         await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => RunReference()));
@@ -100,7 +100,7 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
         {
             Assert.Equal(5, await reference.NotificationTopics.CountAsync()); Assert.Equal(5, await reference.NotificationTemplates.CountAsync());
             Assert.Equal(6, await reference.NotificationTemplateVersions.CountAsync()); Assert.Single(await reference.NotificationProviders.ToListAsync());
-            await Seed(reference, "Development", true, true).SeedDevelopmentAsync();
+            await Seed(reference, "Development", true, true).SeedReferenceAsync();
         }
         await using (var edited = fixture.Context())
         {
@@ -116,11 +116,11 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
             await edited.SaveChangesAsync();
         }
         async Task Restart()
-        { await using var db = fixture.Context(); var seed = Seed(db, "Development", true, true); await seed.SeedReferenceAsync(); await seed.SeedDevelopmentAsync(); }
+        { await using var db = fixture.Context(); var seed = Seed(db, "Development", true, true); await seed.SeedReferenceAsync(); }
         await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Restart()));
         await using var after = fixture.Context();
-        Assert.Equal(6, await after.NotificationTopics.CountAsync()); Assert.Equal(6, await after.NotificationTemplates.CountAsync());
-        Assert.Equal(9, await after.NotificationTemplateVersions.CountAsync()); Assert.Single(await after.NotificationProviders.ToListAsync());
+        Assert.Equal(5, await after.NotificationTopics.CountAsync()); Assert.Equal(5, await after.NotificationTemplates.CountAsync());
+        Assert.Equal(7, await after.NotificationTemplateVersions.CountAsync()); Assert.Single(await after.NotificationProviders.ToListAsync());
         Assert.Equal("Admin body", (await after.NotificationTemplateVersions.SingleAsync(v => v.VersionNo == 1 && v.TemplateVersionId == Guid.Parse("64000000-0000-4000-8000-000000000001"))).BodyTemplate);
         Assert.Equal("Admin template", (await after.NotificationTemplates.SingleAsync(t => t.Code == "EMAIL_VERIFICATION_EMAIL")).Name);
         Assert.Equal(CatalogStatus.INACTIVE, (await after.NotificationTopics.SingleAsync(t => t.Code == "EMAIL_VERIFICATION")).Status);
@@ -151,7 +151,7 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
     { var error = await Assert.ThrowsAsync<PostgresException>(() => fixture.SqlAsync(sql, parameters)); Assert.Equal(state, error.SqlState); }
     internal static NotificationSeedService Seed(NotificationDbContext db, string environment, bool reference, bool development) => new(db,
         new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        { ["ReferenceSeed:Enabled"] = reference.ToString(), ["DevelopmentSeed:Enabled"] = development.ToString() }).Build(), new EnvironmentStub(environment), TimeProvider.System);
+        { ["ReferenceSeed:Enabled"] = reference.ToString() }).Build(), TimeProvider.System);
     private sealed class EnvironmentStub(string name) : IHostEnvironment
     { public string EnvironmentName { get; set; } = name; public string ApplicationName { get; set; } = "NotificationTests";
       public string ContentRootPath { get; set; } = ""; public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider(); }

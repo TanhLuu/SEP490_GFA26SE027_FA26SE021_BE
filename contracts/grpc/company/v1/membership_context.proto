@@ -21,8 +21,7 @@ message MembershipContextResponse {
   bool company_usable = 3;
   string membership_id = 4;
   bool active_membership = 5;
-  repeated string membership_tier_ids = 6;
-  repeated string organization_unit_ids = 7;
+  repeated string membership_package_ids = 6;
 }
 
 message TypedTargetItem {
@@ -48,8 +47,7 @@ message ValidateMembershipTargetsResponse {
 
 message CheckVotingEligibilityRequest {
   string tenant_id = 1;
-  repeated string membership_tier_ids = 2;
-  repeated string organization_unit_ids = 3;
+  repeated string membership_package_ids = 2;
 }
 
 message VotingEligibilityResponse {

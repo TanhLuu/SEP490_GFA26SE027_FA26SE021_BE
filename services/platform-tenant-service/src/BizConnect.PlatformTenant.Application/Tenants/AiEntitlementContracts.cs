@@ -18,7 +18,7 @@ public interface IAiEntitlementClient
     Task SendAsync(AiEntitlementSnapshot snapshot, CancellationToken ct);
 }
 
-public sealed record AiEntitlementSyncResult(int Sent, Guid? NextTenant);
+public sealed record AiEntitlementSyncResult(int Sent, Guid? NextTenant, int Failed = 0);
 
 public sealed class AiEntitlementSync(IAiEntitlementSource source, IAiEntitlementClient client)
 {
@@ -29,19 +29,29 @@ public sealed class AiEntitlementSync(IAiEntitlementSource source, IAiEntitlemen
         if (size is < 1 or > 200 || maxPages is < 1 or > 100 || afterTenant == Guid.Empty)
             throw new ArgumentException("Invalid reconciliation bounds.");
         var sent = 0;
+        var failed = 0;
         for (var page = 0; page < maxPages; page++)
         {
             var tenants = await source.PageAsync(afterTenant, size, ct);
             foreach (var tenant in tenants)
             {
-                // Evaluation commits before the HTTP call. Failure stops the page;
-                // repeating the previous cursor safely evaluates a newer snapshot.
-                await client.SendAsync(await source.EvaluateAsync(tenant, ct), ct);
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    await client.SendAsync(await source.EvaluateAsync(tenant, ct), ct);
+                    sent++;
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception)
+                {
+                    // One tenant must not starve other leases. The next full cycle
+                    // retries it. Report the count without signed-client details.
+                    failed++;
+                }
                 afterTenant = tenant;
-                sent++;
             }
-            if (tenants.Count < size) return new(sent, null);
+            if (tenants.Count < size) return new(sent, null, failed);
         }
-        return new(sent, afterTenant);
+        return new(sent, afterTenant, failed);
     }
 }

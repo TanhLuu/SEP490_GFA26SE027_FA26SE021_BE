@@ -1,0 +1,24 @@
+using MediatR;
+
+namespace BizConnect.CompanyMembership.Application.PublicLanding;
+
+/// <summary>A benefit a package includes; Limit null = unlimited. Names and units are catalog data.</summary>
+public sealed record PublicBenefitLimit(string Name, string Unit, long? Limit, string ResetPeriod);
+public sealed record PublicPackage(Guid PackageId, string Name, string? Description, decimal? Price, string? BillingCycle,
+    string Benefits, IReadOnlyList<PublicBenefitLimit> Limits);
+/// <summary>Only companies that chose a PUBLIC profile; nothing else about them.</summary>
+public sealed record PublicMember(Guid CompanyId, string DisplayName, string? WebsiteUrl);
+public sealed record PublicLandingView(Guid TenantId, IReadOnlyList<PublicPackage> Packages, int ActiveMemberCount,
+    IReadOnlyList<PublicMember> FeaturedMembers);
+
+/// <summary>Anonymous association portal data owned by Company: packages on sale, the active member count and consenting members.</summary>
+public interface IPublicLandingReader { Task<PublicLandingView> ReadAsync(Guid tenantId, int featuredLimit, CancellationToken ct); }
+
+public sealed record GetPublicLandingQuery(Guid TenantId, int FeaturedLimit) : IRequest<PublicLandingView>;
+
+public sealed class GetPublicLandingHandler(IPublicLandingReader reader) : IRequestHandler<GetPublicLandingQuery, PublicLandingView>
+{
+    public const int MaxFeatured = 24;
+    public Task<PublicLandingView> Handle(GetPublicLandingQuery request, CancellationToken ct) =>
+        reader.ReadAsync(request.TenantId, Math.Clamp(request.FeaturedLimit, 0, MaxFeatured), ct);
+}

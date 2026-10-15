@@ -139,7 +139,7 @@ public sealed class ProxyWorkflowTests(ITestOutputHelper output)
             Assert.Equal(status, response.StatusCode);
         }
         Assert.Equal(2, downstream.Requests.Count);
-        using var callback = await client.PostAsync("/billing-payment/api/billing/momo/ipn",
+        using var callback = await client.PostAsync("/billing-payment/api/billing/payos/webhook",
             new StringContent("{\"signedFixture\":true}"));
         Assert.Equal(HttpStatusCode.OK, callback.StatusCode);
         Assert.Equal(3, downstream.Requests.Count);

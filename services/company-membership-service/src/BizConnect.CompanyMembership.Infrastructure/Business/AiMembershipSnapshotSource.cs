@@ -20,7 +20,7 @@ public sealed class AiMembershipSnapshotSource(CompanyMembershipDbContext db) : 
         foreach (var member in memberships)
         {
             var company = await db.Companies.AsNoTracking().SingleAsync(x => x.CompanyId == member.CompanyId, ct);
-            var eligible = member.Status == MembershipStatus.ACTIVE && company.Status == CompanyStatus.ACTIVE;
+            var eligible = member.Status == MembershipStatus.ACTIVE && (member.EndsAt is null || member.EndsAt > DateTimeOffset.UtcNow) && company.Status == CompanyStatus.ACTIVE;
             var publicProfile = eligible && await db.CompanyVisibilityPolicies.AsNoTracking().AnyAsync(x =>
                 x.CompanyId == company.CompanyId && x.ResourceType == VisibilityResourceType.PROFILE && x.VisibilityLevel == VisibilityLevel.PUBLIC, ct);
             // Industry catalog is read-only in current APIs. Company.Version covers assignment/profile/visibility edits.

@@ -42,6 +42,16 @@ class RetrievalRequest(BaseModel):
     top_k: int | None = Field(default=None, ge=1, le=100, strict=True)
     source_types: tuple[str, ...] | None = Field(default=None, min_length=1, max_length=32)
 
+    external_source_ids: tuple[str, ...] | None = Field(default=None, min_length=1, max_length=32)
+    association_document_ids: tuple[str, ...] | None = None
+
+    @field_validator("external_source_ids")
+    @classmethod
+    def source_identities(cls, value):
+        if value is not None and any(not x.strip() or len(x) > 128 or any(ord(c) < 32 for c in x) for x in value):
+            raise ValueError("Invalid context source identity")
+        return tuple(sorted(set(value))) if value is not None else None
+
     @field_validator("query")
     @classmethod
     def query_text(cls, value: str) -> str:
@@ -62,6 +72,8 @@ class RetrievalRequest(BaseModel):
 
 
 class GroundedExecutionRequest(ExecutionRequest):
+    association_document_ids: tuple[str, ...] | None = None
+    external_source_ids: tuple[str, ...] | None = Field(default=None, min_length=1, max_length=32)
     retrieval_query: str = Field(min_length=1, max_length=2048, repr=False)
     top_k: int | None = Field(default=None, ge=1, le=100, strict=True)
     source_types: tuple[str, ...] | None = Field(default=None, min_length=1, max_length=32)

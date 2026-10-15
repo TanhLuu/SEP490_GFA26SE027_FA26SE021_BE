@@ -16,7 +16,7 @@ public sealed class MembershipInvitationConfiguration : IEntityTypeConfiguration
         builder.Property(entity => entity.InvitationId).HasColumnName("invitation_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();
         builder.Property(entity => entity.TenantId).HasColumnName("tenant_id").HasColumnType("uuid").IsRequired();
         builder.Property(entity => entity.CompanyId).HasColumnName("company_id").HasColumnType("uuid").IsRequired();
-        builder.Property(entity => entity.ProposedTierId).HasColumnName("proposed_tier_id").HasColumnType("uuid");
+        builder.Property(entity => entity.ProposedPackageId).HasColumnName("proposed_package_id").HasColumnType("uuid");
         builder.Property(entity => entity.InvitedByAccountId).HasColumnName("invited_by_account_id").HasColumnType("uuid").IsRequired();
         builder.Property(entity => entity.Status).HasColumnName("status").HasColumnType("varchar(20)").HasConversion<string>().IsRequired().HasMaxLength(20);
         builder.Property(entity => entity.ExpiresAt).HasColumnName("expires_at").HasColumnType("timestamptz");
@@ -24,7 +24,7 @@ public sealed class MembershipInvitationConfiguration : IEntityTypeConfiguration
         builder.Property(entity => entity.RespondedAt).HasColumnName("responded_at").HasColumnType("timestamptz");
         builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").HasColumnType("timestamptz").IsRequired();
         builder.HasOne<Company>().WithMany().HasForeignKey(entity => entity.CompanyId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<MembershipTier>().WithMany().HasForeignKey(entity => entity.ProposedTierId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MembershipPackage>().WithMany().HasForeignKey(entity => entity.ProposedPackageId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(entity => new { entity.TenantId, entity.CompanyId, entity.Status });
     }
 }

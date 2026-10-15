@@ -15,12 +15,12 @@ public sealed class GrpcMembershipFeeService(IMediator mediator) : BillingMember
     public override async Task<MembershipFeePolicyResponse> GetMembershipFeePolicy(GetMembershipFeePolicyRequest request, ServerCallContext context)
     {
         if (!Guid.TryParse(request.TenantId, out var tenantId) || tenantId == Guid.Empty ||
-            !Guid.TryParse(request.MembershipTierId, out var tierId) || tierId == Guid.Empty)
+            !Guid.TryParse(request.MembershipPackageId, out var packageId) || packageId == Guid.Empty)
         {
             throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_MEMBERSHIP_FEE_POLICY_QUERY"));
         }
 
-        var policy = await mediator.Send(new CQRS.MembershipFeePolicy.Queries.Resolve.ResolveQuery(tenantId, tierId), context.CancellationToken);
+        var policy = await mediator.Send(new CQRS.MembershipFeePolicy.Queries.Resolve.ResolveQuery(tenantId, packageId), context.CancellationToken);
 
         return new MembershipFeePolicyResponse
         {
@@ -35,19 +35,28 @@ public sealed class GrpcMembershipFeeService(IMediator mediator) : BillingMember
         if (!Guid.TryParse(request.TenantId, out var tenantId) || tenantId == Guid.Empty ||
             !Guid.TryParse(request.ObligationId, out var obligationId) || obligationId == Guid.Empty ||
             !Guid.TryParse(request.CompanyId, out var companyId) || companyId == Guid.Empty ||
-            !Guid.TryParse(request.TierId, out var tierId) || tierId == Guid.Empty ||
+            !Guid.TryParse(request.PackageId, out var packageId) || packageId == Guid.Empty ||
             !DateTimeOffset.TryParse(request.DueAt, out var dueAt))
         {
             throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_MEMBERSHIP_FEE_REQUEST"));
         }
 
+        Guid? versionId = null;
+        decimal? amount = null;
+        if (!string.IsNullOrEmpty(request.PackageVersionId))
+        {
+            if (!Guid.TryParse(request.PackageVersionId, out var parsedVersion) ||
+                !decimal.TryParse(request.Amount, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsedAmount))
+                throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_MEMBERSHIP_PACKAGE_PRICE"));
+            versionId = parsedVersion; amount = parsedAmount;
+        }
         var req = new MembershipFeeInvoiceRequestV1
         {
             TenantId = tenantId,
             MembershipFeeObligationId = obligationId,
             CompanyId = companyId,
-            MembershipTierId = tierId,
-            DueAt = dueAt
+            MembershipPackageId = packageId,
+            DueAt = dueAt, PackageVersionId = versionId, Amount = amount, BillingCycle = request.BillingCycle
         };
         var outcome = await mediator.Send(new CQRS.MembershipFeeInvoices.Commands.Create.CreateCommand(req), context.CancellationToken);
 

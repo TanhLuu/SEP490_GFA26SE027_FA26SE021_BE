@@ -5,11 +5,13 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Configuration;
 
 namespace BizConnect.BillingPayment.IntegrationTests;
 
 // Opaque test handles are NOT JWTs. Replacement verifier exists only in this test assembly.
-public sealed class BillingApi(TestDatabase database,bool controlledIdentity=true,string environment="Testing",bool seed=false) : WebApplicationFactory<Program>
+public sealed class BillingApi(TestDatabase database,bool controlledIdentity=true,string environment="Testing",bool seed=false,
+    Dictionary<string,string?>? settings=null) : WebApplicationFactory<Program>
 {
     public static readonly Guid TenantA=Guid.Parse("51050000-0000-0000-0000-000000001001");
     public static readonly Guid TenantB=Guid.Parse("51050000-0000-0000-0000-000000001002");
@@ -18,6 +20,7 @@ public sealed class BillingApi(TestDatabase database,bool controlledIdentity=tru
         builder.UseEnvironment(environment);
         builder.UseSetting("ConnectionStrings:DefaultConnection",database.ConnectionString);
         builder.UseSetting("DevelopmentSeed:Enabled",seed.ToString());
+        if(settings is not null)builder.ConfigureAppConfiguration((_,configuration)=>configuration.AddInMemoryCollection(settings));
         if(controlledIdentity)builder.ConfigureServices(services =>
         {
             services.RemoveAll<IBillingIdentityVerifier>();
@@ -45,7 +48,6 @@ public sealed class TestIdentityVerifier : IBillingIdentityVerifier
             "payer"=>new(Guid.NewGuid(),"BUSINESS_OWNER","SYSTEM","COMPANY",Guid.Parse("51050000-0000-0000-0000-000000006001")),
             "bo"=>new(Guid.NewGuid(),"BUSINESS_OWNER","SYSTEM","COMPANY",Guid.NewGuid()),
             "custom"=>new(Guid.NewGuid(),"CUSTOM_FINANCE","CUSTOM","TENANT",BillingApi.TenantA),
-            "unit"=>new(Guid.NewGuid(),"ASSOCIATION_ADMIN","SYSTEM","UNIT",BillingApi.TenantA),
             _=>null
         };
         return Task.FromResult(identity);

@@ -40,7 +40,22 @@ builder.Services.AddHttpClient<ITrustedNotificationIdentity, IamNotificationIden
 builder.Services.AddAuthentication(NotificationAuthentication.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, NotificationAuthentication>(NotificationAuthentication.SchemeName, _ => { })
     .AddScheme<AuthenticationSchemeOptions, InternalDeliveryAuthentication>(InternalDeliveryAuthentication.SchemeName, _ => { })
-    .AddScheme<AuthenticationSchemeOptions, CompanyDeliveryAuthentication>(CompanyDeliveryAuthentication.SchemeName, _ => { });
+    .AddScheme<AuthenticationSchemeOptions, CompanyDeliveryAuthentication>(CompanyDeliveryAuthentication.SchemeName, _ => { })
+    .AddScheme<AuthenticationSchemeOptions, CommunityDeliveryAuthentication>(CommunityDeliveryAuthentication.SchemeName, _ => { })
+    .AddScheme<AuthenticationSchemeOptions, InsightsDeliveryAuthentication>(InsightsDeliveryAuthentication.SchemeName, _ => { });
+builder.Services.AddAuthorization(options =>
+{
+    // Any active IAM account (live identity lookup), for its own inbox and notifications hub.
+    options.AddPolicy(InAppProducerAuthorization.AccountPolicy, policy =>
+        policy.AddAuthenticationSchemes(NotificationAuthentication.SchemeName).RequireAuthenticatedUser()
+            .RequireClaim(System.Security.Claims.ClaimTypes.NameIdentifier));
+    options.AddPolicy(InAppProducerAuthorization.Policy, policy =>
+        policy.AddAuthenticationSchemes(CompanyDeliveryAuthentication.SchemeName, CommunityDeliveryAuthentication.SchemeName, InsightsDeliveryAuthentication.SchemeName)
+            .RequireAuthenticatedUser().RequireClaim("producer", InAppProducerAuthorization.Producers));
+});
+builder.Services.AddSignalR(options => { options.EnableDetailedErrors = false; options.MaximumReceiveMessageSize = 4096; });
+builder.Services.AddSingleton<BizConnect.Notification.Application.InApp.IInAppNotificationPublisher,
+    BizConnect.Notification.API.Realtime.SignalRInAppNotificationPublisher>();
 builder.Services.AddAuthorization(options => options.AddPolicy(NotificationAuthentication.AdminPolicy, policy =>
     policy.AddAuthenticationSchemes(NotificationAuthentication.SchemeName).RequireAuthenticatedUser()
         .RequireAssertion(context => NotificationAuthentication.IsPlatformAdmin(context.User))));
@@ -75,6 +90,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
+app.MapHub<BizConnect.Notification.API.Realtime.NotificationsHub>(IamNotificationIdentity.NotificationsHubPath,
+    options => options.CloseOnAuthenticationExpiration = true);
 app.MapGrpcService<BizConnect.Notification.API.GrpcServices.GrpcNotificationEmailService>();
 app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });

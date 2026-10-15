@@ -1,4 +1,5 @@
 using BizConnect.CommunityEvent.Application.Common;
+using BizConnect.CommunityEvent.Application.Integration;
 using BizConnect.CommunityEvent.Domain.Events;
 using MediatR;
 
@@ -10,6 +11,7 @@ public sealed class PublishEventCommandHandler(
     IEventRepository repository,
     EventAccess access,
     IEventFeeConfigurationBoundary billing,
+    IOutboxRepository outbox,
     TimeProvider clock) : IRequestHandler<PublishEventCommand, EventDto>
 {
     public async Task<EventDto> Handle(PublishEventCommand message, CancellationToken ct)
@@ -26,8 +28,11 @@ public sealed class PublishEventCommandHandler(
         var e = await repository.WithLockedAsync(tenant, id, e =>
         {
             e.CheckVersion(request.Version);
-            e.Transition("publish", clock.GetUtcNow());
+            var now = clock.GetUtcNow();
+            e.Transition("publish", now);
             repository.MarkEventChanged(e);
+            // Committed with the transition; member Business Owners are notified after commit.
+            outbox.Append(EventAnnouncements.PublishedMessage(e, now));
             return Task.FromResult(e);
         }, ct);
         return EventDto.From(e);

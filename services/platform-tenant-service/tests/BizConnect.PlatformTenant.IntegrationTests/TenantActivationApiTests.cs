@@ -209,16 +209,6 @@ public sealed class TenantActivationApiTests
             JsonOptions);
         Assert.Equal("tenant/logo.png", branding!.LogoObjectKey);
 
-        using var settingUpdate = await tenantAdmin.PutAsJsonAsync(
-            $"/api/tenants/{tenantId}/settings/notifications.enabled",
-            new UpsertTenantSettingRequest("true", TenantSettingValueType.BOOLEAN),
-            JsonOptions);
-        Assert.Equal(HttpStatusCode.OK, settingUpdate.StatusCode);
-        var settings = await tenantAdmin.GetFromJsonAsync<TenantSettingResponse[]>(
-            $"/api/tenants/{tenantId}/settings",
-            JsonOptions);
-        Assert.Equal("true", Assert.Single(settings!).SettingValue);
-
         await using var verificationScope = factory.Services.CreateAsyncScope();
         var db = verificationScope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
         var historyRows = await db.TenantStatusHistory

@@ -87,16 +87,14 @@ public interface IBillingConfigurationStore
     Task<IReadOnlyList<ChargeRule>> RuleFamilyAsync(Guid tenantId, ChargeType type, Guid source, CancellationToken ct);
     Task<Page<ChargeRule>> RulesAsync(Guid tenantId, ChargeType? type, Guid? source, ActiveStatus? status,
         DateTimeOffset? effectiveAt, int page, int size, CancellationToken ct);
-    Task<PaymentChannel?> MoMoChannelAsync(CancellationToken ct);
+    /// <summary>The channel selected by SA; configuration supplies the fallback when none is active.</summary>
+    Task<PaymentChannel?> CanonicalChannelAsync(CancellationToken ct);
+    Task<IReadOnlyList<PaymentChannel>> ChannelsAsync(CancellationToken ct);
+    Task<PaymentChannel?> ChannelByIdAsync(Guid id, CancellationToken ct);
     Task<TenantPaymentConfiguration?> ConfigurationAsync(Guid id, Guid tenantId, CancellationToken ct);
     Task<Page<TenantPaymentConfiguration>> ConfigurationsAsync(Guid tenantId, ActiveStatus? status, int page, int size, CancellationToken ct);
-    Task<IReadOnlyList<TenantPaymentConfiguration>> DefaultsAsync(Guid tenantId, Guid channelId, CancellationToken ct);
+    Task<IReadOnlyList<TenantPaymentConfiguration>> DefaultsAsync(Guid tenantId, CancellationToken ct);
     void AddRule(ChargeRule rule);
     void AddConfiguration(TenantPaymentConfiguration configuration);
     Task SaveAsync(CancellationToken ct);
 }
-public interface IDevelopmentDataSeeder { Task SeedAsync(bool isDevelopment, bool enabled, CancellationToken ct); }
-public enum MoMoEnvironment { Sandbox, Production }
-// Internal port only; never an HTTP DTO. References are not credentials and must not be logged.
-public sealed record MoMoEndpointConfiguration(MoMoEnvironment Environment, Uri BaseAddress, string? PlatformMerchantReference, string? PlatformSecretReference);
-public interface IMoMoConfigurationSource { Task<MoMoEndpointConfiguration> PlatformAsync(CancellationToken ct); }

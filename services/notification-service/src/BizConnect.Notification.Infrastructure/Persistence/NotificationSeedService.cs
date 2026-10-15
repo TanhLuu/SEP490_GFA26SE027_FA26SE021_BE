@@ -10,12 +10,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace BizConnect.Notification.Infrastructure.Persistence;
 
 /// <summary>Create-missing-only seed; administrator edits and content history survive restarts.</summary>
-public sealed class NotificationSeedService(NotificationDbContext db, IConfiguration configuration, IHostEnvironment environment, TimeProvider clock)
+public sealed class NotificationSeedService(NotificationDbContext db, IConfiguration configuration, TimeProvider clock)
 {
     public Task SeedReferenceAsync(CancellationToken ct = default) => configuration.GetValue<bool>("ReferenceSeed:Enabled")
         ? SeedAsync("reference-catalog.json", ct) : Task.CompletedTask;
-    public Task SeedDevelopmentAsync(CancellationToken ct = default) => environment.IsDevelopment() && configuration.GetValue<bool>("DevelopmentSeed:Enabled")
-        ? SeedAsync("development-catalog.json", ct) : Task.CompletedTask;
 
     private async Task SeedAsync(string file, CancellationToken ct)
     {
@@ -27,7 +25,7 @@ public sealed class NotificationSeedService(NotificationDbContext db, IConfigura
         var catalog = await JsonSerializer.DeserializeAsync<SeedCatalog>(input, options, ct)
             ?? throw new InvalidOperationException("Notification seed data is invalid.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        // Both seed kinds share a transaction-scoped DB lock; concurrent hosts cannot duplicate catalog rows.
+        // Reference initializers share a transaction-scoped DB lock; concurrent hosts cannot duplicate catalog rows.
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(194732816, 1)", ct);
         try
         {
@@ -79,7 +77,6 @@ public sealed class NotificationSeedStartup(IServiceScopeFactory scopes) : IHost
         using var scope = scopes.CreateScope();
         var seed = scope.ServiceProvider.GetRequiredService<NotificationSeedService>();
         await seed.SeedReferenceAsync(ct);
-        await seed.SeedDevelopmentAsync(ct);
     }
     public Task StopAsync(CancellationToken ct) => Task.CompletedTask;
 }

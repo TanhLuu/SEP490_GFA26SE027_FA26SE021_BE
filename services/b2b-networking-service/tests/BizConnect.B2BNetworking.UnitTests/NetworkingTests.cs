@@ -20,13 +20,8 @@ public sealed class NetworkingTests
         // Introduction Authorization: Production Catalog And Feature Fail Closed
         {
             var tenant = Guid.NewGuid(); var actor = new Actor { TenantId = tenant };
-            var access = new AssociationIntroductionAccess(actor);
-            Assert.Equal(403, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status);
-            ((HashSet<string>)actor.Permissions).Add("B2B_INTRODUCTION_MANAGE");
-            Assert.Equal(actor.AccountId, access.RequireManager(tenant));
-            Assert.Equal(403, Assert.Throws<RequestFailure>(() => access.RequireManager(Guid.NewGuid())).Status);
-            actor.Role = "BUSINESS_OWNER";
-            Assert.Equal(403, Assert.Throws<RequestFailure>(() => access.RequireManager(tenant)).Status);
+            Assert.Equal(403, Assert.Throws<RequestFailure>(() =>
+                BizConnect.B2BNetworking.Application.BusinessNeeds.BusinessNeedAuthorization.RequireCompanyOwner(actor, Guid.NewGuid())).Status);
             var error = await Assert.ThrowsAsync<RequestFailure>(() => new DeferredMemberReferralFeatureGate().RequireEnabledAsync(tenant, Guid.NewGuid(), default));
             Assert.Equal(503, error.Status);
             Assert.Equal(503, (await Assert.ThrowsAsync<RequestFailure>(() => new DeferredEventConnectionVerifier().VerifyAsync(
@@ -35,14 +30,14 @@ public sealed class NetworkingTests
         // Introduction: Only Recipient Responds And System Does Not Send
         {
             var from = Guid.NewGuid(); var to = Guid.NewGuid();
-            var introduction = BusinessIntroduction.Send("ASSOCIATION", Guid.NewGuid(), from, to, null, null, "  Public message ", Now);
+            var introduction = BusinessIntroduction.Send("BUSINESS", Guid.NewGuid(), from, to, null, "  Public message ", Now);
             Assert.Equal("SENT", introduction.Status); Assert.Equal("Public message", introduction.Message);
             Assert.Throws<NetworkingRuleViolation>(() => introduction.Respond(from, true));
             introduction.Respond(to, true); Assert.Equal("ACCEPTED", introduction.Status);
             Assert.True(Assert.Throws<NetworkingRuleViolation>(() => introduction.Respond(to, false)).Conflict);
-            var declined = BusinessIntroduction.Send("BUSINESS", from, from, to, null, null, null, Now);
+            var declined = BusinessIntroduction.Send("BUSINESS", from, from, to, null, null, Now);
             declined.Respond(to, false); Assert.Equal("DECLINED", declined.Status);
-            Assert.Throws<NetworkingRuleViolation>(() => BusinessIntroduction.Send("SYSTEM_SUGGESTION", from, from, to, null, null, null, Now));
+            Assert.Throws<NetworkingRuleViolation>(() => BusinessIntroduction.Send("SYSTEM_SUGGESTION", from, from, to, null, null, Now));
         }
         // Context Shape: Only Canonical Sources And Correct Reference Shape
         {

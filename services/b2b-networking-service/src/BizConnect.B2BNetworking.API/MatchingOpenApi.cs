@@ -7,16 +7,22 @@ public sealed class MatchingSchemaFilter(MatchingLimits limits) : ISchemaFilter
 {
     public void Apply(OpenApiSchema schema, SchemaFilterContext context)
     {
-        if (context.Type.Name is "NeedRecommendationsInput" or "OpportunityRecommendationsInput")
+        if (context.Type.Name == "NeedRecommendationsInput")
         {
             schema.AdditionalPropertiesAllowed = false;
             if (schema.Properties.TryGetValue("topK", out var k)) { k.Minimum = 1; k.Maximum = limits.MaxTopK; k.Description = $"Defaults to {limits.DefaultTopK}; configurable implementation guard."; }
             if (context.Type.Name == "NeedRecommendationsInput") schema.Required.Add("tenantId");
         }
-        if (context.Type.Name == "CompanyRecommendationView" && schema.Properties.TryGetValue("lexicalScore", out var score))
-            score.Description = "Deterministic lexical relevance from AI Service; not probability, confidence or business success.";
+        if (context.Type.Name is "CompanyRecommendationView" or "StoredCompanyRecommendationView" && schema.Properties.TryGetValue("lexicalScore", out var score))
+            score.Description = "Advisory relevance from AI Service; scoreKind identifies LEXICAL_FTS or EMBEDDING_COSINE. The compatibility field name lexicalScore is retained; neither kind is a probability or business success.";
         if (context.Type.Name == "RecommendationsView")
-            schema.Description = "Advisory ranked, revalidated local Company context. Explanation transport is deferred; no automatic business actions.";
+            schema.Description = "Advisory ranked, revalidated local Company context. Explanation uses a separate authorized POST; no automatic business actions.";
+        if (context.Type.Name == "StoredRecommendationsView")
+            schema.Description = "Latest stored list, kept current in the background. status: READY | PENDING (first list not generated yet). " +
+                "refreshing: a newer list is being computed. lastErrorCode: why the latest refresh failed (the previous list is still shown). " +
+                "Items are re-checked against current membership/visibility/blocking/dismissal; rank is 1..n by stored relevance score.";
+        if (context.Type.Name == "StoredCompanyRecommendationView" && schema.Properties.TryGetValue("firstRecommendedAt", out var first))
+            first.Description = "When this partner was first recommended for the need; use it to highlight new suggestions.";
     }
 }
 public sealed class MatchingOperationFilter : IOperationFilter
@@ -25,10 +31,10 @@ public sealed class MatchingOperationFilter : IOperationFilter
     {
         if (context.MethodInfo.DeclaringType?.Name != "MatchingController") return;
         operation.Description = "Need: matching Company owner, ACTIVE/effective non-private subject in explicit active-member Tenant scope. " +
-            "Opportunity: authorized Association manager in exact Tenant, OPEN/effective subject. " +
-            "Deterministic lexical rank, no local ranking, automatic Connection/Introduction/invitation or global scope. " +
-            "Explanation generation is deferred. Production matching contract/service authentication/candidate sync unavailable: controlled 503.";
-        operation.Responses.TryAdd("503", new OpenApiResponse { Description = "AI matching contract/transport or required Association permission unavailable." });
+            "Lexical or package-authorized semantic embedding rank from the AI Service over the association's eligible members; no automatic connection or consent. " +
+            "GET returns the stored list (no AI call); POST recomputes now and stores it. The /explanation POST returns a current, authorized model explanation. " +
+            "AI matching not configured/unavailable: controlled 503.";
+        operation.Responses.TryAdd("503", new OpenApiResponse { Description = "AI matching contract/transport or required membership package unavailable." });
         operation.Responses.TryAdd("504", new OpenApiResponse { Description = "Bounded AI call timed out; no automatic retry." });
     }
 }

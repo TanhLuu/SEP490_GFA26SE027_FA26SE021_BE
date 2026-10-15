@@ -4,6 +4,5 @@ public enum ScopeType
 {
     PLATFORM,
     TENANT,
-    UNIT,
     COMPANY,
 }

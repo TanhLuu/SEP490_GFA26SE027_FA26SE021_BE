@@ -1,0 +1,121 @@
+using BizConnect.CompanyMembership.Domain.Entities;
+using BizConnect.CompanyMembership.Domain.Enums;
+
+namespace BizConnect.CompanyMembership.Application.Business;
+
+public sealed class PackagePurchaseInput
+{
+    public Guid PackageVersionId { get; init; }
+    public Guid ClientRequestId { get; init; }
+}
+public sealed record PackageSubscriptionView(MembershipPackageSubscription Subscription, MembershipPackageVersion PackageVersion);
+public sealed record PackagePurchaseResult(PackageSubscriptionView Purchase, string InvoiceProvisioningStatus);
+
+public static class PackageTermRules
+{
+    public static DateTimeOffset End(DateTimeOffset start, string cycle) => cycle switch
+    {
+        "MONTHLY" => start.AddMonths(1),
+        "YEARLY" => start.AddYears(1),
+        _ => throw new BusinessException(409, "INVALID_PACKAGE_CYCLE")
+    };
+}
+
+public sealed class MembershipPackageService(ICompanyStore store, IBusinessActor actor, TimeProvider clock,
+    IBillingMembershipFeeClient billing, MembershipQuotaGuard quota, ITargetTenantValidation tenants)
+{
+    private async Task<Membership> OwnerAsync(Guid company, Guid memberId, CancellationToken ct)
+    {
+        await actor.OwnerAsync(company, ct);
+        return await store.FindAsync<Membership>(x => x.MembershipId == memberId && x.CompanyId == company, ct)
+            ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
+    }
+    public async Task<IReadOnlyList<PackageSubscriptionView>> HistoryAsync(Guid company, Guid memberId, CancellationToken ct)
+    {
+        await OwnerAsync(company, memberId, ct);
+        var terms = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId, ct);
+        var ids = terms.Select(x => x.PackageVersionId).ToArray();
+        var versions = (await store.ListAsync<MembershipPackageVersion>(x => ids.Contains(x.PackageVersionId), ct)).ToDictionary(x => x.PackageVersionId);
+        var limits = await store.ListAsync<MembershipPackageVersionBenefit>(x => ids.Contains(x.PackageVersionId), ct);
+        foreach (var version in versions.Values)
+            version.BenefitLimits = limits.Where(x => x.PackageVersionId == version.PackageVersionId).ToArray();
+        return terms.OrderByDescending(x => x.CreatedAt).Select(x => new PackageSubscriptionView(x, versions[x.PackageVersionId])).ToArray();
+    }
+    public async Task<PackagePurchaseResult> PurchaseAsync(Guid company, Guid memberId, PackagePurchaseInput input, CancellationToken ct)
+    {
+        var original = await OwnerAsync(company, memberId, ct);
+        Rules.Require(input.ClientRequestId != Guid.Empty && input.PackageVersionId != Guid.Empty, 400, "INVALID_PACKAGE_PURCHASE");
+        var term = await store.SerializedAsync(original.TenantId, async () =>
+        {
+            var member = await store.LockMembershipAsync(memberId, original.TenantId, ct) ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
+            var existing = await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.ClientRequestId == input.ClientRequestId, ct);
+            if (existing is not null)
+            {
+                Rules.Require(existing.PackageVersionId == input.PackageVersionId, 409, "PURCHASE_IDEMPOTENCY_CONFLICT");
+                return existing;
+            }
+            Rules.Require(member.Status is MembershipStatus.PENDING_FEE or MembershipStatus.ACTIVE or MembershipStatus.EXPIRED, 409, "MEMBERSHIP_PURCHASE_NOT_ALLOWED");
+            await MembershipRules.TenantAsync(tenants, member.TenantId, ct);
+            var business = await store.FindAsync<Company>(x => x.CompanyId == company, ct);
+            Rules.Require(business?.Status == CompanyStatus.ACTIVE, 409, "COMPANY_NOT_ACTIVE");
+            var offer = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == input.PackageVersionId, ct)
+                ?? throw new BusinessException(404, "PACKAGE_VERSION_NOT_FOUND");
+            var package = await store.FindAsync<MembershipPackage>(x => x.PackageId == offer.PackageId && x.TenantId == member.TenantId, ct)
+                ?? throw new BusinessException(404, "PACKAGE_NOT_FOUND");
+            Rules.Require(package.Status == ActiveStatus.ACTIVE && package.CurrentVersionId == offer.PackageVersionId, 409, "PACKAGE_OFFER_NOT_AVAILABLE");
+            Rules.Require(await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.Status == "PENDING", ct) is null, 409, "PENDING_PACKAGE_PURCHASE_EXISTS");
+            Rules.Require(member.Status != MembershipStatus.PENDING_FEE || member.BillingInvoiceId is null ||
+                await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.BillingInvoiceId == member.BillingInvoiceId, ct) is not null,
+                409, "EXISTING_MEMBERSHIP_INVOICE_REQUIRES_PAYMENT");
+            // Switching packages is scheduled only after the existing paid period ends.
+            Rules.Require(member.EndsAt is null || member.EndsAt <= clock.GetUtcNow() || member.PackageId == offer.PackageId, 409, "PACKAGE_CHANGE_REQUIRES_TERM_END");
+            if (member.Status == MembershipStatus.EXPIRED) await quota.EnsureAvailableAsync(member.TenantId, ct);
+            // Persist and send identical PostgreSQL microsecond precision for invoice correlation.
+            var clockNow = clock.GetUtcNow();
+            var now = new DateTimeOffset(clockNow.UtcTicks - clockNow.UtcTicks % TimeSpan.TicksPerMicrosecond, TimeSpan.Zero);
+            var created = new MembershipPackageSubscription { SubscriptionId = Guid.NewGuid(), MembershipId = memberId,
+                PackageVersionId = offer.PackageVersionId, ClientRequestId = input.ClientRequestId, DueAt = now.AddDays(7), CreatedAt = now };
+            store.Add(created);
+            if (member.Status == MembershipStatus.EXPIRED || member.Status == MembershipStatus.ACTIVE && member.EndsAt <= now)
+            { member.Status = MembershipStatus.PENDING_FEE; member.UpdatedAt = now; store.Touch(member); }
+            await store.SaveAsync(ct);
+            return created;
+        }, ct);
+        return await ProvisionAsync(original, term, ct);
+    }
+    public async Task<PackagePurchaseResult> RetryAsync(Guid company, Guid memberId, Guid subscriptionId, CancellationToken ct)
+    {
+        var member = await OwnerAsync(company, memberId, ct);
+        var term = await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.SubscriptionId == subscriptionId, ct)
+            ?? throw new BusinessException(404, "PACKAGE_SUBSCRIPTION_NOT_FOUND");
+        return await ProvisionAsync(member, term, ct);
+    }
+    private async Task<PackagePurchaseResult> ProvisionAsync(Membership member, MembershipPackageSubscription term, CancellationToken ct)
+    {
+        var offer = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == term.PackageVersionId, ct)
+            ?? throw new BusinessException(409, "PACKAGE_VERSION_MISSING");
+        if (term.BillingInvoiceId is not null) return new(new(term, offer), "PROVISIONED");
+        Rules.Require(term.Status == "PENDING", 409, "PACKAGE_PURCHASE_NOT_PENDING");
+        var request = new MembershipFeeInvoiceRequestV1(term.SubscriptionId, member.TenantId, member.CompanyId, offer.PackageId,
+            term.DueAt, offer.PackageVersionId, offer.Price, offer.BillingCycle);
+        try
+        {
+            var invoice = await billing.FindBySourceAsync(member.TenantId, term.SubscriptionId, ct) ?? await billing.CreateAsync(request, ct);
+            MembershipBillingRules.Correlate(invoice, request);
+            return await store.SerializedAsync(member.TenantId, async () =>
+            {
+                var current = await store.LockMembershipAsync(member.MembershipId, member.TenantId, ct) ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
+                var purchase = await store.LockPackageSubscriptionAsync(term.SubscriptionId, ct)
+                    ?? throw new BusinessException(404, "PACKAGE_SUBSCRIPTION_NOT_FOUND");
+                Rules.Require(purchase.BillingInvoiceId is null || purchase.BillingInvoiceId == invoice.InvoiceId, 409, "BILLING_CORRELATION_CONFLICT");
+                purchase.BillingInvoiceId = invoice.InvoiceId;
+                // A renewal does not replace the invoice or conditions of an active paid term.
+                if (current.Status == MembershipStatus.PENDING_FEE) { current.BillingInvoiceId = invoice.InvoiceId; current.PackageId = offer.PackageId; store.Touch(current); }
+                await store.SaveAsync(ct);
+                return new PackagePurchaseResult(new(purchase, offer), "PROVISIONED");
+            }, ct);
+        }
+        catch (BusinessException error) when (error.Code.StartsWith("BILLING_", StringComparison.Ordinal))
+        { return new(new(term, offer), error.Code); }
+    }
+}

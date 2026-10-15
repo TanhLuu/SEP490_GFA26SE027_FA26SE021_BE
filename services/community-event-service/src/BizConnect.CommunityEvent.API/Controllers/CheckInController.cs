@@ -4,6 +4,8 @@ using BizConnect.CommunityEvent.Application.CheckIn.Commands.RevokeCheckInToken;
 using BizConnect.CommunityEvent.Application.CheckIn.Commands.QrCheckIn;
 using BizConnect.CommunityEvent.Application.CheckIn.Commands.ManualCheckIn;
 using BizConnect.CommunityEvent.Application.CheckIn.Commands.SyncOfflineCheckIn;
+using BizConnect.CommunityEvent.Application.CheckIn.Commands.VenueCheckIn;
+using BizConnect.CommunityEvent.Application.CheckIn.Queries.GetVenueCode;
 using BizConnect.CommunityEvent.Application.CheckIn.Queries.GetMyAttendance;
 using BizConnect.CommunityEvent.Application.CheckIn.Queries.GetEventAttendance;
 using BizConnect.CommunityEvent.Application.CheckIn.Queries.GetCheckInRegistrations;
@@ -27,6 +29,13 @@ public sealed class CheckInController(ISender sender) : ControllerBase
     public Task<bool> Revoke(Guid tenantId, Guid eventId, Guid registrationId, Guid tokenId, CancellationToken ct) => sender.Send(new RevokeCheckInTokenCommand(tenantId, eventId, registrationId, tokenId), ct);
     [HttpPost("check-in/qr")]
     public Task<CheckInReceipt> Qr(Guid tenantId, Guid eventId, QrRequest request, CancellationToken ct) => sender.Send(new QrCheckInCommand(tenantId, eventId, request), ct);
+    /// <summary>Staff display: the rotating venue QR of the event (re-read every window).</summary>
+    [HttpGet("check-in/venue-code")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<VenueCodeDto> VenueCode(Guid tenantId, Guid eventId, CancellationToken ct) => sender.Send(new GetVenueCodeQuery(tenantId, eventId), ct);
+    /// <summary>The registered participant scans the venue QR: checks in the caller's own registration.</summary>
+    [HttpPost("check-in/venue")]
+    public Task<CheckInReceipt> Venue(Guid tenantId, Guid eventId, VenueCheckInRequest request, CancellationToken ct) => sender.Send(new VenueCheckInCommand(tenantId, eventId, request), ct);
     [HttpPost("registrations/{registrationId:guid}/check-in/manual")]
     public Task<CheckInReceipt> Manual(Guid tenantId, Guid eventId, Guid registrationId, CancellationToken ct) => sender.Send(new ManualCheckInCommand(tenantId, eventId, registrationId), ct);
     [HttpPost("check-in/offline-sync")]

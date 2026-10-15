@@ -5,14 +5,33 @@ public sealed record TypedTarget(string Type, Guid Id);
 public sealed record TargetValidation(string Type, Guid Id, bool IsValid);
 public sealed record TargetValidationResult(Guid TenantId, IReadOnlyList<TargetValidation> Targets);
 public sealed record MembershipContext(Guid TenantId, Guid CompanyId, bool CompanyUsable, Guid? MembershipId, bool ActiveMembership,
-    IReadOnlyList<Guid> MembershipTierIds, IReadOnlyList<Guid> OrganizationUnitIds);
-public sealed record EligibilityInput(IReadOnlyList<Guid> MembershipTierIds, IReadOnlyList<Guid> OrganizationUnitIds);
+    IReadOnlyList<Guid> MembershipPackageIds);
+public sealed record EligibilityInput(IReadOnlyList<Guid> MembershipPackageIds);
 public sealed record EligibilityResult(Guid TenantId, bool CriteriaValid, IReadOnlyList<Guid> MembershipIds);
 public interface ICommunityLookupReader
 {
     Task<TargetValidationResult> ValidateAsync(Guid tenant, IReadOnlyList<TypedTarget> targets, CancellationToken ct);
     Task<MembershipContext> ContextAsync(Guid tenant, Guid company, CancellationToken ct);
     Task<EligibilityResult> EligibilityAsync(Guid tenant, EligibilityInput input, CancellationToken ct);
+    /// <summary>ACTIVE member companies of the tenant (paid term not ended), ordered by Company id.</summary>
+    Task<IReadOnlyList<Guid>> ActiveMemberCompaniesAsync(Guid tenant, int skip, int take, CancellationToken ct);
+}
+/// <summary>Business Owner accounts of one page of ACTIVE member companies (notification fan-out for Community).</summary>
+public sealed record MemberOwnerAccounts(Guid TenantId, IReadOnlyList<Guid> AccountIds, int Page, bool HasMore);
+public sealed record GetMemberOwnerAccountsQuery(Guid TenantId, int Page) : IQuery<MemberOwnerAccounts>;
+public sealed class GetMemberOwnerAccountsQueryHandler(ICommunityLookupReader reader, BizConnect.CompanyMembership.Application.Business.ICompanyOwnerLookup owners)
+    : IRequestHandler<GetMemberOwnerAccountsQuery, MemberOwnerAccounts>
+{
+    public const int CompaniesPerPage = 100;
+    public async Task<MemberOwnerAccounts> Handle(GetMemberOwnerAccountsQuery q, CancellationToken ct)
+    {
+        BizConnect.CompanyMembership.Application.Business.Rules.Require(q.Page is >= 1 and <= 10000, 400, "INVALID_PAGINATION");
+        // One extra row tells whether another page exists.
+        var companies = await reader.ActiveMemberCompaniesAsync(q.TenantId, (q.Page - 1) * CompaniesPerPage, CompaniesPerPage + 1, ct);
+        var current = companies.Take(CompaniesPerPage).ToArray();
+        var accounts = current.Length == 0 ? [] : (await owners.LookupAsync(q.TenantId, current, ct)).Select(x => x.AccountId).Distinct().ToArray();
+        return new(q.TenantId, accounts, q.Page, companies.Count > CompaniesPerPage);
+    }
 }
 public sealed record ValidateCommunityTargetsQuery(Guid TenantId, IReadOnlyList<TypedTarget> Targets) : IQuery<TargetValidationResult>;
 public sealed record GetCommunityMembershipQuery(Guid TenantId, Guid CompanyId) : IQuery<MembershipContext>;

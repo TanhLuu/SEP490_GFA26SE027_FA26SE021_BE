@@ -5,7 +5,7 @@ using MediatR;
 
 namespace BizConnect.PlatformTenant.Application.AiAdministration;
 
-public sealed record AiAdminQuery(AiAdminOperation Operation, Guid? TenantId, string Correlation) : IRequest<object>;
+public sealed record AiAdminQuery(AiAdminOperation Operation, Guid? TenantId, string Correlation, string? Code = null) : IRequest<object>;
 public sealed record AiAdminCommand(AiAdminOperation Operation, string? Code, Guid? TenantId, object Body, string Correlation) : IRequest<object>;
 
 public sealed class AiAdministrationService(ICurrentAccount account, ITenantRepository tenants, IAiAdministrationClient client, IAiAdministrationDeletionGuard deletionGuard)
@@ -27,9 +27,47 @@ public sealed class AiAdministrationService(ICurrentAccount account, ITenantRepo
         return await client.SendAsync(operation, code, tenant, body, correlation, ct);
     }
 }
+public sealed record AiEntitlementResyncCommand(Guid? TenantId) : IRequest<AiEntitlementResyncResponse>;
+
+/// <summary>Super Admin "sync now": pushes current AI entitlements without waiting for the background cycle.</summary>
+public sealed class AiEntitlementResyncHandler(ICurrentAccount account, ITenantRepository tenants,
+    Tenants.IAiEntitlementSource source, Tenants.IAiEntitlementClient client, Tenants.AiEntitlementSync sync)
+    : IRequestHandler<AiEntitlementResyncCommand, AiEntitlementResyncResponse>
+{
+    public async Task<AiEntitlementResyncResponse> Handle(AiEntitlementResyncCommand command, CancellationToken ct)
+    {
+        if (!account.IsAuthenticated || !account.IsSuperAdmin) throw new ForbiddenException("Super Admin is required.");
+        if (command.TenantId is { } id && (id == Guid.Empty || await tenants.GetDetailsAsync(id, ct) is null))
+            throw new NotFoundException("Association not found.");
+        try
+        {
+            if (command.TenantId is { } tenant)
+            {
+                await client.SendAsync(await source.EvaluateAsync(tenant, ct), ct);
+                return new(1);
+            }
+            var sent = 0;
+            var failed = 0;
+            Guid? after = null;
+            do
+            {
+                var page = await sync.RunAsync(after, 100, 100, ct);
+                sent += page.Sent;
+                failed += page.Failed;
+                after = page.NextTenant;
+            } while (after is not null);
+            return new(sent, failed);
+        }
+        catch (InvalidOperationException e) when (e.Message == "AI_SYNC_NOT_CONFIGURED")
+        { throw new AiAdministrationFailure(503, "AI_ADMIN_NOT_CONFIGURED"); }
+        catch (Exception e) when (e is not OperationCanceledException and not NotFoundException and not AiAdministrationFailure)
+        { throw new AiAdministrationFailure(503, "AI_ADMIN_UNAVAILABLE"); }
+    }
+}
+
 public sealed class AiAdminQueryHandler(AiAdministrationService service) : IRequestHandler<AiAdminQuery, object>
 {
-    public Task<object> Handle(AiAdminQuery query, CancellationToken ct) => service.ExecuteAsync(query.Operation, null, query.TenantId, null, query.Correlation, ct);
+    public Task<object> Handle(AiAdminQuery query, CancellationToken ct) => service.ExecuteAsync(query.Operation, query.Code, query.TenantId, null, query.Correlation, ct);
 }
 public sealed class AiAdminCommandHandler(AiAdministrationService service) : IRequestHandler<AiAdminCommand, object>
 {

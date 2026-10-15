@@ -49,7 +49,6 @@ async def test_admin_ai_configuration_authorization_and_validation_workflow(tmp_
     tenant = uuid4()
     token = keys.token()
     headers = {"Authorization": "Bearer "+token, "X-Correlation-Id": "admin-test"}
-    monkeypatch.setenv("AI_ADMIN_CONTROLLED_SECRET", "synthetic-resolved-value")
     with controlled_provider("answer", "synthetic-provider-error") as server:
         async with app.router.lifespan_context(app):
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
@@ -70,9 +69,18 @@ async def test_admin_ai_configuration_authorization_and_validation_workflow(tmp_
                     assert "synthetic-resolved-value" not in response.text and token not in response.text
                     return response.json()
                 provider = dict(display_name="Local", provider_kind="LOCAL", adapter_type="OPENAI_COMPATIBLE", base_url=server.base_url,
-                    secret_reference="env://AI_ADMIN_CONTROLLED_SECRET", is_enabled=True)
+                    api_key="synthetic-resolved-value", is_enabled=True)
                 p = await put("/providers/local", provider)
-                for change, status in (({"api_key":"synthetic-resolved-value"},422), ({"secret_reference":"raw-password"},422),
+                assert p["credential_configured"] is True and "api_key" not in p and "credential_ciphertext" not in p
+                kept = await put("/providers/local", {**provider, "api_key": None})
+                assert kept["credential_configured"] is True
+                # Switching protocol drops the old key; Anthropic requires one before enabling.
+                anthropic = {**provider, "adapter_type":"ANTHROPIC", "provider_kind":"REMOTE", "base_url":"https://api.anthropic.invalid", "api_key":None}
+                assert (await client.put("/internal/ai/admin/providers/local", json=anthropic, headers=headers)).json()["code"] == "AI_ADMIN_API_KEY_REQUIRED"
+                cleared = await put("/providers/local", {**provider, "api_key": None, "clear_api_key": True})
+                assert cleared["credential_configured"] is False
+                for change, status in (({"api_key":"   "},422), ({"api_key":"x","clear_api_key":True},422), ({"secret_reference":"raw-password"},422),
+                    ({"adapter_type":"ANTHROPIC", "provider_kind":"REMOTE", "base_url":"https://api.anthropic.invalid", "api_key":None},400),
                     ({"provider_kind":"REMOTE", "base_url":"http://remote.invalid"},400), ({"base_url":"https://user:secret@host"},400),
                     ({"base_url":"https://host/?token=unsafe"},400), ({"adapter_type":"unknown"},422)):
                     await put("/providers/local", {**provider, **change}, status)
@@ -85,7 +93,10 @@ async def test_admin_ai_configuration_authorization_and_validation_workflow(tmp_
                 await put("/models/chat", {**model, "max_output_tokens":0},422)
                 # Per-tenant configuration endpoints no longer exist, even with valid S2S auth.
                 await put(f"/tenants/{tenant}/configuration", {"is_enabled":True},404)
-                for path in ("/providers", "/models", f"/tenants/{tenant}/token-usage", "/statistics"):
+                adapters = (await client.get("/internal/ai/admin/adapters", headers=headers)).json()
+                assert {a["code"] for a in adapters} >= {"OPENAI_COMPATIBLE", "ANTHROPIC"}
+                assert next(a for a in adapters if a["code"] == "ANTHROPIC")["requires_api_key"] is True
+                for path in ("/adapters", "/providers", "/models", f"/tenants/{tenant}/token-usage", "/statistics"):
                     response = await client.get("/internal/ai/admin"+path, headers=headers)
                     assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
                     assert "synthetic-resolved-value" not in response.text and token not in response.text

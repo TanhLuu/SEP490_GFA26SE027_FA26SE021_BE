@@ -19,14 +19,4 @@ public interface ITenantWorkspaceService
         Guid tenantId,
         UpdateTenantBrandingRequest request,
         CancellationToken cancellationToken);
-
-    Task<IReadOnlyList<TenantSettingResponse>> GetSettingsAsync(
-        Guid tenantId,
-        CancellationToken cancellationToken);
-
-    Task<TenantSettingResponse> UpsertSettingAsync(
-        Guid tenantId,
-        string key,
-        UpsertTenantSettingRequest request,
-        CancellationToken cancellationToken);
 }

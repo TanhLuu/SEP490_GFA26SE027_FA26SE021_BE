@@ -25,7 +25,7 @@ public sealed class StartupWorkflowTests
                 builder.UseEnvironment("Development");
                 builder.UseSetting("ConnectionStrings:DefaultConnection", fixture.ConnectionString);
                 builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
-                { ["ConnectionStrings:DefaultConnection"] = fixture.ConnectionString, ["ReferenceSeed:Enabled"] = "true", ["DevelopmentSeed:Enabled"] = "true" }));
+                { ["ConnectionStrings:DefaultConnection"] = fixture.ConnectionString, ["ReferenceSeed:Enabled"] = "true" }));
                 // Npgsql's default migration-history probe targets public. The real app still uses public;
                 // this HTTP workflow must use its owned fixture history schema as well as its SearchPath.
                 builder.ConfigureServices(services =>
@@ -49,8 +49,8 @@ public sealed class StartupWorkflowTests
             var missing = await client.GetAsync("/api/email-configurations"); Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
             var problem = JsonDocument.Parse(await missing.Content.ReadAsStringAsync()); Assert.Equal(404, problem.RootElement.GetProperty("status").GetInt32());
             await using var db = fixture.Context();
-            Assert.Equal(6, await db.NotificationTopics.CountAsync()); Assert.Equal(6, await db.NotificationTemplates.CountAsync());
-            Assert.Equal(8, await db.NotificationTemplateVersions.CountAsync()); Assert.Single(await db.NotificationProviders.ToListAsync());
+            Assert.Equal(5, await db.NotificationTopics.CountAsync()); Assert.Equal(5, await db.NotificationTemplates.CountAsync());
+            Assert.Equal(6, await db.NotificationTemplateVersions.CountAsync()); Assert.Single(await db.NotificationProviders.ToListAsync());
             Assert.Empty(await db.EmailConfigurations.ToListAsync()); Assert.Empty(await db.DeliveryAttempts.ToListAsync());
             Assert.All(await db.NotificationProviders.ToListAsync(), p => Assert.Equal(CatalogStatus.INACTIVE, p.Status));
             var version = await db.NotificationTemplateVersions.FirstAsync();

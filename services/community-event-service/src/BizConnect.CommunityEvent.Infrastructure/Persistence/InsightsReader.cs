@@ -5,23 +5,8 @@ using BizConnect.CommunityEvent.Application.Insights;
 using Microsoft.EntityFrameworkCore;
 namespace BizConnect.CommunityEvent.Infrastructure.Persistence;
 public sealed class InsightsReader(CommunityEventDbContext db):IInsightsReader {
- public async Task<CompanyActivity> EngagementAsync(Guid tenant,Guid company,DateTimeOffset start,DateTimeOffset end,CancellationToken ct){
-  if(tenant==Guid.Empty||company==Guid.Empty||start.Offset!=TimeSpan.Zero||end.Offset!=TimeSpan.Zero||end-start!=TimeSpan.FromDays(30)||end>DateTimeOffset.UtcNow)throw new ArgumentException("Invalid activity window.");
-  await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead,ct);
-  var captured=await db.Database.SqlQueryRaw<DateTimeOffset>("SELECT transaction_timestamp() AS \"Value\"").SingleAsync(ct);
-  // Distinct participation, not number of representatives. Never infer company identity for anonymous surveys.
-  var attended=await (from a in db.Attendances.AsNoTracking() join e in db.Events on a.EventId equals e.EventId
-   join reg in db.EventRegistrations on a.RegistrationId equals reg.RegistrationId
-   where e.TenantId==tenant&&reg.EventId==e.EventId&&reg.CompanyId==company&&a.CheckedInAt>=start&&a.CheckedInAt<end
-   select e.EventId).Distinct().CountAsync(ct);
-  var responded=await (from response in db.SurveyResponses.AsNoTracking() join survey in db.Surveys on response.SurveyId equals survey.SurveyId
-   where survey.TenantId==tenant&&!survey.AnonymousResponse&&response.CompanyId==company&&response.SubmittedAt>=start&&response.SubmittedAt<end
-   select survey.SurveyId).Distinct().CountAsync(ct);
-  await tx.CommitAsync(ct);return new(tenant,company,attended,responded,start,end,captured);
- }
  private const string Producer="community-event-service";
  private static Guid EvidenceId(string channel,Guid source,Guid? tenant)=>new(SHA256.HashData(Encoding.UTF8.GetBytes($"{Producer}:{channel}:{source:D}:{tenant}" )).AsSpan(0,16));
- private static DateTimeOffset Micro(DateTimeOffset value)=>new(value.UtcTicks/10*10,TimeSpan.Zero);
  private static InsightEvidence Evidence(string channel,Guid source,Guid? tenant,string category,string action,string resource,Guid resourceId,DateTimeOffset at,Guid? actor=null)=>new(EvidenceId(channel,source,tenant),Producer,$"{Producer}.{channel}.v1",1,tenant,category,action,resource,resourceId,"SUCCESS",actor,null,at);
  // Cursor is the ORIGINAL owner UUID, never a timestamp/lookback. A full bounded
  // scan is replayed each operator cycle; late commits are picked up next cycle.

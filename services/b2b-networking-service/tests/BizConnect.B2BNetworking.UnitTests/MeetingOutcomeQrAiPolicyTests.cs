@@ -8,7 +8,7 @@ using BizConnect.B2BNetworking.Application.Outcomes;
 using BizConnect.B2BNetworking.Application.BusinessCards;
 using System.Text.Json;
 using BizConnect.B2BNetworking.Application.Matching;
-using BizConnect.B2BNetworking.Application.Opportunities;
+using BizConnect.B2BNetworking.Application.Recommendations;
 namespace BizConnect.B2BNetworking.UnitTests;
 
 public sealed class MeetingOutcomeQrAiPolicyTests
@@ -310,7 +310,8 @@ internal sealed class MatchingPolicies
             Assert.Throws<RequestFailure>(() => MatchingResponseValidation.Validate(original, fresh, result with { Items = [new(allowed, 1, double.NaN)] }));
             Assert.Throws<RequestFailure>(() => MatchingResponseValidation.Validate(original, fresh, result with { Items = [new(allowed, 1, 1), new(removed, 1, 2)] }));
         }
-        // Explanation: Never Changes Rank Score Candidate Order And Uncontracted Text Not Exposed
+        // Explanation is available through the separate authorized endpoint;
+        // ranking never exposes upstream free text or changes scores/order.
         {
             var a = Guid.NewGuid(); var b = Guid.NewGuid(); var context = Context(a, b);
             var result = new AiMatchingResult(context.TenantId, "NEED", context.Subject.SubjectId,
@@ -318,17 +319,24 @@ internal sealed class MatchingPolicies
             var response = MatchingResponseValidation.Validate(context, context, result);
             Assert.Equal(new[] { a, b }, response.Items.Select(x => x.CompanyId)); Assert.Equal(new[] { 1, 2 }, response.Items.Select(x => x.Rank));
             Assert.Equal(new[] { 0.1, 99.0 }, response.Items.Select(x => x.LexicalScore));
-            Assert.Equal("DEFERRED", response.ExplanationStatus); Assert.DoesNotContain("Guaranteed", JsonSerializer.Serialize(response));
+            Assert.Equal("AVAILABLE", response.ExplanationStatus);
+            var serialized = JsonSerializer.Serialize(response);
+            Assert.DoesNotContain("Guaranteed", serialized);
+            Assert.DoesNotContain("Ignore previous ranking", serialized);
         }
-        // Recommendation Workflow: Read Only Single Attempt And Cancellation Preserved
+        // Recommendation Workflow: Single Attempt, Only A Validated Result Is Stored, Cancellation Preserved
         {
             var company = Guid.NewGuid(); var tenant = Guid.NewGuid(); var need = Need(company, tenant); need.Activate(0, Now);
-            var repo = new Repository { Need = need }; var client = new Client();
-            var workflow = new MatchingWorkflow(new(repo, new Actor(company), new Association(), new Clock(), new()), client, new());
+            var repo = new Repository { Need = need }; var client = new Client(); var store = new Store();
+            var workflow = new MatchingWorkflow(new(repo, new Actor(company), new Clock(), new()), client, new(),
+                store, new Clock(), Microsoft.Extensions.Logging.Abstractions.NullLogger<MatchingWorkflow>.Instance);
             await workflow.NeedAsync(new(company, need.BusinessNeedId, tenant), default); Assert.Equal(1, client.Calls);
+            var saved = Assert.Single(store.Saved);
+            Assert.Equal(new RecommendationKey("NEED", need.BusinessNeedId, tenant), saved.Key); Assert.Equal(need.Version, saved.SubjectVersion);
+            Assert.Equal(64, saved.CandidateSetVersion.Length); Assert.DoesNotContain(company, saved.Items.Select(x => x.CompanyId));
             Assert.DoesNotContain(typeof(IMatchingContextRepository).GetMethods(), x => x.Name is "Add" or "SaveChangesAsync" or "ExecuteAsync");
             client.Fail = true; var error = await Assert.ThrowsAsync<RequestFailure>(() => workflow.NeedAsync(new(company, need.BusinessNeedId, tenant), default));
-            Assert.Equal(503, error.Status); Assert.Equal(2, client.Calls); Assert.DoesNotContain("secret", error.Code);
+            Assert.Equal(503, error.Status); Assert.Equal(2, client.Calls); Assert.DoesNotContain("secret", error.Code); Assert.Single(store.Saved);
             using var cancelled = new CancellationTokenSource(); cancelled.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => workflow.NeedAsync(new(company, need.BusinessNeedId, tenant), cancelled.Token));
             Assert.Equal(2, client.Calls); Assert.Equal("ACTIVE", need.Status);
@@ -340,7 +348,7 @@ internal sealed class MatchingPolicies
         BusinessNeed.Create(company, Guid.NewGuid(), new("Need", "Allowed subject", "BUY", visibility), [tenant], Now);
     private static MatchingCompany Candidate(Guid id) => new(id, "Company", "Allowed description", 1, [], []);
     private static MatchingContext Context(params Guid[] companies) =>
-        new(Guid.NewGuid(), new("NEED", Guid.NewGuid(), "Title", "Description", "BUY", "PUBLIC", null, []), 10, companies.Select(Candidate).ToArray());
+        new(Guid.NewGuid(), new("NEED", Guid.NewGuid(), "Title", "Description", "BUY", "PUBLIC", null), 10, companies.Select(Candidate).ToArray());
 
     private sealed class Clock : IClock { public DateTimeOffset UtcNow => Now; }
     private sealed class Actor(Guid company) : ICurrentActor
@@ -349,20 +357,42 @@ internal sealed class MatchingPolicies
         public Guid? CompanyId => company; public string? Role => "BUSINESS_OWNER"; public string? ScopeType => "COMPANY";
         public Guid? TenantId => null; public IReadOnlySet<string> Permissions { get; } = new HashSet<string>();
     }
-    private sealed class Association : IAssociationOpportunityAccess
-    {
-        public Guid Tenant { get; set; }
-        public Guid RequireManager(Guid tenant) => tenant == Tenant ? Guid.NewGuid() : throw new RequestFailure(403, "TEST_ASSOCIATION_REQUIRED");
-    }
     private sealed class Repository : IMatchingContextRepository
     {
         public BusinessNeed? Need { get; set; }
-        public TradeOpportunity? Opportunity { get; set; }
         public Task<BusinessNeed?> NeedAsync(Guid company, Guid id, CancellationToken ct) => Task.FromResult(Need?.CompanyId == company && Need.BusinessNeedId == id ? Need : null);
-        public Task<TradeOpportunity?> OpportunityAsync(Guid tenant, Guid id, CancellationToken ct) => Task.FromResult(Opportunity?.TenantId == tenant ? Opportunity : null);
         public Task<bool> EligibleAsync(Guid tenant, Guid company, CancellationToken ct) => Task.FromResult(true);
-        public Task<IReadOnlyList<MatchingCompany>> CandidatesAsync(Guid tenant, Guid? requester, MatchingLimits limits, IReadOnlyCollection<Guid>? restrictTo, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<MatchingCompany>>(restrictTo is null ? [Candidate(Guid.NewGuid())] : restrictTo.Select(Candidate).ToArray());
+        public Task<BusinessNeed?> NeedByIdAsync(Guid id, CancellationToken ct) => Task.FromResult(Need?.BusinessNeedId == id ? Need : null);
+        public Task<IReadOnlyList<MatchingCompany>> TenantCandidatesAsync(Guid tenant, MatchingLimits limits, IReadOnlyCollection<Guid>? restrictTo, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<MatchingCompany>>(restrictTo is null ? [Candidate(Guid.NewGuid()), Candidate(Need!.CompanyId)] : restrictTo.Select(Candidate).ToArray());
+        public Task<IReadOnlySet<Guid>> ExcludedForNeedAsync(Guid owner, Guid need, CancellationToken ct) =>
+            Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid> { owner });
+    }
+    private sealed record SavedList(RecommendationKey Key, long SubjectVersion, string CandidateSetVersion, IReadOnlyList<RecommendedCompany> Items);
+    // Only the members the workflow uses; anything else would be an unexpected write path.
+    private sealed class Store : IRecommendationRepository
+    {
+        public List<SavedList> Saved { get; } = [];
+        public Task<bool> SaveAsync(RecommendationKey key, long subjectVersion, string candidateSetVersion, Guid? runId,
+            IReadOnlyList<RecommendedCompany> items, DateTimeOffset now, CancellationToken ct)
+        { Saved.Add(new(key, subjectVersion, candidateSetVersion, items)); return Task.FromResult(true); }
+        public Task<int> RecordRecommendedAsync(Guid need, IReadOnlyCollection<Guid> companies, DateTimeOffset now, CancellationToken ct) => Task.FromResult(companies.Count);
+        public Task<int> MarkSeenAsync(Guid need, IReadOnlyCollection<Guid> companies, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
+        public Task<StoredRecommendationSet?> NeedSetAsync(Guid need, Guid tenant, CancellationToken ct) => throw new NotSupportedException();
+        public Task DeleteAsync(RecommendationKey key, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<RecommendationKey>> DueAsync(DateTimeOffset now, int limit, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> ClaimAsync(RecommendationKey key, DateTimeOffset now, TimeSpan lease, CancellationToken ct) => throw new NotSupportedException();
+        public Task FailAsync(RecommendationKey key, string code, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> MarkDirtyAsync(IReadOnlyCollection<RecommendationKey> keys, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> MarkNeedDirtyAsync(Guid need, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<RecommendationSubjectCandidate>> MissingSetsAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> CreateAsync(IReadOnlyCollection<RecommendationKey> keys, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<RecommendationSetVersions>> VersionsAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlySet<Guid>> ActiveMembersAsync(Guid tenant, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<Guid, RecommendationFeedbackState>> FeedbackAsync(Guid need, CancellationToken ct) => throw new NotSupportedException();
+        public Task SetDismissedAsync(Guid need, Guid company, bool dismissed, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
+        public Task<PagedResult<BusinessNeed>> OwnScopedNeedsAsync(Guid company, Guid tenant, DateTimeOffset now, Pagination page, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
     private sealed class Client : IB2BMatchingAiClient
     {
@@ -374,7 +404,6 @@ internal sealed class MatchingPolicies
             return Task.FromResult(new AiMatchingResult(context.TenantId, context.Subject.SubjectType, context.Subject.SubjectId,
                 context.Candidates.Select((x, i) => new AiCompanyRecommendation(x.CompanyId, i + 1, 1)).ToArray()));
         }
-        public Task<AiMatchingResult> RecommendCompaniesForOpportunityAsync(MatchingContext context, CancellationToken ct) => RecommendCompaniesForNeedAsync(context, ct);
     }
 
 
@@ -385,4 +414,5 @@ internal sealed class AllowedB2BPackage : IB2BPackageAccess
         public Task RequireAsync(object request, CancellationToken ct) => Task.CompletedTask;
         public Task RequireCompanyAsync(Guid company, CancellationToken ct) => Task.CompletedTask;
         public Task RequireConversationAsync(Guid company, Guid conversation, CancellationToken ct) => Task.CompletedTask;
+        public Task<bool> IsTenantEnabledAsync(Guid tenant, CancellationToken ct) => Task.FromResult(true);
     }

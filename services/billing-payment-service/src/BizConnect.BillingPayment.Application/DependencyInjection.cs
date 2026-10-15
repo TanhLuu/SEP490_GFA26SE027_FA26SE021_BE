@@ -14,11 +14,10 @@ public static class DependencyInjection
         services.AddScoped<BillingConfigurationService>();
         services.AddScoped<BillingServiceActor>();
         services.AddScoped<InvoiceService>();
+        services.AddScoped<EventFeeInvoiceService>();
         services.AddScoped<MembershipFeePolicyService>();
         services.AddScoped<BizConnect.BillingPayment.Application.Payments.PaymentService>();
         services.AddScoped<BizConnect.BillingPayment.Application.Finance.ReceiptService>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Finance.RefundService>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Finance.ReconciliationService>();
         services.AddScoped<BizConnect.BillingPayment.Application.Finance.FinancialHistoryService>();
         services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
         return services;

@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from app.schemas.execution import ContextCitation
 
 
 @dataclass(frozen=True)
@@ -9,3 +10,4 @@ class ExecutionGrounding:
     retrieval_query: str = field(repr=False)
     top_k: int
     source_types: tuple[str, ...] | None
+    citations: tuple[ContextCitation, ...] = field(default=(), repr=False)

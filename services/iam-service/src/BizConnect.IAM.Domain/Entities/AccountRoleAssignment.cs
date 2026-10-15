@@ -2,7 +2,7 @@ using BizConnect.IAM.Domain.Enums;
 
 namespace BizConnect.IAM.Domain.Entities;
 
-/// <summary>Effective role grant at an external scope. External tenant/company/unit UUIDs have no cross-database foreign keys.</summary>
+/// <summary>Effective role grant at an external scope. External tenant/company UUIDs have no cross-database foreign keys.</summary>
 public sealed class AccountRoleAssignment
 {
     public Guid AssignmentId { get; set; }

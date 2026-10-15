@@ -8,7 +8,7 @@ namespace BizConnect.CompanyMembership.UnitTests;
 public sealed class Phase5RulesTests
 {
     // Assertion step composed by a named risk workflow; not independently discovered.
-    public void RequestContracts_RequireVersionReasonContactNameAndBoundedTagName()
+    public void RequestContracts_RequireVersionReasonAndContactName()
     {
         static bool Valid(object input) => System.ComponentModel.DataAnnotations.Validator.TryValidateObject(input,
             new System.ComponentModel.DataAnnotations.ValidationContext(input), new List<System.ComponentModel.DataAnnotations.ValidationResult>(), true);
@@ -18,8 +18,6 @@ public sealed class Phase5RulesTests
         Assert.False(Valid(new MembershipContactInput { Version = 0, FullName = "Person", Email = "invalid" }));
         Assert.False(Valid(new MembershipContactInput { Version = 0 }));
         Assert.True(Valid(new MembershipContactInput { Version = 0, FullName = "Person", Email = "person@example.test" }));
-        Assert.True(Valid(new MembershipTagInput { Name = new string('x', 100) }));
-        Assert.False(Valid(new MembershipTagInput { Name = new string('x', 101) }));
     }
     // Assertion step composed by a named risk workflow; not independently discovered.
     public void LifecycleMatrix_OnlyExplicitTransitionsAndReviewedReactivation()
@@ -35,16 +33,6 @@ public sealed class Phase5RulesTests
         }
         Assert.Throws<BusinessException>(() => MembershipManagementRules.Reason(" "));
         Assert.Throws<BusinessException>(() => MembershipManagementRules.Reason(new string('x', 2001)));
-    }
-    // Assertion step composed by a named risk workflow; not independently discovered.
-    public void Hierarchy_RejectsSelfCycleAndMissingParent_AllowsFlexibleTrees()
-    {
-        var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid();
-        var parents = new Dictionary<Guid, Guid?> { [a] = null, [b] = a, [c] = b };
-        MembershipManagementRules.Hierarchy(c, b, parents);
-        Assert.Equal("UNIT_HIERARCHY_CYCLE", Assert.Throws<BusinessException>(() => MembershipManagementRules.Hierarchy(a, a, parents)).Code);
-        Assert.Equal("UNIT_HIERARCHY_CYCLE", Assert.Throws<BusinessException>(() => MembershipManagementRules.Hierarchy(a, c, parents)).Code);
-        Assert.Equal("PARENT_UNIT_NOT_FOUND", Assert.Throws<BusinessException>(() => MembershipManagementRules.Hierarchy(a, Guid.NewGuid(), parents)).Code);
     }
     // Assertion step composed by a named risk workflow; not independently discovered.
     public void OfferVisibility_RequiresActiveMembershipAndHalfOpenUtcPeriod()

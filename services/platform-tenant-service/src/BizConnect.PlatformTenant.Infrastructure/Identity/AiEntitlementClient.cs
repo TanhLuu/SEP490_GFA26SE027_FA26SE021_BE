@@ -13,7 +13,8 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Identity;
 
-public sealed class AiEntitlementClient(HttpClient client, IConfiguration config, TimeProvider clock) : IAiEntitlementClient
+public sealed class AiEntitlementClient(HttpClient client, IConfiguration config, TimeProvider clock,
+    BizConnect.PlatformTenant.Application.Abstractions.ITenantRepository? tenants = null) : IAiEntitlementClient
 {
     public const string Subject = "platform-tenant-service";
 
@@ -77,8 +78,25 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
             if (!response.IsSuccessStatusCode) throw new InvalidOperationException("AI_SYNC_REJECTED");
             }
             var correlation = Guid.NewGuid().ToString("D");
+            async Task KnowledgeAsync()
+            {
+                if (tenants is null) return;
+                var result = await tenants.GetDetailsAsync(snapshot.TenantId, ct);
+                if (result is null) return;
+                var tenant = result.Tenant;
+                using var knowledge = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, "/internal/ai/association-profiles"));
+                knowledge.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                knowledge.Headers.Add("X-Correlation-Id", correlation);
+                knowledge.Content = JsonContent.Create(new { tenant_id = tenant.TenantId,
+                    tenant_version = tenant.Version, profile_version = tenant.Profile?.UpdatedAt.UtcTicks ?? tenant.CreatedAt.UtcTicks,
+                    eligible = tenant.Status == BizConnect.PlatformTenant.Domain.Enums.TenantStatus.ACTIVE,
+                    display_name = tenant.Profile?.DisplayName ?? tenant.LegalName,
+                    description = tenant.Profile?.Description, website_url = tenant.Profile?.WebsiteUrl });
+                using var projected = await client.SendAsync(knowledge, ct);
+                if (!projected.IsSuccessStatusCode) throw new InvalidOperationException("AI_SYNC_REJECTED");
+            }
             var grpcRoot = config["AiEntitlement:GrpcBaseUrl"];
-            if (string.IsNullOrWhiteSpace(grpcRoot)) { await RestAsync(correlation); return; }
+            if (string.IsNullOrWhiteSpace(grpcRoot)) { await RestAsync(correlation); await KnowledgeAsync(); return; }
             if (!Uri.TryCreate(grpcRoot, UriKind.Absolute, out var grpcUri)
                 || !string.Equals(grpcUri.Authority, config["AiEntitlement:AllowedGrpcAuthority"], StringComparison.OrdinalIgnoreCase)
                 || grpcUri.AbsolutePath != "/" || grpcUri.UserInfo.Length != 0 || grpcUri.Query.Length != 0 || grpcUri.Fragment.Length != 0
@@ -120,12 +138,13 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
                 throw new InvalidOperationException("AI_SYNC_REJECTED");
             }
             // Older gRPC servers ignore unknown fields; require acknowledgement before trusting a policy sync.
-            if ((snapshot.AiModels is not null && !response.ModelPolicyApplied) || (snapshot.AiTokenPolicy is not null && !response.TokenPolicyApplied)) { await RestAsync(correlation); return; }
+            if ((snapshot.AiModels is not null && !response.ModelPolicyApplied) || (snapshot.AiTokenPolicy is not null && !response.TokenPolicyApplied)) { await RestAsync(correlation); }
             }
             catch (RpcException error) when (error.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
             {
                 await RestAsync(correlation);
             }
+            await KnowledgeAsync();
 
         }
         catch (RpcException ex)

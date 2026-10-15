@@ -10,7 +10,7 @@ public sealed class PaymentTransactionConfiguration : IEntityTypeConfiguration<P
     {
         builder.ToTable("PaymentTransaction", table =>
         {
-            table.HasCheckConstraint("CK_PaymentTransaction_transaction_type", "\"transaction_type\" IN ('PAYMENT', 'REFUND')");
+            table.HasCheckConstraint("CK_PaymentTransaction_transaction_type", "\"transaction_type\" IN ('PAYMENT')");
             table.HasCheckConstraint("CK_PaymentTransaction_status", "\"status\" IN ('PENDING', 'SUCCEEDED', 'FAILED', 'REVERSED')");
             table.HasCheckConstraint("CK_PaymentTransaction_amount", "\"amount\" > 0");
         });

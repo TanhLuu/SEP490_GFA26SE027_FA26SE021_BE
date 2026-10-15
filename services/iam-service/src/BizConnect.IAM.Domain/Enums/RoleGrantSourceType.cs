@@ -3,7 +3,6 @@ namespace BizConnect.IAM.Domain.Enums;
 public enum RoleGrantSourceType
 {
     BOOTSTRAP,
-    INVITATION,
-    MANUAL,
+    MANUAL = 2,
     DOMAIN_EVENT,
 }

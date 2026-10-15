@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
@@ -48,8 +47,7 @@ public sealed class AssociationAdministratorProvisioner(IAMDbContext db, IPasswo
                 select assignment).AnyAsync(ct);
             var creator = await db.Accounts.SingleOrDefaultAsync(a => a.AccountId == command.CreatedByAccountId, ct);
             if (!adminRole || creator?.Status != AccountStatus.ACTIVE || creator.EmailVerifiedAt is null) throw new IamException("FORBIDDEN", ErrorKind.Forbidden);
-            password = "Aa1!" + Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
-            policy.Validate(password);
+            password = TemporaryPassword.Generate(policy);
             accountId = Guid.NewGuid(); var now = clock.GetUtcNow();
             db.Accounts.Add(new Account { AccountId = accountId, Email = email, DisplayName = profile.DisplayName,
                 Status = AccountStatus.ACTIVE, EmailVerifiedAt = now, CreationSource = AccountCreationSource.INVITATION,

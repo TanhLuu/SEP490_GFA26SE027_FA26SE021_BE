@@ -28,10 +28,11 @@ public sealed class MfaService(IAccountLifecycleStore accounts, IAuthenticationS
         var outcome = await accounts.TransactionAsync(async cancel =>
         {
             var account = await accounts.LockAccountAsync(accountId, cancel);
+            var credential = await accounts.CredentialAsync(accountId, cancel);
             var state = await accounts.SecurityAsync(accountId, cancel);
             var session = await authentication.SessionAsync(accountId, sessionId, cancel);
             var now = clock.GetUtcNow();
-            if (account?.Status != AccountStatus.ACTIVE || account.EmailVerifiedAt is null || state is null || session is null ||
+            if (credential is null || credential.MustChangePassword || account?.Status != AccountStatus.ACTIVE || account.EmailVerifiedAt is null || state is null || session is null ||
                 session.RevokedAt is not null || session.IdleExpiresAt <= now || session.AbsoluteExpiresAt <= now)
                 throw Error(challenge is null ? "UNAUTHORIZED" : "MFA_CHALLENGE_INVALID");
             if (session.DeviceId is { } deviceId)

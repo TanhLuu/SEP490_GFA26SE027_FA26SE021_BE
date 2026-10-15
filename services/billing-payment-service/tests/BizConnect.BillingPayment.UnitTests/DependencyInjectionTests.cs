@@ -1,9 +1,10 @@
 using BizConnect.BillingPayment.Application;
 using BizConnect.BillingPayment.Application.Configuration;
 using BizConnect.BillingPayment.Application.Finance;
-using BizConnect.BillingPayment.Application.Features.MoMoIpn.Commands.Ipn;
+using BizConnect.BillingPayment.Application.Features.PayOsWebhook.Commands.Webhook;
 using BizConnect.BillingPayment.Application.Payments;
 using BizConnect.BillingPayment.Domain.Entities;
+using BizConnect.BillingPayment.Domain.Enums;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -22,10 +23,11 @@ public sealed class DependencyInjectionTests
         public Task<PaymentIntent?> IntentAsync(Guid id, CancellationToken ct) => throw new NotImplementedException();
         public Task<PaymentIntent?> ByOrderAsync(string order, CancellationToken ct) => throw new NotImplementedException();
         public Task<PaymentChannel?> ChannelAsync(CancellationToken ct) => throw new NotImplementedException();
+        public Task<PaymentChannel?> ChannelByIdAsync(Guid id, CancellationToken ct) => throw new NotImplementedException();
         public Task<TenantPaymentConfiguration?> ConfigurationAsync(Guid id, CancellationToken ct) => throw new NotImplementedException();
-        public Task<TenantPaymentConfiguration?> DefaultAsync(Guid tenant, Guid channel, CancellationToken ct) => throw new NotImplementedException();
+        public Task<TenantPaymentConfiguration?> DefaultForTenantAsync(Guid tenant, CancellationToken ct) => throw new NotImplementedException();
         public Task<PaymentTransaction?> TransactionAsync(string providerId, CancellationToken ct) => throw new NotImplementedException();
-        public Task<PaymentWebhookEvent?> WebhookAsync(string eventId, CancellationToken ct) => throw new NotImplementedException();
+        public Task<PaymentWebhookEvent?> WebhookAsync(PaymentProvider provider, string eventId, CancellationToken ct) => throw new NotImplementedException();
         public Task<decimal> AllocatedAsync(Guid invoice, CancellationToken ct) => throw new NotImplementedException();
         public void AddIntent(PaymentIntent intent) { }
         public void AddTransaction(PaymentTransaction transaction, PaymentAllocation allocation) { }
@@ -34,19 +36,17 @@ public sealed class DependencyInjectionTests
         public Task SaveAsync(CancellationToken ct) => throw new NotImplementedException();
     }
 
-    private sealed class StubMoMoRuntime : IMoMoRuntime
+    private sealed class StubPayOsRuntime : IPayOsRuntime
     {
-        public Task<MoMoDestination> DestinationAsync(string merchant, string reference, CancellationToken ct) => throw new NotImplementedException();
-        public Task<MoMoDestination> PlatformAsync(CancellationToken ct) => throw new NotImplementedException();
+        public Task<PayOsDestination> DestinationAsync(string clientId, string reference, CancellationToken ct) => throw new NotImplementedException();
+        public Task<PayOsDestination> PlatformAsync(CancellationToken ct) => throw new NotImplementedException();
     }
 
-    private sealed class StubMoMoPaymentClient : IMoMoPaymentClient
+    private sealed class StubPayOsClient : IPayOsClient
     {
-        public Task<MoMoCreateResult> CreateAsync(MoMoDestination destination, MoMoOrder order, CancellationToken ct) => throw new NotImplementedException();
-        public Task<MoMoVerifiedResult> QueryAsync(MoMoDestination destination, MoMoOrder order, CancellationToken ct, bool allowAmountMismatch = false) => throw new NotImplementedException();
-        public Task<MoMoRefundResult> RefundAsync(MoMoDestination destination, MoMoRefundOrder order, CancellationToken ct) => throw new NotImplementedException();
-        public Task<MoMoRefundResult> QueryRefundAsync(MoMoDestination destination, MoMoRefundOrder order, CancellationToken ct) => throw new NotImplementedException();
-        public Task<MoMoVerifiedResult> VerifyIpnAsync(MoMoDestination destination, MoMoOrder order, MoMoIpn request, CancellationToken ct) => throw new NotImplementedException();
+        public Task<PayOsCreateResult> CreateAsync(PayOsDestination destination, PayOsOrder order, CancellationToken ct) => throw new NotImplementedException();
+        public Task<PayOsPaymentState> QueryAsync(PayOsDestination destination, long orderCode, CancellationToken ct) => throw new NotImplementedException();
+        public Task<bool> VerifyWebhookAsync(PayOsDestination destination, System.Text.Json.JsonElement data, string signature, CancellationToken ct) => throw new NotImplementedException();
     }
 
     /* Named assertion step retained by RiskWorkflows.cs. */
@@ -63,15 +63,15 @@ public sealed class DependencyInjectionTests
 
         // MediatR smoke test: verify resolution and command dispatch
         services.AddSingleton<IPaymentStore>(new StubPaymentStore());
-        services.AddSingleton<IMoMoRuntime>(new StubMoMoRuntime());
-        services.AddSingleton<IMoMoPaymentClient>(new StubMoMoPaymentClient());
+        services.AddSingleton<IPayOsRuntime>(new StubPayOsRuntime());
+        services.AddSingleton<IPayOsClient>(new StubPayOsClient());
 
         var provider = services.BuildServiceProvider();
         var mediator = provider.GetRequiredService<IMediator>();
         Assert.NotNull(mediator);
 
-        var command = new IpnCommand(new MoMoIpn { OrderId = "" });
+        var command = new WebhookCommand(System.Text.Json.JsonSerializer.SerializeToElement(new { orderCode = 0 }), "");
         var ex = await Assert.ThrowsAsync<BillingException>(() => mediator.Send(command));
-        Assert.Equal("INVALID_MOMO_IPN", ex.Code);
+        Assert.Equal("INVALID_PAYOS_WEBHOOK", ex.Code);
     }
 }

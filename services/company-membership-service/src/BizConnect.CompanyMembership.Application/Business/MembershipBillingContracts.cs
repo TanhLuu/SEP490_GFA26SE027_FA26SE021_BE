@@ -7,25 +7,22 @@ namespace BizConnect.CompanyMembership.Application.Business;
 
 public sealed class MembershipApprovalInput : VersionCommand
 {
-    public Guid ApprovedTierId { get; init; }
     [StringLength(2000)] public string? DecisionReason { get; init; }
-    public DateTimeOffset? MembershipFeeDueAt { get; init; }
 }
 public sealed record MembershipApprovalResult(MembershipApplication Application, Membership Membership, string InvoiceProvisioningStatus);
-public sealed record MembershipInvoiceResult(Membership Membership, string InvoiceProvisioningStatus);
-// Exactly the Billing v1 create contract; never add caller-supplied financial facts.
+// Trusted Company-to-Billing contract. Public clients never supply the amount;
+// new purchases resolve it from the persisted immutable package version.
 public sealed record MembershipFeeInvoiceRequestV1(Guid MembershipFeeObligationId, Guid TenantId, Guid CompanyId,
-    Guid MembershipTierId, DateTimeOffset DueAt);
+    Guid MembershipPackageId, DateTimeOffset DueAt, Guid? PackageVersionId = null, decimal? Amount = null, string? BillingCycle = null);
 public sealed record BillingInvoiceReference(Guid InvoiceId, Guid TenantId, string SourceType, Guid SourceId,
     string PayerType, Guid PayerId, string PayeeType, Guid? PayeeId, DateTimeOffset? DueAt, string? Status = null);
 public interface IBillingMembershipFeeClient
 {
-    Task<int> ApplicableRuleCountAsync(Guid tenantId, Guid tierId, DateTimeOffset at, CancellationToken ct);
     Task<BillingInvoiceReference> CreateAsync(MembershipFeeInvoiceRequestV1 request, CancellationToken ct);
     Task<BillingInvoiceReference?> FindBySourceAsync(Guid tenantId, Guid obligationId, CancellationToken ct);
 }
 // Each internal operation receives only its own narrow service scope, never an end-user identity.
-public enum BillingCredentialPurpose { ServicePolicyRead, ServiceInvoiceCreate, ServiceInvoiceRead }
+public enum BillingCredentialPurpose { ServiceInvoiceCreate, ServiceInvoiceRead }
 public sealed record BillingCallCredential(string Scheme, string Value)
 {
     public override string ToString() => "BillingCallCredential [REDACTED]";
@@ -43,7 +40,6 @@ public sealed record BillingEventResult(bool Processed, bool Duplicate, string? 
 public static class MembershipBillingRules
 {
     public const string StatusChanged = "billing.invoice.status_changed.v1";
-    public const string FeeRequested = "company.membership.fee_invoice_requested.v1";
     // PostgreSQL timestamptz truncates .NET 100ns ticks to microseconds. Billing's
     // envelope comes from the persisted Outbox instant, while JSON preserves original ticks.
     // Compare UTC microsecond buckets, never a broad clock-skew tolerance.
@@ -51,7 +47,7 @@ public static class MembershipBillingRules
         left.Offset == TimeSpan.Zero && right.Offset == TimeSpan.Zero &&
         left.UtcTicks / TimeSpan.TicksPerMicrosecond == right.UtcTicks / TimeSpan.TicksPerMicrosecond;
     public static bool ActiveCapability(MembershipStatus status) => status == MembershipStatus.ACTIVE;
-    public static bool InvoiceStatus(string status) => status is "DRAFT" or "ISSUED" or "OVERDUE" or "PARTIALLY_PAID" or "PAID" or "VOID" or "REFUNDED";
+    public static bool InvoiceStatus(string status) => status is "DRAFT" or "ISSUED" or "OVERDUE" or "PARTIALLY_PAID" or "PAID" or "VOID";
     public static void Correlate(BillingInvoiceReference invoice, MembershipFeeInvoiceRequestV1 request)
     {
         Rules.Require(invoice.InvoiceId != Guid.Empty && invoice.TenantId == request.TenantId &&
@@ -69,7 +65,7 @@ public static class MembershipBillingRules
     public static MembershipHistory History(Membership membership, string type, MembershipStatus? from, Guid? actor, DateTimeOffset at, string? reason = null) => new()
     {
         HistoryId = Guid.NewGuid(), MembershipId = membership.MembershipId, EventType = type,
-        FromStatus = from, ToStatus = membership.Status, ToTierId = membership.TierId,
+        FromStatus = from, ToStatus = membership.Status, ToPackageId = membership.PackageId,
         ChangedByAccountId = actor, OccurredAt = at, Reason = reason
     };
 }

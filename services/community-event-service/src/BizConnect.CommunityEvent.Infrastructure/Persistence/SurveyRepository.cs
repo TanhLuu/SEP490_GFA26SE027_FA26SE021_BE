@@ -54,19 +54,13 @@ public sealed class SurveyRepository(CommunityEventDbContext db) : ISurveyReposi
         if (status is not null) query = query.Where(s => s.Status == status);
         if (reader is not null)
         {
-            if (reader.ActiveMembership && reader.CompanyUsable && !reader.OrganizationUnitsVerified && await query.AnyAsync(s =>
-                s.Status == "OPEN" && (s.OpensAt == null || s.OpensAt <= now) && (s.ClosesAt == null || now < s.ClosesAt) &&
-                s.Audiences.Any(a => a.AudienceType == "ORGANIZATION_UNIT"), ct))
-                throw new ExternalDependencyUnavailableException();
-            var tiers = reader.MembershipTierIds.ToArray();
-            var units = reader.OrganizationUnitIds.ToArray();
+            var packages = reader.MembershipPackageIds.ToArray();
             query = query.Where(s => s.Status == "OPEN" && (s.OpensAt == null || s.OpensAt <= now) &&
                 (s.ClosesAt == null || now < s.ClosesAt) && s.TenantId == reader.TenantId &&
                 reader.ActiveMembership && reader.CompanyUsable && reader.CompanyId != null &&
                 s.Audiences.Any(a => a.AudienceType == "ALL_MEMBERS" ||
                     (a.AudienceType == "COMPANY" && a.AudienceId == reader.CompanyId) ||
-                    (a.AudienceType == "MEMBERSHIP_TIER" && tiers.Contains(a.AudienceId!.Value)) ||
-                    (a.AudienceType == "ORGANIZATION_UNIT" && units.Contains(a.AudienceId!.Value))));
+                    (a.AudienceType == "MEMBERSHIP_PACKAGE" && packages.Contains(a.AudienceId!.Value))));
         }
         var total = await query.LongCountAsync(ct);
         var items = await query.OrderByDescending(s => s.CreatedAt).ThenBy(s => s.SurveyId).Skip(page.Offset).Take(page.PageSize)

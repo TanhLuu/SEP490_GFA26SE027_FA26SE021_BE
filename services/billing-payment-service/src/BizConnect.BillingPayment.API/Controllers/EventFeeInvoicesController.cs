@@ -1,0 +1,28 @@
+using BizConnect.BillingPayment.API.Security;
+using BizConnect.BillingPayment.Application.Features.EventFeeInvoices;
+using BizConnect.BillingPayment.Application.Invoices;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BizConnect.BillingPayment.API.Controllers;
+
+/// <summary>Event fees for Community & Event: price check before publishing, invoice per paid registration, settlement read.</summary>
+[ApiController, Authorize(AuthenticationSchemes = BillingServiceAuthentication.SchemeName)]
+[Route("api/internal/billing/event-fees"), RequestSizeLimit(65536)]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class EventFeeInvoicesController(IMediator mediator) : ControllerBase
+{
+    [HttpGet("events/{eventId:guid}/configuration")]
+    public Task<EventFeeConfigurationV1> Configuration(Guid eventId, [FromQuery] Guid tenantId, CancellationToken ct) =>
+        mediator.Send(new EventFeeConfigurationQuery(tenantId, eventId), ct);
+    [HttpPost("invoices")]
+    public async Task<ActionResult<InvoiceResultV1>> Create(EventFeeInvoiceRequestV1 request, CancellationToken ct)
+    {
+        var outcome = await mediator.Send(new CreateEventFeeInvoiceCommand(request), ct);
+        return outcome.Created ? StatusCode(201, outcome.Invoice) : Ok(outcome.Invoice);
+    }
+    [HttpGet("invoices/by-source/{registrationId:guid}")]
+    public Task<InvoiceResultV1> BySource(Guid registrationId, [FromQuery] Guid tenantId, CancellationToken ct) =>
+        mediator.Send(new EventFeeInvoiceBySourceQuery(registrationId, tenantId), ct);
+}

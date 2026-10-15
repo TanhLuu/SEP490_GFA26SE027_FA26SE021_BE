@@ -8,38 +8,18 @@ public sealed class TenantSettingConfiguration : IEntityTypeConfiguration<Tenant
 {
     public void Configure(EntityTypeBuilder<TenantSetting> builder)
     {
-        builder.ToTable("tenant_settings");
+        builder.ToTable("tenant_settings", table => table.HasCheckConstraint("ck_tenant_settings_feature_key",
+            @"setting_key ~ '^feature\.[A-Z][A-Z0-9_]*\.enabled$'"));
         builder.HasKey(setting => setting.TenantSettingId);
-
-        builder.Property(setting => setting.TenantSettingId)
-            .HasColumnName("tenant_setting_id")
-            .ValueGeneratedNever();
-        builder.Property(setting => setting.TenantId)
-            .HasColumnName("tenant_id")
-            .IsRequired();
-        builder.Property(setting => setting.SettingKey)
-            .HasColumnName("setting_key")
-            .HasMaxLength(120)
-            .IsRequired();
-        builder.Property(setting => setting.SettingValue)
-            .HasColumnName("setting_value")
-            .IsRequired();
-        builder.Property(setting => setting.ValueType)
-            .HasColumnName("value_type")
-            .HasConversion<string>()
-            .HasMaxLength(20)
-            .IsRequired();
-        builder.Property(setting => setting.UpdatedAt)
-            .HasColumnName("updated_at")
-            .HasColumnType("timestamp with time zone")
-            .IsRequired();
-
-        builder.HasOne(setting => setting.Tenant)
-            .WithMany(tenant => tenant.Settings)
-            .HasForeignKey(setting => setting.TenantId)
+        builder.Property(setting => setting.TenantSettingId).HasColumnName("tenant_setting_id").ValueGeneratedNever();
+        builder.Property(setting => setting.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(setting => setting.SettingKey).HasColumnName("setting_key").HasMaxLength(120).IsRequired();
+        builder.Property(setting => setting.IsEnabled).HasColumnName("is_enabled").IsRequired();
+        builder.Property(setting => setting.UpdatedAt).HasColumnName("updated_at")
+            .HasColumnType("timestamp with time zone").IsRequired();
+        builder.HasOne(setting => setting.Tenant).WithMany().HasForeignKey(setting => setting.TenantId)
             .OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(setting => new { setting.TenantId, setting.SettingKey })
-            .IsUnique()
+        builder.HasIndex(setting => new { setting.TenantId, setting.SettingKey }).IsUnique()
             .HasDatabaseName("ux_tenant_settings_tenant_id_setting_key");
     }
 }

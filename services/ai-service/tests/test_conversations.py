@@ -125,7 +125,7 @@ async def test_conversation_history_limits_idempotency_and_concurrency_workflow(
             first = await answer(request("key-1"))
             before = len(provider.calls)
             repeat = await answer(request("key-1"))
-            assert repeat.duplicate and repeat.content is None and repeat.execution_id == first.execution_id
+            assert repeat.duplicate and repeat.content == first.content and repeat.execution_id == first.execution_id
             assert len(provider.calls)==before and len(await rows())==2
             with pytest.raises(ExecutionError) as failure: await answer(request("key-1","different"))
             assert failure.value.code == ErrorCode.IDEMPOTENCY_CONFLICT

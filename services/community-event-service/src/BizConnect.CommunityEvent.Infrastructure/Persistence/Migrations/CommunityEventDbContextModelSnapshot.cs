@@ -256,7 +256,7 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
 
                     b.ToTable("article_audiences", null, t =>
                         {
-                            t.HasCheckConstraint("ck_article_audiences_type", "audience_type IN ('MEMBERSHIP_TIER', 'ORGANIZATION_UNIT', 'COMPANY', 'ACCOUNT')");
+                            t.HasCheckConstraint("ck_article_audiences_type", "audience_type IN ('MEMBERSHIP_PACKAGE', 'COMPANY', 'ACCOUNT')");
                         });
                 });
 
@@ -829,7 +829,7 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
 
                     b.ToTable("survey_audiences", null, t =>
                         {
-                            t.HasCheckConstraint("ck_survey_audience", "(audience_type = 'ALL_MEMBERS' AND audience_id IS NULL) OR (audience_type IN ('MEMBERSHIP_TIER', 'ORGANIZATION_UNIT', 'COMPANY') AND audience_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_survey_audience", "(audience_type = 'ALL_MEMBERS' AND audience_id IS NULL) OR (audience_type IN ('MEMBERSHIP_PACKAGE', 'COMPANY') AND audience_id IS NOT NULL)");
                         });
                 });
 

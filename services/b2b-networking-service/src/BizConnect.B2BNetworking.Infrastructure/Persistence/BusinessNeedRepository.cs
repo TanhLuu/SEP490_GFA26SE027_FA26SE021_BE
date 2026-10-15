@@ -20,6 +20,9 @@ public sealed class BusinessNeedRepository(B2BNetworkingDbContext db) : IBusines
     public Task<BusinessNeed?> GetForMutationAsync(Guid companyId, Guid needId, CancellationToken ct) =>
         db.BusinessNeeds.Include(x => x.Scopes).SingleOrDefaultAsync(x => x.CompanyId == companyId && x.BusinessNeedId == needId, ct);
     public void Add(BusinessNeed need) => db.BusinessNeeds.Add(need);
+    public async Task<IReadOnlyList<Guid>> ActiveReferencesAsync(Guid companyId, Guid tenantId, CancellationToken ct) =>
+        await db.BusinessNeeds.AsNoTracking().Where(x => x.CompanyId == companyId && x.Status == "ACTIVE"
+            && x.Scopes.Any(s => s.TenantId == tenantId)).Select(x => x.BusinessNeedId).ToArrayAsync(ct);
 
     public Task<PagedResult<BusinessNeedView>> GetMineAsync(GetMyBusinessNeedsQuery query, CancellationToken ct)
     {

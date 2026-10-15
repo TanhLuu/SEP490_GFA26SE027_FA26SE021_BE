@@ -35,7 +35,7 @@ message B2BCapabilityItem {
 message B2BMembershipItem {
   string membership_id = 1;
   string tenant_id = 2;
-  string tier_id = 3;
+  string package_id = 3;
   string status = 4;
   int64 source_version = 5;
   string updated_at = 6;

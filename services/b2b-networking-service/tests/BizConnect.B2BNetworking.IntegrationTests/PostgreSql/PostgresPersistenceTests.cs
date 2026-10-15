@@ -128,33 +128,15 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Postgres_OpportunityAndConnectionUniqueness_AreSafe()
+    public async Task Postgres_SavedPostAndConnectionUniqueness_AreSafe()
     {
-        // Opportunity Invitation: Concurrent Duplicate: Is Single Row And Safe Conflict
+        // Saved business post: concurrent duplicate saves remain a single bookmark.
         {
             await using var database = await fixture.DatabaseAsync(); var w = await Seed(database); var gate = new SaveRaceGate();
-            await using var f = Factory(database, w, gate); using var admin = Client(f, w.A, w.AccountA, w.Tenant, "ASSOCIATION_ADMIN");
-            await Race(gate, admin.PostAsJsonAsync(Opp(w) + "/invitations", new { companyId = w.B }), admin.PostAsJsonAsync(Opp(w) + "/invitations", new { companyId = w.B }));
-            await using var db = database.Context(); Assert.Single(await db.OpportunityInvitations.ToListAsync()); Assert.Single(await db.Outbox.ToListAsync());
-        }
-        // Saved Opportunity: Duplicate And Unversioned Opportunity Lifecycle Characterization
-        {
-            await using var database = await fixture.DatabaseAsync(); var w = await Seed(database); var gate = new SaveRaceGate();
-            await using (var f = Factory(database, w, gate))
-            {
-                using var c = Client(f, w.A, w.AccountA);
-                await Race(gate, c.PostAsJsonAsync(Root(w.A) + "/saved-opportunities", new { objectType = "TRADE_OPPORTUNITY", objectId = w.Opportunity.TradeOpportunityId }),
-                    c.PostAsJsonAsync(Root(w.A) + "/saved-opportunities", new { objectType = "TRADE_OPPORTUNITY", objectId = w.Opportunity.TradeOpportunityId }), HttpStatusCode.Created);
-            }
-            var lifecycle = new SaveRaceGate();
-            await using (var f = Factory(database, w, lifecycle))
-            {
-                using var admin = Client(f, w.A, w.AccountA, w.Tenant, "ASSOCIATION_ADMIN");
-                await Race(lifecycle, admin.PostAsJsonAsync(Opp(w) + "/close", new { }), admin.PostAsJsonAsync(Opp(w) + "/cancel", new { }));
-            }
-            await using var db = database.Context(); Assert.Single(await db.SavedOpportunities.ToListAsync());
-            Assert.Contains((await db.TradeOpportunities.SingleAsync()).Status, new[] { "CLOSED", "CANCELLED" });
-            Assert.Single(await db.Outbox.ToListAsync()); // Serializable protects this overlapping race, not client stale versions.
+            await using var f = Factory(database, w, gate); using var c = Client(f, w.B, w.AccountB);
+            await Race(gate, c.PostAsJsonAsync(Root(w.B) + "/saved-posts", new { businessNeedId = w.Need.BusinessNeedId }),
+                c.PostAsJsonAsync(Root(w.B) + "/saved-posts", new { businessNeedId = w.Need.BusinessNeedId }), HttpStatusCode.Created);
+            await using var db = database.Context(); Assert.Single(await db.SavedPosts.ToListAsync());
         }
         // Connection: Reversed Pair Race And Physical Write Rollback
         {
@@ -271,7 +253,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
             using var administrative = await admin.GetAsync($"{Root(w.A)}/conversations/{id}/messages"); Assert.Equal(HttpStatusCode.Forbidden, administrative.StatusCode);
             // Preserve production matching dependency behavior on the real provider.
             using var ai = await a.PostAsJsonAsync($"{Root(w.A)}/needs/{w.Need.BusinessNeedId}/recommendations", new { tenantId = w.Tenant });
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, ai.StatusCode); Assert.Contains("AI_B2B_MATCHING_CONTRACT_REQUIRED", await ai.Content.ReadAsStringAsync());
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, ai.StatusCode); Assert.Contains("AI_MATCHING_NOT_CONFIGURED", await ai.Content.ReadAsStringAsync());
         }
         // Message Receipt: Concurrent Delivered Read: Is Single Monotonic Row With Explicit Retry
         {

@@ -12,7 +12,7 @@ service BillingMembershipFeeService {
 
 message GetMembershipFeePolicyRequest {
   string tenant_id = 1;
-  string membership_tier_id = 2;
+  string membership_package_id = 2;
 }
 
 message MembershipFeePolicyResponse {
@@ -25,8 +25,11 @@ message CreateMembershipFeeInvoiceRequest {
   string tenant_id = 1;
   string obligation_id = 2;
   string company_id = 3;
-  string tier_id = 4;
+  string package_id = 4;
   string due_at = 5;
+  string package_version_id = 6;
+  string amount = 7;
+  string billing_cycle = 8;
 }
 
 message GetMembershipFeeInvoiceBySourceRequest {

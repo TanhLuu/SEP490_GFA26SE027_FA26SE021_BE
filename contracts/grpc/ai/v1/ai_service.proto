@@ -8,7 +8,6 @@ service AiInternalService {
   rpc SyncEntitlements (SyncEntitlementsRequest) returns (SyncEntitlementsResponse);
   rpc SyncCompanyMembership (SyncCompanyMembershipRequest) returns (SyncCompanyMembershipResponse);
   rpc ProposeEventPlan (ProposeEventPlanRequest) returns (ProposeEventPlanResponse);
-  rpc AnalyzeEngagementRisk (AnalyzeEngagementRiskRequest) returns (AnalyzeEngagementRiskResponse);
 }
 
 message SyncEntitlementsRequest {
@@ -91,32 +90,4 @@ message ProposeEventPlanResponse {
   string prompt_version = 14;
   bool advisory = 15;
   bool human_review_required = 16;
-}
-
-message AnalyzeEngagementRiskRequest {
-  string tenant_id = 1;
-  string company_id = 2;
-  string membership_id = 3;
-  bool membership_active = 4;
-  int32 attended_events = 5;
-  int32 responded_surveys = 6;
-  string window_start = 7;
-  string window_end = 8;
-  string membership_captured_at = 9;
-  string activity_captured_at = 10;
-  string correlation_id = 11;
-  string idempotency_key = 12;
-}
-
-message AnalyzeEngagementRiskResponse {
-  string tenant_id = 1;
-  string company_id = 2;
-  string membership_id = 3;
-  double score = 4;
-  string risk_level = 5;
-  string explanation_summary = 6;
-  string calculated_at = 7;
-  string calculation_version = 8;
-  string analysis_id = 9;
-  bool duplicate = 10;
 }

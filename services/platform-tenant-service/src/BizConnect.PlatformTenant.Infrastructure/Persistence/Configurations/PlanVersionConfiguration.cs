@@ -8,7 +8,8 @@ public sealed class PlanVersionConfiguration : IEntityTypeConfiguration<PlanVers
 {
     public void Configure(EntityTypeBuilder<PlanVersion> builder)
     {
-        builder.ToTable("plan_versions");
+        builder.ToTable("plan_versions", table => table.HasCheckConstraint("ck_plan_versions_billing_period",
+            "billing_period IN ('MONTHLY', 'YEARLY')"));
         builder.HasKey(version => version.PlanVersionId);
 
         builder.Property(version => version.PlanVersionId).HasColumnName("plan_version_id");

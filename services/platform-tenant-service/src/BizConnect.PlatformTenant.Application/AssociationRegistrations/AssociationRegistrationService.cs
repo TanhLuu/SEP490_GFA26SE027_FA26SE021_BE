@@ -10,23 +10,16 @@ public sealed class AssociationRegistrationService(
     IAssociationRegistrationRepository repository,
     ICurrentAccount currentAccount) : IAssociationRegistrationService
 {
-    public async Task<IReadOnlyList<AssociationRegistrationListItemResponse>> GetMineAsync(
-        CancellationToken cancellationToken)
-    {
-        var registrations = await repository.GetMineAsync(
-            GetCurrentAccountId(),
-            cancellationToken);
-        return registrations.Select(MapListItem).ToArray();
-    }
-
     public async Task<AssociationRegistrationResponse> GetMineByIdAsync(
         Guid registrationId,
-        CancellationToken cancellationToken) =>
-        Map(await repository.GetOwnedDetailsAsync(
-            registrationId,
-            GetCurrentAccountId(),
-            cancellationToken)
-            ?? throw RegistrationNotFound(registrationId));
+        CancellationToken cancellationToken)
+    {
+        var accountId = GetCurrentAccountId();
+        var registration = await repository.GetOwnedDetailsAsync(registrationId, accountId, cancellationToken)
+            ?? throw RegistrationNotFound(registrationId);
+        var activation = await repository.GetActivationStatesAsync(accountId, [registrationId], cancellationToken);
+        return Map(registration) with { Activation = activation.GetValueOrDefault(registrationId) };
+    }
 
     private Guid GetCurrentAccountId() => currentAccount.AccountId
         ?? throw new ForbiddenException("A valid authenticated account ID is required.");
@@ -48,33 +41,12 @@ public sealed class AssociationRegistrationService(
             MapPlanVersion(registration.RequestedPlanVersion),
             registration.Status,
             registration.ApprovedTenantId,
-            registration.SubmittedAt,
-            registration.ReviewedAt,
-            registration.ReviewedByAccountId,
-            registration.RejectionReason,
+            registration.EstablishedAt,
+            registration.EstablishedByAccountId,
             registration.CreatedAt,
             registration.UpdatedAt,
             registration.Version,
-            registration.Documents.OrderBy(item => item.CreatedAt).Select(MapDocument).ToArray(),
-            registration.InformationRequests
-                .OrderBy(item => item.RequestedAt)
-                .Select(MapInformationRequest)
-                .ToArray(),
             registration.History.OrderBy(item => item.ChangedAt).Select(MapHistory).ToArray());
-
-    private static AssociationRegistrationListItemResponse MapListItem(
-        AssociationRegistration registration) =>
-        new(
-            registration.AssociationRegistrationId,
-            registration.SubmittedByAccountId,
-            registration.LegalName,
-            registration.ShortName,
-            registration.Status,
-            MapPlanVersion(registration.RequestedPlanVersion),
-            registration.SubmittedAt,
-            registration.CreatedAt,
-            registration.UpdatedAt,
-            registration.Version);
 
     private static RequestedPlanVersionResponse? MapPlanVersion(PlanVersion? version) =>
         version is null
@@ -89,30 +61,6 @@ public sealed class AssociationRegistrationService(
                 version.BillingPeriod,
                 version.EffectiveFrom,
                 version.EffectiveTo);
-
-    private static AssociationRegistrationDocumentResponse MapDocument(
-        AssociationRegistrationDocument document) =>
-        new(
-            document.AssociationRegistrationDocumentId,
-            document.DocumentType,
-            document.FileName,
-            document.ObjectKey,
-            document.MimeType,
-            document.Checksum,
-            document.UploadedByAccountId,
-            document.CreatedAt);
-
-    private static AssociationRegistrationInformationRequestResponse MapInformationRequest(
-        AssociationRegistrationInformationRequest request) =>
-        new(
-            request.InformationRequestId,
-            request.RequestedByAccountId,
-            request.RequestMessage,
-            request.Status,
-            request.RequestedAt,
-            request.RespondedAt,
-            request.ResponseMessage,
-            request.ClosedAt);
 
     private static AssociationRegistrationHistoryResponse MapHistory(
         AssociationRegistrationHistory history) =>

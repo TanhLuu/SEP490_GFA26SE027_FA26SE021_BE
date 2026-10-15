@@ -62,13 +62,25 @@ public sealed class RoutingPolicyTests
     public void LocalRoutes_MatchServiceEvidence_AndAiRemainsInternal()
     {
         using var json = JsonDocument.Parse(RepositoryFiles.Read("gateway/src/BizConnect.Gateway/ocelot.Development.json"));
-        var routes = json.RootElement.GetProperty("Routes").EnumerateArray().ToArray();
+        var all = json.RootElement.GetProperty("Routes").EnumerateArray().ToArray();
         string[] prefixes = ["iam", "platform-tenant", "company-membership", "community-event",
             "b2b-networking", "billing-payment", "notification", "insights-audit"];
         int[] ports = [5100, 5200, 5300, 5400, 5500, 5600, 5700, 5800];
-        Assert.Equal(prefixes.Length, routes.Length);
-        Assert.Equal(routes.Length, routes.Select(r => r.GetProperty("UpstreamPathTemplate").GetString())
+        Assert.Equal(all.Length, all.Select(r => r.GetProperty("UpstreamPathTemplate").GetString())
             .Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        // WebSocket hub routes follow the eight HTTP service families.
+        var routes = all.Take(prefixes.Length).ToArray();
+        Assert.Equal(prefixes.Length, routes.Length);
+        var hubs = all.Skip(prefixes.Length).ToArray();
+        Assert.Equal(["/b2b-networking/hubs/{everything}", "/notification/hubs/{everything}"],
+            hubs.Select(r => r.GetProperty("UpstreamPathTemplate").GetString()!).ToArray());
+        foreach (var (hub, port) in hubs.Zip(new[] { 5500, 5700 }))
+        {
+            Assert.Equal("wss", hub.GetProperty("DownstreamScheme").GetString());
+            Assert.Equal("/hubs/{everything}", hub.GetProperty("DownstreamPathTemplate").GetString());
+            Assert.Equal(port, hub.GetProperty("DownstreamHostAndPorts")[0].GetProperty("Port").GetInt32());
+            Assert.Equal(["Get"], hub.GetProperty("UpstreamHttpMethod").EnumerateArray().Select(x => x.GetString()!).ToArray());
+        }
         for (var i = 0; i < routes.Length; i++)
         {
             Assert.Equal($"/{prefixes[i]}/{{everything}}", routes[i].GetProperty("UpstreamPathTemplate").GetString());
@@ -153,5 +165,25 @@ public sealed class RoutingPolicyTests
         Assert.Equal(new[] { "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS" }, policy.Methods);
         Assert.Equal(new[] { "Authorization", "Content-Type", "Accept", "X-Correlation-ID", "Idempotency-Key" }, policy.Headers);
         Assert.Empty(policy.ExposedHeaders);
+    }
+
+    [Fact]
+    public void CorsPolicy_AdmitsSingleLabelPortalsOfConfiguredOriginsOnly()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Cors:AllowedOrigins:0"] = "https://bizconnect.vn",
+            ["Cors:AllowedSubdomainOrigins:0"] = "https://bizconnect.vn",
+            ["Cors:AllowedSubdomainOrigins:1"] = "http://localhost:5173"
+        }).Build();
+        var policy = GatewayCorsPolicy.Create(config);
+        foreach (var origin in new[] { "https://bizconnect.vn", "https://hoabinh.bizconnect.vn", "http://hcm-tech.localhost:5173" })
+            Assert.True(policy.IsOriginAllowed(origin), origin);
+        foreach (var origin in new[] { "http://hoabinh.bizconnect.vn", "https://a.b.bizconnect.vn", "https://evilbizconnect.vn",
+            "https://hoabinh.bizconnect.vn.evil.example", "http://hoabinh.localhost:5174", "https://-bad.bizconnect.vn", "null" })
+            Assert.False(policy.IsOriginAllowed(origin), origin);
+        Assert.Throws<InvalidOperationException>(() => GatewayCorsPolicy.Create(new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Cors:AllowedSubdomainOrigins:0"] = "https://*.bizconnect.vn" }).Build()));
+        Assert.False(GatewayCorsPolicy.Create(new ConfigurationBuilder().Build()).IsOriginAllowed("https://hoabinh.bizconnect.vn"));
     }
 }

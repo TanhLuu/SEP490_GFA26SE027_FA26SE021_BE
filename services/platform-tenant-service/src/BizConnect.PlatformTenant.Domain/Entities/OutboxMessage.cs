@@ -93,15 +93,6 @@ public sealed class OutboxMessage
         };
     }
 
-    public void MarkPublished(DateTimeOffset publishedAt)
-    {
-        Status = OutboxMessageStatus.PUBLISHED;
-        PublishedAt = publishedAt.ToUniversalTime();
-        NextAttemptAt = null;
-        LastError = null;
-        ClearClaim();
-    }
-
     public void MarkFailed(
         string? error,
         DateTimeOffset failedAt,
@@ -116,16 +107,6 @@ public sealed class OutboxMessage
         RetryCount++;
         LastError = Guard.Required(error, 2000, nameof(LastError));
         NextAttemptAt = failedAt.ToUniversalTime().Add(retryDelay);
-        ClearClaim();
-    }
-
-    public void MarkTerminalFailure(string? error)
-    {
-        LastError = Guard.Required(error, 2000, nameof(LastError));
-        Status = OutboxMessageStatus.FAILED;
-        RetryCount++;
-        // FAILED without a next attempt is terminal; the record remains available for operations.
-        NextAttemptAt = null;
         ClearClaim();
     }
 

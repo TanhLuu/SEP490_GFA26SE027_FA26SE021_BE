@@ -15,11 +15,14 @@ public sealed class PlatformListQueries(PlatformTenantDbContext db) : IPlatformL
         var total = await query.CountAsync(ct);
         var rows = await query.Include(r => r.RequestedPlanVersion).ThenInclude(v => v!.Plan)
             .OrderBy(r => r.AssociationRegistrationId).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct);
+        var activation = await AssociationRegistrationRepository.ReadActivationStatesAsync(db, accountId,
+            rows.Select(r => r.AssociationRegistrationId).ToArray(), ct);
         var items = rows.Select(r => new AssociationRegistrationListItemResponse(r.AssociationRegistrationId,
             r.SubmittedByAccountId, r.LegalName, r.ShortName, r.Status,
             r.RequestedPlanVersion is not { } v ? null : new RequestedPlanVersionResponse(v.PlanVersionId, v.PlanId,
                 v.Plan.Code, v.Plan.Name, v.VersionNo, v.PriceAmount, v.BillingPeriod, v.EffectiveFrom, v.EffectiveTo),
-            r.SubmittedAt, r.CreatedAt, r.UpdatedAt, r.Version)).ToArray();
+            r.CreatedAt, r.UpdatedAt, r.Version,
+            activation.GetValueOrDefault(r.AssociationRegistrationId))).ToArray();
         return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 
@@ -64,11 +67,12 @@ public sealed class PlatformListQueries(PlatformTenantDbContext db) : IPlatformL
         // This does not grant workspace or membership authorization.
         var query = from tenant in db.Tenants.AsNoTracking()
                     where tenant.TenantId == tenantId && tenant.Status == TenantStatus.ACTIVE
+                    join profile in db.TenantProfiles.AsNoTracking() on tenant.TenantId equals profile.TenantId
                     join branding in db.TenantBranding.AsNoTracking() on tenant.TenantId equals branding.TenantId into colors
                     from branding in colors.DefaultIfEmpty()
                     select new AssociationColorsResponse(tenant.TenantId,
                         branding == null ? null : branding.PrimaryColor,
-                        branding == null ? null : branding.SecondaryColor);
+                        branding == null ? null : branding.SecondaryColor, profile.DisplayName);
         return await query.SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException("Active association was not found.");
     }

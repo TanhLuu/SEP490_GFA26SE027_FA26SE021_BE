@@ -95,6 +95,32 @@
           "Port": 5800
         }
       ]
+    },
+    {
+      "UpstreamPathTemplate": "/b2b-networking/hubs/{everything}",
+      "UpstreamHttpMethod": [ "Get" ],
+      "DownstreamPathTemplate": "/hubs/{everything}",
+      "DownstreamScheme": "wss",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "localhost",
+          "Port": 5500
+        }
+      ],
+      "Priority": 2
+    },
+    {
+      "UpstreamPathTemplate": "/notification/hubs/{everything}",
+      "UpstreamHttpMethod": [ "Get" ],
+      "DownstreamPathTemplate": "/hubs/{everything}",
+      "DownstreamScheme": "wss",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "localhost",
+          "Port": 5700
+        }
+      ],
+      "Priority": 2
     }
   ],
   "GlobalConfiguration": {

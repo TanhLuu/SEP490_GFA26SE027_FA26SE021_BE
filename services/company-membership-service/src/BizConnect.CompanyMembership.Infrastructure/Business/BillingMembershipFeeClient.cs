@@ -36,54 +36,6 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
         return new Metadata { { "Authorization", $"{credential.Scheme} {credential.Value}" } };
     }
 
-    public async Task<int> ApplicableRuleCountAsync(Guid tenantId, Guid tierId, DateTimeOffset at, CancellationToken ct)
-    {
-        try
-        {
-            using var channel = GrpcChannel.ForAddress(Destination(), new GrpcChannelOptions { HttpClient = client, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(client.MaxResponseContentBufferSize, 1048576) });
-            var billingClient = new BillingMembershipFeeService.BillingMembershipFeeServiceClient(channel);
-            var headers = await GetHeadersAsync(tenantId, BillingCredentialPurpose.ServicePolicyRead, ct);
-
-            var response = await billingClient.GetMembershipFeePolicyAsync(new GetMembershipFeePolicyRequest
-            {
-                TenantId = tenantId.ToString("D"),
-                MembershipTierId = tierId.ToString("D")
-            }, headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);
-
-            using var policyJson = JsonDocument.Parse(JsonSerializer.Serialize(new { feeRequired = response.FeeRequired,
-                chargeRuleId = string.IsNullOrEmpty(response.ChargeRuleId) ? null : response.ChargeRuleId, evaluatedAt = response.EvaluatedAt }));
-            return Policy(policyJson.RootElement);
-        }
-        catch (RpcException ex) when (ex.StatusCode == StatusCode.PermissionDenied || ex.StatusCode == StatusCode.Unauthenticated)
-        {
-            throw new BusinessException(503, "BILLING_AUTHENTICATION_FAILED");
-        }
-        catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-        {
-            return await ApplicableRuleCountRestAsync(tenantId, tierId, at, ct);
-        }
-        catch (RpcException error) { throw RpcFailure(error, BillingCredentialPurpose.ServicePolicyRead); }
-    }
-
-    private async Task<int> ApplicableRuleCountRestAsync(Guid tenantId, Guid tierId, DateTimeOffset at, CancellationToken ct)
-    {
-        var path = $"/api/internal/billing/membership-fee-policy?tenantId={tenantId:D}&membershipTierId={tierId:D}";
-        using var json = await SendRestAsync(HttpMethod.Get, path, tenantId, BillingCredentialPurpose.ServicePolicyRead, null, false, ct);
-        return Policy(json!.RootElement);
-    }
-
-    private static int Policy(JsonElement root)
-    {
-
-        if (root.ValueKind != JsonValueKind.Object || root.EnumerateObject().Count() != 3 ||
-            !root.TryGetProperty("feeRequired", out var required) || required.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
-            !root.TryGetProperty("chargeRuleId", out var rule) || !root.TryGetProperty("evaluatedAt", out _)) throw Invalid();
-        if (At(root, "evaluatedAt") == default) throw Invalid();
-        if (required.GetBoolean()) { _ = Id(root, "chargeRuleId"); return 1; }
-        if (rule.ValueKind != JsonValueKind.Null) throw Invalid();
-        return 0;
-    }
-
     public async Task<BillingInvoiceReference> CreateAsync(MembershipFeeInvoiceRequestV1 request, CancellationToken ct)
     {
         try
@@ -97,8 +49,11 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
                 TenantId = request.TenantId.ToString("D"),
                 ObligationId = request.MembershipFeeObligationId.ToString("D"),
                 CompanyId = request.CompanyId.ToString("D"),
-                TierId = request.MembershipTierId.ToString("D"),
-                DueAt = request.DueAt.ToString("O")
+                PackageId = request.MembershipPackageId.ToString("D"),
+                DueAt = request.DueAt.ToString("O"),
+                PackageVersionId = request.PackageVersionId?.ToString("D") ?? "",
+                Amount = request.Amount?.ToString(CultureInfo.InvariantCulture) ?? "",
+                BillingCycle = request.BillingCycle ?? ""
             }, headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);
 
             var invoice = Reference(response);
@@ -113,7 +68,7 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
         {
             return await CreateRestAsync(request, ct);
         }
-        catch (RpcException error) { throw RpcFailure(error, BillingCredentialPurpose.ServiceInvoiceCreate); }
+        catch (RpcException error) { throw RpcFailure(error); }
     }
 
     private async Task<BillingInvoiceReference> CreateRestAsync(MembershipFeeInvoiceRequestV1 request, CancellationToken ct)
@@ -157,7 +112,7 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
         {
             return await FindBySourceRestAsync(tenantId, obligationId, ct);
         }
-        catch (RpcException error) { throw RpcFailure(error, BillingCredentialPurpose.ServiceInvoiceRead); }
+        catch (RpcException error) { throw RpcFailure(error); }
     }
 
     private async Task<BillingInvoiceReference?> FindBySourceRestAsync(Guid tenantId, Guid obligationId, CancellationToken ct)
@@ -189,7 +144,7 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
                     HttpStatusCode.BadRequest => new BusinessException(400, "BILLING_REQUEST_REJECTED"),
                     HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new BusinessException(503, "BILLING_AUTHENTICATION_FAILED"),
                     HttpStatusCode.NotFound => new BusinessException(503, "BILLING_CONTRACT_NOT_FOUND"),
-                    HttpStatusCode.Conflict => new BusinessException(409, purpose == BillingCredentialPurpose.ServicePolicyRead ? "BILLING_POLICY_AMBIGUOUS" : "BILLING_OBLIGATION_CONFLICT"),
+                    HttpStatusCode.Conflict => new BusinessException(409, "BILLING_OBLIGATION_CONFLICT"),
                     HttpStatusCode.UnprocessableEntity => new BusinessException(422, "BILLING_RULE_UNAVAILABLE"),
                     _ => new BusinessException(503, "BILLING_DEPENDENCY_UNAVAILABLE")
                 };
@@ -200,7 +155,7 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
         catch (JsonException) { throw new BusinessException(503, "BILLING_INVALID_RESPONSE"); }
     }
 
-    private static BusinessException RpcFailure(RpcException error, BillingCredentialPurpose purpose)
+    private static BusinessException RpcFailure(RpcException error)
     {
         var status = error.StatusCode switch { StatusCode.InvalidArgument => 400, StatusCode.NotFound => 404,
             StatusCode.AlreadyExists or StatusCode.FailedPrecondition => 409, _ => 503 };
@@ -211,7 +166,7 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
         {
             400 => new BusinessException(400, "BILLING_REQUEST_REJECTED"),
             404 => new BusinessException(503, "BILLING_CONTRACT_NOT_FOUND"),
-            409 => new BusinessException(409, purpose == BillingCredentialPurpose.ServicePolicyRead ? "BILLING_POLICY_AMBIGUOUS" : "BILLING_OBLIGATION_CONFLICT"),
+            409 => new BusinessException(409, "BILLING_OBLIGATION_CONFLICT"),
             422 => new BusinessException(422, "BILLING_RULE_UNAVAILABLE"),
             _ => new BusinessException(503, "BILLING_DEPENDENCY_UNAVAILABLE")
         };

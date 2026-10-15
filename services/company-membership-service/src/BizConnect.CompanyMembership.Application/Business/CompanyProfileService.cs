@@ -31,6 +31,27 @@ public sealed class CompanyProfileService(ICompanyStore store, IBusinessActor ac
         return Rules.DefaultVisibility(supplied, policy?.VisibilityLevel);
     }
     public async Task<OwnerProfile> GetAsync(Guid id, CancellationToken ct) => await ProjectAsync(await LoadAsync(id, true, ct), ct);
+    /// <summary>SA directory of verified companies, whatever their later status (suspended/deactivated stay listed).</summary>
+    public async Task<AdminCompanyPage> AdminListAsync(CompanyStatus? status, string? search, int page, int pageSize, CancellationToken ct)
+    {
+        await actor.SuperAdminAsync(ct); Rules.Page(page, pageSize);
+        Rules.Require(search is null || search.Length <= 255, 400, "INVALID_SEARCH");
+        return await store.VerifiedCompaniesAsync(status, search, page, pageSize, ct);
+    }
+    public async Task<AdminCompanyDetail> AdminGetAsync(Guid id, CancellationToken ct)
+    {
+        await actor.SuperAdminAsync(ct);
+        var company = await store.FindAsync<Company>(x => x.CompanyId == id && x.VerifiedAt != null, ct)
+            ?? throw new BusinessException(404, "COMPANY_NOT_FOUND");
+        var registration = (await store.ListAsync<BusinessRegistration>(
+                x => x.CompanyId == id && x.Status == BusinessRegistrationStatus.APPROVED, ct))
+            .OrderByDescending(x => x.ReviewedAt).FirstOrDefault();
+        var memberships = (await store.ListAsync<Membership>(x => x.CompanyId == id, ct))
+            .OrderByDescending(x => x.CreatedAt)
+            .Select(x => new AdminCompanyMembership(x.MembershipId, x.TenantId, x.Status, x.StartsAt, x.EndsAt, x.CreatedAt))
+            .ToArray();
+        return new(await ProjectAsync(company, ct), registration?.RegistrationId, memberships);
+    }
     private async Task<IReadOnlyList<IndustryView>> IndustryViewsAsync(Guid id, CancellationToken ct)
     {
         var links = await store.ListAsync<CompanyIndustry>(x => x.CompanyId == id, ct);

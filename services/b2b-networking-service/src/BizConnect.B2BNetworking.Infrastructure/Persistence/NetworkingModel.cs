@@ -12,7 +12,6 @@ public static class NetworkingModel
         intro.Property(x => x.Status).HasMaxLength(20).IsRequired();
         intro.Property(x => x.Message).HasColumnType("text");
         intro.HasOne<BusinessNeed>().WithMany().HasForeignKey(x => x.BusinessNeedId).OnDelete(DeleteBehavior.Restrict);
-        intro.HasOne<TradeOpportunity>().WithMany().HasForeignKey(x => x.TradeOpportunityId).OnDelete(DeleteBehavior.Restrict);
         var connection = model.Entity<Connection>();
         connection.ToTable("Connection"); connection.HasKey(x => x.ConnectionId);
         connection.Ignore(x => x.Pair);

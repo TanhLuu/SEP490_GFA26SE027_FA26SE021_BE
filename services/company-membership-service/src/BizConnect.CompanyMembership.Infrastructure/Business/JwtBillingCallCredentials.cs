@@ -16,7 +16,6 @@ public sealed class JwtBillingCallCredentials(IConfiguration configuration, Time
     private sealed record Entry(string Token, long Issued, long Expires);
     public static string Scope(BillingCredentialPurpose purpose) => purpose switch
     {
-        BillingCredentialPurpose.ServicePolicyRead => "billing.membership-fee.policy.read",
         BillingCredentialPurpose.ServiceInvoiceCreate => "billing.membership-fee.create",
         BillingCredentialPurpose.ServiceInvoiceRead => "billing.membership-fee.read",
         _ => throw new BusinessException(503, "BILLING_TRUSTED_AUTHENTICATION_NOT_CONFIGURED")

@@ -10,8 +10,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 namespace BizConnect.InsightsAudit.Infrastructure.Persistence;
-public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,TimeProvider clock,IConfiguration config,ILogger<ReportingStore>? logger = null) : IReportingStore
+public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,TimeProvider clock,IConfiguration config,ILogger<ReportingStore>? logger = null, ICurrentActor? currentActor = null) : IReportingStore
 {
+    private string? OriginIp(Guid actor) => currentActor?.AccountId == actor
+        ? ReportingRules.NormalizeIpAddress(currentActor.IpAddress) : null;
     private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
     private static DateTimeOffset Micro(DateTimeOffset value)=>new(value.UtcTicks / 10 * 10,TimeSpan.Zero);
     private DateTimeOffset Now=>Micro(clock.GetUtcNow());
@@ -40,7 +42,7 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
         ReportingRules.Require(e.Result is "SUCCESS" or "FAILURE" or "DENIED");
         ReportingRules.Require(new[]{e.EventType,e.Action,e.ResourceType}.All(x=>Regex.IsMatch(x,@"^[A-Za-z][A-Za-z0-9_.:-]{0,199}$")),"INVALID_EVIDENCE");
         ReportingRules.Require(e.TenantId!=Guid.Empty && e.ResourceId!=Guid.Empty && e.ActorId!=Guid.Empty && e.CorrelationId!=Guid.Empty,"INVALID_EVIDENCE");
-        e=e with{OccurredAt=Micro(e.OccurredAt)};
+        e=e with{OccurredAt=Micro(e.OccurredAt), IpAddress=ReportingRules.NormalizeIpAddress(e.IpAddress)};
         // Store only the closed, typed envelope. No extensible metadata bag or raw JSON.
         var payload=JsonSerializer.Serialize(e,Json);
         await using var tx=await db.Database.BeginTransactionAsync(ct); await LockAsync("event:"+e.EventId,ct);
@@ -50,7 +52,7 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
             ReportingRules.Require(old.Status=="PROCESSED","EVENT_NOT_PROCESSED",409);await tx.CommitAsync(ct);return false;
         }
         db.Inbox.Add(new(){EventId=e.EventId,EventType=e.EventType,ProducerService=e.Producer,AggregateType=e.ResourceType,AggregateId=e.ResourceId,PayloadVersion=e.PayloadVersion,Payload=payload,OccurredAt=e.OccurredAt,ReceivedAt=Now,ProcessedAt=Now,Status="PROCESSED"});
-        db.AuditEvents.Add(new(){AuditEventId=e.EventId,TenantId=e.TenantId,Category=e.Category,Action=e.Action,ActorType=e.ActorId is null?"SYSTEM":"ACCOUNT",ActorId=e.ActorId,ResourceType=e.ResourceType,ResourceId=e.ResourceId,Result=e.Result,CorrelationId=e.CorrelationId,OccurredAt=e.OccurredAt,IngestedAt=Now});
+        db.AuditEvents.Add(new(){AuditEventId=e.EventId,TenantId=e.TenantId,Category=e.Category,Action=e.Action,ActorType=e.ActorId is null?"SYSTEM":"ACCOUNT",ActorId=e.ActorId,ResourceType=e.ResourceType,ResourceId=e.ResourceId,Result=e.Result,CorrelationId=e.CorrelationId,OccurredAt=e.OccurredAt,IngestedAt=Now,IpAddress=e.IpAddress});
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return true;
     }
     public async Task CaptureAsync(OwnerMetric value,CancellationToken ct)
@@ -60,7 +62,7 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
         ReportingRules.Period(value.PeriodStart,value.PeriodEnd);
         ReportingRules.Require(value.CapturedAt.Offset==TimeSpan.Zero && value.CapturedAt<=Now.AddSeconds(30) && value.Value>=0);
         ReportingRules.Require(value.TenantId!=Guid.Empty && value.DimensionId!=Guid.Empty);
-        ReportingRules.Require(value.DimensionType is "NONE" or "TIER" or "INDUSTRY" or "UNIT" or "EVENT_TYPE" or "OTHER");
+        ReportingRules.Require(value.DimensionType is "NONE" or "PACKAGE" or "INDUSTRY" or "EVENT_TYPE" or "OTHER");
         ReportingRules.Require((value.DimensionType=="NONE")== (value.DimensionId is null));
         ReportingRules.Require(value.DimensionLabel is null || value.DimensionLabel.Length<=200);
         value=value with{CapturedAt=Micro(value.CapturedAt)};
@@ -81,24 +83,43 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
         row.NumericValue=value.Value;row.DimensionLabel=value.DimensionLabel;row.CapturedAt=value.CapturedAt;
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
     }
-    public async Task<string> RiskAsync(AiRiskFact f,CancellationToken ct)
+    public async Task<string> RiskAsync(AiRiskFact f,CancellationToken ct)=>(await ApplyRiskAsync(f,ct)).Status;
+    public async Task<RiskWrite> ApplyRiskAsync(AiRiskFact f,CancellationToken ct)
     {
         // Only the authorized private AI adapter supplies these derived facts.
         ReportingRules.Require(f.TenantId!=Guid.Empty && f.CompanyId!=Guid.Empty && f.MembershipId!=Guid.Empty);
-        ReportingRules.Require(f.Score is >=0 and <=100,"AI_SCORE_OUT_OF_RANGE");
-        ReportingRules.Require(f.Score>=70?f.RiskLevel=="LOW":f.Score>=40?f.RiskLevel=="MEDIUM":f.RiskLevel=="HIGH","AI_RISK_CONTRACT_INVALID");
-        ReportingRules.Require(f.RiskLevel is "LOW" or "MEDIUM" or "HIGH");
+        ReportingRules.Require(f.Score is >=0 and <=100 || f.Score is null && f.RiskLevel == "UNKNOWN", "AI_SCORE_OUT_OF_RANGE");
+        // Policy-scored facts are checked against their own thresholds; legacy facts keep the fixed v1 bands.
+        var (low,medium)=f.Policy is { } p?(p.LowThreshold,p.MediumThreshold):(70m,40m);
+        ReportingRules.Require(f.Policy is null || f.Policy.Version.Length is >0 and <=64 && f.Policy.WindowDays is >=1 and <=366 && medium<=low && f.Policy.ContributionsJson.Length<=16384,"AI_RISK_CONTRACT_INVALID");
+        ReportingRules.Require(f.Score is null ? f.RiskLevel == "UNKNOWN" : f.Score>=low?f.RiskLevel=="LOW":f.Score>=medium?f.RiskLevel=="MEDIUM":f.RiskLevel=="HIGH","AI_RISK_CONTRACT_INVALID");
+        ReportingRules.Require(f.RiskLevel is "LOW" or "MEDIUM" or "HIGH" or "UNKNOWN");
         ReportingRules.Require(f.ExplanationSummary is null || f.ExplanationSummary.Length<=3000);
         ReportingRules.Require(f.SourceCalculatedAt.Offset==TimeSpan.Zero && f.SourceCalculatedAt<=Now.AddSeconds(30));
+        ReportingRules.Require(f.Renewal is null || f.Renewal.Status is "ACTIVE" or "EXPIRING" or "EXPIRED" or "NONE", "SOURCE_CONTRACT_INVALID", 503);
         f=f with{SourceCalculatedAt=Micro(f.SourceCalculatedAt)};
         await using var tx=await db.Database.BeginTransactionAsync(ct);await LockAsync($"risk:{f.TenantId}:{f.CompanyId}",ct);
         var row=await db.EngagementRisks.SingleOrDefaultAsync(x=>x.TenantId==f.TenantId && x.CompanyId==f.CompanyId,ct);
-        if(row is not null && row.SourceCalculatedAt>f.SourceCalculatedAt){await tx.CommitAsync(ct);return "STALE";}
-        if(row is not null && row.SourceCalculatedAt==f.SourceCalculatedAt){ReportingRules.Require(row.Score==f.Score && row.RiskLevel==f.RiskLevel && row.MembershipId==f.MembershipId && row.ExplanationSummary==f.ExplanationSummary,"RISK_REPLAY_CONFLICT",409);await tx.CommitAsync(ct);return "REPLAY";}
+        bool Pending(EngagementRiskProjection r)=>r.RiskLevel=="HIGH" && r.HighRiskNotifiedAt is null;
+        if(row is not null && row.SourceCalculatedAt>f.SourceCalculatedAt){await tx.CommitAsync(ct);return new("STALE",Pending(row));}
+        if(row is not null && row.SourceCalculatedAt==f.SourceCalculatedAt){ReportingRules.Require(row.Score==f.Score && row.RiskLevel==f.RiskLevel && row.MembershipId==f.MembershipId && row.ExplanationSummary==f.ExplanationSummary,"RISK_REPLAY_CONFLICT",409);await tx.CommitAsync(ct);return new("REPLAY",Pending(row));}
         if(row is null){row=new(){EngagementRiskProjectionId=ReportingRules.StableId($"risk:{f.TenantId}:{f.CompanyId}"),TenantId=f.TenantId,CompanyId=f.CompanyId};db.EngagementRisks.Add(row);}
+        // Staying HIGH keeps the earlier notice; leaving HIGH re-arms it for the next time the member becomes HIGH.
+        if(f.RiskLevel!="HIGH")row.HighRiskNotifiedAt=null;
         row.MembershipId=f.MembershipId;row.Score=f.Score;row.RiskLevel=f.RiskLevel;row.ExplanationSummary=f.ExplanationSummary;row.SourceCalculatedAt=f.SourceCalculatedAt;row.UpdatedAt=Now;
-        await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return "APPLIED";
+        row.AvailablePoints=f.Policy?.AvailablePoints??100;row.RenewalStatus=f.Renewal?.Status??"NONE";row.MembershipEndsAt=f.Renewal?.EndsAt;row.Renewed=f.Renewal?.Renewed??false;
+        row.PolicyVersion=f.Policy?.Version;row.WindowDays=f.Policy?.WindowDays;row.ContributionsJson=f.Policy?.ContributionsJson;
+        await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new("APPLIED",Pending(row));
     }
+    public async Task MarkHighRiskNotifiedAsync(Guid tenant,Guid company,DateTimeOffset sourceCalculatedAt,CancellationToken ct)
+    {
+        // Only the analysis that was notified is marked; a newer one in the meantime decides for itself.
+        var calculated=Micro(sourceCalculatedAt);var now=Now;
+        await db.EngagementRisks.Where(x=>x.TenantId==tenant && x.CompanyId==company && x.RiskLevel=="HIGH" && x.HighRiskNotifiedAt==null && x.SourceCalculatedAt==calculated)
+            .ExecuteUpdateAsync(s=>s.SetProperty(x=>x.HighRiskNotifiedAt,now),ct);
+    }
+    public async Task<IReadOnlyDictionary<Guid,DateTimeOffset>> LastAnalyzedAsync(Guid tenant,IReadOnlyCollection<Guid> companies,CancellationToken ct)=>
+        await db.EngagementRisks.AsNoTracking().Where(x=>x.TenantId==tenant && companies.Contains(x.CompanyId) && x.PolicyVersion != null && x.PolicyVersion.StartsWith("activity-v3:")).ToDictionaryAsync(x=>x.CompanyId,x=>x.SourceCalculatedAt,ct);
     private IQueryable<AuditEvent> AuditQuery(Guid? tenant,AuditFilter f)
     {
         // A null scope is authorized platform oversight, including tenant-owned evidence.
@@ -111,6 +132,17 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
         if(f.ActorId is not null)query=query.Where(x=>x.ActorId==f.ActorId);
         if(f.Result is not null)query=query.Where(x=>x.Result==f.Result);
         if(f.CorrelationId is not null)query=query.Where(x=>x.CorrelationId==f.CorrelationId);
+        if (!string.IsNullOrWhiteSpace(f.Search))
+        {
+            var text = f.Search.Trim().ToLowerInvariant();
+            var identity = Guid.TryParse(text, out var parsed) ? (Guid?)parsed : null;
+            // Shared by paged reads and CSV jobs; apply before pagination and counting.
+            query = query.Where(x => x.Action.ToLower().Contains(text) || x.ResourceType.ToLower().Contains(text) ||
+                x.Category.ToLower().Contains(text) || x.Result.ToLower().Contains(text) ||
+                (x.IpAddress != null && x.IpAddress.ToLower().Contains(text)) ||
+                (identity != null && (x.AuditEventId == identity || x.ActorId == identity ||
+                    x.ResourceId == identity || x.CorrelationId == identity)));
+        }
         return query.OrderByDescending(x=>x.OccurredAt).ThenByDescending(x=>x.AuditEventId);
     }
     public async Task<PageResult<AuditEvent>> SearchAsync(Guid? tenant,AuditFilter f,CancellationToken ct)
@@ -121,7 +153,7 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
             ReportingRules.Require(tenant is not null,"TENANT_SCOPE_REQUIRED");
             var risks=await db.EngagementRisks.AsNoTracking().Where(x=>x.TenantId==tenant).OrderBy(x=>x.CompanyId).Take(5001).ToArrayAsync(ct);
             ReportingRules.Require(risks.Length<=5000,"REPORT_LIMIT_EXCEEDED",413);
-            var rows=risks.Where(x=>x.SourceCalculatedAt>=period.Start&&x.SourceCalculatedAt<period.End).Select(x=>new MetricRow("ENGAGEMENT_SCORE","SCORE_0_100","LATEST_AI_CALCULATION_NOT_PERIOD_SUM","COMPANY",x.CompanyId,x.RiskLevel,x.Score,period.Start,period.End,x.SourceCalculatedAt)).ToArray();
+            var rows=risks.Where(x=>x.Score!=null && x.SourceCalculatedAt>=period.Start&&x.SourceCalculatedAt<period.End).Select(x=>new MetricRow("ENGAGEMENT_SCORE","SCORE_0_100","LATEST_AI_CALCULATION_NOT_PERIOD_SUM","COMPANY",x.CompanyId,x.RiskLevel,x.Score!.Value,period.Start,period.End,x.SourceCalculatedAt)).ToArray();
             // Latest-only projection cannot reconstruct overwritten historical comparisons.
             return new(code,tenant,period,rows,[],rows.Length==0?"NOT_AVAILABLE":"LATEST_AI_PROJECTION");
         }
@@ -163,9 +195,9 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
             Trend: tenant is null ? PlatformAggregation.Trend(currentSnapshots.Select(x => new TenantMetric(Guid.Empty, x)).ToArray(), global: true) : null);
     }
     public async Task<PageResult<EngagementRiskProjection>> RisksAsync(Guid tenant,int page,int size,CancellationToken ct,string? riskLevel=null)
-    {ReportingRules.Require(riskLevel is null or "LOW" or "MEDIUM" or "HIGH","INVALID_RISK_LEVEL"); var q=db.EngagementRisks.AsNoTracking().Where(x=>x.TenantId==tenant && (riskLevel==null || x.RiskLevel==riskLevel)).OrderByDescending(x=>x.SourceCalculatedAt).ThenBy(x=>x.CompanyId);return new(await q.Skip((page-1)*size).Take(size).ToArrayAsync(ct),page,size,await q.CountAsync(ct));}
+    {ReportingRules.Require(riskLevel is null or "LOW" or "MEDIUM" or "HIGH" or "UNKNOWN","INVALID_RISK_LEVEL"); var q=db.EngagementRisks.AsNoTracking().Where(x=>x.TenantId==tenant && (riskLevel==null || x.RiskLevel==riskLevel)).OrderByDescending(x=>x.SourceCalculatedAt).ThenBy(x=>x.CompanyId);return new(await q.Skip((page-1)*size).Take(size).ToArrayAsync(ct),page,size,await q.CountAsync(ct));}
     public async Task PrivilegedAsync(Guid actor,Guid? tenant,string action,Guid? resource,Guid? correlation,CancellationToken ct)
-    {db.AuditEvents.Add(new(){AuditEventId=Guid.NewGuid(),TenantId=tenant,Category="PRIVILEGED_ACCESS",Action=action,ActorType="ACCOUNT",ActorId=actor,ResourceType="Insights",ResourceId=resource,Result="SUCCESS",CorrelationId=correlation,OccurredAt=Now,IngestedAt=Now});await db.SaveChangesAsync(ct);}
+    {db.AuditEvents.Add(new(){AuditEventId=Guid.NewGuid(),TenantId=tenant,Category="PRIVILEGED_ACCESS",Action=action,ActorType="ACCOUNT",ActorId=actor,ResourceType="Insights",ResourceId=resource,Result="SUCCESS",CorrelationId=correlation,OccurredAt=Now,IngestedAt=Now,IpAddress=OriginIp(actor)});await db.SaveChangesAsync(ct);}
     public async Task<ExportStatus> QueueAsync(Guid? tenant,Guid actor,ExportInput? report,AuditFilter? audit,CancellationToken ct,Guid? correlation=null)
     {
         await using var tx=await db.Database.BeginTransactionAsync(ct);await LockAsync("export-request:"+actor,ct);
@@ -175,7 +207,7 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
         ExportStatus result;
         if(report is not null){var job=new ReportExportJob{ReportExportJobId=id,TenantId=tenant,RequestedByAccountId=actor,ReportCode=report.ReportCode,Format=report.Format,FilterJson=JsonSerializer.Serialize(report.Period,Json),Status="QUEUED",RequestedAt=Now};db.ReportExports.Add(job);result=View(job);}
         else {var job=new AuditExportJob{AuditExportJobId=id,TenantId=tenant,RequestedByAccountId=actor,FilterJson=JsonSerializer.Serialize(audit,Json),Status="QUEUED",RequestedAt=Now};db.AuditExports.Add(job);result=View(job);}
-        db.AuditEvents.Add(new(){AuditEventId=ReportingRules.StableId("export-request:"+id),TenantId=tenant,Category="PRIVILEGED_ACCESS",Action=audit is null?"REPORT_EXPORT_REQUEST":"AUDIT_EXPORT_REQUEST",ActorType="ACCOUNT",ActorId=actor,ResourceType="ExportJob",ResourceId=id,Result="SUCCESS",CorrelationId=correlation,OccurredAt=Now,IngestedAt=Now});
+        db.AuditEvents.Add(new(){AuditEventId=ReportingRules.StableId("export-request:"+id),TenantId=tenant,Category="PRIVILEGED_ACCESS",Action=audit is null?"REPORT_EXPORT_REQUEST":"AUDIT_EXPORT_REQUEST",ActorType="ACCOUNT",ActorId=actor,ResourceType="ExportJob",ResourceId=id,Result="SUCCESS",CorrelationId=correlation,OccurredAt=Now,IngestedAt=Now,IpAddress=OriginIp(actor)});
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return result;
     }
     public async Task<ExportStatus?> StatusAsync(Guid id,bool audit,Guid? tenant,Guid actor,CancellationToken ct)

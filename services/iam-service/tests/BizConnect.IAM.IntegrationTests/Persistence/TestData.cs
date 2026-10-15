@@ -61,13 +61,6 @@ internal static class TestData
         Status = RoleAssignmentStatus.ACTIVE, GrantSourceType = RoleGrantSourceType.MANUAL,
         EffectiveFrom = Now, CreatedAt = Now
     };
-    internal static AccessInvitation Invitation(Guid accountId, Guid roleId) => new()
-    {
-        InvitationId = Guid.NewGuid(), InviterAccountId = accountId, InviteeEmail = "invitee@example.test",
-        RoleId = roleId, TargetScopeType = AccessInvitationTargetScopeType.TENANT,
-        TargetScopeId = Guid.NewGuid(), TokenHash = Hash(), Status = AccessInvitationStatus.PENDING,
-        CreatedAt = Now, ExpiresAt = Now.AddDays(1)
-    };
     internal static InboxMessage Inbox() => new()
     {
         EventId = Guid.NewGuid(), EventType = "TestEvent", ProducerService = "test-producer",

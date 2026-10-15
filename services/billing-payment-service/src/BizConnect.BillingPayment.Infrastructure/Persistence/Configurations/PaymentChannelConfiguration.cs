@@ -10,7 +10,7 @@ public sealed class PaymentChannelConfiguration : IEntityTypeConfiguration<Payme
     {
         builder.ToTable("PaymentChannel", table =>
         {
-            table.HasCheckConstraint("CK_PaymentChannel_provider_code", "\"provider_code\" IN ('MOMO')");
+            table.HasCheckConstraint("CK_PaymentChannel_provider_code", "\"provider_code\" IN ('PAYOS')");
             table.HasCheckConstraint("CK_PaymentChannel_channel_type", "\"channel_type\" IN ('ONLINE_GATEWAY')");
             table.HasCheckConstraint("CK_PaymentChannel_status", "\"status\" IN ('ACTIVE', 'INACTIVE')");
         });

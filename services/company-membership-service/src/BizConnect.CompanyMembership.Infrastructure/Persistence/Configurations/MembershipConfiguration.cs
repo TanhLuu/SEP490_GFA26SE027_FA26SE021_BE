@@ -17,7 +17,7 @@ public sealed class MembershipConfiguration : IEntityTypeConfiguration<Membershi
         builder.Property(entity => entity.MembershipId).HasColumnName("membership_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();
         builder.Property(entity => entity.TenantId).HasColumnName("tenant_id").HasColumnType("uuid").IsRequired();
         builder.Property(entity => entity.CompanyId).HasColumnName("company_id").HasColumnType("uuid").IsRequired();
-        builder.Property(entity => entity.TierId).HasColumnName("tier_id").HasColumnType("uuid").IsRequired();
+        builder.Property(entity => entity.PackageId).HasColumnName("package_id").HasColumnType("uuid");
         builder.Property(entity => entity.SourceType).HasColumnName("source_type").HasColumnType("varchar(20)").HasConversion<string>().IsRequired().HasMaxLength(20);
         builder.Property(entity => entity.SourceId).HasColumnName("source_id").HasColumnType("uuid");
         builder.Property(entity => entity.Status).HasColumnName("status").HasColumnType("varchar(30)").HasConversion<string>().IsRequired().HasMaxLength(30);
@@ -29,7 +29,7 @@ public sealed class MembershipConfiguration : IEntityTypeConfiguration<Membershi
         builder.Property(entity => entity.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamptz").IsRequired();
         builder.Property(entity => entity.Version).HasColumnName("version").HasColumnType("bigint").IsRequired().HasDefaultValue(0L).IsConcurrencyToken();
         builder.HasOne<Company>().WithMany().HasForeignKey(entity => entity.CompanyId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<MembershipTier>().WithMany().HasForeignKey(entity => entity.TierId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MembershipPackage>().WithMany().HasForeignKey(entity => entity.PackageId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(entity => new { entity.TenantId, entity.CompanyId }).IsUnique();
         builder.HasIndex(entity => new { entity.TenantId, entity.Status });
     }

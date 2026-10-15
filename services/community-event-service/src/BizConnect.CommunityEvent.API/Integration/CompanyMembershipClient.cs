@@ -18,7 +18,7 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
     IHostEnvironment environment, ICurrentActor actor, CommunityPrivateClient privateClient) : IEventParticipantBoundary, IContentMembershipBoundary,
     IVotingEligibilityProvider, IVotingMembershipResolver
 {
-    private sealed record Membership(Guid Id, Guid Tenant, Guid Company, Guid Tier, string Status);
+    private sealed record Membership(Guid Id, Guid Tenant, Guid Company, Guid Package, string Status);
     public async Task<EventParticipantContext> ResolveAsync(Guid tenantId, Guid accountId, Guid companyId, CancellationToken ct)
     {
         var (usable, memberships) = await OwnedAsync(accountId, companyId, ct);
@@ -52,8 +52,7 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
 
             var active = usable && res.CompanyUsable && res.ActiveMembership;
             return new(tenantId, accountId, companyId, usable && res.CompanyUsable, active,
-                Ids(res.MembershipTierIds,1000),
-                Ids(res.OrganizationUnitIds,1000));
+                Ids(res.MembershipPackageIds,1000));
         }
         catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
         {
@@ -67,7 +66,7 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
                     throw new ExternalDependencyUnavailableException();
                 var active = usable && data.GetProperty("companyUsable").GetBoolean() && data.GetProperty("activeMembership").GetBoolean();
                 return new(tenantId, accountId, companyId, usable && data.GetProperty("companyUsable").GetBoolean(), active,
-                    Ids(data.GetProperty("membershipTierIds"), 1000), Ids(data.GetProperty("organizationUnitIds"), 1000));
+                    Ids(data.GetProperty("membershipPackageIds"), 1000));
             }
             catch (Exception e) when (Invalid(e)) { throw new ExternalDependencyUnavailableException(); }
         }
@@ -84,7 +83,7 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
     public async Task<bool> ValidateAudiencesAsync(Guid tenantId, IReadOnlyList<AudienceTarget> targets, CancellationToken ct)
     {
         if (targets.Count == 0) return true;
-        if (targets.Count > 200 || targets.Any(x => x.AudienceId == Guid.Empty || x.AudienceType is not ("ACCOUNT" or "COMPANY" or "MEMBERSHIP_TIER" or "ORGANIZATION_UNIT"))) throw new ArgumentException("Invalid targets.");
+        if (targets.Count > 200 || targets.Any(x => x.AudienceId == Guid.Empty || x.AudienceType is not ("ACCOUNT" or "COMPANY" or "MEMBERSHIP_PACKAGE"))) throw new ArgumentException("Invalid targets.");
         var accountIds = targets.Where(x => x.AudienceType == "ACCOUNT").Select(x => x.AudienceId).Distinct().ToArray();
         var companyTargets = targets.Where(x => x.AudienceType != "ACCOUNT").Select(x => (Type: x.AudienceType, Id: x.AudienceId)).Distinct().ToList();
         foreach (var accountTargets in accountIds.Chunk(100))
@@ -217,8 +216,7 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
             var headers = new Metadata { { "Authorization", $"Bearer {token}" } };
 
             var req = new CheckVotingEligibilityRequest { TenantId = tenantId.ToString("D") };
-            if (copy.MembershipTierIds is not null) req.MembershipTierIds.AddRange(copy.MembershipTierIds.Select(x => x.ToString("D")));
-            if (copy.OrganizationUnitIds is not null) req.OrganizationUnitIds.AddRange(copy.OrganizationUnitIds.Select(x => x.ToString("D")));
+            if (copy.MembershipPackageIds is not null) req.MembershipPackageIds.AddRange(copy.MembershipPackageIds.Select(x => x.ToString("D")));
             var res = await grpcClient.CheckVotingEligibilityAsync(req, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
 
             if (Guid.Parse(res.TenantId) != tenantId) throw new ExternalDependencyUnavailableException();
@@ -230,7 +228,7 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
         {
             // Fallback to REST
             using var json = await privateClient.ReadAsync(tenantId, "company-membership-service", $"api/internal/community/tenants/{tenantId:D}/voting-eligibility",
-                new { membershipTierIds = copy.MembershipTierIds, organizationUnitIds = copy.OrganizationUnitIds }, ct, maxBytes: 524288);
+                new { membershipPackageIds = copy.MembershipPackageIds }, ct, maxBytes: 524288);
             try
             {
                 var data = json.RootElement;
@@ -291,8 +289,8 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
                 foreach (var x in items.EnumerateArray())
                 {
                     var m = new Membership(x.GetProperty("membershipId").GetGuid(), x.GetProperty("tenantId").GetGuid(),
-                        x.GetProperty("companyId").GetGuid(), x.GetProperty("tierId").GetGuid(), x.GetProperty("status").GetString()!);
-                    if (m.Id == Guid.Empty || m.Tenant == Guid.Empty || m.Company == Guid.Empty || m.Tier == Guid.Empty
+                        x.GetProperty("companyId").GetGuid(), x.GetProperty("packageId").GetGuid(), x.GetProperty("status").GetString()!);
+                    if (m.Id == Guid.Empty || m.Tenant == Guid.Empty || m.Company == Guid.Empty || m.Package == Guid.Empty
                         || m.Status is not ("PENDING_FEE" or "ACTIVE" or "SUSPENDED" or "EXPIRED" or "CANCELLED") || rows.Any(y => y.Id == m.Id))
                         throw new ExternalDependencyUnavailableException();
                     rows.Add(m);

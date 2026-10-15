@@ -43,6 +43,9 @@ class RecommendationExplanationService:
         if snapshot is None:
             raise ExecutionError(ErrorCode.EXPLANATION_INVALID_INPUT)
         run, result, candidate = snapshot
+        from app.db.base import utc_now
+        if not candidate.is_active or (candidate.expires_at is not None and candidate.expires_at <= utc_now()):
+            raise ExecutionError(ErrorCode.EXPLANATION_INVALID_INPUT)
         if sha(subject) != run.query_sha256:
             raise ExecutionError(ErrorCode.EXPLANATION_SUBJECT_MISMATCH)
         if len(subject) + len(candidate.profile_text) + len(candidate.display_name or "") > self.settings.explanation_max_input_chars:

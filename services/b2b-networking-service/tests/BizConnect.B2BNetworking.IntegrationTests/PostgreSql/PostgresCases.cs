@@ -15,7 +15,7 @@ public static class PostgresCases
     public static readonly DateTimeOffset Now = new(2026, 10, 7, 12, 0, 0, TimeSpan.Zero);
     public sealed class Clock : IClock { public DateTimeOffset UtcNow { get; set; } = Now; }
     public sealed record World(Guid A, Guid B, Guid Other, Guid Tenant, Guid AccountA, Guid AccountB,
-        BusinessNeed Need, TradeOpportunity Opportunity, Connection Connection);
+        BusinessNeed Need, Connection Connection);
     public static async Task<World> Seed(PostgresDatabase database, bool connected = false)
     {
         var a = Guid.NewGuid(); var b = Guid.NewGuid(); var other = Guid.NewGuid(); var tenant = Guid.NewGuid();
@@ -27,14 +27,13 @@ public static class PostgresCases
             db.Memberships.Add(new() { MembershipId = Guid.NewGuid(), CompanyId = id, TenantId = tenant, Status = "ACTIVE", SourceVersion = 10, UpdatedAt = Now });
         }
         var need = BusinessNeed.Create(a, accountA, new("Verification Need", "Subject context", "BUY", "ASSOCIATION_SCOPED"), [tenant], Now); need.Activate(0, Now);
-        var opportunity = TradeOpportunity.Create(tenant, accountA, new("Verification Opportunity", "Subject context", "OTHER", null, "MEMBERS_ONLY"), [], Now); opportunity.Open(Now);
         var cn = Connection.Request(a, b, Now); if (connected) cn.Transition(b, "CONNECTED", 0, Now);
-        db.BusinessNeeds.Add(need); db.TradeOpportunities.Add(opportunity); db.Connections.Add(cn);
-        await db.SaveChangesAsync(); return new(a, b, other, tenant, accountA, accountB, need, opportunity, cn);
+        db.BusinessNeeds.Add(need); db.Connections.Add(cn);
+        await db.SaveChangesAsync(); return new(a, b, other, tenant, accountA, accountB, need, cn);
     }
     public static FoundationFactory Factory(PostgresDatabase database, World world, IInterceptor? interceptor = null, Clock? clock = null)
     {
-        var f = new FoundationFactory(clock ?? new Clock(), associationTestBoundary: true, verifiedMeetingAccounts: true,
+        var f = new FoundationFactory(clock ?? new Clock(), verifiedMeetingAccounts: true,
             postgresConnectionString: database.ConnectionString, postgresInterceptors: interceptor is null ? [] : [interceptor]);
         f.Meetings.Accounts[world.AccountA] = world.A; f.Meetings.Accounts[world.AccountB] = world.B; return f;
     }
@@ -45,7 +44,6 @@ public static class PostgresCases
         return c;
     }
     public static string Root(Guid company) => $"/api/companies/{company}/b2b";
-    public static string Opp(World w) => $"/api/tenants/{w.Tenant}/b2b/opportunities/{w.Opportunity.TradeOpportunityId}";
     public static async Task<T> Ok<T>(Task<HttpResponseMessage> task, HttpStatusCode status = HttpStatusCode.OK)
     {
         using var r = await task; Assert.Equal(status, r.StatusCode); return (await r.Content.ReadFromJsonAsync<T>())!;

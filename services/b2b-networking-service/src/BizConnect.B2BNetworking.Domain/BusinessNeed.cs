@@ -11,7 +11,7 @@ public sealed record BusinessNeedDetails(string Title, string Description, strin
 public static class BusinessNeedPolicy
 {
     public static readonly IReadOnlySet<string> NeedTypes = new HashSet<string>(StringComparer.Ordinal)
-        { "BUY", "FIND_PARTNER", "FIND_SUPPLIER", "DISTRIBUTION", "SERVICE", "OTHER" };
+        { "BUY", "SELL" };
     public static readonly IReadOnlySet<string> Visibilities = new HashSet<string>(StringComparer.Ordinal)
         { "PRIVATE", "ASSOCIATION_SCOPED", "CROSS_ASSOCIATION_OPT_IN", "PUBLIC" };
     public static readonly IReadOnlySet<string> Statuses = new HashSet<string>(StringComparer.Ordinal)
@@ -57,6 +57,7 @@ public sealed class BusinessNeed
     public DateTimeOffset? ValidFrom { get; private set; }
     public DateTimeOffset? ValidUntil { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
+    public DateTimeOffset? PublishedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
     public long Version { get; private set; }
     public List<BusinessNeedScope> Scopes { get; private set; } = [];
@@ -87,6 +88,7 @@ public sealed class BusinessNeed
         var normalized = BusinessNeedPolicy.Validate(details, scopes);
         SetDetails(details);
         ReplaceScopes(normalized, now);
+        RecordFirstPublicActivation(now);
         Touch(now);
     }
 
@@ -97,6 +99,7 @@ public sealed class BusinessNeed
         BusinessNeedPolicy.Validate(Details, Scopes.Select(x => x.TenantId).ToArray());
         if (ValidUntil.HasValue && ValidUntil <= now) throw new BusinessNeedRuleViolation("NEED_VALIDITY_ELAPSED");
         Status = "ACTIVE";
+        RecordFirstPublicActivation(now);
         Touch(now);
     }
     public void Pause(long expectedVersion, DateTimeOffset now)
@@ -141,6 +144,11 @@ public sealed class BusinessNeed
         foreach (var tenant in desired)
             if (!Scopes.Any(x => x.TenantId == tenant))
                 Scopes.Add(new BusinessNeedScope(BusinessNeedId, tenant, now));
+    }
+    private void RecordFirstPublicActivation(DateTimeOffset now)
+    {
+        if (Status == "ACTIVE" && Visibility is "PUBLIC" or "ASSOCIATION_SCOPED" or "CROSS_ASSOCIATION_OPT_IN")
+            PublishedAt ??= now.ToUniversalTime();
     }
     private void Touch(DateTimeOffset now) { UpdatedAt = now.ToUniversalTime(); Version++; }
 }

@@ -9,8 +9,8 @@ public sealed class DatabaseReadiness(IServiceScopeFactory scopes):IHealthCheck
     {
         try {using var scope=scopes.CreateScope();var db=scope.ServiceProvider.GetRequiredService<InsightsAuditDbContext>();
             if(!await db.Database.CanConnectAsync(ct))return HealthCheckResult.Unhealthy("Owned database unavailable.");
-            var tables=await db.Database.SqlQueryRaw<int>("SELECT COUNT(*)::int AS \"Value\" FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('AuditEvent','MetricDefinition','MetricSnapshot','EngagementRiskProjection','ReportExportJob','AuditExportJob','InboxMessage','OutboxMessage')").SingleAsync(ct);
-            return tables==8?HealthCheckResult.Healthy():HealthCheckResult.Unhealthy("Owned schema not initialized.");
+            var tables=await db.Database.SqlQueryRaw<int>("SELECT COUNT(*)::int AS \"Value\" FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('AuditEvent','MetricDefinition','MetricSnapshot','EngagementRiskProjection','ReportExportJob','AuditExportJob','InboxMessage','OutboxMessage','EngagementNarrativeJob')").SingleAsync(ct);
+            return tables==9?HealthCheckResult.Healthy():HealthCheckResult.Unhealthy("Owned schema not initialized.");
         }catch{ return HealthCheckResult.Unhealthy("Owned database unavailable.");}
     }
 }

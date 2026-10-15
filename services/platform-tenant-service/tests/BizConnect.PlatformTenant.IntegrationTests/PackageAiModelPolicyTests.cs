@@ -76,7 +76,7 @@ public sealed class PackageAiModelPolicyTests
         {
             var now = DateTimeOffset.UtcNow;
             object result = operation == AiAdminOperation.Providers
-                ? new[] { new AiProviderResponse(_provider, "local", "Local", "LOCAL", "OPENAI_COMPATIBLE", "http://localhost:11434", null, Enabled, now, now) }
+                ? new[] { new AiProviderResponse(_provider, "local", "Local", "LOCAL", "OPENAI_COMPATIBLE", "http://localhost:11434", false, null, Enabled, now, now) }
                 : new[] { Model("chat1", "CHAT"), Model("chat2", "CHAT"), Model("embedding", "EMBEDDING") };
             return Task.FromResult(result);
         }

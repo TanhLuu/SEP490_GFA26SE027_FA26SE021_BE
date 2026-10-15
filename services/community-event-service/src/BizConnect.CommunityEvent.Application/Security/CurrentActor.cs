@@ -9,7 +9,6 @@ public interface ICurrentActor
     string? Role { get; }
     IReadOnlySet<string> Permissions { get; }
     Guid? TenantId { get; }
-    Guid? UnitId { get; }
     Guid? CompanyId { get; }
     string? Scope { get; }
 }
@@ -28,7 +27,6 @@ public sealed class ClaimsCurrentActor(ClaimsPrincipal principal) : ICurrentActo
     public Guid? AccountId => Id("sub");
     public string? Role => Single("role");
     public Guid? TenantId => Id("tenant_id");
-    public Guid? UnitId => Id("unit_id");
     public Guid? CompanyId => Id("company_id");
     public string? Scope => Single("scope_type");
     public IReadOnlySet<string> Permissions => IsAuthenticated

@@ -12,7 +12,7 @@ public sealed class AuthenticationOperationFilter : IOperationFilter
         if (context.MethodInfo.DeclaringType?.Name != "AuthenticationController" || context.MethodInfo.Name != "Login") return;
         operation.Responses["200"] = new OpenApiResponse
         {
-            Description = "Token pair, MFA_REQUIRED, or MFA_ENROLLMENT_REQUIRED. A challenge is not an access token.",
+            Description = "Token pair, PASSWORD_CHANGE_REQUIRED, MFA_REQUIRED, or MFA_ENROLLMENT_REQUIRED. A challenge is not an access token.",
             Content = new Dictionary<string, OpenApiMediaType>
             {
                 ["application/json"] = new()

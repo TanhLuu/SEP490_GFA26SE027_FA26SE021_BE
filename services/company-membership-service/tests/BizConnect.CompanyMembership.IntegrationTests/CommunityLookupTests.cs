@@ -17,31 +17,28 @@ public sealed class CommunityLookupTests(PostgreSqlFixture fixture)
         await using var api=new BusinessApi(database,settings:signer.Settings);
         var tenant=Guid.NewGuid();var foreign=Guid.NewGuid();var now=DateTimeOffset.UtcNow;
         await using var db=database.OpenContext();
-        MembershipTier Tier(Guid t,ActiveStatus status)=>new(){TierId=Guid.NewGuid(),TenantId=t,Code=Guid.NewGuid().ToString("N"),Name="Tier",Status=status,CreatedAt=now,UpdatedAt=now};
-        var tier=Tier(tenant,ActiveStatus.ACTIVE);var other=Tier(foreign,ActiveStatus.ACTIVE);var inactive=Tier(tenant,ActiveStatus.INACTIVE);
-        var type=new OrganizationUnitType{UnitTypeId=Guid.NewGuid(),TenantId=tenant,Code="GROUP",Name="Group",Status=ActiveStatus.ACTIVE};
-        OrganizationUnit Unit(Guid t,OrganizationUnitStatus status)=>new(){OrganizationUnitId=Guid.NewGuid(),TenantId=t,UnitTypeId=type.UnitTypeId,Name="Unit",Status=status,CreatedAt=now};
-        var unit=Unit(tenant,OrganizationUnitStatus.ACTIVE);var otherUnit=Unit(foreign,OrganizationUnitStatus.ACTIVE);var closed=Unit(tenant,OrganizationUnitStatus.INACTIVE);
+        MembershipPackage Package(Guid t,ActiveStatus status)=>new(){PackageId=Guid.NewGuid(),TenantId=t,Code=Guid.NewGuid().ToString("N"),Name="Package",Status=status,CreatedAt=now,UpdatedAt=now};
+        var package=Package(tenant,ActiveStatus.ACTIVE);var other=Package(foreign,ActiveStatus.ACTIVE);var inactive=Package(tenant,ActiveStatus.INACTIVE);
         var company=new Company{CompanyId=Guid.NewGuid(),TaxId="C_"+Guid.NewGuid().ToString("N"),LegalName="Company",DisplayName="Company",Status=CompanyStatus.ACTIVE,CreatedAt=now,UpdatedAt=now};
-        var member=new Membership{MembershipId=Guid.NewGuid(),TenantId=tenant,CompanyId=company.CompanyId,TierId=tier.TierId,SourceType=MembershipSourceType.ADMIN_IMPORT,Status=MembershipStatus.ACTIVE,StartsAt=now,ActivatedAt=now,CreatedAt=now,UpdatedAt=now};
-        db.AddRange(tier,other,inactive,type,unit,otherUnit,closed,company,member,new OrganizationUnitMembership{OrganizationUnitId=unit.OrganizationUnitId,MembershipId=member.MembershipId,JoinedAt=now,Status=OrganizationUnitMembershipStatus.ACTIVE});
+        var member=new Membership{MembershipId=Guid.NewGuid(),TenantId=tenant,CompanyId=company.CompanyId,PackageId=package.PackageId,SourceType=MembershipSourceType.ADMIN_IMPORT,Status=MembershipStatus.ACTIVE,StartsAt=now,ActivatedAt=now,CreatedAt=now,UpdatedAt=now};
+        db.AddRange(package,other,inactive,company,member);
         await db.SaveChangesAsync();
         api.Client.DefaultRequestHeaders.Authorization=new("Bearer",signer.Token(tenant,"company-membership-service"));
         var route=$"/api/internal/community/tenants/{tenant}";
-        TypedTarget[] targets=[new("MEMBERSHIP_TIER",tier.TierId),new("MEMBERSHIP_TIER",other.TierId),new("MEMBERSHIP_TIER",inactive.TierId),new("MEMBERSHIP_TIER",Guid.NewGuid()),new("ORGANIZATION_UNIT",unit.OrganizationUnitId),new("ORGANIZATION_UNIT",otherUnit.OrganizationUnitId),new("ORGANIZATION_UNIT",closed.OrganizationUnitId),new("ORGANIZATION_UNIT",Guid.NewGuid()),new("COMPANY",company.CompanyId)];
+        TypedTarget[] targets=[new("MEMBERSHIP_PACKAGE",package.PackageId),new("MEMBERSHIP_PACKAGE",other.PackageId),new("MEMBERSHIP_PACKAGE",inactive.PackageId),new("MEMBERSHIP_PACKAGE",Guid.NewGuid()),new("COMPANY",company.CompanyId)];
         var response=await api.Client.PostAsJsonAsync(route+"/targets/validate",targets);Assert.Equal(HttpStatusCode.OK,response.StatusCode);
         var result=(await response.Content.ReadFromJsonAsync<TargetValidationResult>())!;
-        Assert.Equal(new[]{true,false,false,false,true,false,false,false,true},result.Targets.Select(x=>x.IsValid));
+        Assert.Equal(new[]{true,false,false,false,true},result.Targets.Select(x=>x.IsValid));
         var ctx=(await api.Client.GetFromJsonAsync<MembershipContext>(route+$"/companies/{company.CompanyId}/membership-context"))!;
-        Assert.True(ctx.ActiveMembership);Assert.Equal(new[]{unit.OrganizationUnitId},ctx.OrganizationUnitIds);
-        async Task<EligibilityResult> Eligible(Guid selectedUnit)
-        { var r=await api.Client.PostAsJsonAsync(route+"/voting-eligibility",new EligibilityInput([tier.TierId],[selectedUnit]));Assert.Equal(HttpStatusCode.OK,r.StatusCode);return (await r.Content.ReadFromJsonAsync<EligibilityResult>())!; }
-        var snapshot=await Eligible(unit.OrganizationUnitId);Assert.True(snapshot.CriteriaValid);Assert.Equal(new[]{member.MembershipId},snapshot.MembershipIds);
-        var rejected=await Eligible(otherUnit.OrganizationUnitId);Assert.False(rejected.CriteriaValid);Assert.Empty(rejected.MembershipIds);
+        Assert.True(ctx.ActiveMembership);Assert.Equal(new[]{package.PackageId},ctx.MembershipPackageIds);
+        async Task<EligibilityResult> Eligible(Guid selectedPackage)
+        { var r=await api.Client.PostAsJsonAsync(route+"/voting-eligibility",new EligibilityInput([selectedPackage]));Assert.Equal(HttpStatusCode.OK,r.StatusCode);return (await r.Content.ReadFromJsonAsync<EligibilityResult>())!; }
+        var snapshot=await Eligible(package.PackageId);Assert.True(snapshot.CriteriaValid);Assert.Equal(new[]{member.MembershipId},snapshot.MembershipIds);
+        var rejected=await Eligible(other.PackageId);Assert.False(rejected.CriteriaValid);Assert.Empty(rejected.MembershipIds);
         member.Status=MembershipStatus.SUSPENDED;await db.SaveChangesAsync();
         ctx=(await api.Client.GetFromJsonAsync<MembershipContext>(route+$"/companies/{company.CompanyId}/membership-context"))!;
-        Assert.False(ctx.ActiveMembership);Assert.Equal(member.MembershipId,ctx.MembershipId);Assert.Empty(ctx.OrganizationUnitIds);
-        Assert.Empty((await Eligible(unit.OrganizationUnitId)).MembershipIds);Assert.Single(snapshot.MembershipIds);
+        Assert.False(ctx.ActiveMembership);Assert.Equal(member.MembershipId,ctx.MembershipId);Assert.Empty(ctx.MembershipPackageIds);
+        Assert.Empty((await Eligible(package.PackageId)).MembershipIds);Assert.Single(snapshot.MembershipIds);
         Assert.False(db.Database.HasPendingModelChanges());
     }
     [Fact]
@@ -50,10 +47,10 @@ public sealed class CommunityLookupTests(PostgreSqlFixture fixture)
         await using var database=await fixture.CreateDatabaseAsync();using var signer=new CommunityTestSigner();await using var api=new BusinessApi(database,settings:signer.Settings);
         var tenant=Guid.NewGuid();var route=$"/api/internal/community/tenants/{tenant}/targets/validate";
         api.Client.DefaultRequestHeaders.Add("X-Role","SUPER_ADMIN");api.Client.DefaultRequestHeaders.Add("X-Tenant",tenant.ToString());
-        Assert.Equal(HttpStatusCode.Unauthorized,(await api.Client.PostAsJsonAsync(route,new[]{new TypedTarget("MEMBERSHIP_TIER",Guid.NewGuid())})).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,(await api.Client.PostAsJsonAsync(route,new[]{new TypedTarget("MEMBERSHIP_PACKAGE",Guid.NewGuid())})).StatusCode);
         api.Client.DefaultRequestHeaders.Authorization=new("Bearer",api.Iam.Add(Guid.NewGuid(),role:"SUPER_ADMIN"));
-        Assert.Equal(HttpStatusCode.Unauthorized,(await api.Client.PostAsJsonAsync(route,new[]{new TypedTarget("MEMBERSHIP_TIER",Guid.NewGuid())})).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,(await api.Client.PostAsJsonAsync(route,new[]{new TypedTarget("MEMBERSHIP_PACKAGE",Guid.NewGuid())})).StatusCode);
         api.Client.DefaultRequestHeaders.Authorization=new("Bearer",signer.Token(Guid.NewGuid(),"company-membership-service"));
-        Assert.Equal(HttpStatusCode.Forbidden,(await api.Client.PostAsJsonAsync(route,new[]{new TypedTarget("MEMBERSHIP_TIER",Guid.NewGuid())})).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,(await api.Client.PostAsJsonAsync(route,new[]{new TypedTarget("MEMBERSHIP_PACKAGE",Guid.NewGuid())})).StatusCode);
     }
 }

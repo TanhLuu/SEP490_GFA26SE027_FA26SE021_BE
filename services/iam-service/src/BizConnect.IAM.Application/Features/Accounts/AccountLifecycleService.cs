@@ -148,6 +148,9 @@ public sealed class AccountLifecycleService(
         }, ct);
     }
 
+    internal Task CompleteInitialPasswordAsync(Account account, string password, DateTimeOffset now, CancellationToken ct)
+        => ReplacePasswordAsync(account, password, "INITIAL_PASSWORD_CHANGED", "PasswordChanged", now, ct);
+
     private async Task ReplacePasswordAsync(Account account, string password, string reason, string eventType,
         DateTimeOffset now, CancellationToken ct)
     {
@@ -168,7 +171,8 @@ public sealed class AccountLifecycleService(
     }
 
     public async Task<AccountProfile> GetMyProfileAsync(Guid accountId, CancellationToken ct = default)
-        => Profile(await store.FindAccountAsync(accountId, ct) ?? throw new IamException("ACCOUNT_NOT_FOUND", ErrorKind.NotFound));
+        => await ProfileAsync(await store.FindAccountAsync(accountId, ct)
+            ?? throw new IamException("ACCOUNT_NOT_FOUND", ErrorKind.NotFound), ct);
 
     public Task<AccountProfile> UpdateMyProfileAsync(Guid accountId, UpdateProfileRequest request, CancellationToken ct = default)
     {
@@ -182,7 +186,7 @@ public sealed class AccountLifecycleService(
             account.DisplayName = fields.DisplayName;
             account.Phone = fields.Phone;
             account.UpdatedAt = time.GetUtcNow();
-            return Profile(account);
+            return await ProfileAsync(account, cancel);
         }, ct);
     }
 
@@ -216,6 +220,17 @@ public sealed class AccountLifecycleService(
     }
 
     private static bool CanChangeCredential(Account account) => account.Status == AccountStatus.ACTIVE;
-    private static AccountProfile Profile(Account account) => new(account.AccountId, account.Email, account.DisplayName,
-        account.Phone, account.Status.Canonical().ToString(), account.EmailVerifiedAt, account.CreatedAt, account.UpdatedAt);
+    private async Task<AccountProfile> ProfileAsync(Account account, CancellationToken ct)
+    {
+        // Account identity is available before approval/payment. This is never an authorization grant:
+        // scoped effective permissions still require Company approval or paid Tenant activation.
+        var onboardingRole = account.CreationSource == AccountCreationSource.SELF_REGISTRATION
+            ? "BUSINESS_OWNER"
+            : account.CreationSource == AccountCreationSource.INVITATION
+                && await store.WasProvisionedAsAssociationAdministratorAsync(account.AccountId, ct)
+                ? "ASSOCIATION_ADMIN" : null;
+        return new(account.AccountId, account.Email, account.DisplayName,
+            account.Phone, account.Status.Canonical().ToString(), account.EmailVerifiedAt,
+            account.CreatedAt, account.UpdatedAt, onboardingRole);
+    }
 }

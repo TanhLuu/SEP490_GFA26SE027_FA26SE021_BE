@@ -35,6 +35,14 @@ public sealed class IamAuthentication(IOptionsMonitor<AuthenticationSchemeOption
 }
 public sealed class HttpCurrentActor(IHttpContextAccessor context) : ICurrentActor
 {
+    public string? IpAddress
+    {
+        get
+        {
+            var address = context.HttpContext?.Connection.RemoteIpAddress;
+            return address?.IsIPv4MappedToIPv6 == true ? address.MapToIPv4().ToString() : address?.ToString();
+        }
+    }
     private ClaimsPrincipal? User=>context.HttpContext?.User;
     private string? Read(string key){var values=User?.Identity?.IsAuthenticated==true?User.FindAll(key).Select(x=>x.Value).ToArray():[];return values?.Length==1?values[0]:null;}
     private Guid? Id(string key)=>Guid.TryParse(Read(key),out var id)&&id!=Guid.Empty?id:null;

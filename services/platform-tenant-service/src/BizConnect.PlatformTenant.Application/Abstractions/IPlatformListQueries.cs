@@ -9,7 +9,7 @@ public sealed record SupportRequestListItemResponse(Guid SupportRequestId, Guid 
 /// <summary>Directory entry for an association open to membership discovery: identity and public display name only.</summary>
 public sealed record AssociationDirectoryItemResponse(Guid TenantId, string DisplayName, string? ShortName);
 
-public sealed record AssociationColorsResponse(Guid TenantId, string? PrimaryColor, string? SecondaryColor);
+public sealed record AssociationColorsResponse(Guid TenantId, string? PrimaryColor, string? SecondaryColor, string? DisplayName = null);
 
 public interface IPlatformListQueries
 {

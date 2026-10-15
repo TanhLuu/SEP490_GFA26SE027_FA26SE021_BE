@@ -52,25 +52,4 @@ public sealed class TenantWorkspaceController(IMediator mediator)
         UpdateTenantBrandingRequest request,
         CancellationToken cancellationToken) =>
         Ok(await mediator.Send(new CQRS.TenantWorkspace.Commands.UpdateBranding.UpdateBrandingCommand(tenantId, request), cancellationToken));
-
-    [HttpGet("settings")]
-    [ProducesResponseType<IReadOnlyList<TenantSettingResponse>>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<IReadOnlyList<TenantSettingResponse>>> GetSettings(
-        Guid tenantId,
-        CancellationToken cancellationToken) =>
-        Ok(await mediator.Send(new CQRS.TenantWorkspace.Queries.GetSettings.GetSettingsQuery(tenantId), cancellationToken));
-
-    [HttpPut("settings/{key}")]
-    [ProducesResponseType<TenantSettingResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<TenantSettingResponse>> UpsertSetting(
-        Guid tenantId,
-        string key,
-        UpsertTenantSettingRequest request,
-        CancellationToken cancellationToken) =>
-        Ok(await mediator.Send(new CQRS.TenantWorkspace.Commands.UpsertSetting.UpsertSettingCommand(tenantId, key, request), cancellationToken));
 }

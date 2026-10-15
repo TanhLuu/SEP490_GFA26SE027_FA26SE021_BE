@@ -12,7 +12,6 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
     options.SchemaFilter<BizConnect.B2BNetworking.API.BusinessNeedSchemaFilter>();
-    options.SchemaFilter<BizConnect.B2BNetworking.API.OpportunitySchemaFilter>();
     options.SchemaFilter<BizConnect.B2BNetworking.API.NetworkingSchemaFilter>();
     options.SchemaFilter<BizConnect.B2BNetworking.API.MessagingSchemaFilter>();
     options.SchemaFilter<BizConnect.B2BNetworking.API.MeetingSchemaFilter>();

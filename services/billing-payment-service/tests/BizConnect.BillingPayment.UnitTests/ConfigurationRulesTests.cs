@@ -18,9 +18,9 @@ public sealed class ConfigurationRulesTests
 
         Assert.False(ConfigurationRules.Period(now,now));Assert.False(ConfigurationRules.Period(default,null));
         Assert.False(ConfigurationRules.Destination("merchant\n"));
-        Assert.True(ConfigurationRules.Destination("dev-momo-merchant"));
+        Assert.True(ConfigurationRules.Destination("dev-payos-merchant"));
         Assert.False(ConfigurationRules.Destination("""{"secretKey":"not-a-real-secret"}"""));
-        Assert.True(ConfigurationRules.SecretReference("secret://development/non-resolving/momo"));
+        Assert.True(ConfigurationRules.SecretReference("secret://development/non-resolving/payos"));
         Assert.False(ConfigurationRules.SecretReference("not-a-reference"));
         Assert.False(ConfigurationRules.SecretReference("vault://user:password@store"));
     }

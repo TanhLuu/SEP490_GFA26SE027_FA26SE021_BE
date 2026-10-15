@@ -1,21 +1,24 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace BizConnect.B2BNetworking.Application.Matching;
 
 public sealed class MatchingLimits
 {
-    public int MaxCandidates { get; set; } = 100;
+    /// <summary>Safety cap on eligible members of one association considered for matching.</summary>
+    public int MaxCandidates { get; set; } = 5000;
     public int DefaultTopK { get; set; } = 10;
     public int MaxTopK { get; set; } = 20;
     public int MaxTextCharacters { get; set; } = 2000;
-    public int MaxRequirements { get; set; } = 20;
     public int MaxIndustriesPerCompany { get; set; } = 10;
     public int MaxCapabilitiesPerCompany { get; set; } = 10;
-    public int TimeoutSeconds { get; set; } = 30;
+    public int TimeoutSeconds { get; set; } = 60;
     public void Validate()
     {
-        if (MaxCandidates is < 1 or > 1000 || MaxTopK < 1 || MaxTopK > Math.Min(MaxCandidates, 100) ||
+        if (MaxCandidates is < 1 or > 20000 || MaxTopK < 1 || MaxTopK > Math.Min(MaxCandidates, 100) ||
             DefaultTopK < 1 || DefaultTopK > MaxTopK || MaxTextCharacters is < 1 or > 20000 ||
-            MaxRequirements is < 1 or > 100 || MaxIndustriesPerCompany is < 1 or > 100 ||
-            MaxCapabilitiesPerCompany is < 1 or > 100 || TimeoutSeconds is < 1 or > 120)
+            MaxIndustriesPerCompany is < 1 or > 100 ||
+            MaxCapabilitiesPerCompany is < 1 or > 100 || TimeoutSeconds is < 1 or > 300)
             throw new InvalidOperationException("Invalid Matching implementation limits.");
     }
     public int TopK(int? requested)
@@ -33,32 +36,98 @@ public sealed class MatchingLimits
         return text[..length];
     }
 }
-public sealed record MatchingRequirement(string RequirementType, string RequirementText, bool IsMandatory);
 public sealed record MatchingIndustry(Guid IndustryId, string IndustryName, bool IsPrimary);
 public sealed record MatchingCapability(Guid CapabilityId, string Name, string Description);
 public sealed record MatchingCompany(Guid CompanyId, string DisplayName, string Description, long SourceVersion,
-    IReadOnlyList<MatchingIndustry> Industries, IReadOnlyList<MatchingCapability> Capabilities);
+    IReadOnlyList<MatchingIndustry> Industries, IReadOnlyList<MatchingCapability> Capabilities,
+    IReadOnlyList<MatchingPost>? Posts = null);
+public sealed record MatchingPost(Guid BusinessNeedId, string Direction, string Title, string Description);
+/// <param name="SubjectVersion">BusinessNeed.Version: changes whenever the post changes.</param>
 public sealed record MatchingSubject(string SubjectType, Guid SubjectId, string Title, string Description,
-    string Classification, string Visibility, DateTimeOffset? ValidUntil, IReadOnlyList<MatchingRequirement> Requirements);
-public sealed record MatchingContext(Guid TenantId, MatchingSubject Subject, int TopK, IReadOnlyList<MatchingCompany> Candidates);
-// Conceptual Application boundary, NOT an invented AI HTTP DTO/route/authentication contract.
-public sealed record AiCompanyRecommendation(Guid CompanyId, int Rank, double LexicalScore, string? Explanation = null);
-public sealed record AiMatchingResult(Guid TenantId, string SubjectType, Guid SubjectId, IReadOnlyList<AiCompanyRecommendation> Items);
+    string Classification, string Visibility, DateTimeOffset? ValidUntil,
+    long SubjectVersion = 0);
+/// <summary>
+/// One matching request. <paramref name="Candidates"/> are the members that may be recommended for this subject;
+/// <paramref name="Excluded"/> are other eligible members of the association that must not be recommended for it
+/// (the need owner, blocked or dismissed partners). Both are projected to AI so the association's candidate pool
+/// stays complete; only <paramref name="Candidates"/> can be returned.
+/// </summary>
+public sealed record MatchingContext(Guid TenantId, MatchingSubject Subject, int TopK, IReadOnlyList<MatchingCompany> Candidates,
+    IReadOnlyList<MatchingCompany>? Excluded = null, string? CandidateSetVersion = null, Guid? OwnerCompanyId = null)
+{
+    public IReadOnlyList<MatchingCompany> ExcludedCompanies => Excluded ?? [];
+}
+// Application boundary; Infrastructure.Matching.AiB2BMatchingClient maps it to the AI Service internal matching API.
+public sealed record AiCompanyRecommendation(Guid CompanyId, int Rank, double LexicalScore, string? Explanation = null, Guid? RecommendationResultId = null, string ScoreKind = "LEXICAL_FTS");
+public sealed record RecommendationExplanationView(string ExplanationText, bool Duplicate);
+public sealed record AiMatchingResult(Guid TenantId, string SubjectType, Guid SubjectId, IReadOnlyList<AiCompanyRecommendation> Items,
+    Guid? RecommendationRunId = null);
 public interface IB2BMatchingAiClient
 {
     Task<AiMatchingResult> RecommendCompaniesForNeedAsync(MatchingContext context, CancellationToken ct);
-    Task<AiMatchingResult> RecommendCompaniesForOpportunityAsync(MatchingContext context, CancellationToken ct);
+    Task<RecommendationExplanationView> ExplainAsync(MatchingContext context, Guid company, Guid clientRequestId, CancellationToken ct) =>
+        throw new RequestFailure(503, "AI_EXPLANATION_UNAVAILABLE");
 }
 public interface IMatchingContextRepository
 {
     Task<Domain.BusinessNeed?> NeedAsync(Guid company, Guid id, CancellationToken ct);
-    Task<Domain.TradeOpportunity?> OpportunityAsync(Guid tenant, Guid id, CancellationToken ct);
+    Task<Domain.BusinessNeed?> NeedByIdAsync(Guid id, CancellationToken ct);
     Task<bool> EligibleAsync(Guid tenant, Guid company, CancellationToken ct);
-    Task<IReadOnlyList<MatchingCompany>> CandidatesAsync(Guid tenant, Guid? requester, MatchingLimits limits,
+    /// <summary>Every eligible member of the association (active company, visible profile, active membership), ordered by id.</summary>
+    Task<IReadOnlyList<MatchingCompany>> TenantCandidatesAsync(Guid tenant, MatchingLimits limits,
         IReadOnlyCollection<Guid>? restrictTo, CancellationToken ct);
+    /// <summary>Companies a need's owner must not be offered: itself, blocked partners and partners dismissed for this need.</summary>
+    Task<IReadOnlySet<Guid>> ExcludedForNeedAsync(Guid owner, Guid need, CancellationToken ct);
 }
 public sealed record CompanyRecommendationView(Guid CompanyId, string DisplayName, string Description,
-    IReadOnlyList<MatchingIndustry> Industries, IReadOnlyList<MatchingCapability> Capabilities, int Rank, double LexicalScore);
+    IReadOnlyList<MatchingIndustry> Industries, IReadOnlyList<MatchingCapability> Capabilities, int Rank, double LexicalScore, string ScoreKind = "LEXICAL_FTS");
 public sealed record RecommendationsView(Guid TenantId, string SubjectType, Guid SubjectId, string RankingMethod,
     string ExplanationStatus, IReadOnlyList<CompanyRecommendationView> Items);
 
+/// <summary>Text projected to the AI Service; shared by the AI client and change detection.</summary>
+public static class MatchingText
+{
+    public static string Profile(MatchingCompany company)
+    {
+        var text = new StringBuilder(company.DisplayName).Append('\n').Append(company.Description);
+        foreach (var industry in company.Industries) text.Append('\n').Append(industry.IndustryName);
+        foreach (var capability in company.Capabilities)
+            text.Append('\n').Append(capability.Name).Append(": ").Append(capability.Description);
+        foreach (var post in company.Posts ?? [])
+            text.Append('\n').Append(post.Direction).Append(": ").Append(post.Title).Append(": ").Append(post.Description);
+        return Limit(text.ToString(), 20000);
+    }
+
+    public static string Query(MatchingSubject subject)
+    {
+        var text = new StringBuilder(subject.Title).Append('\n').Append(subject.Description);
+        text.Append('\n').Append(subject.Classification);
+        return Limit(text.ToString(), 4000);
+    }
+
+    /// <summary>Changes when the company's projected profile text changes.</summary>
+    public static string ProfileVersion(MatchingCompany company) => $"{company.SourceVersion}.{Hash(Profile(company))[..16]}";
+
+    /// <summary>
+    /// Identity of everything a subject's ranking depends on besides the subject itself: the association's eligible
+    /// members with their profile versions, and the companies excluded for the subject.
+    /// </summary>
+    public static string CandidateSetVersion(IEnumerable<MatchingCompany> tenantCandidates, IEnumerable<Guid> excluded)
+    {
+        var text = new StringBuilder();
+        foreach (var company in tenantCandidates.OrderBy(x => x.CompanyId))
+            text.Append(company.CompanyId.ToString("N")).Append(':').Append(ProfileVersion(company)).Append('\n');
+        text.Append('|');
+        foreach (var id in excluded.Distinct().Order()) text.Append(id.ToString("N")).Append('\n');
+        return Hash(text.ToString());
+    }
+
+    public static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
+
+    public static string Limit(string value, int max)
+    {
+        if (value.Length <= max) return value;
+        var length = char.IsHighSurrogate(value[max - 1]) ? max - 1 : max;
+        return value[..length];
+    }
+}

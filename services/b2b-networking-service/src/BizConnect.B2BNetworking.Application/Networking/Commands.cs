@@ -1,15 +1,12 @@
 using System.Text.Json;
 using BizConnect.B2BNetworking.Domain;
 using BizConnect.B2BNetworking.Application.BusinessNeeds;
-using BizConnect.B2BNetworking.Application.Opportunities;
 using MediatR;
 
 namespace BizConnect.B2BNetworking.Application.Networking;
 
-public sealed record SendAssociationIntroductionCommand(Guid TenantId, Guid FromCompanyId, Guid ToCompanyId,
-    Guid? BusinessNeedId = null, Guid? TradeOpportunityId = null, string? Message = null) : IRequest<IntroductionView>;
 public sealed record SendBusinessIntroductionCommand(Guid CompanyId, Guid TenantId, Guid FromCompanyId, Guid ToCompanyId,
-    Guid? BusinessNeedId = null, Guid? TradeOpportunityId = null, string? Message = null) : IRequest<IntroductionView>;
+    Guid? BusinessNeedId = null, string? Message = null) : IRequest<IntroductionView>;
 public sealed record AcceptBusinessIntroductionCommand(Guid CompanyId, Guid IntroductionId) : IRequest<IntroductionView>;
 public sealed record DeclineBusinessIntroductionCommand(Guid CompanyId, Guid IntroductionId) : IRequest<IntroductionView>;
 public sealed record RequestConnectionCommand(Guid CompanyId, Guid TargetCompanyId, Guid TenantId,
@@ -19,39 +16,33 @@ public sealed record DeclineConnectionCommand(Guid CompanyId, Guid ConnectionId,
 public sealed record CloseConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion, string? Reason = null) : IRequest<ConnectionView>;
 public sealed record BlockConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion, string? Reason = null) : IRequest<ConnectionView>;
 
-public sealed class NetworkingMutations(ICurrentActor actor, IAssociationIntroductionAccess association,
-    IMemberReferralFeatureGate feature, IEventConnectionVerifier events, IOpportunityRepository opportunities,
+public sealed class NetworkingMutations(ICurrentActor actor,
+    IMemberReferralFeatureGate feature, IEventConnectionVerifier events,
     IBusinessNeedRepository needs, INetworkingRepository repository, ConnectionContextValidator contexts,
     INetworkingUnitOfWork unitOfWork, IOutboxRepository outbox, IClock clock,
-    Messaging.IMessagingRepository messaging)
+    Messaging.IMessagingRepository messaging, MembershipBenefits.MemberBenefitGate benefits)
 {
-    public Task<IntroductionView> AssociationAsync(SendAssociationIntroductionCommand r, CancellationToken ct)
-    {
-        association.RequireManager(r.TenantId);
-        return SendAsync("ASSOCIATION", r.TenantId, r.TenantId, r.FromCompanyId, r.ToCompanyId,
-            r.BusinessNeedId, r.TradeOpportunityId, r.Message, ct);
-    }
     public async Task<IntroductionView> BusinessAsync(SendBusinessIntroductionCommand r, CancellationToken ct)
     {
         NetworkingExecution.Owner(actor, r.CompanyId);
         if (r.TenantId == Guid.Empty) throw new RequestFailure(400, "INVALID_TENANT");
         await feature.RequireEnabledAsync(r.TenantId, r.CompanyId, ct); // Resolve external entitlement before transaction.
         return await SendAsync("BUSINESS", r.CompanyId, r.TenantId, r.FromCompanyId, r.ToCompanyId,
-            r.BusinessNeedId, r.TradeOpportunityId, r.Message, ct);
+            r.BusinessNeedId, r.Message, ct);
     }
     private Task<IntroductionView> SendAsync(string type, Guid introducer, Guid tenant, Guid from, Guid to,
-        Guid? need, Guid? opportunity, string? message, CancellationToken ct) =>
+        Guid? need, string? message, CancellationToken ct) =>
         NetworkingExecution.RunAsync(() => unitOfWork.ExecuteAsync(async token =>
         {
-            var introduction = BusinessIntroduction.Send(type, introducer, from, to, need, opportunity, message, clock.UtcNow);
+            var introduction = BusinessIntroduction.Send(type, introducer, from, to, need, message, clock.UtcNow);
             await contexts.RequirePairAsync(tenant, from, to, null, token);
             if (type == "BUSINESS")
             {
-                if (!await opportunities.EligibleAsync(tenant, introducer, token))
+                if (!await contexts.EligibleAsync(tenant, introducer, token))
                     throw new RequestFailure(403, "ELIGIBLE_INTRODUCER_REQUIRED");
-                await contexts.IntroductionObjectsAsync(tenant, introducer, from, need, opportunity, token, requireOwnerInPair: false);
+                await contexts.IntroductionObjectsAsync(tenant, introducer, from, need, token, requireOwnerInPair: false);
             }
-            await contexts.IntroductionObjectsAsync(tenant, from, to, need, opportunity, token);
+            await contexts.IntroductionObjectsAsync(tenant, from, to, need, token);
             repository.Add(introduction);
             await IntroductionEventAsync(introduction, "Sent", token);
             return IntroductionView.From(introduction);
@@ -80,7 +71,12 @@ public sealed class NetworkingMutations(ICurrentActor actor, IAssociationIntrodu
             EventContextProof? proof = null;
             if (r.SourceType == "EVENT")
                 proof = await events.VerifyAsync(r.SourceRefId!.Value, r.TenantId, r.CompanyId, r.TargetCompanyId, ct);
-            return await unitOfWork.ExecuteAsync(async token =>
+            var candidate = Connection.Request(r.CompanyId, r.TargetCompanyId, clock.UtcNow);
+            var existing = await repository.FindPairAsync(pair, ct);
+            var reservations = existing is null
+                ? new[] { MembershipBenefits.MemberBenefitGate.Reservation(r.TenantId, r.CompanyId, "B2B_CONNECTION_REQUEST",
+                    "connection:" + candidate.ConnectionId.ToString("N"), candidate.ConnectionId.ToString("N")) } : [];
+            return await benefits.ExecuteAsync(reservations, () => unitOfWork.ExecuteAsync(async token =>
             {
                 await contexts.ValidateAsync(r.TenantId, r.CompanyId, r.TargetCompanyId, r.SourceType, r.SourceRefId, proof, token);
                 var connection = await repository.FindPairAsync(pair, token);
@@ -92,13 +88,13 @@ public sealed class NetworkingMutations(ICurrentActor actor, IAssociationIntrodu
                         repository.Add(ConnectionContext.Create(connection.ConnectionId, r.TenantId, r.SourceType, r.SourceRefId, clock.UtcNow));
                     return ConnectionView.From(connection); // No lifecycle/version/history reset for provenance.
                 }
-                connection = Connection.Request(r.CompanyId, r.TargetCompanyId, clock.UtcNow);
+                connection = candidate;
                 repository.Add(connection);
                 repository.Add(ConnectionContext.Create(connection.ConnectionId, r.TenantId, r.SourceType, r.SourceRefId, clock.UtcNow));
                 repository.Add(ConnectionHistory.Create(connection.ConnectionId, null, "PENDING", account, reason, clock.UtcNow));
                 await ConnectionEventAsync(connection, "Requested", token);
                 return ConnectionView.From(connection);
-            }, ct);
+            }, ct), ct, result => result.ConnectionId == candidate.ConnectionId);
         });
     public Task<ConnectionView> TransitionAsync(Guid company, Guid id, string next, long expected, string? reason, CancellationToken ct)
     {

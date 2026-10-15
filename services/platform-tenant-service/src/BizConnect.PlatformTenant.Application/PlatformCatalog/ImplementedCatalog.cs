@@ -22,7 +22,7 @@ public static class ImplementedCatalog
     {
         var catalog = ServiceCapabilityCatalog.LoadEmbedded();
         return new(catalog.Features, catalog.Quotas,
-            [new(BillingPeriod.MONTHLY, "Theo tháng"), new(BillingPeriod.QUARTERLY, "Theo quý"), new(BillingPeriod.YEARLY, "Theo năm")]);
+            [new(BillingPeriod.MONTHLY, "Theo tháng"), new(BillingPeriod.YEARLY, "Theo năm")]);
     }
 
     public static void ValidateConfiguration(PlanConfigurationRequest configuration, DateTimeOffset now)

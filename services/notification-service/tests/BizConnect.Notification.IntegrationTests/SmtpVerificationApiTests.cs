@@ -143,9 +143,8 @@ public sealed class SmtpVerificationApiTests
         await using var host=Host(fixture,transport:transport);using var client=host.CreateClient();client.DefaultRequestHeaders.Add("X-Test-Actor","SUPER_ADMIN");
         var empty=await (await client.PostAsync("/api/admin/email-configuration/test",null)).Content.ReadFromJsonAsync<ValidationView>(Json);
         Assert.False(empty!.ConfigurationValid);Assert.False(empty.ConnectionVerified);Assert.Equal("CONFIGURATION_INVALID",empty.Status);Assert.Equal(0,transport.Verifications);
-        var providers=await client.GetFromJsonAsync<ProviderView[]>("/api/admin/email-configuration/providers",Json);var provider=providers!.Single(p=>p.ProviderCode=="SMTP");
         var secret=Convert.ToBase64String(RandomNumberGenerator.GetBytes(24));
-        var saved=await (await client.PutAsJsonAsync("/api/admin/email-configuration",new SaveEmailConfiguration(provider.NotificationProviderId,null,
+        var saved=await (await client.PutAsJsonAsync("/api/admin/email-configuration",new SaveEmailConfiguration(GlobalSmtp.ProviderId,null,
             "mail.example.test",2525,SmtpSecurityMode.STARTTLS,EmailAuthType.USER_PASSWORD,"mailer@example.test",secret,"sender@example.test","Sender",null),Json)).Content.ReadFromJsonAsync<EmailConfigurationView>(Json);
         foreach(var category in new[]{TransportCategory.Success,TransportCategory.AuthenticationFailed,TransportCategory.ConnectionFailed,TransportCategory.TlsFailed,TransportCategory.Timeout,TransportCategory.ProviderError,TransportCategory.EncryptionUnavailable})
         {

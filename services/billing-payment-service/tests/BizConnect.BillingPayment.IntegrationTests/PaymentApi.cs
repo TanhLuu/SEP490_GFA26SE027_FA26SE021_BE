@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace BizConnect.BillingPayment.IntegrationTests;
 
-public sealed class PaymentApi(TestDatabase database, MoMoFixture transport, ServiceTokens? tokens = null, Dictionary<string,string?>? settings = null) : WebApplicationFactory<Program>
+public sealed class PaymentApi(TestDatabase database, PayOsFixture transport, ServiceTokens? tokens = null, Dictionary<string,string?>? settings = null) : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -19,17 +19,19 @@ public sealed class PaymentApi(TestDatabase database, MoMoFixture transport, Ser
         builder.ConfigureAppConfiguration((_, config) =>
         {
             var values = tokens?.Settings ?? new Dictionary<string, string?>();
-            values["MoMo:RedirectUrl"] = "https://example.invalid/return"; values["MoMo:IpnUrl"] = "https://example.invalid/ipn";
+            values["PayOS:ReturnUrl"] = "https://example.invalid/return"; values["PayOS:CancelUrl"] = "https://example.invalid/cancel";
+            values["PayOSCredentials:FixtureOwnership:Reference"] = "secret://fixture/payos";
+            values["PayOSCredentials:FixtureOwnership:TenantId"] = BillingApi.TenantA.ToString("D");
             if (settings is not null) foreach (var entry in settings) values[entry.Key] = entry.Value;
             config.AddInMemoryCollection(values);
         });
         builder.ConfigureServices(services =>
         {
-            // End-user fixture is controlled, while service JWT verification and MoMo signing use production adapters.
+            // End-user fixture is controlled, while service JWT verification and PayOS signing use production adapters.
             services.RemoveAll<IBillingIdentityVerifier>(); services.AddSingleton<IBillingIdentityVerifier,TestIdentityVerifier>();
-            services.RemoveAll<IMoMoSecretResolver>(); services.AddSingleton<IMoMoSecretResolver>(transport);
-            services.RemoveAll<IMoMoPaymentClient>();
-            services.AddSingleton<IMoMoPaymentClient>(new MoMoPaymentClient(new HttpClient(transport, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) }, transport));
+            services.RemoveAll<IPayOsSecretResolver>(); services.AddSingleton<IPayOsSecretResolver>(transport);
+            services.RemoveAll<IPayOsClient>();
+            services.AddSingleton<IPayOsClient>(new PayOsClient(new HttpClient(transport, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) }, transport));
         });
     }
     public HttpClient Client(string? token = "payer")

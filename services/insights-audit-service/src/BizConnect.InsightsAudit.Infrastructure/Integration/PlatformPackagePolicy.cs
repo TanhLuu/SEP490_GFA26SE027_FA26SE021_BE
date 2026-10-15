@@ -9,7 +9,7 @@ public sealed class PlatformPackagePolicy(OwnerProjectionSync client, HttpClient
 {
     public async Task RequireAsync(Guid tenant, string code, CancellationToken ct)
     {
-        ReportingRules.Require(tenant != Guid.Empty && code is "ADVANCED_ANALYTICS" or "REPORT_EXPORT", "INVALID_CAPABILITY");
+        ReportingRules.Require(tenant != Guid.Empty && code is "ADVANCED_ANALYTICS" or "REPORT_EXPORT" or "AI_ACCESS" or "B2B_NETWORKING" or "EVENT_CREATION" or "SURVEYS" or "VOTING", "INVALID_CAPABILITY");
         using var request = new HttpRequestMessage(HttpMethod.Get, client.Destination("platform-tenant-service",
             $"api/internal/package-capabilities/tenants/{tenant:D}/{code}"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", client.Token("platform-tenant-service", tenant));

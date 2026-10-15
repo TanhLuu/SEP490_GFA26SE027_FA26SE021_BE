@@ -5,6 +5,7 @@ namespace BizConnect.InsightsAudit.Application;
 public interface ICurrentActor
 {
     Guid? AccountId { get; }
+    string? IpAddress => null;
     Guid? TenantId { get; }
     string? Role { get; }
     IReadOnlySet<string> Permissions { get; }
@@ -12,11 +13,11 @@ public interface ICurrentActor
 public sealed record PeriodFilter(DateTimeOffset Start, DateTimeOffset End);
 public sealed record AuditFilter(DateTimeOffset Start, DateTimeOffset End, string? Category = null,
     string? Action = null, string? ResourceType = null, Guid? ResourceId = null, Guid? ActorId = null,
-    string? Result = null, Guid? CorrelationId = null, int Page = 1, int Size = 50);
+    string? Result = null, Guid? CorrelationId = null, int Page = 1, int Size = 50, string? Search = null);
 public sealed record AuditSynchronization(string Status, DateTimeOffset? LastSynchronizedAt);
-public interface IPlatformAuditRefresh
+public interface IAuditRefresh
 {
-    Task<AuditSynchronization> RefreshAsync(CancellationToken ct);
+    Task<AuditSynchronization> RefreshAsync(Guid? tenant, CancellationToken ct);
 }
 public sealed record PageResult<T>(IReadOnlyList<T> Items, int Page, int Size, int Total,
     AuditSynchronization? Synchronization = null);
@@ -39,12 +40,18 @@ public sealed record ExportDownload(byte[] Bytes, string ContentType, string Fil
 // are never accepted or persisted here. There is intentionally no public ingest endpoint.
 public sealed record OwnerEvidence(Guid EventId, string Producer, string EventType, int PayloadVersion,
     Guid? TenantId, string Category, string Action, string ResourceType, Guid? ResourceId,
-    string Result, Guid? ActorId, Guid? CorrelationId, DateTimeOffset OccurredAt);
+    string Result, Guid? ActorId, Guid? CorrelationId, DateTimeOffset OccurredAt, string? IpAddress = null);
 public sealed record OwnerMetric(string Producer, string Code, Guid? TenantId, string DimensionType,
     Guid? DimensionId, string? DimensionLabel, decimal Value,
     DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd, DateTimeOffset CapturedAt);
-public sealed record AiRiskFact(Guid TenantId, Guid CompanyId, Guid? MembershipId, decimal Score,
-    string RiskLevel, string? ExplanationSummary, DateTimeOffset SourceCalculatedAt);
+public sealed record AiRiskFact(Guid TenantId, Guid CompanyId, Guid? MembershipId, decimal? Score,
+    string RiskLevel, string? ExplanationSummary, DateTimeOffset SourceCalculatedAt,
+    RiskPolicyFact? Policy = null, MembershipRenewalFact? Renewal = null);
+public sealed record MembershipRenewalFact(string Status, DateTimeOffset? EndsAt, bool Renewed);
+/// <summary>Policy behind a policy-scored fact: its own thresholds replace the legacy fixed bands.</summary>
+public sealed record RiskPolicyFact(string Version, int WindowDays, decimal LowThreshold, decimal MediumThreshold, string ContributionsJson, decimal AvailablePoints = 100);
+/// <summary>NotifyHighRisk: the stored level is HIGH and no high-risk notice has been delivered for it yet.</summary>
+public sealed record RiskWrite(string Status, bool NotifyHighRisk);
 public interface IReportingStore
 {
     Task<PageResult<AuditEvent>> SearchAsync(Guid? tenant, AuditFilter filter, CancellationToken ct);
@@ -57,6 +64,10 @@ public interface IReportingStore
     Task<bool> IngestAsync(OwnerEvidence evidence, CancellationToken ct);
     Task CaptureAsync(OwnerMetric metric, CancellationToken ct);
     Task<string> RiskAsync(AiRiskFact fact, CancellationToken ct);
+    Task<RiskWrite> ApplyRiskAsync(AiRiskFact fact, CancellationToken ct);
+    Task MarkHighRiskNotifiedAsync(Guid tenant, Guid company, DateTimeOffset sourceCalculatedAt, CancellationToken ct);
+    /// <summary>Latest source calculation time per company of the tenant, for scheduling re-analysis.</summary>
+    Task<IReadOnlyDictionary<Guid, DateTimeOffset>> LastAnalyzedAsync(Guid tenant, IReadOnlyCollection<Guid> companies, CancellationToken ct);
     Task<int> ProcessExportsAsync(CancellationToken ct);
 }
 public static class ReportingCatalog
@@ -73,7 +84,6 @@ public static class ReportingCatalog
         new("CONTENT_PUBLISHED", "EVENT_AND_COMMUNICATION", "community-event-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
         new("SURVEY_RESPONSES", "EVENT_AND_COMMUNICATION", "community-event-service", "COUNT", "RECORDED_IN_PERIOD"),
         new("BUSINESS_NEEDS", "TRADE_PROMOTION", "b2b-networking-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
-        new("TRADE_OPPORTUNITIES", "TRADE_PROMOTION", "b2b-networking-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
         new("CONNECTIONS", "TRADE_PROMOTION", "b2b-networking-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
         new("MEETINGS", "TRADE_PROMOTION", "b2b-networking-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
         new("OUTCOMES", "TRADE_PROMOTION", "b2b-networking-service", "COUNT", "RECORDED_IN_PERIOD"),
@@ -98,11 +108,13 @@ public sealed record DownloadExport(Guid? TenantId, Guid Id, bool Audit) : IRequ
 
 public interface IEngagementAnalyzer { Task<AiRiskFact> AnalyzeAsync(Guid tenant,Guid company,Guid correlation,CancellationToken ct); }
 public sealed record AnalyzeEngagement(Guid TenantId,Guid CompanyId,Guid Correlation):IRequest<string>;
-public sealed class AnalyzeEngagementHandler(ICurrentActor actor,IReportingStore store,IEngagementAnalyzer analyzer):IRequestHandler<AnalyzeEngagement,string>
+public sealed class AnalyzeEngagementHandler(ICurrentActor actor,IReportingStore store,IEngagementAnalyzer analyzer,EngagementRiskRunner? runner=null):IRequestHandler<AnalyzeEngagement,string>
 {
     public async Task<string> Handle(AnalyzeEngagement request,CancellationToken ct){
         new ReportingService(actor,store).Authorize(request.TenantId,"INSIGHTS_REPORT_READ");
         ReportingRules.Require(request.TenantId!=Guid.Empty&&request.CompanyId!=Guid.Empty,"INVALID_SUBJECT");
+        // Same path as scheduled analysis, including the high-risk notice, when the policy runner is configured.
+        if(runner is not null)return await runner.RunAsync(request.TenantId,request.CompanyId,request.Correlation,ct);
         var fact=await analyzer.AnalyzeAsync(request.TenantId,request.CompanyId,request.Correlation,ct);
         ReportingRules.Require(fact.TenantId==request.TenantId&&fact.CompanyId==request.CompanyId,"AI_SCOPE_MISMATCH",503);
         return await store.RiskAsync(fact,ct);

@@ -87,3 +87,19 @@ class EngagementAnalysisOutputValidator:
             return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         except (ValueError, TypeError, RecursionError):
             raise ExecutionError(self.failure_code) from None
+
+
+@dataclass(frozen=True)
+class GroundedOutputValidator:
+    inner: OutputValidator
+    citation_count: int
+
+    @property
+    def failure_code(self):
+        return self.inner.failure_code
+
+    def validate(self, content):
+        value = self.inner.validate(content)
+        if any(not 1 <= int(marker) <= self.citation_count for marker in re.findall(r"\[(\d+)\]", value)):
+            raise ExecutionError(self.failure_code)
+        return value

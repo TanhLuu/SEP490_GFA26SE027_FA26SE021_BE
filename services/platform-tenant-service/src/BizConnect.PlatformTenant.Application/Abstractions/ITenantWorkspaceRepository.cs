@@ -1,5 +1,4 @@
 using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
 
 namespace BizConnect.PlatformTenant.Application.Abstractions;
 
@@ -27,18 +26,6 @@ public interface ITenantWorkspaceRepository
         string? faviconObjectKey,
         string? primaryColor,
         string? secondaryColor,
-        DateTimeOffset updatedAt,
-        CancellationToken cancellationToken);
-
-    Task<IReadOnlyList<TenantSetting>> GetSettingsAsync(
-        Guid tenantId,
-        CancellationToken cancellationToken);
-
-    Task<TenantSetting> UpsertSettingAsync(
-        Guid tenantId,
-        string key,
-        string value,
-        TenantSettingValueType valueType,
         DateTimeOffset updatedAt,
         CancellationToken cancellationToken);
 }

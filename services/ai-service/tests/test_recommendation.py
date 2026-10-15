@@ -60,8 +60,6 @@ async def test_recommendation_ranking_idempotency_and_concurrency_workflow(monke
         for changes in ({"query_text":"solar"},{"subject_version":"v2"},{"top_k":1}):
             with pytest.raises(ExecutionError) as conflict: await service.recommend(request.model_copy(update=changes))
             assert conflict.value.code == ErrorCode.RECOMMENDATION_IDEMPOTENCY_CONFLICT
-        opportunity = await service.recommend(request.model_copy(update={"subject_type":"OPPORTUNITY"}))
-        assert opportunity.subject_type=="OPPORTUNITY" and opportunity.recommendations==result.recommendations
         other_result = await service.recommend(request.model_copy(update={"tenant_id":other_tenant}))
         assert other_result.candidate_count==1 and other_result.recommendations[0].candidate_id==other.candidate_id
         await projection.ingest(CandidateProjectionRequest(tenant_id=tenant,external_candidate_id="a",source_version="v2",profile_text=("solar "+query_marker+" ")*3+"new approved version"))
@@ -90,7 +88,7 @@ async def test_recommendation_ranking_idempotency_and_concurrency_workflow(monke
         empty = await service.recommend(request.model_copy(update={"query_text":"noeligiblematch"+uuid4().hex,"idempotency_key":"empty"}))
         assert empty.status=="SUCCEEDED" and empty.candidate_count==0 and empty.recommendations==()
         assert (await service.recommend(request.model_copy(update={"query_text":"solar","idempotency_key":None,"top_k":1}))).candidate_count==1
-        for changes in ({"query_text":" "},{"query_text":"x"*4001},{"top_k":4},{"subject_type":"EVENT"}):
+        for changes in ({"query_text":" "},{"query_text":"x"*4001},{"top_k":4},{"subject_type":"EVENT"},{"subject_type":"OPPORTUNITY"}):
             with pytest.raises(ExecutionError) as invalid: await service.recommend(request.model_copy(update=changes))
             assert invalid.value.code==ErrorCode.MATCH_INVALID_INPUT
         # A real result UNIQUE violation proves run/result atomic rollback and

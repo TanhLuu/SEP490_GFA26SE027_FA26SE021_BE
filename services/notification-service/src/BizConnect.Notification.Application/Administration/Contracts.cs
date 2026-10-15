@@ -19,7 +19,6 @@ public sealed record EmailConfigurationView(Guid EmailConfigurationId, Guid Noti
     CatalogStatus Status, bool IsDefault, long Version, Guid CreatedByAccountId, Guid? UpdatedByAccountId,
     DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 public sealed record ConfigurationState(bool Configured, EmailConfigurationView? Configuration);
-public sealed record ProviderView(Guid NotificationProviderId, string ProviderCode, string Name, CatalogStatus Status);
 public sealed record ValidationView(bool ConfigurationValid, bool ConnectionVerified, string Status, string[] Errors);
 public sealed record NewTemplateVersion(string SubjectTemplate, string BodyTemplate);
 public sealed record ActivateTemplateVersion(Guid? ExpectedActiveVersionId);
@@ -31,7 +30,6 @@ public sealed record TemplateView(Guid NotificationTemplateId, string Code, stri
 public interface INotificationAdministration
 {
     Task<ConfigurationState> GetConfiguration(CancellationToken ct);
-    Task<ProviderView[]> GetProviders(CancellationToken ct);
     Task<EmailConfigurationView> SaveConfiguration(SaveEmailConfiguration request, Guid actor, CancellationToken ct);
     Task<EmailConfigurationView> SetConfigurationActive(ConfigurationVersion request, Guid actor, bool active, CancellationToken ct);
     Task<ValidationView> ValidateConfiguration(CancellationToken ct);

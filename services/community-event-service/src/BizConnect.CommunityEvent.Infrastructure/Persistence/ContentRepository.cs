@@ -59,19 +59,13 @@ public sealed class ContentRepository(CommunityEventDbContext db) : IContentRepo
         var query = Filter(tenantId, filter);
         if (reader is not null)
         {
-            if (reader.ActiveMembership && !reader.OrganizationUnitsVerified && await query.AnyAsync(x =>
-                x.Status == "PUBLISHED" && x.Visibility == "TARGETED" &&
-                x.Audiences.Any(a => a.AudienceType == "ORGANIZATION_UNIT"), ct))
-                throw new ExternalDependencyUnavailableException();
-            var tierIds = reader.MembershipTierIds.ToArray();
-            var unitIds = reader.OrganizationUnitIds.ToArray();
+            var packageIds = reader.MembershipPackageIds.ToArray();
             query = query.Where(x => x.Status == "PUBLISHED" && x.TenantId == reader.TenantId &&
                 (x.Visibility == "PUBLIC" || (x.Visibility == "MEMBERS_ONLY" && reader.ActiveMembership) ||
                  (x.Visibility == "TARGETED" && x.Audiences.Any(a =>
                      (a.AudienceType == "ACCOUNT" && a.AudienceId == reader.AccountId) ||
                      (a.AudienceType == "COMPANY" && reader.CompanyUsable && reader.ActiveMembership && a.AudienceId == reader.CompanyId) ||
-                     (a.AudienceType == "MEMBERSHIP_TIER" && reader.ActiveMembership && tierIds.Contains(a.AudienceId)) ||
-                     (a.AudienceType == "ORGANIZATION_UNIT" && reader.ActiveMembership && unitIds.Contains(a.AudienceId))))));
+                     (a.AudienceType == "MEMBERSHIP_PACKAGE" && reader.ActiveMembership && packageIds.Contains(a.AudienceId))))));
         }
         // Eligibility is part of the SQL predicate before COUNT/OFFSET/LIMIT, never post-page filtering.
         var count = await query.LongCountAsync(ct);

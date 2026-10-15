@@ -8,8 +8,6 @@ public sealed class MembershipApplication : IVersionedEntity
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
     public Guid? InvitationId { get; set; }
-    public Guid? RequestedTierId { get; set; }
-    public Guid? ApprovedTierId { get; set; }
     public MembershipApplicationStatus Status { get; set; }
     public Guid SubmittedByAccountId { get; set; }
     public DateTimeOffset? SubmittedAt { get; set; }

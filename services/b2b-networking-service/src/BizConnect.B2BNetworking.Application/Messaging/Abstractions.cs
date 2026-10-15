@@ -47,7 +47,7 @@ public sealed record AttachmentView(Guid MessageAttachmentId, string FileName, s
 public sealed record ReceiptView(DateTimeOffset? DeliveredAt, DateTimeOffset? ReadAt);
 public sealed record MessageView(Guid MessageId, Guid ConversationId, Guid SenderAccountId, Guid SenderCompanyId,
     string MessageType, string? Content, Guid? ReplyToMessageId, DateTimeOffset SentAt, DateTimeOffset? EditedAt,
-    DateTimeOffset? DeletedAt, IReadOnlyList<AttachmentView> Attachments, ReceiptView? OwnReceipt, ReceiptView? PartnerReceipt = null)
+    DateTimeOffset? DeletedAt, IReadOnlyList<AttachmentView> Attachments, ReceiptView? OwnReceipt, ReceiptView? PartnerReceipt = null, string? SenderName = null)
 {
     public static MessageView From(Message m, IReadOnlyList<AttachmentView> files, ReceiptView? receipt = null, ReceiptView? partnerReceipt = null) =>
         new(m.MessageId, m.ConversationId, m.SenderAccountId, m.SenderCompanyId, m.MessageType,

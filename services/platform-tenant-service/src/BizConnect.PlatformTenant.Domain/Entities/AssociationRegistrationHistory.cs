@@ -25,8 +25,8 @@ public sealed class AssociationRegistrationHistory
 
         AssociationRegistrationHistoryId = Guid.NewGuid();
         AssociationRegistrationId = associationRegistrationId;
-        FromStatus = fromStatus;
-        ToStatus = Guard.Defined(toStatus, nameof(ToStatus));
+        FromStatus = fromStatus?.ToString();
+        ToStatus = Guard.Defined(toStatus, nameof(ToStatus)).ToString();
         Reason = Guard.Optional(reason);
         ChangedByAccountId = changedByAccountId;
         ChangedAt = changedAt.ToUniversalTime();
@@ -36,9 +36,9 @@ public sealed class AssociationRegistrationHistory
 
     public Guid AssociationRegistrationId { get; private set; }
 
-    public AssociationRegistrationStatus? FromStatus { get; private set; }
+    public string? FromStatus { get; private set; }
 
-    public AssociationRegistrationStatus ToStatus { get; private set; }
+    public string ToStatus { get; private set; } = string.Empty;
 
     public string? Reason { get; private set; }
 

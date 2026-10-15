@@ -17,18 +17,22 @@ async def test_authenticated_projection_and_ai_capability_integration_workflow(t
     caplog.set_level(logging.DEBUG)
     url=database_url("integration");migrate(url,"downgrade","base");migrate(url)
     keys=ServiceTokens(tmp_path/'public.pem')
-    app=create_app(keys.settings(connection=url,AI_CONTEXT_MAX_DOCUMENT_CHARS=500,AI_MATCH_MAX_PROFILE_CHARS=500,AI_PROVIDER_TIMEOUT_SECONDS=.3))
+    app=create_app(keys.settings(connection=url,AI_ALLOWED_SERVICE_SUBJECTS=keys.subject+",insights-audit-service",AI_INSIGHTS_ENGAGEMENT_KEY_ID=keys.kid,AI_CONTEXT_MAX_DOCUMENT_CHARS=500,AI_MATCH_MAX_PROFILE_CHARS=500,AI_PROVIDER_TIMEOUT_SECONDS=.3))
     tenant,other=uuid4(),uuid4();token=keys.token();provider_secret='synthetic-provider-'+uuid4().hex
     monkeypatch.setenv('AI_CONTROLLED_TEST_SECRET',provider_secret)
     headers={"Authorization":"Bearer "+token,"X-Correlation-Id":"integration-test"}
     async with app.router.lifespan_context(app):
         database=app.state.database
         with controlled_provider('Evidence explains this advisory lexical rank.',provider_secret) as provider:
-            await configure_provider(database,provider,tenant,other,secret_reference='env://AI_CONTROLLED_TEST_SECRET')
+            await configure_provider(database,provider,tenant,other,api_key=provider_secret)
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url='http://test') as client:
                 responses=[]
                 async def call(method,path,body,key=None,expected=200):
-                    r=await client.request(method,'/internal/ai'+path,json=body,headers={**headers,**({'Idempotency-Key':key} if key else {})})
+                    scoped_headers = headers
+                    if path == '/engagement/analyze':
+                        scoped_headers = {**headers, "Authorization": "Bearer " + keys.token(changes={
+                            "sub":"insights-audit-service", "service":"insights-audit-service", "tenant_id":body['tenant_id'], "scope":"ai.engagement.analyze"})}
+                    r=await client.request(method,'/internal/ai'+path,json=body,headers={**scoped_headers,**({'Idempotency-Key':key} if key else {})})
                     assert r.status_code==expected,r.text
                     assert r.headers.get('X-Correlation-Id')=='integration-test'
                     responses.append(r.text)

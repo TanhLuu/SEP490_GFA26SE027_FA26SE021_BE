@@ -12,12 +12,6 @@ using BizConnect.CompanyMembership.Application.Features.MembershipContacts.Queri
 using BizConnect.CompanyMembership.Application.Features.Memberships.Queries.GetCompanyMembership;
 using BizConnect.CompanyMembership.Application.Features.Memberships.Queries.ListCompanyContacts;
 using BizConnect.CompanyMembership.Application.Features.Memberships.Queries.ListCompanyMemberships;
-using BizConnect.CompanyMembership.Application.Features.MembershipTags.Commands.SaveMembershipTag;
-using BizConnect.CompanyMembership.Application.Features.MembershipTags.Commands.SetMembershipTagActive;
-using BizConnect.CompanyMembership.Application.Features.MembershipTags.Commands.SetTagAssignment;
-using BizConnect.CompanyMembership.Application.Features.MembershipTags.Queries.GetMembershipTag;
-using BizConnect.CompanyMembership.Application.Features.MembershipTags.Queries.ListMembershipTags;
-using BizConnect.CompanyMembership.Application.Features.MembershipTags.Queries.ListTagAssignments;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
@@ -28,10 +22,10 @@ namespace BizConnect.CompanyMembership.API.Controllers;
 
 [ApiController, Authorize, Route("api/companies/{companyId:guid}/memberships"), RequestSizeLimit(65536)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class CompanyMembershipsController(IMediator mediator) : ControllerBase
+public sealed class CompanyMembershipsController(IMediator mediator, MembershipDisplayReader names) : ControllerBase
 {
-    [HttpGet] public Task<MembershipPage<Membership>> List(Guid companyId, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => mediator.Send(new ListCompanyMembershipsQuery(companyId, page, pageSize), ct);
-    [HttpGet("{membershipId:guid}")] public Task<Membership> Get(Guid companyId, Guid membershipId, CancellationToken ct) => mediator.Send(new GetCompanyMembershipQuery(companyId, membershipId), ct);
+    [HttpGet] public async Task<MembershipPage<MembershipSummary>> List(Guid companyId, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => await names.MembersAsync(await mediator.Send(new ListCompanyMembershipsQuery(companyId, page, pageSize), ct), ct);
+    [HttpGet("{membershipId:guid}")] public async Task<MembershipSummary> Get(Guid companyId, Guid membershipId, CancellationToken ct) => await names.MemberAsync(await mediator.Send(new GetCompanyMembershipQuery(companyId, membershipId), ct), ct);
     [HttpGet("{membershipId:guid}/contacts")] public Task<IReadOnlyList<MembershipContact>> Contacts(Guid companyId, Guid membershipId, CancellationToken ct) => mediator.Send(new ListCompanyContactsQuery(companyId, membershipId), ct);
 }
 [ApiController, Authorize, Route("api/companies/{companyId:guid}/memberships/{membershipId:guid}/change-requests"), RequestSizeLimit(65536)]
@@ -65,26 +59,4 @@ public sealed class MembershipContactsController(IMediator mediator) : Controlle
     [HttpPut("{contactId:guid}")] public Task<MembershipContact> Update(Guid tenantId, Guid membershipId, Guid contactId, MembershipContactInput input, CancellationToken ct) => mediator.Send(new SaveMembershipContactCommand(tenantId, membershipId, contactId, input), ct);
     [HttpDelete("{contactId:guid}")] public async Task<IActionResult> Delete(Guid tenantId, Guid membershipId, Guid contactId, [FromBody] VersionCommand input, CancellationToken ct)
     { await mediator.Send(new DeleteMembershipContactCommand(tenantId, membershipId, contactId, input), ct); return NoContent(); }
-}
-[ApiController, Authorize, Route("api/association/tenants/{tenantId:guid}/membership-tags"), RequestSizeLimit(65536)]
-[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class MembershipTagsController(IMediator mediator) : ControllerBase
-{
-    [HttpGet] public Task<MembershipPage<MembershipTag>> List(Guid tenantId, CancellationToken ct, [FromQuery] string? search = null, [FromQuery] ActiveStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => mediator.Send(new ListMembershipTagsQuery(tenantId, search, status, page, pageSize), ct);
-    [HttpGet("{tagId:guid}")] public Task<MembershipTag> Get(Guid tenantId, Guid tagId, CancellationToken ct) => mediator.Send(new GetMembershipTagQuery(tenantId, tagId), ct);
-    [HttpPost] public async Task<ActionResult<MembershipTag>> Create(Guid tenantId, MembershipTagInput input, CancellationToken ct)
-    { var row = await mediator.Send(new SaveMembershipTagCommand(tenantId, null, input), ct); return CreatedAtAction(nameof(Get), new { tenantId, tagId = row.MembershipTagId }, row); }
-    [HttpPut("{tagId:guid}")] public Task<MembershipTag> Update(Guid tenantId, Guid tagId, MembershipTagInput input, CancellationToken ct) => mediator.Send(new SaveMembershipTagCommand(tenantId, tagId, input), ct);
-    [HttpPost("{tagId:guid}/activate")] public Task<MembershipTag> Activate(Guid tenantId, Guid tagId, VersionCommand input, CancellationToken ct) => mediator.Send(new SetMembershipTagActiveCommand(tenantId, tagId, true, input), ct);
-    [HttpPost("{tagId:guid}/deactivate")] public Task<MembershipTag> Deactivate(Guid tenantId, Guid tagId, VersionCommand input, CancellationToken ct) => mediator.Send(new SetMembershipTagActiveCommand(tenantId, tagId, false, input), ct);
-}
-[ApiController, Authorize, Route("api/association/tenants/{tenantId:guid}/memberships/{membershipId:guid}/tags"), RequestSizeLimit(65536)]
-[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class MembershipTagAssignmentsController(IMediator mediator) : ControllerBase
-{
-    [HttpGet] public Task<IReadOnlyList<MembershipTag>> List(Guid tenantId, Guid membershipId, CancellationToken ct) => mediator.Send(new ListTagAssignmentsQuery(tenantId, membershipId), ct);
-    [HttpPut("{tagId:guid}")] public async Task<IActionResult> Assign(Guid tenantId, Guid membershipId, Guid tagId, VersionCommand input, CancellationToken ct)
-    { await mediator.Send(new SetTagAssignmentCommand(tenantId, membershipId, tagId, true, input), ct); return NoContent(); }
-    [HttpDelete("{tagId:guid}")] public async Task<IActionResult> Unassign(Guid tenantId, Guid membershipId, Guid tagId, [FromBody] VersionCommand input, CancellationToken ct)
-    { await mediator.Send(new SetTagAssignmentCommand(tenantId, membershipId, tagId, false, input), ct); return NoContent(); }
 }

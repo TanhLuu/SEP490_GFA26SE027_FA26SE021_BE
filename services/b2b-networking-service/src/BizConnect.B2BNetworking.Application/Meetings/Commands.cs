@@ -6,7 +6,7 @@ namespace BizConnect.B2BNetworking.Application.Meetings;
 
 public sealed record CreateMeetingCommand(Guid CompanyId, Guid ConnectionId, string Title, string? Description, string MeetingType,
     string? LocationText, string? MeetingUrl, DateTimeOffset StartsAt, DateTimeOffset EndsAt,
-    IReadOnlyList<ParticipantIdentity>? InvitedParticipants) : IRequest<MeetingView>;
+    IReadOnlyList<ParticipantIdentity>? InvitedParticipants, Guid? TenantId = null) : IRequest<MeetingView>;
 public sealed record AcceptMeetingCommand(Guid CompanyId, Guid MeetingId) : IRequest<MeetingView>;
 public sealed record DeclineMeetingCommand(Guid CompanyId, Guid MeetingId) : IRequest<MeetingView>;
 public sealed record RescheduleMeetingCommand(Guid CompanyId, Guid MeetingId, long ExpectedVersion, DateTimeOffset StartsAt, DateTimeOffset EndsAt) : IRequest<MeetingView>;
@@ -15,7 +15,7 @@ public sealed record CompleteMeetingCommand(Guid CompanyId, Guid MeetingId, long
 public sealed record AddMeetingParticipantCommand(Guid CompanyId, Guid MeetingId, Guid ParticipantCompanyId, Guid AccountId) : IRequest<MeetingView>;
 
 public sealed class MeetingMutations(IMeetingRepository repository, IMeetingUnitOfWork uow, IMeetingParticipantVerifier verifier,
-    ICurrentActor actor, IClock clock, IOutboxRepository outbox)
+    ICurrentActor actor, IClock clock, IOutboxRepository outbox, MembershipBenefits.MemberBenefitGate benefits)
 {
     public Task<MeetingView> CreateAsync(CreateMeetingCommand r, CancellationToken ct) => MeetingExecution.RunAsync(async () =>
     {
@@ -34,7 +34,12 @@ public sealed class MeetingMutations(IMeetingRepository repository, IMeetingUnit
         if (!identities.Any(x => x.CompanyId == connection.CompanyAId) || !identities.Any(x => x.CompanyId == connection.CompanyBId))
             throw new RequestFailure(400, "MEETING_BOTH_COMPANIES_REQUIRED");
         foreach (var identity in identities) await VerifyAsync(identity, connection, ct);
-        return await uow.ExecuteAsync(async token =>
+        var contexts = await repository.TenantContextsAsync(r.ConnectionId, ct);
+        var tenant = r.TenantId ?? (contexts.Count == 1 ? contexts[0] : throw new RequestFailure(400, "MEMBERSHIP_BENEFIT_TENANT_REQUIRED"));
+        if (!contexts.Contains(tenant)) throw new RequestFailure(403, "MEETING_TENANT_CONTEXT_REQUIRED");
+        var reservation = MembershipBenefits.MemberBenefitGate.Reservation(tenant, r.CompanyId, "B2B_MEETING_REQUEST",
+            "meeting:" + meeting.MeetingId.ToString("N"), meeting.MeetingId.ToString("N"));
+        return await benefits.ExecuteAsync([reservation], () => uow.ExecuteAsync(async token =>
         {
             await RequireConnectionAsync(r.CompanyId, r.ConnectionId, true, token);
             MeetingRules.Schedule(meeting.MeetingType, meeting.LocationText, meeting.MeetingUrl, meeting.StartsAt, meeting.EndsAt, clock.UtcNow);
@@ -44,7 +49,7 @@ public sealed class MeetingMutations(IMeetingRepository repository, IMeetingUnit
                     identity.AccountId == account ? meeting.CreatedAt : null));
             await RecordAsync(meeting, "CREATED", "Meeting created", account, token);
             return MeetingView.From(meeting);
-        }, ct);
+        }, ct), ct);
     });
     public Task<MeetingView> RespondAsync(Guid company, Guid id, bool accept, CancellationToken ct) => MeetingExecution.RunAsync(async () =>
     {

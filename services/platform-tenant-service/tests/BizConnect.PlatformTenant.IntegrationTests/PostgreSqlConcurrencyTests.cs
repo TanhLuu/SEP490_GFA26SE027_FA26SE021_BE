@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
@@ -36,7 +36,7 @@ public sealed class PostgreSqlConcurrencyTests
             Assert.True(db.Database.IsNpgsql());
             var plan = PlatformPlan.Create("PG_" + Guid.NewGuid().ToString("N"), "Plan", null, CatalogStatus.ACTIVE, now);
             var version = PlanVersion.Create(plan.PlanId, 1, 100m, BillingPeriod.MONTHLY, now.AddDays(-1), null, now, [], []);
-            var registration = AssociationRegistration.CreateDraft(owner, "Association", null, "contact@example.test", null, null, "Admin", "admin@example.test", null, now);
+            var registration = AssociationRegistration.CreatePendingAssignment(owner, "Association", null, "contact@example.test", null, null, "Admin", "admin@example.test", null, now);
             registration.EstablishBySuperAdmin(tenantId, Guid.NewGuid(), now);
             db.AddRange(plan, version, registration, Tenant.CreatePending(tenantId, "TEN-" + tenantId.ToString("N"), "Association", Guid.NewGuid(), now));
             await db.SaveChangesAsync();

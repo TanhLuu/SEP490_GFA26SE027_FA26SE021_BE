@@ -2,7 +2,7 @@ using BizConnect.BillingPayment.Domain.Enums;
 
 namespace BizConnect.BillingPayment.Domain.Entities;
 
-// Association destination references only. Platform MoMo destination is external secure configuration.
+// Association destination references only. The platform destination is a separately managed merchant credential.
 public sealed class TenantPaymentConfiguration
 {
     public Guid TenantPaymentConfigurationId { get; set; }

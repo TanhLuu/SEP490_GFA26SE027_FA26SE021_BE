@@ -24,8 +24,7 @@ public sealed partial class AuthorizationWorkflowTests
         await using var setup = fixture.CreateContext();
         var manager = await setup.Accounts.SingleAsync(a => a.AccountId == registered.AccountId);
         var managerRole = await Permissions(admin, await Create(admin, "ASSOCIATION_MANAGER"),
-            "iam.roles.read", "iam.role_assignments.read", "iam.role_assignments.manage",
-            "iam.access_invitations.read", "iam.access_invitations.manage");
+            "iam.roles.read", "iam.role_assignments.read", "iam.role_assignments.manage");
         await Grant(admin, managerRole, manager);
         // Simulate old mappings without using the public delegation API, which now refuses them.
         foreach (var code in new[] { "iam.roles.manage", "iam.role_permissions.manage" })
@@ -41,7 +40,6 @@ public sealed partial class AuthorizationWorkflowTests
         var effective = (await client.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/permissions" + query, Json))!;
         Assert.DoesNotContain("iam.roles.manage", effective.Permissions);
         Assert.DoesNotContain("iam.role_permissions.manage", effective.Permissions);
-        Assert.Contains("iam.access_invitations.manage", effective.Permissions);
         Assert.Contains("iam.role_assignments.manage", effective.Permissions);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/roles/{viewer.RoleId}")).StatusCode);
         await using var before = fixture.CreateContext();
@@ -62,25 +60,25 @@ public sealed partial class AuthorizationWorkflowTests
         Assert.Equal(mappings, await after.RolePermissions.CountAsync());
         Assert.Equal(viewer, await client.GetFromJsonAsync<RoleView>($"/api/roles/{viewer.RoleId}", Json));
 
-        // Staff cannot administer assignments/invitations even with legacy delegated permission mappings.
+        // Staff cannot administer assignments or create accounts even with legacy delegated permission mappings.
         var recipient = await Register();
         await Reject(() => As(admin.Account, admin.Session, s => s.GrantAsync(new()
             { AccountId = recipient.AccountId, RoleId = managerRole.RoleId, TargetScopeType = ScopeType.TENANT, TargetScopeId = admin.Scope.Id })), "PERMISSION_NOT_ASSIGNABLE");
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/access-invitations", new
-            { inviteeEmail = recipient.Email, managerRole.RoleId, targetScopeType = "TENANT", targetScopeId = admin.Scope.Id })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/staff-accounts", new
+            { email = recipient.Email, displayName = "Staff", managerRole.RoleId, targetScopeType = "TENANT", targetScopeId = admin.Scope.Id })).StatusCode);
         var granted = await client.PostAsJsonAsync("/api/role-assignments", new
             { recipient.AccountId, viewer.RoleId, targetScopeType = "TENANT", targetScopeId = admin.Scope.Id });
         Assert.Equal(HttpStatusCode.Forbidden, granted.StatusCode);
         var assignment = await Grant(admin, viewer, await Account());
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync($"/api/role-assignments/{assignment.AssignmentId}/revoke",
             new { version = assignment.Version, reason = "Manager workflow" })).StatusCode);
-        var invitation = await client.PostAsJsonAsync("/api/access-invitations", new
-            { inviteeEmail = recipient.Email, viewer.RoleId, targetScopeType = "TENANT", targetScopeId = admin.Scope.Id });
-        Assert.Equal(HttpStatusCode.Forbidden, invitation.StatusCode);
+        var staffCreation = await client.PostAsJsonAsync("/api/staff-accounts", new
+            { email = recipient.Email, displayName = "Staff", viewer.RoleId, targetScopeType = "TENANT", targetScopeId = admin.Scope.Id });
+        Assert.Equal(HttpStatusCode.Forbidden, staffCreation.StatusCode);
         var foreign = await Admin();
         var foreignRole = await Permissions(foreign, await Create(foreign, "FOREIGN_VIEWER"), "iam.roles.read");
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/access-invitations", new
-            { inviteeEmail = recipient.Email, foreignRole.RoleId, targetScopeType = "TENANT", targetScopeId = foreign.Scope.Id })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/staff-accounts", new
+            { email = recipient.Email, displayName = "Staff", foreignRole.RoleId, targetScopeType = "TENANT", targetScopeId = foreign.Scope.Id })).StatusCode);
     }
 
     [Fact]
@@ -99,7 +97,7 @@ public sealed partial class AuthorizationWorkflowTests
             await Reject(() => As(super.Account, super.Session, s => s.ReplacePermissionsAsync(role.RoleId, new() { Version = role.Version, PermissionCodes = [] })), "SYSTEM_ROLE_IMMUTABLE");
         }
     }
-    private async Task AssertSuperAdminAndUnitScopes()
+    private async Task AssertSuperAdminScopes()
     {
         var super = await Admin("SUPER_ADMIN");
         var owner = await Admin();
@@ -121,24 +119,6 @@ public sealed partial class AuthorizationWorkflowTests
         }
         foreach (var invalid in new[] { OwnerScopeType.PLATFORM, OwnerScopeType.COMPANY })
             await Reject(() => As(super.Account, super.Session, s => s.CreateAsync(new() { Code = "INVALID", Name = "Invalid", OwnerScopeType = invalid, OwnerScopeId = invalid == OwnerScopeType.PLATFORM ? null : Guid.NewGuid() })), "INVALID_ROLE_OWNER_SCOPE");
-        var unit = Guid.NewGuid();
-        var staff = await Account();
-        // This permission supports both TENANT and UNIT; role-read itself is not UNIT-compatible.
-        var unitRole = await Permissions(owner, await Create(owner, "UNIT_STAFF"), "iam.role_assignments.read");
-        async Task<AssignmentView> GrantUnit(Guid target)
-        {
-            using var scope = api.Services.CreateScope();
-            var sp = scope.ServiceProvider;
-            var rules = new ScopeRules(new Relationships(owner.Scope.Id!.Value, unit));
-            var auth = new ScopedAuthorizationService(sp.GetRequiredService<IAuthorizationStore>(), rules, api.Clock, sp.GetRequiredService<IMfaRequirementEvaluator>());
-            var service = new RoleManagementService(sp.GetRequiredService<IAuthorizationStore>(), sp.GetRequiredService<IAccountLifecycleStore>(), auth,
-                new Actor(owner.Account.AccountId, owner.Session.SessionId), rules, api.Clock);
-            return await service.GrantAsync(new() { AccountId = staff.AccountId, RoleId = unitRole.RoleId, TargetScopeType = ScopeType.UNIT, TargetScopeId = target });
-        }
-        await Reject(() => GrantUnit(Guid.NewGuid()), "FORBIDDEN");
-        var grant = await GrantUnit(unit);
-        Assert.Equal(ScopeType.UNIT, grant.TargetScopeType);
-        Assert.True((await Can(staff, await Session(staff), new(ScopeType.UNIT, unit), "iam.role_assignments.read")).Allowed);
         await using var db = fixture.CreateContext();
         Assert.False(await db.Roles.AnyAsync(r => r.RoleType == RoleType.CUSTOM && r.OwnerScopeType != OwnerScopeType.TENANT));
     }
@@ -152,13 +132,13 @@ public sealed partial class AuthorizationWorkflowTests
         using var client = await Login(registered);
         var own = await client.GetFromJsonAsync<EffectivePermissions>($"/api/accounts/me/permissions?scopeType=COMPANY&scopeId={company.Id}", Json);
         Assert.Contains(own!.Roles, r => r.Code == "BUSINESS_OWNER");
-        Assert.DoesNotContain(own.Permissions, p => p.EndsWith(".manage") || p.StartsWith("iam.access_invitations."));
+        Assert.DoesNotContain(own.Permissions, p => p.EndsWith(".manage"));
         Assert.Empty((await client.GetFromJsonAsync<EffectivePermissions>($"/api/accounts/me/permissions?scopeType=COMPANY&scopeId={Guid.NewGuid()}", Json))!.Roles);
         var association = await Admin();
         var role = await Create(association);
         var target = await Account();
         await using var before = fixture.CreateContext();
-        var counts = new[] { await before.Roles.CountAsync(), await before.RolePermissions.CountAsync(), await before.AccountRoleAssignments.CountAsync(), await before.AccessInvitations.CountAsync(), await before.OutboxMessages.CountAsync() };
+        var counts = new[] { await before.Roles.CountAsync(), await before.RolePermissions.CountAsync(), await before.AccountRoleAssignments.CountAsync(), await before.OutboxMessages.CountAsync() };
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/roles", new { code = "NO", name = "No", ownerScopeType = "TENANT", ownerScopeId = association.Scope.Id })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/roles", new { code = "NO", name = "No", ownerScopeType = "COMPANY", ownerScopeId = company.Id })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PatchAsJsonAsync($"/api/roles/{role.RoleId}", new { version = role.Version, name = "No" })).StatusCode);
@@ -167,9 +147,9 @@ public sealed partial class AuthorizationWorkflowTests
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/role-assignments", new { target.AccountId, role.RoleId, targetScopeType = "TENANT", targetScopeId = association.Scope.Id })).StatusCode);
         foreach (var type in new[] { "TENANT", "COMPANY" })
             Assert.Equal(type == "COMPANY" ? HttpStatusCode.BadRequest : HttpStatusCode.Forbidden,
-                (await client.PostAsJsonAsync("/api/access-invitations", new { inviteeEmail = target.Email, role.RoleId, targetScopeType = type, targetScopeId = company.Id })).StatusCode);
+                (await client.PostAsJsonAsync("/api/staff-accounts", new { email = target.Email, displayName = "Staff", role.RoleId, targetScopeType = type, targetScopeId = company.Id })).StatusCode);
         await using var after = fixture.CreateContext();
-        Assert.Equal(counts, new[] { await after.Roles.CountAsync(), await after.RolePermissions.CountAsync(), await after.AccountRoleAssignments.CountAsync(), await after.AccessInvitations.CountAsync(), await after.OutboxMessages.CountAsync() });
+        Assert.Equal(counts, new[] { await after.Roles.CountAsync(), await after.RolePermissions.CountAsync(), await after.AccountRoleAssignments.CountAsync(), await after.OutboxMessages.CountAsync() });
         await Service(async sp => { await sp.GetRequiredService<ISystemRoleAssignmentService>().RevokeAsync(grant.AssignmentId, RoleGrantSourceType.DOMAIN_EVENT, "Company access ended"); return true; });
         Assert.Empty((await client.GetFromJsonAsync<EffectivePermissions>($"/api/accounts/me/permissions?scopeType=COMPANY&scopeId={company.Id}", Json))!.Permissions);
     }

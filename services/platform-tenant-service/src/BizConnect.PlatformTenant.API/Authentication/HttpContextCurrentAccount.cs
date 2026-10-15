@@ -13,6 +13,15 @@ public sealed class HttpContextCurrentAccount(
 
     public bool IsAuthenticated => Principal?.Identity?.IsAuthenticated == true;
 
+    public string? IpAddress
+    {
+        get
+        {
+            var address = httpContextAccessor.HttpContext?.Connection.RemoteIpAddress;
+            return address?.IsIPv4MappedToIPv6 == true ? address.MapToIPv4().ToString() : address?.ToString();
+        }
+    }
+
     public Guid? AccountId => IsAuthenticated
         ? ReadGuidClaim(_jwtOptions.AccountIdClaim)
         : null;

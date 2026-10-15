@@ -27,6 +27,8 @@ public sealed class ChargeRulesController(IMediator mediator) : ControllerBase
 public sealed class PaymentChannelsController(IMediator mediator) : ControllerBase
 {
     [HttpGet] public Task<PaymentChannelView> Get(CancellationToken ct)=>mediator.Send(new CQRS.PaymentChannels.Queries.Get.GetQuery(), ct);
+    [HttpGet("available")] public Task<IReadOnlyList<PaymentChannelView>> Available([FromQuery]Guid tenantId,CancellationToken ct)=>
+        mediator.Send(new CQRS.PaymentChannels.Queries.Available.AvailableQuery(tenantId),ct);
 }
 [ApiController,Authorize,Route("api/billing/tenant-payment-configurations"),RequestSizeLimit(65536)]
 [ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]

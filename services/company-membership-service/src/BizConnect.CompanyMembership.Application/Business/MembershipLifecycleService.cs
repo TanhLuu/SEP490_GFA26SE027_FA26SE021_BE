@@ -3,15 +3,13 @@ using BizConnect.CompanyMembership.Domain.Enums;
 
 namespace BizConnect.CompanyMembership.Application.Business;
 
-public sealed class MembershipLifecycleService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, IBillingMembershipFeeClient billing, MembershipQuotaGuard quota)
+public sealed class MembershipLifecycleService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, MembershipQuotaGuard quota)
 {
-    public async Task<MembershipPage<Membership>> ListAsync(Guid tenant, MembershipStatus? status, Guid? tag, int page, int size, CancellationToken ct)
+    public async Task<MembershipPage<Membership>> ListAsync(Guid tenant, MembershipStatus? status, int page, int size, CancellationToken ct)
     {
         await actor.AssociationAsync(tenant, ct); Rules.Page(page, size);
         Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
-        if (tag is not null) Rules.Require(await store.FindAsync<MembershipTag>(x => x.TenantId == tenant && x.MembershipTagId == tag, ct) is not null, 404, "TAG_NOT_FOUND");
-        var ids = tag is null ? null : (await store.ListAsync<MembershipTagAssignment>(x => x.MembershipTagId == tag, ct)).Select(x => x.MembershipId).ToArray();
-        return await store.PageAsync<Membership>(x => x.TenantId == tenant && (status == null || x.Status == status) && (ids == null || ids.Contains(x.MembershipId)), x => x.MembershipId, page, size, ct);
+        return await store.PageAsync<Membership>(x => x.TenantId == tenant && (status == null || x.Status == status), x => x.MembershipId, page, size, ct);
     }
     public async Task<Membership> OwnerGetAsync(Guid company, Guid id, CancellationToken ct)
     {
@@ -51,31 +49,24 @@ public sealed class MembershipLifecycleService(ICompanyStore store, IBusinessAct
             var member = await store.LockMembershipAsync(id, existing.TenantId, ct) ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
             Rules.Version(member.Version, input.Version);
             Rules.Require(input.RequestType is { } type && Enum.IsDefined(type), 400, "INVALID_CHANGE_REQUEST_TYPE");
-            await ValidateChangeAsync(member, input.RequestType!.Value, input.RequestedTierId, ct);
+            await ValidateChangeAsync(member, input.RequestType!.Value, ct);
             Rules.Require((await store.ListAsync<MembershipChangeRequest>(x => x.MembershipId == id && x.Status == MembershipChangeRequestStatus.PENDING, ct)).Count == 0,
                 409, "PENDING_CHANGE_REQUEST_EXISTS");
             var request = new MembershipChangeRequest { ChangeRequestId = Guid.NewGuid(), MembershipId = id, RequestType = input.RequestType.Value,
-                RequestedTierId = input.RequestedTierId, RequestedByAccountId = actor.AccountId, Reason = input.Reason,
+                RequestedByAccountId = actor.AccountId, Reason = input.Reason,
                 Status = MembershipChangeRequestStatus.PENDING, CreatedAt = clock.GetUtcNow() };
             store.Add(request); store.Touch(member); await store.SaveAsync(ct); return request;
         }, ct);
     }
-    private async Task ValidateChangeAsync(Membership member, MembershipChangeRequestType type, Guid? tierId, CancellationToken ct)
+    private Task ValidateChangeAsync(Membership member, MembershipChangeRequestType type, CancellationToken ct)
     {
-        if (type is MembershipChangeRequestType.UPGRADE_TIER or MembershipChangeRequestType.DOWNGRADE_TIER)
-        {
-            MembershipManagementRules.Active(member.Status);
-            Rules.Require(tierId is { } target && target != Guid.Empty && target != member.TierId, 400, "DIFFERENT_TIER_REQUIRED");
-            var tier = await store.FindAsync<MembershipTier>(x => x.TierId == tierId && x.TenantId == member.TenantId, ct) ?? throw new BusinessException(404, "TIER_NOT_FOUND");
-            Rules.Require(tier.Status == ActiveStatus.ACTIVE, 409, "TIER_NOT_ACTIVE");
-        }
-        else
-        {
-            Rules.Require(tierId is null, 400, "TIER_NOT_ALLOWED");
-            Rules.Require(type == MembershipChangeRequestType.REACTIVATE ? MembershipManagementRules.Reactivate(member.Status) :
-                member.Status is MembershipStatus.ACTIVE or MembershipStatus.SUSPENDED or MembershipStatus.EXPIRED,
-                409, "CHANGE_REQUEST_NOT_ALLOWED");
-        }
+        Rules.Require(type is MembershipChangeRequestType.LEAVE_ASSOCIATION or MembershipChangeRequestType.REACTIVATE, 409, "USE_PACKAGE_PURCHASE");
+        Rules.Require(type == MembershipChangeRequestType.REACTIVATE ? MembershipManagementRules.Reactivate(member.Status) :
+            member.Status is MembershipStatus.ACTIVE or MembershipStatus.SUSPENDED or MembershipStatus.EXPIRED,
+            409, "CHANGE_REQUEST_NOT_ALLOWED");
+        if (type == MembershipChangeRequestType.REACTIVATE)
+            Rules.Require(member.EndsAt > clock.GetUtcNow() && member.BillingInvoiceId is not null, 409, "PAID_MEMBERSHIP_TERM_REQUIRED");
+        return Task.CompletedTask;
     }
     public async Task<MembershipPage<MembershipChangeRequest>> ChangesAsync(Guid tenant, Guid id, int page, int size, CancellationToken ct)
     { await actor.AssociationAsync(tenant, ct); await FindAsync(tenant, id, ct); return await ChangesCore(id, page, size, ct); }
@@ -98,25 +89,15 @@ public sealed class MembershipLifecycleService(ICompanyStore store, IBusinessAct
             var request = await RequestAsync(id, requestId, ct);
             if (approve)
             {
-                await ValidateChangeAsync(member, request.RequestType, request.RequestedTierId, ct);
+                await ValidateChangeAsync(member, request.RequestType, ct);
                 if (request.RequestType == MembershipChangeRequestType.REACTIVATE)
                     await quota.EnsureAvailableAsync(tenant, ct);
-                var from = member.Status; var oldTier = member.TierId; var now = clock.GetUtcNow();
-                if (request.RequestType is MembershipChangeRequestType.UPGRADE_TIER or MembershipChangeRequestType.DOWNGRADE_TIER)
-                {
-                    Rules.Require(member.BillingInvoiceId is null, 409, "FINANCIAL_RECALCULATION_CONTRACT_DEFERRED");
-                    // No proration/renewal contract: only a free-to-free administrative tier change is safe.
-                    var oldFee = await billing.ApplicableRuleCountAsync(tenant, oldTier, now, ct);
-                    var newFee = await billing.ApplicableRuleCountAsync(tenant, request.RequestedTierId!.Value, now, ct);
-                    Rules.Require(oldFee == 0 && newFee == 0, 409, "FINANCIAL_RECALCULATION_CONTRACT_DEFERRED");
-                    member.TierId = request.RequestedTierId.Value;
-                }
-                else if (request.RequestType == MembershipChangeRequestType.LEAVE_ASSOCIATION) member.Status = MembershipStatus.CANCELLED;
-                else member.Status = MembershipStatus.ACTIVE; // Explicit approved reactivation; original term/activation history remains.
+                var from = member.Status; var oldPackage = member.PackageId; var now = clock.GetUtcNow();
+                if (request.RequestType == MembershipChangeRequestType.LEAVE_ASSOCIATION) member.Status = MembershipStatus.CANCELLED;
+                else member.Status = MembershipStatus.ACTIVE;
                 member.UpdatedAt = now;
-                var history = MembershipBillingRules.History(member, request.RequestType is MembershipChangeRequestType.UPGRADE_TIER or MembershipChangeRequestType.DOWNGRADE_TIER ?
-                    "TIER_CHANGED" : request.RequestType == MembershipChangeRequestType.REACTIVATE ? "REACTIVATED" : "CANCELLED", from, actor.AccountId, now, input.Reason);
-                history.FromTierId = oldTier; store.Add(history);
+                var history = MembershipBillingRules.History(member, request.RequestType == MembershipChangeRequestType.REACTIVATE ? "REACTIVATED" : "CANCELLED", from, actor.AccountId, now, input.Reason);
+                history.FromPackageId = oldPackage; store.Add(history);
             }
             request.Status = approve ? MembershipChangeRequestStatus.APPROVED : MembershipChangeRequestStatus.REJECTED;
             request.ReviewedByAccountId = actor.AccountId; request.ReviewedAt = clock.GetUtcNow();

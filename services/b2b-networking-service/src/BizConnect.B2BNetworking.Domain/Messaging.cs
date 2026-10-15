@@ -41,7 +41,6 @@ public sealed class Conversation
             CreatedAt = now.ToUniversalTime()
         };
     }
-    public bool HasParticipant(Guid company) => company == CompanyAId || company == CompanyBId;
     public void Close() => Status = "CLOSED";
 }
 public sealed class Message

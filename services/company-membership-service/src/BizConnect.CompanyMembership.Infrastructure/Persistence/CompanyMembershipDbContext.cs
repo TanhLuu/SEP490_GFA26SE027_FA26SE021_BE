@@ -17,26 +17,24 @@ public sealed class CompanyMembershipDbContext(DbContextOptions<CompanyMembershi
     public DbSet<BusinessRegistration> BusinessRegistrations => Set<BusinessRegistration>();
     public DbSet<BusinessRegistrationDocument> BusinessRegistrationDocuments => Set<BusinessRegistrationDocument>();
     public DbSet<BusinessRegistrationHistory> BusinessRegistrationHistories => Set<BusinessRegistrationHistory>();
-    public DbSet<MembershipTier> MembershipTiers => Set<MembershipTier>();
-    public DbSet<MembershipTierBenefit> MembershipTierBenefits => Set<MembershipTierBenefit>();
+    public DbSet<MembershipPackageVersion> MembershipPackageVersions => Set<MembershipPackageVersion>();
+    public DbSet<MembershipPackageSubscription> MembershipPackageSubscriptions => Set<MembershipPackageSubscription>();
+    public DbSet<MembershipPackage> MembershipPackages => Set<MembershipPackage>();
     public DbSet<MembershipApplication> MembershipApplications => Set<MembershipApplication>();
-    public DbSet<MembershipApplicationDocument> MembershipApplicationDocuments => Set<MembershipApplicationDocument>();
-    public DbSet<MembershipInformationRequest> MembershipInformationRequests => Set<MembershipInformationRequest>();
     public DbSet<MembershipInvitation> MembershipInvitations => Set<MembershipInvitation>();
     public DbSet<Membership> Memberships => Set<Membership>();
+    public DbSet<MembershipBenefitDefinition> MembershipBenefitDefinitions => Set<MembershipBenefitDefinition>();
+    public DbSet<MembershipPackageVersionBenefit> MembershipPackageVersionBenefits => Set<MembershipPackageVersionBenefit>();
+    public DbSet<MembershipBenefitUsage> MembershipBenefitUsages => Set<MembershipBenefitUsage>();
+    public DbSet<KnowledgeDocumentCategory> KnowledgeDocumentCategories => Set<KnowledgeDocumentCategory>();
+    public DbSet<AssociationKnowledgeDocument> AssociationKnowledgeDocuments => Set<AssociationKnowledgeDocument>();
+    public DbSet<AssociationAiPolicy> AssociationAiPolicies => Set<AssociationAiPolicy>();
     public DbSet<MembershipContact> MembershipContacts => Set<MembershipContact>();
     public DbSet<MembershipChangeRequest> MembershipChangeRequests => Set<MembershipChangeRequest>();
     public DbSet<MembershipHistory> MembershipHistories => Set<MembershipHistory>();
-    public DbSet<OrganizationUnitType> OrganizationUnitTypes => Set<OrganizationUnitType>();
-    public DbSet<OrganizationUnit> OrganizationUnits => Set<OrganizationUnit>();
-    public DbSet<OrganizationUnitMembership> OrganizationUnitMemberships => Set<OrganizationUnitMembership>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<MemberOffer> MemberOffers => Set<MemberOffer>();
-    public DbSet<MembershipTag> MembershipTags => Set<MembershipTag>();
-    public DbSet<MembershipTagAssignment> MembershipTagAssignments => Set<MembershipTagAssignment>();
-    public DbSet<MembershipRequirement> MembershipRequirements => Set<MembershipRequirement>();
-    public DbSet<MembershipApplicationRequirement> MembershipApplicationRequirements => Set<MembershipApplicationRequirement>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

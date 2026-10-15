@@ -41,17 +41,6 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
         return root!;
     }
 
-    internal Uri AiGrpcRoot()
-    {
-        var value = config["OwnerSync:ai-service:GrpcBaseUrl"];
-        if (string.IsNullOrWhiteSpace(value)) throw new RpcException(new Status(StatusCode.Unimplemented, "AI_GRPC_NOT_CONFIGURED"));
-        var local = config["OwnerSync:AllowLocalHttp"] == "true" && config["ASPNETCORE_ENVIRONMENT"] == "Development";
-        ReportingRules.Require(Uri.TryCreate(value, UriKind.Absolute, out var root) && root.AbsolutePath == "/" && root.UserInfo.Length == 0 && root.Query.Length == 0 && root.Fragment.Length == 0 &&
-            string.Equals(root.Authority, config["OwnerSync:ai-service:AllowedGrpcAuthority"], StringComparison.OrdinalIgnoreCase) &&
-            (root.Scheme == "https" || local && root.Scheme == "http" && (root.IsLoopback || root.Host == "ai-service")), "SOURCE_TRANSPORT_NOT_CONFIGURED", 503);
-        return root!;
-    }
-
     internal Uri Destination(string producer, string path) => new(DestinationRoot(producer), path);
 
     internal string Token(string producer, Guid? tenant, string scope = "insights.read")
@@ -189,7 +178,8 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
                 item.Result,
                 string.IsNullOrWhiteSpace(item.ActorId) ? null : Guid.Parse(item.ActorId),
                 string.IsNullOrWhiteSpace(item.CorrelationId) ? null : Guid.Parse(item.CorrelationId),
-                DateTimeOffset.Parse(item.OccurredAt, CultureInfo.InvariantCulture)
+                DateTimeOffset.Parse(item.OccurredAt, CultureInfo.InvariantCulture),
+                string.IsNullOrEmpty(item.IpAddress) ? null : item.IpAddress
             )).ToArray();
 
             Guid? next = string.IsNullOrWhiteSpace(res.Next) ? null : Guid.Parse(res.Next);
@@ -210,6 +200,18 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
         ReportingRules.Period(start, end);
         ReportingRules.Require(start.TimeOfDay == TimeSpan.Zero && end.TimeOfDay == TimeSpan.Zero && tenant != Guid.Empty);
         ReportingRules.Require(tenant is not null || producer is "platform-tenant-service" or "iam-service", "TENANT_SCOPE_REQUIRED");
+        // Audit evidence is independent of daily statistics. A metric outage must not lose audit freshness.
+        var evidence = await SyncEvidenceAsync(producer, tenant, maxPages, ct);
+        var snapshots = await SyncSnapshotsAsync(producer, tenant, start, end, ct);
+        return new(snapshots, evidence);
+    }
+
+    public async Task<int> SyncSnapshotsAsync(string producer, Guid? tenant, DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
+    {
+        ReportingRules.Require(Channels.ContainsKey(producer), "INVALID_SYNC_SOURCE");
+        ReportingRules.Period(start, end);
+        ReportingRules.Require(start.TimeOfDay == TimeSpan.Zero && end.TimeOfDay == TimeSpan.Zero && tenant != Guid.Empty);
+        ReportingRules.Require(tenant is not null || producer is "platform-tenant-service" or "iam-service", "TENANT_SCOPE_REQUIRED");
         var correlation = Guid.NewGuid();
         var snapshots = 0;
 
@@ -225,11 +227,11 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
             }
         }
 
-        var evidence = await SyncEvidenceAsync(producer, tenant, maxPages, ct);
-        return new(snapshots, evidence);
+        return snapshots;
     }
 
-    public async Task<int> SyncEvidenceAsync(string producer, Guid? tenant, int maxPages, CancellationToken ct)
+    public async Task<int> SyncEvidenceAsync(string producer, Guid? tenant, int maxPages, CancellationToken ct,
+        Action<Guid>? observeTenant = null)
     {
         ReportingRules.Require(Channels.ContainsKey(producer) && maxPages is >= 1 and <= 10000, "INVALID_SYNC_SOURCE");
         ReportingRules.Require(tenant != Guid.Empty && (tenant is not null || producer is "platform-tenant-service" or "iam-service"), "TENANT_SCOPE_REQUIRED");
@@ -248,6 +250,7 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
                 {
                     ReportingRules.Require(item.Producer == producer && (item.TenantId == tenant || tenant is null && producer == "platform-tenant-service") && (producer == "iam-service" || item.EventType == producer + "." + channel + ".v1"), "SOURCE_SCOPE_MISMATCH", 503);
                     if (await store.IngestAsync(item, ct)) evidence++;
+                    if (item.TenantId is { } ownerTenant) observeTenant?.Invoke(ownerTenant);
                 }
                 if (batch.Next is null) { complete = true; break; }
                 ReportingRules.Require(batch.Next != Guid.Empty && visited.Add(batch.Next.Value), "SOURCE_CURSOR_INVALID", 503);

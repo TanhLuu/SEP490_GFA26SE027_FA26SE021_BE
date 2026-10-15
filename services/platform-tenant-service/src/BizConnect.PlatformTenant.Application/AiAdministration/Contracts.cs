@@ -2,13 +2,23 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BizConnect.PlatformTenant.Application.AiAdministration;
 
+// AdapterType is validated against the AI Service adapter registry (GET adapters);
+// Platform only enforces the code shape. ApiKey is write-only and never echoed.
 public sealed record AiProviderRequest(
     [Required, StringLength(128)] string DisplayName,
     [Required, RegularExpression("LOCAL|REMOTE")] string ProviderKind,
-    [Required, RegularExpression("OPENAI_COMPATIBLE")] string AdapterType,
+    [Required, RegularExpression("^[A-Z0-9_]{1,32}$")] string AdapterType,
     [Required, StringLength(512)] string BaseUrl,
-    [StringLength(255), RegularExpression("^env://[A-Za-z_][A-Za-z0-9_]{0,248}$")] string? SecretReference,
-    bool IsEnabled);
+    [StringLength(4096, MinimumLength = 1)] string? ApiKey,
+    bool ClearApiKey,
+    bool IsEnabled)
+{
+    public override string ToString() =>
+        $"AiProviderRequest {{ DisplayName = {DisplayName}, ProviderKind = {ProviderKind}, AdapterType = {AdapterType}, ApiKey = {(ApiKey is null ? "null" : "[redacted]")}, ClearApiKey = {ClearApiKey}, IsEnabled = {IsEnabled} }}";
+}
+public sealed record AiAdapterResponse(string Code, string DisplayName, string? DefaultBaseUrl, bool RequiresApiKey,
+    bool SupportsStructuredOutput, bool SupportsModelList, bool SupportsEmbeddings = false);
+public sealed record AiEntitlementResyncResponse(int Sent, int Failed = 0);
 public sealed record AiModelRequest(
     [Required, RegularExpression("^[A-Za-z0-9._:-]{1,64}$")] string ProviderCode,
     [Required, StringLength(128)] string DisplayName,
@@ -18,7 +28,7 @@ public sealed record AiModelRequest(
     [Range(1, int.MaxValue)] int? MaxOutputTokens,
     bool IsEnabled);
 public sealed record AiProviderResponse(Guid Id, string Code, string DisplayName, string ProviderKind, string AdapterType,
-    string BaseUrl, string? SecretReference, bool IsEnabled, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+    string BaseUrl, bool CredentialConfigured, DateTimeOffset? CredentialUpdatedAt, bool IsEnabled, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 public sealed record AiModelResponse(Guid Id, Guid ProviderId, string Code, string DisplayName, string ProviderModelName,
     string ModelKind, int? ContextWindow, int? MaxOutputTokens, bool IsEnabled, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 public sealed record AiTenantModelPolicy(Guid TenantId, IReadOnlyList<BizConnect.PlatformTenant.Domain.Entities.PlanAiModel>? AiModels, Guid? SourcePlanVersionId, DateTimeOffset? EffectiveUntil, BizConnect.PlatformTenant.Application.Tenants.PackageAiTokenPolicy? AiTokenPolicy = null);
@@ -30,14 +40,16 @@ public sealed record AiTokenUsage(Guid TenantId, AiTokenPeriod Daily, AiTokenPer
     bool PolicyConfigured = false, IReadOnlyList<AiModelUsage>? Models = null, long AccountedTokensAllTime = 0);
 
 public sealed record AiModelConnectionRequest([Required, RegularExpression("^[A-Za-z0-9._:-]{1,64}$")] string ProviderCode);
-public sealed record AiConnectionResponse(bool Success, string Code, string ProviderCode, string? ModelCode, bool? ModelAvailable, DateTimeOffset CheckedAt);
+public sealed record AiConnectionResponse(bool Success, string Code, string ProviderCode, string? ModelCode, bool? ModelAvailable, DateTimeOffset CheckedAt,
+    bool? ModelKindSupported = null);
+public sealed record AiAvailableModelsResponse(bool Success, string Code, string ProviderCode, IReadOnlyList<string>? Models);
 public sealed record AiStatistics(IReadOnlyList<AiModelUsage> Models, long AccountedTokensAllTime);
 public sealed record AiDeletionResponse(bool Deleted);
 public interface IAiAdministrationDeletionGuard
 {
     Task<bool> IsReferencedAsync(string providerCode, string? modelCode, CancellationToken ct);
 }
-public enum AiAdminOperation { Statistics, TenantModelPolicy, TestProvider, TestModel, Providers, PutProvider, Models, PutModel, TokenUsage, DeleteProvider, DeleteModel }
+public enum AiAdminOperation { Statistics, TenantModelPolicy, TestProvider, TestModel, Providers, PutProvider, Models, PutModel, TokenUsage, DeleteProvider, DeleteModel, Adapters, AvailableModels }
 public interface IAiAdministrationClient
 {
     Task<object> SendAsync(AiAdminOperation operation, string? code, Guid? tenant, object? body, string correlation, CancellationToken ct);

@@ -52,7 +52,7 @@ public sealed class GrpcCompanyB2BDirectoryService(IMediator mediator) : Company
             {
                 MembershipId = mem.MembershipId.ToString("D"),
                 TenantId = mem.TenantId.ToString("D"),
-                TierId = mem.TierId.ToString("D"),
+                PackageId = mem.PackageId?.ToString("D") ?? "",
                 Status = mem.Status,
                 SourceVersion = mem.SourceVersion,
                 UpdatedAt = mem.UpdatedAt.ToString("O")

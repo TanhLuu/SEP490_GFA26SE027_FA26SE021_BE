@@ -6,7 +6,7 @@ from app.services.errors import ErrorCode, ExecutionError
 from app.services.token_budget import TokenBudget
 
 from .commands import DeleteModelCommand, DeleteProviderCommand, PutModelCommand, PutProviderCommand, TestConnectionCommand
-from .queries import GetStatisticsQuery, GetTenantModelPolicyQuery, GetTokenUsageQuery, ListModelsQuery, ListProvidersQuery
+from .queries import AvailableModelsQuery, GetStatisticsQuery, GetTenantModelPolicyQuery, GetTokenUsageQuery, ListAdaptersQuery, ListModelsQuery, ListProvidersQuery
 
 
 def configuration_service(database: Database, settings: Settings) -> AdminConfiguration:
@@ -95,3 +95,19 @@ class GetStatisticsQueryHandler:
 
     async def handle(self, query: GetStatisticsQuery):
         return await self.service.statistics()
+
+
+class ListAdaptersQueryHandler:
+    def __init__(self, database: Database, settings: Settings):
+        self.service = configuration_service(database, settings)
+
+    async def handle(self, query: ListAdaptersQuery):
+        return self.service.list_adapters()
+
+
+class AvailableModelsQueryHandler:
+    def __init__(self, database: Database, settings: Settings):
+        self.service = configuration_service(database, settings)
+
+    async def handle(self, query: AvailableModelsQuery):
+        return await self.service.test_connection(query.provider_code, discovery=True)

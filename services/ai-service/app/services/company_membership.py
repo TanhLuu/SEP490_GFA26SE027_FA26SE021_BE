@@ -1,4 +1,5 @@
 """Derived membership context in the existing candidate projection, never source truth."""
+from datetime import timedelta
 import hashlib
 import json
 
@@ -6,7 +7,9 @@ from sqlalchemy import BigInteger, cast, func, select, text, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.base import utc_now
-from app.models import AiMatchCandidate
+from app.models import AiMatchCandidate, AiContextSource, AiContextDocument
+from app.schemas.context import ContextIngestionRequest
+from app.services.context_ingestion import ContextIngestionService
 from app.schemas.company_membership import CompanyMembershipSnapshot
 from app.services.candidate_projection import candidate_lock_key
 from app.services.errors import ErrorCode, ExecutionError
@@ -54,6 +57,7 @@ class CompanyMembershipProjection:
                     if new == old:
                         if latest.profile_sha256 != fingerprint:
                             raise ExecutionError(ErrorCode.MATCH_CANDIDATE_VERSION_CONFLICT)
+                        await self._knowledge(session, body, data, profile, version, latest.is_active)
                         return {"status": "DUPLICATE", "candidate_id": latest.id, "is_active": latest.is_active}
                 await session.execute(update(AiMatchCandidate).where(*filters, AiMatchCandidate.is_active.is_(True)).values(is_active=False, updated_at=utc_now()))
                 row = AiMatchCandidate(tenant_id=body.tenant_id, candidate_type="COMPANY", external_candidate_id=identity,
@@ -61,9 +65,25 @@ class CompanyMembershipProjection:
                     profile_sha256=fingerprint, is_active=body.eligible)
                 session.add(row)
                 await session.flush()
+                await self._knowledge(session, body, data, profile, version, body.eligible)
                 return {"status": "APPLIED", "candidate_id": row.id, "is_active": row.is_active}
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE) from None
+
+    async def _knowledge(self, session, body, data, profile, version, eligible):
+        # Same transaction and monotonic owner versions as the candidate projection.
+        # No private profile, inactive membership or historic replay becomes RAG data.
+        source_type, identity = "COMPANY_PUBLIC_PROFILE", str(body.company_id)
+        if eligible and data["display_name"]:
+            expires = utc_now() + timedelta(minutes=5)
+            result = await ContextIngestionService(self.database, self.settings).ingest_in_session(session,
+                ContextIngestionRequest(tenant_id=body.tenant_id, source_type=source_type,
+                    external_source_id=identity, external_document_id="profile", source_version=version,
+                    title=data["display_name"], content=profile, expires_at=expires))
+            await session.execute(update(AiContextDocument).where(AiContextDocument.id == result.document_id).values(expires_at=expires))
+        await session.execute(update(AiContextSource).where(AiContextSource.tenant_id == body.tenant_id,
+            AiContextSource.source_type == source_type, AiContextSource.external_source_id == identity)
+            .values(is_active=bool(eligible and data["display_name"]), updated_at=utc_now()))
 
     async def aggregate(self, tenant_id):
         if self.database.sessions is None:

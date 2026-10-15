@@ -50,8 +50,7 @@ public sealed class AuthoritativeLookupTests
         }
     }
     [Theory]
-    [InlineData("MEMBERSHIP_TIER")]
-    [InlineData("ORGANIZATION_UNIT")]
+    [InlineData("MEMBERSHIP_PACKAGE")]
     public async Task ArticleAndSurvey_RejectForeignUnknownAndUnavailableTargets(string type)
     {
         await using var h=new ContentTestHost(useMembershipFake:false);using var u=new Upstream(h);h.IntegrationConfigure=u.Configure;

@@ -1,4 +1,5 @@
 from app.application.features.integration.commands import (
+    SyncAssociationProfileCommand,
     SyncEntitlementCommand,
     SyncCompanyMembershipCommand,
     PlanEventCommand,
@@ -16,6 +17,7 @@ from app.application.features.integration.commands import (
     AnalyzeRiskCommand,
 )
 from app.application.features.integration.handlers import (
+    SyncAssociationProfileCommandHandler,
     SyncEntitlementCommandHandler,
     SyncCompanyMembershipCommandHandler,
     PlanEventCommandHandler,
@@ -47,14 +49,25 @@ from app.schemas.integration import AssistantBody, CandidateBody, CandidateDeact
 from app.schemas.matching import CandidateProjectionRequest, MatchRequest
 from app.documents.upload import UPLOAD_OPENAPI
 from app.schemas.integration import ConversationBody, ConversationCreateBody
+from app.schemas.integration import ContextDocumentActivationBody
+from app.services.context_ingestion import ContextIngestionService
 from app.schemas.event_planning import EventPlanningBody, EventPlanningResponse
 from app.schemas.company_membership import CompanyMembershipSnapshot
 from app.schemas.entitlement import EntitlementSnapshot
-from app.schemas.engagement_risk import EngagementRiskBody
+from app.schemas.engagement_risk import EngagementRiskV2Body
+from app.schemas.association_knowledge import AssociationProfile
 
 DESCRIPTION = "Internal service-to-service: requires trusted-authority service JWT. Not for browser/frontend. Upstream owning service enforces end-user and tenant authorization."
 router = APIRouter(prefix="/internal/ai", tags=["Internal / service-to-service"], dependencies=[Depends(require_service_call)])
 Call = Annotated[ServiceCall, Depends(require_service_call)]
+
+
+@router.put("/association-profiles", description=DESCRIPTION + " Platform-owned public profile projection.")
+async def association_profile(body: AssociationProfile, request: Request, call: Call):
+    if call.subject != "platform-tenant-service":
+        raise BoundaryError("AI_AUTH_CALLER_FORBIDDEN", 403)
+    result = await SyncAssociationProfileCommandHandler(request.app.state.database, request.app.state.settings).handle(SyncAssociationProfileCommand(body))
+    return response(request, call, result)
 
 
 @router.put("/entitlements", description=DESCRIPTION + " Platform-only resolved boolean access; no provider or token charge.")
@@ -113,6 +126,13 @@ async def deactivate_context(body: ContextDeactivationBody, request: Request, ca
     return response(request, call, {"is_active":False})
 
 
+@router.post("/context/documents/activation", description=DESCRIPTION + " Changes only the specified document/version, never sibling documents.")
+async def document_activation(body: ContextDocumentActivationBody, request: Request, call: Call):
+    await ContextIngestionService(request.app.state.database, request.app.state.settings).set_document_active(
+        body.tenant_id, body.source_type, body.external_source_id, body.external_document_id, body.source_version, body.is_active)
+    return response(request, call, {"is_active": body.is_active})
+
+
 @router.put("/match-candidates", description=DESCRIPTION)
 async def ingest_candidate(body: CandidateBody, request: Request, call: Call):
     result = await IngestCandidateCommandHandler(request.app.state.database, request.app.state.settings).handle(IngestCandidateCommand(command(CandidateProjectionRequest, **body.model_dump(), candidate_type="COMPANY")))
@@ -144,10 +164,11 @@ async def explain(body: ExplanationBody, request: Request, call: Call):
 async def answer(body: AssistantBody, request: Request, call: Call):
     result = await AnswerCommandHandler(request.app.state.database, request.app.state.settings).handle(AnswerCommand(command(AssistantRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key), call.subject))
     # Response DTO deliberately excludes provider/model routing metadata.
-    prompt = PROMPTS["assistant.grounded.v2" if body.conversation_id else "assistant.grounded"]
+    prompt = PROMPTS["assistant.grounded.v3"]
     return response(request, call, {"execution_id":result.execution_id, "duplicate":result.duplicate,
         "status":result.status, "content":result.content, "prompt_key":prompt.key, "prompt_version":prompt.version,
         "retrieved_chunk_count":result.retrieved_chunk_count,
+        "citations": jsonable_encoder(result.citations), "no_evidence": result.no_evidence,
         **({"conversation_id": body.conversation_id, "history_message_count_used": result.history_message_count_used} if body.conversation_id else {})})
 
 
@@ -165,6 +186,8 @@ async def deactivate_conversation(conversation_id: UUID, body: ConversationBody,
 
 @router.post("/engagement/analyze", description=DESCRIPTION)
 async def analyze(body: EngagementBody, request: Request, call: Call):
+    if call.tenant_id != str(body.tenant_id):
+        raise BoundaryError("AI_AUTH_CALLER_FORBIDDEN", 403)
     result = await AnalyzeCommandHandler(request.app.state.database, request.app.state.settings).handle(AnalyzeCommand(command(EngagementRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key)))
     prompt = PROMPTS["engagement.analysis"]
     return response(request, call, {**jsonable_encoder(result), "subject_type":body.subject_type,
@@ -172,8 +195,8 @@ async def analyze(body: EngagementBody, request: Request, call: Call):
         "prompt_key":prompt.key, "prompt_version":prompt.version})
 
 
-@router.post("/engagement/risk", description=DESCRIPTION + " Insights-only, signed-tenant metadata scoring; engagement-risk-v1, 0..100. No LLM/provider/token charge.")
-async def analyze_risk(body: EngagementRiskBody, request: Request, call: Call):
+@router.post("/engagement/risk/v2", description=DESCRIPTION + " Insights-only; engagement-risk-v3 scores applicable activity signals over thirty days; renewals and private communications are excluded. No LLM/provider/token charge.")
+async def analyze_risk_v2(body: EngagementRiskV2Body, request: Request, call: Call):
     if call.tenant_id != str(body.tenant_id):
         raise BoundaryError("AI_AUTH_CALLER_FORBIDDEN", 403)
     result = await AnalyzeRiskCommandHandler(request.app.state.database, request.app.state.settings).handle(

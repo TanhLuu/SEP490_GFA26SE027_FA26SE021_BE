@@ -15,18 +15,15 @@ from app.application.features.integration.commands import (
     SyncEntitlementCommand,
     SyncCompanyMembershipCommand,
     PlanEventCommand,
-    AnalyzeRiskCommand,
 )
 from app.application.features.integration.handlers import (
     SyncEntitlementCommandHandler,
     SyncCompanyMembershipCommandHandler,
     PlanEventCommandHandler,
-    AnalyzeRiskCommandHandler,
 )
 from app.schemas.entitlement import EntitlementSnapshot
 from app.schemas.company_membership import CompanyMembershipSnapshot
 from app.schemas.event_planning import EventPlanningBody
-from app.schemas.engagement_risk import EngagementRiskBody
 
 from app.api.errors import domain_status
 from app.services.errors import ExecutionError
@@ -219,58 +216,6 @@ class AiInternalServicer(ai_service_pb2_grpc.AiInternalServiceServicer):
         except Exception as e:
             logger.error("propose_event_plan_error")
             await context.abort(grpc.StatusCode.INTERNAL, "AI_INTERNAL_ERROR")
-
-    async def AnalyzeEngagementRisk(self, request: ai_service_pb2.AnalyzeEngagementRiskRequest, context: grpc.ServicerContext):
-        kid = self.settings.insights_engagement_key_id or ""
-        _, _, correlation_id, idempotency_key = await self._authenticate(context, expected_subject="insights-audit-service", required_kid=kid,
-            required_scope="ai.engagement.analyze", tenant_id=request.tenant_id, company_id=request.company_id)
-
-        try:
-            body = EngagementRiskBody(
-                tenant_id=UUID(request.tenant_id),
-                company_id=UUID(request.company_id),
-                membership_id=UUID(request.membership_id),
-                membership_active=request.membership_active,
-                attended_events=request.attended_events,
-                responded_surveys=request.responded_surveys,
-                window_start=datetime.fromisoformat(request.window_start),
-                window_end=datetime.fromisoformat(request.window_end),
-                membership_captured_at=datetime.fromisoformat(request.membership_captured_at),
-                activity_captured_at=datetime.fromisoformat(request.activity_captured_at),
-            )
-            if not idempotency_key or request.correlation_id and request.correlation_id != correlation_id or request.idempotency_key and request.idempotency_key != idempotency_key:
-                await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "AI_INVALID_HEADERS")
-            corr = correlation_id
-            idem = idempotency_key
-            result = await AnalyzeRiskCommandHandler(self.database, self.settings).handle(AnalyzeRiskCommand(body, corr, idem))
-
-            return ai_service_pb2.AnalyzeEngagementRiskResponse(
-                tenant_id=str(result.tenant_id),
-                company_id=str(result.company_id),
-                membership_id=str(result.membership_id),
-                score=float(result.score),
-                risk_level=result.risk_level,
-                explanation_summary=result.explanation_summary,
-                calculated_at=result.calculated_at.isoformat(),
-                calculation_version=result.calculation_version,
-                analysis_id=str(result.analysis_id),
-                duplicate=result.duplicate,
-            )
-        except grpc.RpcError:
-            raise
-        except ExecutionError as error:
-            status = domain_status(error.code)
-            rpc_status = {400: grpc.StatusCode.INVALID_ARGUMENT, 403: grpc.StatusCode.PERMISSION_DENIED,
-                404: grpc.StatusCode.NOT_FOUND, 409: grpc.StatusCode.FAILED_PRECONDITION,
-                422: grpc.StatusCode.INVALID_ARGUMENT, 429: grpc.StatusCode.RESOURCE_EXHAUSTED}.get(status, grpc.StatusCode.INTERNAL)
-            await context.abort(rpc_status, error.code.value)
-        except (ValueError, ValidationError):
-            logger.warning("analyze_engagement_risk_invalid")
-            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "AI_INVALID_INPUT")
-        except Exception as e:
-            logger.error("analyze_engagement_risk_error")
-            await context.abort(grpc.StatusCode.INTERNAL, "AI_INTERNAL_ERROR")
-
 
 async def create_grpc_server(database: Database, settings: Settings, verifier: ServiceJwtVerifier) -> grpc.aio.Server:
     server = grpc.aio.server()

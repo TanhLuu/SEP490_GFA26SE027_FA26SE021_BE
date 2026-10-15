@@ -25,12 +25,8 @@ public sealed class MatchingTests
         var suspendedMember = Guid.NewGuid(); await Company(f, s.Tenant, suspendedMember, membership: "SUSPENDED");
         var stale = Guid.NewGuid(); await Company(f, s.Tenant, stale);
         using var owner = Client(f, s.Owner); using var other = Client(f, s.Candidate);
-        using var manager = Client(f, s.Owner, s.Tenant, "ASSOCIATION_ADMIN");
-        using var wrongManager = Client(f, s.Owner, Guid.NewGuid(), "ASSOCIATION_ADMIN");
         await Status(other, NeedPath(s), new { tenantId = s.Tenant }, HttpStatusCode.Forbidden);
         await Status(owner, NeedPath(s), new { tenantId = Guid.NewGuid() }, HttpStatusCode.Forbidden);
-        await Status(owner, OpportunityPath(s), new { }, HttpStatusCode.Forbidden);
-        await Status(wrongManager, OpportunityPath(s), new { }, HttpStatusCode.Forbidden);
         Assert.Empty(f.Matching.Captured);
         var token = "private-qr-token-marker"; var hash = SHA256.HashData(Encoding.UTF8.GetBytes(token));
         await f.InspectAsync(async db =>
@@ -66,7 +62,6 @@ public sealed class MatchingTests
         Assert.Equal(s.Candidate, item.CompanyId); Assert.Equal(4, item.Rank); Assert.Equal(0.25, item.LexicalScore);
         Assert.Equal("DEFERRED", response.ExplanationStatus); Assert.DoesNotContain("Override", JsonSerializer.Serialize(response));
         f.Matching.OnCall = null;
-        await Recommend(manager, OpportunityPath(s), new { });
         var serialized = JsonSerializer.Serialize(f.Matching.Captured) + JsonSerializer.Serialize(response);
         foreach (var marker in new[] { "private-", token, Convert.ToBase64String(hash), "AccountId", "ObjectKey", "QrToken", "MeetingUrl" })
             Assert.DoesNotContain(marker, serialized);
@@ -75,26 +70,22 @@ public sealed class MatchingTests
         Assert.Equal(before, await Snapshot(f));
         await using var production = Factory(fake: false); await production.InitializeAsync(); var prod = await Seed(production);
         using var prodOwner = Client(production, prod.Owner);
-        Assert.Contains("AI_B2B_MATCHING_CONTRACT_REQUIRED", await Status(prodOwner, NeedPath(prod), new { tenantId = prod.Tenant }, HttpStatusCode.ServiceUnavailable));
+        Assert.Contains("AI_MATCHING_NOT_CONFIGURED", await Status(prodOwner, NeedPath(prod), new { tenantId = prod.Tenant }, HttpStatusCode.ServiceUnavailable));
     }
 
     private sealed class Clock : IClock { public DateTimeOffset UtcNow { get; set; } = new(2026, 10, 7, 12, 0, 0, TimeSpan.Zero); }
     private static readonly DateTimeOffset Now = new Clock().UtcNow;
-    private sealed record Setup(Guid Owner, Guid Tenant, Guid Candidate, BusinessNeed Need, TradeOpportunity Opportunity);
-    private static FoundationFactory Factory(bool fake = true, bool association = true) =>
-        new(new Clock(), associationTestBoundary: association, verifiedMatching: fake);
-    private static async Task<Setup> Seed(FoundationFactory f, string needVisibility = "ASSOCIATION_SCOPED", string opportunityVisibility = "INVITED_ONLY")
+    private sealed record Setup(Guid Owner, Guid Tenant, Guid Candidate, BusinessNeed Need);
+    private static FoundationFactory Factory(bool fake = true) =>
+        new(new Clock(), verifiedMatching: fake);
+    private static async Task<Setup> Seed(FoundationFactory f, string needVisibility = "ASSOCIATION_SCOPED")
     {
         var owner = Guid.NewGuid(); var tenant = Guid.NewGuid(); var candidate = Guid.NewGuid();
         await Company(f, tenant, owner); await Company(f, tenant, candidate);
         var need = BusinessNeed.Create(owner, Guid.NewGuid(), new("Buy equipment", "Allowed need context", "BUY", needVisibility), [tenant], Now);
         need.Activate(0, Now);
-        var opportunity = TradeOpportunity.Create(tenant, Guid.NewGuid(),
-            new("Trade equipment", "Allowed opportunity context", "EXTERNAL_BUYER", "private-external-party-marker", opportunityVisibility),
-            [new("CAPABILITY", "Export equipment", true)], Now);
-        opportunity.Open(Now);
-        await f.InspectAsync(async db => { db.BusinessNeeds.Add(need); db.TradeOpportunities.Add(opportunity); await db.SaveChangesAsync(); });
-        return new(owner, tenant, candidate, need, opportunity);
+        await f.InspectAsync(async db => { db.BusinessNeeds.Add(need); await db.SaveChangesAsync(); });
+        return new(owner, tenant, candidate, need);
     }
     private static async Task Company(FoundationFactory f, Guid tenant, Guid id, string status = "ACTIVE", string visibility = "PUBLIC", string membership = "ACTIVE")
     {
@@ -109,7 +100,6 @@ public sealed class MatchingTests
         return c;
     }
     private static string NeedPath(Setup s) => $"/api/companies/{s.Owner}/b2b/needs/{s.Need.BusinessNeedId}/recommendations";
-    private static string OpportunityPath(Setup s) => $"/api/tenants/{s.Tenant}/b2b/opportunities/{s.Opportunity.TradeOpportunityId}/recommendations";
     private static async Task<RecommendationsView> Recommend(HttpClient c, string path, object input)
     {
         using var r = await c.PostAsJsonAsync(path, input);
@@ -130,16 +120,16 @@ public sealed class MatchingTests
         await f.InspectAsync(async db =>
         {
             int[] counts = [await db.Connections.CountAsync(), await db.ConnectionContexts.CountAsync(), await db.ConnectionHistories.CountAsync(),
-                await db.BusinessIntroductions.CountAsync(), await db.OpportunityInvitations.CountAsync(), await db.SavedOpportunities.CountAsync(),
+                await db.BusinessIntroductions.CountAsync(), await db.SavedPosts.CountAsync(),
                 await db.Meetings.CountAsync(), await db.MeetingParticipants.CountAsync(), await db.MeetingHistories.CountAsync(),
                 await db.ConnectionOutcomes.CountAsync(), await db.OutcomeConfirmations.CountAsync(), await db.BusinessCards.CountAsync(),
-                await db.BusinessNeeds.CountAsync(), await db.TradeOpportunities.CountAsync(), await db.Outbox.CountAsync(), await db.Inbox.CountAsync()];
+                await db.BusinessNeeds.CountAsync(), await db.Outbox.CountAsync(), await db.Inbox.CountAsync()];
             result = JsonSerializer.Serialize(new
             {
                 counts,
                 connections = await db.Connections.OrderBy(x => x.ConnectionId).Select(x => new { x.Status, x.Version }).ToArrayAsync(),
-                needs = await db.BusinessNeeds.Select(x => new { x.Status, x.Version }).ToArrayAsync(),
-                opportunities = await db.TradeOpportunities.Select(x => x.Status).ToArrayAsync()
+                needs = await db.BusinessNeeds.Select(x => new { x.Status, x.Version }).ToArrayAsync()
+
             });
         });
         return result;

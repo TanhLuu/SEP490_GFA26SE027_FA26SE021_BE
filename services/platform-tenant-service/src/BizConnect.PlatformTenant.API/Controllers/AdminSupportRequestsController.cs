@@ -12,10 +12,6 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [Authorize(Policy = AuthorizationPolicies.SuperAdminOnly)]
 public sealed class AdminSupportRequestsController(IMediator mediator) : ControllerBase
 {
-    [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<SupportRequestResponse>>> GetAll(CancellationToken cancellationToken) =>
-        Ok(await mediator.Send(new CQRS.AdminSupportRequests.Queries.GetAll.GetAllQuery(), cancellationToken));
-
     [HttpGet("{requestId:guid}")]
     public async Task<ActionResult<SupportRequestResponse>> GetById(Guid requestId, CancellationToken cancellationToken) =>
         Ok(await mediator.Send(new CQRS.AdminSupportRequests.Queries.GetById.GetByIdQuery(requestId), cancellationToken));

@@ -1,10 +1,13 @@
 using System.Text.RegularExpressions;
 using BizConnect.BillingPayment.Domain.Enums;
+using BizConnect.BillingPayment.Domain.Entities;
 
 namespace BizConnect.BillingPayment.Domain.Policies;
 
 public static partial class ConfigurationRules
 {
+    public static bool SupportedChannel(PaymentChannel channel) => Enum.IsDefined(channel.ProviderCode)
+        && channel.Code == channel.ProviderCode.ToString() && channel.ChannelType == PaymentChannelType.ONLINE_GATEWAY;
     public static bool Overlaps(DateTimeOffset from, DateTimeOffset? to, DateTimeOffset otherFrom, DateTimeOffset? otherTo) =>
         (otherTo is null || from < otherTo) && (to is null || otherFrom < to);
 

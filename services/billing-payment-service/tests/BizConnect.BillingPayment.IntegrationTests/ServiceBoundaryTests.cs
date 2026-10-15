@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using BizConnect.BillingPayment.Testing;
-using BizConnect.BillingPayment.Infrastructure.Seeding;
+using BizConnect.BillingPayment.IntegrationTests.Fixtures;
 using Microsoft.IdentityModel.Tokens;
 using Xunit;
 
@@ -16,10 +16,10 @@ public sealed class ServiceBoundaryTests(PostgreSqlFixture fixture)
     public async Task InternalApis_ValidateRealServiceTokensNarrowPermissionsAndTenantScopeWhileDefaultRuntimeFailsClosed()
     {
         await using var database = await fixture.CreateDatabaseAsync();
-        await using (var db = database.OpenContext()) await new DevelopmentDataSeeder(db).SeedAsync(true, true, default);
-        using var keys = new ServiceTokens(); using var transport = new MoMoFixture(); await using var api = new PaymentApi(database, transport, keys);
+        await using (var db = database.OpenContext()) await new BillingTestData(db).SeedAsync(true, true, default);
+        using var keys = new ServiceTokens(); using var transport = new PayOsFixture(); await using var api = new PaymentApi(database, transport, keys);
         var request = new { membershipFeeObligationId = Guid.NewGuid(), tenantId = BillingApi.TenantA,
-            companyId = Guid.NewGuid(), membershipTierId = DevelopmentDataSeeder.TierId, dueAt = DateTimeOffset.UtcNow.AddDays(1) };
+            companyId = Guid.NewGuid(), membershipPackageId = BillingTestData.PackageId, dueAt = DateTimeOffset.UtcNow.AddDays(1) };
         const string path = "/api/internal/billing/membership-fee-invoices";
         using var allowed = api.Client(keys.Token());
         Assert.Equal(HttpStatusCode.Created, (await allowed.PostAsJsonAsync(path, request)).StatusCode);

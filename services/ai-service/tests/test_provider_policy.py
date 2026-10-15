@@ -10,14 +10,14 @@ from app.schemas.execution import ExecutionRequest, Message
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.execution_service import request_fingerprint
 from app.services.model_selector import ModelSelector, validate_base_url
-from app.services.secret_resolver import EnvironmentSecretResolver
+from app.services.provider_credentials import ProviderCredentials
 
 
 class ControlledRepository:
     def __init__(self):
         self.configuration = SimpleNamespace(is_enabled=True, default_model_id=uuid4(), default_provider_id=None, max_output_tokens=40)
         self.configured_model = SimpleNamespace(id=self.configuration.default_model_id, code="controlled-model", is_enabled=True, model_kind="CHAT", provider_id=uuid4(), provider_model_name="controlled-model", max_output_tokens=60)
-        self.configured_provider = SimpleNamespace(id=self.configured_model.provider_id, code="controlled-provider", is_enabled=True, provider_kind="REMOTE", adapter_type="OPENAI_COMPATIBLE", base_url="https://provider.invalid", secret_reference="env://AI_POLICY_TEST_SECRET")
+        self.configured_provider = SimpleNamespace(id=self.configured_model.provider_id, code="controlled-provider", is_enabled=True, provider_kind="REMOTE", adapter_type="OPENAI_COMPATIBLE", base_url="https://provider.invalid")
 
     async def policy_model(self, provider_code, model_code):
         return self.configured_model, self.configured_provider
@@ -26,7 +26,6 @@ class ControlledRepository:
 async def test_provider_selection_and_secret_policy_workflow(monkeypatch, caplog):
     request = ExecutionRequest(tenant_id=uuid4(), capability="test.execution", messages=[Message(role="user", content="Transient policy input")], correlation_id="policy-test", idempotency_key="policy-key", requested_max_output_tokens=100)
     baseline = ControlledRepository()
-    monkeypatch.setenv("AI_POLICY_TEST_SECRET", "synthetic-selection-secret")
     policy = [{"provider_code": "controlled-provider", "model_code": "controlled-model"}]
     cases = [
         ("configured_model", None, None),
@@ -35,6 +34,8 @@ async def test_provider_selection_and_secret_policy_workflow(monkeypatch, caplog
         ("configured_provider", None, None),
         ("configured_provider", "is_enabled", False),
         ("configured_provider", "adapter_type", "UNSUPPORTED"),
+        # Anthropic requires a stored key; without one the candidate is skipped.
+        ("configured_provider", "adapter_type", "ANTHROPIC"),
         ("configured_provider", "base_url", "http://provider.invalid"),
     ]
     for target, attribute, value in cases:
@@ -70,21 +71,28 @@ async def test_provider_selection_and_secret_policy_workflow(monkeypatch, caplog
     for timeout in (0, 121, float("inf")):
         with pytest.raises(ValidationError): Settings(AI_PROVIDER_TIMEOUT_SECONDS=timeout)
 
-    resolver = EnvironmentSecretResolver()
+    credentials = ProviderCredentials(Settings(AI_ENVIRONMENT="Test"))
     secret_marker = "synthetic-policy-secret-" + uuid4().hex
-    monkeypatch.setenv("AI_POLICY_TEST_SECRET", secret_marker)
-    secret = resolver.resolve("env://AI_POLICY_TEST_SECRET")
+    owner = baseline.configured_provider
+    sealed, version = credentials.protect(owner.id, secret_marker)
+    assert secret_marker.encode() not in sealed and version == "test-v1"
+    secret = credentials.unprotect(owner.id, sealed, version)
     assert secret.get_secret_value() == secret_marker and secret_marker not in repr(secret)
-    monkeypatch.setenv("AI_POLICY_TEST_SECRET", secret_marker + "-replacement")
-    assert resolver.resolve("env://AI_POLICY_TEST_SECRET").get_secret_value().endswith("-replacement")
-    assert resolver.resolve(None) is None
-    for invalid_reference in ("env://AI_POLICY_MISSING_SECRET", "env://INVALID-NAME", "env://NAME/path", "secret://development/not-configured", ""):
-        monkeypatch.delenv("AI_POLICY_MISSING_SECRET", raising=False)
-        with pytest.raises(ExecutionError) as unavailable: resolver.resolve(invalid_reference)
+    assert credentials.unprotect(owner.id, None, None) is None
+    tampered = sealed[:-1] + bytes([sealed[-1] ^ 1])
+    for provider_id, ciphertext, key_version in ((uuid4(), sealed, version), (owner.id, tampered, version),
+            (owner.id, sealed, "missing-version"), (owner.id, sealed, None), (owner.id, b"\x01short", version)):
+        with pytest.raises(ExecutionError) as unavailable: credentials.unprotect(provider_id, ciphertext, key_version)
         assert unavailable.value.code == ErrorCode.SECRET_UNAVAILABLE
         assert secret_marker not in str(unavailable.value)
-    monkeypatch.setenv("AI_POLICY_TEST_SECRET", "unsafe\r\nheader")
-    with pytest.raises(ExecutionError): resolver.resolve("env://AI_POLICY_TEST_SECRET")
+    # A stored Anthropic key makes the provider selectable and travels sealed.
+    owner.adapter_type, owner.credential_ciphertext, owner.credential_key_version = "ANTHROPIC", sealed, version
+    anthropic_selection = await selector.select(request, ai_models=policy, max_output_tokens=40)
+    assert anthropic_selection.adapter_type == "ANTHROPIC" and secret_marker not in repr(anthropic_selection)
+    assert credentials.resolve(anthropic_selection).get_secret_value() == secret_marker
+    monkeypatch.delenv("AI_CREDENTIAL_KEYS_JSON")
+    with pytest.raises(ExecutionError) as missing_keys: ProviderCredentials(Settings(AI_ENVIRONMENT="Test")).resolve(anthropic_selection)
+    assert missing_keys.value.code == ErrorCode.SECRET_UNAVAILABLE
     fingerprint = request_fingerprint(request, selection)
     assert len(fingerprint) == 64 and fingerprint == request_fingerprint(request.model_copy(update={"correlation_id":"different-correlation"}), selection)
     assert request_fingerprint(request.model_copy(update={"messages":(Message(role="user",content="Changed content"),)}), selection) != fingerprint

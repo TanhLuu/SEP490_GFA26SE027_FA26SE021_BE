@@ -2,7 +2,6 @@ using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Application.Features.Administration;
 using BizConnect.IAM.Application.Features.Authorization;
-using BizConnect.IAM.Application.Features.Invitations;
 using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
 using BizConnect.IAM.Infrastructure.Persistence;
@@ -20,7 +19,7 @@ public sealed partial class AdministrationWorkflowTests : IAsyncLifetime
 {
     private readonly PostgresFixture fixture = new();
     private AccountApiFactory api = null!;
-    private const string Password = "InvitationTestPass42!";
+    private const string Password = "AdministrationTestPass42!";
     private sealed record User(Account Account, Session Session, Scope Scope);
     private sealed record Actor(Guid AccountId, Guid SessionId, bool IsAuthenticated) : ICurrentAccount;
     public async Task InitializeAsync()
@@ -34,7 +33,6 @@ public sealed partial class AdministrationWorkflowTests : IAsyncLifetime
         var actor = new Actor(user?.Account.AccountId ?? Guid.Empty, user?.Session.SessionId ?? Guid.Empty, user is not null);
         return await work(ActivatorUtilities.CreateInstance<TService>(scope.ServiceProvider, actor));
     }
-    private Task<T> Invite<T>(User? user, Func<AccessInvitationService, Task<T>> work) => Invoke(user, work);
     private Task<T> Admin<T>(User user, Func<AccountAdministrationService, Task<T>> work) => Invoke(user, work);
     private Task<T> Roles<T>(User user, Func<RoleManagementService, Task<T>> work) => Invoke(user, work);
     private static async Task<IamException> Reject(Func<Task> work, string? code = null)
@@ -67,13 +65,6 @@ public sealed partial class AdministrationWorkflowTests : IAsyncLifetime
             OwnerScopeType = OwnerScopeType.TENANT, OwnerScopeId = owner.Scope.Id }));
         return await Roles(owner, s => s.ReplacePermissionsAsync(role.RoleId, new() { Version = role.Version, PermissionCodes = permissions.ToList() }));
     }
-    private async Task<(InvitationView View, string Token)> Invitation(User owner, string? email = null, RoleView? role = null)
-    {
-        role ??= await CustomRole(owner, "iam.roles.read"); email ??= $"{Guid.NewGuid():N}@example.test";
-        var view = await Invite(owner, s => s.CreateAsync(new() { InviteeEmail = email, RoleId = role.RoleId, TargetScopeType = owner.Scope.Type, TargetScopeId = owner.Scope.Id!.Value }));
-        return (view, api.Invitations.LastToken(view.InviteeEmail));
-    }
-    private Task<InvitationAcceptance> Register(string token) => Invite(null, s => s.RegisterAsync(new() { Token = token, Password = Password, DisplayName = "Invited staff", Phone = "0900000000" }));
     private Task<AdminAccountView> State(User actor, Account target, string action, long? version = null) => Admin(actor,
         s => s.ChangeStateAsync(target.AccountId, action, new() { Version = version ?? target.Version }));
 }

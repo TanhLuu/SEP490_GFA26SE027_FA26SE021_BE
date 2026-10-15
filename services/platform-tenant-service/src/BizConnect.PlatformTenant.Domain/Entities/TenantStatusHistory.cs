@@ -42,5 +42,15 @@ public sealed class TenantStatusHistory
 
     public DateTimeOffset ChangedAt { get; private set; }
 
+    public string? IpAddress { get; private set; }
+
+    public void CaptureIpAddress(string? value)
+    {
+        if (IpAddress is not null || value is null) return;
+        if (!System.Net.IPAddress.TryParse(value, out var address))
+            throw new ArgumentException("Invalid originating IP address.", nameof(value));
+        IpAddress = address.IsIPv4MappedToIPv6 ? address.MapToIPv4().ToString() : address.ToString();
+    }
+
     public Tenant Tenant { get; private set; } = null!;
 }

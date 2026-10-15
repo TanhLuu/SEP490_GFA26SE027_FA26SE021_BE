@@ -66,6 +66,9 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
         builder.UseSetting(
             "ConnectionStrings:DefaultConnection",
             "Host=127.0.0.1;Port=1;Database=platform_tenant_db;Username=test;Password=test;Timeout=1");
+        // Background AI entitlement sync would reach out to whatever AI endpoint a
+        // test configures; tests drive sync explicitly instead.
+        builder.UseSetting("AiEntitlement:AutoSyncEnabled", "false");
         builder.UseSetting("Jwt:Issuer", Issuer);
         builder.UseSetting("Jwt:Audience", Audience);
         builder.UseSetting("Jwt:KeyId", "iam-tests");

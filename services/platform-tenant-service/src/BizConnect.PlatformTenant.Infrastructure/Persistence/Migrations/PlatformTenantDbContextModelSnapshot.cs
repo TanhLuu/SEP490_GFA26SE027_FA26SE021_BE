@@ -53,15 +53,19 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTimeOffset?>("EstablishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("established_at");
+
+                    b.Property<Guid?>("EstablishedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("established_by_account_id");
+
                     b.Property<string>("LegalName")
                         .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
                         .HasColumnName("legal_name");
-
-                    b.Property<string>("RejectionReason")
-                        .HasColumnType("text")
-                        .HasColumnName("rejection_reason");
 
                     b.Property<string>("RepresentativeEmail")
                         .IsRequired()
@@ -79,14 +83,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("requested_plan_version_id");
 
-                    b.Property<DateTimeOffset?>("ReviewedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("reviewed_at");
-
-                    b.Property<Guid?>("ReviewedByAccountId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("reviewed_by_account_id");
-
                     b.Property<string>("ShortName")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -97,10 +93,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("status");
-
-                    b.Property<DateTimeOffset?>("SubmittedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("submitted_at");
 
                     b.Property<Guid>("SubmittedByAccountId")
                         .HasColumnType("uuid")
@@ -127,67 +119,7 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("SubmittedByAccountId")
                         .HasDatabaseName("ix_association_registrations_submitted_by_account_id");
 
-                    b.HasIndex("Status", "SubmittedAt")
-                        .HasDatabaseName("ix_association_registrations_status_submitted_at");
-
                     b.ToTable("association_registrations", (string)null);
-                });
-
-            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.AssociationRegistrationDocument", b =>
-                {
-                    b.Property<Guid>("AssociationRegistrationDocumentId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("association_registration_document_id");
-
-                    b.Property<Guid>("AssociationRegistrationId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("association_registration_id");
-
-                    b.Property<string>("Checksum")
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)")
-                        .HasColumnName("checksum");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("DocumentType")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("document_type");
-
-                    b.Property<string>("FileName")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("file_name");
-
-                    b.Property<string>("MimeType")
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)")
-                        .HasColumnName("mime_type");
-
-                    b.Property<string>("ObjectKey")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("object_key");
-
-                    b.Property<Guid>("UploadedByAccountId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("uploaded_by_account_id");
-
-                    b.HasKey("AssociationRegistrationDocumentId");
-
-                    b.HasIndex("AssociationRegistrationId")
-                        .HasDatabaseName("ix_association_registration_documents_registration_id");
-
-                    b.HasIndex("AssociationRegistrationId", "DocumentType")
-                        .HasDatabaseName("ix_association_registration_documents_registration_type");
-
-                    b.ToTable("association_registration_documents", (string)null);
                 });
 
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.AssociationRegistrationHistory", b =>
@@ -229,60 +161,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_association_registration_history_registration_changed_at");
 
                     b.ToTable("association_registration_history", (string)null);
-                });
-
-            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.AssociationRegistrationInformationRequest", b =>
-                {
-                    b.Property<Guid>("InformationRequestId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("information_request_id");
-
-                    b.Property<Guid>("AssociationRegistrationId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("association_registration_id");
-
-                    b.Property<DateTimeOffset?>("ClosedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("closed_at");
-
-                    b.Property<string>("RequestMessage")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("request_message");
-
-                    b.Property<DateTimeOffset>("RequestedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("requested_at");
-
-                    b.Property<Guid>("RequestedByAccountId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("requested_by_account_id");
-
-                    b.Property<DateTimeOffset?>("RespondedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("responded_at");
-
-                    b.Property<string>("ResponseMessage")
-                        .HasColumnType("text")
-                        .HasColumnName("response_message");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
-                    b.HasKey("InformationRequestId");
-
-                    b.HasIndex("AssociationRegistrationId")
-                        .IsUnique()
-                        .HasDatabaseName("ux_association_registration_information_requests_one_open")
-                        .HasFilter("status = 'OPEN'");
-
-                    b.HasIndex("AssociationRegistrationId", "Status", "RequestedAt")
-                        .HasDatabaseName("ix_association_registration_information_requests_registration_status_requested");
-
-                    b.ToTable("association_registration_information_requests", (string)null);
                 });
 
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.FeatureDefinition", b =>
@@ -516,7 +394,10 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_plan_versions_plan_id_version_no");
 
-                    b.ToTable("plan_versions", (string)null);
+                    b.ToTable("plan_versions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_plan_versions_billing_period", "billing_period IN ('MONTHLY', 'YEARLY')");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.PlanVersionFeature", b =>
@@ -775,6 +656,11 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("status");
 
+                    b.Property<string>("Subdomain")
+                        .HasMaxLength(63)
+                        .HasColumnType("character varying(63)")
+                        .HasColumnName("subdomain");
+
                     b.Property<string>("TenantCode")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -795,11 +681,19 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_tenants_status");
 
+                    b.HasIndex("Subdomain")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tenants_subdomain")
+                        .HasFilter("subdomain IS NOT NULL");
+
                     b.HasIndex("TenantCode")
                         .IsUnique()
                         .HasDatabaseName("ux_tenants_tenant_code");
 
-                    b.ToTable("tenants", (string)null);
+                    b.ToTable("tenants", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tenants_subdomain", "subdomain IS NULL OR subdomain ~ '^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$'");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantBranding", b =>
@@ -884,6 +778,54 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_tenant_feature_overrides_tenant_feature_from");
 
                     b.ToTable("tenant_feature_overrides", (string)null);
+                });
+
+            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantLandingSettings", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<bool>("ShowEvents")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_events");
+
+                    b.Property<bool>("ShowFeaturedMembers")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_featured_members");
+
+                    b.Property<bool>("ShowMemberCount")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_member_count");
+
+                    b.Property<bool>("ShowNews")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_news");
+
+                    b.Property<bool>("ShowPackages")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_packages");
+
+                    b.Property<string>("Tagline")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("tagline");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("TenantId");
+
+                    b.ToTable("tenant_landing_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tenant_landing_settings_tagline", "tagline IS NULL OR char_length(tagline) <= 200");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantProfile", b =>
@@ -991,16 +933,15 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_setting_id");
 
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
                     b.Property<string>("SettingKey")
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)")
                         .HasColumnName("setting_key");
-
-                    b.Property<string>("SettingValue")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("setting_value");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -1010,19 +951,16 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
-                    b.Property<string>("ValueType")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("value_type");
-
                     b.HasKey("TenantSettingId");
 
                     b.HasIndex("TenantId", "SettingKey")
                         .IsUnique()
                         .HasDatabaseName("ux_tenant_settings_tenant_id_setting_key");
 
-                    b.ToTable("tenant_settings", (string)null);
+                    b.ToTable("tenant_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tenant_settings_feature_key", "setting_key ~ '^feature\\.[A-Z][A-Z0-9_]*\\.enabled$'");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantStatusHistory", b =>
@@ -1043,6 +981,11 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("from_status");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)")
+                        .HasColumnName("ip_address");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -1213,32 +1156,10 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.Navigation("RequestedPlanVersion");
                 });
 
-            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.AssociationRegistrationDocument", b =>
-                {
-                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.AssociationRegistration", "Registration")
-                        .WithMany("Documents")
-                        .HasForeignKey("AssociationRegistrationId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Registration");
-                });
-
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.AssociationRegistrationHistory", b =>
                 {
                     b.HasOne("BizConnect.PlatformTenant.Domain.Entities.AssociationRegistration", "Registration")
                         .WithMany("History")
-                        .HasForeignKey("AssociationRegistrationId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Registration");
-                });
-
-            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.AssociationRegistrationInformationRequest", b =>
-                {
-                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.AssociationRegistration", "Registration")
-                        .WithMany("InformationRequests")
                         .HasForeignKey("AssociationRegistrationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -1347,6 +1268,15 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantLandingSettings", b =>
+                {
+                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.Tenant", null)
+                        .WithOne()
+                        .HasForeignKey("BizConnect.PlatformTenant.Domain.Entities.TenantLandingSettings", "TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantProfile", b =>
                 {
                     b.HasOne("BizConnect.PlatformTenant.Domain.Entities.Tenant", "Tenant")
@@ -1380,7 +1310,7 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantSetting", b =>
                 {
                     b.HasOne("BizConnect.PlatformTenant.Domain.Entities.Tenant", "Tenant")
-                        .WithMany("Settings")
+                        .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -1439,11 +1369,7 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.AssociationRegistration", b =>
                 {
-                    b.Navigation("Documents");
-
                     b.Navigation("History");
-
-                    b.Navigation("InformationRequests");
                 });
 
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.FeatureDefinition", b =>
@@ -1478,8 +1404,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.Navigation("Branding");
 
                     b.Navigation("Profile");
-
-                    b.Navigation("Settings");
 
                     b.Navigation("StatusHistory");
 

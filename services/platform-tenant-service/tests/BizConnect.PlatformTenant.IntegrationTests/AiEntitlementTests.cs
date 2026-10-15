@@ -40,6 +40,30 @@ public sealed class AiEntitlementTests
     }
 
     [PostgreSqlFact]
+    public async Task SuperAdminSyncNow_PushesCurrentSnapshotForOneOrAllTenants()
+    {
+        using var scope = new PostgreSqlTestScope();
+        var recorder = new AiAdministrationTests.RecordingEntitlementClient();
+        await using var host = new PlatformTenantWebApplicationFactory(true);
+        host.ConfigureIntegration = builder => builder.ConfigureServices(services =>
+            Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<IAiEntitlementClient>(services, recorder));
+        using var sa = host.CreateAuthenticatedClient(superAdmin: true);
+        var setup = await TenantOperationsApiTests.CreateActiveTenantAsync(host, sa, sa, false);
+
+        var one = await sa.PostAsync($"/api/admin/platform/ai/entitlements/sync?tenantId={setup.TenantId}", null);
+        Assert.Equal(HttpStatusCode.OK, one.StatusCode);
+        Assert.Equal(1, JsonDocument.Parse(await one.Content.ReadAsStringAsync()).RootElement.GetProperty("sent").GetInt32());
+        var snapshot = Assert.Single(recorder.Sent);
+        Assert.Equal(setup.TenantId, snapshot.TenantId);
+        Assert.Equal(AiEntitlementSync.FeatureCode, snapshot.CapabilityCode);
+
+        var all = await sa.PostAsync("/api/admin/platform/ai/entitlements/sync", null);
+        Assert.Equal(HttpStatusCode.OK, all.StatusCode);
+        Assert.True(JsonDocument.Parse(await all.Content.ReadAsStringAsync()).RootElement.GetProperty("sent").GetInt32() >= 1);
+        Assert.Contains(recorder.Sent.Skip(1), s => s.TenantId == setup.TenantId);
+    }
+
+    [PostgreSqlFact]
     public async Task Reconciliation_ExportsResolvedWindowAndDedicatedSignedContract_AfterCommit()
     {
         using var database = new PostgreSqlTestDatabase();
@@ -69,7 +93,9 @@ public sealed class AiEntitlementTests
             var result = await new AiEntitlementSync(source, client).RunAsync(null, 1, 2, default);
             Assert.Equal(1, result.Sent); Assert.Null(result.NextTenant);
             Assert.Equal(3, handler.Calls);
-            Assert.Equal(24, await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM information_schema.tables WHERE table_schema=current_schema() AND table_type='BASE TABLE' AND table_name <> '__EFMigrationsHistory'").SingleAsync());
+            // Migrations create exactly the tables the EF model maps (no hand-maintained count).
+            var modelTables = db.Model.GetEntityTypes().Select(t => t.GetTableName()).Where(n => n is not null).Distinct().Count();
+            Assert.Equal(modelTables, await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM information_schema.tables WHERE table_schema=current_schema() AND table_type='BASE TABLE' AND table_name <> '__EFMigrationsHistory'").SingleAsync());
             Assert.Equal(db.Database.GetMigrations().Count(), await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM \"__EFMigrationsHistory\"").SingleAsync());
         }
         finally { File.Delete(keyPath); }
@@ -151,7 +177,10 @@ public sealed class AiEntitlementTests
             Assert.Equal("AI_ACCESS", body.RootElement.GetProperty("capability_code").GetString());
             Assert.True(body.RootElement.GetProperty("is_entitled").GetBoolean());
             Assert.Equal(at, body.RootElement.GetProperty("source_evaluated_at").GetDateTimeOffset());
-            Assert.Equal(9, body.RootElement.EnumerateObject().Count());
+            // Nine entitlement fields plus the package-owned model list and token policy.
+            Assert.Equal(11, body.RootElement.EnumerateObject().Count());
+            Assert.True(body.RootElement.TryGetProperty("ai_models", out _));
+            Assert.True(body.RootElement.TryGetProperty("ai_token_policy", out _));
             Calls++;
             return new(HttpStatusCode.OK);
         }

@@ -27,14 +27,14 @@ public sealed class AiContextWorkflows(PostgreSqlFixture fixture)
         var tenant = Guid.NewGuid(); var other = Guid.NewGuid(); var now = DateTimeOffset.UtcNow;
         var company = new Company { CompanyId = Guid.NewGuid(), TaxId = "sync-only", LegalName = "PRIVATE-LEGAL", DisplayName = "Public ERP",
             Description = "Public description", Status = CompanyStatus.ACTIVE, CreatedAt = now, UpdatedAt = now };
-        var tier = new MembershipTier { TierId = Guid.NewGuid(), TenantId = tenant, Code = "SYNC", Name = "Fixture", Status = ActiveStatus.ACTIVE, CreatedAt = now, UpdatedAt = now };
-        var otherTier = new MembershipTier { TierId = Guid.NewGuid(), TenantId = other, Code = "SYNC", Name = "Fixture", Status = ActiveStatus.ACTIVE, CreatedAt = now, UpdatedAt = now };
-        var membership = new Membership { MembershipId = Guid.NewGuid(), CompanyId = company.CompanyId, TenantId = tenant, TierId = tier.TierId,
+        var package = new MembershipPackage { PackageId = Guid.NewGuid(), TenantId = tenant, Code = "SYNC", Name = "Fixture", Status = ActiveStatus.ACTIVE, CreatedAt = now, UpdatedAt = now };
+        var otherPackage = new MembershipPackage { PackageId = Guid.NewGuid(), TenantId = other, Code = "SYNC", Name = "Fixture", Status = ActiveStatus.ACTIVE, CreatedAt = now, UpdatedAt = now };
+        var membership = new Membership { MembershipId = Guid.NewGuid(), CompanyId = company.CompanyId, TenantId = tenant, PackageId = package.PackageId,
             Status = MembershipStatus.ACTIVE, SourceType = MembershipSourceType.ADMIN_IMPORT, CreatedAt = now, UpdatedAt = now };
-        var foreign = new Membership { MembershipId = Guid.NewGuid(), CompanyId = company.CompanyId, TenantId = other, TierId = otherTier.TierId,
+        var foreign = new Membership { MembershipId = Guid.NewGuid(), CompanyId = company.CompanyId, TenantId = other, PackageId = otherPackage.PackageId,
             Status = MembershipStatus.SUSPENDED, SourceType = MembershipSourceType.ADMIN_IMPORT, CreatedAt = now, UpdatedAt = now };
         await using var db = database.OpenContext();
-        db.AddRange(company,tier,otherTier,membership,foreign,
+        db.AddRange(company,package,otherPackage,membership,foreign,
             new CompanyVisibilityPolicy { VisibilityPolicyId=Guid.NewGuid(),CompanyId=company.CompanyId,ResourceType=VisibilityResourceType.PROFILE,VisibilityLevel=VisibilityLevel.PUBLIC,UpdatedAt=now },
             new CompanyCapability { CapabilityId=Guid.NewGuid(),CompanyId=company.CompanyId,Name="ERP",Description="Public",VisibilityLevel=VisibilityLevel.PUBLIC,Status=ProfileItemStatus.ACTIVE,CreatedAt=now,UpdatedAt=now },
             new CompanyCapability { CapabilityId=Guid.NewGuid(),CompanyId=company.CompanyId,Name="PRIVATE-CAPABILITY",Description="Private",VisibilityLevel=VisibilityLevel.PRIVATE,Status=ProfileItemStatus.ACTIVE,CreatedAt=now,UpdatedAt=now });

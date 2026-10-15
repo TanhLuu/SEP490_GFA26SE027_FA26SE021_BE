@@ -26,8 +26,8 @@ public sealed class ContentPreparation(IContentRepository repository, ICurrentAc
     {
         var context = await membership.ResolveReaderAsync(tenantId, accountId, actor.CompanyId, ct);
         if (context is null || context.TenantId != tenantId || context.AccountId != accountId ||
-            context.CompanyId != actor.CompanyId || context.MembershipTierIds is null || context.OrganizationUnitIds is null ||
-            context.MembershipTierIds.Count > 1000 || context.OrganizationUnitIds.Count > 1000)
+            context.CompanyId != actor.CompanyId || context.MembershipPackageIds is null ||
+            context.MembershipPackageIds.Count > 1000)
             throw new ExternalDependencyUnavailableException();
         return context;
     }

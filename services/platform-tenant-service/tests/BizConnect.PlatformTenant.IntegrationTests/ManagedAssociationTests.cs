@@ -10,7 +10,7 @@ namespace BizConnect.PlatformTenant.IntegrationTests;
 public sealed class ManagedAssociationTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2027-08-01T00:00:00Z");
-    private static AssociationRegistration Draft(Guid owner) => AssociationRegistration.CreateDraft(owner,
+    private static AssociationRegistration Draft(Guid owner) => AssociationRegistration.CreatePendingAssignment(owner,
         "Managed association", null, "contact@example.test", null, null, "Administrator", "admin@example.test", null, Now);
 
     [Fact]
@@ -20,9 +20,9 @@ public sealed class ManagedAssociationTests
         var registration = Draft(owner);
         registration.EstablishBySuperAdmin(tenant, admin, Now);
         Assert.Equal(owner, registration.SubmittedByAccountId);
-        Assert.Equal(admin, registration.ReviewedByAccountId);
+        Assert.Equal(admin, registration.EstablishedByAccountId);
         Assert.Equal(tenant, registration.ApprovedTenantId);
-        Assert.Equal(AssociationRegistrationStatus.APPROVED, registration.Status);
+        Assert.Equal(AssociationRegistrationStatus.ESTABLISHED, registration.Status);
         Assert.Null(registration.RequestedPlanVersionId);
         Assert.Equal(TenantStatus.PENDING, Tenant.CreatePending(tenant, "TEN-TEST", registration.LegalName, admin, Now).Status);
         Assert.Throws<DomainValidationException>(() => registration.EstablishBySuperAdmin(Guid.NewGuid(), admin, Now));

@@ -19,14 +19,14 @@ public sealed class MembershipHistoryConfiguration : IEntityTypeConfiguration<Me
         builder.Property(entity => entity.EventType).HasColumnName("event_type").HasColumnType("varchar(50)").IsRequired().HasMaxLength(50);
         builder.Property(entity => entity.FromStatus).HasColumnName("from_status").HasColumnType("varchar(30)").HasConversion<string>().HasMaxLength(30);
         builder.Property(entity => entity.ToStatus).HasColumnName("to_status").HasColumnType("varchar(30)").HasConversion<string>().HasMaxLength(30);
-        builder.Property(entity => entity.FromTierId).HasColumnName("from_tier_id").HasColumnType("uuid");
-        builder.Property(entity => entity.ToTierId).HasColumnName("to_tier_id").HasColumnType("uuid");
+        builder.Property(entity => entity.FromPackageId).HasColumnName("from_package_id").HasColumnType("uuid");
+        builder.Property(entity => entity.ToPackageId).HasColumnName("to_package_id").HasColumnType("uuid");
         builder.Property(entity => entity.Reason).HasColumnName("reason").HasColumnType("text");
         builder.Property(entity => entity.ChangedByAccountId).HasColumnName("changed_by_account_id").HasColumnType("uuid");
         builder.Property(entity => entity.OccurredAt).HasColumnName("occurred_at").HasColumnType("timestamptz").IsRequired();
         builder.HasOne<Membership>().WithMany().HasForeignKey(entity => entity.MembershipId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<MembershipTier>().WithMany().HasForeignKey(entity => entity.FromTierId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<MembershipTier>().WithMany().HasForeignKey(entity => entity.ToTierId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MembershipPackage>().WithMany().HasForeignKey(entity => entity.FromPackageId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MembershipPackage>().WithMany().HasForeignKey(entity => entity.ToPackageId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(entity => new { entity.MembershipId, entity.OccurredAt });
     }
 }

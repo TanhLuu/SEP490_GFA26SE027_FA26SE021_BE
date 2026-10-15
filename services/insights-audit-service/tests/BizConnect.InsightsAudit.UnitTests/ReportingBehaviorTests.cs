@@ -52,11 +52,12 @@ public sealed class ReportingBehaviorTests
         Assert.Equal(expectedWrites, ((StoreProxy)store).Writes);
     }
 
-    private sealed class Refresh(string status) : IPlatformAuditRefresh
+    private sealed class Refresh(string status) : IAuditRefresh
     {
         public int Calls;
-        public Task<AuditSynchronization> RefreshAsync(CancellationToken ct)
-        { Calls++; return Task.FromResult(new AuditSynchronization(status, null)); }
+        public Guid? Tenant;
+        public Task<AuditSynchronization> RefreshAsync(Guid? tenant, CancellationToken ct)
+        { Calls++; Tenant = tenant; return Task.FromResult(new AuditSynchronization(status, null)); }
     }
 
     [Theory]
@@ -90,14 +91,14 @@ public sealed class ReportingBehaviorTests
     }
 
     [Fact]
-    public async Task OwnTenantAuditRemainsIndependentOfGlobalRefresh()
+    public async Task OwnTenantAuditRefreshesExactlyItsAuthorizedScope()
     {
         var store = DispatchProxy.Create<IReportingStore, StoreProxy>();
         var tenant = Guid.NewGuid(); var refresh = new Refresh("UPDATED"); var period = Period;
         var actor = new Actor(Guid.NewGuid(), tenant, "ASSOCIATION_ADMIN", new HashSet<string> { "INSIGHTS_AUDIT_READ" });
         var result = await new ReportingService(actor, store, auditRefresh: refresh).Handle(
             new SearchAudit(tenant, new(period.Start, period.End), null), default);
-        Assert.Null(result.Synchronization); Assert.Equal(0, refresh.Calls);
+        Assert.Equal("UPDATED", result.Synchronization!.Status); Assert.Equal(1, refresh.Calls); Assert.Equal(tenant, refresh.Tenant);
     }
 
     [Theory]

@@ -1,19 +1,20 @@
 import hashlib
 import json
+from dataclasses import replace
 
 from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.db.session import Database
 from app.schemas.context import ContextHit, GroundedExecutionRequest, RetrievalRequest
-from app.schemas.execution import ExecutionRequest, ExecutionResult, Message
+from app.schemas.execution import ContextCitation, ExecutionRequest, ExecutionResult, Message
 from app.services.context_retriever import ContextRetriever
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.execution_grounding import ExecutionGrounding
 from app.services.execution_service import ExecutionService, create_execution_service
 from app.services.postgres_context_retriever import PostgresContextRetriever
 from app.prompts.registry import PromptContract
-from app.services.output_validation import OutputValidator
+from app.services.output_validation import OutputValidator, GroundedOutputValidator
 from app.services.execution_service import SuccessWriter
 
 GROUNDING_INSTRUCTION = (
@@ -64,7 +65,8 @@ class GroundedExecutionService:
     async def prepare(self, request: GroundedExecutionRequest, *, prompt: PromptContract | None = None) -> tuple[ExecutionRequest, ExecutionGrounding]:
         try:
             retrieval = RetrievalRequest(tenant_id=request.tenant_id, query=request.retrieval_query,
-                                         top_k=request.top_k, source_types=request.source_types)
+                                         top_k=request.top_k, source_types=request.source_types, external_source_ids=request.external_source_ids,
+                                         association_document_ids=request.association_document_ids)
         except ValidationError:
             raise ExecutionError(ErrorCode.CONTEXT_INVALID_INPUT) from None
         hits = await self.retriever.retrieve(retrieval)
@@ -72,23 +74,28 @@ class GroundedExecutionService:
         try:
             # Trusted instructions and untrusted data are separate role messages.
             # This structural boundary is not a claim of complete injection defense.
-            augmented = ExecutionRequest(**request.model_dump(exclude={"retrieval_query", "top_k", "source_types", "messages"}),
+            augmented = ExecutionRequest(**request.model_dump(exclude={"retrieval_query", "top_k", "source_types", "external_source_ids", "association_document_ids", "messages"}),
                 messages=(Message(role="system", content=prompt.instruction if prompt else GROUNDING_INSTRUCTION),
                           Message(role="user", content=bundle), *request.messages))
         except ValidationError:
             raise ExecutionError(ErrorCode.CONTEXT_INVALID_INPUT) from None
         grounding = ExecutionGrounding(fingerprint, len(selected), retrieval.query,
             retrieval.top_k if retrieval.top_k is not None else self.settings.rag_default_top_k,
-            retrieval.source_types)
+            retrieval.source_types, tuple(ContextCitation(hit.source_type, hit.external_source_id, hit.external_document_id,
+                hit.title, hit.content[:self.settings.rag_citation_excerpt_chars], hit.score, hit.source_version) for hit in selected))
         return augmented, grounding
 
     async def execute(self, request: GroundedExecutionRequest, *, prompt: PromptContract | None = None,
                       validator: OutputValidator | None = None, success_writer: SuccessWriter | None = None) -> ExecutionResult:
         augmented, grounding = await self.prepare(request, prompt=prompt)
-        return await self.execution.execute(augmented, grounding=grounding, prompt=prompt,
+        if validator is not None and prompt is not None and prompt.key == "assistant.grounded" and prompt.version == "v3":
+            validator = GroundedOutputValidator(validator, grounding.retrieved_chunk_count)
+        result = await self.execution.execute(augmented, grounding=grounding, prompt=prompt,
                                             validator=validator, success_writer=success_writer)
+        return replace(result, citations=grounding.citations if result.status == "SUCCEEDED" and result.content is not None else ())
 
 
 def create_grounded_execution_service(database: Database, settings: Settings) -> GroundedExecutionService:
-    return GroundedExecutionService(PostgresContextRetriever(database, settings),
+    from app.services.hybrid_context_retriever import HybridContextRetriever
+    return GroundedExecutionService(HybridContextRetriever(database, settings),
                                     create_execution_service(database, settings), settings)

@@ -20,11 +20,9 @@ public sealed class AssociationRegistrationHistoryConfiguration
             .IsRequired();
         builder.Property(history => history.FromStatus)
             .HasColumnName("from_status")
-            .HasConversion<string>()
             .HasMaxLength(30);
         builder.Property(history => history.ToStatus)
             .HasColumnName("to_status")
-            .HasConversion<string>()
             .HasMaxLength(30)
             .IsRequired();
         builder.Property(history => history.Reason)

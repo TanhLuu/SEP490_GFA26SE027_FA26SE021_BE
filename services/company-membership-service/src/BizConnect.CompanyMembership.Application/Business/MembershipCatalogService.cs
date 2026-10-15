@@ -4,102 +4,97 @@ namespace BizConnect.CompanyMembership.Application.Business;
 
 public sealed class MembershipCatalogService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenantValidation)
 {
-    private async Task<MembershipTier> TierAsync(Guid tenantId, Guid id, CancellationToken ct)
+    private async Task<MembershipPackage> PackageAsync(Guid tenantId, Guid id, CancellationToken ct)
     {
         await actor.AssociationAsync(tenantId, ct);
-        return await store.FindAsync<MembershipTier>(x => x.TenantId == tenantId && x.TierId == id, ct)
-            ?? throw new BusinessException(404, "TIER_NOT_FOUND");
+        var package = await store.FindAsync<MembershipPackage>(x => x.TenantId == tenantId && x.PackageId == id, ct)
+            ?? throw new BusinessException(404, "PACKAGE_NOT_FOUND");
+        await HydrateAsync([package], ct); return package;
     }
-    private async Task<MembershipRequirement> RequirementAsync(Guid tenantId, Guid id, CancellationToken ct)
-    {
-        await actor.AssociationAsync(tenantId, ct);
-        return await store.FindAsync<MembershipRequirement>(x => x.TenantId == tenantId && x.MembershipRequirementId == id, ct)
-            ?? throw new BusinessException(404, "REQUIREMENT_NOT_FOUND");
-    }
-    public async Task<MembershipPage<MembershipTier>> TiersAsync(Guid tenantId, ActiveStatus? status, int page, int size, CancellationToken ct)
+    public async Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenantId, ActiveStatus? status, int page, int size, CancellationToken ct)
     {
         await actor.AssociationAsync(tenantId, ct); Rules.Page(page, size);
         Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
-        return await store.TiersAsync(tenantId, status, page, size, ct);
+        var result = await store.PackagesAsync(tenantId, status, page, size, ct);
+        await HydrateAsync(result.Items, ct); return result;
     }
-    public Task<MembershipTier> GetTierAsync(Guid tenantId, Guid id, CancellationToken ct) => TierAsync(tenantId, id, ct);
-    public Task<MembershipTier> WriteTierAsync(Guid tenantId, Guid? id, TierInput input, CancellationToken ct) => store.TransactionAsync(async () =>
+    public Task<MembershipPackage> GetPackageAsync(Guid tenantId, Guid id, CancellationToken ct) => PackageAsync(tenantId, id, ct);
+    public Task<MembershipPackage> WritePackageAsync(Guid tenantId, Guid? id, PackageInput input, CancellationToken ct) => store.SerializedAsync(tenantId, async () =>
     {
         await actor.AssociationAsync(tenantId, ct);
         var now = clock.GetUtcNow();
-        var tier = id is null ? new MembershipTier { TierId = Guid.NewGuid(), TenantId = tenantId, Status = ActiveStatus.ACTIVE, CreatedAt = now }
-            : await TierAsync(tenantId, id.Value, ct);
-        tier.Code = input.Code; tier.Name = input.Name; tier.Description = input.Description; tier.UpdatedAt = now;
-        if (id is null) store.Add(tier);
-        await store.SaveAsync(ct); return tier;
+        var package = id is null ? new MembershipPackage { PackageId = Guid.NewGuid(), TenantId = tenantId, Status = ActiveStatus.ACTIVE, CreatedAt = now }
+            : await PackageAsync(tenantId, id.Value, ct);
+        Rules.Require(input.Price > 0 && input.Price <= 9999999999999999m && decimal.Round(input.Price, 2) == input.Price, 400, "INVALID_PACKAGE_PRICE");
+        Rules.Require(input.BillingCycle is "MONTHLY" or "YEARLY", 400, "INVALID_PACKAGE_CYCLE");
+        Rules.Require(package.BillingCycle is null || package.BillingCycle == input.BillingCycle, 409, "PACKAGE_CYCLE_IMMUTABLE");
+        package.Price = input.Price; package.BillingCycle = input.BillingCycle; package.Benefits = input.Benefits;
+        package.CurrentVersion++;
+        var offer = new MembershipPackageVersion { PackageVersionId = Guid.NewGuid(), PackageId = package.PackageId,
+            Version = package.CurrentVersion, Name = input.Name, Description = input.Description, Benefits = input.Benefits,
+            Price = input.Price, BillingCycle = input.BillingCycle, CreatedAt = now };
+        var previousVersion = package.CurrentVersionId;
+        var definitions = await store.ListAsync<MembershipBenefitDefinition>(_ => true, ct);
+        var supplied = input.BenefitLimits;
+        Rules.Require(supplied is null || supplied.All(x => x is not null), 400, "INVALID_PACKAGE_BENEFIT");
+        Rules.Require(supplied is null || supplied.Select(x => x.BenefitCode).Distinct().Count() == supplied.Count,
+            400, "DUPLICATE_PACKAGE_BENEFIT");
+        var inherited = previousVersion is { } previous
+            ? await store.ListAsync<MembershipPackageVersionBenefit>(x => x.PackageVersionId == previous, ct) : [];
+        // A benefit SA no longer offers (INACTIVE) is frozen: a new package version keeps exactly what the previous
+        // version had (or the catalog default), so associations neither add it nor silently change members' access.
+        bool Frozen(MembershipBenefitDefinition d) => d.Status != ActiveStatus.ACTIVE;
+        (bool Included, long? Limit) Kept(MembershipBenefitDefinition d) =>
+            inherited.SingleOrDefault(x => x.BenefitCode == d.Code) is { } kept ? (kept.Included, kept.LimitValue)
+                : (d.DefaultWhenUnset == BenefitDefaultWhenUnset.UNLIMITED, null);
+        if (supplied is not null)
+            foreach (var item in supplied)
+            {
+                var definition = definitions.SingleOrDefault(x => x.Code == item.BenefitCode);
+                Rules.Require(definition is not null && item.LimitValue is null or >= 0, 400, "INVALID_PACKAGE_BENEFIT");
+                Rules.Require(!Frozen(definition!) || (item.Included, item.LimitValue) == Kept(definition!),
+                    409, "PACKAGE_BENEFIT_NOT_OFFERED");
+            }
+        var limits = definitions.Select(d =>
+        {
+            var selected = Frozen(d) ? null : supplied?.SingleOrDefault(x => x.BenefitCode == d.Code);
+            var old = supplied is null || Frozen(d) ? inherited.SingleOrDefault(x => x.BenefitCode == d.Code) : null;
+            return new MembershipPackageVersionBenefit { PackageVersionId = offer.PackageVersionId, BenefitCode = d.Code,
+                Included = selected?.Included ?? old?.Included ?? d.DefaultWhenUnset == BenefitDefaultWhenUnset.UNLIMITED,
+                LimitValue = selected?.LimitValue ?? (selected is null ? old?.LimitValue : null),
+                MeasureKind = old?.MeasureKind ?? d.MeasureKind, ResetPeriod = old?.ResetPeriod ?? d.ResetPeriod };
+        }).ToArray();
+        foreach (var item in limits) store.Add(item);
+        offer.BenefitLimits = limits; package.BenefitLimits = limits;
+        package.CurrentVersionId = offer.PackageVersionId; store.Add(offer);
+        package.Code = input.Code; package.Name = input.Name; package.Description = input.Description; package.UpdatedAt = now;
+        if (id is null) store.Add(package);
+        await store.SaveAsync(ct); return package;
     }, ct);
-    public Task<MembershipTier> SetTierActiveAsync(Guid tenantId, Guid id, bool active, CancellationToken ct) => store.TransactionAsync(async () =>
+    public Task<MembershipPackage> SetPackageActiveAsync(Guid tenantId, Guid id, bool active, CancellationToken ct) => store.SerializedAsync(tenantId, async () =>
     {
-        var tier = await TierAsync(tenantId, id, ct);
-        tier.Status = active ? ActiveStatus.ACTIVE : ActiveStatus.INACTIVE; tier.UpdatedAt = clock.GetUtcNow();
-        await store.SaveAsync(ct); return tier;
-    }, ct);
-    public async Task<IReadOnlyList<MembershipTierBenefit>> BenefitsAsync(Guid tenantId, Guid tierId, CancellationToken ct)
-    {
-        await TierAsync(tenantId, tierId, ct);
-        return (await store.ListAsync<MembershipTierBenefit>(x => x.TierId == tierId, ct)).OrderBy(x => x.SortOrder).ThenBy(x => x.TierBenefitId).ToArray();
-    }
-    public Task<MembershipTierBenefit> WriteBenefitAsync(Guid tenantId, Guid tierId, Guid? id, BenefitInput input, CancellationToken ct) => store.TransactionAsync(async () =>
-    {
-        await TierAsync(tenantId, tierId, ct);
-        var benefit = id is null ? new MembershipTierBenefit { TierBenefitId = Guid.NewGuid(), TierId = tierId }
-            : await store.FindAsync<MembershipTierBenefit>(x => x.TierId == tierId && x.TierBenefitId == id, ct)
-                ?? throw new BusinessException(404, "BENEFIT_NOT_FOUND");
-        // Descriptive metadata only, never an IAM permission or entitlement.
-        benefit.BenefitName = input.BenefitName; benefit.Description = input.Description; benefit.SortOrder = input.SortOrder;
-        if (id is null) store.Add(benefit);
-        await store.SaveAsync(ct); return benefit;
-    }, ct);
-    public Task<bool> RemoveBenefitAsync(Guid tenantId, Guid tierId, Guid id, CancellationToken ct) => store.TransactionAsync(async () =>
-    {
-        await TierAsync(tenantId, tierId, ct);
-        var benefit = await store.FindAsync<MembershipTierBenefit>(x => x.TierId == tierId && x.TierBenefitId == id, ct)
-            ?? throw new BusinessException(404, "BENEFIT_NOT_FOUND");
-        store.Remove(benefit); await store.SaveAsync(ct); return true;
-    }, ct);
-    public async Task<MembershipPage<MembershipRequirement>> RequirementsAsync(Guid tenantId, ActiveStatus? status, int page, int size, CancellationToken ct)
-    {
-        await actor.AssociationAsync(tenantId, ct); Rules.Page(page, size);
-        Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
-        return await store.RequirementsAsync(tenantId, status, page, size, ct);
-    }
-    public Task<MembershipRequirement> GetRequirementAsync(Guid tenantId, Guid id, CancellationToken ct) => RequirementAsync(tenantId, id, ct);
-    public Task<MembershipRequirement> WriteRequirementAsync(Guid tenantId, Guid? id, RequirementInput input, CancellationToken ct) => store.TransactionAsync(async () =>
-    {
-        await actor.AssociationAsync(tenantId, ct);
-        var now = clock.GetUtcNow();
-        var requirement = id is null ? new MembershipRequirement { MembershipRequirementId = Guid.NewGuid(), TenantId = tenantId, Status = ActiveStatus.ACTIVE, CreatedAt = now }
-            : await RequirementAsync(tenantId, id.Value, ct);
-        if (id is not null) Rules.Version(requirement.Version, input.Version);
-        requirement.Code = input.Code; requirement.Name = input.Name; requirement.Description = input.Description;
-        requirement.RequirementType = input.RequirementType!.Value; requirement.IsRequired = input.IsRequired;
-        requirement.SortOrder = input.SortOrder; requirement.UpdatedAt = now;
-        if (id is null) store.Add(requirement); else store.Touch(requirement);
-        await store.SaveAsync(ct); return requirement;
-    }, ct);
-    public Task<MembershipRequirement> SetRequirementActiveAsync(Guid tenantId, Guid id, VersionCommand input, bool active, CancellationToken ct) => store.TransactionAsync(async () =>
-    {
-        var requirement = await RequirementAsync(tenantId, id, ct);
-        Rules.Version(requirement.Version, input.Version);
-        requirement.Status = active ? ActiveStatus.ACTIVE : ActiveStatus.INACTIVE; requirement.UpdatedAt = clock.GetUtcNow();
-        store.Touch(requirement); await store.SaveAsync(ct); return requirement;
+        var package = await PackageAsync(tenantId, id, ct);
+        package.Status = active ? ActiveStatus.ACTIVE : ActiveStatus.INACTIVE; package.UpdatedAt = clock.GetUtcNow();
+        await store.SaveAsync(ct); return package;
     }, ct);
     public Task<MembershipOptions> OptionsAsync(Guid companyId, Guid tenantId, CancellationToken ct) => store.TransactionAsync(async () =>
     {
         await actor.OwnerAsync(companyId, ct);
         var company = await store.FindAsync<Company>(x => x.CompanyId == companyId, ct) ?? throw new BusinessException(404, "COMPANY_NOT_FOUND");
         Rules.Require(company.Status == CompanyStatus.ACTIVE, 409, "COMPANY_NOT_ACTIVE");
+        await ApprovedBusinessProfile.RequireAsync(store, companyId, ct);
         var state = await MembershipRules.TenantAsync(tenantValidation, tenantId, ct);
-        var tiers = (await store.ListAsync<MembershipTier>(x => x.TenantId == tenantId && x.Status == ActiveStatus.ACTIVE, ct)).OrderBy(x => x.Code).ToArray();
-        var tierIds = tiers.Select(x => x.TierId).ToArray();
-        var benefits = (await store.ListAsync<MembershipTierBenefit>(x => tierIds.Contains(x.TierId), ct)).OrderBy(x => x.SortOrder).ThenBy(x => x.TierBenefitId).ToArray();
-        var requirements = (await store.ListAsync<MembershipRequirement>(x => x.TenantId == tenantId && x.Status == ActiveStatus.ACTIVE, ct)).OrderBy(x => x.SortOrder).ThenBy(x => x.Code).ToArray();
-        // Missing authoritative Billing data is not a zero fee or a FREE tier.
-        return new MembershipOptions(tiers, benefits, requirements, "NOT_YET_INTEGRATED", state.ToString());
+        var packages = (await store.ListAsync<MembershipPackage>(x => x.TenantId == tenantId && x.Status == ActiveStatus.ACTIVE && x.CurrentVersionId != null, ct)).OrderBy(x => x.Code).ToArray();
+        await HydrateAsync(packages, ct);
+        // Missing authoritative Billing data is not a zero fee or a FREE package.
+        return new MembershipOptions(packages, "PACKAGE_VERSION_PRICE", state.ToString());
     }, ct);
+    private async Task HydrateAsync(IReadOnlyList<MembershipPackage> packages, CancellationToken ct)
+    {
+        var ids = packages.Where(x => x.CurrentVersionId != null).Select(x => x.CurrentVersionId!.Value).ToArray();
+        if (ids.Length == 0) return;
+        var limits = await store.ListAsync<MembershipPackageVersionBenefit>(x => ids.Contains(x.PackageVersionId), ct);
+        foreach (var package in packages)
+            package.BenefitLimits = limits.Where(x => x.PackageVersionId == package.CurrentVersionId).ToArray();
+    }
 }

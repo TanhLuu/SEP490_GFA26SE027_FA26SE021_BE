@@ -1,0 +1,51 @@
+using BizConnect.B2BNetworking.Application;
+using BizConnect.B2BNetworking.Application.MembershipBenefits;
+using BizConnect.B2BNetworking.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using System.Data.Common;
+
+namespace BizConnect.B2BNetworking.Infrastructure.Integration;
+
+public sealed class MemberBenefitBaselineWorker(IServiceScopeFactory scopes, IConfiguration config, ILogger<MemberBenefitBaselineWorker> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!config.GetValue<bool>("MembershipBenefits:BaselineWorkerEnabled")) return;
+        var seconds = config.GetValue<int>("MembershipBenefits:BaselinePollSeconds");
+        var batch = config.GetValue<int>("MembershipBenefits:BaselineBatchSize");
+        if (seconds <= 0 || batch <= 0) throw new InvalidOperationException("MembershipBenefits baseline worker limits are required.");
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(seconds));
+        var offset = 0; var first = true;
+        while (first || await timer.WaitForNextTickAsync(stoppingToken))
+        {
+            first = false;
+            try
+            {
+                using var scope = scopes.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<B2BNetworkingDbContext>();
+                var boundary = scope.ServiceProvider.GetRequiredService<IMemberBenefitBoundary>();
+                var pairs = await db.BusinessNeedScopes.Where(s => db.BusinessNeeds.Any(n => n.BusinessNeedId == s.BusinessNeedId && n.Status == "ACTIVE"))
+                    .Join(db.BusinessNeeds, s => s.BusinessNeedId, n => n.BusinessNeedId, (s, n) => new { s.TenantId, n.CompanyId })
+                    .Distinct().OrderBy(x => x.TenantId).ThenBy(x => x.CompanyId).Skip(offset).Take(batch).ToArrayAsync(stoppingToken);
+                foreach (var pair in pairs)
+                {
+                    var ids = await db.BusinessNeeds.AsNoTracking().Where(n => n.Status == "ACTIVE" && n.CompanyId == pair.CompanyId
+                        && n.Scopes.Any(s => s.TenantId == pair.TenantId)).Select(n => n.BusinessNeedId).ToArrayAsync(stoppingToken);
+                    try
+                    {
+                        await boundary.RegisterExistingAsync(pair.TenantId, pair.CompanyId, "B2B_ACTIVE_BUSINESS_NEED",
+                            ids.Select(x => x.ToString("N")).ToArray(), stoppingToken);
+                    }
+                    catch (RequestFailure error) when (error.Status == 403 && error.Code == "MEMBERSHIP_NOT_ACTIVE") { }
+                }
+                offset = pairs.Length < batch ? 0 : checked(offset + batch);
+            }
+            catch (Exception error) when (error is RequestFailure or DbUpdateException or HttpRequestException or DbException)
+            { logger.LogWarning("Membership benefit background synchronization deferred."); }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
+        }
+    }
+}

@@ -21,8 +21,8 @@ public sealed class SurveyAccess(ICurrentActor actor, IContentMembershipBoundary
         EnsureParticipant(tenantId);
         var context = await membership.ResolveReaderAsync(tenantId, actor.AccountId!.Value, actor.CompanyId, ct);
         if (context is null || context.TenantId != tenantId || context.AccountId != actor.AccountId ||
-            context.CompanyId != actor.CompanyId || context.MembershipTierIds is null || context.OrganizationUnitIds is null ||
-            context.MembershipTierIds.Count > 1000 || context.OrganizationUnitIds.Count > 1000)
+            context.CompanyId != actor.CompanyId || context.MembershipPackageIds is null ||
+            context.MembershipPackageIds.Count > 1000)
             throw new ExternalDependencyUnavailableException();
         if (!context.ActiveMembership || !context.CompanyUsable) throw new ForbiddenException();
         return context;
@@ -34,9 +34,7 @@ public sealed class SurveyAccess(ICurrentActor actor, IContentMembershipBoundary
         {
             "ALL_MEMBERS" => true,
             "COMPANY" => a.AudienceId == reader.CompanyId,
-            "MEMBERSHIP_TIER" => reader.MembershipTierIds.Contains(a.AudienceId!.Value),
-            "ORGANIZATION_UNIT" => reader.OrganizationUnitsVerified
-                ? reader.OrganizationUnitIds.Contains(a.AudienceId!.Value) : throw new ExternalDependencyUnavailableException(),
+            "MEMBERSHIP_PACKAGE" => reader.MembershipPackageIds.Contains(a.AudienceId!.Value),
             _ => false
         });
 }

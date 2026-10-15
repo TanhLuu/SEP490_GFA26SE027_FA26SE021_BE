@@ -25,7 +25,9 @@ public sealed class UpdateProfileRequest
     public string DisplayName { get; init; } = "";
     public string? Phone { get; init; }
 }
-public sealed record RegisteredAccount(Guid AccountId, string Email, string DisplayName, string Status);
+public sealed record RegisteredAccount(Guid AccountId, string Email, string DisplayName, string Status,
+    string OnboardingRole = "BUSINESS_OWNER");
 public sealed record AccountProfile(Guid AccountId, string Email, string DisplayName, string? Phone,
-    string Status, DateTimeOffset? EmailVerifiedAt, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+    string Status, DateTimeOffset? EmailVerifiedAt, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
+    string? OnboardingRole = null);
 

@@ -11,12 +11,19 @@ namespace BizConnect.Notification.API.Security;
 public sealed class IamNotificationIdentity(HttpClient client, IConfiguration configuration, IWebHostEnvironment environment)
     : ITrustedNotificationIdentity
 {
+    public const string NotificationsHubPath = "/hubs/notifications";
+
     public async Task<ClaimsPrincipal?> Verify(HttpRequest request, CancellationToken ct)
     {
         // Internal producer authentication is independent: never forward a service credential/user token on this route to IAM.
         if (request.HttpContext.GetEndpoint()?.Metadata.GetOrderedMetadata<IAuthorizeData>()
-            .Any(rule => rule.Policy == InternalDeliveryAuthentication.Policy || rule.Policy == CompanyDeliveryAuthentication.Policy) == true) return null;
+            .Any(rule => rule.Policy == InternalDeliveryAuthentication.Policy || rule.Policy == CompanyDeliveryAuthentication.Policy
+                || rule.Policy == InAppProducerAuthorization.Policy) == true) return null;
         var header = request.Headers.Authorization;
+        // Browser WebSockets cannot send headers: the notifications hub alone accepts the SignalR access_token query.
+        if (header.Count == 0 && request.Path.StartsWithSegments(NotificationsHubPath) &&
+            request.Query.TryGetValue("access_token", out var queryToken) && queryToken.Count == 1)
+            header = "Bearer " + queryToken[0];
         if (header.Count != 1 || header[0] is not { Length: > 7 and <= 8192 } value ||
             !AuthenticationHeaderValue.TryParse(value, out var bearer) || !bearer.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase) ||
             string.IsNullOrWhiteSpace(bearer.Parameter) || bearer.Parameter.Any(char.IsWhiteSpace)) return null;

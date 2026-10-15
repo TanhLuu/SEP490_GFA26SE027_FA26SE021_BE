@@ -1,4 +1,5 @@
 using BizConnect.BillingPayment.Application.Configuration;
+using BizConnect.BillingPayment.Application.Payments;
 using BizConnect.BillingPayment.Domain.Entities;
 using BizConnect.BillingPayment.Domain.Enums;
 using BizConnect.BillingPayment.Infrastructure.Persistence;
@@ -6,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.BillingPayment.Infrastructure.Configuration;
 
-public sealed class BillingConfigurationStore(BillingPaymentDbContext db) : IBillingConfigurationStore
+public sealed class BillingConfigurationStore(BillingPaymentDbContext db, IPaymentProviderSelection? selection = null) : IBillingConfigurationStore
 {
     public Task<T> InTenantTransactionAsync<T>(Guid tenant, Func<Task<T>> operation, CancellationToken ct) =>
         BillingTransactions.RunAsync(db,BillingTransactions.TenantKey(tenant),operation,ct);
@@ -24,8 +25,12 @@ public sealed class BillingConfigurationStore(BillingPaymentDbContext db) : IBil
         var total=await query.CountAsync(ct);
         return new(await query.OrderByDescending(x=>x.EffectiveFrom).ThenBy(x=>x.ChargeRuleId).Skip((page-1)*size).Take(size).ToArrayAsync(ct),page,size,total);
     }
-    public Task<PaymentChannel?> MoMoChannelAsync(CancellationToken ct) =>
-        db.PaymentChannels.AsNoTracking().SingleOrDefaultAsync(x=>x.Code=="MOMO" && x.ProviderCode==PaymentProvider.MOMO && x.ChannelType==PaymentChannelType.ONLINE_GATEWAY,ct);
+    public Task<PaymentChannel?> CanonicalChannelAsync(CancellationToken ct) =>
+        Payments.PaymentChannels.CanonicalAsync(db, selection?.Canonical ?? PaymentProvider.PAYOS, ct);
+    public async Task<IReadOnlyList<PaymentChannel>> ChannelsAsync(CancellationToken ct) =>
+        await db.PaymentChannels.AsNoTracking().OrderBy(x => x.Code).ToArrayAsync(ct);
+    public Task<PaymentChannel?> ChannelByIdAsync(Guid id, CancellationToken ct) =>
+        db.PaymentChannels.AsNoTracking().SingleOrDefaultAsync(x => x.PaymentChannelId == id, ct);
     public Task<TenantPaymentConfiguration?> ConfigurationAsync(Guid id,Guid tenant,CancellationToken ct) =>
         db.TenantPaymentConfigurations.SingleOrDefaultAsync(x=>x.TenantPaymentConfigurationId==id && x.TenantId==tenant,ct);
     public async Task<Page<TenantPaymentConfiguration>> ConfigurationsAsync(Guid tenant,ActiveStatus? status,int page,int size,CancellationToken ct)
@@ -35,8 +40,8 @@ public sealed class BillingConfigurationStore(BillingPaymentDbContext db) : IBil
         var total=await query.CountAsync(ct);
         return new(await query.OrderByDescending(x=>x.CreatedAt).ThenBy(x=>x.TenantPaymentConfigurationId).Skip((page-1)*size).Take(size).ToArrayAsync(ct),page,size,total);
     }
-    public async Task<IReadOnlyList<TenantPaymentConfiguration>> DefaultsAsync(Guid tenant,Guid channel,CancellationToken ct) =>
-        await db.TenantPaymentConfigurations.Where(x=>x.TenantId==tenant && x.PaymentChannelId==channel && x.Status==ActiveStatus.ACTIVE && x.IsDefault).ToArrayAsync(ct);
+    public async Task<IReadOnlyList<TenantPaymentConfiguration>> DefaultsAsync(Guid tenant,CancellationToken ct) =>
+        await db.TenantPaymentConfigurations.Where(x=>x.TenantId==tenant && x.Status==ActiveStatus.ACTIVE && x.IsDefault).ToArrayAsync(ct);
     public void AddRule(ChargeRule rule)=>db.ChargeRules.Add(rule);
     public void AddConfiguration(TenantPaymentConfiguration c)=>db.TenantPaymentConfigurations.Add(c);
     public async Task SaveAsync(CancellationToken ct)=>await db.SaveChangesAsync(ct);

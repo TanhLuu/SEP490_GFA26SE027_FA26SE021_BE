@@ -73,34 +73,6 @@ public sealed class TenantWorkspaceService(
         return MapBranding(branding);
     }
 
-    public async Task<IReadOnlyList<TenantSettingResponse>> GetSettingsAsync(
-        Guid tenantId,
-        CancellationToken cancellationToken)
-    {
-        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.SettingRead);
-        await operationalGate.EnsureAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
-        var settings = await repository.GetSettingsAsync(tenantId, cancellationToken);
-        return settings.Select(MapSetting).ToArray();
-    }
-
-    public async Task<TenantSettingResponse> UpsertSettingAsync(
-        Guid tenantId,
-        string key,
-        UpsertTenantSettingRequest request,
-        CancellationToken cancellationToken)
-    {
-        accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.SettingUpdate);
-        await operationalGate.EnsureAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
-        TenantFeaturePreferences.EnsureGenericKeyAllowed(key);
-        var setting = await repository.UpsertSettingAsync(
-            tenantId,
-            key,
-            request.Value,
-            request.ValueType,
-            timeProvider.GetUtcNow(),
-            cancellationToken);
-        return MapSetting(setting);
-    }
 
     private static TenantProfileResponse MapProfile(TenantProfile profile) =>
         new(
@@ -129,11 +101,4 @@ public sealed class TenantWorkspaceService(
             branding.SecondaryColor,
             branding.UpdatedAt);
 
-    private static TenantSettingResponse MapSetting(TenantSetting setting) =>
-        new(
-            setting.TenantSettingId,
-            setting.SettingKey,
-            setting.SettingValue,
-            setting.ValueType,
-            setting.UpdatedAt);
 }

@@ -61,7 +61,7 @@ public sealed class InvoiceRulesTests
         Assert.Throws<InvoicePolicyException>(() => InvoiceRules.Transition(paid.Invoice, InvoiceStatus.OVERDUE, 0, Now, ActorType.SYSTEM, null, null));
         var future = Draft(Now.AddDays(1)); InvoiceRules.Transition(future.Invoice, InvoiceStatus.ISSUED, 0, Now, ActorType.SYSTEM, null, null);
         Assert.Throws<InvoicePolicyException>(() => InvoiceRules.Transition(future.Invoice, InvoiceStatus.OVERDUE, 0, Now, ActorType.SYSTEM, null, null));
-        foreach (var target in new[] { InvoiceStatus.DRAFT, InvoiceStatus.PAID, InvoiceStatus.PARTIALLY_PAID, InvoiceStatus.REFUNDED })
+        foreach (var target in new[] { InvoiceStatus.DRAFT, InvoiceStatus.PAID, InvoiceStatus.PARTIALLY_PAID })
             Assert.Throws<InvoicePolicyException>(() => InvoiceRules.Transition(future.Invoice, target, 0, Now, ActorType.SYSTEM, null, null));
         Assert.Equal("INVOICE_VERSION_CONFLICT", Assert.Throws<InvoicePolicyException>(() =>
             InvoiceRules.Transition(future.Invoice, InvoiceStatus.VOID, 1, Now, ActorType.SYSTEM, null, null)).Code);

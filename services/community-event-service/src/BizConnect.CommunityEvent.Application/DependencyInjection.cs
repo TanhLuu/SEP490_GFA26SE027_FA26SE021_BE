@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<Events.EventFeeInboxProcessor>();
         services.AddScoped<CheckIn.AttendanceRecorder>();
         services.AddScoped<CheckIn.CheckInAccess>();
+        services.TryAddSingleton<CheckIn.IVenueCodeKey, CheckIn.UnavailableVenueCodeKey>();
         services.TryAddScoped<Events.IEventParticipantBoundary, Events.UnavailableEventBoundary>();
         services.TryAddScoped<Events.IEventFeeConfigurationBoundary, Events.UnavailableEventBoundary>();
         services.TryAddScoped<Voting.IVotingFeatureGate, Voting.UnavailableVotingBoundary>();

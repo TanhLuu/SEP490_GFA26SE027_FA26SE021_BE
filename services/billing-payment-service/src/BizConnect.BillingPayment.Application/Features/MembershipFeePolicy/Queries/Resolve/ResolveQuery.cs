@@ -6,4 +6,4 @@ namespace BizConnect.BillingPayment.Application.Features.MembershipFeePolicy.Que
 
 public sealed record ResolveQuery(
     Guid TenantId,
-    Guid MembershipTierId) : IQuery<MembershipFeePolicyResult>;
+    Guid MembershipPackageId) : IQuery<MembershipFeePolicyResult>;

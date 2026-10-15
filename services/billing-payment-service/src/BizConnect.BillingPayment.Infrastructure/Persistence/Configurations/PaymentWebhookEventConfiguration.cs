@@ -10,7 +10,7 @@ public sealed class PaymentWebhookEventConfiguration : IEntityTypeConfiguration<
     {
         builder.ToTable("PaymentWebhookEvent", table =>
         {
-            table.HasCheckConstraint("CK_PaymentWebhookEvent_provider_code", "\"provider_code\" IN ('MOMO')");
+            table.HasCheckConstraint("CK_PaymentWebhookEvent_provider_code", "\"provider_code\" IN ('PAYOS')");
             table.HasCheckConstraint("CK_PaymentWebhookEvent_status", "\"status\" IN ('RECEIVED', 'PROCESSED', 'REJECTED', 'FAILED')");
         });
         builder.HasKey(entity => entity.PaymentWebhookEventId);

@@ -59,13 +59,6 @@ public sealed class BillingDeliveryWorker(string lane, IServiceScopeFactory scop
             var count = await scope.ServiceProvider.GetRequiredService<IReminderProcessor>().RunAsync(batch, ct);
             logger.LogInformation("Reminder poll completed. Enqueued={Enqueued}", count);
         }
-        else if (lane == "Reconciliation")
-        {
-            // No approved business cadence defaults: explicit interval/lookback are mandatory when enabled.
-            var ran = await scope.ServiceProvider.GetRequiredService<IReconciliationScheduler>().RunAsync(
-                Number(section["IntervalSeconds"], 0, 60, 86400), Number(section["LookbackSeconds"], 0, 60, 31 * 86400), ct);
-            logger.LogInformation("Scheduled reconciliation evaluated. LockAcquired={LockAcquired}", ran);
-        }
         else throw new BillingException(400, "INVALID_WORKER_LANE");
     }
     private static int Number(string? text, int fallback, int min, int max)
@@ -74,5 +67,5 @@ public sealed class BillingDeliveryWorker(string lane, IServiceScopeFactory scop
         BillingActor.Require(n >= min && n <= max, 400, "INVALID_WORKER_CONFIGURATION"); return n;
     }
     private static string SafeCode(string code) => code is "BROKER_TRANSPORT_NOT_CONFIGURED" or "INVALID_WORKER_CONFIGURATION" or
-        "INVALID_RECONCILIATION_SCHEDULE" or "MOMO_SECRETS_NOT_CONFIGURED" ? code : "WORKER_OPERATION_FAILED";
+        "PAYOS_CREDENTIAL_NOT_CONFIGURED" ? code : "WORKER_OPERATION_FAILED";
 }

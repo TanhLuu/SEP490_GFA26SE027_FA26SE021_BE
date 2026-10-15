@@ -62,7 +62,7 @@ public sealed class PostgresEmailDeliveryStore(NotificationDbContext db, TimePro
             SourceObjectType = "EmailTemplateVersion", SourceObjectId = claim.TemplateVersionId, CreatedAt = now };
         // AccountId is caller-supplied logical identity, never a fabricated account or an IAM lookup. No address/body is stored.
         var recipient = new NotificationRecipient { NotificationRecipientId = Guid.NewGuid(), NotificationId = notification.NotificationId,
-            AccountId = claim.RecipientAccountId, CreatedAt = now };
+            AccountId = claim.RecipientAccountId ?? throw new InvalidOperationException("Recipient account is required."), CreatedAt = now };
         var attempt = new DeliveryAttempt { DeliveryAttemptId = Guid.NewGuid(), NotificationRecipientId = recipient.NotificationRecipientId,
             Channel = NotificationChannel.EMAIL, NotificationProviderId = claim.ProviderId, AttemptNo = 1, AttemptedAt = now };
         db.Notifications.Add(notification); db.NotificationRecipients.Add(recipient); db.DeliveryAttempts.Add(attempt);

@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BizConnect.B2BNetworking.API.Controllers;
 
 public sealed record CreateMeetingInput([Required, MaxLength(250)] string Title, string? Description, [Required] string MeetingType,
-    string? LocationText, string? MeetingUrl, DateTimeOffset StartsAt, DateTimeOffset EndsAt, [Required] IReadOnlyList<ParticipantIdentity> InvitedParticipants);
+    string? LocationText, string? MeetingUrl, DateTimeOffset StartsAt, DateTimeOffset EndsAt, [Required] IReadOnlyList<ParticipantIdentity> InvitedParticipants, Guid? TenantId = null);
 public sealed record RescheduleMeetingInput([Required] long? ExpectedVersion, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
 public sealed record MeetingVersionInput([Required] long? ExpectedVersion);
 public sealed record AddMeetingParticipantInput(Guid CompanyId, Guid AccountId);
@@ -18,7 +18,7 @@ public sealed class MeetingsController(ISender sender) : ControllerBase
     public async Task<ActionResult<MeetingView>> Create(Guid companyId, Guid connectionId, CreateMeetingInput input, CancellationToken ct)
     {
         var result = await sender.Send(new CreateMeetingCommand(companyId, connectionId, input.Title, input.Description,
-            input.MeetingType, input.LocationText, input.MeetingUrl, input.StartsAt, input.EndsAt, input.InvitedParticipants), ct);
+            input.MeetingType, input.LocationText, input.MeetingUrl, input.StartsAt, input.EndsAt, input.InvitedParticipants, input.TenantId), ct);
         return StatusCode(StatusCodes.Status201Created, result);
     }
     [HttpGet("meetings")]

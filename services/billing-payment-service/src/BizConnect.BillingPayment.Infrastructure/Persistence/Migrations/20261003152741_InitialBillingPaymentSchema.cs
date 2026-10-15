@@ -134,7 +134,7 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                 {
                     table.PrimaryKey("PK_PaymentChannel", x => x.payment_channel_id);
                     table.CheckConstraint("CK_PaymentChannel_channel_type", "\"channel_type\" IN ('ONLINE_GATEWAY')");
-                    table.CheckConstraint("CK_PaymentChannel_provider_code", "\"provider_code\" IN ('MOMO')");
+                    table.CheckConstraint("CK_PaymentChannel_provider_code", "\"provider_code\" IN ('PAYOS')");
                     table.CheckConstraint("CK_PaymentChannel_status", "\"status\" IN ('ACTIVE', 'INACTIVE')");
                 });
 
@@ -155,7 +155,7 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_PaymentWebhookEvent", x => x.payment_webhook_event_id);
-                    table.CheckConstraint("CK_PaymentWebhookEvent_provider_code", "\"provider_code\" IN ('MOMO')");
+                    table.CheckConstraint("CK_PaymentWebhookEvent_provider_code", "\"provider_code\" IN ('PAYOS')");
                     table.CheckConstraint("CK_PaymentWebhookEvent_status", "\"status\" IN ('RECEIVED', 'PROCESSED', 'REJECTED', 'FAILED')");
                 });
 
@@ -175,7 +175,7 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                 {
                     table.PrimaryKey("PK_ReconciliationBatch", x => x.reconciliation_batch_id);
                     table.CheckConstraint("CK_ReconciliationBatch_period", "\"period_end\" > \"period_start\"");
-                    table.CheckConstraint("CK_ReconciliationBatch_provider_code", "\"provider_code\" IN ('MOMO')");
+                    table.CheckConstraint("CK_ReconciliationBatch_provider_code", "\"provider_code\" IN ('PAYOS')");
                     table.CheckConstraint("CK_ReconciliationBatch_status", "\"status\" IN ('OPEN', 'MATCHED', 'NEED_REVIEW', 'CLOSED')");
                 });
 

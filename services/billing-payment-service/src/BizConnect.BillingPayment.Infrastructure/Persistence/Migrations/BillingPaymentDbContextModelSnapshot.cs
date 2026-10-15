@@ -278,7 +278,7 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_Invoice_source_type", "\"source_type\" IN ('PLATFORM_SUBSCRIPTION', 'MEMBERSHIP_FEE', 'EVENT_FEE')");
 
-                            t.HasCheckConstraint("CK_Invoice_status", "\"status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'VOID', 'REFUNDED')");
+                            t.HasCheckConstraint("CK_Invoice_status", "\"status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'VOID')");
                         });
                 });
 
@@ -377,9 +377,84 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_InvoiceStatusHistory_changed_by_type", "\"changed_by_type\" IN ('SYSTEM', 'ACCOUNT', 'PROVIDER')");
 
-                            t.HasCheckConstraint("CK_InvoiceStatusHistory_from_status", "\"from_status\" IS NULL OR \"from_status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'VOID', 'REFUNDED')");
+                            t.HasCheckConstraint("CK_InvoiceStatusHistory_from_status", "\"from_status\" IS NULL OR \"from_status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'VOID')");
 
-                            t.HasCheckConstraint("CK_InvoiceStatusHistory_to_status", "\"to_status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'VOID', 'REFUNDED')");
+                            t.HasCheckConstraint("CK_InvoiceStatusHistory_to_status", "\"to_status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'VOID')");
+                        });
+                });
+
+            modelBuilder.Entity("BizConnect.BillingPayment.Domain.Entities.MerchantCredential", b =>
+                {
+                    b.Property<Guid>("MerchantCredentialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("merchant_credential_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<byte[]>("CredentialCiphertext")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("credential_ciphertext");
+
+                    b.Property<string>("CredentialKeyVersion")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("credential_key_version");
+
+                    b.Property<bool>("IsCurrent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_current");
+
+                    b.Property<string>("MerchantId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("merchant_id");
+
+                    b.Property<Guid>("PaymentChannelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payment_channel_id");
+
+                    b.Property<string>("ProviderCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("provider_code");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_id");
+
+                    b.Property<string>("ScopeType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("scope_type");
+
+                    b.Property<Guid?>("TenantPaymentConfigurationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_payment_configuration_id");
+
+                    b.HasKey("MerchantCredentialId");
+
+                    b.HasIndex("PaymentChannelId");
+
+                    b.HasIndex("TenantPaymentConfigurationId");
+
+                    b.HasIndex("ScopeType", "ScopeId", "PaymentChannelId")
+                        .IsUnique()
+                        .HasFilter("is_current = TRUE");
+
+                    b.ToTable("MerchantCredential", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MerchantCredential_ciphertext", "octet_length(credential_ciphertext) >= 30");
+
+                            t.HasCheckConstraint("CK_MerchantCredential_provider", "provider_code IN ('PAYOS')");
+
+                            t.HasCheckConstraint("CK_MerchantCredential_scope", "(scope_type = 'PLATFORM' AND scope_id = '00000000-0000-0000-0000-000000000000' AND tenant_payment_configuration_id IS NULL) OR (scope_type = 'TENANT' AND scope_id <> '00000000-0000-0000-0000-000000000000' AND tenant_payment_configuration_id IS NOT NULL)");
                         });
                 });
 
@@ -527,7 +602,7 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_PaymentChannel_channel_type", "\"channel_type\" IN ('ONLINE_GATEWAY')");
 
-                            t.HasCheckConstraint("CK_PaymentChannel_provider_code", "\"provider_code\" IN ('MOMO')");
+                            t.HasCheckConstraint("CK_PaymentChannel_provider_code", "\"provider_code\" IN ('PAYOS')");
 
                             t.HasCheckConstraint("CK_PaymentChannel_status", "\"status\" IN ('ACTIVE', 'INACTIVE')");
                         });
@@ -559,6 +634,10 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("InvoiceId")
                         .HasColumnType("uuid")
                         .HasColumnName("invoice_id");
+
+                    b.Property<Guid?>("MerchantCredentialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("merchant_credential_id");
 
                     b.Property<Guid>("PaymentChannelId")
                         .HasColumnType("uuid")
@@ -593,6 +672,8 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("InvoiceId");
+
+                    b.HasIndex("MerchantCredentialId");
 
                     b.HasIndex("PaymentChannelId");
 
@@ -722,7 +803,7 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_PaymentTransaction_status", "\"status\" IN ('PENDING', 'SUCCEEDED', 'FAILED', 'REVERSED')");
 
-                            t.HasCheckConstraint("CK_PaymentTransaction_transaction_type", "\"transaction_type\" IN ('PAYMENT', 'REFUND')");
+                            t.HasCheckConstraint("CK_PaymentTransaction_transaction_type", "\"transaction_type\" IN ('PAYMENT')");
                         });
                 });
 
@@ -780,7 +861,7 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
 
                     b.ToTable("PaymentWebhookEvent", null, t =>
                         {
-                            t.HasCheckConstraint("CK_PaymentWebhookEvent_provider_code", "\"provider_code\" IN ('MOMO')");
+                            t.HasCheckConstraint("CK_PaymentWebhookEvent_provider_code", "\"provider_code\" IN ('PAYOS')");
 
                             t.HasCheckConstraint("CK_PaymentWebhookEvent_status", "\"status\" IN ('RECEIVED', 'PROCESSED', 'REJECTED', 'FAILED')");
                         });
@@ -825,168 +906,6 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Receipt", (string)null);
-                });
-
-            modelBuilder.Entity("BizConnect.BillingPayment.Domain.Entities.ReconciliationBatch", b =>
-                {
-                    b.Property<Guid>("ReconciliationBatchId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("reconciliation_batch_id");
-
-                    b.Property<DateTimeOffset?>("ClosedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("closed_at");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<DateTimeOffset>("PeriodEnd")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("period_end");
-
-                    b.Property<DateTimeOffset>("PeriodStart")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("period_start");
-
-                    b.Property<string>("ProviderCode")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("provider_code");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
-                    b.HasKey("ReconciliationBatchId");
-
-                    b.ToTable("ReconciliationBatch", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_ReconciliationBatch_period", "\"period_end\" > \"period_start\"");
-
-                            t.HasCheckConstraint("CK_ReconciliationBatch_provider_code", "\"provider_code\" IN ('MOMO')");
-
-                            t.HasCheckConstraint("CK_ReconciliationBatch_status", "\"status\" IN ('OPEN', 'MATCHED', 'NEED_REVIEW', 'CLOSED')");
-                        });
-                });
-
-            modelBuilder.Entity("BizConnect.BillingPayment.Domain.Entities.ReconciliationItem", b =>
-                {
-                    b.Property<Guid>("ReconciliationItemId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("reconciliation_item_id");
-
-                    b.Property<string>("MatchStatus")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("match_status");
-
-                    b.Property<string>("Note")
-                        .HasColumnType("text")
-                        .HasColumnName("note");
-
-                    b.Property<Guid?>("PaymentTransactionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("payment_transaction_id");
-
-                    b.Property<decimal>("ProviderAmount")
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("provider_amount");
-
-                    b.Property<string>("ProviderTransactionId")
-                        .IsRequired()
-                        .HasMaxLength(180)
-                        .HasColumnType("character varying(180)")
-                        .HasColumnName("provider_transaction_id");
-
-                    b.Property<Guid>("ReconciliationBatchId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("reconciliation_batch_id");
-
-                    b.Property<decimal?>("SystemAmount")
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("system_amount");
-
-                    b.HasKey("ReconciliationItemId");
-
-                    b.HasIndex("PaymentTransactionId");
-
-                    b.HasIndex("ReconciliationBatchId");
-
-                    b.ToTable("ReconciliationItem", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_ReconciliationItem_amounts", "\"provider_amount\" >= 0 AND (\"system_amount\" IS NULL OR \"system_amount\" >= 0)");
-
-                            t.HasCheckConstraint("CK_ReconciliationItem_match_status", "\"match_status\" IN ('MATCHED', 'MISSING_SYSTEM', 'MISSING_PROVIDER', 'AMOUNT_MISMATCH')");
-                        });
-                });
-
-            modelBuilder.Entity("BizConnect.BillingPayment.Domain.Entities.Refund", b =>
-                {
-                    b.Property<Guid>("RefundId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("refund_id");
-
-                    b.Property<decimal>("Amount")
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("amount");
-
-                    b.Property<DateTimeOffset?>("CompletedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("completed_at");
-
-                    b.Property<Guid>("InvoiceId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("invoice_id");
-
-                    b.Property<Guid>("OriginalTransactionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("original_transaction_id");
-
-                    b.Property<string>("ProviderRefundId")
-                        .HasMaxLength(180)
-                        .HasColumnType("character varying(180)")
-                        .HasColumnName("provider_refund_id");
-
-                    b.Property<string>("Reason")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("reason");
-
-                    b.Property<DateTimeOffset>("RequestedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("requested_at");
-
-                    b.Property<Guid>("RequestedByAccountId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("requested_by_account_id");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
-                    b.HasKey("RefundId");
-
-                    b.HasIndex("InvoiceId");
-
-                    b.HasIndex("OriginalTransactionId");
-
-                    b.HasIndex("ProviderRefundId")
-                        .IsUnique()
-                        .HasFilter("\"provider_refund_id\" IS NOT NULL");
-
-                    b.ToTable("Refund", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_Refund_amount", "\"amount\" > 0");
-
-                            t.HasCheckConstraint("CK_Refund_status", "\"status\" IN ('REQUESTED', 'APPROVED', 'PROCESSING', 'SUCCEEDED', 'FAILED', 'REJECTED')");
-                        });
                 });
 
             modelBuilder.Entity("BizConnect.BillingPayment.Domain.Entities.TenantPaymentConfiguration", b =>
@@ -1084,6 +1003,20 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("BizConnect.BillingPayment.Domain.Entities.MerchantCredential", b =>
+                {
+                    b.HasOne("BizConnect.BillingPayment.Domain.Entities.PaymentChannel", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentChannelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BizConnect.BillingPayment.Domain.Entities.TenantPaymentConfiguration", null)
+                        .WithMany()
+                        .HasForeignKey("TenantPaymentConfigurationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("BizConnect.BillingPayment.Domain.Entities.PaymentAllocation", b =>
                 {
                     b.HasOne("BizConnect.BillingPayment.Domain.Entities.Invoice", null)
@@ -1106,6 +1039,11 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         .HasForeignKey("InvoiceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("BizConnect.BillingPayment.Domain.Entities.MerchantCredential", null)
+                        .WithMany()
+                        .HasForeignKey("MerchantCredentialId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("BizConnect.BillingPayment.Domain.Entities.PaymentChannel", null)
                         .WithMany()
@@ -1153,35 +1091,6 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                     b.HasOne("BizConnect.BillingPayment.Domain.Entities.PaymentTransaction", null)
                         .WithMany()
                         .HasForeignKey("PaymentTransactionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("BizConnect.BillingPayment.Domain.Entities.ReconciliationItem", b =>
-                {
-                    b.HasOne("BizConnect.BillingPayment.Domain.Entities.PaymentTransaction", null)
-                        .WithMany()
-                        .HasForeignKey("PaymentTransactionId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("BizConnect.BillingPayment.Domain.Entities.ReconciliationBatch", null)
-                        .WithMany()
-                        .HasForeignKey("ReconciliationBatchId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("BizConnect.BillingPayment.Domain.Entities.Refund", b =>
-                {
-                    b.HasOne("BizConnect.BillingPayment.Domain.Entities.Invoice", null)
-                        .WithMany()
-                        .HasForeignKey("InvoiceId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("BizConnect.BillingPayment.Domain.Entities.PaymentTransaction", null)
-                        .WithMany()
-                        .HasForeignKey("OriginalTransactionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -25,3 +25,13 @@ class GetTokenUsageQuery:
 @dataclass(frozen=True, slots=True)
 class GetStatisticsQuery:
     pass
+
+
+@dataclass(frozen=True, slots=True)
+class ListAdaptersQuery:
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class AvailableModelsQuery:
+    provider_code: str

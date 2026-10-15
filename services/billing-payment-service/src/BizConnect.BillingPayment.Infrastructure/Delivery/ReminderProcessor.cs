@@ -31,7 +31,7 @@ public sealed class ReminderProcessor(BillingPaymentDbContext db, TimeProvider c
             var count = 0;
             foreach (var reminder in reminders)
             {
-                // Share invoice lock with settlement/refund: the outstanding snapshot and enqueue commit atomically.
+                // Share invoice lock with settlement: the outstanding snapshot and enqueue commit atomically.
                 await BillingTransactions.LockAsync(db, "billing-invoice:" + reminder.InvoiceId.ToString("D"), ct);
                 var invoice = await db.Invoices.SingleAsync(x => x.InvoiceId == reminder.InvoiceId, ct);
                 if (!DeliveryRules.ReminderEligible(invoice, reminder, now)) { reminder.Status = ReminderStatus.CANCELLED; continue; }

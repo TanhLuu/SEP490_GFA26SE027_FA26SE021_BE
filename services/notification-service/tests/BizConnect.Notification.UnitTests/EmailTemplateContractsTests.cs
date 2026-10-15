@@ -22,8 +22,8 @@ public sealed class EmailTemplateContractsTests
     [Theory]
     [InlineData("EMAIL_VERIFICATION")]
     [InlineData("PASSWORD_RESET")]
-    [InlineData("ASSOCIATION_STAFF_INVITATION")]
     [InlineData("ASSOCIATION_ADMIN_WELCOME")]
+    [InlineData("ASSOCIATION_STAFF_WELCOME")]
     [InlineData("MEMBERSHIP_INVITATION")]
     public async Task System_email_selects_template_and_replays_without_language_configuration(string code)
     {
@@ -54,6 +54,8 @@ public sealed class EmailTemplateContractsTests
     private static EmailVariable[] Variables(string code) => code switch
     {
         "ASSOCIATION_ADMIN_WELCOME" => [new("actionUrl", "https://app.example.test/login"), new("temporaryPassword", "Temporary1!")],
+        "ASSOCIATION_STAFF_WELCOME" => [new("actionUrl", "https://app.example.test/login"), new("temporaryPassword", "Temporary1!"),
+            new("roleName", "Nhân sự sự kiện"), new("inviterDisplayName", "Quản trị hiệp hội")],
         "MEMBERSHIP_INVITATION" => [new("actionUrl", "https://app.example.test/invitations"), new("companyName", "Company")],
         _ => [new("actionUrl", "https://app.example.test/action"), new("expiresAt", "2030-01-01T00:00:00Z")]
     };
@@ -80,6 +82,7 @@ public sealed class EmailTemplateContractsTests
             var body = code switch
             {
                 "ASSOCIATION_ADMIN_WELCOME" => "{{temporaryPassword}} {{actionUrl}}",
+                "ASSOCIATION_STAFF_WELCOME" => "{{roleName}} {{temporaryPassword}} {{actionUrl}}",
                 "MEMBERSHIP_INVITATION" => "{{companyName}} {{actionUrl}}",
                 _ => "{{actionUrl}} {{expiresAt}}"
             };

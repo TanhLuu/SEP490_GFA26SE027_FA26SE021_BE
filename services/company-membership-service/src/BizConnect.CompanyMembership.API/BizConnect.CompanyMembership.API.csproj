@@ -15,7 +15,6 @@
   <ItemGroup>
     <Protobuf Include="..\..\..\..\contracts\grpc\company\v1\membership_context.proto" GrpcServices="Server" Link="Protos\membership_context.proto" />
     <Protobuf Include="..\..\..\..\contracts\grpc\company\v1\b2b_company_directory.proto" GrpcServices="Server" Link="Protos\b2b_company_directory.proto" />
-    <Protobuf Include="..\..\..\..\contracts\grpc\company\v1\company_engagement_source.proto" GrpcServices="Server" Link="Protos\company_engagement_source.proto" />
     <Protobuf Include="..\..\..\..\contracts\grpc\insights\v1\audit_sync.proto" GrpcServices="Server" Link="Protos\audit_sync.proto" />
   </ItemGroup>
 </Project>

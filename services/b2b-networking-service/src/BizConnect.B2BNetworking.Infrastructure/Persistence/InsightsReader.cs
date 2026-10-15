@@ -7,7 +7,6 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence;
 public sealed class InsightsReader(B2BNetworkingDbContext db):IInsightsReader {
  private const string Producer="b2b-networking-service";
  private static Guid EvidenceId(string channel,Guid source,Guid? tenant)=>new(SHA256.HashData(Encoding.UTF8.GetBytes($"{Producer}:{channel}:{source:D}:{tenant}" )).AsSpan(0,16));
- private static DateTimeOffset Micro(DateTimeOffset value)=>new(value.UtcTicks/10*10,TimeSpan.Zero);
  private static InsightEvidence Evidence(string channel,Guid source,Guid? tenant,string category,string action,string resource,Guid resourceId,DateTimeOffset at,Guid? actor=null)=>new(EvidenceId(channel,source,tenant),Producer,$"{Producer}.{channel}.v1",1,tenant,category,action,resource,resourceId,"SUCCESS",actor,null,at);
  // Cursor is the ORIGINAL owner UUID, never a timestamp/lookback. A full bounded
  // scan is replayed each operator cycle; late commits are picked up next cycle.
@@ -24,7 +23,6 @@ public sealed class InsightsReader(B2BNetworkingDbContext db):IInsightsReader {
   Add("OUTCOMES",await db.ConnectionOutcomes.CountAsync(x=>contexts.Contains(x.ConnectionId)&&x.ReportedAt>=start&&x.ReportedAt<end,ct));
   if(current){
    Add("BUSINESS_NEEDS",await db.BusinessNeeds.CountAsync(x=>db.BusinessNeedScopes.Any(s=>s.BusinessNeedId==x.BusinessNeedId&&s.TenantId==tenant),ct));
-   Add("TRADE_OPPORTUNITIES",await db.TradeOpportunities.CountAsync(x=>x.TenantId==tenant,ct));
    Add("CONNECTIONS",await db.Connections.CountAsync(x=>contexts.Contains(x.ConnectionId)&&x.Status=="CONNECTED",ct));
    Add("MEETINGS",await db.Meetings.CountAsync(x=>contexts.Contains(x.ConnectionId),ct));
   }

@@ -58,7 +58,7 @@ public sealed class IamBillingIdentityVerifier(HttpClient http, IConfiguration c
         if (scopeType.Length == 0) scopeType = "PLATFORM";
         Guid? scopeId = null;
         if (scopeType == "PLATFORM") { if (scopeText.Length != 0) return null; }
-        else if (scopeType is "TENANT" or "COMPANY" or "UNIT" && Guid.TryParse(scopeText, out var selected) && selected != Guid.Empty) scopeId = selected;
+        else if (scopeType is "TENANT" or "COMPANY" && Guid.TryParse(scopeText, out var selected) && selected != Guid.Empty) scopeId = selected;
         else return null;
 
         try

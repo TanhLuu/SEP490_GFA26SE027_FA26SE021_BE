@@ -26,18 +26,11 @@ class Settings(BaseSettings):
     connection_string: SecretStr | None = Field(
         default=None, validation_alias="ConnectionStrings__DefaultConnection"
     )
-    development_seed_enabled: bool = Field(
-        default=False, validation_alias="DevelopmentSeed__Enabled"
-    )
     grpc_enabled: bool = Field(default=False, validation_alias="AI_GRPC_ENABLED")
     grpc_tls_cert_path: str | None = Field(default=None, validation_alias="AI_GRPC_TLS_CERT_PATH")
     grpc_tls_key_path: str | None = Field(default=None, validation_alias="AI_GRPC_TLS_KEY_PATH")
     grpc_allow_development_http: bool = Field(default=False, validation_alias="AI_GRPC_ALLOW_DEVELOPMENT_HTTP")
     grpc_port: int = Field(default=5900, ge=1, le=65535, validation_alias="AI_GRPC_PORT")
-    dev_ollama_enabled: bool = Field(default=False, validation_alias="AI_DEV_OLLAMA_ENABLED")
-    dev_ollama_base_url: str | None = Field(default=None, max_length=512, repr=False, validation_alias="AI_DEV_OLLAMA_BASE_URL")
-    dev_ollama_model: str | None = Field(default=None, max_length=128, validation_alias="AI_DEV_OLLAMA_MODEL")
-    dev_ollama_tenant_id: UUID | None = Field(default=None, validation_alias="AI_DEV_OLLAMA_TENANT_ID")
     provider_timeout_seconds: float = Field(
         default=30, ge=0.05, le=120, allow_inf_nan=False,
         validation_alias="AI_PROVIDER_TIMEOUT_SECONDS",
@@ -46,6 +39,12 @@ class Settings(BaseSettings):
     context_chunk_size_chars: int = Field(default=1200, ge=1, le=16000, validation_alias="AI_CONTEXT_CHUNK_SIZE_CHARS")
     context_chunk_overlap_chars: int = Field(default=150, ge=0, le=15999, validation_alias="AI_CONTEXT_CHUNK_OVERLAP_CHARS")
     rag_default_top_k: int = Field(default=5, ge=1, le=100, validation_alias="AI_RAG_DEFAULT_TOP_K")
+    rag_citation_excerpt_chars: int = Field(default=600, ge=1, le=16000, validation_alias="AI_RAG_CITATION_EXCERPT_CHARS")
+    rag_candidate_pool_size: int = Field(default=31, ge=1, le=31, validation_alias="AI_RAG_CANDIDATE_POOL_SIZE")
+    company_context_key_id: str = Field(default="", max_length=128, validation_alias="AI_COMPANY_CONTEXT_KEY_ID")
+    context_writer_service_subjects: str = Field(default="", max_length=10000, validation_alias="AI_CONTEXT_WRITER_SERVICE_SUBJECTS")
+    association_document_source_type: str = Field(default="", max_length=64, validation_alias="AI_ASSOCIATION_DOCUMENT_SOURCE_TYPE")
+    rag_semantic_min_score: float = Field(default=0.1, ge=-1, le=1, validation_alias="AI_RAG_SEMANTIC_MIN_SCORE")
     rag_max_top_k: int = Field(default=10, ge=1, le=100, validation_alias="AI_RAG_MAX_TOP_K")
     rag_max_context_chars: int = Field(default=8000, ge=1, le=24000, validation_alias="AI_RAG_MAX_CONTEXT_CHARS")
     match_max_profile_chars: int = Field(default=20000, ge=1, le=100000, validation_alias="AI_MATCH_MAX_PROFILE_CHARS")
@@ -58,6 +57,8 @@ class Settings(BaseSettings):
     assistant_max_output_chars: int = Field(default=4000, ge=1, le=8000, validation_alias="AI_ASSISTANT_MAX_OUTPUT_CHARS")
     engagement_max_input_chars: int = Field(default=12000, ge=1, le=24000, validation_alias="AI_ENGAGEMENT_MAX_INPUT_CHARS")
     engagement_max_rationale_chars: int = Field(default=3000, ge=1, le=8000, validation_alias="AI_ENGAGEMENT_MAX_RATIONALE_CHARS")
+    engagement_cache_seconds: int = Field(default=300, ge=0, le=86400, validation_alias="AI_ENGAGEMENT_CACHE_SECONDS")
+    engagement_max_output_tokens: int = Field(default=512, ge=64, le=4096, validation_alias="AI_ENGAGEMENT_MAX_OUTPUT_TOKENS")
     iam_issuer: str | None = Field(default=None, max_length=2048, validation_alias="AI_IAM_ISSUER")
     iam_audience: str | None = Field(default=None, max_length=256, validation_alias="AI_IAM_AUDIENCE")
     iam_expected_kid: str | None = Field(default=None, max_length=128, validation_alias="AI_IAM_EXPECTED_KID")
@@ -75,9 +76,17 @@ class Settings(BaseSettings):
     internal_max_body_bytes: int = Field(default=262144, ge=1024, le=4194304, validation_alias="AI_INTERNAL_MAX_BODY_BYTES")
     document_upload_max_bytes: int = Field(default=10485760, ge=1024, le=20971520, validation_alias="AI_DOCUMENT_UPLOAD_MAX_BYTES")
     document_pdf_max_pages: int = Field(default=200, ge=1, le=500, validation_alias="AI_DOCUMENT_PDF_MAX_PAGES")
+    # Association knowledge documents (AA uploads): own type allowlist and page budget.
+    association_document_max_pages: int = Field(default=15, ge=1, le=500, validation_alias="AI_ASSOCIATION_DOCUMENT_MAX_PAGES")
+    # Page estimate for formats without fixed pages (TXT, DOCX): characters per page.
+    document_chars_per_page: int = Field(default=3000, ge=500, le=20000, validation_alias="AI_DOCUMENT_CHARS_PER_PAGE")
     document_docx_max_entries: int = Field(default=1000, ge=2, le=2000, validation_alias="AI_DOCUMENT_DOCX_MAX_ENTRIES")
     document_docx_max_uncompressed_bytes: int = Field(default=52428800, ge=1024, le=104857600, validation_alias="AI_DOCUMENT_DOCX_MAX_UNCOMPRESSED_BYTES")
     document_docx_max_compression_ratio: float = Field(default=100, ge=1, le=200, allow_inf_nan=False, validation_alias="AI_DOCUMENT_DOCX_MAX_COMPRESSION_RATIO")
+    # Deployment-owned envelope keys for administrator-entered provider API keys.
+    # JSON object {"<version>": "<base64 32-byte key>"}; values never logged or echoed.
+    credential_current_key_version: str | None = Field(default=None, max_length=50, validation_alias="AI_CREDENTIAL_CURRENT_KEY_VERSION")
+    credential_keys_json: SecretStr | None = Field(default=None, validation_alias="AI_CREDENTIAL_KEYS_JSON")
     maintenance_enabled: bool = Field(default=False, validation_alias="AI_MAINTENANCE_ENABLED")
     maintenance_interval_seconds: int = Field(default=3600, ge=1, le=86400, validation_alias="AI_MAINTENANCE_INTERVAL_SECONDS")
     projection_purge_after_days: int = Field(default=0, ge=0, le=3650, validation_alias="AI_PROJECTION_PURGE_AFTER_DAYS")
@@ -99,18 +108,6 @@ class Settings(BaseSettings):
             raise ValueError("Invalid admin service allowlist")
         if not {s.strip() for s in entries}.issubset(general):
             raise ValueError("Admin service subjects must be generally authorized services")
-        if self.environment == "Development" and self.development_seed_enabled and self.dev_ollama_enabled:
-            if not self.dev_ollama_model or not self.dev_ollama_model.strip() or "\x00" in self.dev_ollama_model:
-                raise ValueError("Development Ollama requires a nonblank model name without NUL")
-            if self.dev_ollama_tenant_id is None or self.dev_ollama_tenant_id.int == 0:
-                raise ValueError("Development Ollama requires an explicit nonzero tenant UUID")
-            # Imports here avoid introducing a config/model-selector import cycle.
-            from app.services.model_selector import validate_base_url
-            from app.services.errors import ExecutionError
-            try:
-                validate_base_url(self.dev_ollama_base_url, "LOCAL", self.environment)
-            except ExecutionError:
-                raise ValueError("Development Ollama requires a valid LOCAL provider URL") from None
         if self.context_chunk_overlap_chars >= self.context_chunk_size_chars:
             raise ValueError("Context overlap must be smaller than chunk size")
         if self.rag_default_top_k > self.rag_max_top_k:

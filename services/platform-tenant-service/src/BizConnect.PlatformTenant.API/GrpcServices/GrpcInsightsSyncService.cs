@@ -102,7 +102,8 @@ public sealed class GrpcInsightsSyncService(ISender mediator) : InsightsSyncServ
                 Result = item.Result,
                 ActorId = item.ActorId?.ToString("D") ?? string.Empty,
                 CorrelationId = item.CorrelationId?.ToString("D") ?? string.Empty,
-                OccurredAt = item.OccurredAt.ToString("O")
+                OccurredAt = item.OccurredAt.ToString("O"),
+                IpAddress = item.IpAddress ?? string.Empty
             });
         }
 

@@ -22,9 +22,15 @@ def hash_json(value) -> str:
 
 def request_fingerprint(prepared: PreparedMatch) -> str:
     request = prepared.request
-    return hash_json({"tenant_id": str(request.tenant_id), "subject_type": request.subject_type,
+    identity = {"tenant_id": str(request.tenant_id), "subject_type": request.subject_type,
         "external_subject_id": request.external_subject_id, "subject_version": request.subject_version,
-        "query_text": prepared.query_text, "top_k": prepared.top_k, "candidate_type": "COMPANY"})
+        "query_text": prepared.query_text, "top_k": prepared.top_k, "candidate_type": "COMPANY"}
+    # Filters join the identity only when used, so existing idempotent runs keep their fingerprint.
+    if request.candidate_id_prefix:
+        identity["candidate_id_prefix"] = request.candidate_id_prefix
+    if request.exclude_external_candidate_ids:
+        identity["exclude_external_candidate_ids"] = sorted(request.exclude_external_candidate_ids)
+    return hash_json(identity)
 
 
 def candidate_set_fingerprint(candidates: tuple[RankedCandidate, ...]) -> str:
@@ -34,7 +40,7 @@ def candidate_set_fingerprint(candidates: tuple[RankedCandidate, ...]) -> str:
 
 
 class RecommendationService:
-    """Atomic advisory recommendation snapshots. Never calls a model/provider."""
+    """Atomic snapshots with bounded embedding reranking outside the persistence transaction."""
     def __init__(self, database: Database, settings: Settings):
         self.database, self.settings = database, settings
         self.matching = MatchingService(database, settings)
@@ -45,12 +51,24 @@ class RecommendationService:
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE)
         try:
+            semantic = await self.matching.semantic_snapshot(prepared)
+            kind = "EMBEDDING_COSINE" if semantic is not None else "LEXICAL_FTS"
+            reason = "SEMANTIC_MATCH" if semantic is not None else "LEXICAL_MATCH"
             async with self.database.sessions.begin() as session:
                 # A bounded local transaction: PostgreSQL ranks one eligible
                 # snapshot; claim/results/completion commit or roll back together.
-                candidates = await self.matching.rank(session, prepared)
+                if semantic is None:
+                    candidates = await self.matching.rank(session, prepared)
+                else:
+                    before, candidates = semantic
+                    current = tuple(dict(row) for row in (await session.execute(
+                        self.matching.statement(prepared, semantic_pool=True))).mappings().all())
+                    if before != current:
+                        raise ExecutionError(ErrorCode.RECOMMENDATION_IDEMPOTENCY_CONFLICT)
                 request_hash = request_fingerprint(prepared)
                 set_hash = candidate_set_fingerprint(candidates)
+                if semantic is not None:
+                    set_hash = hash_json({"kind": kind, "candidates": set_hash})
                 identity = uuid4()
                 inserted = await session.scalar(insert(AiRecommendationRun).values(
                     id=identity, tenant_id=request.tenant_id, subject_type=request.subject_type,
@@ -82,7 +100,7 @@ class RecommendationService:
                 else:
                     session.add_all([AiRecommendationResult(recommendation_run_id=identity,
                         candidate_id=item.candidate_id, rank=item.rank, score=item.score,
-                        score_kind="LEXICAL_FTS", reason_code="LEXICAL_MATCH") for item in candidates])
+                        score_kind=kind, reason_code=reason) for item in candidates])
                     await session.flush()
                     await session.execute(update(AiRecommendationRun).where(
                         AiRecommendationRun.id == identity, AiRecommendationRun.tenant_id == request.tenant_id,

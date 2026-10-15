@@ -73,7 +73,7 @@ public sealed class CompanyMembershipProjection
         if (!SourceVersionPolicy.ShouldApply(incoming.SourceVersion, SourceVersion)) return false;
         TenantId = incoming.TenantId;
         CompanyId = incoming.CompanyId;
-        TierId = incoming.TierId;
+        PackageId = incoming.PackageId;
         Status = incoming.Status;
         SourceVersion = incoming.SourceVersion;
         UpdatedAt = incoming.UpdatedAt;
@@ -83,7 +83,7 @@ public sealed class CompanyMembershipProjection
     public Guid MembershipId { get; set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
-    public Guid? TierId { get; set; }
+    public Guid? PackageId { get; set; }
     public string Status { get; set; } = "";
     public long SourceVersion { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

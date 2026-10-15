@@ -61,7 +61,7 @@ public sealed class BillingInvoiceEvents(PlatformTenantDbContext db, PlatformMac
             || invoice.GetProperty("payeeType").GetString() != "PLATFORM" || invoice.GetProperty("payeeId").ValueKind != JsonValueKind.Null
             || invoice.GetProperty("totalAmount").GetDecimal() != subscription.PlanVersion.PriceAmount)
             throw new ConflictException("Billing invoice does not match the immutable Platform source.");
-        // A late historical PAID event cannot reactivate a currently refunded/void/unpaid source.
+        // A late historical PAID event cannot reactivate a currently void/unpaid source.
         if (invoice.GetProperty("status").GetString() != "PAID"
             || invoice.GetProperty("paidAmount").GetDecimal() < invoice.GetProperty("totalAmount").GetDecimal())
         { await IgnoreAsync(envelope, raw, ct); return; }

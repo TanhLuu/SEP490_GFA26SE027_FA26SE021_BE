@@ -9,7 +9,7 @@ namespace BizConnect.BillingPayment.IntegrationTests;
 public sealed class ScaffoldTests
 {
     /* Named assertion step retained by RiskWorkflows.cs. */
-    public async Task DevelopmentSwagger_ExposesConfigurationInvoiceAndMoMoApis_WithoutDatabaseOrProvider()
+    public async Task DevelopmentSwagger_ExposesConfigurationInvoiceAndPayOsApis_WithoutDatabaseOrProvider()
     {
         await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -24,16 +24,13 @@ public sealed class ScaffoldTests
         Assert.NotEmpty(paths);
         Assert.All(paths, path => Assert.NotEmpty(path.Value.EnumerateObject()));
         Assert.Contains(paths, path => path.Name == "/api/system/info");
-        Assert.Contains(paths, path => path.Name == "/api/billing/refunds/{id}/execute");
         Assert.Contains(paths, path => path.Name == "/api/billing/receipts/{id}");
-        Assert.Contains(paths, path => path.Name == "/api/billing/reconciliations");
-        Assert.Contains(paths, path => path.Name == "/api/billing/momo/ipn");
+        Assert.Contains(paths, path => path.Name == "/api/billing/payos/webhook");
         Assert.Contains(paths, path => path.Name == "/api/billing/invoices/{invoiceId}/payment-intents");
         Assert.Contains(paths, path => path.Name == "/api/billing/payment-intents/{id}/refresh");
-        var ipn = json.RootElement.GetProperty("paths").GetProperty("/api/billing/momo/ipn").GetProperty("post");
-        Assert.False(ipn.TryGetProperty("security", out _));
+        var webhook = json.RootElement.GetProperty("paths").GetProperty("/api/billing/payos/webhook").GetProperty("post");
+        Assert.False(webhook.TryGetProperty("security", out _));
         Assert.False(json.RootElement.TryGetProperty("security", out _));
-        Assert.EndsWith("/MoMoIpn", ipn.GetProperty("requestBody").GetProperty("content").GetProperty("application/json").GetProperty("schema").GetProperty("$ref").GetString());
         var selectors = json.RootElement.GetProperty("paths").GetProperty("/api/billing/charge-rules").GetProperty("get").GetProperty("parameters");
         Assert.Contains(selectors.EnumerateArray(), value => value.GetProperty("name").GetString() == "iamScopeType");
         Assert.Contains(selectors.EnumerateArray(), value => value.GetProperty("name").GetString() == "iamScopeId");

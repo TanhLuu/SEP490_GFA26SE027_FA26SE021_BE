@@ -10,7 +10,7 @@ public sealed class PermissionScopeConfiguration : IEntityTypeConfiguration<Perm
     {
         builder.ToTable("permission_scope", table =>
         {
-            table.HasCheckConstraint("ck_permission_scope_scope_type", "scope_type IN ('PLATFORM', 'TENANT', 'UNIT', 'COMPANY')");
+            table.HasCheckConstraint("ck_permission_scope_scope_type", "scope_type IN ('PLATFORM', 'TENANT', 'COMPANY')");
         });
         builder.HasKey(x => new { x.PermissionId, x.ScopeType }).HasName("pk_permission_scope");
         builder.Property(x => x.PermissionId).HasColumnName("permission_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();

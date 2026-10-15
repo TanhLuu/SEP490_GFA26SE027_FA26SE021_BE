@@ -54,7 +54,7 @@ public sealed class OutcomeCardTests
         {
             var now = new Clock().UtcNow; var meeting = Meeting.Create(p.Connection!.Value, p.OwnerA, "Meeting", "private-meeting-marker", "OFFLINE", "Office", null, now.AddHours(1), now.AddHours(2), now);
             db.Meetings.Add(meeting); db.MeetingHistories.Add(MeetingHistory.Record(meeting.MeetingId, "CREATED", "Meeting created", p.OwnerA, now));
-            db.BusinessIntroductions.Add(BusinessIntroduction.Send("BUSINESS", p.A, p.A, p.B, null, null, "private-introduction-marker", now));
+            db.BusinessIntroductions.Add(BusinessIntroduction.Send("BUSINESS", p.A, p.A, p.B, null, "private-introduction-marker", now));
             var conversation = Conversation.Open(await db.Connections.SingleAsync(), p.A, now); db.Conversations.Add(conversation);
             db.Messages.Add(Message.Send(conversation.ConversationId, p.OwnerA, p.A, "TEXT", "private-chat-marker", null, 0, 10000, now));
             await db.SaveChangesAsync();

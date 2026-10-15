@@ -6,7 +6,6 @@ namespace BizConnect.PlatformTenant.Domain.Entities;
 
 public sealed class Tenant
 {
-    private readonly List<TenantSetting> _settings = [];
     private readonly List<TenantStatusHistory> _statusHistory = [];
     private readonly List<TenantSubscription> _subscriptions = [];
 
@@ -34,11 +33,13 @@ public sealed class Tenant
 
     public long Version { get; private set; }
 
+    /// <summary>DNS label of the association's portal (for example `hoabinh` in `hoabinh.bizconnect.vn`); null = none.</summary>
+    public string? Subdomain { get; private set; }
+
     public TenantProfile? Profile { get; private set; }
 
     public TenantBranding? Branding { get; private set; }
 
-    public IReadOnlyCollection<TenantSetting> Settings => _settings;
 
     public IReadOnlyCollection<TenantStatusHistory> StatusHistory => _statusHistory;
 
@@ -71,6 +72,25 @@ public sealed class Tenant
             changedByAccountId,
             timestamp));
         return tenant;
+    }
+
+    /// <summary>Assigns or clears the portal label. The value must already be a normalized DNS label (see TenantSiteRules).</summary>
+    public bool ChangeSubdomain(string? subdomain, DateTimeOffset changedAt)
+    {
+        if (subdomain is not null && !System.Text.RegularExpressions.Regex.IsMatch(subdomain, "^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$"))
+        {
+            throw new DomainValidationException("Subdomain must be a lowercase DNS label of 3 to 63 characters.");
+        }
+
+        if (Subdomain == subdomain)
+        {
+            return false;
+        }
+
+        Subdomain = subdomain;
+        UpdatedAt = changedAt.ToUniversalTime();
+        Version++;
+        return true;
     }
 
     public bool StartProvisioning(DateTimeOffset startedAt)

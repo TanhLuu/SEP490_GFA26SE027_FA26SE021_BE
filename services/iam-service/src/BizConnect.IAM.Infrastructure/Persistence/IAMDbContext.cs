@@ -19,7 +19,6 @@ public sealed class IAMDbContext(DbContextOptions<IAMDbContext> options) : DbCon
     public DbSet<PermissionScope> PermissionScopes => Set<PermissionScope>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<AccountRoleAssignment> AccountRoleAssignments => Set<AccountRoleAssignment>();
-    public DbSet<AccessInvitation> AccessInvitations => Set<AccessInvitation>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
@@ -49,7 +48,7 @@ public sealed class IAMDbContext(DbContextOptions<IAMDbContext> options) : DbCon
         ChangeTracker.DetectChanges();
         foreach (var entry in ChangeTracker.Entries())
         {
-            if (entry.Entity is not (Account or Role or AccountRoleAssignment or AccessInvitation))
+            if (entry.Entity is not (Account or Role or AccountRoleAssignment))
                 continue;
 
             var version = entry.Property("Version");

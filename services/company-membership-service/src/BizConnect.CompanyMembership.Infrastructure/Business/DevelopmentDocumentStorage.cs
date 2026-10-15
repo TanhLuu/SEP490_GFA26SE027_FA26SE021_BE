@@ -18,7 +18,7 @@ public sealed class DevelopmentDocumentStorage(IConfiguration configuration, IHo
     }
     private string Resolve(string kind, Guid id, string key)
     {
-        Rules.Require((kind is "registration" or "membership") && id != Guid.Empty, 400, "INVALID_DOCUMENT_SCOPE");
+        Rules.Require(kind == "registration" && id != Guid.Empty, 400, "INVALID_DOCUMENT_SCOPE");
         var prefix = $"{kind}-{id:N}-";
         Rules.Require(key.StartsWith(prefix, StringComparison.Ordinal) && key.Length == prefix.Length + 36 &&
             Guid.TryParseExact(key.Substring(prefix.Length, 32), "N", out _) && key.EndsWith(".bin", StringComparison.Ordinal), 400, "INVALID_DOCUMENT_OBJECT_KEY");

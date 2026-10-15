@@ -82,7 +82,6 @@ public sealed class TenantSubscription
         Guard.Defined(billingPeriod, nameof(BillingPeriod)) switch
         {
             BillingPeriod.MONTHLY => startsAt.AddMonths(1),
-            BillingPeriod.QUARTERLY => startsAt.AddMonths(3),
             BillingPeriod.YEARLY => startsAt.AddYears(1),
             _ => throw new DomainValidationException("BillingPeriod has an unsupported value.")
         };

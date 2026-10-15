@@ -1,83 +1,96 @@
+"""The supported risk HTTP boundary must reject bad calls before touching persistence."""
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from uuid import UUID, uuid4
-import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+from uuid import uuid4
+
 import httpx
 import pytest
-from pydantic import ValidationError
-from sqlalchemy import select, func
+
+from app.grpc_gen import ai_service_pb2
 from app.main import create_app
-from app.models import AiEngagementAnalysis, AiExecution
-from app.schemas.engagement_risk import EngagementRiskBody
-from app.services.engagement_risk import calculate
-from conftest import migrate, test_database_url as database_url
+from app.services.errors import ErrorCode, ExecutionError
 from service_tokens import ServiceTokens
 
+PATH = "/internal/ai/engagement/risk/v2"
 
-def context():
+
+def payload():
     end = datetime.now(timezone.utc) - timedelta(seconds=1)
-    return dict(tenant_id=str(uuid4()), company_id=str(uuid4()), membership_id=str(uuid4()), membership_active=True,
-        attended_events=0, responded_surveys=0, window_start=(end-timedelta(days=30)).isoformat(),
-        window_end=end.isoformat(), membership_captured_at=end.isoformat(), activity_captured_at=end.isoformat())
+    return dict(tenant_id=str(uuid4()), company_id=str(uuid4()), membership_id=str(uuid4()),
+        window_start=(end - timedelta(days=30)).isoformat(), window_end=end.isoformat(), captured_at=end.isoformat(),
+        policy_version="activity-v3:platform:1", base_score="0", low_threshold="70", medium_threshold="40",
+        signals=[dict(code="EVENTS_ATTENDED", label="Events attended", value="1", weight="10", cap="3",
+            direction="POSITIVE", available=True)])
 
 
-def test_engagement_risk_explicit_formula_boundaries_and_metadata_allowlist():
-    base = context()
-    for active, events, surveys, score, risk in [(False,0,0,0,"HIGH"),(True,0,0,20,"HIGH"),
-        (True,0,2,40,"MEDIUM"),(True,2,2,70,"LOW"),(True,4,2,100,"LOW"),(True,100,100,100,"LOW")]:
-        result = calculate(EngagementRiskBody(**{**base,"membership_active":active,"attended_events":events,"responded_surveys":surveys}))
-        assert result[:2] == (Decimal(score),risk)
-    for invalid in ({"private_chat":"not accepted"},{"attended_events":-1},{"responded_surveys":"2"},
-                    {"tenant_id":str(uuid4()).replace("a","z")+"invalid"},{"membership_active":1}):
-        with pytest.raises(ValidationError):
-            EngagementRiskBody(**{**base,**invalid})
+def harness(tmp_path, monkeypatch):
+    tokens = ServiceTokens(tmp_path / "public.pem", subject="insights-audit-service")
+    app = create_app(tokens.settings(AI_INSIGHTS_ENGAGEMENT_KEY_ID=tokens.kid))
+    # Do not enter app lifespan: no database engine, workers or model provider is started.
+    app.state.database = MagicMock()
+    handle = AsyncMock(return_value=dict(score=Decimal("33.33"), risk_level="HIGH",
+        available_points=Decimal("30"), calculation_version="engagement-risk-v3", duplicate=False))
+    factory = MagicMock(return_value=SimpleNamespace(handle=handle))
+    monkeypatch.setattr("app.api.routes.integration.AnalyzeRiskCommandHandler", factory)
+    body = payload()
+    claims = {"tenant": body["tenant_id"], "company_id": body["company_id"], "scope": "ai.engagement.analyze"}
+    return tokens, app, handle, factory, body, claims
 
 
-async def test_engagement_risk_signed_scope_atomic_replay_stale_and_zero_provider(tmp_path):
-    url = database_url("engagement_risk")
-    migrate(url)
-    keys = ServiceTokens(tmp_path/"public.pem",subject="insights-audit-service")
-    app = create_app(keys.settings(connection=url,AI_INSIGHTS_ENGAGEMENT_KEY_ID=keys.kid))
-    payload = context()
-    headers = {"Authorization":"Bearer "+keys.token(changes={"tenant":payload["tenant_id"],"scope":"ai.engagement.analyze"}),
-        "X-Correlation-Id":"engagement-risk-test","Idempotency-Key":"first"}
-    async with app.router.lifespan_context(app):
-        # Legacy qualitative analyses accept caller subject labels and retain their own key namespace.
-        async with app.state.database.sessions() as session:
-            execution = AiExecution(tenant_id=UUID(payload["tenant_id"]), capability="ENGAGEMENT_ANALYSIS", correlation_id="legacy-compatibility",
-                status="SUCCEEDED", input_tokens=0, output_tokens=0, total_tokens=0)
-            session.add(execution)
-            await session.flush()
-            session.add(AiEngagementAnalysis(tenant_id=UUID(payload["tenant_id"]), subject_type="engagement-risk-v1",
-                external_subject_id=payload["company_id"], subject_version="legacy", execution_id=execution.id,
-                idempotency_key="first", input_fingerprint="0"*64, context_fingerprint="1"*64,
-                retrieved_chunk_count=1, prompt_key="engagement.analysis", prompt_version="1.0",
-                engagement_level="UNKNOWN", rationale_text="Legacy qualitative analysis", rationale_sha256="2"*64))
-            await session.commit()
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url="http://test") as client:
-            path = "/internal/ai/engagement/risk"
-            first, replay = await asyncio.gather(*(client.post(path,headers=headers,json=payload) for _ in range(2)))
-            assert first.status_code == replay.status_code == 200
-            a,b = first.json(),replay.json()
-            assert {a["duplicate"],b["duplicate"]} == {False,True}
-            assert a["analysis_id"] == b["analysis_id"] and a["calculated_at"] == b["calculated_at"]
-            assert a["score"] == 20 and a["risk_level"] == "HIGH" and a["calculation_version"] == "engagement-risk-v1"
-            changed = {**payload,"attended_events":2,"responded_surveys":2}
-            assert (await client.post(path,headers=headers,json=changed)).status_code == 409
-            for count,expected in [(0,"MEDIUM"),(2,"LOW")]:
-                result = await client.post(path,headers={**headers,"Idempotency-Key":"new"+str(count)},json={**changed,"attended_events":count})
-                assert result.status_code == 200 and result.json()["risk_level"] == expected
-            earlier = datetime.fromisoformat(payload["window_end"])-timedelta(days=1)
-            old = {**payload,"window_start":(earlier-timedelta(days=30)).isoformat(),"window_end":earlier.isoformat()}
-            stale = await client.post(path,headers={**headers,"Idempotency-Key":"stale"},json=old)
-            assert stale.status_code == 200 and stale.json()["duplicate"] and stale.json()["risk_level"] == "LOW"
-            assert (await client.post(path,headers=headers,json={**payload,"tenant_id":str(uuid4())})).status_code == 403
-            for claims in ({"tenant":str(uuid4())},{"scope":"insights.read"}):
-                wrong = keys.token(changes={"tenant":payload["tenant_id"],"scope":"ai.engagement.analyze",**claims})
-                assert (await client.post(path,headers={**headers,"Authorization":"Bearer "+wrong},json=payload)).status_code == 403
-            assert (await client.post(path,headers={k:v for k,v in headers.items() if k!="Idempotency-Key"},json=payload)).status_code == 400
-            assert (await client.post(path,headers=headers,json={**payload,"private_chat":"never allowed"})).status_code == 422
-            async with app.state.database.sessions() as session:
-                assert await session.scalar(select(func.count()).select_from(AiEngagementAnalysis)) == 4
-                executions = (await session.scalars(select(AiExecution))).all()
-                assert len(executions) == 4 and all(e.provider_id is None and e.model_id is None and e.total_tokens == 0 for e in executions)
+@pytest.mark.parametrize("fault, expected", [
+    ("scope", 403), ("tenant_claim", 403), ("tenant_body", 403), ("company", 403),
+    ("subject", 403), ("kid", 401), ("idempotency", 400), ("correlation", 400),
+    ("private_chat", 422), ("body_headers", 422),
+])
+async def test_risk_scope_tenant_company_and_strict_headers_reject_before_handler(tmp_path, monkeypatch, fault, expected):
+    tokens, app, handle, factory, body, claims = harness(tmp_path, monkeypatch)
+    if fault == "scope": claims.pop("scope")
+    if fault == "tenant_claim": claims["tenant"] = str(uuid4())
+    if fault == "tenant_body": body["tenant_id"] = str(uuid4())
+    if fault == "company": claims["company_id"] = str(uuid4())
+    if fault == "subject": claims.update(sub="other-service", service="other-service")
+    if fault == "private_chat": body["private_chat"] = "Rejected extra content"
+    if fault == "body_headers": body["idempotency_key"] = "different"
+    headers = {"Authorization": "Bearer " + tokens.token(changes=claims, headers={"kid": "unknown"} if fault == "kid" else None),
+        "X-Correlation-Id": "risk-boundary", "Idempotency-Key": "same-operation"}
+    if fault == "idempotency": headers.pop("Idempotency-Key")
+    if fault == "correlation": headers.pop("X-Correlation-Id")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        result = await client.post(PATH, headers=headers, json=body)
+    assert result.status_code == expected
+    factory.assert_not_called()
+    handle.assert_not_awaited()
+    assert "Rejected extra content" not in result.text
+
+
+@pytest.mark.parametrize("company_claim", [True, False])
+async def test_risk_http_preserves_correlation_idempotency_and_application_conflicts(tmp_path, monkeypatch, company_claim):
+    tokens, app, handle, factory, body, claims = harness(tmp_path, monkeypatch)
+    if not company_claim:
+        claims.pop("company_id")
+    headers = {"Authorization": "Bearer " + tokens.token(changes=claims),
+        "X-Correlation-Id": "risk-boundary", "Idempotency-Key": "same-operation"}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        result = await client.post(PATH, headers=headers, json=body)
+        assert result.status_code == 200
+        assert result.headers["X-Correlation-Id"] == "risk-boundary"
+        assert result.json()["calculation_version"] == "engagement-risk-v3"
+        command = handle.await_args.args[0]
+        assert command.idempotency_key == "same-operation" and command.correlation_id == "risk-boundary"
+        assert str(command.body.company_id) == body["company_id"]
+        handle.side_effect = ExecutionError(ErrorCode.ENGAGEMENT_IDEMPOTENCY_CONFLICT)
+        conflict = await client.post(PATH, headers=headers, json=body)
+        assert conflict.status_code == 409
+        assert conflict.json()["code"] == "AI_ENGAGEMENT_IDEMPOTENCY_CONFLICT"
+
+
+def test_obsolete_v1_risk_transports_are_not_registered(tmp_path):
+    tokens = ServiceTokens(tmp_path / "public.pem", subject="insights-audit-service")
+    app = create_app(tokens.settings(AI_INSIGHTS_ENGAGEMENT_KEY_ID=tokens.kid))
+    assert "/internal/ai/engagement/risk" not in app.openapi()["paths"]
+    assert PATH in app.openapi()["paths"]
+    service = ai_service_pb2.DESCRIPTOR.services_by_name["AiInternalService"]
+    assert "AnalyzeEngagementRisk" not in service.methods_by_name
+    assert "AnalyzeEngagementRiskRequest" not in ai_service_pb2.DESCRIPTOR.message_types_by_name

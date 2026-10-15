@@ -31,7 +31,7 @@ class HistoricalEvent(BoundedModel):
 
 
 class BusinessSignal(BoundedModel):
-    source_type: Literal["NEED", "OPPORTUNITY"]
+    source_type: Literal["NEED"]
     summary: Text = Field(repr=False)
 
 

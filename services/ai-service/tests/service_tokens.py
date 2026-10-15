@@ -10,12 +10,14 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from app.core.config import Settings
 
 INTERNAL_PATHS = {
+    "/internal/ai/association-profiles":"put",
     "/internal/ai/entitlements":"put",
     "/internal/ai/company-memberships":"put",
     "/internal/ai/events/plan":"post",
     "/internal/ai/conversations":"post",
     "/internal/ai/conversations/{conversation_id}/deactivate":"post",
     "/internal/ai/context/files":"post",
+    "/internal/ai/context/documents/activation":"post",
     "/internal/ai/context/documents":"put",
     "/internal/ai/context/sources/deactivate":"post",
     "/internal/ai/match-candidates":"put",
@@ -24,14 +26,16 @@ INTERNAL_PATHS = {
     "/internal/ai/recommendations/explain":"post",
     "/internal/ai/assistant/answer":"post",
     "/internal/ai/engagement/analyze":"post",
-    "/internal/ai/engagement/risk":"post",
+    "/internal/ai/engagement/risk/v2":"post",
 }
 
 ADMIN_PATHS = {
+    "/internal/ai/admin/providers/{provider_code}/available-models": ("get",),
     "/internal/ai/admin/statistics": ("get",),
     "/internal/ai/admin/tenants/{tenant_id}/model-policy": ("get",),
     "/internal/ai/admin/providers/{provider_code}/test": ("post",),
     "/internal/ai/admin/models/{model_code}/test": ("post",),
+    "/internal/ai/admin/adapters": ("get",),
     "/internal/ai/admin/providers": ("get",),
     "/internal/ai/admin/providers/{provider_code}": ("put", "delete"),
     "/internal/ai/admin/models": ("get",),
@@ -54,7 +58,7 @@ class ServiceTokens:
         return Settings(_env_file=None, AI_ENVIRONMENT=environment, ConnectionStrings__DefaultConnection=connection,
             AI_IAM_ISSUER="https://localhost:5100", AI_IAM_AUDIENCE="bizconnect.local",
             AI_IAM_EXPECTED_KID=self.kid, AI_IAM_PUBLIC_KEY_PATH=str(self.public_path),
-            AI_ALLOWED_SERVICE_SUBJECTS=self.subject, **extra)
+            AI_ALLOWED_SERVICE_SUBJECTS=extra.pop("AI_ALLOWED_SERVICE_SUBJECTS", self.subject), **extra)
 
     def token(self, *, changes=None, headers=None, omit=(), signer=None, algorithm="RS256"):
         now=int(time())

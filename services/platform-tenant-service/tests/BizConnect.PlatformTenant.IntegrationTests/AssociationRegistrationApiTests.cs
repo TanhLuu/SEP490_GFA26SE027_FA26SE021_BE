@@ -18,7 +18,7 @@ public sealed class AssociationRegistrationApiTests
         var ownerId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var now = factory.Clock.GetUtcNow();
-        var registration = AssociationRegistration.CreateDraft(ownerId, "Managed Association", null,
+        var registration = AssociationRegistration.CreatePendingAssignment(ownerId, "Managed Association", null,
             "contact@example.test", null, null, "Administrator", "owner@example.test", null, now);
         registration.EstablishBySuperAdmin(tenantId, Guid.NewGuid(), now);
         await using (var scope = factory.Services.CreateAsyncScope())
@@ -30,7 +30,7 @@ public sealed class AssociationRegistrationApiTests
         using var owner = factory.CreateAuthenticatedClient(accountId: ownerId);
         using var other = factory.CreateAuthenticatedClient();
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
-        using var mine = await owner.GetAsync("/api/association-registrations/mine");
+        using var mine = await owner.GetAsync("/api/association-registrations/mine/page?page=1&pageSize=10");
         Assert.Equal(HttpStatusCode.OK, mine.StatusCode);
         Assert.Contains(registration.AssociationRegistrationId.ToString(), await mine.Content.ReadAsStringAsync());
         using var owned = await owner.GetAsync($"/api/association-registrations/{registration.AssociationRegistrationId}");

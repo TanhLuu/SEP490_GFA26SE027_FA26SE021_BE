@@ -27,6 +27,7 @@ try
     var iam = stores["iam"]; var platform = stores["platform-tenant"]; var company = stores["company-membership"];
     var community = stores["community-event"]; var b2b = stores["b2b-networking"]; var billing = stores["billing-payment"];
     var notification = stores["notification"]; var insights = stores["insights-audit"];
+    using var companyDefaults = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(repo, "services", "company-membership-service", "src", "BizConnect.CompanyMembership.API", "appsettings.json")));
     const string machineIssuer = "https://bizconnect.local/development-services";
     const string aiAudience = "ai-service";
 
@@ -61,8 +62,18 @@ try
     Trust(billing, "BillingServiceAuthentication", companyBilling);
     var communityMachine = Key(community, "CommunityLookupServiceAuthentication", "community-authorities");
     foreach (var target in new[] { iam, platform, company }) Trust(target, "CommunityLookupAuthentication", communityMachine);
+    // Community creates and reads event-fee invoices in Billing with the same machine key (own Billing trust prefix).
+    Trust(billing, "BillingCommunityServiceAuthentication", communityMachine);
+    community.Set("BillingEventFee:BaseUrl", "https://localhost:5600/"); community.Set("BillingEventFee:AllowedAuthority", "localhost:5600");
     var b2bMachine = Key(b2b, "B2BServiceAuthentication", "b2b-authorities");
     foreach (var target in new[] { iam, platform, company }) Trust(target, "B2BLookupAuthentication", b2bMachine);
+    Trust(company, "MembershipBenefitAuthentication", b2bMachine);
+    b2b.Set("MembershipBenefits:BaseUrl", "https://localhost:5300/");
+    b2b.Set("MembershipBenefits:AllowedAuthority", "localhost:5300");
+    b2b.Set("MembershipBenefits:AllowLocalHttp", "false");
+    company.Set("MembershipBenefits:TimeZone", company.Get("MembershipBenefits:TimeZone")
+        ?? companyDefaults.RootElement.GetProperty("MembershipBenefits").GetProperty("TimeZone").GetString()
+        ?? throw new InvalidOperationException("MembershipBenefits timezone must be configured."));
     var insightsMachine = Key(insights, "OwnerSync", "insights-owner", true, ai: true);
     foreach (var target in new[] { iam, platform, company, community, b2b, billing })
         Trust(target, "InsightsReadAuthentication", insightsMachine);
@@ -78,10 +89,17 @@ try
         throw new InvalidOperationException("AI caller key IDs must be distinct; existing key material was not rotated.");
     var publicKeys = aiKeys.Select(k => new { kid = k.Kid, public_key_path = k.PublicPath }).ToArray();
     aiSettings["AI_ENVIRONMENT"] = "Development";
+    aiSettings.TryAdd("AI_PROVIDER_TIMEOUT_SECONDS", "60");
     aiSettings["AI_IAM_ISSUER"] = machineIssuer; aiSettings["AI_IAM_AUDIENCE"] = aiAudience;
     aiSettings["AI_IAM_TRUSTED_KEYS_JSON"] = JsonSerializer.Serialize(publicKeys);
     aiSettings["AI_ALLOWED_SERVICE_SUBJECTS"] = "platform-tenant-service,company-membership-service,community-event-service,insights-audit-service";
     aiSettings["AI_PLATFORM_ENTITLEMENT_KEY_ID"] = platformAi.Kid;
+    aiSettings["AI_COMPANY_CONTEXT_KEY_ID"] = companyAi.Kid;
+    aiSettings["AI_CONTEXT_WRITER_SERVICE_SUBJECTS"] = string.Join(",", (aiSettings.GetValueOrDefault("AI_CONTEXT_WRITER_SERVICE_SUBJECTS", "") + ",company-membership-service")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal));
+    aiSettings["AI_ASSOCIATION_DOCUMENT_SOURCE_TYPE"] = company.Get("AiAssistant:AssociationDocumentSourceType")
+        ?? companyDefaults.RootElement.GetProperty("AiAssistant").GetProperty("AssociationDocumentSourceType").GetString()
+        ?? throw new InvalidOperationException("AiAssistant document source type must be configured.");
     aiSettings["AI_ADMIN_SERVICE_SUBJECTS"] = string.Join(",", (aiSettings.GetValueOrDefault("AI_ADMIN_SERVICE_SUBJECTS", "") + ",platform-tenant-service")
         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal));
     aiSettings["AI_INSIGHTS_ENGAGEMENT_KEY_ID"] = insightsMachine.Kid;
@@ -102,16 +120,35 @@ try
     {
         store.Set(prefix + ":BaseUrl", "http://localhost:5901/");
         store.Set(prefix + ":AllowedAuthority", "localhost:5901");
-        store.Set(prefix + ":GrpcBaseUrl", "http://localhost:5900/");
-        store.Set(prefix + ":AllowedGrpcAuthority", "localhost:5900");
+        if (prefix != "OwnerSync:ai-service")
+        {
+            store.Set(prefix + ":GrpcBaseUrl", "http://localhost:5900/");
+            store.Set(prefix + ":AllowedGrpcAuthority", "localhost:5900");
+        }
         store.Set(prefix + ":AllowLocalHttp", "true");
     }
     insights.Set("OwnerSync:AllowLocalHttp", "true");
     platform.Set("PlatformIntegration:IamBaseUrl", "https://localhost:5100/");
     platform.Set("PlatformIntegration:BillingBaseUrl", "https://localhost:5600/");
+    platform.Set("PlatformIntegration:Enabled", "true");
+    platform.Set("OutboxProcessor:Enabled", "true");
 
     ConfigureEmail(iam, "NotificationEmail", notification, "InternalEmail", "development-iam");
     ConfigureEmail(company, "NotificationMembership", notification, "CompanyInternalEmail", "development-company");
+    // Community produces in-app notifications (event announcements) with its own key.
+    ConfigureEmail(community, "NotificationInApp", notification, "CommunityInternalNotification", "development-community");
+    if (community.Get("NotificationInApp:Credential") == company.Get("NotificationMembership:Credential") ||
+        community.Get("NotificationInApp:Credential") == iam.Get("NotificationEmail:Credential"))
+        throw new InvalidOperationException("Community notification credential must be distinct.");
+    // Insights tells association administrators when a member becomes high engagement risk.
+    ConfigureEmail(insights, "NotificationInApp", notification, "InsightsInternalNotification", "development-insights");
+    if (new[] { community.Get("NotificationInApp:Credential"), company.Get("NotificationMembership:Credential"), iam.Get("NotificationEmail:Credential") }
+        .Contains(insights.Get("NotificationInApp:Credential")))
+        throw new InvalidOperationException("Insights notification credential must be distinct.");
+    // Rotating event venue QR (participants scan it to check in). Existing key material is preserved.
+    var venueKey = community.Get("CheckIn:VenueCodeKey") ?? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    if (Convert.FromBase64String(venueKey).Length < 32) throw new InvalidOperationException("Venue check-in key must be at least 32 bytes.");
+    community.Set("CheckIn:VenueCodeKey", venueKey);
     if (iam.Get("NotificationEmail:Credential") == company.Get("NotificationMembership:Credential"))
         throw new InvalidOperationException("IAM and Company email credentials must be different.");
     iam.Set("NotificationEmail:Enabled", "true");
@@ -120,8 +157,12 @@ try
     company.Set("NotificationMembership:WebOrigin", company.Get("NotificationMembership:WebOrigin") ?? "http://localhost:5173/");
     notification.Set("InternalEmail:AllowDevelopmentLoopbackActionUrls", "true");
     notification.Set("IamIdentity:BaseUrl", "https://localhost:5100/");
+    notification.Set("ReferenceSeed:Enabled", "true");
+    billing.Set("PayOS:ReturnUrl", billing.Get("PayOS:ReturnUrl") ?? "http://localhost:5173/payment/return");
+    billing.Set("PayOS:CancelUrl", billing.Get("PayOS:CancelUrl") ?? "http://localhost:5173/payment/cancel");
     PreserveEncryption(iam, "MfaEncryption", "ActiveKeyVersion");
     PreserveEncryption(notification, "CredentialEncryption", "CurrentKeyVersion");
+    PreserveEncryption(billing, "CredentialEncryption", "CurrentKeyVersion");
 
     // Cryptographic checks of every planned trust edge, before updating user-secrets.
     var edges = new List<(SigningKey Signer, SettingsStore Target, string Prefix)> {
@@ -130,6 +171,7 @@ try
         (companyIam, platform, "CompanyQuotaAuthentication")
     };
     foreach (var target in new[] { iam, platform, company }) edges.Add((communityMachine, target, "CommunityLookupAuthentication"));
+    edges.Add((communityMachine, billing, "BillingCommunityServiceAuthentication"));
     foreach (var target in new[] { iam, platform, company }) edges.Add((b2bMachine, target, "B2BLookupAuthentication"));
     foreach (var target in new[] { iam, platform, company, community, b2b, billing }) edges.Add((insightsMachine, target, "InsightsReadAuthentication"));
     foreach (var (signer, target, prefix) in edges) signer.Verify(target.Get(prefix + ":PublicKeyPem")!);
@@ -143,7 +185,7 @@ try
     foreach (var store in stores.Values) store.Save();
     Files.Save(aiSettingsPath, aiSettings);
     Console.WriteLine("Development configuration saved: 8 .NET user-secrets stores; AI process configuration outside Git.");
-    Console.WriteLine($"RSA verification: {edges.Count + aiKeys.Length}/21 S2S trust edges; 5 IAM static public trusts plus Platform JWKS configured.");
+    Console.WriteLine($"RSA verification: {edges.Count + aiKeys.Length} S2S trust edges; 5 IAM static public trusts plus Platform JWKS configured.");
     Console.WriteLine("Existing key/encryption material was preserved; missing development keys were generated. No database access or schema changes.");
     Console.WriteLine("No service was started. Restart existing Development processes; use deploy/local-dev/Start-Ai.ps1 for AI.");
     return 0;

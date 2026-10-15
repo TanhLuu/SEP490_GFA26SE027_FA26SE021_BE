@@ -100,14 +100,9 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ToCompanyId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("TradeOpportunityId")
-                        .HasColumnType("uuid");
-
                     b.HasKey("IntroductionId");
 
                     b.HasIndex("BusinessNeedId");
-
-                    b.HasIndex("TradeOpportunityId");
 
                     b.ToTable("BusinessIntroduction", (string)null);
                 });
@@ -135,6 +130,9 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -167,6 +165,8 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)");
 
                     b.HasKey("BusinessNeedId");
+
+                    b.HasIndex("CompanyId", "PublishedAt");
 
                     b.ToTable("BusinessNeed", (string)null);
                 });
@@ -260,6 +260,9 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("PackageId")
+                        .HasColumnType("uuid");
+
                     b.Property<long>("SourceVersion")
                         .HasColumnType("bigint");
 
@@ -269,9 +272,6 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(30)");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("TierId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
@@ -778,38 +778,111 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("MessageReceipt", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.OpportunityInvitation", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.NeedRecommendationFeedback", b =>
                 {
-                    b.Property<Guid>("OpportunityInvitationId")
-                        .ValueGeneratedOnAdd()
+                    b.Property<Guid>("BusinessNeedId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RecommendedCompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("DismissedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("FirstRecommendedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("SeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("BusinessNeedId", "RecommendedCompanyId");
+
+                    b.HasIndex("RecommendedCompanyId");
+
+                    b.ToTable("NeedRecommendationFeedback", (string)null);
+                });
+
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.NeedRecommendationItem", b =>
+                {
+                    b.Property<Guid>("BusinessNeedId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset>("InvitedAt")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<long>("CandidateSourceVersion")
+                        .HasColumnType("bigint");
 
-                    b.Property<Guid>("InvitedByAccountId")
-                        .HasColumnType("uuid");
+                    b.Property<double>("LexicalScore")
+                        .HasColumnType("double precision");
 
-                    b.Property<DateTimeOffset?>("RespondedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Status")
+                    b.Property<string>("ScoreKind")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("LEXICAL_FTS");
 
-                    b.Property<Guid>("TradeOpportunityId")
+                    b.HasKey("BusinessNeedId", "TenantId", "CompanyId");
+
+                    b.HasIndex("CompanyId");
+
+                    b.ToTable("NeedRecommendationItem", (string)null);
+                });
+
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.NeedRecommendationSet", b =>
+                {
+                    b.Property<Guid>("BusinessNeedId")
                         .HasColumnType("uuid");
 
-                    b.HasKey("OpportunityInvitationId");
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
 
-                    b.HasIndex("TradeOpportunityId", "CompanyId")
-                        .IsUnique();
+                    b.Property<Guid?>("AiRecommendationRunId")
+                        .HasColumnType("uuid");
 
-                    b.ToTable("OpportunityInvitation", (string)null);
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("CandidateSetVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("DirtySince")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("GeneratedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastErrorCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("SubjectVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L);
+
+                    b.HasKey("BusinessNeedId", "TenantId");
+
+                    b.HasIndex("DirtySince");
+
+                    b.ToTable("NeedRecommendationSet", (string)null);
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.OutboxMessage", b =>
@@ -896,119 +969,53 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("OutcomeConfirmation", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.SavedOpportunity", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.SavedPost", b =>
                 {
-                    b.Property<Guid>("SavedOpportunityId")
+                    b.Property<Guid>("SavedPostId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("AccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("BusinessNeedId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
-
-                    b.Property<Guid>("ObjectId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("ObjectType")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)");
 
                     b.Property<DateTimeOffset>("SavedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.HasKey("SavedOpportunityId");
+                    b.HasKey("SavedPostId");
 
-                    b.HasIndex("AccountId", "CompanyId", "ObjectType", "ObjectId")
+                    b.HasIndex("BusinessNeedId");
+
+                    b.HasIndex("AccountId", "CompanyId", "BusinessNeedId")
                         .IsUnique();
 
-                    b.ToTable("SavedOpportunity", (string)null);
+                    b.ToTable("SavedPost", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.TradeOpportunity", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Infrastructure.Persistence.AiCandidateSync", b =>
                 {
-                    b.Property<Guid>("TradeOpportunityId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("CreatedByAccountId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("ExternalPartyName")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)");
-
-                    b.Property<string>("SourceType")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(250)
-                        .HasColumnType("character varying(250)");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset?>("ValidUntil")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Visibility")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)");
-
-                    b.HasKey("TradeOpportunityId");
-
-                    b.ToTable("TradeOpportunity", (string)null);
-                });
-
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.TradeOpportunityRequirement", b =>
-                {
-                    b.Property<Guid>("RequirementId")
-                        .ValueGeneratedOnAdd()
+                    b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
 
-                    b.Property<bool>("IsMandatory")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false);
+                    b.Property<DateTimeOffset>("ProjectedAt")
+                        .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("RequirementText")
+                    b.Property<string>("ProjectedVersion")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
-                    b.Property<string>("RequirementType")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)");
+                    b.HasKey("TenantId", "CompanyId");
 
-                    b.Property<Guid>("TradeOpportunityId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("RequirementId");
-
-                    b.HasIndex("TradeOpportunityId");
-
-                    b.ToTable("TradeOpportunityRequirement", (string)null);
+                    b.ToTable("AiCandidateSync", (string)null);
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.BusinessIntroduction", b =>
@@ -1016,11 +1023,6 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.HasOne("BizConnect.B2BNetworking.Domain.BusinessNeed", null)
                         .WithMany()
                         .HasForeignKey("BusinessNeedId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("BizConnect.B2BNetworking.Domain.TradeOpportunity", null)
-                        .WithMany()
-                        .HasForeignKey("TradeOpportunityId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -1128,12 +1130,42 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.OpportunityInvitation", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.NeedRecommendationFeedback", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.TradeOpportunity", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.BusinessNeed", null)
                         .WithMany()
-                        .HasForeignKey("TradeOpportunityId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasForeignKey("BusinessNeedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BizConnect.B2BNetworking.Domain.CompanySearchProjection", null)
+                        .WithMany()
+                        .HasForeignKey("RecommendedCompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.NeedRecommendationItem", b =>
+                {
+                    b.HasOne("BizConnect.B2BNetworking.Domain.CompanySearchProjection", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BizConnect.B2BNetworking.Domain.NeedRecommendationSet", null)
+                        .WithMany("Items")
+                        .HasForeignKey("BusinessNeedId", "TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.NeedRecommendationSet", b =>
+                {
+                    b.HasOne("BizConnect.B2BNetworking.Domain.BusinessNeedScope", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessNeedId", "TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
@@ -1146,12 +1178,12 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.TradeOpportunityRequirement", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.SavedPost", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.TradeOpportunity", null)
-                        .WithMany("Requirements")
-                        .HasForeignKey("TradeOpportunityId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.BusinessNeed", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessNeedId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
@@ -1160,9 +1192,9 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.Navigation("Scopes");
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.TradeOpportunity", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.NeedRecommendationSet", b =>
                 {
-                    b.Navigation("Requirements");
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

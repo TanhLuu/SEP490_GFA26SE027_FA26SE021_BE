@@ -1,0 +1,182 @@
+using System.Text.Json;
+using BizConnect.CompanyMembership.Application.Business;
+using BizConnect.CompanyMembership.Domain.Entities;
+using BizConnect.CompanyMembership.Domain.Enums;
+using BizConnect.CompanyMembership.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace BizConnect.CompanyMembership.Infrastructure.Delivery;
+
+/// <summary>
+/// Delivers committed membership facts to Notification as Business Owner notifications. One short claim
+/// transaction per message; no database transaction is held over the HTTP call. Notification deduplicates by
+/// the outbox EventId, so a retry after an uncertain response never creates a second notification.
+/// </summary>
+public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext db, ICompanyOwnerLookup owners,
+    IMembershipNotificationSender sender, TimeProvider clock)
+{
+    public async Task<bool> DispatchOneAsync(CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var types = MembershipNotifications.EventTypes;
+        OutboxMessage? message;
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            message = await db.OutboxMessages.FromSqlInterpolated($"""
+                SELECT * FROM "OutboxMessage" WHERE event_type = ANY({types})
+                AND (status = 'PENDING' OR (status = 'FAILED' AND next_attempt_at <= {now}))
+                AND (lease_until IS NULL OR lease_until <= {now})
+                ORDER BY occurred_at, event_id LIMIT 1 FOR UPDATE SKIP LOCKED
+                """).SingleOrDefaultAsync(ct);
+            if (message is null) return false;
+            message.ClaimToken = Guid.NewGuid(); message.LeaseUntil = now.AddSeconds(60);
+            await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
+        }
+        var claim = message.ClaimToken;
+        string? error = null; var terminal = false;
+        try { await DeliverAsync(message, ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (BusinessException failure) { error = failure.Code; terminal = failure.Status == 400; }
+        catch (JsonException) { error = "INVALID_MEMBERSHIP_NOTIFICATION_FACT"; terminal = true; }
+        catch (Exception) { error = "MEMBERSHIP_NOTIFICATION_FAILED"; }
+        var doneAt = clock.GetUtcNow();
+        var rows = db.OutboxMessages.Where(x => x.EventId == message.EventId && x.ClaimToken == claim && x.LeaseUntil > doneAt);
+        if (error is null)
+            await rows.ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, OutboxStatus.PUBLISHED)
+                .SetProperty(x => x.PublishedAt, doneAt).SetProperty(x => x.LastError, (string?)null)
+                .SetProperty(x => x.NextAttemptAt, (DateTimeOffset?)null).SetProperty(x => x.ClaimToken, (Guid?)null)
+                .SetProperty(x => x.LeaseUntil, (DateTimeOffset?)null), ct);
+        else
+        {
+            // Bounded backoff: after 10 failures the fact stays FAILED for operator inspection.
+            DateTimeOffset? next = terminal || message.RetryCount >= 9 ? null
+                : doneAt.AddSeconds(Math.Min(900, 5 * Math.Pow(2, Math.Min(message.RetryCount, 8))));
+            await rows.ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, OutboxStatus.FAILED)
+                .SetProperty(x => x.RetryCount, x => x.RetryCount + 1).SetProperty(x => x.LastError, error)
+                .SetProperty(x => x.NextAttemptAt, next).SetProperty(x => x.ClaimToken, (Guid?)null)
+                .SetProperty(x => x.LeaseUntil, (DateTimeOffset?)null), ct);
+        }
+        db.ChangeTracker.Clear();
+        return true;
+    }
+
+    private sealed record Fact(Guid? MembershipId, Guid? ApplicationId, Guid TenantId, Guid CompanyId, DateTimeOffset? EndsAt);
+
+    private async Task DeliverAsync(OutboxMessage message, CancellationToken ct)
+    {
+        if (message.PayloadVersion != 1) throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+        var fact = JsonSerializer.Deserialize<Fact>(message.Payload, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            ?? throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+        if (fact.TenantId == Guid.Empty || fact.CompanyId == Guid.Empty) throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+        var company = await db.Companies.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == fact.CompanyId, ct)
+            ?? throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+        var membership = fact.MembershipId is { } id ? await db.Memberships.AsNoTracking().SingleOrDefaultAsync(x => x.MembershipId == id, ct) : null;
+
+        string topic, title, body, objectType; Guid objectId;
+        switch (message.EventType)
+        {
+            case MembershipNotifications.Created when membership is not null:
+                (topic, title, objectType, objectId) = ("MEMBERSHIP_JOIN_DECISION", "Yêu cầu gia nhập đã được chấp nhận", "MEMBERSHIP", membership.MembershipId);
+                body = $"Hiệp hội đã chấp nhận {company.DisplayName} gia nhập. Hãy chọn gói hội viên và thanh toán để kích hoạt quyền hội viên.";
+                break;
+            case MembershipNotifications.JoinRejectedEvent when fact.ApplicationId is { } applicationId:
+                var application = await db.MembershipApplications.AsNoTracking().SingleOrDefaultAsync(x => x.ApplicationId == applicationId, ct)
+                    ?? throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+                (topic, title, objectType, objectId) = ("MEMBERSHIP_JOIN_DECISION", "Yêu cầu gia nhập không được chấp nhận", "MEMBERSHIP_APPLICATION", applicationId);
+                body = $"Hiệp hội đã từ chối yêu cầu gia nhập của {company.DisplayName}. Lý do: {Clip(application.DecisionReason ?? "Không có.", 1500)}";
+                break;
+            case MembershipNotifications.Activated when membership is not null:
+                (topic, title, objectType, objectId) = ("MEMBERSHIP_ACTIVATED", "Gói hội viên đã được kích hoạt", "MEMBERSHIP", membership.MembershipId);
+                body = membership.EndsAt is { } until
+                    ? $"Thanh toán của {company.DisplayName} đã được xác nhận. Quyền hội viên có hiệu lực đến {MembershipNotifications.Display(until)}."
+                    : $"Thanh toán của {company.DisplayName} đã được xác nhận. Quyền hội viên đã được kích hoạt.";
+                break;
+            case MembershipNotifications.Expired when membership is not null:
+                (topic, title, objectType, objectId) = ("MEMBERSHIP_EXPIRED", "Gói hội viên đã hết hạn", "MEMBERSHIP", membership.MembershipId);
+                body = $"Kỳ hội viên của {company.DisplayName} đã kết thúc. Hãy gia hạn gói để tiếp tục sử dụng quyền hội viên.";
+                break;
+            case MembershipNotifications.RenewalDue when membership is not null && fact.EndsAt is { } endsAt:
+                // Skip if the term was already extended (paid renewal) or the membership is no longer active.
+                if (membership.Status != MembershipStatus.ACTIVE || membership.EndsAt != endsAt) return;
+                (topic, title, objectType, objectId) = ("MEMBERSHIP_RENEWAL_DUE", "Gói hội viên sắp hết hạn", "MEMBERSHIP", membership.MembershipId);
+                body = $"Gói hội viên của {company.DisplayName} sẽ hết hạn lúc {MembershipNotifications.Display(endsAt)}. Gia hạn trước hạn để không gián đoạn quyền hội viên.";
+                break;
+            default:
+                throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+        }
+
+        var recipients = (await owners.LookupAsync(fact.TenantId, [company.CompanyId], ct)).DistinctBy(x => x.AccountId).ToArray();
+        Rules.Require(recipients.Length > 0, 503, "BUSINESS_OWNER_UNAVAILABLE");
+        await sender.SendInAppAsync(new InAppNotice(message.EventId, topic, fact.TenantId, title, body, objectType, objectId,
+            recipients.Select(x => x.AccountId).ToArray()), ct);
+        if (message.EventType == MembershipNotifications.RenewalDue)
+            foreach (var owner in recipients)
+                await sender.SendRenewalEmailAsync(MembershipNotifications.DeterministicId($"renewal-email:{message.EventId:D}:{owner.AccountId:D}"),
+                    owner, company.DisplayName, fact.EndsAt!.Value, ct);
+    }
+
+    private static string Clip(string value, int max) => value.Length <= max ? value : value[..max] + "…";
+}
+
+/// <summary>Queues renewal reminders (7 days and 1 day before a paid term ends). Idempotent per term and threshold.</summary>
+public sealed class MembershipRenewalReminderScanner(CompanyMembershipDbContext db, TimeProvider clock)
+{
+    public async Task<int> ScanAsync(CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var horizon = now + MembershipNotifications.RenewalReminders.Max();
+        var due = await db.Memberships.AsNoTracking()
+            .Where(x => x.Status == MembershipStatus.ACTIVE && x.EndsAt != null && x.EndsAt > now && x.EndsAt <= horizon)
+            .OrderBy(x => x.EndsAt).Take(500).ToListAsync(ct);
+        var queued = 0;
+        foreach (var member in due)
+        {
+            // Only the narrowest threshold reached is queued; a wider one that was missed is not back-filled.
+            var threshold = MembershipNotifications.RenewalReminders.Where(t => member.EndsAt!.Value - now <= t).Min();
+            var fact = MembershipNotifications.RenewalReminder(member, threshold, now);
+            queued += await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO "OutboxMessage" (event_id, event_type, aggregate_type, aggregate_id, payload_version, payload, occurred_at, status, retry_count)
+                    VALUES ({fact.EventId}, {fact.EventType}, {fact.AggregateType}, {fact.AggregateId}, 1, CAST({fact.Payload} AS jsonb), {now}, 'PENDING', 0)
+                    ON CONFLICT (event_id) DO NOTHING
+                    """, ct);
+        }
+        return queued;
+    }
+}
+
+public sealed class MembershipNotificationWorker(IServiceScopeFactory scopes, IConfiguration configuration,
+    ILogger<MembershipNotificationWorker> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        // Runs only when the Company → Notification producer edge is configured (local bootstrap sets it).
+        if (string.IsNullOrWhiteSpace(configuration["NotificationMembership:BaseUrl"]) ||
+            !configuration.GetValue("NotificationMembership:InAppEnabled", true)) return;
+        var lastScan = DateTimeOffset.MinValue;
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                if (DateTimeOffset.UtcNow - lastScan >= TimeSpan.FromMinutes(30))
+                {
+                    await using var scanScope = scopes.CreateAsyncScope();
+                    await scanScope.ServiceProvider.GetRequiredService<MembershipRenewalReminderScanner>().ScanAsync(stoppingToken);
+                    lastScan = DateTimeOffset.UtcNow;
+                }
+                for (var i = 0; i < 20; i++)
+                {
+                    await using var scope = scopes.CreateAsyncScope();
+                    if (!await scope.ServiceProvider.GetRequiredService<MembershipNotificationDispatcher>().DispatchOneAsync(stoppingToken)) break;
+                }
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+            catch (Exception) { logger.LogWarning("Membership notification cycle failed; durable outbox delivery will retry."); }
+            try { await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken); }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+        }
+    }
+}

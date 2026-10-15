@@ -33,6 +33,18 @@ public sealed class ReportingController(ISender mediator) : ControllerBase
 [ApiController,Authorize,Route("api/insights/tenants/{tenantId:guid}/engagement")]
 public sealed class EngagementController(ISender mediator) : ControllerBase
 {
+    public sealed record NarrativeInput(Guid ClientRequestId);
+    [HttpPost("{companyId:guid}/ai-analysis")]
+    public async Task<ActionResult<EngagementNarrativeJobView>> Narrative(Guid tenantId, Guid companyId, NarrativeInput input, CancellationToken ct)
+    {
+        var job = await mediator.Send(new QueueEngagementNarrative(tenantId, companyId, input.ClientRequestId), ct);
+        if (job.Status is "SUCCEEDED" or "FAILED") return Ok(job);
+        Response.Headers.RetryAfter = job.RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return AcceptedAtAction(nameof(NarrativeStatus), new { tenantId, jobId = job.JobId }, job);
+    }
+    [HttpGet("ai-analysis/jobs/{jobId:guid}")]
+    public Task<EngagementNarrativeJobView> NarrativeStatus(Guid tenantId, Guid jobId, CancellationToken ct) =>
+        mediator.Send(new GetEngagementNarrativeJob(tenantId, jobId), ct);
     [HttpPost("{companyId:guid}/analyze")]
     public async Task<IActionResult> Analyze(Guid tenantId,Guid companyId,CancellationToken ct){
         var correlation=Guid.TryParse(HttpContext.TraceIdentifier,out var parsed)?parsed:Guid.NewGuid();

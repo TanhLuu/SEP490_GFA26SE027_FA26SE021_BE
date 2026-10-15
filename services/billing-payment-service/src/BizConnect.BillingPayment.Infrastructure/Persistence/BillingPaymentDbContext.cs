@@ -12,13 +12,11 @@ public sealed class BillingPaymentDbContext(DbContextOptions<BillingPaymentDbCon
     public DbSet<PaymentChannel> PaymentChannels => Set<PaymentChannel>();
     public DbSet<TenantPaymentConfiguration> TenantPaymentConfigurations => Set<TenantPaymentConfiguration>();
     public DbSet<PaymentIntent> PaymentIntents => Set<PaymentIntent>();
+    public DbSet<MerchantCredential> MerchantCredentials => Set<MerchantCredential>();
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
     public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
     public DbSet<PaymentWebhookEvent> PaymentWebhookEvents => Set<PaymentWebhookEvent>();
     public DbSet<Receipt> Receipts => Set<Receipt>();
-    public DbSet<Refund> Refunds => Set<Refund>();
-    public DbSet<ReconciliationBatch> ReconciliationBatchs => Set<ReconciliationBatch>();
-    public DbSet<ReconciliationItem> ReconciliationItems => Set<ReconciliationItem>();
     public DbSet<PaymentReminder> PaymentReminders => Set<PaymentReminder>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();

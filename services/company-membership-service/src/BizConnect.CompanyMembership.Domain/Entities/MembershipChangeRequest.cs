@@ -7,7 +7,6 @@ public sealed class MembershipChangeRequest
     public Guid ChangeRequestId { get; set; }
     public Guid MembershipId { get; set; }
     public MembershipChangeRequestType RequestType { get; set; }
-    public Guid? RequestedTierId { get; set; }
     public Guid RequestedByAccountId { get; set; }
     public string? Reason { get; set; }
     public MembershipChangeRequestStatus Status { get; set; }

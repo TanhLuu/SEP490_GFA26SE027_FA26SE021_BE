@@ -24,7 +24,6 @@ public sealed class InvitationRulesTests
         { invitation.Status = terminal; Assert.Equal(terminal, InvitationRules.EffectiveStatus(invitation, now)); }
         Assert.Empty(typeof(InvitationCommand).GetProperties());
         Assert.DoesNotContain("InvitationId", typeof(ApplicationCreateInput).GetProperties().Select(x => x.Name));
-        Assert.DoesNotContain("InvitationId", typeof(ApplicationUpdateInput).GetProperties().Select(x => x.Name));
         foreach (var forbidden in new[] { "InvitationId", "Status", "InvitedByAccountId", "RespondedByAccountId", "RespondedAt" })
             Assert.DoesNotContain(forbidden, typeof(InvitationCreateInput).GetProperties().Select(x => x.Name));
     }

@@ -16,10 +16,10 @@ public readonly record struct CompanyPair(Guid CompanyAId, Guid CompanyBId)
 }
 public static class NetworkingPolicy
 {
-    public static readonly IReadOnlySet<string> IntroducerTypes = new HashSet<string> { "ASSOCIATION", "BUSINESS", "SYSTEM_SUGGESTION" };
+    public static readonly IReadOnlySet<string> IntroducerTypes = new HashSet<string> { "BUSINESS" };
     public static readonly IReadOnlySet<string> IntroductionStatuses = new HashSet<string> { "PROPOSED", "SENT", "ACCEPTED", "DECLINED", "EXPIRED" };
     public static readonly IReadOnlySet<string> ConnectionStatuses = new HashSet<string> { "PENDING", "CONNECTED", "DECLINED", "BLOCKED", "CLOSED" };
-    public static readonly IReadOnlySet<string> SourceTypes = new HashSet<string> { "BUSINESS_NEED", "TRADE_OPPORTUNITY", "INTRODUCTION", "EVENT", "DIRECT" };
+    public static readonly IReadOnlySet<string> SourceTypes = new HashSet<string> { "BUSINESS_NEED", "INTRODUCTION", "EVENT", "DIRECT" };
     public static string? OptionalText(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
@@ -43,15 +43,14 @@ public sealed class BusinessIntroduction
     public Guid FromCompanyId { get; private set; }
     public Guid ToCompanyId { get; private set; }
     public Guid? BusinessNeedId { get; private set; }
-    public Guid? TradeOpportunityId { get; private set; }
     public string? Message { get; private set; }
     public string Status { get; private set; } = "SENT";
     public DateTimeOffset CreatedAt { get; private set; }
     public static BusinessIntroduction Send(string type, Guid introducer, Guid from, Guid to, Guid? need,
-        Guid? opportunity, string? message, DateTimeOffset now)
+        string? message, DateTimeOffset now)
     {
         _ = CompanyPair.Create(from, to);
-        if (type is not ("ASSOCIATION" or "BUSINESS") || introducer == Guid.Empty || need == Guid.Empty || opportunity == Guid.Empty)
+        if (type != "BUSINESS" || introducer == Guid.Empty || need == Guid.Empty)
             throw new NetworkingRuleViolation("INVALID_INTRODUCTION");
         return new()
         {
@@ -61,7 +60,6 @@ public sealed class BusinessIntroduction
             FromCompanyId = from,
             ToCompanyId = to,
             BusinessNeedId = need,
-            TradeOpportunityId = opportunity,
             Message = NetworkingPolicy.OptionalText(message),
             CreatedAt = now.ToUniversalTime()
         };

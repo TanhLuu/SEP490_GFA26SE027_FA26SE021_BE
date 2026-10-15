@@ -6,8 +6,6 @@ namespace BizConnect.PlatformTenant.Domain.Entities;
 
 public sealed class AssociationRegistration
 {
-    private readonly List<AssociationRegistrationDocument> _documents = [];
-    private readonly List<AssociationRegistrationInformationRequest> _informationRequests = [];
     private readonly List<AssociationRegistrationHistory> _history = [];
 
     private AssociationRegistration()
@@ -38,13 +36,9 @@ public sealed class AssociationRegistration
 
     public Guid? ApprovedTenantId { get; private set; }
 
-    public DateTimeOffset? SubmittedAt { get; private set; }
+    public DateTimeOffset? EstablishedAt { get; private set; }
 
-    public DateTimeOffset? ReviewedAt { get; private set; }
-
-    public Guid? ReviewedByAccountId { get; private set; }
-
-    public string? RejectionReason { get; private set; }
+    public Guid? EstablishedByAccountId { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -54,15 +48,9 @@ public sealed class AssociationRegistration
 
     public PlanVersion? RequestedPlanVersion { get; private set; }
 
-    // Historical evidence remains mapped/readable; the retired review workflow has no mutation methods.
-    public IReadOnlyCollection<AssociationRegistrationDocument> Documents => _documents;
-
-    public IReadOnlyCollection<AssociationRegistrationInformationRequest> InformationRequests =>
-        _informationRequests;
-
     public IReadOnlyCollection<AssociationRegistrationHistory> History => _history;
 
-    public static AssociationRegistration CreateDraft(
+    public static AssociationRegistration CreatePendingAssignment(
         Guid submittedByAccountId,
         string? legalName,
         string? shortName,
@@ -95,7 +83,7 @@ public sealed class AssociationRegistration
                 320,
                 nameof(RepresentativeEmail)),
             RequestedPlanVersionId = requestedPlanVersionId,
-            Status = AssociationRegistrationStatus.DRAFT,
+            Status = AssociationRegistrationStatus.PENDING_CREATION,
             CreatedAt = timestamp,
             UpdatedAt = timestamp,
             Version = 1
@@ -103,8 +91,8 @@ public sealed class AssociationRegistration
         registration._history.Add(new AssociationRegistrationHistory(
             registration.AssociationRegistrationId,
             null,
-            AssociationRegistrationStatus.DRAFT,
-            "Registration draft created.",
+            AssociationRegistrationStatus.PENDING_CREATION,
+            "Association administrator assignment prepared.",
             submittedByAccountId,
             timestamp));
         return registration;
@@ -113,19 +101,19 @@ public sealed class AssociationRegistration
     // An administrative creation reserves the administrator without selecting or granting a plan.
     public void EstablishBySuperAdmin(Guid tenantId, Guid actorId, DateTimeOffset now)
     {
-        EnsureStatus("establish association", AssociationRegistrationStatus.DRAFT);
+        EnsureStatus("establish association", AssociationRegistrationStatus.PENDING_CREATION);
         Guard.NotEmpty(tenantId, nameof(tenantId));
         Guard.NotEmpty(actorId, nameof(actorId));
         if (RequestedPlanVersionId.HasValue) throw new DomainValidationException("The administrator must select the plan after association creation.");
         ApprovedTenantId = tenantId;
-        ReviewedByAccountId = actorId;
-        ReviewedAt = now.ToUniversalTime();
-        TransitionTo(AssociationRegistrationStatus.APPROVED, "Association created by Super Admin; awaiting plan selection.", actorId, now);
+        EstablishedByAccountId = actorId;
+        EstablishedAt = now.ToUniversalTime();
+        TransitionTo(AssociationRegistrationStatus.ESTABLISHED, "Association created by Super Admin; awaiting plan selection.", actorId, now);
     }
 
     public void SelectInitialPlan(Guid planVersionId, Guid actorId, DateTimeOffset now)
     {
-        EnsureStatus("select initial plan", AssociationRegistrationStatus.APPROVED);
+        EnsureStatus("select initial plan", AssociationRegistrationStatus.ESTABLISHED);
         Guard.NotEmpty(planVersionId, nameof(planVersionId));
         if (actorId != SubmittedByAccountId) throw new DomainValidationException("Only the assigned administrator may select the initial plan.");
         if (!ApprovedTenantId.HasValue) throw new DomainValidationException("Association has not been established.");

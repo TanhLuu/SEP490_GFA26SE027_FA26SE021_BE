@@ -8,7 +8,7 @@ using BizConnect.BillingPayment.Domain.Enums;
 using BizConnect.BillingPayment.Domain.Policies;
 using BizConnect.BillingPayment.Infrastructure.Invoices;
 using BizConnect.BillingPayment.Infrastructure.Persistence;
-using BizConnect.BillingPayment.Infrastructure.Seeding;
+using BizConnect.BillingPayment.IntegrationTests.Fixtures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Xunit;
@@ -20,9 +20,9 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
 {
     private const string Internal = "/api/internal/billing/membership-fee-invoices";
     private const string Invoices = "/api/billing/invoices";
-    private static MembershipFeeInvoiceRequestV1 Request(Guid? source = null, Guid? company = null, Guid? tenant = null, Guid? tier = null, DateTimeOffset? due = null) =>
+    private static MembershipFeeInvoiceRequestV1 Request(Guid? source = null, Guid? company = null, Guid? tenant = null, Guid? package = null, DateTimeOffset? due = null) =>
         new() { MembershipFeeObligationId = source ?? Guid.NewGuid(), TenantId = tenant ?? BillingApi.TenantA,
-            CompanyId = company ?? Guid.Parse("51050000-0000-0000-0000-000000006001"), MembershipTierId = tier ?? DevelopmentDataSeeder.TierId,
+            CompanyId = company ?? Guid.Parse("51050000-0000-0000-0000-000000006001"), MembershipPackageId = package ?? BillingTestData.PackageId,
             DueAt = due ?? new DateTimeOffset(2026, 1, 2, 0, 0, 0, TimeSpan.Zero) };
     private static async Task<JsonElement> Body(HttpResponseMessage response, HttpStatusCode expected)
     {
@@ -31,7 +31,7 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
         return JsonSerializer.Deserialize<JsonElement>(text);
     }
     private static async Task Seed(TestDatabase database)
-    { await using var db = database.OpenContext(); await new DevelopmentDataSeeder(db).SeedAsync(true, true, default); }
+    { await using var db = database.OpenContext(); await new BillingTestData(db).SeedAsync(true, true, default); }
     private static string Scope(string path, Guid? tenant = null) => path + "?tenantId=" + (tenant ?? BillingApi.TenantA);
     private static InvoiceService Service(BillingPaymentDbContext db)
     {
@@ -59,7 +59,7 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
         foreach (var conflict in new[] {
             Request(request.MembershipFeeObligationId, company: Guid.NewGuid(), due: request.DueAt),
             Request(request.MembershipFeeObligationId, tenant: BillingApi.TenantB, due: request.DueAt),
-            Request(request.MembershipFeeObligationId, tier: Guid.NewGuid(), due: request.DueAt),
+            Request(request.MembershipFeeObligationId, package: Guid.NewGuid(), due: request.DueAt),
             Request(request.MembershipFeeObligationId, due: request.DueAt.AddDays(1)) })
             await Body(await service.PostAsJsonAsync(Internal, conflict), HttpStatusCode.Conflict);
         using var aa = api.Client();
@@ -69,7 +69,7 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
         Assert.Equal("DRAFT", history[0].GetProperty("toStatus").GetString()); Assert.Equal("ISSUED", history[1].GetProperty("toStatus").GetString());
         Assert.All(history, x => Assert.Equal("SYSTEM", x.GetProperty("changedByType").GetString()));
         var line = detail.GetProperty("lines")[0]; Assert.Equal(1, line.GetProperty("quantity").GetDecimal());
-        Assert.Equal("CHARGE_RULE", line.GetProperty("sourceType").GetString()); Assert.Equal(DevelopmentDataSeeder.MembershipRuleId, line.GetProperty("sourceId").GetGuid());
+        Assert.Equal("CHARGE_RULE", line.GetProperty("sourceType").GetString()); Assert.Equal(BillingTestData.MembershipRuleId, line.GetProperty("sourceId").GetGuid());
         await using (var db = database.OpenContext())
         {
             Assert.Equal(1, await db.Invoices.CountAsync()); Assert.Equal(1, await db.InvoiceLines.CountAsync());
@@ -83,10 +83,10 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
             Assert.Equal(500000m, payload.GetProperty("totalAmount").GetDecimal());
             Assert.DoesNotContain("secret", outgoing.Payload, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("chargeRule", outgoing.Payload, StringComparison.OrdinalIgnoreCase);
-            var rule = await db.ChargeRules.SingleAsync(x => x.ChargeRuleId == DevelopmentDataSeeder.MembershipRuleId);
+            var rule = await db.ChargeRules.SingleAsync(x => x.ChargeRuleId == BillingTestData.MembershipRuleId);
             rule.Status = ActiveStatus.INACTIVE; await db.SaveChangesAsync();
             db.ChargeRules.Add(new ChargeRule { ChargeRuleId = Guid.NewGuid(), TenantId = BillingApi.TenantA, ChargeType = ChargeType.MEMBERSHIP_FEE,
-                SourceRefId = DevelopmentDataSeeder.TierId, Amount = 800000, BillingCycle = BillingCycle.YEARLY,
+                SourceRefId = BillingTestData.PackageId, Amount = 800000, BillingCycle = BillingCycle.YEARLY,
                 EffectiveFrom = DateTimeOffset.UtcNow.AddDays(-1), Status = ActiveStatus.ACTIVE, CreatedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync();
         }
@@ -124,14 +124,14 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
     {
         await using var database = await fixture.CreateDatabaseAsync(); await Seed(database);
         await using var api = new BillingApi(database); using var client = api.Client("company-service");
-        foreach (var invalid in new[] { Request(tier: Guid.NewGuid()), Request(tenant: BillingApi.TenantB) })
+        foreach (var invalid in new[] { Request(package: Guid.NewGuid()), Request(tenant: BillingApi.TenantB) })
         {
             var result = await Body(await client.PostAsJsonAsync(Internal, invalid), HttpStatusCode.UnprocessableEntity);
             Assert.Equal("MEMBERSHIP_CHARGE_RULE_NOT_AVAILABLE", result.GetProperty("code").GetString());
         }
         await using (var db = database.OpenContext())
         {
-            var original = await db.ChargeRules.SingleAsync(x => x.ChargeRuleId == DevelopmentDataSeeder.MembershipRuleId);
+            var original = await db.ChargeRules.SingleAsync(x => x.ChargeRuleId == BillingTestData.MembershipRuleId);
             db.ChargeRules.Add(new ChargeRule { ChargeRuleId = Guid.NewGuid(), TenantId = original.TenantId, ChargeType = original.ChargeType,
                 SourceRefId = original.SourceRefId, Amount = 999999, BillingCycle = original.BillingCycle,
                 EffectiveFrom = original.EffectiveFrom, Status = ActiveStatus.ACTIVE, CreatedAt = DateTimeOffset.UtcNow });
@@ -141,7 +141,7 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
         Assert.Equal("AMBIGUOUS_MEMBERSHIP_CHARGE_RULE", ambiguous.GetProperty("code").GetString());
         await using (var db = database.OpenContext())
         {
-            var extra = await db.ChargeRules.SingleAsync(x => x.ChargeRuleId != DevelopmentDataSeeder.MembershipRuleId && x.ChargeType == ChargeType.MEMBERSHIP_FEE);
+            var extra = await db.ChargeRules.SingleAsync(x => x.ChargeRuleId != BillingTestData.MembershipRuleId && x.ChargeType == ChargeType.MEMBERSHIP_FEE);
             extra.Status = ActiveStatus.INACTIVE; await db.SaveChangesAsync();
         }
         var options = new DbContextOptionsBuilder<BillingPaymentDbContext>().UseNpgsql(database.ConnectionString).AddInterceptors(new FailAfterSave()).Options;
@@ -229,7 +229,7 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
             await Body(await anonymous.PostAsJsonAsync(Internal, request), HttpStatusCode.Unauthorized);
             await Body(await anonymous.GetAsync(Invoices + "/" + id), HttpStatusCode.Unauthorized);
         }
-        foreach (var handle in new[] { "bo", "custom", "unit" })
+        foreach (var handle in new[] { "bo", "custom" })
         { using var denied = api.Client(handle); await Body(await denied.GetAsync(Invoices + "/" + id), HttpStatusCode.Forbidden); }
         using (var otherTenant = api.Client("aa-b"))
         {
@@ -251,7 +251,7 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
             await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/void"), new { version = 0, status = "PAID" }), HttpStatusCode.BadRequest);
             var arbitrary = await aa.PatchAsync(Scope(Invoices + "/" + id), JsonContent.Create(new { status = "PAID" })); Assert.Equal(HttpStatusCode.MethodNotAllowed, arbitrary.StatusCode);
         }
-        await Body(await caller.PostAsJsonAsync(Internal, new { request.MembershipFeeObligationId, request.TenantId, request.CompanyId, request.MembershipTierId, request.DueAt, amount = 1 }), HttpStatusCode.BadRequest);
+        await Body(await caller.PostAsJsonAsync(Internal, new { request.MembershipFeeObligationId, request.TenantId, request.CompanyId, request.MembershipPackageId, request.DueAt, amount = 1 }), HttpStatusCode.BadRequest);
         await Body(await caller.PostAsJsonAsync(Internal, Request(source: Guid.Empty)), HttpStatusCode.BadRequest);
         await using var runtime = new BillingApi(database, controlledIdentity: false); using var unconfigured = runtime.Client("opaque-service-token-must-not-leak");
         var blocked = await Body(await unconfigured.PostAsJsonAsync(Internal, request), HttpStatusCode.ServiceUnavailable);
