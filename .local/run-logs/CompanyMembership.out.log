@@ -1,0 +1,14 @@
+Using launch settings from D:\SEP490\SEP490_GFA26SE027_FA26SE021_BE\services\company-membership-service\src\BizConnect.CompanyMembership.API\Properties\launchSettings.json...
+Building...
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: https://localhost:5300
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://localhost:5301
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Development
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: D:\SEP490\SEP490_GFA26SE027_FA26SE021_BE\services\company-membership-service\src\BizConnect.CompanyMembership.API
+fail: Microsoft.Extensions.Diagnostics.HealthChecks.DefaultHealthCheckService[103]
+      Health check company_readiness with status Unhealthy completed after 1815.9208ms with message 'DATABASE_UNAVAILABLE'

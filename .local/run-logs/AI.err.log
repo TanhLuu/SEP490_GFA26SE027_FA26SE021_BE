@@ -1,0 +1,7 @@
+INFO:     Started server process [46880]
+INFO:     Waiting for application startup.
+{"service": "ai-service", "environment": "Development", "level": "WARNING", "event": "startup_recovery_failed"}
+{"service": "ai-service", "environment": "Development", "level": "INFO", "event": "grpc_server_started port=5900"}
+{"service": "ai-service", "environment": "Development", "level": "INFO", "event": "service_started"}
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:5901 (Press CTRL+C to quit)
