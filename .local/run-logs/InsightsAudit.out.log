@@ -1,0 +1,2736 @@
+Using launch settings from D:\SEP490\SEP490_GFA26SE027_FA26SE021_BE\services\insights-audit-service\src\BizConnect.InsightsAudit.API\Properties\launchSettings.json...
+Building...
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: https://localhost:5800
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://localhost:5801
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Development
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: D:\SEP490\SEP490_GFA26SE027_FA26SE021_BE\services\insights-audit-service\src\BizConnect.InsightsAudit.API
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.Extensions.Diagnostics.HealthChecks.DefaultHealthCheckService[103]
+      Health check owned_database with status Unhealthy completed after 53.383ms with message 'Owned database unavailable.'
+fail: Microsoft.Extensions.Diagnostics.HealthChecks.DefaultHealthCheckService[103]
+      Health check owned_database with status Unhealthy completed after 40.35ms with message 'Owned database unavailable.'
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Connection[20004]
+      An error occurred using the connection to database 'insights_audit_db' on server 'tcp://127.0.0.1:5432'.
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Command[20102]
+      Failed executing DbCommand (57ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+fail: Microsoft.EntityFrameworkCore.Query[10100]
+      An exception occurred while iterating over the results of a query for context type 'BizConnect.InsightsAudit.Infrastructure.Persistence.InsightsAuditDbContext'.
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Command[20102]
+      Failed executing DbCommand (7ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+fail: Microsoft.EntityFrameworkCore.Query[10100]
+      An exception occurred while iterating over the results of a query for context type 'BizConnect.InsightsAudit.Infrastructure.Persistence.InsightsAuditDbContext'.
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Command[20102]
+      Failed executing DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+fail: Microsoft.EntityFrameworkCore.Query[10100]
+      An exception occurred while iterating over the results of a query for context type 'BizConnect.InsightsAudit.Infrastructure.Persistence.InsightsAuditDbContext'.
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Command[20102]
+      Failed executing DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+fail: Microsoft.EntityFrameworkCore.Query[10100]
+      An exception occurred while iterating over the results of a query for context type 'BizConnect.InsightsAudit.Infrastructure.Persistence.InsightsAuditDbContext'.
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Command[20102]
+      Failed executing DbCommand (3ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+fail: Microsoft.EntityFrameworkCore.Query[10100]
+      An exception occurred while iterating over the results of a query for context type 'BizConnect.InsightsAudit.Infrastructure.Persistence.InsightsAuditDbContext'.
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Command[20102]
+      Failed executing DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+fail: Microsoft.EntityFrameworkCore.Query[10100]
+      An exception occurred while iterating over the results of a query for context type 'BizConnect.InsightsAudit.Infrastructure.Persistence.InsightsAuditDbContext'.
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Command[20102]
+      Failed executing DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+fail: Microsoft.EntityFrameworkCore.Query[10100]
+      An exception occurred while iterating over the results of a query for context type 'BizConnect.InsightsAudit.Infrastructure.Persistence.InsightsAuditDbContext'.
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Command[20102]
+      Failed executing DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+fail: Microsoft.EntityFrameworkCore.Query[10100]
+      An exception occurred while iterating over the results of a query for context type 'BizConnect.InsightsAudit.Infrastructure.Persistence.InsightsAuditDbContext'.
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Command[20102]
+      Failed executing DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+fail: Microsoft.EntityFrameworkCore.Query[10100]
+      An exception occurred while iterating over the results of a query for context type 'BizConnect.InsightsAudit.Infrastructure.Persistence.InsightsAuditDbContext'.
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+fail: Microsoft.EntityFrameworkCore.Database.Command[20102]
+      Failed executing DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+fail: Microsoft.EntityFrameworkCore.Query[10100]
+      An exception occurred while iterating over the results of a query for context type 'BizConnect.InsightsAudit.Infrastructure.Persistence.InsightsAuditDbContext'.
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+      Npgsql.PostgresException (0x80004005): 42P01: relation "ReportExportJob" does not exist
+      
+      POSITION: 206
+         at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+         at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+         at Npgsql.NpgsqlCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Npgsql.EntityFrameworkCore.PostgreSQL.Storage.Internal.NpgsqlExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+        Exception data:
+          Severity: ERROR
+          SqlState: 42P01
+          MessageText: relation "ReportExportJob" does not exist
+          Position: 206
+          File: parse_relation.c
+          Line: 1469
+          Routine: parserOpenTable
+warn: BizConnect.InsightsAudit.API.ExportWorker[0]
+      Insights export worker could not complete its cycle.
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (11ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (6ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (5ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT t."Value"
+      FROM (
+          SELECT COUNT(*)::int AS "Value" FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('AuditEvent','MetricDefinition','MetricSnapshot','EngagementRiskProjection','ReportExportJob','AuditExportJob','InboxMessage','OutboxMessage')
+      ) AS t
+      LIMIT 2
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT t."Value"
+      FROM (
+          SELECT COUNT(*)::int AS "Value" FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('AuditEvent','MetricDefinition','MetricSnapshot','EngagementRiskProjection','ReportExportJob','AuditExportJob','InboxMessage','OutboxMessage')
+      ) AS t
+      LIMIT 2
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (6ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (4ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id, r.checksum_sha256, r.completed_at, r.expires_at, r.filter_json, r.format, r.object_key, r.report_code, r.requested_at, r.requested_by_account_id, r.status, r.tenant_id
+      FROM "ReportExportJob" AS r
+      WHERE r.status = 'READY' AND r.expires_at <= @__Now_0
+      ORDER BY r.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__Now_0='?' (DbType = DateTime), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id, a.completed_at, a.expires_at, a.filter_json, a.object_key, a.requested_at, a.requested_by_account_id, a.status, a.tenant_id
+      FROM "AuditExportJob" AS a
+      WHERE a.status = 'READY' AND a.expires_at <= @__Now_0
+      ORDER BY a.expires_at
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT r.report_export_job_id AS "Id", FALSE AS "Audit"
+      FROM "ReportExportJob" AS r
+      WHERE r.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY r.requested_at
+      LIMIT @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT a.audit_export_job_id AS "Id", TRUE AS "Audit"
+      FROM "AuditExportJob" AS a
+      WHERE a.status IN ('QUEUED', 'PROCESSING')
+      ORDER BY a.requested_at
+      LIMIT @__p_0
