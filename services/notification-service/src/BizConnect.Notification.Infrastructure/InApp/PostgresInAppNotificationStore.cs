@@ -1,4 +1,6 @@
 using System.Data;
+using System.Text.Json;
+using BizConnect.Notification.Application.Push;
 using System.Security.Cryptography;
 using System.Text;
 using BizConnect.Notification.Application.InApp;
@@ -11,7 +13,7 @@ using NotificationRecord = BizConnect.Notification.Domain.Entities.Notification;
 
 namespace BizConnect.Notification.Infrastructure.InApp;
 
-public sealed class PostgresInAppNotificationStore(NotificationDbContext db) : IInAppNotificationStore
+public sealed class PostgresInAppNotificationStore(NotificationDbContext db, IFcmRuntimeConfigurationSource push) : IInAppNotificationStore
 {
     public async Task<(InAppNotificationResult Result, IReadOnlyList<CreatedInAppNotification> Created)> CreateAsync(
         string producer, InAppNotificationRequest request, DateTimeOffset now, CancellationToken ct)
@@ -45,6 +47,20 @@ public sealed class PostgresInAppNotificationStore(NotificationDbContext db) : I
                 InAppStatus = RecipientStatus.UNREAD, CreatedAt = now
             }).ToArray();
             db.NotificationRecipients.AddRange(recipients);
+            var pushState = await push.GetStateAsync(ct);
+            if (pushState.Enabled)
+            {
+                var accounts = recipients.Select(r => r.AccountId).ToArray();
+                var devices = await db.DeviceTokens.AsNoTracking().Where(d => accounts.Contains(d.AccountId) &&
+                    d.Platform == DevicePlatform.ANDROID && d.Status == DeviceTokenStatus.ACTIVE && d.LastSeenAt >= now.AddDays(-90))
+                    .Select(d => new {d.AccountId, d.DeviceTokenId}).ToArrayAsync(ct);
+                foreach (var recipient in recipients)
+                    foreach (var device in devices.Where(d => d.AccountId == recipient.AccountId))
+                        db.OutboxMessages.Add(new() {EventId = Guid.NewGuid(), EventType = FcmOptions.EventType,
+                            AggregateType = "NotificationRecipient", AggregateId = recipient.NotificationRecipientId,
+                            PayloadVersion = 1, OccurredAt = now, Status = OutboxStatus.PENDING,
+                            Payload = JsonDocument.Parse(JsonSerializer.Serialize(new {recipientId = recipient.NotificationRecipientId, deviceId = device.DeviceTokenId, projectId = pushState.ProjectId}))});
+            }
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             var created = recipients.Select(r => new CreatedInAppNotification(r.AccountId,
@@ -69,11 +85,11 @@ public sealed class PostgresInAppNotificationStore(NotificationDbContext db) : I
         return row is null ? null : new(row.NotificationId, true, row.Count);
     }
 
-    private IQueryable<InAppNotificationView> Inbox(Guid accountId, bool unreadOnly) =>
+    private IQueryable<InAppNotificationView> Inbox(Guid accountId, bool unreadOnly, Guid? recipientId = null) =>
         from recipient in db.NotificationRecipients.AsNoTracking()
         join notification in db.Notifications.AsNoTracking() on recipient.NotificationId equals notification.NotificationId
         join topic in db.NotificationTopics.AsNoTracking() on notification.NotificationTopicId equals topic.NotificationTopicId
-        where recipient.AccountId == accountId && recipient.InAppStatus != RecipientStatus.ARCHIVED &&
+        where recipient.AccountId == accountId && (recipientId == null || recipient.NotificationRecipientId == recipientId) && recipient.InAppStatus != RecipientStatus.ARCHIVED &&
               notification.TemplateCode == null && (!unreadOnly || recipient.InAppStatus == RecipientStatus.UNREAD)
         orderby notification.CreatedAt descending, recipient.NotificationRecipientId
         select new InAppNotificationView(recipient.NotificationRecipientId, topic.Code, notification.TenantId,
@@ -87,6 +103,9 @@ public sealed class PostgresInAppNotificationStore(NotificationDbContext db) : I
         var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct);
         return new(items, page, pageSize, total, await UnreadCountAsync(accountId, ct));
     }
+
+    public Task<InAppNotificationView?> GetAsync(Guid accountId, Guid id, CancellationToken ct) =>
+        Inbox(accountId, false, id).SingleOrDefaultAsync(ct);
 
     public Task<int> UnreadCountAsync(Guid accountId, CancellationToken ct) => Inbox(accountId, true).CountAsync(ct);
 

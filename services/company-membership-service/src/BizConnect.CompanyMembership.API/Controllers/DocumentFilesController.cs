@@ -22,12 +22,27 @@ public sealed class DocumentFilesController(IMediator mediator) : ControllerBase
     }
     [HttpGet("api/business-registrations/{id:guid}/documents/{documentId:guid}/download")]
     public async Task<IActionResult> RegistrationDownload(Guid id, Guid documentId, CancellationToken ct) => Download(await mediator.Send(new DownloadRegistrationDocument(id, documentId, false), ct));
-    [HttpGet("api/admin/business-registrations/{id:guid}/documents/{documentId:guid}/download")]
-    public async Task<IActionResult> RegistrationAdminDownload(Guid id, Guid documentId, CancellationToken ct) => Download(await mediator.Send(new DownloadRegistrationDocument(id, documentId, true), ct));
+    [HttpGet("api/admin/business-registrations/{id:guid}/documents/{documentId:guid}/view")]
+    public async Task<IActionResult> RegistrationAdminView(Guid id, Guid documentId, CancellationToken ct)
+    {
+        var file = await mediator.Send(new DownloadRegistrationDocument(id, documentId, true), ct);
+        Application.Business.Rules.Require(file.ContentType is "application/pdf" or "image/png" or "image/jpeg" or "image/webp", 415, "DOCUMENT_PREVIEW_UNSUPPORTED");
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        Response.Headers["Content-Disposition"] = "inline";
+        Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
+        return File(file.Bytes, file.ContentType);
+    }
     [HttpGet("api/membership-applications/{id:guid}/approved-business-documents/{documentId:guid}/download")]
     public async Task<IActionResult> ApprovedBusinessOwnerDownload(Guid id, Guid documentId, CancellationToken ct) => Download(await mediator.Send(new DownloadApprovedBusinessDocument(id, documentId, null), ct));
-    [HttpGet("api/association/tenants/{tenantId:guid}/membership-applications/{id:guid}/approved-business-documents/{documentId:guid}/download")]
-    public async Task<IActionResult> ApprovedBusinessReviewDownload(Guid tenantId, Guid id, Guid documentId, CancellationToken ct) => Download(await mediator.Send(new DownloadApprovedBusinessDocument(id, documentId, tenantId), ct));
+    [HttpGet("api/association/tenants/{tenantId:guid}/membership-applications/{id:guid}/approved-business-documents/{documentId:guid}/view")]
+    public async Task<IActionResult> ApprovedBusinessReviewView(Guid tenantId, Guid id, Guid documentId, CancellationToken ct)
+    {
+        var file = await mediator.Send(new DownloadApprovedBusinessDocument(id, documentId, tenantId), ct);
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        Response.Headers["Content-Disposition"] = "inline";
+        Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
+        return File(file.Bytes, file.ContentType);
+    }
     private FileContentResult Download(Application.Business.DocumentDownload file)
     {
         Response.Headers["X-Content-Type-Options"] = "nosniff";

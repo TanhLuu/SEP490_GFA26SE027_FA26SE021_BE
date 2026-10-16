@@ -47,7 +47,7 @@ public sealed class IamIdentityApiTests
         var calls = boundary.Calls;
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/admin/email-configuration")).StatusCode);
         Assert.Equal(calls, boundary.Calls); Assert.True(boundary.BearerMatched);
-        await using var db = fixture.Context(); Assert.Empty(db.InboxMessages); Assert.Empty(db.OutboxMessages);
+        await using var db = fixture.Context(); Assert.Empty(db.OutboxMessages);
     }
     private sealed class IamBoundary(string token) : HttpMessageHandler
     {

@@ -66,10 +66,22 @@ class EventPlanOutputValidator:
             raise ExecutionError(self.failure_code) from None
 
 
+VIETNAMESE_MARKS = frozenset("ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ")
+
+
+def looks_vietnamese(text: str) -> bool:
+    """Vietnamese prose marks a large share of its words; English with a few Vietnamese names does not."""
+    words = re.findall(r"[^\W\d_]+", text.casefold())
+    marked = sum(1 for word in words if any(character in VIETNAMESE_MARKS for character in word))
+    return marked >= 2 and marked * 5 >= len(words)
+
+
 @dataclass(frozen=True)
 class EngagementAnalysisOutputValidator:
     max_chars: int
     failure_code: ErrorCode = ErrorCode.ENGAGEMENT_INVALID_RESPONSE
+    # Rationales are shown to Vietnamese administrators; an answer in another language is rejected.
+    vietnamese: bool = False
 
     def validate(self, content: str) -> str:
         try:
@@ -84,6 +96,8 @@ class EngagementAnalysisOutputValidator:
             if not isinstance(value["rationale"], str):
                 raise ValueError("Invalid rationale")
             value["rationale"] = PlainTextOutputValidator(self.max_chars, self.failure_code).validate(value["rationale"])
+            if self.vietnamese and not looks_vietnamese(value["rationale"]):
+                raise ValueError("Rationale is not Vietnamese")
             return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         except (ValueError, TypeError, RecursionError):
             raise ExecutionError(self.failure_code) from None

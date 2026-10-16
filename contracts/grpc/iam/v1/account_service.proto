@@ -8,7 +8,6 @@ service IamAccountService {
   rpc GetAccountProfile (GetAccountProfileRequest) returns (AccountProfileResponse);
   rpc GetEffectivePermissions (GetEffectivePermissionsRequest) returns (EffectivePermissionsResponse);
   rpc GetCompanyAccess (GetCompanyAccessRequest) returns (CompanyAccessResponse);
-  rpc ValidateAccountTargets (ValidateAccountTargetsRequest) returns (ValidateAccountTargetsResponse);
   rpc VerifyRepresentation (VerifyRepresentationRequest) returns (VerifyRepresentationResponse);
 }
 
@@ -54,23 +53,6 @@ message CompanyAccessResponse {
   repeated RoleItem roles = 4;
   repeated string permissions = 5;
   bool mfa_verified = 6;
-}
-
-message ValidateAccountTargetsRequest {
-  string tenant_id = 1;
-  repeated string account_ids = 2;
-}
-
-message AccountTargetItem {
-  string tenant_id = 1;
-  string account_id = 2;
-  bool is_usable = 3;
-  bool tenant_scoped = 4;
-  string company_id = 5;
-}
-
-message ValidateAccountTargetsResponse {
-  repeated AccountTargetItem targets = 1;
 }
 
 message VerifyRepresentationRequest {

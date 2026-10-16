@@ -36,6 +36,7 @@ public sealed class StaffAccountTests
         public readonly List<AccountRoleAssignment> Assignments = [];
         public readonly List<string> Events = [];
         public int RevokedSessions;
+        public bool CanRead = true;
         public readonly Sender Mail = new();
         public readonly StaffAccountService Service;
         public Scenario()
@@ -52,7 +53,9 @@ public sealed class StaffAccountTests
                 "PathsAsync" => Task.FromResult<IReadOnlyList<AuthorizationPath>>([new(Authority, Admin, permission, [ScopeType.TENANT])]),
                 "RoleAsync" => Task.FromResult<Role?>((Guid)a[0]! == Custom.RoleId ? Custom : null),
                 "RolePermissionsAsync" => Task.FromResult<IReadOnlyList<PermissionView>>([]),
-                "ActiveAssignmentAsync" => Task.FromResult(Assignments.SingleOrDefault(x => x.AccountId == (Guid)a[0]!)),
+                "AssignmentsAsync" => Task.FromResult(Page((Scope)a[0]!, (Guid?)a[1])),
+                "ActiveAssignmentAsync" => Task.FromResult(Assignments.SingleOrDefault(x => x.AccountId == (Guid)a[0]! && x.Status == RoleAssignmentStatus.ACTIVE)),
+                "ExpireAssignmentsAsync" => Task.CompletedTask,
                 "Add" when a[0] is AccountRoleAssignment assignment => Add(assignment),
                 _ => throw new InvalidOperationException("Unexpected authorization store call " + m.Name)
             });
@@ -69,8 +72,16 @@ public sealed class StaffAccountTests
             });
             var rules = new ScopeRules();
             var delegation = new StaffDelegationValidator(store, new OwnedPermissions("iam.role_assignments.manage"), rules, TimeProvider.System);
-            Service = new(store, accounts, delegation, new TestActor(Actor, Guid.NewGuid()), Mail, new Hasher(),
+            var authorization = InitialPasswordTests.Port.Create<IScopedAuthorizationService>((m, a) =>
+                Task.FromResult(new AuthorizationDecision(CanRead && (string)a[2]! == "iam.role_assignments.read", CanRead ? "ALLOWED" : "DENIED")));
+            Service = new(store, accounts, delegation, authorization, new TestActor(Actor, Guid.NewGuid()), Mail, new Hasher(),
                 new PasswordPolicy(new()), TimeProvider.System);
+        }
+        private Page<AssignmentView> Page(Scope scope, Guid? accountId)
+        {
+            var items = Assignments.Where(x => x.AccountId == accountId && x.TargetScopeType == scope.Type && x.TargetScopeId == scope.Id)
+                .Select(ScopeRules.View).ToList();
+            return new(items, 1, 100, items.Count);
         }
         private object? Add(AccountRoleAssignment assignment) { Assignments.Add(assignment); return null; }
         private object? Register(Account account, AccountSecurityState state, PasswordCredential credential)
@@ -128,4 +139,45 @@ public sealed class StaffAccountTests
         Assert.Equal("STAFF_ALREADY_ACTIVATED", (await Assert.ThrowsAsync<IamException>(() => s.Service.ReissueTemporaryPasswordAsync(created.AccountId, scope))).Code);
         Assert.Equal(2, s.Mail.Sent.Count);
     }
+
+    [Fact]
+    public async Task Detail_shows_own_staff_only_to_readers_of_that_association()
+    {
+        var s = new Scenario();
+        var created = await s.Service.CreateAsync(s.Request());
+        var scope = new StaffScopeRequest { TargetScopeType = ScopeType.TENANT, TargetScopeId = s.Tenant };
+        var detail = await s.Service.DetailAsync(created.AccountId, scope);
+        Assert.Equal(("staff@example.test", "Nguyễn An", "Quản trị", true), (detail.Email, detail.DisplayName, detail.CreatedByName, detail.AwaitingFirstPassword));
+        Assert.Equal(s.Custom.RoleId, Assert.Single(detail.Assignments).RoleId);
+        Assert.Null(detail.LastSignInAt);
+        Assert.Equal("STAFF_ACCOUNT_NOT_FOUND", (await Assert.ThrowsAsync<IamException>(() => s.Service.DetailAsync(created.AccountId,
+            new() { TargetScopeType = ScopeType.TENANT, TargetScopeId = Guid.NewGuid() }))).Code);
+        Assert.Equal("STAFF_ACCOUNT_NOT_FOUND", (await Assert.ThrowsAsync<IamException>(() => s.Service.DetailAsync(s.Actor, scope))).Code);
+        s.CanRead = false;
+        Assert.Equal("FORBIDDEN", (await Assert.ThrowsAsync<IamException>(() => s.Service.DetailAsync(created.AccountId, scope))).Code);
+    }
+
+    [Fact]
+    public async Task Revoked_staff_can_be_given_a_role_again_but_strangers_and_active_staff_cannot()
+    {
+        var s = new Scenario();
+        var created = await s.Service.CreateAsync(s.Request());
+        var request = new ReinstateStaffRequest { RoleId = s.Custom.RoleId, TargetScopeType = ScopeType.TENANT, TargetScopeId = s.Tenant };
+        Assert.Equal("ROLE_ALREADY_ASSIGNED", (await Assert.ThrowsAsync<IamException>(() => s.Service.ReinstateAsync(created.AccountId, request))).Code);
+        Assert.Single(s.Assignments).Status = RoleAssignmentStatus.REVOKED;
+        var again = await s.Service.ReinstateAsync(created.AccountId, request);
+        Assert.Equal(("ACTIVE", "Nhân sự sự kiện", "Nguyễn An"), (again.Status, again.RoleName, again.AccountName));
+        Assert.Equal(2, s.Assignments.Count);
+        Assert.Equal("RoleAssignmentGranted", s.Events[^1]);
+        // The administrator is not Staff of this tenant in the store: an unrelated account is never pulled in.
+        Assert.Equal("STAFF_ACCOUNT_NOT_FOUND", (await Assert.ThrowsAsync<IamException>(() => s.Service.ReinstateAsync(s.Actor, request))).Code);
+    }
+
+    [Theory]
+    [InlineData("Nhân sự sự kiện", "NHAN_SU_SU_KIEN")]
+    [InlineData("  Điều phối -- Đối ngoại 2  ", "DIEU_PHOI_DOI_NGOAI_2")]
+    [InlineData("!!!", "VAI_TRO")]
+    [InlineData("Association admin", "VAI_TRO_ASSOCIATION_ADMIN")]
+    public void Role_code_is_derived_from_the_vietnamese_name(string name, string code)
+        => Assert.Equal(code, ScopeRules.RoleCodeFromName(name));
 }

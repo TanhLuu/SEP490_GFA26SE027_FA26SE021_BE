@@ -28,8 +28,6 @@ public static class Rules
         (BusinessRegistrationStatus.REJECTED, BusinessRegistrationStatus.SUBMITTED) => true,
         _ => false
     };
-    public static bool Public(CompanyStatus status, VisibilityLevel? profile) => status == CompanyStatus.ACTIVE && profile == VisibilityLevel.PUBLIC;
-    public static VisibilityLevel DefaultVisibility(VisibilityLevel? supplied, VisibilityLevel? policy) => supplied ?? policy ?? VisibilityLevel.PRIVATE;
     public static void Page(int page, int size) => Require(page is >= 1 and <= 100000 && size is >= 1 and <= 100, 400, "INVALID_PAGINATION");
 }
 
@@ -69,7 +67,7 @@ public interface ICompanyStore
     Task<AdminCompanyPage> VerifiedCompaniesAsync(CompanyStatus? status, string? search, int page, int pageSize, CancellationToken ct);
     Task<IReadOnlyList<Industry>> IndustriesAsync(string? search, int page, int pageSize, CancellationToken ct);
     Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct);
-    Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenantId, MembershipApplicationStatus? status, Guid? companyId, string? search, int page, int pageSize, CancellationToken ct);
+    Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenantId, MembershipApplicationStatus? status, string? search, int page, int pageSize, CancellationToken ct);
     void Add<T>(T entity) where T : class;
     void Remove<T>(T entity) where T : class;
     void Touch(IVersionedEntity entity);
@@ -80,11 +78,12 @@ public class VersionCommand { [Required, Range(0, long.MaxValue)] public long? V
 public class ProfileFields
 {
     [Required, StringLength(255)] public string DisplayName { get; init; } = "";
+    [EmailAddress, StringLength(320)] public string? Email { get; init; }
+    [StringLength(50)] public string? Phone { get; init; }
+    [StringLength(500)] public string? Address { get; init; }
     public DateOnly? FoundedDate { get; init; }
-    [StringLength(500)] public string? WebsiteUrl { get; init; }
     [StringLength(4000)] public string? Description { get; init; }
     [StringLength(500)] public string? LogoObjectKey { get; init; }
-    [StringLength(100)] public string? CompanySize { get; init; }
 }
 public sealed class RegistrationInput : ProfileFields
 {
@@ -103,46 +102,10 @@ public sealed class DocumentInput : VersionCommand
     [Required, StringLength(120)] public string ContentType { get; init; } = "";
     [Required, RegularExpression("^[a-fA-F0-9]{64}$")] public string ChecksumSha256 { get; init; } = "";
 }
-public sealed class ContactInput : VersionCommand
-{
-    [Required] public ContactType? ContactType { get; init; }
-    [StringLength(100)] public string? Label { get; init; }
-    [Required, StringLength(500)] public string Value { get; init; } = "";
-    public bool IsPrimary { get; init; }
-    public VisibilityLevel? VisibilityLevel { get; init; }
-}
-public sealed class RepresentativeInput : VersionCommand
-{
-    public Guid AccountId { get; init; }
-    [Required, StringLength(150)] public string FullNameSnapshot { get; init; } = "";
-    [StringLength(150)] public string? PositionTitle { get; init; }
-    public bool IsPrimary { get; init; }
-    [Required] public ActiveStatus? Status { get; init; }
-}
-public sealed class IndustryInput : VersionCommand { public bool IsPrimary { get; init; } }
-public sealed class ProductInput : VersionCommand
-{
-    [Required, StringLength(200)] public string Name { get; init; } = "";
-    [StringLength(4000)] public string? Description { get; init; }
-    [StringLength(200)] public string? CategoryText { get; init; }
-    public VisibilityLevel? VisibilityLevel { get; init; }
-}
-public sealed class CapabilityInput : VersionCommand
-{
-    [Required, StringLength(200)] public string Name { get; init; } = "";
-    [Required, StringLength(4000)] public string Description { get; init; } = "";
-    public VisibilityLevel? VisibilityLevel { get; init; }
-}
-public sealed class MarketInput : VersionCommand
-{
-    [Required] public MarketType? MarketType { get; init; }
-    [Required, StringLength(50)] public string MarketCode { get; init; } = "";
-    [Required, StringLength(150)] public string MarketName { get; init; } = "";
-    public bool IsPrimary { get; init; }
-}
-public sealed class VisibilityInput : VersionCommand { [Required] public VisibilityLevel? VisibilityLevel { get; init; } }
 public sealed record RegistrationView(BusinessRegistration Registration, Company Company);
-public sealed record RegistrationPage(IReadOnlyList<BusinessRegistration> Items, int Page, int PageSize, int Total);
+public sealed record RegistrationItem(Guid RegistrationId, Guid CompanyId, string LegalName, string DisplayName,
+    BusinessRegistrationStatus Status, DateTimeOffset? SubmittedAt, DateTimeOffset CreatedAt);
+public sealed record RegistrationPage(IReadOnlyList<RegistrationItem> Items, int Page, int PageSize, int Total);
 /// <summary>Applicant-facing summary of the caller's own registration (self-only list).</summary>
 public sealed record MyRegistrationItem(Guid RegistrationId, Guid CompanyId, BusinessRegistrationStatus Status, string TaxId,
     string LegalName, string DisplayName, string? DecisionReason, DateTimeOffset? SubmittedAt, DateTimeOffset? ReviewedAt,
@@ -155,16 +118,14 @@ public sealed record AdminCompanyPage(IReadOnlyList<AdminCompanyItem> Items, int
 public sealed record AdminCompanyMembership(Guid MembershipId, Guid TenantId, MembershipStatus Status,
     DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, DateTimeOffset CreatedAt);
 /// <summary>SA view of one verified company: full profile, the approved registration (documents) and every association membership.</summary>
-public sealed record AdminCompanyDetail(OwnerProfile Profile, Guid? RegistrationId, IReadOnlyList<AdminCompanyMembership> Memberships);
-/// <summary>Minimal identification of an ACTIVE company for Association membership invitation (public display name only).</summary>
-public sealed record CompanyLookupItem(Guid CompanyId, string DisplayName);
-public sealed record IndustryView(Guid IndustryId, string Code, string Name, bool IsPrimary);
-public sealed record OwnerProfile(Company Company, IReadOnlyList<CompanyContact> Contacts,
-    IReadOnlyList<CompanyRepresentative> Representatives, IReadOnlyList<IndustryView> Industries,
-    IReadOnlyList<ProductService> ProductsServices, IReadOnlyList<CompanyCapability> Capabilities,
-    IReadOnlyList<CompanyMarket> Markets, IReadOnlyList<CompanyVisibilityPolicy> VisibilityPolicies);
+public sealed record AdminCompanyDetail(OwnerProfile Profile, Guid? RegistrationId, IReadOnlyList<AdminCompanyMembership> Memberships,
+    Guid? StatusChangedByAccountId = null);
+/// <summary>Minimal identification of an ACTIVE company for Association membership invitation. OwnerEmail is masked
+/// (ab***@domain) unless the search term is that exact address, so lookups cannot harvest emails.
+/// Relationship with the association: MEMBER (current membership), INVITED (open invitation) or null.</summary>
+public sealed record CompanyLookupItem(Guid CompanyId, string DisplayName, string? OwnerEmail = null, string? Relationship = null);
+public sealed record IndustryView(Guid IndustryId, string Code, string Name);
+public sealed record OwnerProfile(Company Company, IReadOnlyList<IndustryView> Industries);
 public sealed record PublicCompany(Guid CompanyId, string DisplayName, DateOnly? FoundedDate,
-    string? WebsiteUrl, string? Description, string? LogoObjectKey, string? CompanySize);
-public sealed record PublicProfile(PublicCompany Company, IReadOnlyList<CompanyContact> Contacts,
-    IReadOnlyList<IndustryView> Industries, IReadOnlyList<ProductService> ProductsServices,
-    IReadOnlyList<CompanyCapability> Capabilities, IReadOnlyList<CompanyMarket> Markets);
+    string? Description, string? LogoObjectKey);
+public sealed record PublicProfile(PublicCompany Company, IReadOnlyList<IndustryView> Industries);

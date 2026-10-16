@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Awaitable, Callable, Protocol
 
 from pydantic import SecretStr
 
@@ -39,9 +39,14 @@ class ConnectionProbe:
         return self.code == "AI_CONNECTION_OK"
 
 
+# Receives each piece of generated text as the provider streams it. Pieces are raw, unvalidated model output:
+# the final ProviderCompletion still goes through the usual validation before anything is persisted.
+DeltaSink = Callable[[str], Awaitable[None]]
+
+
 class ProviderTransport(Protocol):
     async def complete(self, selection: SelectedModel, messages: tuple[Message, ...], secret: SecretStr | None,
-                       *, response_schema: dict | None = None) -> ProviderCompletion: ...
+                       *, response_schema: dict | None = None, on_delta: DeltaSink | None = None) -> ProviderCompletion: ...
 
 
 class ProviderAdapter(ProviderTransport, Protocol):

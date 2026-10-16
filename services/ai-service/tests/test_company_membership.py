@@ -27,7 +27,7 @@ PATH = "/internal/ai/company-memberships"
 def snapshot(tenant, **changes):
     return dict(tenant_id=str(tenant), company_id=str(uuid4()), membership_id=str(uuid4()), company_version=0,
         membership_version=0, eligible=True, display_name="Public member", description="Public ERP profile",
-        industries=["MANUFACTURING"], capabilities=["ERP"], products=["Automation"], **changes)
+        industries=["MANUFACTURING"], **changes)
 
 
 async def test_company_projection_authenticated_replay_versions_deactivation_and_tenants(tmp_path):
@@ -52,17 +52,17 @@ async def test_company_projection_authenticated_replay_versions_deactivation_and
             first = (await client.put(PATH, json=body, headers=headers)).json()
             replay = await asyncio.gather(*(client.put(PATH, json=body, headers=headers) for _ in range(3)))
             assert all(r.json()["status"] == "DUPLICATE" and r.json()["candidate_id"] == first["candidate_id"] for r in replay)
-            newer = {**body,"company_version":2,"membership_version":1,"capabilities":["Cloud"]}
+            newer = {**body,"company_version":2,"membership_version":1,"industries":["Cloud"]}
             assert (await client.put(PATH,json=newer,headers=headers)).json()["status"] == "APPLIED"
             for old in (body, {**body,"company_version":3,"membership_version":0}):
                 assert (await client.put(PATH,json=old,headers=headers)).json()["status"] == "STALE_IGNORED"
             assert (await client.put(PATH,json={**newer,"description":"conflict"},headers=headers)).status_code == 409
             foreign = {**body,"tenant_id":str(other)}
             assert (await client.put(PATH,json=foreign,headers=headers)).json()["status"] == "APPLIED"
-            assert (await service.aggregate(tenant))["capabilities"] == [{"label":"Cloud","count":1}]
-            assert (await service.aggregate(other))["capabilities"] == [{"label":"ERP","count":1}]
+            assert (await service.aggregate(tenant))["industries"] == [{"label":"Cloud","count":1}]
+            assert (await service.aggregate(other))["industries"] == [{"label":"MANUFACTURING","count":1}]
             tombstone = {**newer,"membership_version":2,"eligible":False,"display_name":None,"description":None,
-                "industries":[],"capabilities":[],"products":[]}
+                "industries":[]}
             assert not (await client.put(PATH,json=tombstone,headers=headers)).json()["is_active"]
             assert (await client.put(PATH,json=newer,headers=headers)).json()["status"] == "STALE_IGNORED"
             assert await service.aggregate(tenant) is None and (await service.aggregate(other))["active_member_count"] == 1
@@ -87,7 +87,7 @@ async def test_company_aggregate_bounded_deterministic_and_zero_provider_calls(t
         service = CompanyMembershipProjection(app.state.database, app.state.settings)
         for i in range(30):
             body = snapshot(tenant)
-            body.update(industries=[f"Industry-{i:02d}"],capabilities=[f"Capability-{i:02d}-"+"é"*120],products=[f"Product-{i:02d}"])
+            body.update(industries=[f"Industry-{i:02d}"])
             await service.ingest(CompanyMembershipSnapshot(**body))
         aggregate = await service.aggregate(tenant)
         assert aggregate == await service.aggregate(tenant)

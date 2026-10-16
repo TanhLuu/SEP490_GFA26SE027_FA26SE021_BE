@@ -13,8 +13,7 @@ public sealed class PlatformMerchantConfigurationController(IMediator mediator) 
         mediator.Send(new GetMerchantConfigurationQuery(channelId, null), ct);
     [HttpPut] public Task<MerchantConfigurationView> Save(Guid channelId, MerchantConfigurationInput input, CancellationToken ct) =>
         mediator.Send(new SaveMerchantConfigurationCommand(channelId, null, input), ct);
-    [HttpPost("test")] public Task<MerchantConnectionTestView> Test(Guid channelId, MerchantConnectionTestInput input, CancellationToken ct) =>
-        mediator.Send(new TestMerchantConnectionCommand(channelId, null, input.ExpectedVersion), ct);}
+}
 [ApiController, Authorize, Route("api/billing/payment-channels/{channelId:guid}/merchant"), RequestSizeLimit(8192)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class TenantMerchantConfigurationController(IMediator mediator) : ControllerBase
@@ -23,6 +22,5 @@ public sealed class TenantMerchantConfigurationController(IMediator mediator) : 
         mediator.Send(new GetMerchantConfigurationQuery(channelId, tenantId), ct);
     [HttpPut] public Task<MerchantConfigurationView> Save(Guid channelId, [FromQuery] Guid tenantId, MerchantConfigurationInput input, CancellationToken ct) =>
         mediator.Send(new SaveMerchantConfigurationCommand(channelId, tenantId, input), ct);
-    [HttpPost("test")] public Task<MerchantConnectionTestView> Test(Guid channelId, [FromQuery] Guid tenantId, MerchantConnectionTestInput input, CancellationToken ct) =>
-        mediator.Send(new TestMerchantConnectionCommand(channelId, tenantId, input.ExpectedVersion), ct);
+
 }

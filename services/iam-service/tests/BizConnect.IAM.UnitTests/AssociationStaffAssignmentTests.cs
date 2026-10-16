@@ -10,7 +10,7 @@ namespace BizConnect.IAM.UnitTests;
 public sealed class AssociationStaffAssignmentTests
 {
     [Fact]
-    public async Task Grant_and_revoke_reject_platform_admin_and_foreign_or_revoked_association_authority_before_writes()
+    public async Task Revoke_rejects_platform_admin_and_foreign_or_revoked_association_authority_before_writes()
     {
         var actor = Guid.NewGuid(); var tenant = Guid.NewGuid();
         var admin = new Role { RoleId = Guid.NewGuid(), Code = "SUPER_ADMIN", Name = "Admin", RoleType = RoleType.SYSTEM,
@@ -29,8 +29,6 @@ public sealed class AssociationStaffAssignmentTests
             new TestActor(actor, Guid.NewGuid()), new ScopeRules(), TimeProvider.System);
         async Task Denied()
         {
-            Assert.Equal("ASSOCIATION_ADMIN_REQUIRED", (await Assert.ThrowsAsync<IamException>(() => service.GrantAsync(new()
-                { AccountId = Guid.NewGuid(), RoleId = custom.RoleId, TargetScopeType = ScopeType.TENANT, TargetScopeId = tenant }))).Code);
             Assert.Equal("RESOURCE_NOT_FOUND", (await Assert.ThrowsAsync<IamException>(() => service.RevokeAsync(assignment.AssignmentId,
                 new() { Version = assignment.Version, Reason = "Denied" }))).Code);
             Assert.Equal(RoleAssignmentStatus.ACTIVE, assignment.Status);

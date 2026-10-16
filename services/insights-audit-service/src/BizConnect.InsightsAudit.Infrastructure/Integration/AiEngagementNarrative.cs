@@ -7,7 +7,7 @@ using BizConnect.InsightsAudit.Domain;
 
 namespace BizConnect.InsightsAudit.Infrastructure.Integration;
 
-public sealed class AiEngagementNarrative(HttpClient http, OwnerProjectionSync owners, IEngagementAnalyzer analyzer) : IEngagementNarrative
+public sealed class AiEngagementNarrative(HttpClient http, OwnerProjectionSync owners, IEngagementRiskSnapshot risks) : IEngagementNarrative
 {
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
     public async Task<EngagementNarrativeView> AnalyzeAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct)
@@ -15,15 +15,18 @@ public sealed class AiEngagementNarrative(HttpClient http, OwnerProjectionSync o
 
     public async Task<EngagementNarrativePreparation> PrepareAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct)
     {
-        // Owning services have already authenticated and validated these facts. No browser-supplied activity counts.
-        var fact = await analyzer.AnalyzeAsync(tenant, company, requestId, ct);
-        ReportingRules.Require(fact.Score is not null && fact.RiskLevel != "UNKNOWN", "ENGAGEMENT_DATA_INSUFFICIENT", 422);
-        var summary = JsonSerializer.Serialize(new { company_id = company, membership_id = fact.MembershipId,
-            score = fact.Score, risk_level = fact.RiskLevel, evidence = fact.ExplanationSummary,
-            contributions = fact.Policy is null ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(fact.Policy.ContributionsJson), available_points = fact.Policy?.AvailablePoints });
+        // Explain the stored result the administrator is looking at, never a fresh recalculation: a policy change
+        // since the last run would otherwise make the explanation quote a score that is not on the screen.
+        var risk = await risks.CurrentAsync(tenant, company, ct);
+        ReportingRules.Require(risk is { Score: not null } && risk.RiskLevel is "LOW" or "MEDIUM" or "HIGH", "ENGAGEMENT_DATA_INSUFFICIENT", 422);
+        var level = risk!.RiskLevel switch { "LOW" => "HIGH", "MEDIUM" => "MEDIUM", _ => "LOW" };
+        var summary = JsonSerializer.Serialize(new { company_id = company, membership_id = risk.MembershipId,
+            activity_score = risk.Score, activity_level = level,
+            earned_points = Math.Round(risk.Score!.Value * risk.AvailablePoints / 100m, 2), applicable_points = risk.AvailablePoints,
+            window_days = risk.WindowDays, evidence = risk.ExplanationSummary,
+            contributions = risk.ContributionsJson is null ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(risk.ContributionsJson) });
         ReportingRules.Require(System.Text.Encoding.UTF8.GetByteCount(summary) <= 16384, "AI_CONTRACT_INVALID", 503);
-        return new(summary, Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(summary))).ToLowerInvariant(),
-            fact.RiskLevel switch { "LOW" => "HIGH", "MEDIUM" => "MEDIUM", _ => "LOW" });
+        return new(summary, Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(summary))).ToLowerInvariant(), level);
     }
 
     public async Task<EngagementNarrativeView> AnalyzePreparedAsync(Guid tenant, Guid company, Guid requestId, EngagementNarrativePreparation preparation, CancellationToken ct)

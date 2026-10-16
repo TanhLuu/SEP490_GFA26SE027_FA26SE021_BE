@@ -9,6 +9,7 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<Business.RegistrationService>();
         services.AddScoped<Business.CompanyProfileService>();
+        services.AddScoped<Business.CompanySuspensionService>();
         services.AddScoped<Business.MembershipCatalogService>();
         services.AddScoped<Business.MembershipBenefitService>();
         services.AddScoped<Business.AssociationKnowledgeService>();
@@ -19,11 +20,13 @@ public static class DependencyInjection
         services.AddScoped<Business.MembershipPackageService>();
         services.AddScoped<Business.BillingInvoiceStatusHandler>();
         services.AddScoped<Business.MembershipLifecycleService>();
-        services.AddScoped<Business.MembershipMetadataService>();
-        services.AddScoped<Business.MemberOfferService>();
+        services.AddScoped<Business.IndustryCatalogService>();
+        services.AddScoped<Business.MemberProfileService>();
+        services.AddScoped<Business.MembershipPromotionService>();
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssembly(
                 typeof(DependencyInjection).Assembly));
+        services.AddTransient(typeof(MediatR.IPipelineBehavior<,>), typeof(Business.TenantOperationalBehavior<,>));
         return services;
     }
 }

@@ -1,11 +1,10 @@
 using MediatR;
 namespace BizConnect.CompanyMembership.Application.Features.B2B;
-public sealed record B2BIndustry(Guid IndustryId, string IndustryName, bool IsPrimary);
-public sealed record B2BCapability(Guid CapabilityId, string Name, string Description, string VisibilityLevel, string Status);
+public sealed record B2BIndustry(Guid IndustryId, string IndustryName);
 public sealed record B2BMembership(Guid MembershipId, Guid TenantId, Guid? PackageId, string Status, long SourceVersion, DateTimeOffset UpdatedAt);
 public sealed record B2BCompanySnapshot(Guid CompanyId, string DisplayName, string? Description, string? LogoObjectKey,
-    string ProfileVisibility, string Status, long SourceVersion, DateTimeOffset UpdatedAt,
-    IReadOnlyList<B2BIndustry> Industries, IReadOnlyList<B2BCapability> Capabilities, IReadOnlyList<B2BMembership> Memberships);
+    string Status, long SourceVersion, DateTimeOffset UpdatedAt,
+    IReadOnlyList<B2BIndustry> Industries, IReadOnlyList<B2BMembership> Memberships);
 public interface IB2BSnapshotReader
 {
     Task<B2BCompanySnapshot> ReadAsync(Guid company, CancellationToken ct);

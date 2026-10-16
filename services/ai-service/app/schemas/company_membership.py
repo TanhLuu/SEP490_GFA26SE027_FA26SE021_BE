@@ -18,13 +18,11 @@ class CompanyMembershipSnapshot(BaseModel):
     display_name: str | None = Field(default=None, max_length=255)
     description: str | None = Field(default=None, max_length=4000, repr=False)
     industries: list[Label] = Field(default_factory=list, max_length=20)
-    capabilities: list[Label] = Field(default_factory=list, max_length=20)
-    products: list[Label] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
     def safe_snapshot(self):
         if not all(x.int for x in (self.tenant_id, self.company_id, self.membership_id)):
             raise ValueError("Invalid identity")
-        if not self.eligible and any((self.display_name, self.description, self.industries, self.capabilities, self.products)):
+        if not self.eligible and any((self.display_name, self.description, self.industries)):
             raise ValueError("Inactive snapshots contain identity/version only")
         return self

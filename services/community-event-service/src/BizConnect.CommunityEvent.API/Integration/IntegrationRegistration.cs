@@ -1,4 +1,5 @@
 using BizConnect.CommunityEvent.Application.Content;
+using BizConnect.CommunityEvent.Application.Surveys;
 using BizConnect.CommunityEvent.Application.Events;
 using BizConnect.CommunityEvent.Application.External;
 using BizConnect.CommunityEvent.Application.Voting;
@@ -12,6 +13,10 @@ public static class IntegrationRegistration
         services.AddHttpClient<CompanyMembershipClient>(http => http.Timeout = TimeSpan.FromSeconds(5))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .RedactLoggedHeaders(["Authorization"]);
+        services.AddHttpClient(nameof(CommunityParticipantNames), http => http.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .RemoveAllLoggers();
+        services.AddScoped<CommunityParticipantNames>();
         services.AddScoped<IEventParticipantBoundary>(sp => sp.GetRequiredService<CompanyMembershipClient>());
         services.AddScoped<IContentMembershipBoundary>(sp => sp.GetRequiredService<CompanyMembershipClient>());
         services.AddScoped<IVotingEligibilityProvider>(sp => sp.GetRequiredService<CompanyMembershipClient>());
@@ -33,6 +38,22 @@ public static class IntegrationRegistration
             .RedactLoggedHeaders(["Authorization", "X-Community-Delivery-Credential"]);
         services.AddScoped<EventAnnouncementDispatcher>();
         services.AddHostedService<EventAnnouncementWorker>();
+        services.AddHttpClient(nameof(ArticleAnnouncementDispatcher), http => http.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .RedactLoggedHeaders(["Authorization", "X-Community-Delivery-Credential"]);
+        services.AddScoped<ArticleAnnouncementDispatcher>();
+        services.AddHostedService<ArticleAnnouncementWorker>();
+        services.AddHostedService<ArticleUploadCleanupWorker>();
+        services.AddHttpClient(nameof(SurveyAudienceDirectory), http => http.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .RedactLoggedHeaders(["Authorization"]);
+        services.AddHttpClient(nameof(SurveyAnnouncementDispatcher), http => http.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .RedactLoggedHeaders(["X-Community-Delivery-Credential"]);
+        services.AddScoped<SurveyAudienceDirectory>();
+        services.AddScoped<ISurveyAudienceDirectory>(sp => sp.GetRequiredService<SurveyAudienceDirectory>());
+        services.AddScoped<SurveyAnnouncementDispatcher>();
+        services.AddHostedService<SurveyLifecycleWorker>();
         // Paid events: fee price check before publishing, invoice per registration, confirmation once PAID (Billing).
         services.AddHttpClient(nameof(BillingEventFeeClient), http => http.Timeout = TimeSpan.FromSeconds(15))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
@@ -40,8 +61,13 @@ public static class IntegrationRegistration
         services.AddScoped<BillingEventFeeClient>();
         services.AddScoped<IEventFeeConfigurationBoundary>(sp => sp.GetRequiredService<BillingEventFeeClient>().Configured
             ? sp.GetRequiredService<BillingEventFeeClient>() : new UnavailableEventBoundary());
+        services.AddScoped<IEventPaymentCancellation>(sp => sp.GetRequiredService<BillingEventFeeClient>());
         services.AddScoped<EventFeeDispatcher>();
         services.AddHostedService<EventFeeWorker>();
+        services.AddHttpClient(nameof(CommunityLifecycleDispatcher), http => http.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RemoveAllLoggers();
+        services.AddScoped<CommunityLifecycleDispatcher>();
+        services.AddHostedService<CommunityLifecycleWorker>();
         return services;
     }
 }

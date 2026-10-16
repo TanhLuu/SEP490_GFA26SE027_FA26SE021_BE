@@ -37,7 +37,7 @@ public sealed class SearchBusinessNeedsHandler(ICurrentActor actor, IBusinessNee
     {
         BusinessNeedQueryValidation.Validate(request.Keyword, request.NeedType, request.Page, request.PageSize);
         if (request.CompanyId == Guid.Empty) throw new RequestFailure(400, "INVALID_NEED_SEARCH_FILTER");
-        var access = new DirectoryAccess(request.TenantId, actor.CompanyId, false);
+        var access = new DirectoryAccess(request.TenantId, actor.CompanyId);
         BusinessNeedAuthorization.RequireCompanyOwner(actor, actor.CompanyId ?? Guid.Empty);
         if (request.TenantId == Guid.Empty) throw new RequestFailure(400, "INVALID_TENANT");
         await BusinessNeedAuthorization.RequireActiveCompanyAsync(repository, access.CompanyId!.Value, ct);
@@ -57,7 +57,7 @@ public sealed class GetBusinessNeedHandler(ICurrentActor actor, IBusinessNeedRep
         }
         else if (request.TenantId is { } tenant && request.OwnerCompanyId is null)
         {
-            var access = new DirectoryAccess(tenant, actor.CompanyId, false);
+            var access = new DirectoryAccess(tenant, actor.CompanyId);
             BusinessNeedAuthorization.RequireCompanyOwner(actor, actor.CompanyId ?? Guid.Empty);
             if (tenant == Guid.Empty) throw new RequestFailure(400, "INVALID_TENANT");
             await BusinessNeedAuthorization.RequireActiveCompanyAsync(repository, access.CompanyId!.Value, ct);

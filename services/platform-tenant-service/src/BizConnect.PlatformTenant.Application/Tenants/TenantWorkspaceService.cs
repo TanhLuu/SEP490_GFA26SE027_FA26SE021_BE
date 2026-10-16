@@ -33,7 +33,6 @@ public sealed class TenantWorkspaceService(
             request.DisplayName,
             request.ShortName,
             request.Description,
-            request.WebsiteUrl,
             request.ContactEmail,
             request.ContactPhone,
             request.AddressText,
@@ -79,11 +78,12 @@ public sealed class TenantWorkspaceService(
             profile.DisplayName,
             profile.ShortName,
             profile.Description,
-            profile.WebsiteUrl,
             profile.ContactEmail,
             profile.ContactPhone,
             profile.AddressText,
-            profile.UpdatedAt);
+            profile.UpdatedAt,
+            // Loaded with its tenant, so the subdomain comes from the same row.
+            profile.Tenant?.Subdomain);
 
     private static void ValidateColor(string? value, string name)
     {

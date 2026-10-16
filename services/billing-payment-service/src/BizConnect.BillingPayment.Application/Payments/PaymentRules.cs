@@ -6,7 +6,7 @@ namespace BizConnect.BillingPayment.Application.Payments;
 
 public static class PaymentRules
 {
-    public static bool Collectible(InvoiceStatus status) => status is InvoiceStatus.ISSUED or InvoiceStatus.OVERDUE or InvoiceStatus.PARTIALLY_PAID;
+    public static bool Collectible(InvoiceStatus status) => status is InvoiceStatus.ISSUED or InvoiceStatus.PARTIALLY_PAID;
     public static long Payable(Invoice invoice)
     {
         BillingActor.Require(Collectible(invoice.Status) && invoice.TotalAmount > invoice.PaidAmount, 409, "INVOICE_NOT_PAYABLE");

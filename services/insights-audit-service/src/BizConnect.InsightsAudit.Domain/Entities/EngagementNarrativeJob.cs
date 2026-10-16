@@ -21,5 +21,7 @@ public sealed class EngagementNarrativeJob
     public string? EngagementLevel { get; set; }
     public string? RationaleText { get; set; }
     public bool? Duplicate { get; set; }
+    /// <summary>AI when the model wrote the rationale; RULES when it is the scoring summary used because the model failed.</summary>
+    public string? RationaleSource { get; set; }
     public string? ErrorCode { get; set; }
 }

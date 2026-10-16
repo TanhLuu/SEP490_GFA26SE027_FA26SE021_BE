@@ -20,19 +20,26 @@ public sealed record SurveyDto(Guid SurveyId, Guid TenantId, string Title, strin
             .Select(q => new SurveyQuestionDto(q.QuestionId, q.QuestionText, q.QuestionType, q.IsRequired, q.SortOrder,
                 q.Options.OrderBy(o => o.SortOrder).ThenBy(o => o.OptionId)
                     .Select(o => new SurveyOptionDto(o.OptionId, o.OptionText, o.SortOrder)).ToArray())).ToArray();
-    public static SurveyDto From(Survey survey) => new(survey.SurveyId, survey.TenantId, survey.Title, survey.Description,
-        survey.Status, survey.AnonymousResponse, survey.OpensAt, survey.ClosesAt, survey.CreatedByAccountId, survey.CreatedAt,
+    public static SurveyDto From(Survey survey, DateTimeOffset? now = null) => new(survey.SurveyId, survey.TenantId, survey.Title, survey.Description,
+        survey.DisplayStatus(now ?? DateTimeOffset.UtcNow), survey.AnonymousResponse, survey.OpensAt, survey.ClosesAt, survey.CreatedByAccountId, survey.CreatedAt,
         survey.Audiences.Select(a => new SurveyAudienceInput(a.AudienceType, a.AudienceId)).ToArray(), Questionnaire(survey));
 }
 public sealed record SurveyParticipationDto(Guid SurveyId, string Title, string? Description, bool AnonymousResponse,
-    DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, IReadOnlyList<SurveyQuestionDto> Questions);
+    DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, IReadOnlyList<SurveyQuestionDto> Questions, bool AlreadySubmitted = false);
 public sealed record SurveySummary(Guid SurveyId, Guid TenantId, string Title, string Status, bool AnonymousResponse,
-    DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, DateTimeOffset CreatedAt);
-public sealed record SurveySubmissionReceipt(Guid ResponseId, DateTimeOffset SubmittedAt);
+    DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, DateTimeOffset CreatedAt, bool AlreadySubmitted = false);
+public sealed record SurveySubmissionReceipt(Guid? ResponseId, DateTimeOffset? SubmittedAt, bool AlreadySubmitted = false);
 public sealed record SurveyOptionResult(Guid OptionId, string OptionText, long Count, decimal? Percentage);
 public sealed record SurveyQuestionResult(Guid QuestionId, string QuestionText, string QuestionType,
     long AnsweredCount, long NumericCount, double? Average, IReadOnlyList<SurveyOptionResult> Options);
-public sealed record SurveyResults(Guid SurveyId, long TotalResponses, IReadOnlyList<SurveyQuestionResult> Questions);
+public sealed record SurveyResults(Guid SurveyId, long TotalResponses, IReadOnlyList<SurveyQuestionResult> Questions, long? ParticipatingCompanies = null,
+    long? EligibleCompanies = null, long? EligibleParticipatingCompanies = null, decimal? ParticipationRate = null);
+public sealed record SurveyTextAnswer(string Text);
+
+public interface ISurveyAudienceDirectory
+{
+    Task<IReadOnlyList<Guid>> CompaniesAsync(Survey survey, CancellationToken ct);
+}
 
 public interface ISurveyRepository
 {
@@ -45,7 +52,11 @@ public interface ISurveyRepository
     // Same consistent root lock for results, without SaveChanges or tracked aggregate mutation.
     Task<T> WithReadLockAsync<T>(Guid tenantId, Guid surveyId, Func<Survey, Task<T>> query, CancellationToken ct);
     void AddResponse(SurveyResponse response);
+    Task<bool> HasParticipatedAsync(Guid surveyId, Guid companyId, CancellationToken ct);
+    void RecordParticipation(Guid surveyId, Guid companyId);
+    void AnnounceOpened(Survey survey, DateTimeOffset now);
+    Task<PageResult<SurveyTextAnswer>> TextAnswersAsync(Survey survey, Guid questionId, PageRequest page, CancellationToken ct);
     Task<PageResult<SurveySummary>> ListAsync(Guid tenantId, PageRequest page, string? status,
         ContentReaderContext? reader, DateTimeOffset now, CancellationToken ct);
-    Task<SurveyResults> ResultsAsync(Survey survey, CancellationToken ct);
+    Task<SurveyResults> ResultsAsync(Survey survey, CancellationToken ct, IReadOnlyList<Guid>? eligible = null);
 }

@@ -110,7 +110,6 @@ public sealed class AiEntitlementTests
         await using var seedDb = Open(database.ConnectionString);
         var seed = await Seed(seedDb, at, true);
         var boundary = seed.Term.EndsAt;
-        seedDb.Add(TenantFeatureOverride.Create(seed.Tenant.TenantId, seed.Feature.FeatureId, false, "Historical restriction", at, at.AddSeconds(60), Guid.NewGuid(), at));
         await seedDb.SaveChangesAsync();
         var tenantVersion = seed.Tenant.Version; var termVersion = seed.Term.Version;
         var clock = new AdjustableTimeProvider(at);

@@ -8,6 +8,7 @@ using BizConnect.IAM.Application.Features.Accounts;
 using BizConnect.IAM.Application.Features.Authentication;
 using BizConnect.IAM.Application.Features.Authorization;
 using BizConnect.IAM.Application.Features.Mfa;
+using BizConnect.IAM.Application.Features.Staff;
 using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
 using BizConnect.IAM.Infrastructure.Persistence;
@@ -107,7 +108,32 @@ public sealed partial class AuthorizationWorkflowTests : IAsyncLifetime
 
     private Task<RoleView> Create((Account Account, Session Session, Scope Scope) actor, string code = "STAFF") => As(actor.Account, actor.Session, s => s.CreateAsync(new() { Code = code, Name = "Staff", OwnerScopeType = actor.Scope.Type == ScopeType.COMPANY ? OwnerScopeType.COMPANY : OwnerScopeType.TENANT, OwnerScopeId = actor.Scope.Id }));
     private Task<RoleView> Permissions((Account Account, Session Session, Scope Scope) actor, RoleView role, params string[] codes) => As(actor.Account, actor.Session, s => s.ReplacePermissionsAsync(role.RoleId, new() { Version = role.Version, PermissionCodes = codes.ToList() }));
-    private Task<AssignmentView> Grant((Account Account, Session Session, Scope Scope) actor, RoleView role, Account staff, Scope? target = null) => As(actor.Account, actor.Session, s => s.GrantAsync(new() { AccountId = staff.AccountId, RoleId = role.RoleId, TargetScopeType = (target ?? actor.Scope).Type, TargetScopeId = (target ?? actor.Scope).Id }));
+    /// <summary>Puts a CUSTOM role assignment in place for a scenario; in the product Staff get roles only via api/staff-accounts.</summary>
+    private Task<AssignmentView> Grant((Account Account, Session Session, Scope Scope) actor, RoleView role, Account staff, Scope? target = null) =>
+        Assign(staff.AccountId, role.RoleId, target ?? actor.Scope);
+    private async Task<AssignmentView> Assign(Guid accountId, Guid roleId, Scope scope)
+    {
+        await using var db = fixture.CreateContext();
+        var now = api.Clock.GetUtcNow();
+        var row = new AccountRoleAssignment { AssignmentId = Guid.NewGuid(), AccountId = accountId, RoleId = roleId, TargetScopeType = scope.Type,
+            TargetScopeId = scope.Id, Status = RoleAssignmentStatus.ACTIVE, GrantSourceType = RoleGrantSourceType.MANUAL, EffectiveFrom = now, CreatedAt = now };
+        db.AccountRoleAssignments.Add(row);
+        await db.SaveChangesAsync();
+        return ScopeRules.View(row);
+    }
+    private async Task<T> AsStaffAdmin<T>(Account account, Session session, Func<StaffAccountService, Task<T>> work)
+    {
+        using var scope = api.Services.CreateScope();
+        var sp = scope.ServiceProvider;
+        var store = sp.GetRequiredService<IAuthorizationStore>();
+        var authorization = sp.GetRequiredService<IScopedAuthorizationService>();
+        return await work(new(store, sp.GetRequiredService<IAccountLifecycleStore>(),
+            new StaffDelegationValidator(store, authorization, sp.GetRequiredService<ScopeRules>(), api.Clock), authorization,
+            new Actor(account.AccountId, session.SessionId), sp.GetRequiredService<IStaffWelcomeMessageSender>(),
+            sp.GetRequiredService<IPasswordHasher>(), sp.GetRequiredService<PasswordPolicy>(), api.Clock));
+    }
+    private static CreateStaffAccountRequest NewStaff(RoleView role, Scope scope, string? email = null) => new()
+    { Email = email ?? $"{Guid.NewGuid():N}@example.test", DisplayName = "Staff", RoleId = role.RoleId, TargetScopeType = scope.Type, TargetScopeId = scope.Id!.Value };
     private Task<AuthorizationDecision> Can(Account account, Session session, Scope scope, string permission = "iam.roles.read") => Service(sp => sp.GetRequiredService<IScopedAuthorizationService>().AuthorizeAsync(account.AccountId, session.SessionId, permission, scope));
     private static async Task<IamException> Reject(Func<Task> work, string? code = null)
     {
@@ -126,7 +152,7 @@ public sealed partial class AuthorizationWorkflowTests : IAsyncLifetime
         await Grant(admin, limited, manager);
         var strong = await Permissions(admin, await Create(admin, "STRONG"), "iam.permissions.read");
         await Reject(() => As(manager, session, s => s.ReplacePermissionsAsync(strong.RoleId, new() { Version = strong.Version, PermissionCodes = new() { "iam.permissions.read" } })), "FORBIDDEN");
-        await Reject(() => As(manager, session, s => s.GrantAsync(new() { AccountId = manager.AccountId, RoleId = strong.RoleId, TargetScopeType = ScopeType.TENANT, TargetScopeId = admin.Scope.Id })), "FORBIDDEN");
+        await Reject(() => AsStaffAdmin(manager, session, s => s.CreateAsync(NewStaff(strong, admin.Scope))), "ASSOCIATION_ADMIN_REQUIRED");
     }
 
     private async Task<RegisteredAccount> Register()
@@ -205,9 +231,7 @@ public sealed partial class AuthorizationWorkflowTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(rolePage + $"&page={page}&pageSize={size}")).StatusCode);
         Assert.Single((await client.GetFromJsonAsync<Page<RoleView>>($"/api/roles?ownerScopeType={owner}&ownerScopeId={target.Id}", Json))!.Items);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/roles", new { code = "OTHER", name = "Other", ownerScopeType = owner, ownerScopeId = Guid.NewGuid() })).StatusCode);
-        var grant = await client.PostAsJsonAsync("/api/role-assignments", new { staff.AccountId, role.RoleId, targetScopeType = target.Type.ToString(), targetScopeId = target.Id });
-        Assert.Equal(HttpStatusCode.Created, grant.StatusCode);
-        var assignment = (await grant.Content.ReadFromJsonAsync<AssignmentView>(Json))!;
+        var assignment = await Assign(staff.AccountId, role.RoleId, target);
         Assert.Contains("iam.roles.read", (await staffClient.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/permissions" + query, Json))!.Permissions);
         if (code == "ASSOCIATION_ADMIN") {
             var adminDiscovery = (await client.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/tenant-access", Json))!;
@@ -228,15 +252,15 @@ public sealed partial class AuthorizationWorkflowTests : IAsyncLifetime
         await using (var db = fixture.CreateContext())
         {
             var systemId = (await db.Roles.SingleAsync(r => r.Code == code)).RoleId;
-            var forbidden = await client.PostAsJsonAsync("/api/role-assignments", new { staff.AccountId, roleId = systemId, targetScopeType = target.Type.ToString(), targetScopeId = target.Id });
-            Assert.Contains(forbidden.StatusCode, new[] { HttpStatusCode.Forbidden, HttpStatusCode.NotFound });
+            var forbidden = await client.PostAsJsonAsync($"/api/staff-accounts/{staff.AccountId}/reinstate", new { roleId = systemId, targetScopeType = target.Type.ToString(), targetScopeId = target.Id });
+            Assert.Contains(forbidden.StatusCode, new[] { HttpStatusCode.BadRequest, HttpStatusCode.Forbidden, HttpStatusCode.NotFound });
         }
 
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/role-assignments/{assignment.AssignmentId}/revoke", new { version = assignment.Version, reason = "Removed" })).StatusCode);
         Assert.Empty((await staffClient.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/permissions" + query, Json))!.Permissions);
         Assert.Equal(HttpStatusCode.NoContent,(await staffClient.GetAsync("/api/accounts/me/tenant-access")).StatusCode);
-        var again = await client.PostAsJsonAsync("/api/role-assignments", new { staff.AccountId, role.RoleId, targetScopeType = target.Type.ToString(), targetScopeId = target.Id });
-        Assert.Equal(HttpStatusCode.Created, again.StatusCode);
+        var again = await client.PostAsJsonAsync($"/api/staff-accounts/{staff.AccountId}/reinstate", new { role.RoleId, targetScopeType = target.Type.ToString(), targetScopeId = target.Id });
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/roles/{role.RoleId}/deactivate", new { version = role.Version })).StatusCode);
         Assert.Empty((await staffClient.GetFromJsonAsync<EffectivePermissions>("/api/accounts/me/permissions" + query, Json))!.Permissions);
         Assert.Equal(HttpStatusCode.NoContent,(await staffClient.GetAsync("/api/accounts/me/tenant-access")).StatusCode);

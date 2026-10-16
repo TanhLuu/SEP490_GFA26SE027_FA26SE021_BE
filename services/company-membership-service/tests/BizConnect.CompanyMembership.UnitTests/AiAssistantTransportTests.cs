@@ -41,16 +41,34 @@ public sealed class AiAssistantTransportTests
         Assert.Equal($"assistant:{actor:D}:{requestId:D}",transport.Idempotency);
         transport.Body = JsonSerializer.Serialize(new { execution_id=execution, status="FAILED", content="untrusted", duplicate=false });
         await Assert.ThrowsAsync<BusinessException>(() => client.SendAsync(AiAssistantOperation.Answer,tenant,actor,conversation,new("question",requestId),default));
+
+        var pieces = new List<string>();
+        transport.Media = "text/event-stream";
+        transport.Body = "event: delta\ndata: {\"text\":\"Phí \"}\n\nevent: delta\ndata: {\"text\":\"1.200.000 đ\"}\n\n"
+            + "event: done\ndata: " + JsonSerializer.Serialize(new { execution_id=execution, status="SUCCEEDED", content="Phí 1.200.000 đ", duplicate=false }) + "\n\n";
+        var streamed = Assert.IsType<AiAnswerView>(await client.SendAsync(AiAssistantOperation.Answer, tenant, actor, conversation,
+            new("question",requestId), default, (text, _) => { pieces.Add(text); return Task.CompletedTask; }));
+        Assert.Equal(["Phí ", "1.200.000 đ"], pieces);
+        Assert.Equal("Phí 1.200.000 đ", streamed.Content); Assert.Equal("policy from database", streamed.Disclaimer);
+        Assert.Equal("/internal/ai/assistant/answer/stream", transport.Path);
+
+        transport.Body = "event: delta\ndata: {\"text\":\"Một phần\"}\n\nevent: error\ndata: {\"code\":\"AI_ASSISTANT_INVALID_RESPONSE\"}\n\n";
+        var failure = await Assert.ThrowsAsync<BusinessException>(() => client.SendAsync(AiAssistantOperation.Answer, tenant, actor, conversation,
+            new("question",requestId), default, (_, _) => Task.CompletedTask));
+        Assert.Equal("AI_ASSISTANT_UNAVAILABLE", failure.Code);
+        transport.Body = "event: delta\ndata: {\"text\":\"cắt ngang\"}\n\n";
+        await Assert.ThrowsAsync<BusinessException>(() => client.SendAsync(AiAssistantOperation.Answer, tenant, actor, conversation,
+            new("question",requestId), default, (_, _) => Task.CompletedTask));
     }
     private sealed class Transport : HttpMessageHandler
     {
-        public string Body = ""; public string? RequestBody; public string? Path; public string? Idempotency;
+        public string Body = ""; public string Media = "application/json"; public string? RequestBody; public string? Path; public string? Idempotency;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             Assert.Equal("Bearer",request.Headers.Authorization?.Scheme);
             Path=request.RequestUri!.AbsolutePath; RequestBody=await request.Content!.ReadAsStringAsync(ct);
             Idempotency=request.Headers.GetValues("Idempotency-Key").Single();
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content=new StringContent(Body,Encoding.UTF8,"application/json") };
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content=new StringContent(Body,Encoding.UTF8,Media) };
         }
     }
     private sealed class Environment : IHostEnvironment

@@ -10,7 +10,7 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [ApiController]
 [Route("api/admin/support-requests")]
 [Authorize(Policy = AuthorizationPolicies.SuperAdminOnly)]
-public sealed class AdminSupportRequestsController(IMediator mediator) : ControllerBase
+public sealed class AdminSupportRequestsController(IMediator mediator, SupportConversationService conversation) : ControllerBase
 {
     [HttpGet("{requestId:guid}")]
     public async Task<ActionResult<SupportRequestResponse>> GetById(Guid requestId, CancellationToken cancellationToken) =>
@@ -21,12 +21,24 @@ public sealed class AdminSupportRequestsController(IMediator mediator) : Control
         Ok(await mediator.Send(new CQRS.AdminSupportRequests.Commands.Start.StartCommand(requestId), cancellationToken));
 
     [HttpPost("{requestId:guid}/resolve")]
-    public async Task<ActionResult<SupportRequestResponse>> Resolve(Guid requestId, CancellationToken cancellationToken) =>
-        Ok(await mediator.Send(new CQRS.AdminSupportRequests.Commands.Resolve.ResolveCommand(requestId), cancellationToken));
+    public Task<SupportRequestResponse> Resolve(Guid requestId, SupportReplyInput input, CancellationToken ct) => conversation.ApplyAsync(null, requestId, "RESOLVE", input, ct);
 
-    [HttpPost("{requestId:guid}/close")]
-    public async Task<ActionResult<SupportRequestResponse>> Close(Guid requestId, CancellationToken cancellationToken) =>
-        Ok(await mediator.Send(new CQRS.AdminSupportRequests.Commands.Close.CloseCommand(requestId), cancellationToken));
+    [HttpPost("{requestId:guid}/request-info")]
+    public Task<SupportRequestResponse> RequestInfo(Guid requestId, SupportReplyInput input, CancellationToken ct) => conversation.ApplyAsync(null, requestId, "REQUEST_INFO", input, ct);
+    [HttpPost("{requestId:guid}/messages")]
+    public Task<SupportRequestResponse> Reply(Guid requestId, SupportReplyInput input, CancellationToken ct) => conversation.ApplyAsync(null, requestId, "REPLY", input, ct);
+    [HttpGet("{requestId:guid}/messages")]
+    public Task<SupportMessagePage> Messages(Guid requestId, CancellationToken ct, int page = 1, int pageSize = 20) => conversation.MessagesAsync(null, requestId, page, pageSize, ct);
+    [HttpPost("{requestId:guid}/attachments"), RequestSizeLimit(2200000)]
+    public async Task<SupportAttachmentView> Upload(Guid requestId, IFormFile file, CancellationToken ct)
+    {
+        if (file.Length > 2097152) throw new BizConnect.PlatformTenant.Application.Common.ApplicationValidationException("Image must be at most 2 MB.");
+        using var stream = new MemoryStream(); await file.CopyToAsync(stream, ct);
+        return await conversation.UploadAsync(null, requestId, file.FileName, file.ContentType, stream.ToArray(), ct);
+    }
+    [HttpGet("{requestId:guid}/attachments/{attachmentId:guid}/download")]
+    public async Task<IActionResult> Download(Guid requestId, Guid attachmentId, CancellationToken ct)
+    { var file = await conversation.DownloadAsync(null, requestId, attachmentId, ct); Response.Headers.XContentTypeOptions = "nosniff"; return File(file.Content,file.ContentType,file.FileName); }
 
     [HttpPost("{requestId:guid}/access-grants")]
     [ProducesResponseType(typeof(SupportAccessGrantResponse), StatusCodes.Status201Created)]

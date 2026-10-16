@@ -6,5 +6,6 @@ public enum SupportRequestStatus
     IN_PROGRESS,
     RESOLVED,
     CLOSED,
-    CANCELLED
+    CANCELLED,
+    WAITING_FOR_AA
 }

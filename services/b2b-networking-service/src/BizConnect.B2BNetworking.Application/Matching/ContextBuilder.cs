@@ -16,10 +16,6 @@ public static class MatchingPolicy
     public static bool NeedEffective(string status, DateTimeOffset? from, DateTimeOffset? until, DateTimeOffset now) =>
         status == "ACTIVE" && BusinessNeedPolicy.IsEffective(from, until, now);
     public static bool NeedVisibility(string visibility) => visibility is "ASSOCIATION_SCOPED" or "CROSS_ASSOCIATION_OPT_IN" or "PUBLIC";
-    public static bool Candidate(string status, string membershipStatus, string visibility) =>
-        status == "ACTIVE" && membershipStatus == "ACTIVE" && visibility is "PUBLIC" or "MEMBERS_ONLY";
-    public static bool Capability(string status, string visibility) =>
-        status == "ACTIVE" && visibility is "PUBLIC" or "MEMBERS_ONLY";
 }
 public sealed class MatchingContextBuilder(IMatchingContextRepository repository, ICurrentActor actor,
     IClock clock, MatchingLimits limits)

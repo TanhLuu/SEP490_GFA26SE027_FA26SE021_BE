@@ -33,6 +33,7 @@ public sealed class VotingSessionConfiguration : IEntityTypeConfiguration<Voting
         b.Property(s => s.Status).HasMaxLength(20).IsRequired();
         b.Property(s => s.ResultVisibility).HasMaxLength(30).IsRequired();
         b.Property(s => s.DecisionRule).HasMaxLength(30).IsRequired();
+        b.Property(s => s.MinimumTurnoutPercent).HasColumnType("numeric(5,2)").HasPrecision(5, 2);
         b.Property(s => s.ThresholdPercent).HasColumnType("numeric(5,2)").HasPrecision(5, 2);
         b.HasMany(s => s.Options).WithOne().HasForeignKey(o => o.VotingSessionId).OnDelete(DeleteBehavior.Cascade);
         b.Navigation(s => s.Options).HasField("_options").UsePropertyAccessMode(PropertyAccessMode.Field);
@@ -40,6 +41,7 @@ public sealed class VotingSessionConfiguration : IEntityTypeConfiguration<Voting
         b.ToTable("voting_sessions", t =>
         {
             t.HasCheckConstraint("ck_voting_status", "status IN ('DRAFT', 'OPEN', 'CLOSED', 'CANCELLED')");
+            t.HasCheckConstraint("ck_voting_minimum_turnout", "minimum_turnout_percent IS NULL OR (minimum_turnout_percent > 0 AND minimum_turnout_percent <= 100)");
             t.HasCheckConstraint("ck_voting_window", "opens_at < closes_at");
             t.HasCheckConstraint("ck_voting_visibility", "result_visibility IN ('INTERNAL_ONLY', 'PUBLISHED_AFTER_CLOSE')");
             t.HasCheckConstraint("ck_voting_decision", "(decision_rule IN ('NONE', 'HIGHEST_VOTES', 'SIMPLE_MAJORITY') AND threshold_percent IS NULL) OR (decision_rule = 'SUPERMAJORITY_PERCENT' AND threshold_percent IS NOT NULL AND threshold_percent > 0 AND threshold_percent <= 100)");

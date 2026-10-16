@@ -114,7 +114,7 @@ public sealed class AuthorizationTests(PostgreSqlFixture fixture)
         using var swagger = JsonDocument.Parse(await api.SendAsync(HttpMethod.Get, "/swagger/v1/swagger.json", null, null, HttpStatusCode.OK));
         var paths = swagger.RootElement.GetProperty("paths");
         Assert.True(paths.EnumerateObject().Count() > 69);
-        foreach (var feature in new[] { "/offers", "/contacts", "/change-requests", "/suspend", "/expire", "/cancel" })
+        foreach (var feature in new[] { "/membership-promotions", "/contacts", "/suspend", "/restore", "/leave", "/cancel" })
             Assert.Contains(paths.EnumerateObject(), p => p.Name.Contains(feature, StringComparison.Ordinal));
         foreach (var path in paths.EnumerateObject())
         {
@@ -125,6 +125,7 @@ public sealed class AuthorizationTests(PostgreSqlFixture fixture)
             Assert.DoesNotContain("outbox", path.Name, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("inbox", path.Name, StringComparison.OrdinalIgnoreCase);
         }
+        Assert.DoesNotContain(paths.EnumerateObject(), p => p.Name.Contains("change-requests", StringComparison.Ordinal) || p.Name.EndsWith("/expire", StringComparison.Ordinal));
         Assert.True(paths.GetProperty("/api/business-registrations").GetProperty("post").TryGetProperty("security", out _));
         Assert.False(paths.GetProperty("/api/companies/{companyId}/public-profile").GetProperty("get").TryGetProperty("security", out _));
     }

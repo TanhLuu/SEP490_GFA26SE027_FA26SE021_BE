@@ -24,11 +24,6 @@ public sealed record AiPolicyView(string Disclaimer, string NoEvidenceMessage, b
 public sealed class AssociationKnowledgeService(ICompanyStore store, IBusinessActor actor, IAiKnowledgeClient client,
     AssociationKnowledgeOptions options, TimeProvider clock)
 {
-    public async Task<IReadOnlyList<KnowledgeDocumentCategory>> CategoriesAsync(Guid tenant, CancellationToken ct)
-    {
-        await actor.AssociationAsync(tenant, ct);
-        return (await store.ListAsync<KnowledgeDocumentCategory>(_ => true, ct)).OrderBy(x => x.DisplayOrder).ThenBy(x => x.Code).ToArray();
-    }
     public Task<AiPolicyView> ResolvePolicyAsync(Guid? tenant, CancellationToken ct) => ResolvePolicyAsync(store, tenant, ct);
     public static async Task<AiPolicyView> ResolvePolicyAsync(ICompanyStore store, Guid? tenant, CancellationToken ct)
     {
@@ -87,23 +82,20 @@ public sealed class AssociationKnowledgeService(ICompanyStore store, IBusinessAc
         return (await store.ListAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant, ct))
             .OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.DocumentId).ToArray();
     }
-    public void ValidateUpload(string title, string category, string filename, long bytes)
+    public void ValidateUpload(string title, string filename, long bytes)
     {
-        Rules.Require(!string.IsNullOrWhiteSpace(title) && title.Length <= 256 && !string.IsNullOrWhiteSpace(category),
-            400, "KNOWLEDGE_DOCUMENT_INVALID");
+        Rules.Require(!string.IsNullOrWhiteSpace(title) && title.Length <= 256, 400, "KNOWLEDGE_DOCUMENT_INVALID");
         Rules.Require(bytes > 0 && bytes <= options.MaxFileBytes, 413, "KNOWLEDGE_DOCUMENT_FILE_TOO_LARGE");
         Rules.Require(filename.Length is > 0 and <= 255 && Path.GetFileName(filename) == filename
             && !filename.Contains('\\') && !filename.Any(char.IsControl)
             && options.AllowedFileTypes.Contains(Path.GetExtension(filename).ToLowerInvariant()), 415, "KNOWLEDGE_DOCUMENT_TYPE_NOT_ALLOWED");
     }
     public async Task<AssociationKnowledgeDocument> UploadAsync(Guid tenant, Guid? document, long? version, string title,
-        string category, string filename, string contentType, long bytes, Stream stream, CancellationToken ct)
+        string filename, string contentType, long bytes, Stream stream, CancellationToken ct)
     {
-        await actor.AssociationAsync(tenant, ct); ValidateUpload(title, category, filename, bytes);
+        await actor.AssociationAsync(tenant, ct); ValidateUpload(title, filename, bytes);
         var pending = await store.SerializedAsync(tenant, async () =>
         {
-            Rules.Require(await store.FindAsync<KnowledgeDocumentCategory>(x => x.Code == category && x.Status == ActiveStatus.ACTIVE, ct)
-                is not null, 400, "KNOWLEDGE_CATEGORY_NOT_AVAILABLE");
             var row = document is { } id ? await store.FindAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant && x.DocumentId == id, ct)
                 ?? throw new BusinessException(404, "KNOWLEDGE_DOCUMENT_NOT_FOUND")
                 : new AssociationKnowledgeDocument { DocumentId = Guid.NewGuid(), TenantId = tenant, CreatedAt = clock.GetUtcNow() };
@@ -114,7 +106,7 @@ public sealed class AssociationKnowledgeService(ICompanyStore store, IBusinessAc
                 Rules.Require(await store.CountAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant
                     && (x.Status == "ACTIVE" || x.Status == "PROCESSING"), ct) < options.MaxDocumentsPerTenant,
                     409, "KNOWLEDGE_DOCUMENT_LIMIT_REACHED");
-            row.Title = title.Trim(); row.Category = category; row.OriginalFileName = filename; row.Status = "PROCESSING";
+            row.Title = title.Trim(); row.OriginalFileName = filename; row.Status = "PROCESSING";
             row.SourceVersion = checked(row.SourceVersion + 1); row.FailureCode = null; row.UploadedBy = actor.AccountId;
             row.UpdatedAt = clock.GetUtcNow(); if (document is null) store.Add(row);
             await store.SaveAsync(ct); return row;

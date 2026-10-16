@@ -34,9 +34,6 @@ public sealed class TenantSubscriptionConfiguration
             .HasColumnName("ends_at")
             .HasColumnType("timestamp with time zone")
             .IsRequired();
-        builder.Property(subscription => subscription.AutoRenew)
-            .HasColumnName("auto_renew")
-            .IsRequired();
         builder.Property(subscription => subscription.BillingInvoiceId)
             .HasColumnName("billing_invoice_id");
         builder.Property(subscription => subscription.CreatedAt)

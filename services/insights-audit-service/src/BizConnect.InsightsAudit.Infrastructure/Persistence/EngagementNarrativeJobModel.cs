@@ -24,6 +24,7 @@ internal static class EngagementNarrativeJobModel
         job.Property(x => x.ExpectedLevel).HasMaxLength(16);
         job.Property(x => x.EngagementLevel).HasMaxLength(16);
         job.Property(x => x.RationaleText).HasMaxLength(8000);
+        job.Property(x => x.RationaleSource).HasMaxLength(8);
         job.Property(x => x.ErrorCode).HasMaxLength(100);
         job.HasIndex(x => new { x.TenantId, x.RequestedByAccountId, x.ClientRequestId }).IsUnique();
         job.HasIndex(x => new { x.Status, x.LeaseUntil, x.RequestedAt });

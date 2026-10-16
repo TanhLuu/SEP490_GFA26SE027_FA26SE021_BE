@@ -1,10 +1,8 @@
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using BizConnect.BillingPayment.Application.Configuration;
 using BizConnect.BillingPayment.Domain.Entities;
-using BizConnect.BillingPayment.Domain.Enums;
 
 namespace BizConnect.BillingPayment.Application.Delivery;
 
@@ -55,9 +53,8 @@ public sealed record RetrySettings(int MaxAttempts = 8, int BaseSeconds = 2, int
 }
 public static class DeliveryRules
 {
-    public const string ReminderDue = "billing.payment_reminder.due.v1";
     public static bool SupportedOutbox(string type, int version) => version == 1 && type is
-        "billing.membership_fee.invoice_issued.v1" or "billing.invoice.status_changed.v1" or ReminderDue;
+        "billing.membership_fee.invoice_issued.v1" or "billing.invoice.status_changed.v1";
     public static string Failure(string code, DateTimeOffset? next) => JsonSerializer.Serialize(new { code, nextAttemptAt = next }, IntegrationEnvelope.Json);
     public static DateTimeOffset? NextAttempt(string? metadata)
     {
@@ -65,12 +62,7 @@ public static class DeliveryRules
             return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("nextAttemptAt", out var p) && p.ValueKind == JsonValueKind.String && p.TryGetDateTimeOffset(out var at) ? at : null; }
         catch (JsonException) { return null; }
     }
-    public static bool Outstanding(Invoice invoice) => (invoice.Status is InvoiceStatus.ISSUED or InvoiceStatus.OVERDUE or InvoiceStatus.PARTIALLY_PAID) &&
-        invoice.TotalAmount - invoice.PaidAmount > 0;
-    public static bool ReminderEligible(Invoice invoice, PaymentReminder reminder, DateTimeOffset now) =>
-        reminder.Status == ReminderStatus.SCHEDULED && reminder.ScheduledAt <= now && Outstanding(invoice);
-    public static Guid Id(string text) => new(SHA256.HashData(Encoding.UTF8.GetBytes(text)).AsSpan(0, 16));
-    public static Guid OverdueId(Invoice invoice) => Id($"overdue:{invoice.InvoiceId:D}:{invoice.DueAt!.Value.ToUnixTimeMilliseconds()}");
+
 }
 public enum InboxOutcome { Processed, Duplicate, Retry, Rejected, Conflict }
 public interface IIntegrationEventHandler
@@ -83,4 +75,3 @@ public interface IInboxProcessor
     // Verified producer comes from an authenticated transport boundary, never the untrusted body.
     Task<InboxOutcome> DispatchVerifiedAsync(string verifiedProducer, IntegrationEnvelope envelope, CancellationToken ct);
 }
-public interface IReminderProcessor { Task<int> RunAsync(int batchSize, CancellationToken ct); }

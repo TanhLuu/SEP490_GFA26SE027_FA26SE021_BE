@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.db.base import Base
-from app.models import AiExecution, AiModel, AiProvider, AiTenantConfiguration
+from app.models import AiExecution, AiModel, AiProvider
 from conftest import migrate, test_database_url as database_url
 
 
@@ -67,14 +67,14 @@ async def test_persistence_migration_workflow():
                 assert len(tables) == 17
                 assert sum(len(inspector.get_columns(table)) for table in tables) == 201
                 foreign_keys = [fk for table in tables for fk in inspector.get_foreign_keys(table)]
-                assert len(foreign_keys) == 18
+                assert len(foreign_keys) == sum(len(t.foreign_keys) for t in Base.metadata.tables.values())
                 assert all(fk["referred_table"] in tables and fk["options"]["ondelete"] == "RESTRICT" for fk in foreign_keys)
-                assert sum(len(inspector.get_check_constraints(table)) for table in tables) == 80
+                assert sum(len(inspector.get_check_constraints(table)) for table in tables) == sum(sum(type(c).__name__ == "CheckConstraint" for c in t.constraints) for t in Base.metadata.tables.values())
                 # Provider keys are sealed in the row; environment references are retired.
                 provider_columns = {c["name"] for c in inspector.get_columns("ai_providers")}
                 assert "secret_reference" not in provider_columns and {"credential_ciphertext", "credential_key_version"} <= provider_columns
                 assert any(c["name"] == "ck_ai_providers_credential_pair" for c in inspector.get_check_constraints("ai_providers"))
-                assert sum(len(inspector.get_unique_constraints(table)) for table in tables) == 16
+                assert sum(len(inspector.get_unique_constraints(table)) for table in tables) == sum(sum(type(c).__name__ == "UniqueConstraint" for c in t.constraints) for t in Base.metadata.tables.values())
                 for table, columns in (("ai_recommendation_explanations", ["tenant_id", "recommendation_result_id", "idempotency_key"]),
                                        ("ai_engagement_analyses", ["tenant_id", "subject_type", "external_subject_id", "idempotency_key"])):
                     index = next(i for i in inspector.get_indexes(table) if i["name"] == f"uq_{table}_idempotency")
@@ -94,7 +94,7 @@ async def test_persistence_migration_workflow():
                 assert "idempotency_key IS NOT NULL" in str(partial["dialect_options"]["postgresql_where"])
                 assert compare_metadata(MigrationContext.configure(sync, opts={"compare_server_default": True}), Base.metadata) == []
             await connection.run_sync(inventory)
-            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "b4d2c8e61a37"
+            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "7c84d2a109ef"
 
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         async with sessions.begin() as session:
@@ -105,7 +105,6 @@ async def test_persistence_migration_workflow():
             session.add(model)
             await session.flush()
             tenant = uuid4()
-            session.add(AiTenantConfiguration(tenant_id=tenant, default_provider_id=provider.id, default_model_id=model.id))
             session.add(AiExecution(tenant_id=tenant, capability="foundation-test", correlation_id="test-correlation", status="PENDING"))
         async with sessions.begin() as session:
             saved = await session.scalar(select(AiExecution))
@@ -114,12 +113,10 @@ async def test_persistence_migration_workflow():
             assert not {"prompt", "response", "raw_context", "api_key"} & set(AiExecution.__table__.columns.keys())
 
         # Grouped database rejection checks: kinds, budgets, token counts,
-        # timestamps, tenant uniqueness and internal delete protection.
+        # timestamps and internal delete protection.
         invalid_records = [
             AiProvider(code="bad", display_name="Bad", provider_kind="INVALID"),
             AiModel(provider_id=provider.id, code="bad", display_name="Bad", provider_model_name="bad", model_kind="CHAT", context_window=0),
-            AiTenantConfiguration(tenant_id=tenant),
-            AiTenantConfiguration(tenant_id=uuid4(), max_output_tokens=0),
             AiExecution(tenant_id=tenant, capability="test", correlation_id="test", status="INVALID"),
             AiExecution(tenant_id=tenant, capability="test", correlation_id="test", status="FAILED", input_tokens=-1),
             AiExecution(tenant_id=tenant, capability="test", correlation_id="test", status="FAILED", retrieved_chunk_count=-1),

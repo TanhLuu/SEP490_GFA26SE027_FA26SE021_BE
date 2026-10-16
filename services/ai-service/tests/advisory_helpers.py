@@ -2,7 +2,7 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
-from app.models import AiModel, AiProvider, AiTenantConfiguration
+from app.models import AiModel, AiProvider
 from app.db.base import Base
 from datetime import timedelta
 from app.db.base import utc_now
@@ -42,7 +42,6 @@ async def configure_provider(database, server, *tenants, api_key=None):
             provider_model_name="controlled-model", model_kind="CHAT", is_enabled=True)
         session.add(model)
         await session.flush()
-        session.add_all(AiTenantConfiguration(tenant_id=tenant, default_model_id=model.id, default_provider_id=provider.id) for tenant in tenants)
         session.add_all(entitled_projection(tenant, provider_code=provider.code, model_code=model.code) for tenant in tenants)
 
 

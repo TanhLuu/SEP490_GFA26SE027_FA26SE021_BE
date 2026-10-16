@@ -14,7 +14,9 @@ public sealed class AccountAdministrationStore(IAMDbContext db) : IAccountAdmini
         a.AccountId, a.Email, a.DisplayName, a.Phone, (a.Status == AccountStatus.LOCKED ? AccountStatus.SUSPENDED : a.Status).ToString(), a.EmailVerifiedAt != null, a.CreationSource.ToString(), a.CreatedAt, a.UpdatedAt, a.Version,
         db.AccountSecurityStates.Where(s => s.AccountId == a.AccountId).Select(s => s.LastSuccessfulLoginAt).FirstOrDefault(),
         db.MfaFactors.Any(f => f.AccountId == a.AccountId && f.FactorType == MfaFactorType.TOTP && f.Status == MfaFactorStatus.ACTIVE && f.RevokedAt == null),
-        db.Sessions.Count(s => s.AccountId == a.AccountId && s.RevokedAt == null && s.IdleExpiresAt > now && s.AbsoluteExpiresAt > now)));
+        db.Sessions.Count(s => s.AccountId == a.AccountId && s.RevokedAt == null && s.IdleExpiresAt > now && s.AbsoluteExpiresAt > now),
+        a.StatusReason, a.StatusChangedAt,
+        db.Accounts.Where(x => x.AccountId == a.StatusChangedByAccountId).Select(x => x.DisplayName).FirstOrDefault()));
     public async Task<Page<AdminAccountView>> ListAsync(string? search, AccountStatus? status, AccountCreationSource? source, bool? verified, int page, int size, DateTimeOffset now, CancellationToken ct)
     {
         var query = db.Accounts.AsNoTracking();
@@ -42,7 +44,18 @@ public sealed class AccountAdministrationStore(IAMDbContext db) : IAccountAdmini
                 r.RoleType == RoleType.SYSTEM && r.Status == RoleStatus.ACTIVE && r.OwnerScopeType == OwnerScopeType.PLATFORM && r.OwnerScopeId == null
             select new { r.Code, a.TargetScopeType, a.TargetScopeId }).ToListAsync(ct);
         var roles = account.Status == "ACTIVE" && account.EmailVerified ? candidates.Where(x => ScopeRules.SystemCompatible(x.Code, new(x.TargetScopeType, x.TargetScopeId))).Select(x => x.Code).Distinct().Order().ToArray() : Array.Empty<string>();
-        return new(account, state?.FailedLoginCount ?? 0, state?.LockedUntil, state?.LastFailedLoginAt, state?.LastMfaFailureAt, roles);
+        // Associations this account administers alone: locking it leaves them without an administrator.
+        var administered = candidates.Where(x => x.Code == "ASSOCIATION_ADMIN" && x.TargetScopeType == ScopeType.TENANT && x.TargetScopeId != null)
+            .Select(x => x.TargetScopeId!.Value).Distinct().ToArray();
+        var shared = administered.Length == 0 ? [] : await (from a in db.AccountRoleAssignments.AsNoTracking()
+                join r in db.Roles.AsNoTracking() on a.RoleId equals r.RoleId
+                join other in db.Accounts.AsNoTracking() on a.AccountId equals other.AccountId
+                where a.AccountId != id && a.TargetScopeType == ScopeType.TENANT && a.TargetScopeId != null && administered.Contains(a.TargetScopeId.Value)
+                    && a.Status == RoleAssignmentStatus.ACTIVE && a.RevokedAt == null && a.EffectiveFrom <= now && (a.ExpiresAt == null || a.ExpiresAt > now)
+                    && r.RoleType == RoleType.SYSTEM && r.Code == "ASSOCIATION_ADMIN" && r.Status == RoleStatus.ACTIVE && other.Status == AccountStatus.ACTIVE
+                select a.TargetScopeId!.Value).Distinct().ToArrayAsync(ct);
+        return new(account, state?.FailedLoginCount ?? 0, state?.LockedUntil, state?.LastFailedLoginAt, state?.LastMfaFailureAt, roles,
+            administered.Except(shared).Order().ToArray());
     }
     public Task<int> ActiveSessionsAsync(Guid id, DateTimeOffset now, CancellationToken ct) => db.Sessions.CountAsync(s => s.AccountId == id && s.RevokedAt == null && s.IdleExpiresAt > now && s.AbsoluteExpiresAt > now, ct);
     // Bootstrap and last-admin protection share the same active/verified/effective platform semantics.

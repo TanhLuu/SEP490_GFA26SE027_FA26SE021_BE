@@ -61,7 +61,9 @@ public sealed class SurveyAnswer
         {
             "TEXT" => !string.IsNullOrWhiteSpace(input.TextValue) && input.TextValue.Length <= 10000 &&
                 input.NumberValue is null && options.Count == 0,
-            "NUMBER" or "RATING" => input.NumberValue is not null && input.TextValue is null && options.Count == 0 &&
+            "RATING" => input.NumberValue is >= 1 and <= 5 && input.TextValue is null && options.Count == 0 &&
+                decimal.Truncate(input.NumberValue.Value) == input.NumberValue.Value,
+            "NUMBER" => input.NumberValue is not null && input.TextValue is null && options.Count == 0 &&
                 input.NumberValue.Value >= -9999999999999999.9999m && input.NumberValue.Value <= 9999999999999999.9999m &&
                 decimal.Round(input.NumberValue.Value, 4) == input.NumberValue.Value,
             "SINGLE_CHOICE" => input.TextValue is null && input.NumberValue is null && options.Count == 1,

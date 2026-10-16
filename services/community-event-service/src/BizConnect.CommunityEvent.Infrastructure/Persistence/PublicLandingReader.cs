@@ -19,7 +19,7 @@ public sealed class PublicLandingReader(CommunityEventDbContext db, TimeProvider
         var articleRows = articles == 0 ? [] : await db.Articles.AsNoTracking()
             .Where(x => x.TenantId == tenantId && x.Visibility == "PUBLIC" && x.Status == "PUBLISHED" && x.PublishedAt != null)
             .OrderByDescending(x => x.PublishedAt).ThenBy(x => x.ArticleId).Take(articles)
-            .Select(x => new PublicArticle(x.ArticleId, x.Title, x.Summary, x.PublishedAt!.Value))
+            .Select(x => new PublicArticle(x.ArticleId, x.Title, x.Summary, x.PublishedAt!.Value, x.CoverObjectKey))
             .ToListAsync(ct);
         return new(tenantId, eventRows, articleRows);
     }

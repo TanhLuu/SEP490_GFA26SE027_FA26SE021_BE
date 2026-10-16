@@ -23,6 +23,8 @@ public sealed class BillingApi(TestDatabase database,bool controlledIdentity=tru
         if(settings is not null)builder.ConfigureAppConfiguration((_,configuration)=>configuration.AddInMemoryCollection(settings));
         if(controlledIdentity)builder.ConfigureServices(services =>
         {
+            services.RemoveAll<BizConnect.BillingPayment.Application.Payments.ITenantActivityGuard>();
+            services.AddSingleton<BizConnect.BillingPayment.Application.Payments.ITenantActivityGuard, BizConnect.BillingPayment.Testing.ActivePaymentActivity>();
             services.RemoveAll<IBillingIdentityVerifier>();
             services.AddSingleton<IBillingIdentityVerifier,TestIdentityVerifier>();
             services.RemoveAll<IBillingServiceIdentityVerifier>();

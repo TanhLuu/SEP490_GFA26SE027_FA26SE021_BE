@@ -10,7 +10,7 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
 {
     public static InvoiceResultV1 View(Invoice invoice) => new(invoice.InvoiceId, invoice.InvoiceNumber, invoice.TenantId, invoice.SourceType, invoice.SourceId,
         invoice.PayerType, invoice.PayerId, invoice.PayeeType, invoice.PayeeId, invoice.Subtotal, invoice.TotalAmount,
-        invoice.PaidAmount, invoice.Status, invoice.IssuedAt, invoice.DueAt, invoice.Version);
+        invoice.PaidAmount, invoice.Status, invoice.IssuedAt, invoice.DueAt, invoice.Version, invoice.DiscountAmount, invoice.DiscountDescription);
     private static string MembershipDescription(Guid package) => $"Membership Fee for package {package:D}";
     private static T Policy<T>(Func<T> action)
     {
@@ -32,6 +32,13 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
         Require(request.MembershipFeeObligationId != Guid.Empty && request.CompanyId != Guid.Empty && request.MembershipPackageId != Guid.Empty &&
             request.DueAt != default, 400, "INVALID_MEMBERSHIP_FEE_REQUEST");
         var due = InvoiceRules.Utc(request.DueAt);
+        var discount = request.DiscountAmount ?? 0m;
+        // A promotion is part of a package-version price snapshot only; legacy ChargeRule obligations never carry one.
+        Require(discount == 0m && request.DiscountDescription is null && request.PromotionId is null ||
+            discount > 0m && request.PackageVersionId is not null && request.Amount is { } listed && discount < listed &&
+            decimal.Round(discount, 2) == discount && !string.IsNullOrWhiteSpace(request.DiscountDescription) &&
+            request.DiscountDescription.Length <= 200 && request.PromotionId is { } promotion && promotion != Guid.Empty,
+            400, "INVALID_MEMBERSHIP_DISCOUNT");
         return store.InSourceTransactionAsync<MembershipFeeInvoiceOutcome>(InvoiceSourceType.MEMBERSHIP_FEE, request.MembershipFeeObligationId, request.TenantId, async () =>
         {
             // Check the original obligation before price resolution. Retry returns the immutable original snapshot,
@@ -49,7 +56,9 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
                       lines[0].SourceId == request.PackageVersionId && lines[0].Amount == request.Amount)) &&
                     lines[0].SourceId is not null && lines[0].SourceId != Guid.Empty &&
                     lines[0].Quantity == 1 && lines[0].UnitPrice == lines[0].Amount && lines[0].Amount > 0 &&
-                    invoice.Subtotal == lines[0].Amount && invoice.TotalAmount == invoice.Subtotal,
+                    invoice.Subtotal == lines[0].Amount && invoice.DiscountAmount == discount &&
+                    invoice.DiscountDescription == request.DiscountDescription && invoice.DiscountSourceId == request.PromotionId &&
+                    invoice.TotalAmount == invoice.Subtotal - invoice.DiscountAmount,
                     409, "SOURCE_IDEMPOTENCY_CONFLICT");
                 return new(false, View(invoice));
             }
@@ -75,7 +84,8 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
             var draft = Policy(() => InvoiceRules.CreateDraft(InvoiceSourceType.MEMBERSHIP_FEE, request.MembershipFeeObligationId,
                 new(request.TenantId, PayerType.COMPANY, request.CompanyId, PayeeType.TENANT, request.TenantId),
                 [new(MembershipDescription(request.MembershipPackageId), 1, amount, priceSourceType, priceSource)],
-                due, now, ActorType.SYSTEM, null));
+                due, now, ActorType.SYSTEM, null,
+                discount > 0m ? new InvoiceDiscount(discount, request.DiscountDescription!, request.PromotionId!.Value) : null));
             var issued = Policy(() => InvoiceRules.Transition(draft.Invoice, InvoiceStatus.ISSUED, 0, now, ActorType.SYSTEM, null, "Membership Fee obligation issued"));
             store.AddInvoice(draft.Invoice, draft.Lines, draft.InitialHistory); store.AddHistory(issued);
             // Initial issuance has exactly one source-specific event. Generic status events accompany later actions.
@@ -170,6 +180,7 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
         {
             var invoice = await store.ByIdAsync(id, tenant, ct) ?? throw new BillingException(404, "INVOICE_NOT_FOUND");
             Require(invoice.SourceType != InvoiceSourceType.PLATFORM_SUBSCRIPTION, 403, "PLATFORM_INVOICE_ADMINISTRATION_FORBIDDEN");
+            Require(target != InvoiceStatus.VOID || invoice.SourceType != InvoiceSourceType.EVENT_FEE, 409, "USE_EVENT_REGISTRATION_CANCELLATION");
             if (target == InvoiceStatus.ISSUED)
             {
                 var lines = await store.LinesAsync(id, ct);

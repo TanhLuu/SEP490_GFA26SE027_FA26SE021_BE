@@ -30,6 +30,10 @@ message CreateMembershipFeeInvoiceRequest {
   string package_version_id = 6;
   string amount = 7;
   string billing_cycle = 8;
+  // Package promotion taken off amount; all three empty when none.
+  string discount_amount = 9;
+  string discount_description = 10;
+  string promotion_id = 11;
 }
 
 message GetMembershipFeeInvoiceBySourceRequest {
@@ -61,6 +65,7 @@ message MembershipFeeInvoiceResponse {
   reserved 13;
   reserved "currency";
   string total_amount = 14;
+  string discount_amount = 15;
 }
 
 message MembershipFeeInvoiceDetailResponse {

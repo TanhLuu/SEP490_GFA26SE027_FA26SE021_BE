@@ -10,7 +10,7 @@ public sealed class AiAssistantQuotaTests
     private sealed class Client : IAiAssistantClient
     {
         public bool Fail, NoEvidence; public int Calls;
-        public Task<object> SendAsync(AiAssistantOperation operation, Guid tenant, Guid actor, Guid? conversation, AiAssistantInput? input, CancellationToken ct)
+        public Task<object> SendAsync(AiAssistantOperation operation, Guid tenant, Guid actor, Guid? conversation, AiAssistantInput? input, CancellationToken ct, AiAnswerDeltaSink? onDelta = null)
         {
             Calls++; if (Fail) throw new BusinessException(409, "AI_IDEMPOTENCY_CONFLICT");
             return Task.FromResult<object>(new AiAnswerView(NoEvidence ? null : Guid.NewGuid(), "SUCCEEDED", "Answer", false,
@@ -31,7 +31,7 @@ public sealed class AiAssistantQuotaTests
                 new MembershipBenefitDefinition { Code = "AI_ASSISTANT_QUESTION", EnforcedBy = "company-membership-service", MeasureKind = BenefitMeasureKind.COUNTER, ResetPeriod = BenefitResetPeriod.MONTH },
                 new MembershipPackageVersionBenefit { PackageVersionId = term.PackageVersionId, BenefitCode = "AI_ASSISTANT_QUESTION", Included = true, LimitValue = 1, MeasureKind = BenefitMeasureKind.COUNTER, ResetPeriod = BenefitResetPeriod.MONTH }]);
             var actor = new MembershipBenefitTests.Actor();
-            Handler = new(actor, Store, Client, TimeProvider.System, new(Store, actor, TimeProvider.System, new(TimeZoneInfo.Utc)));
+            Handler = new(actor, Store, Client, TimeProvider.System, new(Store, actor, TimeProvider.System, new(TimeZoneInfo.Utc), new Tenant()));
         }
         public AiAssistantCommand Request(Guid id) => new(AiAssistantOperation.Answer, Tenant, Company, Conversation, new("Question", id));
         public long Used => Store.Rows.OfType<MembershipBenefitUsage>().Sum(x => x.Quantity);
@@ -73,7 +73,9 @@ public sealed class AiAssistantQuotaTests
         var package = new MembershipPackage { PackageId = Guid.NewGuid(), TenantId = f.Tenant, Code = "PLAN", Name = "Before",
             BillingCycle = "MONTHLY", CurrentVersion = 1, CurrentVersionId = term.PackageVersionId, Status = ActiveStatus.ACTIVE };
         f.Store.Rows.Add(package);
-        var catalog = new MembershipCatalogService(f.Store, new MembershipBenefitTests.Actor(), TimeProvider.System, new Tenant());
+        var actor = new MembershipBenefitTests.Actor();
+        var catalog = new MembershipCatalogService(f.Store, actor, TimeProvider.System, new Tenant(),
+            new MembershipPromotionService(f.Store, actor, TimeProvider.System));
         await catalog.WritePackageAsync(f.Tenant, package.PackageId, new() { Code = "PLAN", Name = "After", Price = 100,
             BillingCycle = "MONTHLY", BenefitLimits = [new("AI_ASSISTANT_QUESTION", true, 5)] }, default);
         Assert.Equal(1, old.LimitValue); Assert.Equal(5, f.Store.Rows.OfType<MembershipPackageVersionBenefit>().Single(x => x.PackageVersionId == package.CurrentVersionId).LimitValue);

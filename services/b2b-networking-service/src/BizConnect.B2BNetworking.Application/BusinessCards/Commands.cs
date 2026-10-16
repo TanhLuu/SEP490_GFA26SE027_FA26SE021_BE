@@ -47,7 +47,7 @@ public sealed class RequestConnectionFromBusinessCardHandler(BusinessCardResolve
     public async Task<ConnectionView> Handle(RequestConnectionFromBusinessCardCommand r, CancellationToken ct)
     {
         NetworkingExecution.Owner(actor, r.CompanyId);
-        var card = await resolver.ResolveAsync(r.QrToken, r.TenantId, ct);
+        var card = await resolver.ResolveAsync(r.QrToken, ct);
         // Shared Phase-4 workflow, no nested MediatR dispatch and no QR entitlement/provenance.
         return await networking.RequestAsync(new RequestConnectionCommand(r.CompanyId, card.CompanyId, r.TenantId, "DIRECT", null, r.Reason), ct);
     }

@@ -48,8 +48,8 @@ public sealed class MemberBenefitReleaseWorker(IServiceScopeFactory scopes, ICon
                     await db.SaveChangesAsync(stoppingToken);
                 }
             }
-            catch (Exception error) when (error is Application.RequestFailure or DbUpdateException or HttpRequestException or DbException)
-            { logger.LogWarning("Membership benefit background synchronization deferred."); }
+            catch (Exception error) when (error is not OperationCanceledException)
+            { logger.LogWarning("Membership benefit background synchronization deferred: {Message}", error.Message); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
         }
     }

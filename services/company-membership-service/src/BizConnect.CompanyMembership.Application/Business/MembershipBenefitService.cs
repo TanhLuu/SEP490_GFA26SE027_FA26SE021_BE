@@ -6,7 +6,7 @@ using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Business;
 
 public sealed class MembershipBenefitService(ICompanyStore store, IBusinessActor actor, TimeProvider clock,
-    MembershipBenefitClock options)
+    MembershipBenefitClock options, ITargetTenantValidation tenants)
 {
     public async Task<IReadOnlyList<MembershipBenefitDefinition>> DefinitionsAsync(CancellationToken ct)
     {
@@ -64,6 +64,7 @@ public sealed class MembershipBenefitService(ICompanyStore store, IBusinessActor
 
     private async Task<(Membership Member, MembershipPackageSubscription Term)> ActiveAsync(Guid tenant, Guid company, CancellationToken ct)
     {
+        await MembershipRules.TenantAsync(tenants, tenant, ct);
         var now = clock.GetUtcNow();
         Rules.Require(await store.FindAsync<Company>(x => x.CompanyId == company && x.Status == CompanyStatus.ACTIVE, ct) is not null,
             403, "ACTIVE_COMPANY_REQUIRED");
@@ -93,6 +94,7 @@ public sealed class MembershipBenefitService(ICompanyStore store, IBusinessActor
         Validate(input);
         return store.SerializedAsync(input.TenantId, async () =>
         {
+            await MembershipRules.TenantAsync(tenants, input.TenantId, ct);
             var operation = OperationKey(input.SourceService, input.IdempotencyKey);
             var attempts = await store.ListAsync<MembershipBenefitUsage>(x => x.OperationKey == operation && x.ReleasesUsageId == null, ct);
             var previous = attempts.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.IdempotencyKey).FirstOrDefault();

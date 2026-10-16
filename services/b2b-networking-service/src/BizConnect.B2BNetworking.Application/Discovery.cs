@@ -17,21 +17,10 @@ public sealed record Pagination(int Page = 1, int PageSize = 20)
 }
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
-public sealed record IndustryView(Guid IndustryId, string IndustryName, bool IsPrimary);
-public sealed record CapabilityView(Guid CapabilityId, string Name, string Description);
+public sealed record IndustryView(Guid IndustryId, string IndustryName);
 public sealed record CompanyView(Guid CompanyId, string DisplayName, string? Description,
-    string? LogoObjectKey, IReadOnlyList<IndustryView> Industries, IReadOnlyList<CapabilityView> Capabilities);
-public sealed record DirectoryAccess(Guid TenantId, Guid? CompanyId, bool EligibleMember);
-
-public static class DiscoveryVisibility
-{
-    // Unknown source values are denied. MEMBERS_ONLY is a local policy input,
-    // not an assertion that the currently absent producer uses this literal.
-    public static bool CanSee(string status, string visibility, bool ownCompany, bool eligibleMember) =>
-        status == "ACTIVE" && (visibility == "PUBLIC" ||
-            visibility == "MEMBERS_ONLY" && eligibleMember ||
-            ownCompany && visibility is "PRIVATE" or "CONNECTED_ONLY");
-}
+    string? LogoObjectKey, IReadOnlyList<IndustryView> Industries);
+public sealed record DirectoryAccess(Guid TenantId, Guid? CompanyId);
 
 public interface ICompanyDirectoryRepository
 {
@@ -53,7 +42,7 @@ public sealed class DirectoryAuthorization(ICurrentActor actor, ICompanyDirector
             actor.CompanyId is { } companyId && companyId != Guid.Empty)
         {
             if (await repository.HasEligibleMembershipAsync(tenantId, companyId, cancellationToken))
-                return new DirectoryAccess(tenantId, companyId, true);
+                return new DirectoryAccess(tenantId, companyId);
             throw new RequestFailure(403, "ELIGIBLE_TENANT_MEMBERSHIP_REQUIRED");
         }
         // IAM has no B2B permission catalog or scoped role contract yet.
@@ -63,7 +52,7 @@ public sealed class DirectoryAuthorization(ICurrentActor actor, ICompanyDirector
 }
 
 public sealed record SearchCompaniesQuery(Guid TenantId, string? Keyword = null, Guid? IndustryId = null,
-    Guid? CapabilityId = null, string? CapabilityKeyword = null, int Page = 1, int PageSize = 20)
+    int Page = 1, int PageSize = 20)
     : IRequest<PagedResult<CompanyView>>;
 
 public sealed record GetCompanyDirectoryProfileQuery(Guid TenantId, Guid CompanyId) : IRequest<CompanyView>;
@@ -74,8 +63,8 @@ public sealed class SearchCompaniesHandler(ICurrentActor actor, ICompanyDirector
     public async Task<PagedResult<CompanyView>> Handle(SearchCompaniesQuery request, CancellationToken cancellationToken)
     {
         _ = new Pagination(request.Page, request.PageSize).Offset;
-        if (request.Keyword?.Length > 200 || request.CapabilityKeyword?.Length > 200 ||
-            request.IndustryId == Guid.Empty || request.CapabilityId == Guid.Empty)
+        if (request.Keyword?.Length > 200 ||
+            request.IndustryId == Guid.Empty)
             throw new RequestFailure(400, "INVALID_SEARCH_FILTER");
         var access = await new DirectoryAuthorization(actor, repository).AuthorizeAsync(request.TenantId, cancellationToken);
         return await repository.SearchAsync(request, access, cancellationToken);

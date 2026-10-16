@@ -4,7 +4,7 @@ public sealed class VotingStateException(string message) : Exception(message);
 public sealed record VotingOptionInput(string OptionText, int SortOrder = 0);
 public sealed record VotingConfiguration(string Title, string? Description, DateTimeOffset OpensAt,
     DateTimeOffset ClosesAt, string ResultVisibility, string DecisionRule, decimal? ThresholdPercent,
-    IReadOnlyList<VotingOptionInput>? Options);
+    IReadOnlyList<VotingOptionInput>? Options, decimal? MinimumTurnoutPercent = 50m);
 
 public sealed class VotingSession
 {
@@ -20,6 +20,7 @@ public sealed class VotingSession
     public string ResultVisibility { get; private set; } = null!;
     public string DecisionRule { get; private set; } = null!;
     public decimal? ThresholdPercent { get; private set; }
+    public decimal? MinimumTurnoutPercent { get; private set; }
     public DateTimeOffset? EligibilitySnapshottedAt { get; private set; }
     public DateTimeOffset? ClosedAt { get; private set; }
     public DateTimeOffset? PublishedAt { get; private set; }
@@ -56,11 +57,13 @@ public sealed class VotingSession
         if (config.ResultVisibility is not ("INTERNAL_ONLY" or "PUBLISHED_AFTER_CLOSE"))
             throw new ArgumentException("Invalid result visibility.");
         ValidateDecision(config.DecisionRule, config.ThresholdPercent);
+        if (config.MinimumTurnoutPercent is <= 0 or > 100 || config.MinimumTurnoutPercent is { } minimum && decimal.Round(minimum, 2) != minimum)
+            throw new ArgumentException("Invalid minimum turnout percentage.");
         if (config.Options?.Count > 100) throw new ArgumentException("At most 100 options are supported.");
         var options = (config.Options ?? []).Select(o => VotingOption.Create(VotingSessionId, o)).ToArray();
         Title = config.Title.Trim(); Description = config.Description;
         OpensAt = config.OpensAt.ToUniversalTime(); ClosesAt = config.ClosesAt.ToUniversalTime();
-        ResultVisibility = config.ResultVisibility; DecisionRule = config.DecisionRule; ThresholdPercent = config.ThresholdPercent;
+        ResultVisibility = config.ResultVisibility; DecisionRule = config.DecisionRule; ThresholdPercent = config.ThresholdPercent; MinimumTurnoutPercent = config.MinimumTurnoutPercent;
         _options.Clear(); _options.AddRange(options);
     }
 
@@ -85,6 +88,7 @@ public sealed class VotingSession
     public IReadOnlyList<VoteEligibility> Open(IEnumerable<Guid> memberships, DateTimeOffset now)
     {
         EnsureCanOpen();
+        if (now >= ClosesAt) throw new VotingStateException("Voting window has ended.");
         var snapshot = memberships.Distinct().Select(id => VoteEligibility.Create(VotingSessionId, id, now)).ToArray();
         Status = "OPEN"; EligibilitySnapshottedAt = now.ToUniversalTime();
         return snapshot;

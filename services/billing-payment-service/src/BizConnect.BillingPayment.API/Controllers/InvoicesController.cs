@@ -19,6 +19,4 @@ public sealed class InvoicesController(IMediator mediator) : ControllerBase
         mediator.Send(new CQRS.Invoices.Commands.Issue.IssueCommand(tenantId, id, InvoiceStatus.ISSUED, request), ct);
     [HttpPost("{id:guid}/void")] public Task<InvoiceResultV1> Void(Guid id, [FromQuery] Guid tenantId, InvoiceAction request, CancellationToken ct) =>
         mediator.Send(new CQRS.Invoices.Commands.Void.VoidCommand(tenantId, id, InvoiceStatus.VOID, request), ct);
-    [HttpPost("{id:guid}/mark-overdue")] public Task<InvoiceResultV1> MarkOverdue(Guid id, [FromQuery] Guid tenantId, InvoiceAction request, CancellationToken ct) =>
-        mediator.Send(new CQRS.Invoices.Commands.MarkOverdue.MarkOverdueCommand(tenantId, id, InvoiceStatus.OVERDUE, request), ct);
 }

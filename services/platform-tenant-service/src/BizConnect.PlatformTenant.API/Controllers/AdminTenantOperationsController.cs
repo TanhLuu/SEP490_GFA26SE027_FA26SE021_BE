@@ -13,6 +13,14 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 public sealed class AdminTenantOperationsController(IMediator mediator)
     : ControllerBase
 {
+    [HttpPost("suspend")]
+    public Task<TenantLifecycleResponse> Suspend(Guid tenantId, TenantSuspensionRequest request, CancellationToken ct) =>
+        mediator.Send(new CQRS.AdminTenantOperations.Commands.ChangeSuspension.ChangeSuspensionCommand(tenantId, true, request), ct);
+
+    [HttpPost("restore")]
+    public Task<TenantLifecycleResponse> Restore(Guid tenantId, TenantSuspensionRequest request, CancellationToken ct) =>
+        mediator.Send(new CQRS.AdminTenantOperations.Commands.ChangeSuspension.ChangeSuspensionCommand(tenantId, false, request), ct);
+
     [HttpPost("reactivate")]
     public async Task<ActionResult<TenantLifecycleResponse>> Reactivate(Guid tenantId, CancellationToken cancellationToken) =>
         Ok(await mediator.Send(new CQRS.AdminTenantOperations.Commands.Reactivate.ReactivateCommand(tenantId), cancellationToken));

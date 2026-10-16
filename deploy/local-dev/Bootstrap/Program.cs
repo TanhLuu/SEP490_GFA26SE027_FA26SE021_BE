@@ -58,15 +58,25 @@ try
     Trust(iam, "CompanyServiceAuthentication", companyIam);
     Trust(platform, "CompanyQuotaAuthentication", companyIam);
     company.Set("PlatformQuotas:BaseUrl", "http://localhost:5201/");
+    var iamTenantActivity = Key(iam, "TenantActivityAuthentication", "iam-tenant-activity");
+    Trust(platform, "IamTenantActivityAuthentication", iamTenantActivity);
+    iam.Set("TenantActivity:BaseUrl", "https://localhost:5200/");
+    iam.Set("TenantActivity:AllowedAuthority", "localhost:5200");
+    var billingActivity = Key(billing, "BillingActivityAuthentication", "billing-activity");
+    foreach (var target in new[] { company, platform }) Trust(target, "BillingActivityAuthentication", billingActivity);
+    billing.Set("ActivityAuthorities:CompanyBaseUrl", "https://localhost:5300/");
+    billing.Set("ActivityAuthorities:CompanyAllowedAuthority", "localhost:5300");
+    billing.Set("ActivityAuthorities:PlatformBaseUrl", "https://localhost:5200/");
+    billing.Set("ActivityAuthorities:PlatformAllowedAuthority", "localhost:5200");
     var companyBilling = Key(company, "BillingServiceAuthentication", "company-billing");
     Trust(billing, "BillingServiceAuthentication", companyBilling);
     var communityMachine = Key(community, "CommunityLookupServiceAuthentication", "community-authorities");
-    foreach (var target in new[] { iam, platform, company }) Trust(target, "CommunityLookupAuthentication", communityMachine);
+    foreach (var target in new[] { platform, company }) Trust(target, "CommunityLookupAuthentication", communityMachine);
     // Community creates and reads event-fee invoices in Billing with the same machine key (own Billing trust prefix).
     Trust(billing, "BillingCommunityServiceAuthentication", communityMachine);
     community.Set("BillingEventFee:BaseUrl", "https://localhost:5600/"); community.Set("BillingEventFee:AllowedAuthority", "localhost:5600");
     var b2bMachine = Key(b2b, "B2BServiceAuthentication", "b2b-authorities");
-    foreach (var target in new[] { iam, platform, company }) Trust(target, "B2BLookupAuthentication", b2bMachine);
+    foreach (var target in new[] { platform, company }) Trust(target, "B2BLookupAuthentication", b2bMachine);
     Trust(company, "MembershipBenefitAuthentication", b2bMachine);
     b2b.Set("MembershipBenefits:BaseUrl", "https://localhost:5300/");
     b2b.Set("MembershipBenefits:AllowedAuthority", "localhost:5300");
@@ -142,6 +152,7 @@ try
         throw new InvalidOperationException("Community notification credential must be distinct.");
     // Insights tells association administrators when a member becomes high engagement risk.
     ConfigureEmail(insights, "NotificationInApp", notification, "InsightsInternalNotification", "development-insights");
+    ConfigureEmail(platform, "NotificationSupport", notification, "PlatformInternalNotification", "development-platform");
     if (new[] { community.Get("NotificationInApp:Credential"), company.Get("NotificationMembership:Credential"), iam.Get("NotificationEmail:Credential") }
         .Contains(insights.Get("NotificationInApp:Credential")))
         throw new InvalidOperationException("Insights notification credential must be distinct.");
@@ -170,9 +181,9 @@ try
         (companyIam, iam, "CompanyServiceAuthentication"), (companyBilling, billing, "BillingServiceAuthentication"),
         (companyIam, platform, "CompanyQuotaAuthentication")
     };
-    foreach (var target in new[] { iam, platform, company }) edges.Add((communityMachine, target, "CommunityLookupAuthentication"));
+    foreach (var target in new[] { platform, company }) edges.Add((communityMachine, target, "CommunityLookupAuthentication"));
     edges.Add((communityMachine, billing, "BillingCommunityServiceAuthentication"));
-    foreach (var target in new[] { iam, platform, company }) edges.Add((b2bMachine, target, "B2BLookupAuthentication"));
+    foreach (var target in new[] { platform, company }) edges.Add((b2bMachine, target, "B2BLookupAuthentication"));
     foreach (var target in new[] { iam, platform, company, community, b2b, billing }) edges.Add((insightsMachine, target, "InsightsReadAuthentication"));
     foreach (var (signer, target, prefix) in edges) signer.Verify(target.Get(prefix + ":PublicKeyPem")!);
     foreach (var key in aiKeys) key.Verify(File.ReadAllText(key.PublicPath));

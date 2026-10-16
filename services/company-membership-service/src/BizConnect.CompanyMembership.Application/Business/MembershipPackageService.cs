@@ -22,7 +22,7 @@ public static class PackageTermRules
 }
 
 public sealed class MembershipPackageService(ICompanyStore store, IBusinessActor actor, TimeProvider clock,
-    IBillingMembershipFeeClient billing, MembershipQuotaGuard quota, ITargetTenantValidation tenants)
+    IBillingMembershipFeeClient billing, MembershipQuotaGuard quota, ITargetTenantValidation tenants, MembershipPromotionService promotions)
 {
     private async Task<Membership> OwnerAsync(Guid company, Guid memberId, CancellationToken ct)
     {
@@ -73,8 +73,14 @@ public sealed class MembershipPackageService(ICompanyStore store, IBusinessActor
             // Persist and send identical PostgreSQL microsecond precision for invoice correlation.
             var clockNow = clock.GetUtcNow();
             var now = new DateTimeOffset(clockNow.UtcTicks - clockNow.UtcTicks % TimeSpan.TicksPerMicrosecond, TimeSpan.Zero);
+            var kind = PurchaseKinds.Of(member, offer.PackageId);
+            // The promotion running at this moment is frozen on the purchase; its later end or edit never reprices it.
+            var promotion = await promotions.ApplicableAsync(member.TenantId, offer.PackageId, kind, now, ct);
+            var discount = promotion is null ? 0m : PromotionRules.Discount(promotion, offer.Price);
             var created = new MembershipPackageSubscription { SubscriptionId = Guid.NewGuid(), MembershipId = memberId,
-                PackageVersionId = offer.PackageVersionId, ClientRequestId = input.ClientRequestId, DueAt = now.AddDays(7), CreatedAt = now };
+                PackageVersionId = offer.PackageVersionId, ClientRequestId = input.ClientRequestId, DueAt = now.AddDays(7), CreatedAt = now,
+                PurchaseKind = kind, PromotionId = discount > 0 ? promotion!.PromotionId : null,
+                PromotionName = discount > 0 ? promotion!.Name : null, DiscountAmount = discount };
             store.Add(created);
             if (member.Status == MembershipStatus.EXPIRED || member.Status == MembershipStatus.ACTIVE && member.EndsAt <= now)
             { member.Status = MembershipStatus.PENDING_FEE; member.UpdatedAt = now; store.Touch(member); }
@@ -97,7 +103,8 @@ public sealed class MembershipPackageService(ICompanyStore store, IBusinessActor
         if (term.BillingInvoiceId is not null) return new(new(term, offer), "PROVISIONED");
         Rules.Require(term.Status == "PENDING", 409, "PACKAGE_PURCHASE_NOT_PENDING");
         var request = new MembershipFeeInvoiceRequestV1(term.SubscriptionId, member.TenantId, member.CompanyId, offer.PackageId,
-            term.DueAt, offer.PackageVersionId, offer.Price, offer.BillingCycle);
+            term.DueAt, offer.PackageVersionId, offer.Price, offer.BillingCycle,
+            term.DiscountAmount > 0 ? term.DiscountAmount : null, term.PromotionName, term.PromotionId);
         try
         {
             var invoice = await billing.FindBySourceAsync(member.TenantId, term.SubscriptionId, ct) ?? await billing.CreateAsync(request, ct);

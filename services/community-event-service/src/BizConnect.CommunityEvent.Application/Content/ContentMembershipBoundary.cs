@@ -14,8 +14,7 @@ public sealed record ContentReaderContext(Guid TenantId, Guid AccountId, Guid? C
 
 public interface IContentMembershipBoundary
 {
-    // ACCOUNT: authorized tenant context; COMPANY: usable company with active tenant membership;
-    // MEMBERSHIP_PACKAGE: target exists within this tenant.
+    // Survey MEMBERSHIP_PACKAGE: target exists within this tenant.
     // False means invalid. Transport failures/timeouts must become ExternalDependencyUnavailableException.
     Task<bool> ValidateAudienceAsync(Guid tenantId, AudienceTarget target, CancellationToken ct);
     async Task<bool> ValidateAudiencesAsync(Guid tenantId, IReadOnlyList<AudienceTarget> targets, CancellationToken ct)
@@ -37,10 +36,7 @@ public sealed class UnavailableContentMembershipBoundary : IContentMembershipBou
 
 public static class ContentReadPolicy
 {
-    public static bool NeedsVerification(Article article, Guid accountId) =>
-        article.Visibility == "MEMBERS_ONLY" ||
-        (article.Visibility == "TARGETED" && !article.Audiences.Any(a => a.AudienceType == "ACCOUNT" && a.AudienceId == accountId) &&
-         article.Audiences.Any(a => a.AudienceType != "ACCOUNT"));
+    public static bool NeedsVerification(Article article) => article.Visibility == "MEMBERS_ONLY";
 
     public static bool CanRead(Article article, ContentReaderContext reader)
     {
@@ -49,13 +45,6 @@ public static class ContentReadPolicy
         {
             "PUBLIC" => true,
             "MEMBERS_ONLY" => reader.ActiveMembership,
-            "TARGETED" => article.Audiences.Any(a => a.AudienceType switch
-            {
-                "ACCOUNT" => a.AudienceId == reader.AccountId,
-                "COMPANY" => reader.CompanyUsable && reader.ActiveMembership && a.AudienceId == reader.CompanyId,
-                "MEMBERSHIP_PACKAGE" => reader.ActiveMembership && reader.MembershipPackageIds.Contains(a.AudienceId),
-                _ => false
-            }),
             _ => false
         };
     }

@@ -566,17 +566,146 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.ToTable("support_access_grants", (string)null);
                 });
 
+            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.SupportAttachment", b =>
+                {
+                    b.Property<Guid>("AttachmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attachment_id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("file_name");
+
+                    b.Property<Guid?>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("message_id");
+
+                    b.Property<Guid>("SupportRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("support_request_id");
+
+                    b.Property<Guid>("UploadedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by_account_id");
+
+                    b.HasKey("AttachmentId");
+
+                    b.HasIndex("MessageId");
+
+                    b.HasIndex("SupportRequestId", "UploadedByAccountId", "MessageId");
+
+                    b.ToTable("support_attachments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_support_attachment_size", "octet_length(content) BETWEEN 12 AND 2097152");
+                        });
+                });
+
+            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.SupportMessage", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("message_id");
+
+                    b.Property<Guid?>("AuthorAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_account_id");
+
+                    b.Property<string>("AuthorRole")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("author_role");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("body");
+
+                    b.Property<Guid?>("ClientRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_request_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("InputHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("input_hash");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("SupportRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("support_request_id");
+
+                    b.HasKey("MessageId");
+
+                    b.HasIndex("SupportRequestId", "AuthorAccountId", "ClientRequestId")
+                        .IsUnique()
+                        .HasFilter("client_request_id IS NOT NULL");
+
+                    b.HasIndex("SupportRequestId", "CreatedAt", "MessageId");
+
+                    b.ToTable("support_messages", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_support_message_body", "char_length(body) BETWEEN 1 AND 8000");
+
+                            t.HasCheckConstraint("ck_support_message_role", "author_role IN ('AA','SA','SYSTEM')");
+                        });
+                });
+
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.SupportRequest", b =>
                 {
                     b.Property<Guid>("SupportRequestId")
                         .HasColumnType("uuid")
                         .HasColumnName("support_request_id");
 
+                    b.Property<DateTimeOffset?>("AutoCloseAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("auto_close_at");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)")
                         .HasColumnName("category");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid?>("ClosedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closed_by_account_id");
+
+                    b.Property<string>("ClosureReason")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("closure_reason");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -587,9 +716,22 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("description");
 
+                    b.Property<DateTimeOffset?>("ReminderSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reminder_sent_at");
+
                     b.Property<Guid>("RequesterAccountId")
                         .HasColumnType("uuid")
                         .HasColumnName("requester_account_id");
+
+                    b.Property<Guid?>("RequesterCompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requester_company_id");
+
+                    b.Property<string>("ResolutionText")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("resolution_text");
 
                     b.Property<DateTimeOffset?>("ResolvedAt")
                         .HasColumnType("timestamp with time zone")
@@ -607,11 +749,23 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("subject");
 
-                    b.Property<Guid>("TenantId")
+                    b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("version");
+
                     b.HasKey("SupportRequestId");
+
+                    b.HasIndex("RequesterCompanyId", "CreatedAt")
+                        .HasDatabaseName("ix_support_requests_company_created_at");
+
+                    b.HasIndex("Status", "AutoCloseAt");
 
                     b.HasIndex("Status", "CreatedAt")
                         .HasDatabaseName("ix_support_requests_status_created_at");
@@ -619,7 +773,10 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Status", "CreatedAt")
                         .HasDatabaseName("ix_support_requests_tenant_status_created_at");
 
-                    b.ToTable("support_requests", (string)null);
+                    b.ToTable("support_requests", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_support_requests_requester", "(tenant_id IS NULL) <> (requester_company_id IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.Tenant", b =>
@@ -731,55 +888,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.ToTable("tenant_branding", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantFeatureOverride", b =>
-                {
-                    b.Property<Guid>("OverrideId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("override_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<Guid>("CreatedByAccountId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("created_by_account_id");
-
-                    b.Property<DateTimeOffset>("EffectiveFrom")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("effective_from");
-
-                    b.Property<DateTimeOffset?>("EffectiveTo")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("effective_to");
-
-                    b.Property<Guid>("FeatureId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("feature_id");
-
-                    b.Property<bool>("IsEnabled")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_enabled");
-
-                    b.Property<string>("Reason")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("reason");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.HasKey("OverrideId");
-
-                    b.HasIndex("FeatureId");
-
-                    b.HasIndex("TenantId", "FeatureId", "EffectiveFrom")
-                        .HasDatabaseName("ix_tenant_feature_overrides_tenant_feature_from");
-
-                    b.ToTable("tenant_feature_overrides", (string)null);
-                });
-
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantLandingSettings", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -867,64 +975,9 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
-                    b.Property<string>("WebsiteUrl")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("website_url");
-
                     b.HasKey("TenantId");
 
                     b.ToTable("tenant_profiles", (string)null);
-                });
-
-            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantQuotaOverride", b =>
-                {
-                    b.Property<Guid>("OverrideId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("override_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<Guid>("CreatedByAccountId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("created_by_account_id");
-
-                    b.Property<DateTimeOffset>("EffectiveFrom")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("effective_from");
-
-                    b.Property<DateTimeOffset?>("EffectiveTo")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("effective_to");
-
-                    b.Property<decimal>("LimitValue")
-                        .HasPrecision(20, 4)
-                        .HasColumnType("numeric(20,4)")
-                        .HasColumnName("limit_value");
-
-                    b.Property<Guid>("QuotaId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("quota_id");
-
-                    b.Property<string>("Reason")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("reason");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.HasKey("OverrideId");
-
-                    b.HasIndex("QuotaId");
-
-                    b.HasIndex("TenantId", "QuotaId", "EffectiveFrom")
-                        .HasDatabaseName("ix_tenant_quota_overrides_tenant_quota_from");
-
-                    b.ToTable("tenant_quota_overrides", (string)null);
                 });
 
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantSetting", b =>
@@ -987,6 +1040,11 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(45)")
                         .HasColumnName("ip_address");
 
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -1010,10 +1068,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("SubscriptionId")
                         .HasColumnType("uuid")
                         .HasColumnName("subscription_id");
-
-                    b.Property<bool>("AutoRenew")
-                        .HasColumnType("boolean")
-                        .HasColumnName("auto_renew");
 
                     b.Property<Guid?>("BillingInvoiceId")
                         .HasColumnType("uuid")
@@ -1227,13 +1281,35 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.Navigation("SupportRequest");
                 });
 
+            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.SupportAttachment", b =>
+                {
+                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.SupportMessage", null)
+                        .WithMany()
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.SupportRequest", null)
+                        .WithMany()
+                        .HasForeignKey("SupportRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.SupportMessage", b =>
+                {
+                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.SupportRequest", null)
+                        .WithMany()
+                        .HasForeignKey("SupportRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.SupportRequest", b =>
                 {
                     b.HasOne("BizConnect.PlatformTenant.Domain.Entities.Tenant", "Tenant")
                         .WithMany()
                         .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Tenant");
                 });
@@ -1245,25 +1321,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasForeignKey("BizConnect.PlatformTenant.Domain.Entities.TenantBranding", "TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-
-                    b.Navigation("Tenant");
-                });
-
-            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantFeatureOverride", b =>
-                {
-                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.FeatureDefinition", "Feature")
-                        .WithMany()
-                        .HasForeignKey("FeatureId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.Tenant", "Tenant")
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Feature");
 
                     b.Navigation("Tenant");
                 });
@@ -1284,25 +1341,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasForeignKey("BizConnect.PlatformTenant.Domain.Entities.TenantProfile", "TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-
-                    b.Navigation("Tenant");
-                });
-
-            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantQuotaOverride", b =>
-                {
-                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.QuotaDefinition", "Quota")
-                        .WithMany()
-                        .HasForeignKey("QuotaId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.Tenant", "Tenant")
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Quota");
 
                     b.Navigation("Tenant");
                 });

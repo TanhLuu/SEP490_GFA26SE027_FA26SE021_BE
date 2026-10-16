@@ -16,19 +16,12 @@ public sealed class MerchantConfigurationInput
     public override string ToString() => "[REDACTED]";
 }
 public sealed record MerchantConfigurationView(Guid PaymentChannelId, string? MerchantId, bool CredentialConfigured,
-    Guid? Version, Guid? TenantPaymentConfigurationId, DateTimeOffset? UpdatedAt, string? WebhookStatus = null);
+    Guid? Version, Guid? TenantPaymentConfigurationId, DateTimeOffset? UpdatedAt, string? WebhookStatus = null,
+    MerchantReceivingConfiguration? TenantConfiguration = null, MerchantReceivingConfiguration? ReceivingConfiguration = null);
+public sealed record MerchantReceivingConfiguration(Guid TenantPaymentConfigurationId, string MerchantId, ActiveStatus Status, bool IsDefault);
 public sealed record GetMerchantConfigurationQuery(Guid ChannelId, Guid? TenantId) : IRequest<MerchantConfigurationView>;
 public sealed record SaveMerchantConfigurationCommand(Guid ChannelId, Guid? TenantId, MerchantConfigurationInput Input)
     : IRequest<MerchantConfigurationView>;
-public sealed record MerchantConnectionTestInput(Guid? ExpectedVersion);
-public sealed record TestMerchantConnectionCommand(Guid ChannelId, Guid? TenantId, Guid? ExpectedVersion)
-    : IRequest<MerchantConnectionTestView>;
-public sealed record MerchantConnectionTestView(bool Connected, bool CredentialsVerified, DateTimeOffset CheckedAt,
-    string WebhookStatus = WebhookRegistration.NotConfigured);
-public interface IMerchantConnectionProbe
-{
-    Task<bool> TestAsync(PaymentProvider provider, string merchant, MerchantSecrets keys, CancellationToken ct);
-}
 /// <summary>Outcome of registering the Billing webhook URL with the provider for one merchant account.</summary>
 public static class WebhookRegistration
 {
@@ -66,6 +59,7 @@ public interface IMerchantStore
     Task<MerchantCredential?> CurrentPlatformAsync(PaymentProvider provider, CancellationToken ct);
     Task<MerchantCredential?> FindAsync(Guid id, CancellationToken ct);
     Task<TenantPaymentConfiguration?> ConfigurationAsync(Guid id, Guid tenant, CancellationToken ct);
+    Task<TenantPaymentConfiguration?> DefaultForTenantAsync(Guid tenant, CancellationToken ct);
     void Add(MerchantCredential credential);
     void Add(TenantPaymentConfiguration configuration);
     Task SaveAsync(CancellationToken ct);
@@ -97,11 +91,10 @@ public static class MerchantReferences
             422, "PAYMENT_DESTINATION_UNAVAILABLE");
     }
 }
-public sealed class MerchantConfigurationService(IBillingActor actor, IMerchantStore store, IMerchantCipher cipher, TimeProvider clock, IMerchantConnectionProbe? probe = null,
+public sealed class MerchantConfigurationService(IBillingActor actor, IMerchantStore store, IMerchantCipher cipher, TimeProvider clock,
     IWebhookRegistrar? webhooks = null)
     : IRequestHandler<GetMerchantConfigurationQuery, MerchantConfigurationView>,
-      IRequestHandler<SaveMerchantConfigurationCommand, MerchantConfigurationView>,
-      IRequestHandler<TestMerchantConnectionCommand, MerchantConnectionTestView>
+      IRequestHandler<SaveMerchantConfigurationCommand, MerchantConfigurationView>
 {
     private (string Type, Guid Id) Authorize(Guid? tenant)
     {
@@ -119,26 +112,21 @@ public sealed class MerchantConfigurationService(IBillingActor actor, IMerchantS
         BillingActor.Require(ConfigurationRules.SupportedChannel(c), 409, "PAYMENT_CHANNEL_UNSUPPORTED");
         return c;
     }
-    private static MerchantConfigurationView View(Guid channel, MerchantCredential? c) =>
-        new(channel, c?.MerchantId, c is not null, c?.MerchantCredentialId, c?.TenantPaymentConfigurationId, c?.CreatedAt);
+    private static MerchantReceivingConfiguration? ReceivingView(TenantPaymentConfiguration? configuration) => configuration is null ? null :
+        new(configuration.TenantPaymentConfigurationId, configuration.DestinationReference, configuration.Status, configuration.IsDefault);
+    private async Task<MerchantConfigurationView> ViewAsync(Guid channel, MerchantCredential? credential, Guid? tenant, CancellationToken ct)
+    {
+        var current = tenant is { } owner && credential?.TenantPaymentConfigurationId is { } id
+            ? await store.ConfigurationAsync(id, owner, ct) : null;
+        var receiving = tenant is { } scope ? await store.DefaultForTenantAsync(scope, ct) : null;
+        return new(channel, credential?.MerchantId, credential is not null, credential?.MerchantCredentialId,
+            credential?.TenantPaymentConfigurationId, credential?.CreatedAt,
+            TenantConfiguration: ReceivingView(current), ReceivingConfiguration: ReceivingView(receiving));
+    }
     public async Task<MerchantConfigurationView> Handle(GetMerchantConfigurationQuery request, CancellationToken ct)
     {
         var scope = Authorize(request.TenantId); await Channel(request.ChannelId, ct);
-        return View(request.ChannelId, await store.CurrentAsync(scope.Type, scope.Id, request.ChannelId, ct));
-    }
-    public async Task<MerchantConnectionTestView> Handle(TestMerchantConnectionCommand request, CancellationToken ct)
-    {
-        var scope = Authorize(request.TenantId);
-        var channel = await Channel(request.ChannelId, ct);
-        var current = await store.CurrentAsync(scope.Type, scope.Id, request.ChannelId, ct)
-            ?? throw new BillingException(422, "MERCHANT_CREDENTIAL_NOT_AVAILABLE");
-        BillingActor.Require(current.MerchantCredentialId == request.ExpectedVersion, 409, "MERCHANT_CONFIGURATION_CHANGED");
-        BillingActor.Require(current.ScopeType == scope.Type && current.ScopeId == scope.Id && current.PaymentChannelId == channel.PaymentChannelId &&
-            current.ProviderCode == channel.ProviderCode, 422, "PAYMENT_DESTINATION_UNAVAILABLE");
-        var keys = cipher.Unprotect(current);
-        if (probe is null) throw new BillingException(503, "MERCHANT_TEST_UNAVAILABLE");
-        var verified = await probe.TestAsync(channel.ProviderCode, current.MerchantId, keys, ct);
-        return new(true, verified, clock.GetUtcNow(), await RegisterWebhook(channel.ProviderCode, current.MerchantId, keys, ct));
+        return await ViewAsync(request.ChannelId, await store.CurrentAsync(scope.Type, scope.Id, request.ChannelId, ct), request.TenantId, ct);
     }
     private static string RequiredKey(string? input, string? previous, int max)
     {
@@ -188,7 +176,7 @@ public sealed class MerchantConfigurationService(IBillingActor actor, IMerchantS
             credential.CredentialCiphertext = encrypted.Ciphertext; credential.CredentialKeyVersion = encrypted.KeyVersion;
             if (current is not null) { current.IsCurrent = false; await store.SaveAsync(ct); }
             store.Add(credential); await store.SaveAsync(ct);
-            return View(channel.PaymentChannelId, credential);
+            return await ViewAsync(channel.PaymentChannelId, credential, request.TenantId, ct);
         }, ct);
         // After commit: the provider call must not hold the scope transaction, and its failure keeps the saved keys.
         return view with { WebhookStatus = await RegisterWebhook(provider, view.MerchantId!, saved!, ct) };

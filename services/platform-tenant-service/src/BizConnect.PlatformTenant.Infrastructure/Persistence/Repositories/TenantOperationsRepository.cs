@@ -33,7 +33,7 @@ public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext
             preferences.TryGetValue(TenantFeaturePreferences.Key(definition.Code), out var preference);
             if (BizConnect.PlatformTenant.Application.PlatformCatalog.ImplementedCatalog.Definition.Features.Any(f => f.Code == definition.Code && f.IsCore))
                 return new EffectiveFeatureResponse(definition.FeatureId, definition.Code, definition.Name, subscription is not null,
-                    "BASIC", null, null, null, true, subscription is not null && tenant.Status == TenantStatus.ACTIVE);
+                    "BASIC", true, subscription is not null && tenant.Status == TenantStatus.ACTIVE);
             return TenantFeaturePreferences.Resolve(definition, baseline.GetValueOrDefault(definition.FeatureId),
                 preference, tenant.Status);
         }).ToArray();
@@ -86,7 +86,7 @@ public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext
             .Where(item => item.PlanVersionId == subscription.PlanVersionId).ToArrayAsync(cancellationToken);
         var quotas = baselineRows.Select(planQuota => new EffectiveQuotaResponse(
             planQuota.QuotaId, planQuota.Quota.Code, planQuota.Quota.Name, planQuota.Quota.Unit,
-            planQuota.LimitValue, "PLAN", null, null, null)).OrderBy(item => item.Code).ToArray();
+            planQuota.LimitValue, "PLAN")).OrderBy(item => item.Code).ToArray();
         return new EffectiveQuotasResponse(tenantId, tenant.Status == TenantStatus.ACTIVE, at.ToUniversalTime(), quotas);
     }
 
@@ -127,6 +127,26 @@ public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext
         var limits = current is null ? new Dictionary<Guid, decimal>()
             : (await GetEffectiveQuotasAsync(tenantId, now, cancellationToken)).Quotas.ToDictionary(item => item.QuotaId, item => item.LimitValue);
         return filtered.Select(item => MapUsage(item, item.Quota, limits.TryGetValue(item.QuotaId, out var limit) ? limit : null)).ToArray();
+    }
+
+    public async Task<TenantLifecycleResponse> ChangeSuspensionAsync(Guid tenantId, Guid actorId, bool suspend,
+        TenantSuspensionRequest request, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(ct);
+        var tenant = await LoadTenantWithLockAsync(tenantId, ct) ?? throw new NotFoundException("Tenant was not found.");
+        if (request.Version is null || request.Version != tenant.Version) throw new ConflictException("Tenant was updated. Reload before trying again.");
+        try
+        {
+            if (suspend) tenant.Suspend(actorId, request.Reason, now); else tenant.Restore(actorId, request.Reason, now);
+        }
+        catch (DomainValidationException error) { throw new ConflictException(error.Message, error); }
+        // A temporary suspension preserves IAM grants; only the separate closing flow may revoke them.
+        var history = tenant.StatusHistory.Last();
+        dbContext.OutboxMessages.Add(OutboxMessage.Create(Guid.NewGuid(), "platform.tenant.status_changed.v1", "Tenant", tenantId, 1,
+            System.Text.Json.JsonSerializer.Serialize(new { tenantId, status = tenant.Status.ToString(), reason = history.Reason }), now));
+        await dbContext.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return MapLifecycle(tenant, false);
     }
 
     public Task<TenantLifecycleResponse> ReactivateAsync(Guid tenantId, Guid actorId, DateTimeOffset now, CancellationToken cancellationToken) =>

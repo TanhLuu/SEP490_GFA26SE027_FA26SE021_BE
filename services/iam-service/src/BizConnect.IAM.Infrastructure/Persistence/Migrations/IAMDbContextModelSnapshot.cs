@@ -75,6 +75,15 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("status_changed_at");
 
+                    b.Property<Guid?>("StatusChangedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("status_changed_by_account_id");
+
+                    b.Property<string>("StatusReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("status_reason");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -94,6 +103,8 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_account_status");
+
+                    b.HasIndex("StatusChangedByAccountId");
 
                     b.ToTable("account", null, t =>
                         {
@@ -135,11 +146,6 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("purpose");
 
-                    b.Property<string>("TargetEmail")
-                        .HasMaxLength(320)
-                        .HasColumnType("character varying(320)")
-                        .HasColumnName("target_email");
-
                     b.Property<byte[]>("TokenHash")
                         .IsRequired()
                         .HasColumnType("bytea")
@@ -157,7 +163,7 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
 
                     b.ToTable("account_action_token", null, t =>
                         {
-                            t.HasCheckConstraint("ck_account_action_token_purpose", "purpose IN ('EMAIL_VERIFICATION', 'PASSWORD_RESET', 'INITIAL_PASSWORD_SETUP', 'EMAIL_CHANGE_CONFIRMATION')");
+                            t.HasCheckConstraint("ck_account_action_token_purpose", "purpose IN ('EMAIL_VERIFICATION', 'PASSWORD_RESET', 'INITIAL_PASSWORD_SETUP')");
                         });
                 });
 
@@ -991,6 +997,12 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CreatedByAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_account_created_by_account_id");
+
+                    b.HasOne("BizConnect.IAM.Domain.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("StatusChangedByAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_account_status_changed_by_account_id");
                 });
 
             modelBuilder.Entity("BizConnect.IAM.Domain.Entities.AccountActionToken", b =>

@@ -2,7 +2,8 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Business;
 
-public sealed class MembershipCatalogService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenantValidation)
+public sealed class MembershipCatalogService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenantValidation,
+    MembershipPromotionService promotions)
 {
     private async Task<MembershipPackage> PackageAsync(Guid tenantId, Guid id, CancellationToken ct)
     {
@@ -28,10 +29,17 @@ public sealed class MembershipCatalogService(ICompanyStore store, IBusinessActor
         Rules.Require(input.Price > 0 && input.Price <= 9999999999999999m && decimal.Round(input.Price, 2) == input.Price, 400, "INVALID_PACKAGE_PRICE");
         Rules.Require(input.BillingCycle is "MONTHLY" or "YEARLY", 400, "INVALID_PACKAGE_CYCLE");
         Rules.Require(package.BillingCycle is null || package.BillingCycle == input.BillingCycle, 409, "PACKAGE_CYCLE_IMMUTABLE");
-        package.Price = input.Price; package.BillingCycle = input.BillingCycle; package.Benefits = input.Benefits;
+        if (id is not null)
+        {
+            // A fixed-amount promotion that is running or scheduled must still leave something to pay.
+            var amounts = await store.ListAsync<MembershipPackagePromotion>(x => x.PackageId == package.PackageId &&
+                x.DiscountType == PromotionDiscountType.AMOUNT && x.EndedAt == null && x.EndsAt > now, ct);
+            Rules.Require(amounts.All(x => x.DiscountValue < input.Price), 409, "PROMOTION_DISCOUNT_EXCEEDS_PRICE");
+        }
+        package.Price = input.Price; package.BillingCycle = input.BillingCycle;
         package.CurrentVersion++;
         var offer = new MembershipPackageVersion { PackageVersionId = Guid.NewGuid(), PackageId = package.PackageId,
-            Version = package.CurrentVersion, Name = input.Name, Description = input.Description, Benefits = input.Benefits,
+            Version = package.CurrentVersion, Name = input.Name, Description = input.Description,
             Price = input.Price, BillingCycle = input.BillingCycle, CreatedAt = now };
         var previousVersion = package.CurrentVersionId;
         var definitions = await store.ListAsync<MembershipBenefitDefinition>(_ => true, ct);
@@ -96,5 +104,6 @@ public sealed class MembershipCatalogService(ICompanyStore store, IBusinessActor
         var limits = await store.ListAsync<MembershipPackageVersionBenefit>(x => ids.Contains(x.PackageVersionId), ct);
         foreach (var package in packages)
             package.BenefitLimits = limits.Where(x => x.PackageVersionId == package.CurrentVersionId).ToArray();
+        await promotions.HydrateAsync(packages, ct);
     }
 }

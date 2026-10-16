@@ -75,15 +75,7 @@ public sealed class GrpcCompanyMembershipContextService(IMediator mediator) : Co
             throw new RpcException(new Status(StatusCode.PermissionDenied, "SERVICE_TENANT_SCOPE_MISMATCH"));
         }
 
-        if (request.MembershipPackageIds.Any(id => !Guid.TryParse(id, out var value) || value == Guid.Empty) || request.MembershipPackageIds.Select(Guid.Parse).Distinct().Count() != request.MembershipPackageIds.Count)
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_TARGET_IDS"));
-
-        var packageIds = request.MembershipPackageIds
-            .Select(id => Guid.TryParse(id, out var g) ? g : Guid.Empty)
-            .Where(g => g != Guid.Empty)
-            .ToList();
-
-        var input = new EligibilityInput(packageIds);
+        var input = new EligibilityInput();
         var result = await mediator.Send(new GetCommunityEligibilityQuery(tenantId, input), context.CancellationToken);
 
         var response = new VotingEligibilityResponse

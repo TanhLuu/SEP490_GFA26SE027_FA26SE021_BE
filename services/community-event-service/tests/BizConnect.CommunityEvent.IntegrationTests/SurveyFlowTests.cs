@@ -33,7 +33,7 @@ public sealed class SurveyFlowTests
         await Read<SurveyDto>(await client.PostAsJsonAsync(route, request), HttpStatusCode.Created);
     private static async Task<SurveyDto> Open(HttpClient client, ContentTestHost host, SurveyDto draft) =>
         await Read<SurveyDto>(await client.PostAsync($"{Route(host)}/{draft.SurveyId}/open", null));
-    private static SurveyAnswerInput[] Answers(SurveyDto survey, decimal number = 2, decimal rating = 0, bool second = false)
+    private static SurveyAnswerInput[] Answers(SurveyDto survey, decimal number = 2, decimal rating = 3, bool second = false)
     {
         var q = survey.Questions.ToArray();
         return [new(q[0].QuestionId, "Feedback"), new(q[1].QuestionId, NumberValue: number), new(q[2].QuestionId, NumberValue: rating),
@@ -42,7 +42,7 @@ public sealed class SurveyFlowTests
     }
 
     [Fact]
-    public async Task AnonymousResponsesAndResultsKeepNoIdentityAndDoNotPromiseDeduplication()
+    public async Task AnonymousResponsesDeduplicatePerCompanyWithoutLinkingAnswers()
     {
         await using var host = new ContentTestHost();
         using var admin = await host.InitializeAsync();
@@ -53,7 +53,7 @@ public sealed class SurveyFlowTests
             await Read<SurveySubmissionReceipt>(await owner.PostAsJsonAsync($"{Route(host)}/{survey.SurveyId}/responses", new SurveySubmitRequest(Answers(survey))));
         await using var db = host.NewDb();
         var rows = await db.SurveyResponses.ToListAsync();
-        Assert.Equal(2, rows.Count);
+        Assert.Single(rows);
         Assert.All(rows, row => { Assert.Null(row.AccountId); Assert.Null(row.CompanyId); });
         var results = await admin.GetAsync($"{Route(host)}/{survey.SurveyId}/results");
         Assert.Equal(HttpStatusCode.OK, results.StatusCode);
@@ -63,10 +63,12 @@ public sealed class SurveyFlowTests
         Assert.DoesNotContain("accountId", json);
         Assert.DoesNotContain("companyId", json);
         Assert.DoesNotContain("responseId", json);
-        Assert.Empty(await db.OutboxMessages.ToListAsync());
+        Assert.Single(await db.OutboxMessages.Where(x => x.EventType == "CommunitySurveyOpened").ToListAsync());
+        var participation = Assert.Single(await db.SurveyParticipations.ToListAsync());
+        Assert.Equal(host.Company, participation.CompanyId);
         await admin.PostAsync($"{Route(host)}/{survey.SurveyId}/cancel", null);
         Assert.Equal(HttpStatusCode.NotFound, (await owner.PostAsJsonAsync($"{Route(host)}/{survey.SurveyId}/responses", new SurveySubmitRequest(Answers(survey)))).StatusCode);
-        Assert.Equal(2, await db.SurveyResponses.CountAsync());
+        Assert.Equal(1, await db.SurveyResponses.CountAsync());
     }
 
 }

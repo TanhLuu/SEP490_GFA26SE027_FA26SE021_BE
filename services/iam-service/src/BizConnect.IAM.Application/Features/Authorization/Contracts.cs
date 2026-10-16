@@ -31,66 +31,58 @@ public sealed class UpdateRoleRequest : VersionRequest
     public string? Description { get; init; }
 }
 public sealed class RolePermissionsRequest : VersionRequest { public List<string> PermissionCodes { get; init; } = new(); }
-public sealed class GrantRoleRequest
-{
-    public Guid AccountId { get; init; }
-    public Guid RoleId { get; init; }
-    public ScopeType TargetScopeType { get; init; }
-    public Guid? TargetScopeId { get; init; }
-    public DateTimeOffset? EffectiveFrom { get; init; }
-    public DateTimeOffset? ExpiresAt { get; init; }
-}
 public sealed class RevokeRoleRequest : VersionRequest { public string? Reason { get; init; } }
 /// <summary>Trusted internal command. External event adapters map fixed contracts to this type; never deserialize frontend input into it.</summary>
 public sealed record SystemRoleGrant(Guid AccountId, string RoleCode, ScopeType TargetScopeType,
     Guid? TargetScopeId, RoleGrantSourceType Source, Guid? SourceId = null,
     DateTimeOffset? EffectiveFrom = null, DateTimeOffset? ExpiresAt = null);
-public sealed record PermissionDefinition(string Code, bool CustomAssignable, params ScopeType[] Scopes);
+/// <summary>Name and Description are what administrators read when choosing permissions; IAM keeps them in sync.</summary>
+public sealed record PermissionDefinition(string Code, string Name, string Description, bool CustomAssignable, params ScopeType[] Scopes);
 
 public static class IamAuthorizationCatalog
 {
     public static readonly IReadOnlyList<string> SystemRoles = Array.AsReadOnly(new[] { "SUPER_ADMIN", "ASSOCIATION_ADMIN", "BUSINESS_OWNER" });
     public static readonly IReadOnlyList<PermissionDefinition> Permissions = Array.AsReadOnly(new[]
     {
-        new PermissionDefinition("iam.permissions.read", true, ScopeType.PLATFORM, ScopeType.TENANT, ScopeType.COMPANY),
-        new PermissionDefinition("iam.roles.read", true, ScopeType.PLATFORM, ScopeType.TENANT, ScopeType.COMPANY),
-        new PermissionDefinition("iam.roles.manage", true, ScopeType.TENANT),
-        new PermissionDefinition("iam.role_permissions.manage", true, ScopeType.TENANT),
-        new PermissionDefinition("iam.role_assignments.read", true, ScopeType.PLATFORM, ScopeType.TENANT, ScopeType.COMPANY),
-        new PermissionDefinition("iam.role_assignments.manage", true, ScopeType.TENANT),
-        new PermissionDefinition("iam.accounts.read", false, ScopeType.PLATFORM),
-        new PermissionDefinition("iam.accounts.manage", false, ScopeType.PLATFORM),
-        new PermissionDefinition("iam.sessions.force_revoke", false, ScopeType.PLATFORM),
-        new PermissionDefinition("TENANT_PROFILE_READ", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_PROFILE_UPDATE", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_BRANDING_READ", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_BRANDING_UPDATE", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_FEATURE_READ", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_FEATURE_CONFIGURE", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_QUOTA_READ", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_USAGE_READ", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_SUBSCRIPTION_READ", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_SUBSCRIPTION_MANAGE", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_SUPPORT_READ", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_SUPPORT_CREATE", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_SUPPORT_CANCEL", true, ScopeType.TENANT),
-        new PermissionDefinition("INSIGHTS_REPORT_READ", true, ScopeType.PLATFORM, ScopeType.TENANT),
-        new PermissionDefinition("INSIGHTS_AUDIT_READ", true, ScopeType.PLATFORM, ScopeType.TENANT),
-        new PermissionDefinition("INSIGHTS_FINANCIAL_READ", true, ScopeType.PLATFORM, ScopeType.TENANT),
-        new PermissionDefinition("INSIGHTS_EXPORT", true, ScopeType.PLATFORM, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_CONTENT_READ", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_CONTENT_MANAGE", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_SURVEY_READ", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_SURVEY_MANAGE", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_SURVEY_RESPOND", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_VOTING_READ", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_VOTING_MANAGE", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_VOTING_CAST", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_EVENT_READ", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_EVENT_MANAGE", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_EVENT_REGISTER", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_EVENT_CHECKIN", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_EVENT_ATTENDANCE_READ", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_EVENT_AI_PLAN", true, ScopeType.TENANT)
+        new PermissionDefinition("iam.permissions.read", "Xem danh mục quyền", "Xem các quyền có thể gán cho vai trò.", true, ScopeType.PLATFORM, ScopeType.TENANT, ScopeType.COMPANY),
+        new PermissionDefinition("iam.roles.read", "Xem vai trò nhân sự", "Xem các vai trò và quyền của từng vai trò.", true, ScopeType.PLATFORM, ScopeType.TENANT, ScopeType.COMPANY),
+        new PermissionDefinition("iam.roles.manage", "Quản lý vai trò nhân sự", "Tạo, đổi tên và ngừng sử dụng vai trò.", true, ScopeType.TENANT),
+        new PermissionDefinition("iam.role_permissions.manage", "Phân quyền cho vai trò", "Chọn các quyền mà một vai trò được làm.", true, ScopeType.TENANT),
+        new PermissionDefinition("iam.role_assignments.read", "Xem nhân sự", "Xem danh sách và thông tin nhân sự.", true, ScopeType.PLATFORM, ScopeType.TENANT, ScopeType.COMPANY),
+        new PermissionDefinition("iam.role_assignments.manage", "Quản lý nhân sự", "Thêm nhân sự, gửi lại mật khẩu tạm và thu hồi quyền.", true, ScopeType.TENANT),
+        new PermissionDefinition("iam.accounts.read", "Xem tài khoản người dùng", "Xem toàn bộ tài khoản trên nền tảng.", false, ScopeType.PLATFORM),
+        new PermissionDefinition("iam.accounts.manage", "Quản lý tài khoản người dùng", "Khóa, mở khóa và vô hiệu hóa tài khoản trên nền tảng.", false, ScopeType.PLATFORM),
+        new PermissionDefinition("iam.sessions.force_revoke", "Buộc đăng xuất", "Thu hồi phiên đăng nhập của tài khoản.", false, ScopeType.PLATFORM),
+        new PermissionDefinition("TENANT_PROFILE_READ", "Xem hồ sơ hiệp hội", "Xem thông tin giới thiệu và liên hệ của hiệp hội.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_PROFILE_UPDATE", "Cập nhật hồ sơ hiệp hội", "Sửa thông tin giới thiệu, liên hệ và trang giới thiệu.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_BRANDING_READ", "Xem nhận diện thương hiệu", "Xem logo và màu thương hiệu.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_BRANDING_UPDATE", "Cập nhật nhận diện thương hiệu", "Đổi logo, biểu tượng và màu thương hiệu.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_FEATURE_READ", "Xem tính năng", "Xem các tính năng đang bật của hiệp hội.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_FEATURE_CONFIGURE", "Bật/tắt tính năng", "Bật hoặc tắt các tính năng có trong gói.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_QUOTA_READ", "Xem hạn mức", "Xem hạn mức của gói nền tảng.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_USAGE_READ", "Xem mức sử dụng", "Xem mức đã dùng so với hạn mức.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_SUBSCRIPTION_READ", "Xem gói nền tảng", "Xem gói đang dùng và thời hạn.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_SUBSCRIPTION_MANAGE", "Quản lý gói nền tảng", "Gia hạn, đổi gói và thanh toán gói nền tảng.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_SUPPORT_READ", "Xem yêu cầu hỗ trợ", "Xem các yêu cầu đã gửi tới BizConnect.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_SUPPORT_CREATE", "Gửi yêu cầu hỗ trợ", "Gửi yêu cầu hỗ trợ tới BizConnect.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_SUPPORT_CANCEL", "Hủy yêu cầu hỗ trợ", "Hủy yêu cầu hỗ trợ chưa xử lý.", true, ScopeType.TENANT),
+        new PermissionDefinition("INSIGHTS_REPORT_READ", "Xem báo cáo", "Xem báo cáo hoạt động và điểm hoạt động.", true, ScopeType.PLATFORM, ScopeType.TENANT),
+        new PermissionDefinition("INSIGHTS_AUDIT_READ", "Xem nhật ký kiểm toán", "Xem lịch sử thao tác trong hiệp hội.", true, ScopeType.PLATFORM, ScopeType.TENANT),
+        new PermissionDefinition("INSIGHTS_FINANCIAL_READ", "Xem báo cáo tài chính", "Xem số liệu doanh thu và thanh toán.", true, ScopeType.PLATFORM, ScopeType.TENANT),
+        new PermissionDefinition("INSIGHTS_EXPORT", "Xuất báo cáo", "Tải báo cáo về máy.", true, ScopeType.PLATFORM, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_CONTENT_READ", "Xem tin tức", "Xem tin tức và thông báo của hiệp hội.", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_CONTENT_MANAGE", "Quản lý tin tức", "Đăng, sửa và gỡ tin tức, thông báo.", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_SURVEY_READ", "Xem khảo sát", "Xem khảo sát và kết quả.", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_SURVEY_MANAGE", "Quản lý khảo sát", "Tạo, mở và đóng khảo sát.", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_SURVEY_RESPOND", "Trả lời khảo sát", "Gửi câu trả lời cho khảo sát.", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_VOTING_READ", "Xem biểu quyết", "Xem biểu quyết và kết quả.", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_VOTING_MANAGE", "Quản lý biểu quyết", "Tạo, mở và đóng biểu quyết.", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_VOTING_CAST", "Bỏ phiếu biểu quyết", "Bỏ phiếu trong biểu quyết.", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_EVENT_READ", "Xem sự kiện", "Xem sự kiện của hiệp hội.", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_EVENT_MANAGE", "Quản lý sự kiện", "Tạo, sửa, công bố và hủy sự kiện.", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_EVENT_REGISTER", "Đăng ký sự kiện", "Đăng ký tham gia sự kiện.", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_EVENT_CHECKIN", "Check-in sự kiện", "Xác nhận người tham dự tại sự kiện.", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_EVENT_ATTENDANCE_READ", "Xem danh sách tham dự", "Xem người đăng ký và người đã check-in.", true, ScopeType.TENANT),
+        new PermissionDefinition("COMMUNITY_EVENT_AI_PLAN", "Lập kế hoạch sự kiện bằng AI", "Dùng trợ lý AI để gợi ý kế hoạch sự kiện.", true, ScopeType.TENANT)
     });
 }

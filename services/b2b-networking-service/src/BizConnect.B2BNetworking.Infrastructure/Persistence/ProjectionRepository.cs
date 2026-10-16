@@ -12,12 +12,6 @@ public sealed class ProjectionRepository(B2BNetworkingDbContext db) : IProjectio
         if (stored is null) db.Companies.Add(projection);
         else stored.Apply(projection);
     }
-    public async Task UpsertAsync(CompanyCapabilityProjection projection, CancellationToken cancellationToken)
-    {
-        var stored = await db.Capabilities.FindAsync([projection.CapabilityId], cancellationToken);
-        if (stored is null) db.Capabilities.Add(projection);
-        else stored.Apply(projection);
-    }
     public async Task UpsertAsync(CompanyMembershipProjection projection, CancellationToken cancellationToken)
     {
         var stored = await db.Memberships.FindAsync([projection.MembershipId], cancellationToken);

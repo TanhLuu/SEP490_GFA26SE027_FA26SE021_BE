@@ -45,10 +45,11 @@ public sealed class MembershipBenefitTests
         public Task<AdminCompanyPage> VerifiedCompaniesAsync(CompanyStatus? status, string? search, int page, int pageSize, CancellationToken ct) => throw new NotImplementedException();
         public Task<IReadOnlyList<Industry>> IndustriesAsync(string? q, int p, int z, CancellationToken ct) => throw new NotImplementedException();
         public Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid t, ActiveStatus? s, int p, int z, CancellationToken ct) => throw new NotImplementedException();
-        public Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid t, MembershipApplicationStatus? s, Guid? c, string? q, int p, int z, CancellationToken ct) => throw new NotImplementedException();
+        public Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid t, MembershipApplicationStatus? s, string? q, int p, int z, CancellationToken ct) => throw new NotImplementedException();
     }
     private sealed class Fixture
     {
+        public readonly ActiveTenant Tenant = new();
         public readonly Store Store = new(); public readonly Clock Clock = new();
         public readonly Membership Member;
         public readonly MembershipPackageSubscription Term;
@@ -65,7 +66,7 @@ public sealed class MembershipBenefitTests
                 DefaultWhenUnset = BenefitDefaultWhenUnset.NOT_INCLUDED, Status = ActiveStatus.ACTIVE };
             Store.Rows.AddRange([new Company { CompanyId = Member.CompanyId, Status = CompanyStatus.ACTIVE }, Member, Term, Definition, new MembershipPackageVersionBenefit { PackageVersionId = Term.PackageVersionId,
                 BenefitCode = Definition.Code, Included = true, LimitValue = limit, MeasureKind = kind, ResetPeriod = reset }]);
-            Service = new(Store, new Actor(), Clock, new(TimeZoneInfo.Utc));
+            Service = new(Store, new Actor(), Clock, new(TimeZoneInfo.Utc), Tenant);
         }
         public BenefitConsumeInput Input(string key, string? reference = null) =>
             new(Member.TenantId, Member.CompanyId, Definition.Code, 1, key, "test-service", reference ?? key);
@@ -159,5 +160,22 @@ public sealed class MembershipBenefitTests
         Assert.Equal(new DateTimeOffset(2026, 10, 31, 17, 0, 0, TimeSpan.Zero), month.Start);
         var term = MembershipBenefitPeriods.Resolve(BenefitMeasureKind.COUNTER, BenefitResetPeriod.TERM, f.Member, f.Term, instant, zone);
         Assert.Equal(f.Term.StartsAt, term.Start); Assert.Equal(f.Term.EndsAt, term.End);
+    }
+    [Fact] public async Task Suspension_blocks_replayed_consumption_but_allows_compensation_and_other_tenants()
+    {
+        var f = new Fixture(1, BenefitMeasureKind.CONCURRENT, BenefitResetPeriod.NONE);
+        var input = f.Input("create", "resource");
+        await f.Service.ConsumeAsync(input, default);
+        f.Tenant.Suspended = f.Member.TenantId;
+        var error = await Assert.ThrowsAsync<BusinessException>(() => f.Service.ConsumeAsync(input, default));
+        Assert.Equal("TENANT_NOT_ACTIVE", error.Code);
+        Assert.Equal(0, (await f.Service.ReleaseAsync(f.Input("release", "resource"), default)).Used);
+        Assert.Equal(TargetTenantState.ACTIVE, await MembershipRules.TenantAsync(f.Tenant, Guid.NewGuid(), default));
+    }
+    public sealed class ActiveTenant : ITargetTenantValidation
+    {
+        public Guid? Suspended;
+        public Task<TargetTenantState> ValidateAsync(Guid tenant, CancellationToken ct) =>
+            Task.FromResult(Suspended == tenant ? TargetTenantState.NOT_ACTIVE : TargetTenantState.ACTIVE);
     }
 }

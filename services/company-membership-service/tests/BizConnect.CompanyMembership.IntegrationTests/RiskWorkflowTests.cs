@@ -9,12 +9,12 @@ public sealed class RiskWorkflowTests(PostgreSqlFixture fixture)
     public async Task PersistenceSchemaConstraintsConcurrencyAndMigrationCompatibility()
     {
         await new PersistenceTests(fixture).Migration_CreatesReconciledSchemaAndRollsBackWithoutModelDrift();
-        await new PersistenceTests(fixture).Company_ModelA_SizeUniqueAndStaleWritesAreEnforced();
+        await new PersistenceTests(fixture).Company_UniqueAndStaleWritesAreEnforced();
         await new PersistenceTests(fixture).Membership_MultipleTenants_UniquenessAndHistoryProtection();
         await new PersistenceTests(fixture).TenantCatalogs_PackageCodesUniquePerTenant();
         await new PersistenceTests(fixture).Application_VersionAndCompanyForeignKeySafety();
         await new PersistenceTests(fixture).Registration_MetadataHistoryEnumChecksAndIntegrationPayloadRoundTrip();
-        await new InvitationMigrationTests(fixture).Migration2_UpgradesExistingData_RollsBackAndReapplies_AndEnforcesLinkAndPrimaryConstraints();
+        await new InvitationMigrationTests(fixture).Migration2_UpgradesExistingData_RollsBackAndReapplies_AndEnforcesInvitationLinks();
         await Task.CompletedTask;
     }
     [Fact]
@@ -24,9 +24,9 @@ public sealed class RiskWorkflowTests(PostgreSqlFixture fixture)
         await new RegistrationWorkflowTests(fixture).Rejection_RequiresReason_PreservesPendingCompany_AndEvidence();
         await new RegistrationWorkflowTests(fixture).ApprovalFailureAfterSqlSave_RollsBackCompanyRegistrationHistoryAndOutbox();
         await new RegistrationWorkflowTests(fixture).CompetingApprovals_OnlyOneCommits_AndDuplicateEventCannotEscapeConcurrency();
-        await new CompanyProfileTests(fixture).OwnerProfile_Resources_ChildIdor_Archive_Defaults_AndLegalFields();
+        await new CompanyProfileTests(fixture).OwnerProfile_FlatContacts_Industries_Version_AndLegalFields();
         await new CompanyProfileTests(fixture).EveryNestedResource_ChecksAuthorizedCompany_AndCannotUseForeignChildIds();
-        await new CompanyProfileTests(fixture).PublicProjection_RequiresActivePublicPolicy_AndNeverLeaksRestrictedChildren();
+        await new CompanyProfileTests(fixture).PublicProjection_OnlyActiveIdentityAndIndustries_NoPrivateCompanyFields();
         await Task.CompletedTask;
     }
     [Fact]
@@ -82,21 +82,17 @@ public sealed class RiskWorkflowTests(PostgreSqlFixture fixture)
         await Task.CompletedTask;
     }
     [Fact]
-    public async Task MembershipLifecycleChangeRequestsAndFinancialPackageBoundary()
+    public async Task DirectMembershipLifecycleAndFinancialBoundary()
     {
-        await new MembershipManagementTests(fixture).Lifecycle_ExplicitVersionedActions_ExpiryTerm_ReactivationLeaveAndImmutableHistory();
-        await new MembershipManagementTests(fixture).ChangeRequests_TenantOwnerRoleAndStateIsolation_RejectCancelAndDuplicateProtection();
-        await new MembershipManagementTests(fixture).LegacyPackageChanges_CannotBypassPaidPurchase();
-        await new MembershipManagementTests(fixture).ConcurrentInstances_OneLifecycleWinner_OnePrimaryWinner_AndOnePendingRequest();
+        await new MembershipManagementTests(fixture).DirectLifecycle_ReasonVersionHistoryAndExpiredRestore();
+        await new MembershipManagementTests(fixture).DirectActions_EnforceTenantOwnerAndRoleIsolation();
+        await new MembershipManagementTests(fixture).ConcurrentInstances_OneDirectLifecycleWinner();
         await Task.CompletedTask;
     }
     [Fact]
-    public async Task MembershipContactsOffersAndScopedManagement()
+    public async Task MembershipScopedManagement()
     {
-        await new MembershipManagementTests(fixture).Contacts_AtomicPrimarySwitch_ParentVersion_TenantOwnerReadAndGlobalDataPreserved();
-        await new MembershipManagementTests(fixture).Offers_OnlyOwnActiveMember_PublishingPeriodAndEffectiveVisibility_NoHistoricalDelete();
-        await new MembershipManagementTests(fixture).NewAdminResources_ConsistentRoleIsolationAndForeignTenantRows();
-        await new MembershipManagementTests(fixture).OfferRemainingLifecycle_UpdatesSchedulingExpiryAndReadPagination();
+        await new MembershipManagementTests(fixture).History_ConsistentRoleIsolation();
         await Task.CompletedTask;
     }
     [Fact]

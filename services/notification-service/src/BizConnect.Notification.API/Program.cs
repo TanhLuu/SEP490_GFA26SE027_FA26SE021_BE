@@ -28,7 +28,8 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
     { 401 => "UNAUTHENTICATED", 403 => "FORBIDDEN", 404 => "NOT_FOUND", _ => "REQUEST_FAILED" };
 });
 builder.Services.AddExceptionHandler<AdminExceptionHandler>();
-builder.Services.AddRateLimiter(options => options.AddPolicy<string, EmailConfigurationTestRateLimit>(EmailConfigurationTestRateLimit.Policy));
+builder.Services.AddRateLimiter(options => options.AddPolicy<string, EmailConfigurationTestRateLimit>(EmailConfigurationTestRateLimit.Policy)
+    .AddPolicy<string, MobilePushRateLimit>(MobilePushRateLimit.Policy));
 builder.Services.AddHttpClient<ITrustedNotificationIdentity, IamNotificationIdentity>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(15);
@@ -42,7 +43,8 @@ builder.Services.AddAuthentication(NotificationAuthentication.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, InternalDeliveryAuthentication>(InternalDeliveryAuthentication.SchemeName, _ => { })
     .AddScheme<AuthenticationSchemeOptions, CompanyDeliveryAuthentication>(CompanyDeliveryAuthentication.SchemeName, _ => { })
     .AddScheme<AuthenticationSchemeOptions, CommunityDeliveryAuthentication>(CommunityDeliveryAuthentication.SchemeName, _ => { })
-    .AddScheme<AuthenticationSchemeOptions, InsightsDeliveryAuthentication>(InsightsDeliveryAuthentication.SchemeName, _ => { });
+    .AddScheme<AuthenticationSchemeOptions, InsightsDeliveryAuthentication>(InsightsDeliveryAuthentication.SchemeName, _ => { })
+    .AddScheme<AuthenticationSchemeOptions, PlatformDeliveryAuthentication>(PlatformDeliveryAuthentication.SchemeName, _ => { });
 builder.Services.AddAuthorization(options =>
 {
     // Any active IAM account (live identity lookup), for its own inbox and notifications hub.
@@ -50,9 +52,12 @@ builder.Services.AddAuthorization(options =>
         policy.AddAuthenticationSchemes(NotificationAuthentication.SchemeName).RequireAuthenticatedUser()
             .RequireClaim(System.Security.Claims.ClaimTypes.NameIdentifier));
     options.AddPolicy(InAppProducerAuthorization.Policy, policy =>
-        policy.AddAuthenticationSchemes(CompanyDeliveryAuthentication.SchemeName, CommunityDeliveryAuthentication.SchemeName, InsightsDeliveryAuthentication.SchemeName)
+        policy.AddAuthenticationSchemes(CompanyDeliveryAuthentication.SchemeName, CommunityDeliveryAuthentication.SchemeName, InsightsDeliveryAuthentication.SchemeName, PlatformDeliveryAuthentication.SchemeName)
             .RequireAuthenticatedUser().RequireClaim("producer", InAppProducerAuthorization.Producers));
 });
+builder.Services.AddAuthorization(options => options.AddPolicy("MobileBusinessPush", policy =>
+    policy.AddAuthenticationSchemes(NotificationAuthentication.SchemeName).RequireAuthenticatedUser()
+        .RequireClaim("mobileBusiness", "true")));
 builder.Services.AddSignalR(options => { options.EnableDetailedErrors = false; options.MaximumReceiveMessageSize = 4096; });
 builder.Services.AddSingleton<BizConnect.Notification.Application.InApp.IInAppNotificationPublisher,
     BizConnect.Notification.API.Realtime.SignalRInAppNotificationPublisher>();

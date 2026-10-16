@@ -91,7 +91,7 @@ public sealed class TenantActivationRepository(PlatformTenantDbContext dbContext
 
             if (subscription.Status == TenantSubscriptionStatus.ACTIVE)
             {
-                if (state.Tenant.Status != TenantStatus.ACTIVE || paymentChanged)
+                if (state.Tenant.Status is not (TenantStatus.ACTIVE or TenantStatus.SUSPENDED) || paymentChanged)
                 {
                     throw new ConflictException(
                         "Active subscription state is inconsistent with its Tenant or invoice.");

@@ -4,6 +4,8 @@ namespace BizConnect.PlatformTenant.Application.Abstractions;
 
 public interface ITenantOperationsRepository
 {
+    Task<TenantLifecycleResponse> ChangeSuspensionAsync(Guid tenantId, Guid actorId, bool suspend, TenantSuspensionRequest request, DateTimeOffset now, CancellationToken ct);
+
     Task<EffectiveEntitlementsResponse> GetEffectiveFeaturesAsync(Guid tenantId, DateTimeOffset at, CancellationToken cancellationToken);
     Task<EffectiveFeatureResponse> SetFeaturePreferenceAsync(Guid tenantId, string featureCode, bool enabled, DateTimeOffset at, CancellationToken cancellationToken);
     Task<EffectiveQuotasResponse> GetEffectiveQuotasAsync(Guid tenantId, DateTimeOffset at, CancellationToken cancellationToken);

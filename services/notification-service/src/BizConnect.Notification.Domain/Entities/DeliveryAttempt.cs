@@ -10,7 +10,6 @@ public sealed class DeliveryAttempt
     public Guid? NotificationProviderId { get; set; }
     public int AttemptNo { get; set; }
     public DeliveryStatus Status { get; set; } = DeliveryStatus.PENDING;
-    public string? ProviderMessageId { get; set; }
     public string? ErrorCode { get; set; }
     public DateTimeOffset AttemptedAt { get; set; }
     public DateTimeOffset? DeliveredAt { get; set; }

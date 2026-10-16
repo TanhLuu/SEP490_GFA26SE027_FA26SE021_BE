@@ -49,7 +49,7 @@ public sealed class MembershipDisplayTests
         var package = new MembershipPackage { PackageId = Guid.NewGuid(), Name = "Partner" };
         var invitation = new MembershipInvitation { CompanyId = company.CompanyId, ProposedPackageId = package.PackageId };
         var store = new NameStore(); store.Rows.AddRange([company, package]);
-        var result = await new MembershipDisplayReader(store).InvitationAsync(new(invitation, MembershipInvitationStatus.EXPIRED), default);
+        var result = (await new MembershipDisplayReader(store).InvitationsAsync(new([new(invitation, MembershipInvitationStatus.EXPIRED)], 1, 20, 1), default)).Items[0];
         Assert.Same(invitation, result.Invitation); Assert.Equal(MembershipInvitationStatus.EXPIRED, result.EffectiveStatus);
         Assert.Equal("An Viet", result.CompanyName); Assert.Equal("Partner", result.ProposedPackageName);
     }
@@ -73,7 +73,7 @@ public sealed class MembershipDisplayTests
         public Task<AdminCompanyPage> VerifiedCompaniesAsync(CompanyStatus? status, string? search, int page, int pageSize, CancellationToken ct) => throw new NotImplementedException();
         public Task<IReadOnlyList<Industry>> IndustriesAsync(string? search, int page, int pageSize, CancellationToken ct) => throw new NotImplementedException();
         public Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct) => throw new NotImplementedException();
-        public Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenantId, MembershipApplicationStatus? status, Guid? companyId, string? search, int page, int pageSize, CancellationToken ct) => throw new NotImplementedException();
+        public Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenantId, MembershipApplicationStatus? status, string? search, int page, int pageSize, CancellationToken ct) => throw new NotImplementedException();
         public void Add<T>(T entity) where T : class { }
         public void Remove<T>(T entity) where T : class { }
         public void Touch(IVersionedEntity entity) { }

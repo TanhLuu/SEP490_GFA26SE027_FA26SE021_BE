@@ -107,14 +107,21 @@ public sealed class AuthorizationStore(IAMDbContext db) : IAuthorizationStore
     }
     public Task<AccountRoleAssignment?> ActiveAssignmentAsync(Guid accountId, CancellationToken ct) =>
         db.AccountRoleAssignments.AsNoTracking().SingleOrDefaultAsync(a => a.AccountId == accountId && a.Status == RoleAssignmentStatus.ACTIVE, ct);
-    public async Task<Page<AssignmentView>> AssignmentsAsync(Scope scope, Guid? accountId, Guid? roleId, RoleAssignmentStatus? status, int page, int size, CancellationToken ct)
+    public async Task<Page<AssignmentView>> AssignmentsAsync(Scope scope, Guid? accountId, Guid? roleId, RoleAssignmentStatus? status, int page, int size, CancellationToken ct,
+        bool latestPerAccount = false)
     {
         var query = db.AccountRoleAssignments.AsNoTracking().Where(a => a.TargetScopeType == scope.Type && a.TargetScopeId == scope.Id);
+        if (latestPerAccount)
+            query = query.Where(a => !db.AccountRoleAssignments.Any(n => n.AccountId == a.AccountId && n.TargetScopeType == a.TargetScopeType &&
+                n.TargetScopeId == a.TargetScopeId && n.CreatedAt > a.CreatedAt));
         if (accountId.HasValue) query = query.Where(a => a.AccountId == accountId);
         if (roleId.HasValue) query = query.Where(a => a.RoleId == roleId);
         if (status.HasValue) query = query.Where(a => a.Status == status);
         var count = await query.CountAsync(ct);
-        var rows = await query.OrderBy(a => a.CreatedAt).ThenBy(a => a.AssignmentId).Skip((page - 1) * size).Take(size).ToListAsync(ct);
+        var ordered = latestPerAccount
+            ? query.OrderBy(a => a.Status == RoleAssignmentStatus.ACTIVE ? 0 : 1).ThenByDescending(a => a.CreatedAt).ThenBy(a => a.AssignmentId)
+            : query.OrderBy(a => a.CreatedAt).ThenBy(a => a.AssignmentId);
+        var rows = await ordered.Skip((page - 1) * size).Take(size).ToListAsync(ct);
         var accountIds = rows.Select(x => x.AccountId).Concat(rows.Where(x => x.RevokedByAccountId.HasValue).Select(x => x.RevokedByAccountId!.Value)).Distinct().ToArray();
         var roleIds = rows.Select(x => x.RoleId).Distinct().ToArray();
         var names = await db.Accounts.AsNoTracking().Where(x => accountIds.Contains(x.AccountId)).ToDictionaryAsync(x => x.AccountId, x => x.DisplayName, ct);

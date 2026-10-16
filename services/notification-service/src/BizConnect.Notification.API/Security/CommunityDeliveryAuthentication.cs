@@ -35,10 +35,10 @@ public sealed class CommunityDeliveryAuthentication(IOptionsMonitor<Authenticati
     private static Task<AuthenticateResult> Denied() => Task.FromResult(AuthenticateResult.NoResult());
 }
 
-/// <summary>Producers of in-app notifications: Company, Community and Insights, each authenticated by its own scheme.</summary>
+/// <summary>Each in-app notification producer authenticates through its own scheme.</summary>
 public static class InAppProducerAuthorization
 {
     public const string Policy = "InAppNotificationProducer";
     public const string AccountPolicy = "NotificationAccount";
-    public static readonly string[] Producers = ["company-membership-service", "community-event-service", "insights-audit-service"];
+    public static readonly string[] Producers = ["company-membership-service", "community-event-service", "insights-audit-service", "platform-tenant-service"];
 }

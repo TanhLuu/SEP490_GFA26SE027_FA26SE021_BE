@@ -91,7 +91,7 @@ public sealed class LocalPostgresPackageTests
         Assert.Equal(MembershipStatus.ACTIVE, (await f.ReloadAsync(member)).Status);
         var history = Assert.Single(await f.Packages.HistoryAsync(f.Company, member.MembershipId, default));
         Assert.Equal(firstVersion, history.PackageVersion.PackageVersionId); Assert.Equal(120000m, history.PackageVersion.Price);
-        Assert.Equal("Original benefits", history.PackageVersion.Benefits);
+        Assert.Equal("Original description", history.PackageVersion.Description);
         Assert.Equal(2, await f.Db.MembershipPackageVersions.CountAsync(x => x.PackageId == offer.PackageId));
         Assert.Equal("PACKAGE_CYCLE_IMMUTABLE", (await Assert.ThrowsAsync<BusinessException>(() => f.Catalog.WritePackageAsync(f.Tenant, offer.PackageId, Input(240000, "YEARLY"), default))).Code);
         var disabled = await f.Db.MembershipPackages.SingleAsync(x => x.PackageId == offer.PackageId);
@@ -122,7 +122,7 @@ public sealed class LocalPostgresPackageTests
         var offer = await f.Catalog.WritePackageAsync(f.Tenant, null, Input(120000), default);
         Assert.Equal(403, (await Assert.ThrowsAsync<BusinessException>(() => f.Packages.PurchaseAsync(Guid.NewGuid(), member.MembershipId, Request(offer), default))).Status);
         var foreign = new MembershipPackage { PackageId = Guid.NewGuid(), TenantId = Guid.NewGuid(), Code = "FOREIGN", Name = "Foreign", Status = ActiveStatus.ACTIVE, CreatedAt = f.Clock.GetUtcNow(), UpdatedAt = f.Clock.GetUtcNow() };
-        var foreignVersion = new MembershipPackageVersion { PackageVersionId = Guid.NewGuid(), PackageId = foreign.PackageId, Version = 1, Name = "Foreign", Benefits = "Foreign", Price = 120000, BillingCycle = "MONTHLY", CreatedAt = f.Clock.GetUtcNow() };
+        var foreignVersion = new MembershipPackageVersion { PackageVersionId = Guid.NewGuid(), PackageId = foreign.PackageId, Version = 1, Name = "Foreign", Price = 120000, BillingCycle = "MONTHLY", CreatedAt = f.Clock.GetUtcNow() };
         foreign.CurrentVersionId = foreignVersion.PackageVersionId; f.Db.AddRange(foreign, foreignVersion); await f.Db.SaveChangesAsync();
         Assert.Equal("PACKAGE_NOT_FOUND", (await Assert.ThrowsAsync<BusinessException>(() => f.Packages.PurchaseAsync(f.Company, member.MembershipId, Request(foreign), default))).Code);
         var bought = await f.Packages.PurchaseAsync(f.Company, member.MembershipId, Request(offer), default);
@@ -132,7 +132,7 @@ public sealed class LocalPostgresPackageTests
         Assert.Equal(1, await f.Db.MembershipPackageSubscriptions.CountAsync(x => x.MembershipId == member.MembershipId));
     }
 
-    private static PackageInput Input(decimal price, string cycle = "MONTHLY") => new() { Code = "ROLLBACK_" + Guid.NewGuid().ToString("N"), Name = "Rollback package", Price = price, BillingCycle = cycle, Benefits = "Original benefits" };
+    private static PackageInput Input(decimal price, string cycle = "MONTHLY") => new() { Code = "ROLLBACK_" + Guid.NewGuid().ToString("N"), Name = "Rollback package", Price = price, BillingCycle = cycle, Description = "Original description" };
     private static PackagePurchaseInput Request(MembershipPackage package) => new() { PackageVersionId = package.CurrentVersionId!.Value, ClientRequestId = Guid.NewGuid() };
 
     private sealed class Scenario : IAsyncDisposable
@@ -156,7 +156,8 @@ public sealed class LocalPostgresPackageTests
             var store = DispatchProxy.Create<ICompanyStore, RollbackStore>();
             ((RollbackStore)(object)store).Initialize(db, transaction);
             var actor = new Actor(Company, Tenant); var quota = new MembershipQuotaGuard(store, new UnlimitedQuota());
-            Catalog = new(store, actor, Clock, new TenantAccess()); Packages = new(store, actor, Clock, Billing, quota, new TenantAccess());
+            var promotions = new MembershipPromotionService(store, actor, Clock);
+            Catalog = new(store, actor, Clock, new TenantAccess(), promotions); Packages = new(store, actor, Clock, Billing, quota, new TenantAccess(), promotions);
             approval = new(store, actor, Clock, quota); events = new(store, Clock, Billing);
         }
         public static async Task<Scenario> OpenAsync()
@@ -263,6 +264,7 @@ public sealed class LocalPostgresPackageTests
     {
         private readonly Dictionary<Guid, BillingInvoiceReference> invoices = [];
         public int Creates; public MembershipFeeInvoiceRequestV1? Last; public string Status = "ISSUED"; public bool Unavailable;
+        public Task SetPaymentHoldAsync(Guid tenant, Guid company, bool held, CancellationToken ct) => Task.CompletedTask;
         public Task<BillingInvoiceReference?> FindBySourceAsync(Guid tenant, Guid id, CancellationToken ct)
         {
             if (Unavailable) throw new BusinessException(503, "BILLING_UNAVAILABLE");

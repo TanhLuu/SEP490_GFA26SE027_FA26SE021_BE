@@ -11,14 +11,13 @@ public sealed class MatchingLimits
     public int MaxTopK { get; set; } = 20;
     public int MaxTextCharacters { get; set; } = 2000;
     public int MaxIndustriesPerCompany { get; set; } = 10;
-    public int MaxCapabilitiesPerCompany { get; set; } = 10;
     public int TimeoutSeconds { get; set; } = 60;
     public void Validate()
     {
         if (MaxCandidates is < 1 or > 20000 || MaxTopK < 1 || MaxTopK > Math.Min(MaxCandidates, 100) ||
             DefaultTopK < 1 || DefaultTopK > MaxTopK || MaxTextCharacters is < 1 or > 20000 ||
             MaxIndustriesPerCompany is < 1 or > 100 ||
-            MaxCapabilitiesPerCompany is < 1 or > 100 || TimeoutSeconds is < 1 or > 300)
+            TimeoutSeconds is < 1 or > 300)
             throw new InvalidOperationException("Invalid Matching implementation limits.");
     }
     public int TopK(int? requested)
@@ -36,10 +35,9 @@ public sealed class MatchingLimits
         return text[..length];
     }
 }
-public sealed record MatchingIndustry(Guid IndustryId, string IndustryName, bool IsPrimary);
-public sealed record MatchingCapability(Guid CapabilityId, string Name, string Description);
+public sealed record MatchingIndustry(Guid IndustryId, string IndustryName);
 public sealed record MatchingCompany(Guid CompanyId, string DisplayName, string Description, long SourceVersion,
-    IReadOnlyList<MatchingIndustry> Industries, IReadOnlyList<MatchingCapability> Capabilities,
+    IReadOnlyList<MatchingIndustry> Industries,
     IReadOnlyList<MatchingPost>? Posts = null);
 public sealed record MatchingPost(Guid BusinessNeedId, string Direction, string Title, string Description);
 /// <param name="SubjectVersion">BusinessNeed.Version: changes whenever the post changes.</param>
@@ -80,7 +78,7 @@ public interface IMatchingContextRepository
     Task<IReadOnlySet<Guid>> ExcludedForNeedAsync(Guid owner, Guid need, CancellationToken ct);
 }
 public sealed record CompanyRecommendationView(Guid CompanyId, string DisplayName, string Description,
-    IReadOnlyList<MatchingIndustry> Industries, IReadOnlyList<MatchingCapability> Capabilities, int Rank, double LexicalScore, string ScoreKind = "LEXICAL_FTS");
+    IReadOnlyList<MatchingIndustry> Industries, int Rank, double LexicalScore, string ScoreKind = "LEXICAL_FTS");
 public sealed record RecommendationsView(Guid TenantId, string SubjectType, Guid SubjectId, string RankingMethod,
     string ExplanationStatus, IReadOnlyList<CompanyRecommendationView> Items);
 
@@ -91,8 +89,6 @@ public static class MatchingText
     {
         var text = new StringBuilder(company.DisplayName).Append('\n').Append(company.Description);
         foreach (var industry in company.Industries) text.Append('\n').Append(industry.IndustryName);
-        foreach (var capability in company.Capabilities)
-            text.Append('\n').Append(capability.Name).Append(": ").Append(capability.Description);
         foreach (var post in company.Posts ?? [])
             text.Append('\n').Append(post.Direction).Append(": ").Append(post.Title).Append(": ").Append(post.Description);
         return Limit(text.ToString(), 20000);
@@ -106,7 +102,7 @@ public static class MatchingText
     }
 
     /// <summary>Changes when the company's projected profile text changes.</summary>
-    public static string ProfileVersion(MatchingCompany company) => $"{company.SourceVersion}.{Hash(Profile(company))[..16]}";
+    public static string ProfileVersion(MatchingCompany company) => $"profile3.{company.SourceVersion}.{Hash(Profile(company))[..16]}";
 
     /// <summary>
     /// Identity of everything a subject's ranking depends on besides the subject itself: the association's eligible

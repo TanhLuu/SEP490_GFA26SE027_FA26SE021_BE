@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BizConnect.B2BNetworking.API.Controllers;
 
 public sealed record IssueBusinessCardInput([Required, MaxLength(150)] string DisplayName, [MaxLength(150)] string? PositionTitle = null, DateTimeOffset? ExpiresAt = null);
-public sealed record ResolveBusinessCardInput([Required] string QrToken, Guid? TenantId = null);
+public sealed record ResolveBusinessCardInput([Required] string QrToken);
 public sealed record RequestBusinessCardConnectionInput([Required] string QrToken, Guid TenantId, string? Reason = null);
 [ApiController, Authorize, Route("api/companies/{companyId:guid}/b2b/business-cards")]
 public sealed class BusinessCardsController(ISender sender) : ControllerBase
@@ -31,5 +31,5 @@ public sealed class BusinessCardQrController(ISender sender) : ControllerBase
     // Token in POST body, never URL/query string. Query remains read-only.
     [AllowAnonymous, HttpPost("resolve")]
     public Task<BusinessCardQrView> Resolve(ResolveBusinessCardInput input, CancellationToken ct) =>
-        sender.Send(new ResolveBusinessCardQrQuery(input.QrToken, input.TenantId), ct);
+        sender.Send(new ResolveBusinessCardQrQuery(input.QrToken), ct);
 }

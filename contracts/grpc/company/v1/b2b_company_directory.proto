@@ -21,15 +21,8 @@ message GetCompanyPageRequest {
 message B2BIndustryItem {
   string industry_id = 1;
   string industry_name = 2;
-  bool is_primary = 3;
-}
-
-message B2BCapabilityItem {
-  string capability_id = 1;
-  string name = 2;
-  string description = 3;
-  string visibility_level = 4;
-  string status = 5;
+  reserved 3;
+  reserved "is_primary";
 }
 
 message B2BMembershipItem {
@@ -46,12 +39,14 @@ message B2BCompanySnapshotResponse {
   string display_name = 2;
   string description = 3;
   string logo_object_key = 4;
-  string profile_visibility = 5;
+  reserved 5;
+  reserved "profile_visibility";
   string status = 6;
   int64 source_version = 7;
   string updated_at = 8;
   repeated B2BIndustryItem industries = 9;
-  repeated B2BCapabilityItem capabilities = 10;
+  reserved 10;
+  reserved "capabilities";
   repeated B2BMembershipItem memberships = 11;
 }
 

@@ -11,7 +11,7 @@ namespace BizConnect.CompanyMembership.IntegrationTests;
 public sealed class InvitationMigrationTests(PostgreSqlFixture fixture)
 {
     // Assertion step composed by a named risk workflow; not independently discovered.
-    public async Task Migration2_UpgradesExistingData_RollsBackAndReapplies_AndEnforcesLinkAndPrimaryConstraints()
+    public async Task Migration2_UpgradesExistingData_RollsBackAndReapplies_AndEnforcesInvitationLinks()
     {
         await using var database = await fixture.CreateDatabaseAsync(); await using var db = database.OpenContext();
         var migrator = db.GetService<IMigrator>();
@@ -27,15 +27,14 @@ public sealed class InvitationMigrationTests(PostgreSqlFixture fixture)
         await db.Database.ExecuteSqlInterpolatedAsync($@"INSERT INTO ""MembershipApplication"" (application_id,tenant_id,company_id,status,submitted_by_account_id,created_at,updated_at,version)
             VALUES ({appId},{package.TenantId},{companyId},'DRAFT',{actor},{now},{now},0)");
         await db.Database.MigrateAsync(); db.ChangeTracker.Clear();
-        Assert.Equal(3, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(281L, await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name<>'__EFMigrationsHistory'"));
+        Assert.Equal(0L, await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name='MembershipContact'"));
         Assert.Null((await db.MembershipApplications.SingleAsync()).InvitationId);
         Assert.Equal("Preserved", (await db.Companies.SingleAsync()).DisplayName);
         Assert.Equal("YES", await database.ScalarAsync<string>("SELECT is_nullable FROM information_schema.columns WHERE table_name='MembershipApplication' AND column_name='invitation_id'"));
         Assert.Equal(1L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_constraint WHERE conname='FK_MembershipApplication_MembershipInvitation_invitation_id' AND confdeltype='r'"));
         Assert.Equal(1L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE c.relname='IX_MembershipApplication_invitation_id' AND i.indisunique"));
-        Assert.Equal(1L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE c.relname='IX_MembershipContact_Primary' AND i.indisunique AND pg_get_expr(i.indpred,i.indrelid) LIKE '%is_primary%'"));
         await migrator.MigrateAsync(initial); await db.Database.MigrateAsync(); db.ChangeTracker.Clear();
         Assert.Null((await db.MembershipApplications.SingleAsync()).InvitationId);
         Assert.Equal("migration-preserved", (await db.Companies.SingleAsync()).TaxId);
@@ -48,24 +47,7 @@ public sealed class InvitationMigrationTests(PostgreSqlFixture fixture)
         var invalid = NewApplication(); invalid.InvitationId = Guid.NewGuid(); db.Add(invalid);
         await Rejected("23503"); db.ChangeTracker.Clear();
         db.Remove(await db.MembershipInvitations.SingleAsync()); await Rejected("23001"); db.ChangeTracker.Clear();
-        // Membership exists ONLY as a persistence fixture for index verification, not a Phase4A business workflow.
-        var membership = new Membership { MembershipId = Guid.NewGuid(), TenantId = package.TenantId, CompanyId = companyId, PackageId = package.PackageId,
-            SourceType = MembershipSourceType.ADMIN_IMPORT, Status = MembershipStatus.ACTIVE, CreatedAt = now, UpdatedAt = now };
-        db.Add(membership); await db.SaveChangesAsync();
-        Assert.Empty(await db.MembershipContacts.ToArrayAsync()); // zero primary is allowed
-        var primary = Contact(true); var secondary = Contact(false);
-        db.AddRange(primary, secondary, Contact(false)); await db.SaveChangesAsync();
-        secondary.IsPrimary = true; await Rejected("23505"); db.ChangeTracker.Clear();
-        var contacts = await db.MembershipContacts.ToArrayAsync();
-        Assert.Equal(3, contacts.Length); Assert.Single(contacts, x => x.IsPrimary);
-        var duplicatePrimary = Contact(true); db.Add(duplicatePrimary); await Rejected("23505"); db.ChangeTracker.Clear();
-        var otherTenant = Guid.NewGuid(); var otherPackage = new MembershipPackage { PackageId = Guid.NewGuid(), TenantId = otherTenant, Code = "OTHER", Name = "Other", Status = ActiveStatus.ACTIVE, CreatedAt = now, UpdatedAt = now };
-        var otherMembership = new Membership { MembershipId = Guid.NewGuid(), TenantId = otherTenant, CompanyId = companyId, PackageId = otherPackage.PackageId, SourceType = MembershipSourceType.ADMIN_IMPORT, Status = MembershipStatus.ACTIVE, CreatedAt = now, UpdatedAt = now };
-        var otherPrimary = Contact(true); otherPrimary.MembershipId = otherMembership.MembershipId;
-        db.AddRange(otherPackage, otherMembership, otherPrimary); await db.SaveChangesAsync();
-        Assert.Equal(2, await db.MembershipContacts.CountAsync(x => x.IsPrimary));
         MembershipApplication NewApplication() => new() { ApplicationId = Guid.NewGuid(), TenantId = package.TenantId, CompanyId = companyId, Status = MembershipApplicationStatus.DRAFT, SubmittedByAccountId = actor, CreatedAt = now, UpdatedAt = now };
-        MembershipContact Contact(bool isPrimary) => new() { MembershipContactId = Guid.NewGuid(), MembershipId = membership.MembershipId, FullName = "Contact metadata", IsPrimary = isPrimary, CreatedAt = now };
         async Task Rejected(string state)
         {
             var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());

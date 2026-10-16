@@ -12,14 +12,18 @@ public sealed class MembershipApprovalInput : VersionCommand
 public sealed record MembershipApprovalResult(MembershipApplication Application, Membership Membership, string InvoiceProvisioningStatus);
 // Trusted Company-to-Billing contract. Public clients never supply the amount;
 // new purchases resolve it from the persisted immutable package version.
+/// <summary>Amount is the package version price; a promotion is sent as DiscountAmount (with its name and id) and Billing
+/// invoices Amount - DiscountAmount.</summary>
 public sealed record MembershipFeeInvoiceRequestV1(Guid MembershipFeeObligationId, Guid TenantId, Guid CompanyId,
-    Guid MembershipPackageId, DateTimeOffset DueAt, Guid? PackageVersionId = null, decimal? Amount = null, string? BillingCycle = null);
+    Guid MembershipPackageId, DateTimeOffset DueAt, Guid? PackageVersionId = null, decimal? Amount = null, string? BillingCycle = null,
+    decimal? DiscountAmount = null, string? DiscountDescription = null, Guid? PromotionId = null);
 public sealed record BillingInvoiceReference(Guid InvoiceId, Guid TenantId, string SourceType, Guid SourceId,
     string PayerType, Guid PayerId, string PayeeType, Guid? PayeeId, DateTimeOffset? DueAt, string? Status = null);
 public interface IBillingMembershipFeeClient
 {
     Task<BillingInvoiceReference> CreateAsync(MembershipFeeInvoiceRequestV1 request, CancellationToken ct);
     Task<BillingInvoiceReference?> FindBySourceAsync(Guid tenantId, Guid obligationId, CancellationToken ct);
+
 }
 // Each internal operation receives only its own narrow service scope, never an end-user identity.
 public enum BillingCredentialPurpose { ServiceInvoiceCreate, ServiceInvoiceRead }
@@ -47,7 +51,7 @@ public static class MembershipBillingRules
         left.Offset == TimeSpan.Zero && right.Offset == TimeSpan.Zero &&
         left.UtcTicks / TimeSpan.TicksPerMicrosecond == right.UtcTicks / TimeSpan.TicksPerMicrosecond;
     public static bool ActiveCapability(MembershipStatus status) => status == MembershipStatus.ACTIVE;
-    public static bool InvoiceStatus(string status) => status is "DRAFT" or "ISSUED" or "OVERDUE" or "PARTIALLY_PAID" or "PAID" or "VOID";
+    public static bool InvoiceStatus(string status) => status is "DRAFT" or "ISSUED" or "PARTIALLY_PAID" or "PAID" or "VOID";
     public static void Correlate(BillingInvoiceReference invoice, MembershipFeeInvoiceRequestV1 request)
     {
         Rules.Require(invoice.InvoiceId != Guid.Empty && invoice.TenantId == request.TenantId &&

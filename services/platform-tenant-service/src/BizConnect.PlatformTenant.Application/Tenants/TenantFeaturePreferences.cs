@@ -23,7 +23,7 @@ public static class TenantFeaturePreferences
         // Missing preference preserves existing availability.
         var tenantEnabled = preference is null || preference.IsEnabled;
         return new EffectiveFeatureResponse(feature.FeatureId, feature.Code, feature.Name, platformEnabled,
-            "PLAN", null, null, null, tenantEnabled,
+            "PLAN", tenantEnabled,
             status == TenantStatus.ACTIVE && platformEnabled && tenantEnabled);
     }
 }

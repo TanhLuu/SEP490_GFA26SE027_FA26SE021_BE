@@ -112,8 +112,9 @@ class AnswerCommandHandler:
     def __init__(self, database: Database, settings: Settings):
         self.service = create_grounded_assistant_service(database, settings)
 
-    async def handle(self, command: AnswerCommand):
-        return await self.service.answer(command.body, service_subject=command.service_subject)
+    async def handle(self, command: AnswerCommand, on_delta=None):
+        return await self.service.answer(command.body, service_subject=command.service_subject,
+                                         **({"on_delta": on_delta} if on_delta is not None else {}))
 
 
 class CreateConversationCommandHandler:

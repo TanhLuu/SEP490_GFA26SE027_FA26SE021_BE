@@ -166,12 +166,15 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
     }
     private static bool Changed(Company company, RegistrationInput input) =>
         company.TaxId != input.TaxId || company.LegalName != input.LegalName || company.DisplayName != input.DisplayName ||
-        company.FoundedDate != input.FoundedDate || company.WebsiteUrl != input.WebsiteUrl || company.Description != input.Description ||
-        company.LogoObjectKey != input.LogoObjectKey || company.CompanySize != input.CompanySize;
+        company.FoundedDate != input.FoundedDate || company.Description != input.Description ||
+        company.LogoObjectKey != input.LogoObjectKey || company.Email != Clean(input.Email) ||
+        company.Phone != Clean(input.Phone) || company.Address != Clean(input.Address);
 
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     internal static void Apply(Company company, ProfileFields input)
     {
-        company.DisplayName = input.DisplayName; company.FoundedDate = input.FoundedDate; company.WebsiteUrl = input.WebsiteUrl;
-        company.Description = input.Description; company.LogoObjectKey = input.LogoObjectKey; company.CompanySize = input.CompanySize;
+        company.DisplayName = input.DisplayName; company.FoundedDate = input.FoundedDate;
+        company.Description = input.Description; company.LogoObjectKey = input.LogoObjectKey;
+        company.Email = Clean(input.Email); company.Phone = Clean(input.Phone); company.Address = Clean(input.Address);
     }
 }

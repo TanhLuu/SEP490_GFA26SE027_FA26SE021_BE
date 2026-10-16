@@ -14,7 +14,7 @@ public sealed class GetAvailableVotingSessionsQueryHandler(
     {
         var tenant = message.Tenant;
         var page = message.Page;
-        var membership = await access.ParticipantAsync(tenant, ct);
+        var membership = await access.ParticipantAsync(tenant, ct, historicalRead: true);
         return await repository.ListAsync(tenant, page, membership, clock.GetUtcNow(), ct);
     }
 }

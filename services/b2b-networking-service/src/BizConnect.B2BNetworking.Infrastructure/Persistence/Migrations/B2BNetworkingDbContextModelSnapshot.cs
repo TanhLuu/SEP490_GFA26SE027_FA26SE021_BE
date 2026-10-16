@@ -187,49 +187,6 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("BusinessNeedScope", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.CompanyCapabilityProjection", b =>
-                {
-                    b.Property<Guid>("CapabilityId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<long>("SourceVersion")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("VisibilityLevel")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)");
-
-                    b.HasKey("CapabilityId");
-
-                    b.HasIndex("CompanyId");
-
-                    b.HasIndex("Status");
-
-                    b.ToTable("CompanyCapabilityProjection", (string)null);
-                });
-
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.CompanyIndustryProjection", b =>
                 {
                     b.Property<Guid>("CompanyId")
@@ -242,9 +199,6 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
-
-                    b.Property<bool>("IsPrimary")
-                        .HasColumnType("boolean");
 
                     b.HasKey("CompanyId", "IndustryId");
 
@@ -303,11 +257,6 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.Property<string>("LogoObjectKey")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
-
-                    b.Property<string>("ProfileVisibility")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)");
 
                     b.Property<long>("SourceVersion")
                         .HasColumnType("bigint");

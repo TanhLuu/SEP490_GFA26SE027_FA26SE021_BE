@@ -194,11 +194,11 @@ async def platform(p,x,connections,old,now):
             if z['code'] not in quota_ids:a('platform_tenant_db','quota_definitions',quota_id=zid,code=z['code'],name=z['name'],description=z['description'],unit=z['unit'])
             a('platform_tenant_db','plan_version_quotas',plan_version_id=pv,quota_id=zid,limit_value=Decimal(limits.get(z['code'],100)))
     a('platform_tenant_db','tenants',tenant_id=t,tenant_code='DEMO-HOABINH-20261013',legal_name='Hiệp hội Doanh nghiệp Hòa Bình (Dữ liệu mẫu)',status='ACTIVE',created_at=old,updated_at=old+timedelta(days=2),provisioned_at=old+timedelta(days=2),activated_at=old+timedelta(days=2))
-    a('platform_tenant_db','tenant_profiles',tenant_id=t,display_name='Hiệp hội Doanh nghiệp Hòa Bình',short_name='HBBA',description=MARK+' Hiệp hội mô phỏng kết nối sản xuất, công nghệ và logistics.',website_url='https://hoabinh.example.test',contact_email='contact.hoabinh@example.test',contact_phone='0900000100',address_text='Địa chỉ mô phỏng: 123 Đường Kết Nối, TP. Hồ Chí Minh',updated_at=old)
+    a('platform_tenant_db','tenant_profiles',tenant_id=t,display_name='Hiệp hội Doanh nghiệp Hòa Bình',short_name='HBBA',description=MARK+' Hiệp hội mô phỏng kết nối sản xuất, công nghệ và logistics.',contact_email='contact.hoabinh@example.test',contact_phone='0900000100',address_text='Địa chỉ mô phỏng: 123 Đường Kết Nối, TP. Hồ Chí Minh',updated_at=old)
     a('platform_tenant_db','tenant_branding',tenant_id=t,primary_color='#176B87',secondary_color='#64CCC5',updated_at=old)
     a('platform_tenant_db','association_registrations',association_registration_id=registration,submitted_by_account_id=aa,legal_name='Hiệp hội Doanh nghiệp Hòa Bình (Dữ liệu mẫu)',short_name='HBBA',contact_email='contact.hoabinh@example.test',contact_phone='0900000100',address_text='Địa chỉ hiệp hội mô phỏng',representative_name=ACCOUNTS[0][2],representative_email=ACCOUNTS[0][1],requested_plan_version_id=pv,status='ESTABLISHED',approved_tenant_id=t,established_at=old,established_by_account_id=sa,created_at=old,updated_at=old)
     a('platform_tenant_db','association_registration_history',association_registration_history_id=uid('association-history'),association_registration_id=registration,from_status='PENDING_CREATION',to_status='ESTABLISHED',changed_by_account_id=sa,changed_at=old)
-    a('platform_tenant_db','tenant_subscriptions',subscription_id=x['subscription'],tenant_id=t,plan_version_id=pv,status='ACTIVE',starts_at=old+timedelta(days=2),ends_at=old+timedelta(days=367),auto_renew=False,billing_invoice_id=uid('invoice:platform'),operation='INITIAL',created_at=old,updated_at=old+timedelta(days=2))
+    a('platform_tenant_db','tenant_subscriptions',subscription_id=x['subscription'],tenant_id=t,plan_version_id=pv,status='ACTIVE',starts_at=old+timedelta(days=2),ends_at=old+timedelta(days=367),billing_invoice_id=uid('invoice:platform'),operation='INITIAL',created_at=old,updated_at=old+timedelta(days=2))
     a('platform_tenant_db','tenant_status_history',history_id=uid('tenant-history'),tenant_id=t,from_status='PROVISIONING',to_status='ACTIVE',changed_by_account_id=sa,changed_at=old+timedelta(days=2),ip_address='127.0.0.1')
     for code,zid in x['quotas'].items():
         if code.startswith('AI_'):continue
@@ -212,25 +212,20 @@ async def company(p,x,old,now):
     # Preserve the deterministic ID of the old seed catalog after its rename.
     a=p.add;t=x['tenant'];aa=x['aa'];sa=x['sa'];x['members']=[];package=uid('tier:standard');x['package']=package;offer=uid('membership-package-version:standard:1');x['package_version']=offer
     a('company_membership_db','Industry',industry_id=uid('industry:manufacturing'),code='DEMO_MANUFACTURING',name='Sản xuất và dịch vụ (mẫu)',status='ACTIVE')
-    a('company_membership_db','MembershipPackage',package_id=package,tenant_id=t,code='DEMO_STANDARD',name='Gói hội viên theo năm',description=MARK+' Phí hội viên 1.200.000 mỗi năm.',status='ACTIVE',created_at=old,updated_at=old,price=Decimal(1200000),billing_cycle='YEARLY',benefits='Kết nối doanh nghiệp và tham dự chương trình hội viên',current_version=1,current_version_id=offer)
-    a('company_membership_db','MembershipPackageVersion',package_version_id=offer,package_id=package,version=1,name='Gói hội viên theo năm',description=MARK+' Gói hội viên theo năm.',benefits='Kết nối doanh nghiệp và tham dự chương trình hội viên',price=Decimal(1200000),billing_cycle='YEARLY',created_at=old)
+    a('company_membership_db','MembershipPackage',package_id=package,tenant_id=t,code='DEMO_STANDARD',name='Gói hội viên theo năm',description=MARK+' Phí hội viên 1.200.000 mỗi năm.',status='ACTIVE',created_at=old,updated_at=old,price=Decimal(1200000),billing_cycle='YEARLY',current_version=1,current_version_id=offer)
+    a('company_membership_db','MembershipPackageVersion',package_version_id=offer,package_id=package,version=1,name='Gói hội viên theo năm',description=MARK+' Gói hội viên theo năm.',price=Decimal(1200000),billing_cycle='YEARLY',created_at=old)
+    # Package promotion: 10% off new purchases and renewals of the demo package, at most 50 purchases.
+    a('company_membership_db','MembershipPackagePromotion',promotion_id=uid('promotion:standard'),tenant_id=t,package_id=package,name='Khuyến mãi hội viên (mẫu)',discount_type='PERCENT',discount_value=Decimal(10),max_discount_amount=None,applies_to_new_purchase=True,applies_to_renewal=True,starts_at=old,ends_at=now+timedelta(days=60),redemption_limit=50,ended_at=None,created_by_account_id=aa,created_at=old,updated_at=old)
 
     names=['Công ty Minh Phát','Công ty An Việt','Logistics Đông Nam','Công nghệ Thiên Minh','Doanh nghiệp Đang Hoàn Thiện']
     for i,(co,owner) in enumerate(zip(x['companies'],x['owners'])):
         reg=uid('registration:'+str(i));approved=i<4
-        a('company_membership_db','Company',company_id=co,tax_id='99000000'+str(10+i),legal_name=names[i]+' (mẫu)',display_name=names[i],status='ACTIVE' if approved else 'PENDING_VERIFICATION',founded_date=date(2018+i,3,15),website_url=f'https://company-{i+1}.example.test',description=MARK+' Doanh nghiệp mô phỏng có nhu cầu kết nối, cung ứng và chuyển đổi số.',company_size='SMALL',verified_at=old if approved else None,created_at=old-timedelta(days=2),updated_at=old)
+        a('company_membership_db','Company',company_id=co,tax_id='99000000'+str(10+i),legal_name=names[i]+' (mẫu)',display_name=names[i],email=f'contact-{i+1}@example.test',phone=f'09000002{i:02d}',address=f'{20+i} Nguyễn Văn Linh, TP. Hồ Chí Minh',status='ACTIVE' if approved else 'PENDING_VERIFICATION',founded_date=date(2018+i,3,15),description=MARK+' Doanh nghiệp mô phỏng có nhu cầu kết nối, cung ứng và chuyển đổi số.',verified_at=old if approved else None,created_at=old-timedelta(days=2),updated_at=old)
         a('company_membership_db','BusinessRegistration',registration_id=reg,applicant_account_id=owner,company_id=co,status='APPROVED' if approved else 'NEED_MORE_INFO',submitted_at=old-timedelta(days=1),reviewed_by_account_id=sa,reviewed_at=old if approved else None,decision_reason=None,created_at=old-timedelta(days=2),updated_at=old)
         key,checksum=p.pdf('registration',reg,'business-certificate-'+str(i))
         a('company_membership_db','BusinessRegistrationDocument',document_id=uid('business-document:'+str(i)),registration_id=reg,document_type='BUSINESS_REGISTRATION_CERTIFICATE',file_name=f'giay-dang-ky-mau-{i+1}.pdf',object_key=key,content_type='application/pdf',checksum_sha256=checksum,uploaded_at=old-timedelta(days=1))
         a('company_membership_db','BusinessRegistrationHistory',history_id=uid('business-history:'+str(i)),registration_id=reg,from_status='SUBMITTED',to_status='APPROVED' if approved else 'NEED_MORE_INFO',reason=None if approved else 'Vui lòng bổ sung thông tin đại diện doanh nghiệp.',changed_by_account_id=sa,changed_at=old)
-        a('company_membership_db','CompanyRepresentative',representative_id=uid('representative:'+str(i)),company_id=co,account_id=owner,full_name_snapshot=names[i]+' - Đại diện mẫu',position_title='Giám đốc',is_primary=True,status='ACTIVE',created_at=old)
-        a('company_membership_db','CompanyContact',company_contact_id=uid('contact:'+str(i)),company_id=co,contact_type='EMAIL',label='Liên hệ kinh doanh',value=f'contact-{i+1}@example.test',is_primary=True,visibility_level='PUBLIC',created_at=old,updated_at=old)
-        a('company_membership_db','CompanyIndustry',company_id=co,industry_id=uid('industry:manufacturing'),is_primary=True)
-        a('company_membership_db','CompanyMarket',company_market_id=uid('market:'+str(i)),company_id=co,market_type='DOMESTIC_REGION',market_code='VN-SOUTH',market_name='Miền Nam',is_primary=True)
-        a('company_membership_db','CompanyCapability',capability_id=uid('capability:'+str(i)),company_id=co,name='Cung ứng và triển khai giải pháp',description=MARK+' Sản xuất, logistics, phần mềm và hỗ trợ chuyển đổi số.',visibility_level='PUBLIC',status='ACTIVE',created_at=old,updated_at=old)
-        a('company_membership_db','ProductService',product_service_id=uid('product:'+str(i)),company_id=co,name='Giải pháp '+['thiết bị','bao bì','logistics','phần mềm','tư vấn'][i],description=MARK+' Sản phẩm/dịch vụ mô phỏng.',category_text='Dịch vụ doanh nghiệp',visibility_level='PUBLIC',status='ACTIVE',created_at=old,updated_at=old)
-        for resource in ['PROFILE','CONTACT','PRODUCT_SERVICE','CAPABILITY']:
-            a('company_membership_db','CompanyVisibilityPolicy',visibility_policy_id=uid('visibility:'+str(i)+resource),company_id=co,resource_type=resource,visibility_level='PUBLIC',updated_at=old)
+        a('company_membership_db','CompanyIndustry',company_id=co,industry_id=uid('industry:manufacturing'))
         if not approved:continue
         invitation=uid('membership-invitation:'+str(i));app=uid('application:'+str(i));member=uid('membership:'+str(i))
         active=i<2
@@ -241,10 +236,6 @@ async def company(p,x,old,now):
         a('company_membership_db','Membership',membership_id=member,tenant_id=t,company_id=co,package_id=package,source_type='APPLICATION',source_id=app,status='ACTIVE' if active else 'PENDING_FEE',starts_at=old+timedelta(days=5) if active else None,ends_at=old+timedelta(days=370) if active else None,activated_at=old+timedelta(days=5) if active else None,billing_invoice_id=uid('invoice:membership:'+str(i)),created_at=old+timedelta(days=4),updated_at=old+timedelta(days=5))
         a('company_membership_db','MembershipPackageSubscription',subscription_id=app,membership_id=member,package_version_id=offer,client_request_id=uid('package-purchase:'+str(i)),billing_invoice_id=uid('invoice:membership:'+str(i)),status='PAID' if active else 'PENDING',due_at=now+timedelta(days=15),starts_at=old+timedelta(days=5) if active else None,ends_at=old+timedelta(days=370) if active else None,created_at=old+timedelta(days=4))
         a('company_membership_db','MembershipHistory',history_id=uid('membership-history:'+str(i)),membership_id=member,event_type='ACTIVATED' if active else 'APPROVED_PENDING_FEE',from_status='PENDING_FEE' if active else None,to_status='ACTIVE' if active else 'PENDING_FEE',to_package_id=package if active else None,reason=MARK+' Lịch sử mô phỏng.',changed_by_account_id=aa,occurred_at=old+timedelta(days=5))
-        a('company_membership_db','MembershipContact',membership_contact_id=uid('membership-contact:'+str(i)),membership_id=member,account_id=owner,full_name=names[i]+' - Đại diện',position_title='Giám đốc',email=ACCOUNTS[1+i][1] if i<2 else f'contact-{i+1}@example.test',phone='09000002'+str(10+i),is_primary=True,created_at=old)
-        a('company_membership_db','MembershipChangeRequest',change_request_id=uid('membership-change:'+str(i)),membership_id=member,request_type='LEAVE_ASSOCIATION',requested_by_account_id=owner,reason=MARK+' Yêu cầu mẫu đã hủy.',status='CANCELLED',created_at=old+timedelta(days=6))
-        if active:
-            a('company_membership_db','MemberOffer',member_offer_id=uid('offer:'+str(i)),membership_id=member,title='Ưu đãi dành cho hội viên',description=MARK+' Giảm 10% phí tư vấn (mô phỏng).',valid_from=old,valid_to=now+timedelta(days=60),status='ACTIVE',created_by_account_id=owner,created_at=old,updated_at=old)
         x['members'].append({'company':co,'owner':owner,'member':member,'app':app,'active':active,'i':i})
 
 async def community(p,x,old,now):
@@ -262,8 +253,7 @@ async def community(p,x,old,now):
             if past:
                 a('community_event_db','attendances',attendance_id=uid('attendance:'+str(m['i'])),event_id=event,registration_id=reg,checked_in_at=start+timedelta(minutes=10),method='MANUAL',checked_in_by_account_id=aa)
                 a('community_event_db','offline_checkin_operations',client_operation_id=uid('offline:'+str(m['i'])),event_id=event,registration_id=reg,device_id='DEMO-STAFF-DEVICE',client_checked_in_at=start+timedelta(minutes=11),received_at=start+timedelta(minutes=12),result='DUPLICATE')
-    article=uid('article');a('community_event_db','articles',article_id=article,tenant_id=t,category_id=category,title=MARK+' Lịch hoạt động và quyền lợi hội viên',summary='Thông tin mô phỏng về chương trình và quyền lợi.',body='Hiệp hội tổ chức kết nối doanh nghiệp, tập huấn chuyển đổi số và chia sẻ cơ hội hợp tác. Đây là dữ liệu mẫu.',status='PUBLISHED',visibility='TARGETED',author_account_id=aa,published_at=now-timedelta(days=6),created_at=now-timedelta(days=8),updated_at=now-timedelta(days=6))
-    a('community_event_db','article_audiences',article_audience_id=uid('article-audience'),article_id=article,audience_type='MEMBERSHIP_PACKAGE',audience_id=x['package'])
+    article=uid('article');a('community_event_db','articles',article_id=article,tenant_id=t,category_id=category,title=MARK+' Lịch hoạt động và quyền lợi hội viên',summary='Thông tin mô phỏng về chương trình và quyền lợi.',body='Hiệp hội tổ chức kết nối doanh nghiệp, tập huấn chuyển đổi số và chia sẻ cơ hội hợp tác. Đây là dữ liệu mẫu.',status='PUBLISHED',visibility='MEMBERS_ONLY',author_account_id=aa,published_at=now-timedelta(days=6),created_at=now-timedelta(days=8),updated_at=now-timedelta(days=6))
     a('community_event_db','article_media',article_media_id=uid('article-media'),article_id=article,media_type='VIDEO_LINK',external_url='https://video.example.test/hoabinh-introduction',sort_order=1)
     survey=uid('survey');question=uid('survey-question');option=uid('survey-option')
     a('community_event_db','surveys',survey_id=survey,tenant_id=t,title=MARK+' Khảo sát nhu cầu hỗ trợ',description='Khảo sát mẫu đã đóng.',status='CLOSED',anonymous_response=False,opens_at=now-timedelta(days=15),closes_at=now-timedelta(days=3),created_by_account_id=aa,created_at=now-timedelta(days=16))
@@ -272,12 +262,13 @@ async def community(p,x,old,now):
     a('community_event_db','survey_options',option_id=option,question_id=question,option_text='Kết nối đối tác và khách hàng',sort_order=1)
     for m in x['members'][:2]:
         response=uid('survey-response:'+str(m['i']));answer=uid('survey-answer:'+str(m['i']))
+        a('community_event_db','survey_participations',survey_id=survey,company_id=m['company'])
         a('community_event_db','survey_responses',response_id=response,survey_id=survey,account_id=m['owner'],company_id=m['company'],submitted_at=now-timedelta(days=5))
         a('community_event_db','survey_answers',answer_id=answer,response_id=response,question_id=question)
         a('community_event_db','survey_answer_options',answer_id=answer,option_id=option)
     for n in range(2):
         session=uid('voting:'+str(n));closed=n==0;opt=[uid(f'voting-option:{n}:{i}') for i in range(2)]
-        a('community_event_db','voting_sessions',voting_session_id=session,tenant_id=t,title=MARK+(' Thông qua kế hoạch hoạt động' if closed else 'Chọn chủ đề hội thảo tiếp theo'),description='Biểu quyết mẫu: mỗi hội viên một phiếu.',status='CLOSED' if closed else 'OPEN',opens_at=now-timedelta(days=7),closes_at=now+timedelta(days=-2 if closed else 14),result_visibility='PUBLISHED_AFTER_CLOSE',decision_rule='SIMPLE_MAJORITY',eligibility_snapshotted_at=now-timedelta(days=8),closed_at=now-timedelta(days=2) if closed else None,published_at=now-timedelta(days=1) if closed else None,created_by_account_id=aa,created_at=now-timedelta(days=9))
+        a('community_event_db','voting_sessions',voting_session_id=session,tenant_id=t,title=MARK+(' Thông qua kế hoạch hoạt động' if closed else 'Chọn chủ đề hội thảo tiếp theo'),description='Biểu quyết mẫu: mỗi hội viên một phiếu.',status='CLOSED' if closed else 'OPEN',opens_at=now-timedelta(days=7),closes_at=now+timedelta(days=-2 if closed else 14),result_visibility='PUBLISHED_AFTER_CLOSE',decision_rule='SIMPLE_MAJORITY',minimum_turnout_percent=50,eligibility_snapshotted_at=now-timedelta(days=8),closed_at=now-timedelta(days=2) if closed else None,published_at=now-timedelta(days=1) if closed else None,created_by_account_id=aa,created_at=now-timedelta(days=9))
         for i,text in enumerate(['Đồng ý','Không đồng ý'] if closed else ['Chuyển đổi số','Kết nối chuỗi cung ứng']):
             a('community_event_db','voting_options',voting_option_id=opt[i],voting_session_id=session,option_text=text,sort_order=i+1)
         for m in x['members'][:2]:
@@ -302,7 +293,6 @@ async def billing(p,x,connections,old,now):
         intent=uid('payment-intent:'+str(n));transaction=uid('payment-transaction:'+str(n))
         a('billing_payment_db','PaymentIntent',payment_intent_id=intent,invoice_id=inv,payment_channel_id=channel,tenant_payment_configuration_id=cfg if payer=='COMPANY' else None,destination_reference_snapshot='DEMO-NOT-A-REAL-MERCHANT',client_request_id=uid('payment-request:'+str(n)),requested_amount=Decimal(amount),status='SUCCEEDED' if paid else 'CANCELLED',provider_reference=str(202610130000001+n),expires_at=old+timedelta(days=6),created_at=old+timedelta(days=4),updated_at=old+timedelta(days=5))
         a('billing_payment_db','PaymentTransaction',payment_transaction_id=transaction,payment_intent_id=intent,payment_channel_id=channel,provider_transaction_id=f'DEMO-TRANSACTION-{n}',transaction_type='PAYMENT',amount=Decimal(amount),status='SUCCEEDED' if paid else 'FAILED',occurred_at=old+timedelta(days=5),verified_at=old+timedelta(days=5) if paid else None,failure_code=None if paid else 'DEMO_CANCELLED',created_at=old+timedelta(days=5))
-        a('billing_payment_db','PaymentReminder',payment_reminder_id=uid('payment-reminder:'+str(n)),invoice_id=inv,reminder_type='UPCOMING_DUE',scheduled_at=now+timedelta(days=14),status='CANCELLED')
         if paid:
             a('billing_payment_db','PaymentAllocation',payment_allocation_id=uid('allocation:'+str(n)),payment_transaction_id=transaction,invoice_id=inv,allocated_amount=Decimal(amount),allocated_at=old+timedelta(days=5))
             a('billing_payment_db','Receipt',receipt_id=uid('receipt:'+str(n)),invoice_id=inv,payment_transaction_id=transaction,receipt_number=f'DEMO-RECEIPT-{n}',issued_at=old+timedelta(days=5))
@@ -313,9 +303,8 @@ async def networking(p,x,old,now):
     a=p.add;t=x['tenant'];co=x['companies'];owners=x['owners'];x['needs']=[]
     for m in x['members']:
         i=m['i'];company=m['company']
-        a('b2b_networking_db','CompanySearchProjection',CompanyId=company,DisplayName=['Công ty Minh Phát','Công ty An Việt','Logistics Đông Nam','Công nghệ Thiên Minh'][i],Description=MARK+' Sản xuất logistics phần mềm kết nối doanh nghiệp',ProfileVisibility='PUBLIC',Status='ACTIVE',SourceVersion=1,UpdatedAt=old)
-        a('b2b_networking_db','CompanyIndustryProjection',CompanyId=company,IndustryId=uid('industry:manufacturing'),IndustryName='Sản xuất và dịch vụ',IsPrimary=True)
-        a('b2b_networking_db','CompanyCapabilityProjection',CapabilityId=uid('capability:'+str(i)),CompanyId=company,Name='Cung ứng và triển khai giải pháp',Description=MARK+' Sản xuất logistics phần mềm',VisibilityLevel='PUBLIC',Status='ACTIVE',SourceVersion=1,UpdatedAt=old)
+        a('b2b_networking_db','CompanySearchProjection',CompanyId=company,DisplayName=['Công ty Minh Phát','Công ty An Việt','Logistics Đông Nam','Công nghệ Thiên Minh'][i],Description=MARK+' Sản xuất logistics phần mềm kết nối doanh nghiệp',Status='ACTIVE',SourceVersion=1,UpdatedAt=old)
+        a('b2b_networking_db','CompanyIndustryProjection',CompanyId=company,IndustryId=uid('industry:manufacturing'),IndustryName='Sản xuất và dịch vụ')
         a('b2b_networking_db','CompanyMembershipProjection',MembershipId=m['member'],TenantId=t,CompanyId=company,PackageId=x['package'],Status='ACTIVE' if m['active'] else 'PENDING_FEE',SourceVersion=1,UpdatedAt=old)
         if not m['active']:continue
         need=uid('need:'+str(i));x['needs'].append(need)
@@ -355,7 +344,6 @@ async def notification(p,x,connections,old,now):
         a('notification_db','notification_recipient',notification_recipient_id=recipient,notification_id=notification_id,account_id=x['accounts'][key],in_app_status='UNREAD' if i%2==0 else 'READ',read_at=None if i%2==0 else now,created_at=now-timedelta(days=1))
         a('notification_db','delivery_attempt',delivery_attempt_id=uid('notification-delivery:'+key),notification_recipient_id=recipient,channel='IN_APP',attempt_no=1,status='DELIVERED',attempted_at=now-timedelta(days=1),delivered_at=now-timedelta(days=1))
         a('notification_db','notification_preference',notification_preference_id=uid('notification-preference:'+key),account_id=x['accounts'][key],notification_topic_id=topic,channel='IN_APP',is_enabled=True,updated_at=now)
-    a('notification_db','notification_schedule',notification_schedule_id=uid('notification-schedule'),tenant_id=x['tenant'],topic_code='DEMO_COMMUNITY_ACTIVITY',source_object_type='Event',source_object_id=x['events'][1],scheduled_at=now+timedelta(days=9),status='CANCELLED',created_at=now)
 
 async def ai(p,x,old,now):
     a=p.add;t=x['tenant'];provider=uid('ai-provider');chat=uid('ai-model:chat');embedding=uid('ai-model:embedding')
@@ -403,15 +391,15 @@ async def insights(p,x,connections,old,now):
 
 # These tables are NOT sample business data. Leaving them empty (or preserving
 # existing real rows) is required to avoid invalid secrets, fake login sessions,
-# obsolete per-tenant overrides and startup/retry/email side effects.
+# startup/retry/email side effects.
 EXCLUSIONS={
     'billing_payment_db':{'MerchantCredential'},
     'iam_db':{'account_action_token','device','session','refresh_token','mfa_factor','mfa_recovery_code'},
-    'platform_tenant_db':{'tenant_settings','tenant_feature_overrides','tenant_quota_overrides'},
+    'platform_tenant_db':{'tenant_settings'},
     'community_event_db':{'checkin_tokens'},
     'b2b_networking_db':{'AiCandidateSync','MessageAttachment'},
-    'notification_db':{'device_token'},
-    'ai_db':{'ai_tenant_configurations','ai_engagement_analyses'},
+    'notification_db':{'device_token','fcm_configuration'},
+    'ai_db':{'ai_engagement_analyses'},
     'insights_audit_db':{'EngagementRiskProjection'},
 }
 
@@ -463,7 +451,7 @@ async def metrics(connections,plan,x,now):
         ('CONNECTIONS',b2b,'SELECT count(*) FROM "Connection" n WHERE n."Status"=\'CONNECTED\' AND EXISTS(SELECT 1 FROM "ConnectionContext" s WHERE s."ConnectionId"=n."ConnectionId" AND s."TenantId"=$1)'),
         ('MEETINGS',b2b,'SELECT count(*) FROM "Meeting" n WHERE EXISTS(SELECT 1 FROM "ConnectionContext" s WHERE s."ConnectionId"=n."ConnectionId" AND s."TenantId"=$1)'),
         ('INVOICE_PAID',billing_db,'SELECT count(*) FROM "Invoice" WHERE tenant_id=$1 AND status=\'PAID\''),
-        ('INVOICE_UNPAID',billing_db,'SELECT count(*) FROM "Invoice" WHERE tenant_id=$1 AND status IN (\'ISSUED\',\'OVERDUE\',\'PARTIALLY_PAID\')'),
+        ('INVOICE_UNPAID',billing_db,'SELECT count(*) FROM "Invoice" WHERE tenant_id=$1 AND status IN (\'ISSUED\',\'PARTIALLY_PAID\')'),
     ]
     sql='INSERT INTO "MetricSnapshot" (metric_snapshot_id,metric_definition_id,tenant_id,dimension_type,period_start,period_end,numeric_value,captured_at) VALUES($1,$2,$3,\'NONE\',$4,$5,$6,$7) ON CONFLICT DO NOTHING'
     async def save(code,scope,start,end,value):

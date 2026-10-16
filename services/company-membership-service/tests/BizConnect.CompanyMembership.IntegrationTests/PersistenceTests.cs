@@ -18,17 +18,17 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
     {
         await using var database = await fixture.CreateDatabaseAsync();
         await using var db = database.OpenContext();
-        var expected = new[] { "BusinessRegistration", "BusinessRegistrationDocument", "BusinessRegistrationHistory", "Company", "CompanyCapability", "CompanyContact", "CompanyIndustry", "CompanyMarket", "CompanyRepresentative", "CompanyVisibilityPolicy", "InboxMessage", "Industry", "MemberOffer", "Membership", "MembershipApplication", "MembershipChangeRequest", "MembershipContact", "MembershipHistory", "MembershipInvitation", "MembershipPackage", "MembershipPackageVersion", "MembershipPackageSubscription", "OutboxMessage", "ProductService" }.Order().ToArray();
+        var expected = new[] { "AssociationAiPolicy", "AssociationKnowledgeDocument", "MembershipBenefitDefinition", "MembershipBenefitUsage", "MembershipPackageVersionBenefit", "BusinessRegistration", "BusinessRegistrationDocument", "BusinessRegistrationHistory", "Company", "CompanyIndustry", "InboxMessage", "Industry", "Membership", "MembershipApplication", "MembershipHistory", "MembershipInvitation", "MembershipPackage", "MembershipPackagePromotion", "MembershipPackageVersion", "MembershipPackageSubscription", "OutboxMessage" }.Order().ToArray();
         var actual = await database.StringsAsync("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' AND table_name<>'__EFMigrationsHistory' ORDER BY table_name");
         Assert.Equal(expected, actual);
         Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(0L, await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name IN ('MembershipApplication','MembershipChangeRequest') AND column_name IN ('requested_package_id','approved_package_id')"));
+        Assert.Equal(0L, await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name IN ('MembershipApplication') AND column_name IN ('requested_package_id','approved_package_id')"));
         Assert.All(db.Model.GetEntityTypes().SelectMany(t => t.GetForeignKeys()), fk => Assert.Equal(DeleteBehavior.Restrict, fk.DeleteBehavior));
     }
 
     // Assertion step composed by a named risk workflow; not independently discovered.
-    public async Task Company_ModelA_SizeUniqueAndStaleWritesAreEnforced()
+    public async Task Company_UniqueAndStaleWritesAreEnforced()
     {
         await using var database = await fixture.CreateDatabaseAsync();
         await using var db = database.OpenContext();
@@ -37,7 +37,7 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
         db.AddRange(company, registration);
         await db.SaveChangesAsync();
         Assert.Equal(0, company.Version);
-        Assert.Null(company.CompanySize);
+        Assert.Null(company.Description);
         Assert.Equal(0L, await database.ScalarAsync<long>("SELECT count(*) FROM \"Membership\""));
         Assert.Equal("PENDING_VERIFICATION", await database.ScalarAsync<string>("SELECT status FROM \"Company\""));
         var duplicate = Company();
@@ -49,17 +49,17 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
         await using var stale = database.OpenContext();
         var a = await first.Companies.SingleAsync();
         var b = await stale.Companies.SingleAsync();
-        a.CompanySize = new string('a', 100);
+        a.Description = new string('a', 100);
         await first.SaveChangesAsync();
         Assert.Equal(1, a.Version);
-        Assert.Equal(a.CompanySize, await database.ScalarAsync<string>("SELECT company_size FROM \"Company\""));
+        Assert.Equal(a.Description, await database.ScalarAsync<string>("SELECT description FROM \"Company\""));
         b.DisplayName = "stale";
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => stale.SaveChangesAsync());
-        a.CompanySize = null;
+        a.Description = null;
         await first.SaveChangesAsync();
         Assert.Equal(2, a.Version);
-        Assert.Null((await db.Companies.AsNoTracking().SingleAsync()).CompanySize);
-        a.CompanySize = new string('x', 101);
+        Assert.Null((await db.Companies.AsNoTracking().SingleAsync()).Description);
+        a.DisplayName = new string('x', 256);
         await Reject(first.SaveChangesAsync, "22001");
     }
 
@@ -85,14 +85,12 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
         await Reject(db.SaveChangesAsync, "23505");
         db.ChangeTracker.Clear();
         var history = new MembershipHistory { HistoryId=Guid.NewGuid(), MembershipId=first.MembershipId, EventType="FUTURE_EVENT", ToStatus=MembershipStatus.ACTIVE, OccurredAt=Now };
-        var offer = new MemberOffer { MemberOfferId=Guid.NewGuid(), MembershipId=first.MembershipId, Title="Informational", Description="No payment", Status=MemberOfferStatus.ACTIVE, CreatedByAccountId=Guid.NewGuid(), CreatedAt=Now, UpdatedAt=Now };
-        db.AddRange(history, offer);
+        db.Add(history);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear(); // Load only the parent so PostgreSQL, rather than client fixup, proves RESTRICT.
         db.Remove(await db.Memberships.SingleAsync(m => m.MembershipId == first.MembershipId));
         await Reject(db.SaveChangesAsync, "23001", "23503");
         Assert.Equal(1L, await database.ScalarAsync<long>("SELECT count(*) FROM \"MembershipHistory\""));
-        Assert.Equal(1L, await database.ScalarAsync<long>("SELECT count(*) FROM \"MemberOffer\""));
     }
 
     // Assertion step composed by a named risk workflow; not independently discovered.

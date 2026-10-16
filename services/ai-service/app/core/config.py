@@ -55,6 +55,12 @@ class Settings(BaseSettings):
     explanation_max_output_chars: int = Field(default=3000, ge=1, le=8000, validation_alias="AI_EXPLANATION_MAX_OUTPUT_CHARS")
     assistant_max_input_chars: int = Field(default=8000, ge=1, le=16000, validation_alias="AI_ASSISTANT_MAX_INPUT_CHARS")
     assistant_max_output_chars: int = Field(default=4000, ge=1, le=8000, validation_alias="AI_ASSISTANT_MAX_OUTPUT_CHARS")
+    # Opening-question answers reused in this process while their documents/model policy are unchanged; 0 disables.
+    assistant_cache_seconds: int = Field(default=600, ge=0, le=86400, validation_alias="AI_ASSISTANT_CACHE_SECONDS")
+    assistant_cache_max_entries: int = Field(default=512, ge=1, le=100000, validation_alias="AI_ASSISTANT_CACHE_MAX_ENTRIES")
+    # Query vectors reused for repeated retrieval queries (fixed engagement query, common questions); 0 disables.
+    query_embedding_cache_seconds: int = Field(default=300, ge=0, le=86400, validation_alias="AI_QUERY_EMBEDDING_CACHE_SECONDS")
+    query_embedding_cache_max_entries: int = Field(default=256, ge=1, le=10000, validation_alias="AI_QUERY_EMBEDDING_CACHE_MAX_ENTRIES")
     engagement_max_input_chars: int = Field(default=12000, ge=1, le=24000, validation_alias="AI_ENGAGEMENT_MAX_INPUT_CHARS")
     engagement_max_rationale_chars: int = Field(default=3000, ge=1, le=8000, validation_alias="AI_ENGAGEMENT_MAX_RATIONALE_CHARS")
     engagement_cache_seconds: int = Field(default=300, ge=0, le=86400, validation_alias="AI_ENGAGEMENT_CACHE_SECONDS")

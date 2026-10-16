@@ -33,13 +33,14 @@ public sealed class EngagementNarrativeJobTests
     public sealed class Narrative : IEngagementNarrative
     {
         public int Preparations, Executions;
+        public string Summary = "{\"score\":80}";
         public Guid? RequestId;
         public EngagementNarrativePreparation? Received;
         public Exception? Error;
         public EngagementNarrativeView View = new(Guid.NewGuid(), "HIGH", "Observed evidence only.", false);
         public Task<EngagementNarrativeView> AnalyzeAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct) => throw new InvalidOperationException("Synchronous path must never execute.");
         public Task<EngagementNarrativePreparation> PrepareAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct)
-        { Preparations++; return Task.FromResult(new EngagementNarrativePreparation("{\"score\":80}", new string('a',64), "HIGH")); }
+        { Preparations++; return Task.FromResult(new EngagementNarrativePreparation(Summary, new string('a',64), "HIGH")); }
         public Task<EngagementNarrativeView> AnalyzePreparedAsync(Guid tenant, Guid company, Guid requestId, EngagementNarrativePreparation preparation, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested(); Executions++; RequestId=requestId; Received=preparation;
@@ -76,6 +77,21 @@ public sealed class EngagementNarrativeJobTests
         await Assert.ThrowsAsync<InsightsFailure>(()=>handler.Handle(new QueueEngagementNarrative(Guid.NewGuid(),job.CompanyId,job.ClientRequestId),default));
         await Assert.ThrowsAsync<InsightsFailure>(()=>handler.Handle(new QueueEngagementNarrative(job.TenantId,Guid.Empty,job.ClientRequestId),default));
         Assert.Equal(1,store.Queues);
+    }
+
+    [Fact]
+    public async Task QueuingNewWorkWakesIdleWorkersButReplayingAFinishedJobDoesNot()
+    {
+        var job=Job(); var store=new Jobs(); var wakeup=new EngagementNarrativeWakeup();
+        var actor=new Actor(Guid.NewGuid(),job.TenantId,"ASSOCIATION_ADMIN",new HashSet<string>{"INSIGHTS_REPORT_READ"});
+        var handler=new EngagementNarrativeJobHandler(actor,store,new Policy(),wakeup);
+        var idle=wakeup.Next;
+        await handler.Handle(new QueueEngagementNarrative(job.TenantId,job.CompanyId,job.ClientRequestId),default);
+        Assert.True(idle.IsCompleted);
+        var next=wakeup.Next; Assert.False(next.IsCompleted);
+        store.Stored=new EngagementNarrativeJobView(job.JobId,job.TenantId,job.CompanyId,"FAILED",DateTimeOffset.UtcNow,null,DateTimeOffset.UtcNow,0,null,"AI_PROVIDER_TIMEOUT");
+        await handler.Handle(new QueueEngagementNarrative(job.TenantId,job.CompanyId,job.ClientRequestId),default);
+        Assert.False(next.IsCompleted);
     }
 
     [Theory]
@@ -148,6 +164,25 @@ public sealed class EngagementNarrativeJobTests
         var store=new Jobs(); var narrative=new Narrative{Error=new InsightsFailure(503,failure)};
         await new EngagementNarrativeJobRunner(store,new Policy(),narrative).RunAsync(Job(),Guid.NewGuid(),default);
         Assert.Null(store.Result); Assert.Equal(expected,store.Error);
+    }
+
+    [Theory]
+    [InlineData("AI_ENGAGEMENT_INVALID_RESPONSE", true)]
+    [InlineData("AI_PROVIDER_TIMEOUT", true)]
+    [InlineData("AI_TOKEN_BUDGET_EXCEEDED", false)]
+    [InlineData("AI_ENTITLEMENT_DENIED", false)]
+    public async Task ModelFailureShowsTheScoringSummaryButPackageRefusalsStayErrors(string failure, bool fallback)
+    {
+        var store=new Jobs(); var job=Job();
+        var narrative=new Narrative{Error=new InsightsFailure(502,failure), Summary="{\"activity_score\":43.75,\"evidence\":\"Điểm hoạt động 43.75/100 trong 30 ngày.\"}"};
+        await new EngagementNarrativeJobRunner(store,new Policy(),narrative).RunAsync(job,Guid.NewGuid(),default);
+        if (fallback)
+        {
+            Assert.Null(store.Error); Assert.Equal("RULES",store.Result!.Source);
+            Assert.Equal("Điểm hoạt động 43.75/100 trong 30 ngày.",store.Result.RationaleText);
+            Assert.Equal("HIGH",store.Result.EngagementLevel); Assert.Equal(job.JobId,store.Result.AnalysisId);
+        }
+        else { Assert.Null(store.Result); Assert.Equal(failure,store.Error); }
     }
 
     [Fact]

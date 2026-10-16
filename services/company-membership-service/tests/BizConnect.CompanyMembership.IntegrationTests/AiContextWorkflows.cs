@@ -34,21 +34,18 @@ public sealed class AiContextWorkflows(PostgreSqlFixture fixture)
         var foreign = new Membership { MembershipId = Guid.NewGuid(), CompanyId = company.CompanyId, TenantId = other, PackageId = otherPackage.PackageId,
             Status = MembershipStatus.SUSPENDED, SourceType = MembershipSourceType.ADMIN_IMPORT, CreatedAt = now, UpdatedAt = now };
         await using var db = database.OpenContext();
-        db.AddRange(company,package,otherPackage,membership,foreign,
-            new CompanyVisibilityPolicy { VisibilityPolicyId=Guid.NewGuid(),CompanyId=company.CompanyId,ResourceType=VisibilityResourceType.PROFILE,VisibilityLevel=VisibilityLevel.PUBLIC,UpdatedAt=now },
-            new CompanyCapability { CapabilityId=Guid.NewGuid(),CompanyId=company.CompanyId,Name="ERP",Description="Public",VisibilityLevel=VisibilityLevel.PUBLIC,Status=ProfileItemStatus.ACTIVE,CreatedAt=now,UpdatedAt=now },
-            new CompanyCapability { CapabilityId=Guid.NewGuid(),CompanyId=company.CompanyId,Name="PRIVATE-CAPABILITY",Description="Private",VisibilityLevel=VisibilityLevel.PRIVATE,Status=ProfileItemStatus.ACTIVE,CreatedAt=now,UpdatedAt=now });
+        db.AddRange(company,package,otherPackage,membership,foreign);
         await db.SaveChangesAsync();
         var source = new AiMembershipSnapshotSource(db); var capture = new Capture(); var sync = new AiContextSync(source,capture);
         var first = await sync.RunAsync(tenant,1,1,1,default);
         Assert.Equal(1,first.Sent); Assert.Equal(2,first.NextPage);
         Assert.Null((await sync.RunAsync(tenant,2,1,1,default)).NextPage);
         await sync.RunAsync(tenant,1,50,1,default);
-        Assert.Equal(capture.Rows[0],capture.Rows[1] with { Industries=capture.Rows[0].Industries,Capabilities=capture.Rows[0].Capabilities,Products=capture.Rows[0].Products });
-        var row = capture.Rows[0]; Assert.Equal(tenant,row.TenantId); Assert.True(row.Eligible); Assert.Equal(new[]{"ERP"},row.Capabilities);
+        Assert.Equal(capture.Rows[0],capture.Rows[1] with { Industries=capture.Rows[0].Industries });
+        var row = capture.Rows[0]; Assert.Equal(tenant,row.TenantId); Assert.True(row.Eligible);
         Assert.DoesNotContain("PRIVATE",JsonSerializer.Serialize(row));
         var inactive = Assert.Single(await source.PageAsync(other,1,50,default));
-        Assert.False(inactive.Eligible); Assert.Null(inactive.DisplayName); Assert.Empty(inactive.Capabilities);
+        Assert.False(inactive.Eligible); Assert.Null(inactive.DisplayName);
         membership.Status = MembershipStatus.EXPIRED; await db.SaveChangesAsync();
         var expired = Assert.Single(await source.PageAsync(tenant,1,50,default));
         Assert.False(expired.Eligible); Assert.Equal(1,expired.MembershipVersion); Assert.Null(expired.Description);
@@ -86,7 +83,7 @@ public sealed class AiContextWorkflows(PostgreSqlFixture fixture)
             ["AiServiceAuthentication:Issuer"]="controlled-company-authority",["AiServiceAuthentication:Audience"]="ai-service",
             ["AiServiceAuthentication:KeyId"]="controlled",["AiServiceAuthentication:PrivateKeyPem"]=rsa.ExportPkcs8PrivateKeyPem() }).Build();
         using var client = new AiMembershipProjectionClient(new HttpClient(wire),config,TimeProvider.System);
-        var row = new AiMembershipSnapshot(Guid.NewGuid(),Guid.NewGuid(),Guid.NewGuid(),0,0,false,null,null,[],[],[]);
+        var row = new AiMembershipSnapshot(Guid.NewGuid(),Guid.NewGuid(),Guid.NewGuid(),0,0,false,null,null,[]);
         await client.SendAsync(row,default); Assert.Equal(1,wire.Calls);
         config["AiContext:BaseUrl"]="https://unapproved.invalid";
         Assert.Equal("AI_SYNC_NOT_CONFIGURED",(await Assert.ThrowsAsync<BusinessException>(()=>client.SendAsync(row,default))).Code);

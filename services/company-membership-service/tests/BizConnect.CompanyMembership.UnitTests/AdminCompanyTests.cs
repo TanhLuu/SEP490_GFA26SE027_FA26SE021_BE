@@ -44,19 +44,17 @@ public sealed class AdminCompanyTests
         var recent = new Membership { MembershipId = Guid.NewGuid(), CompanyId = id, CreatedAt = now };
         var older = new Membership { MembershipId = Guid.NewGuid(), CompanyId = id, CreatedAt = now.AddDays(-5) };
         store.Rows.AddRange([
-            new Company { CompanyId = id, VerifiedAt = now, Status = CompanyStatus.SUSPENDED },
+            new Company { CompanyId = id, Email = "contact@example.test", VerifiedAt = now, Status = CompanyStatus.SUSPENDED },
             new BusinessRegistration { CompanyId = id, Status = BusinessRegistrationStatus.APPROVED, ReviewedAt = now.AddDays(-10) },
             approved,
             new BusinessRegistration { CompanyId = id, Status = BusinessRegistrationStatus.REJECTED, ReviewedAt = now },
             new BusinessRegistration { CompanyId = other, Status = BusinessRegistrationStatus.APPROVED, ReviewedAt = now },
-            older, recent, new Membership { CompanyId = other, CreatedAt = now.AddDays(1) },
-            new CompanyContact { CompanyId = id, Value = "contact@example.test" },
-            new CompanyContact { CompanyId = other, Value = "private@example.test" }
+            older, recent, new Membership { CompanyId = other, CreatedAt = now.AddDays(1) }
         ]);
         var detail = await Service(store).AdminGetAsync(id, default);
         Assert.Equal(approved.RegistrationId, detail.RegistrationId);
         Assert.Equal(new[] { recent.MembershipId, older.MembershipId }, detail.Memberships.Select(x => x.MembershipId));
-        Assert.Equal("contact@example.test", Assert.Single(detail.Profile.Contacts).Value);
+        Assert.Equal("contact@example.test", detail.Profile.Company.Email);
         Assert.Equal(CompanyStatus.SUSPENDED, detail.Profile.Company.Status);
     }
     [Fact]
@@ -86,6 +84,28 @@ public sealed class AdminCompanyTests
         var error = await Assert.ThrowsAsync<BusinessException>(() => Service(store).AdminListAsync(null,
             longSearch ? new string('a', 256) : null, page, size, default));
         Assert.Equal(400, error.Status); Assert.Equal(0, store.Reads);
+    }
+    [Fact]
+    public async Task PublicProfileKeepsMinimalIdentityWithoutContactOrLegalInformation()
+    {
+        var store = new Store(); var id = Guid.NewGuid();
+        store.Rows.Add(new Company { CompanyId = id, Status = CompanyStatus.ACTIVE, DisplayName = "Public name",
+            LegalName = "Private legal name", TaxId = "Private tax number", Email = "private@example.test", Phone = "0901234567", Address = "Private address" });
+        var profile = await Service(store).PublicAsync(id, default);
+        Assert.Equal("Public name", profile.Company.DisplayName);
+        var json = System.Text.Json.JsonSerializer.Serialize(profile);
+        foreach (var value in new[] { "Private legal name", "Private tax number", "private@example.test", "0901234567", "Private address" })
+            Assert.DoesNotContain(value, json);
+    }
+    [Theory]
+    [InlineData(CompanyStatus.PENDING_VERIFICATION)]
+    [InlineData(CompanyStatus.SUSPENDED)]
+    [InlineData(CompanyStatus.DEACTIVATED)]
+    public async Task InactiveCompanyCannotExposePublicProfile(CompanyStatus status)
+    {
+        var store = new Store(); var id = Guid.NewGuid(); store.Rows.Add(new Company { CompanyId = id, Status = status });
+        var error = await Assert.ThrowsAsync<BusinessException>(() => Service(store).PublicAsync(id, default));
+        Assert.Equal(404, error.Status);
     }
     private static CompanyProfileService Service(Store store) => new(store, new Actor(true), TimeProvider.System);
     private sealed class Actor(bool allowed) : IBusinessActor
@@ -123,6 +143,6 @@ public sealed class AdminCompanyTests
         private Task<T> Read<T>(T value) { Reads++; return Task.FromResult(value); }
         public Task<IReadOnlyList<Industry>> IndustriesAsync(string? q, int p, int z, CancellationToken ct) => throw new NotImplementedException();
         public Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid t, ActiveStatus? s, int p, int z, CancellationToken ct) => throw new NotImplementedException();
-        public Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid t, MembershipApplicationStatus? s, Guid? c, string? q, int p, int z, CancellationToken ct) => throw new NotImplementedException();
+        public Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid t, MembershipApplicationStatus? s, string? q, int p, int z, CancellationToken ct) => throw new NotImplementedException();
     }
 }

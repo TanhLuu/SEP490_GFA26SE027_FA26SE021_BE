@@ -21,5 +21,7 @@ public sealed class JwtOptions
 
     public string TenantIdClaim { get; } = "platform:verified_tenant";
 
+    public string CompanyIdClaim { get; } = "platform:verified_company";
+
     public string SuperAdminRole { get; } = "SUPER_ADMIN";
 }

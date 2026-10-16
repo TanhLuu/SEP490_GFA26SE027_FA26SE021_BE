@@ -43,8 +43,8 @@ public sealed class MemberBenefitBaselineWorker(IServiceScopeFactory scopes, ICo
                 }
                 offset = pairs.Length < batch ? 0 : checked(offset + batch);
             }
-            catch (Exception error) when (error is RequestFailure or DbUpdateException or HttpRequestException or DbException)
-            { logger.LogWarning("Membership benefit background synchronization deferred."); }
+            catch (Exception error) when (error is not OperationCanceledException)
+            { logger.LogWarning("Membership benefit background synchronization deferred: {Message}", error.Message); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
         }
     }

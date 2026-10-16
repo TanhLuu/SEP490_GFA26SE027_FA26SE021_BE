@@ -17,7 +17,8 @@ public sealed class MembershipApprovalService(ICompanyStore store, IBusinessActo
             var company = await store.FindAsync<Company>(x => x.CompanyId == app.CompanyId, ct) ?? throw new BusinessException(404, "COMPANY_NOT_FOUND");
             Rules.Require(company.Status == CompanyStatus.ACTIVE, 409, "COMPANY_NOT_ACTIVE");
             await ApprovedBusinessProfile.RequireAsync(store, company.CompanyId, ct);
-            Rules.Require(await store.FindAsync<Membership>(x => x.TenantId == tenantId && x.CompanyId == app.CompanyId, ct) is null,
+            var previous = await store.FindAsync<Membership>(x => x.TenantId == tenantId && x.CompanyId == app.CompanyId, ct);
+            Rules.Require(previous is null || previous.Status == MembershipStatus.CANCELLED,
                 409, "MEMBERSHIP_ALREADY_EXISTS");
             var now = clock.GetUtcNow();
             await quota.EnsureAvailableAsync(tenantId, ct);
@@ -29,8 +30,16 @@ public sealed class MembershipApprovalService(ICompanyStore store, IBusinessActo
                 PackageId = null, SourceType = MembershipSourceType.APPLICATION,
                 SourceId = app.ApplicationId, Status = MembershipStatus.PENDING_FEE,
                 StartsAt = null, ActivatedAt = null, CreatedAt = now, UpdatedAt = now };
-            store.Add(member);
-            store.Add(MembershipBillingRules.History(member, "APPROVED_PENDING_FEE", null, actor.AccountId, now, input.DecisionReason));
+            if (previous is null) store.Add(member);
+            else
+            {
+                member = await store.LockMembershipAsync(previous.MembershipId, tenantId, ct) ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
+                member.Status = MembershipStatus.PENDING_FEE; member.PackageId = null; member.BillingInvoiceId = null;
+                member.StartsAt = null; member.EndsAt = null; member.ActivatedAt = null;
+                member.SourceType = MembershipSourceType.APPLICATION; member.SourceId = app.ApplicationId;
+                member.UpdatedAt = now; store.Touch(member);
+            }
+            store.Add(MembershipBillingRules.History(member, previous is null ? "APPROVED_PENDING_FEE" : "REJOINED_PENDING_FEE", previous is null ? null : MembershipStatus.CANCELLED, actor.AccountId, now, input.DecisionReason));
             store.Add(MembershipBillingRules.Fact(member, "company.membership.created.v1", new { member.MembershipId, member.TenantId, member.CompanyId, status = member.Status.ToString() }, now));
             await store.SaveAsync(ct);
             return (App: app, Member: member);

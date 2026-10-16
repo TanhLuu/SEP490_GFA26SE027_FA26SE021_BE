@@ -22,7 +22,6 @@ public sealed class TenantSubscription
 
     public DateTimeOffset EndsAt { get; private set; }
 
-    public bool AutoRenew { get; private set; }
 
     public Guid? BillingInvoiceId { get; private set; }
 
@@ -68,7 +67,6 @@ public sealed class TenantSubscription
             Status = TenantSubscriptionStatus.PENDING_PAYMENT,
             StartsAt = normalizedStart,
             EndsAt = endsAt,
-            AutoRenew = false,
             BillingInvoiceId = null,
             CreatedAt = normalizedStart,
             UpdatedAt = normalizedStart,
@@ -197,7 +195,6 @@ public sealed class TenantSubscription
             throw new DomainValidationException("The subscription period has already ended.");
 
         CancellationReason = normalizedReason;
-        AutoRenew = false;
         if (Status == TenantSubscriptionStatus.PENDING_PAYMENT)
         {
             Status = TenantSubscriptionStatus.CANCELLED;

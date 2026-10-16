@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Domain.Entities;
@@ -62,6 +64,17 @@ public sealed class ScopeRules
             throw new IamException("INVALID_ROLE_CODE");
         if (IamAuthorizationCatalog.SystemRoles.Contains(normalized)) throw new IamException("RESERVED_ROLE_CODE");
         return normalized;
+    }
+    /// <summary>Code derived from a Vietnamese role name: accents removed, upper case, words joined by underscores.</summary>
+    public static string RoleCodeFromName(string name)
+    {
+        var folded = new string(name.Normalize(NormalizationForm.FormD)
+            .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray())
+            .Replace('đ', 'd').Replace('Đ', 'D').ToUpperInvariant();
+        var code = new string(folded.Select(c => c is >= 'A' and <= 'Z' or >= '0' and <= '9' ? c : '_').ToArray());
+        code = string.Join('_', code.Split('_', StringSplitOptions.RemoveEmptyEntries));
+        if (code.Length > 90) code = code[..90].TrimEnd('_');
+        return code.Length == 0 ? "VAI_TRO" : IamAuthorizationCatalog.SystemRoles.Contains(code) ? $"VAI_TRO_{code}" : code;
     }
     public static void Version(long actual, long? expected)
     {

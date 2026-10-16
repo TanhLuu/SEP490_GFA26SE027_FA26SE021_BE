@@ -27,6 +27,8 @@ public static class DependencyInjection
         services.AddScoped<ITenantOperationsService>(provider => provider.GetRequiredService<TenantOperationsService>());
         services.AddScoped<ITenantUsageRecorder>(provider => provider.GetRequiredService<TenantOperationsService>());
         services.AddScoped<SupportService>();
+        services.AddScoped<SupportConversationService>();
+        services.AddScoped<CompanySupportService>();
         services.AddScoped<ISupportService>(provider => provider.GetRequiredService<SupportService>());
         services.AddScoped<ISupportAccessService>(provider => provider.GetRequiredService<SupportService>());
         services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));

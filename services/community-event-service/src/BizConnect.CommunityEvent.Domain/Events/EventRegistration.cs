@@ -12,6 +12,7 @@ public sealed class EventRegistration
     public DateTimeOffset RegisteredAt { get; private set; }
     public DateTimeOffset? CancelledAt { get; private set; }
     public Guid? BillingInvoiceId { get; private set; }
+    public DateTimeOffset? HoldExpiresAt { get; private set; }
     public long Version { get; private set; }
     public static EventRegistration Create(Event e, Guid account, Guid company, Guid? membership,
         long occupied, DateTimeOffset now)
@@ -20,7 +21,7 @@ public sealed class EventRegistration
         if (account == Guid.Empty || company == Guid.Empty || membership == Guid.Empty || (e.Visibility == "MEMBERS_ONLY" && membership is null))
             throw new ArgumentException("Valid participant context required.");
         if (occupied < 0) throw new ArgumentException("Invalid capacity count.");
-        return new()
+        var registration = new EventRegistration()
         {
             RegistrationId = Guid.NewGuid(),
             EventId = e.EventId,
@@ -30,6 +31,17 @@ public sealed class EventRegistration
             RegisteredAt = now.ToUniversalTime(),
             Status = e.Capacity is not null && occupied >= e.Capacity ? "WAITLISTED" : e.PaymentRequired ? "PENDING_PAYMENT" : "CONFIRMED"
         };
+        if (registration.Status == "PENDING_PAYMENT") registration.HoldExpiresAt = HoldDeadline(e, now);
+        return registration;
+    }
+    public static DateTimeOffset HoldDeadline(Event e, DateTimeOffset now) =>
+        new[] { now.AddMinutes(15), e.RegistrationClosesAt ?? e.StartsAt, e.StartsAt }.Min().ToUniversalTime();
+    public void Promote(Event e, long occupied, DateTimeOffset now)
+    {
+        e.EnsureRegistrationOpen(now);
+        if (Status != "WAITLISTED" || e.Capacity is { } capacity && occupied >= capacity) throw new EventStateException();
+        Status = e.PaymentRequired ? "PENDING_PAYMENT" : "CONFIRMED";
+        HoldExpiresAt = e.PaymentRequired ? HoldDeadline(e, now) : null;
     }
     public void CheckVersion(long version)
     {

@@ -28,17 +28,6 @@ public sealed class BusinessRulesTests
         Assert.False(Rules.Editable(BusinessRegistrationStatus.APPROVED));
     }
     // Assertion step composed by a named risk workflow; not independently discovered.
-    public void Visibility_RequiresActiveAndExplicitPublic_AndDefaultsArePrivate()
-    {
-        foreach (var status in Enum.GetValues<CompanyStatus>())
-        foreach (var level in Enum.GetValues<VisibilityLevel>())
-            Assert.Equal(status == CompanyStatus.ACTIVE && level == VisibilityLevel.PUBLIC, Rules.Public(status, level));
-        Assert.False(Rules.Public(CompanyStatus.ACTIVE, null));
-        Assert.Equal(VisibilityLevel.PRIVATE, Rules.DefaultVisibility(null, null));
-        Assert.Equal(VisibilityLevel.PUBLIC, Rules.DefaultVisibility(null, VisibilityLevel.PUBLIC));
-        Assert.Equal(VisibilityLevel.PRIVATE, Rules.DefaultVisibility(VisibilityLevel.PRIVATE, VisibilityLevel.PUBLIC));
-    }
-    // Assertion step composed by a named risk workflow; not independently discovered.
     public void VersionsAndOwnerDto_ProtectLegalAndSystemFields()
     {
         Rules.Version(3, 3);

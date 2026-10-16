@@ -5,6 +5,7 @@ using BizConnect.CompanyMembership.Application.Features.Applications.Commands.Re
 using BizConnect.CompanyMembership.Application.Features.Applications.Commands.SubmitApplication;
 using BizConnect.CompanyMembership.Application.Features.Applications.Queries.GetApplication;
 using BizConnect.CompanyMembership.Application.Features.Applications.Queries.GetTenantApplication;
+using BizConnect.CompanyMembership.Application.Features.Applications.Queries.ListCompanyApplications;
 using BizConnect.CompanyMembership.Application.Features.Applications.Queries.ListTenantApplications;
 using BizConnect.CompanyMembership.Application.Features.MembershipCatalog.Queries.GetMembershipOptions;
 using BizConnect.CompanyMembership.Domain.Entities;
@@ -18,6 +19,14 @@ namespace BizConnect.CompanyMembership.API.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class CompanyMembershipIntakeController(IMediator mediator) : ControllerBase
 {
+    /// <summary>The company's own join applications (all associations), newest first.</summary>
+    [HttpGet("membership-applications")]
+    public async Task<MembershipPage<MembershipApplicationSummary>> Applications(Guid companyId, CancellationToken ct,
+        [FromQuery] MembershipApplicationStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
+    {
+        var result = await mediator.Send(new ListCompanyApplicationsQuery(companyId, status, page, pageSize), ct);
+        return new(result.Items.Select(x => new MembershipApplicationSummary(x, null)).ToArray(), result.Page, result.PageSize, result.Total);
+    }
     [HttpGet("associations/{tenantId:guid}/membership-options")]
     public Task<MembershipOptions> Options(Guid companyId, Guid tenantId, CancellationToken ct) => mediator.Send(new GetMembershipOptionsQuery(companyId, tenantId), ct);
     [HttpPost("membership-applications")] public async Task<ActionResult<MembershipApplicationView>> Create(Guid companyId, ApplicationCreateInput input, CancellationToken ct)
@@ -37,8 +46,8 @@ public sealed class AssociationMembershipApplicationsController(IMediator mediat
     [HttpPost("{applicationId:guid}/approve")] public Task<MembershipApprovalResult> Approve(Guid tenantId, Guid applicationId, MembershipApprovalInput input, CancellationToken ct)
         => mediator.Send(new ApproveApplicationCommand(tenantId, applicationId, input), ct);
     [HttpGet] public async Task<MembershipPage<MembershipApplicationSummary>> List(Guid tenantId, CancellationToken ct,
-        [FromQuery] MembershipApplicationStatus? status = null, [FromQuery] Guid? companyId = null, [FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
-        => await names.ApplicationsAsync(await mediator.Send(new ListTenantApplicationsQuery(tenantId, status, companyId, search, page, pageSize), ct), ct);
+        [FromQuery] MembershipApplicationStatus? status = null, [FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
+        => await names.ApplicationsAsync(await mediator.Send(new ListTenantApplicationsQuery(tenantId, status, search, page, pageSize), ct), ct);
     [HttpGet("{applicationId:guid}")] public Task<MembershipApplicationView> Get(Guid tenantId, Guid applicationId, CancellationToken ct) => mediator.Send(new GetTenantApplicationQuery(tenantId, applicationId), ct);
     [HttpPost("{applicationId:guid}/reject")] public Task<MembershipApplicationView> Reject(Guid tenantId, Guid applicationId, ApplicationRejectionInput input, CancellationToken ct) => mediator.Send(new RejectApplicationCommand(tenantId, applicationId, input), ct);
 }

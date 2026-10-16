@@ -8,7 +8,7 @@ public sealed record CancelSubscriptionRequest(string Reason, string EffectiveMo
 public sealed record SubscriptionPlanResponse(Guid PlanId, Guid PlanVersionId, int VersionNo,
     decimal PriceAmount, BillingPeriod BillingPeriod);
 public sealed record SubscriptionResponse(Guid SubscriptionId, Guid TenantId, SubscriptionPlanResponse PlanVersion,
-    TenantSubscriptionStatus Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool AutoRenew,
+    TenantSubscriptionStatus Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt,
     Guid? BillingInvoiceId, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, SubscriptionOperation Operation,
     bool CancelAtPeriodEnd, string? CancellationReason, DateTimeOffset? CancelledAt,
     bool PaymentVerified, bool TenantOperational);

@@ -14,9 +14,6 @@ public sealed record EffectiveFeatureResponse(
     string Name,
     bool IsEnabled,
     string Source,
-    Guid? OverrideId,
-    DateTimeOffset? EffectiveFrom,
-    DateTimeOffset? EffectiveTo,
     bool TenantEnabled,
     bool OperationalEnabled)
 {
@@ -39,10 +36,7 @@ public sealed record EffectiveQuotaResponse(
     string Name,
     string Unit,
     decimal LimitValue,
-    string Source,
-    Guid? OverrideId,
-    DateTimeOffset? EffectiveFrom,
-    DateTimeOffset? EffectiveTo);
+    string Source);
 
 public sealed record EffectiveQuotasResponse(
     Guid TenantId,
@@ -76,3 +70,11 @@ public sealed record TenantLifecycleResponse(
     DateTimeOffset UpdatedAt,
     long Version,
     bool WasAlreadyApplied);
+
+public sealed class TenantSuspensionRequest
+{
+    [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.Range(0, long.MaxValue)]
+    public long? Version { get; init; }
+    [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(500)]
+    public string Reason { get; init; } = "";
+}

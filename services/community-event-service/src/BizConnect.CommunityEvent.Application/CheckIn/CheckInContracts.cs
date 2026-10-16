@@ -35,7 +35,7 @@ public sealed record AttendanceDto(Guid AttendanceId, Guid EventId, Guid Registr
     public static AttendanceDto From(Attendance a) => new(a.AttendanceId, a.EventId, a.RegistrationId, a.CheckedInAt, a.Method, a.CheckedInByAccountId);
 }
 public sealed record RegistrationCheckInDto(Guid RegistrationId, Guid AccountId, Guid CompanyId, string RegistrationStatus,
-    bool CheckedIn, DateTimeOffset? CheckedInAt, string? Method);
+    bool CheckedIn, DateTimeOffset? CheckedInAt, string? Method, string? CompanyName = null, string? AccountName = null);
 public interface ICheckInRepository
 {
     Task<CheckInToken?> TokenAsync(byte[] hash, CancellationToken ct);

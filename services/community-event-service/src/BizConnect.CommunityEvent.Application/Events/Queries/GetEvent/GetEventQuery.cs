@@ -16,7 +16,7 @@ public sealed class GetEventQueryHandler(
         if (access.CanReadManagement(tenant)) return EventDto.From(await repository.FindAsync(tenant, id, ct) ?? throw new NotFoundException());
         var context = await access.ResolveAsync(tenant, ct);
         var e = await repository.FindAsync(tenant, id, ct) ?? throw new NotFoundException();
-        if (e.Status == "DRAFT" || e.Visibility == "TARGETED") throw new NotFoundException();
+        if (e.Status == "DRAFT") throw new NotFoundException();
         EventAccess.EnsureEligible(e, context);
         return EventDto.From(e);
     }

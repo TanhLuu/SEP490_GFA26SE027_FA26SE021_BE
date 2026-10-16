@@ -15,6 +15,7 @@ internal sealed class ControlledCommunityPackages : ICommunityPackagePolicy
     public HashSet<string> Disabled { get; } = [];
     public bool Unavailable { get; set; }
     public List<(Guid Tenant, string Code)> Calls { get; } = [];
+    public Task RequireOperationalAsync(Guid tenant, CancellationToken ct) => Unavailable ? throw new ExternalDependencyUnavailableException() : Task.CompletedTask;
     public Task RequireAsync(Guid tenant, string code, CancellationToken ct)
     {
         Calls.Add((tenant, code));
@@ -68,7 +69,7 @@ public sealed class PackageAccessTests
     }
 
     [Fact]
-    public async Task EventAndSurveyReadPaths_RequireTheirOwnPackage_AndFailClosed()
+    public async Task SurveyAdministrationKeepsHistoricalReadAccessWhenPackageIsDisabled()
     {
         await using var host = new ContentTestHost();
         using var client = await host.InitializeAsync();
@@ -81,7 +82,7 @@ public sealed class PackageAccessTests
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(events + $"/{Guid.NewGuid()}/attendance")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(surveys)).StatusCode);
         host.Packages.Disabled.Add("SURVEYS");
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(surveys)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(surveys)).StatusCode);
         host.Packages.Disabled.Clear(); host.Packages.Unavailable = true;
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync(events)).StatusCode);
         Assert.All(host.Packages.Calls, c => Assert.Equal(host.Tenant, c.Tenant));

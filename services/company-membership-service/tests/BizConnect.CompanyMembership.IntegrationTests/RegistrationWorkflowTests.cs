@@ -12,7 +12,7 @@ namespace BizConnect.CompanyMembership.IntegrationTests;
 [Collection("PostgreSQL")]
 public sealed class RegistrationWorkflowTests(PostgreSqlFixture fixture)
 {
-    private static RegistrationInput Input(string tax) => new() { TaxId = tax, LegalName = "Verified legal name", DisplayName = "Draft company", CompanySize = "Descriptive size" };
+    private static RegistrationInput Input(string tax) => new() { TaxId = tax, LegalName = "Verified legal name", DisplayName = "Draft company" };
     private static string ApplicantPath(Guid id) => "/api/business-registrations/" + id;
     private static string AdminPath(Guid id) => "/api/admin/business-registrations/" + id;
     // Assertion step composed by a named risk workflow; not independently discovered.
@@ -36,7 +36,7 @@ public sealed class RegistrationWorkflowTests(PostgreSqlFixture fixture)
         // No invented one-registration-per-account constraint.
         await api.PostAsync<RegistrationView>("/api/business-registrations", Input("another-tax"), applicant, HttpStatusCode.Created);
         var draftEdit = new RegistrationInput { TaxId = "approval-tax", LegalName = "Correct legal", DisplayName = "Draft edit",
-            CompanySize = null, Version = 0, CompanyVersion = 0 };
+            Version = 0, CompanyVersion = 0 };
         created = JsonSerializer.Deserialize<RegistrationView>(await api.SendAsync(HttpMethod.Put, path, draftEdit, applicant, HttpStatusCode.OK), BusinessApi.Json)!;
         Assert.Equal(1, created.Registration.Version); Assert.Equal(1, created.Company.Version);
         var document = new { version = 1, documentType = DocumentEvidence.RequiredLegalType, fileName = "proof.pdf", objectKey = "proof/key",
@@ -57,7 +57,7 @@ public sealed class RegistrationWorkflowTests(PostgreSqlFixture fixture)
         view = await api.PostAsync<RegistrationView>(AdminPath(id) + "/request-more-info", new { version = view.Registration.Version, reason = "Correct evidence" }, admin);
         await api.SendAsync(HttpMethod.Post, AdminPath(id) + "/approve", new { version = view.Registration.Version }, admin, HttpStatusCode.Conflict);
         view = JsonSerializer.Deserialize<RegistrationView>(await api.SendAsync(HttpMethod.Put, path, new RegistrationInput { TaxId = "approval-tax",
-            LegalName = "Corrected legal", DisplayName = "Corrected profile", CompanySize = new string('s', 100),
+            LegalName = "Corrected legal", DisplayName = "Corrected profile",
             Version = view.Registration.Version, CompanyVersion = view.Company.Version }, applicant, HttpStatusCode.OK), BusinessApi.Json)!;
         await api.SendDocumentAsync(HttpMethod.Post, path + "/documents", new { version = view.Registration.Version, documentType = "CORRECTION",
             fileName = "new.pdf", objectKey = "proof/new", contentType = "application/pdf", checksumSha256 = new string('b', 64) }, applicant, HttpStatusCode.Created);
@@ -69,7 +69,6 @@ public sealed class RegistrationWorkflowTests(PostgreSqlFixture fixture)
         Assert.Equal(BusinessRegistrationStatus.APPROVED, view.Registration.Status);
         Assert.Equal(CompanyStatus.ACTIVE, view.Company.Status); Assert.NotNull(view.Company.VerifiedAt);
         Assert.Equal(reviewer, view.Registration.ReviewedByAccountId); Assert.NotNull(view.Registration.ReviewedAt);
-        Assert.Equal(new string('s', 100), view.Company.CompanySize);
         await api.SendAsync(HttpMethod.Post, AdminPath(id) + "/approve", new { version = view.Registration.Version }, admin, HttpStatusCode.Conflict);
         await api.SendAsync(HttpMethod.Post, path + "/submit", new { version = view.Registration.Version }, applicant, HttpStatusCode.Conflict);
         var histories = await api.GetAsync<BusinessRegistrationHistory[]>(path + "/history", applicant);
@@ -106,7 +105,7 @@ public sealed class RegistrationWorkflowTests(PostgreSqlFixture fixture)
             Version = 99, CompanyVersion = 0 }, applicant, HttpStatusCode.Conflict);
         await api.SendAsync(HttpMethod.Post, "/api/business-registrations", new { taxId = "spoof", legalName = "x", displayName = "x",
             applicantAccountId = Guid.NewGuid(), status = "APPROVED" }, applicant, HttpStatusCode.BadRequest);
-        await api.SendAsync(HttpMethod.Post, "/api/business-registrations", new { taxId = "size", legalName = "x", displayName = "x", companySize = new string('s', 101) }, applicant, HttpStatusCode.BadRequest);
+        await api.SendAsync(HttpMethod.Post, "/api/business-registrations", new { taxId = "invalid-length", legalName = new string('s', 256), displayName = "x" }, applicant, HttpStatusCode.BadRequest);
         view = await api.LegalAsync(view, applicant);
         view = await api.PostAsync<RegistrationView>(path + "/submit", new { version = view.Registration.Version }, applicant);
         await api.SendAsync(HttpMethod.Post, adminPath + "/reject", new { version = view.Registration.Version, reason = "Reason" }, admin, HttpStatusCode.Conflict);

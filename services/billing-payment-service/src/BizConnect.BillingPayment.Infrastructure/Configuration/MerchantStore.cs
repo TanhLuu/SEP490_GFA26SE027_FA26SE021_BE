@@ -18,6 +18,8 @@ public sealed class MerchantStore(BillingPaymentDbContext db) : IMerchantStore
     public Task<MerchantCredential?> FindAsync(Guid id, CancellationToken ct) => db.MerchantCredentials.AsNoTracking().SingleOrDefaultAsync(x => x.MerchantCredentialId == id, ct);
     public Task<TenantPaymentConfiguration?> ConfigurationAsync(Guid id, Guid tenant, CancellationToken ct) =>
         db.TenantPaymentConfigurations.SingleOrDefaultAsync(x => x.TenantPaymentConfigurationId == id && x.TenantId == tenant, ct);
+    public Task<TenantPaymentConfiguration?> DefaultForTenantAsync(Guid tenant, CancellationToken ct) =>
+        db.TenantPaymentConfigurations.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenant && x.IsDefault && x.Status == ActiveStatus.ACTIVE, ct);
     public void Add(MerchantCredential c) => db.MerchantCredentials.Add(c);
     public void Add(TenantPaymentConfiguration c) => db.TenantPaymentConfigurations.Add(c);
     public async Task SaveAsync(CancellationToken ct) => await db.SaveChangesAsync(ct);

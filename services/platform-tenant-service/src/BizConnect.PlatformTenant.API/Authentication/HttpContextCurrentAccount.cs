@@ -30,6 +30,10 @@ public sealed class HttpContextCurrentAccount(
         ? ReadGuidClaim(_jwtOptions.TenantIdClaim)
         : null;
 
+    public Guid? CompanyId => IsAuthenticated
+        ? ReadGuidClaim(_jwtOptions.CompanyIdClaim)
+        : null;
+
     public IReadOnlyCollection<string> Roles => ReadClaims(_jwtOptions.RoleClaim);
 
     public IReadOnlyCollection<string> Permissions => ReadClaims(_jwtOptions.PermissionClaim);

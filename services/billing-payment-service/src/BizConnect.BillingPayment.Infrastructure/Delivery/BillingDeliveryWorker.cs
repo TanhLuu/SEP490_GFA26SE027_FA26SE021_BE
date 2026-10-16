@@ -7,9 +7,10 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace BizConnect.BillingPayment.Infrastructure.Delivery;
-public sealed class BillingDeliveryWorker(string lane, IServiceScopeFactory scopes, IConfiguration config, TimeProvider clock,
+public sealed class BillingDeliveryWorker(IServiceScopeFactory scopes, IConfiguration config, TimeProvider clock,
     ILogger<BillingDeliveryWorker> logger) : BackgroundService
 {
+    private const string lane = "Outbox";
     private static readonly Meter Meter = new("BizConnect.BillingPayment.Delivery");
     private static readonly Counter<long> Completed = Meter.CreateCounter<long>("billing.worker.completed");
     private static readonly Counter<long> Failed = Meter.CreateCounter<long>("billing.worker.failed");
@@ -47,19 +48,10 @@ public sealed class BillingDeliveryWorker(string lane, IServiceScopeFactory scop
     {
         await using var scope = scopes.CreateAsyncScope();
         var batch = Number(section["BatchSize"], 20, 1, 100);
-        if (lane == "Outbox")
-        {
-            var count = await scope.ServiceProvider.GetRequiredService<OutboxPublisher>().RunAsync(batch,
+        var count = await scope.ServiceProvider.GetRequiredService<OutboxPublisher>().RunAsync(batch,
                 new RetrySettings(Number(section["MaxAttempts"], 8, 1, 30), Number(section["RetryBaseSeconds"], 2, 1, 60),
                     Number(section["RetryMaxSeconds"], 300, 1, 3600)), Number(section["PublishTimeoutSeconds"], 15, 1, 60), ct);
-            logger.LogInformation("Outbox poll completed. Attempted={Attempted}", count);
-        }
-        else if (lane == "Reminder")
-        {
-            var count = await scope.ServiceProvider.GetRequiredService<IReminderProcessor>().RunAsync(batch, ct);
-            logger.LogInformation("Reminder poll completed. Enqueued={Enqueued}", count);
-        }
-        else throw new BillingException(400, "INVALID_WORKER_LANE");
+        logger.LogInformation("Outbox poll completed. Attempted={Attempted}", count);
     }
     private static int Number(string? text, int fallback, int min, int max)
     {

@@ -9,48 +9,10 @@ public enum CompanyStatus
     DEACTIVATED
 }
 
-public enum ContactType
-{
-    EMAIL,
-    PHONE,
-    ADDRESS,
-    WEBSITE,
-    OTHER
-}
-
-public enum VisibilityLevel
-{
-    PUBLIC,
-    ASSOCIATION_MEMBERS,
-    CONNECTED_ONLY,
-    PRIVATE
-}
-
 public enum ActiveStatus
 {
     ACTIVE,
     INACTIVE
-}
-
-public enum ProfileItemStatus
-{
-    ACTIVE,
-    ARCHIVED
-}
-
-public enum MarketType
-{
-    DOMESTIC_REGION,
-    COUNTRY,
-    EXPORT_MARKET
-}
-
-public enum VisibilityResourceType
-{
-    PROFILE,
-    CONTACT,
-    PRODUCT_SERVICE,
-    CAPABILITY
 }
 
 public enum BusinessRegistrationStatus
@@ -97,22 +59,6 @@ public enum MembershipStatus
     CANCELLED
 }
 
-public enum MembershipChangeRequestType
-{
-    UPGRADE_PACKAGE, // Read historical requests only; new purchases use package subscriptions.
-    DOWNGRADE_PACKAGE,
-    LEAVE_ASSOCIATION,
-    REACTIVATE
-}
-
-public enum MembershipChangeRequestStatus
-{
-    PENDING,
-    APPROVED,
-    REJECTED,
-    CANCELLED
-}
-
 public enum InboxStatus
 {
     PENDING,
@@ -127,10 +73,8 @@ public enum OutboxStatus
     FAILED
 }
 
-public enum MemberOfferStatus
+public enum PromotionDiscountType
 {
-    DRAFT,
-    ACTIVE,
-    EXPIRED,
-    ARCHIVED
+    PERCENT,
+    AMOUNT
 }

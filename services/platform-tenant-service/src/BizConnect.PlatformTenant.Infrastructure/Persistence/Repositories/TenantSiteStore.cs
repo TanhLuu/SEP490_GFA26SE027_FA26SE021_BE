@@ -18,7 +18,7 @@ public sealed class TenantSiteStore(PlatformTenantDbContext db) : ITenantSiteSto
             .Select(x => new TenantSiteView(x.TenantId, x.Subdomain!, x.Profile != null ? x.Profile.DisplayName : x.LegalName,
                 x.Profile != null ? x.Profile.ShortName : null, x.Branding != null ? x.Branding.PrimaryColor : null,
                 x.Branding != null ? x.Branding.SecondaryColor : null, x.Profile != null ? x.Profile.Description : null,
-                x.Profile != null ? x.Profile.WebsiteUrl : null, x.Profile != null ? x.Profile.ContactEmail : null,
+                x.Profile != null ? x.Profile.ContactEmail : null,
                 x.Profile != null ? x.Profile.ContactPhone : null, x.Profile != null ? x.Profile.AddressText : null, null))
             .SingleOrDefaultAsync(ct);
         return site is null ? null : site with { Landing = await GetLandingAsync(site.TenantId, ct) };

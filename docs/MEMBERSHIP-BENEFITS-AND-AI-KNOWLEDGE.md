@@ -31,7 +31,7 @@ Tên, đơn vị, cấu hình đếm, mặc định và hạn mức không đư�
 
 Company sở hữu metadata vì Company đang xác thực owner/membership và là caller của assistant. AI giữ nội dung trích xuất, chunks và vector; không giữ file gốc.
 
-- Chỉ AA quản lý tài liệu và thông báo AI của hiệp hội mình. Danh mục loại tài liệu và thông báo mặc định là dữ liệu tham chiếu hệ thống; không còn trang/API quản lý chúng ở SA.
+- Chỉ AA quản lý tài liệu và thông báo AI của hiệp hội mình. Tài liệu chỉ gồm tên và file (không phân loại). Thông báo mặc định là dữ liệu tham chiếu hệ thống; không có trang/API quản lý ở SA.
 - AA tải TXT/DOCX theo giới hạn API: mặc định 1 tài liệu ACTIVE/PROCESSING cho mỗi hiệp hội, tối đa 15 trang; thay thế tăng sourceVersion; bật/tắt từng tài liệu. Không tắt cả nguồn của hiệp hội khi tắt một file.
 - AA có thể đặt thông báo riêng cho hiệp hội hoặc quay về mặc định hệ thống.
 - Company stream multipart sang AI bằng khóa máy riêng. Tenant trong JWT phải khớp body; source của tài liệu phải thuộc tenant đó.
@@ -68,6 +68,8 @@ Contract đầy đủ: `contracts/openapi/membership-benefits-knowledge.md`, đ�
 Hai migration này đã có trong lịch sử DB local khi đọc lại. **Lượt tiếp nối không chạy migration hay cấp quyền DB.** Trạng thái "chưa apply" của báo cáo ban đầu đã cũ.
 
 Company thêm 6 bảng: MembershipBenefitDefinition, MembershipPackageVersionBenefit, MembershipBenefitUsage, KnowledgeDocumentCategory, AssociationKnowledgeDocument, AssociationAiPolicy; kèm FK, index và dữ liệu tham chiếu.
+
+Sau đó migration `RemoveKnowledgeDocumentCategory` bỏ bảng KnowledgeDocumentCategory và cột `category` của AssociationKnowledgeDocument: loại tài liệu không được gửi sang AI và không ảnh hưởng câu trả lời.
 
 AI thêm ai_context_embeddings và citations JSONB trên ai_conversation_messages. Revision engagement trước đó vẫn nằm trong chuỗi migration.
 

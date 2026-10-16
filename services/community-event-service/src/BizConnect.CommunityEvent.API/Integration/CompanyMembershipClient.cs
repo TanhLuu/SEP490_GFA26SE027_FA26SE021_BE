@@ -7,7 +7,6 @@ using BizConnect.CommunityEvent.Application.Events;
 using BizConnect.CommunityEvent.Application.Security;
 using BizConnect.CommunityEvent.Application.Voting;
 using BizConnect.Contracts.Company.V1;
-using BizConnect.Contracts.Iam.V1;
 using Grpc.Core;
 using Grpc.Net.Client;
 
@@ -23,7 +22,20 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
     {
         var (usable, memberships) = await OwnedAsync(accountId, companyId, ct);
         var membership = One(memberships.Where(x => x.Tenant == tenantId));
-        return new(tenantId, accountId, companyId, usable, membership?.Id, usable && membership?.Status == "ACTIVE");
+        using var json = await privateClient.ReadAsync(tenantId, "company-membership-service",
+            $"api/internal/community/tenants/{tenantId:D}/companies/{companyId:D}/membership-context", null, ct);
+        try
+        {
+            var data = json.RootElement;
+            var id = data.GetProperty("membershipId");
+            Guid? authoritativeId = id.ValueKind == JsonValueKind.Null ? null : id.GetGuid();
+            if (data.GetProperty("tenantId").GetGuid() != tenantId || data.GetProperty("companyId").GetGuid() != companyId || authoritativeId != membership?.Id)
+                throw new ExternalDependencyUnavailableException();
+            var companyUsable = usable && data.GetProperty("companyUsable").GetBoolean();
+            return new(tenantId, accountId, companyId, companyUsable, authoritativeId, companyUsable && data.GetProperty("activeMembership").GetBoolean());
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
+        { throw new ExternalDependencyUnavailableException(); }
     }
     public async Task<ContentReaderContext> ResolveReaderAsync(Guid tenantId, Guid accountId, Guid? companyId, CancellationToken ct)
     {
@@ -83,71 +95,8 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
     public async Task<bool> ValidateAudiencesAsync(Guid tenantId, IReadOnlyList<AudienceTarget> targets, CancellationToken ct)
     {
         if (targets.Count == 0) return true;
-        if (targets.Count > 200 || targets.Any(x => x.AudienceId == Guid.Empty || x.AudienceType is not ("ACCOUNT" or "COMPANY" or "MEMBERSHIP_PACKAGE"))) throw new ArgumentException("Invalid targets.");
-        var accountIds = targets.Where(x => x.AudienceType == "ACCOUNT").Select(x => x.AudienceId).Distinct().ToArray();
-        var companyTargets = targets.Where(x => x.AudienceType != "ACCOUNT").Select(x => (Type: x.AudienceType, Id: x.AudienceId)).Distinct().ToList();
-        foreach (var accountTargets in accountIds.Chunk(100))
-        {
-            var passedGrpc = false;
-            try
-            {
-                var (endpoint, token) = privateClient.GetGrpcContext(tenantId, "iam-service");
-                using var channel = GrpcChannel.ForAddress(endpoint, new GrpcChannelOptions { HttpClient = http, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(http.MaxResponseContentBufferSize, 1048576) });
-                var grpcClient = new IamAccountService.IamAccountServiceClient(channel);
-                var headers = new Metadata { { "Authorization", $"Bearer {token}" } };
-
-                var req = new ValidateAccountTargetsRequest { TenantId = tenantId.ToString("D") };
-                req.AccountIds.AddRange(accountTargets.Select(x => x.ToString("D")));
-                var res = await grpcClient.ValidateAccountTargetsAsync(req, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
-
-                if (res.Targets.Count != accountTargets.Length)
-                    throw new ExternalDependencyUnavailableException();
-
-                var seen = new HashSet<Guid>();
-                foreach (var x in res.Targets)
-                {
-                    var id = Guid.Parse(x.AccountId);
-                    if (Guid.Parse(x.TenantId) != tenantId || !accountTargets.Contains(id) || !seen.Add(id))
-                        throw new ExternalDependencyUnavailableException();
-                    if (!x.IsUsable) return false;
-                    if (x.TenantScoped) continue;
-                    if (string.IsNullOrWhiteSpace(x.CompanyId)) return false;
-                    var company = Guid.Parse(x.CompanyId);
-                    if (company == Guid.Empty) throw new ExternalDependencyUnavailableException();
-                    companyTargets.Add(("COMPANY", company));
-                }
-                passedGrpc = true;
-            }
-            catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-            {
-                // Fallback to REST
-            }
-        catch (RpcException) { throw new ExternalDependencyUnavailableException(); }
-
-            if (!passedGrpc)
-            {
-                using var json = await privateClient.ReadAsync(tenantId, "iam-service", $"api/internal/community/tenants/{tenantId:D}/account-targets/validate", accountTargets, ct);
-                try
-                {
-                    var data = json.RootElement;
-                    if (data.GetProperty("tenantId").GetGuid() != tenantId) throw new ExternalDependencyUnavailableException();
-                    var accounts = data.GetProperty("accounts");
-                    if (accounts.GetArrayLength() != accountTargets.Length) throw new ExternalDependencyUnavailableException();
-                    var seen = new HashSet<Guid>();
-                    foreach (var x in accounts.EnumerateArray())
-                    {
-                        var id = x.GetProperty("accountId").GetGuid();
-                        if (x.GetProperty("tenantId").GetGuid() != tenantId || !accountTargets.Contains(id) || !seen.Add(id)) throw new ExternalDependencyUnavailableException();
-                        if (!x.GetProperty("isUsable").GetBoolean()) return false;
-                        if (x.GetProperty("tenantScoped").GetBoolean()) continue;
-                        if (x.GetProperty("companyId").ValueKind == JsonValueKind.Null) return false;
-                        var company = x.GetProperty("companyId").GetGuid(); if (company == Guid.Empty) throw new ExternalDependencyUnavailableException();
-                        companyTargets.Add(("COMPANY", company));
-                    }
-                }
-                catch (Exception e) when (Invalid(e)) { throw new ExternalDependencyUnavailableException(); }
-            }
-        }
+        if (targets.Count > 200 || targets.Any(x => x.AudienceId == Guid.Empty || x.AudienceType != "MEMBERSHIP_PACKAGE")) throw new ArgumentException("Invalid targets.");
+        var companyTargets = targets.Select(x => (Type: x.AudienceType, Id: x.AudienceId));
         foreach (var chunk in companyTargets.Distinct().Chunk(100))
         {
             var passedGrpc = false;
@@ -206,7 +155,6 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
     }
     public async Task<IReadOnlyList<Guid>> ResolveEligibleMembershipsAsync(Guid tenantId, VotingEligibilityRequest request, CancellationToken ct)
     {
-        var copy = request.ValidatedCopy();
 
         try
         {
@@ -216,7 +164,6 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
             var headers = new Metadata { { "Authorization", $"Bearer {token}" } };
 
             var req = new CheckVotingEligibilityRequest { TenantId = tenantId.ToString("D") };
-            if (copy.MembershipPackageIds is not null) req.MembershipPackageIds.AddRange(copy.MembershipPackageIds.Select(x => x.ToString("D")));
             var res = await grpcClient.CheckVotingEligibilityAsync(req, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
 
             if (Guid.Parse(res.TenantId) != tenantId) throw new ExternalDependencyUnavailableException();
@@ -228,7 +175,7 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
         {
             // Fallback to REST
             using var json = await privateClient.ReadAsync(tenantId, "company-membership-service", $"api/internal/community/tenants/{tenantId:D}/voting-eligibility",
-                new { membershipPackageIds = copy.MembershipPackageIds }, ct, maxBytes: 524288);
+                new { }, ct, maxBytes: 524288);
             try
             {
                 var data = json.RootElement;

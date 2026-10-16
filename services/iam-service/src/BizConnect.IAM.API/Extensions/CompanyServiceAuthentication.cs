@@ -40,7 +40,7 @@ public sealed class CompanyServiceAuthentication(IOptionsMonitor<AuthenticationS
             ValidateIssuer = true, ValidIssuer = issuer, ValidateAudience = true, ValidAudience = "iam-service",
             ValidateLifetime = true, ClockSkew = TimeSpan.FromSeconds(15), IncludeTokenOnFailedValidation = false
         });
-        var lookup = Request.Path == "/api/internal/company/owner-lookup";
+        var lookup = Request.Path == "/api/internal/company/owner-lookup" || Request.Path == "/api/internal/company/association-admins";
         var requiredScope = lookup ? "iam.company-owner.lookup" : "iam.company-owner.manage";
         if (!result.IsValid || result.SecurityToken is not JsonWebToken token || token.Kid != kid
             || token.Subject != "company-membership-service" || !token.TryGetPayloadValue<string>("service", out var service) || service != token.Subject

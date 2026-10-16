@@ -7,7 +7,7 @@ using BizConnect.CommunityEvent.Domain.Integration;
 namespace BizConnect.CommunityEvent.Application.Events;
 
 // Reusable envelope validation, Inbox deduplication and atomic registration transaction.
-// Only a future authenticated Billing transport may supply these notices; no public ingress.
+// Only the trusted Billing adapter may supply these notices; no public ingress.
 public sealed class EventFeeInboxProcessor(IEventRepository repository, TimeProvider clock)
 {
     public async Task ProcessAsync(EventFeeNotice notice, string expectedKind,

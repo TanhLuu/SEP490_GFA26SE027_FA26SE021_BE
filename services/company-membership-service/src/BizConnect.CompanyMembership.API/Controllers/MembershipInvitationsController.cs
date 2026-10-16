@@ -3,8 +3,6 @@ using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Co
 using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Commands.CancelInvitation;
 using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Commands.CreateInvitation;
 using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Commands.DeclineInvitation;
-using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Queries.GetCompanyInvitation;
-using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Queries.GetTenantInvitation;
 using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Queries.ListCompanyInvitations;
 using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Queries.ListTenantInvitations;
 using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Queries.LookupCompanies;
@@ -20,12 +18,10 @@ namespace BizConnect.CompanyMembership.API.Controllers;
 public sealed class AssociationMembershipInvitationsController(IMediator mediator, MembershipDisplayReader names) : ControllerBase
 {
     [HttpPost] public async Task<ActionResult<MembershipInvitationView>> Create(Guid tenantId, InvitationCreateInput input, CancellationToken ct)
-    { var view = await mediator.Send(new CreateInvitationCommand(tenantId, input), ct); return CreatedAtAction(nameof(Get), new { tenantId, invitationId = view.Invitation.InvitationId }, view); }
+    { var view = await mediator.Send(new CreateInvitationCommand(tenantId, input), ct); return StatusCode(201, view); }
     [HttpGet] public async Task<MembershipPage<MembershipInvitationView>> List(Guid tenantId, CancellationToken ct,
         [FromQuery] MembershipInvitationStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
         await names.InvitationsAsync(await mediator.Send(new ListTenantInvitationsQuery(tenantId, status, page, pageSize), ct), ct);
-    [HttpGet("{invitationId:guid}")] public async Task<MembershipInvitationView> Get(Guid tenantId, Guid invitationId, CancellationToken ct) =>
-        await names.InvitationAsync(await mediator.Send(new GetTenantInvitationQuery(tenantId, invitationId), ct), ct);
     [HttpPost("{invitationId:guid}/cancel")] public Task<MembershipInvitationView> Cancel(Guid tenantId, Guid invitationId,
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] InvitationCommand? input, CancellationToken ct) =>
         mediator.Send(new CancelInvitationCommand(tenantId, invitationId), ct);
@@ -38,8 +34,6 @@ public sealed class BusinessMembershipInvitationsController(IMediator mediator, 
     [HttpGet] public async Task<MembershipPage<MembershipInvitationView>> List(Guid companyId, CancellationToken ct,
         [FromQuery] MembershipInvitationStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
         await names.InvitationsAsync(await mediator.Send(new ListCompanyInvitationsQuery(companyId, status, page, pageSize), ct), ct);
-    [HttpGet("{invitationId:guid}")] public async Task<MembershipInvitationView> Get(Guid companyId, Guid invitationId, CancellationToken ct) =>
-        await names.InvitationAsync(await mediator.Send(new GetCompanyInvitationQuery(companyId, invitationId), ct), ct);
     [HttpPost("{invitationId:guid}/accept")] public Task<InvitationAcceptanceView> Accept(Guid companyId, Guid invitationId,
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] InvitationCommand? input, CancellationToken ct) =>
         mediator.Send(new AcceptInvitationCommand(companyId, invitationId), ct);

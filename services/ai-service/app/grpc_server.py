@@ -134,8 +134,7 @@ class AiInternalServicer(ai_service_pb2_grpc.AiInternalServiceServicer):
                 display_name=request.display_name or None,
                 description=request.description or None,
                 industries=list(request.industries),
-                capabilities=list(request.capabilities),
-                products=list(request.products),
+
             )
             await SyncCompanyMembershipCommandHandler(self.database, self.settings).handle(SyncCompanyMembershipCommand(snapshot))
             return ai_service_pb2.SyncCompanyMembershipResponse(success=True, message="Membership synchronized successfully")

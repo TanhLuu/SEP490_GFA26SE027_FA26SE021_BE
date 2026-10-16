@@ -9,7 +9,6 @@ public sealed class AccountActionToken
     public Guid AccountId { get; set; }
     public AccountActionTokenPurpose Purpose { get; set; }
     public required byte[] TokenHash { get; set; }
-    public string? TargetEmail { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? ConsumedAt { get; set; }
     public DateTimeOffset? InvalidatedAt { get; set; }

@@ -9,10 +9,7 @@ public sealed class IamCompanyOwnerLookup(HttpClient client, JwtIamCompanyOwnerC
     public async Task<IReadOnlyList<CompanyOwnerRecipient>> LookupAsync(Guid tenantId, IReadOnlyList<Guid> companyIds, CancellationToken ct)
     {
         Rules.Require(tenantId != Guid.Empty && companyIds.Count is >= 1 and <= 100, 400, "INVALID_OWNER_LOOKUP");
-        var authority = configuration["IamOwnerProvisioning:AllowedAuthority"];
-        if (string.IsNullOrWhiteSpace(authority) || !Uri.TryCreate(configuration["IamOwnerProvisioning:BaseUrl"], UriKind.Absolute, out var uri) ||
-            uri.Scheme != "https" || !string.Equals(uri.Authority, authority, StringComparison.OrdinalIgnoreCase) || uri.AbsolutePath != "/" ||
-            uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0) throw new BusinessException(503, "IAM_OWNER_DESTINATION_NOT_CONFIGURED");
+        var uri = Destination();
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, "/api/internal/company/owner-lookup"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await credentials.GetLookupAsync(tenantId, ct));
         request.Content = JsonContent.Create(new { tenantId, companyIds });
@@ -28,6 +25,33 @@ public sealed class IamCompanyOwnerLookup(HttpClient client, JwtIamCompanyOwnerC
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new BusinessException(503, "IAM_OWNER_LOOKUP_TIMEOUT"); }
         catch (HttpRequestException) { throw new BusinessException(503, "IAM_OWNER_LOOKUP_UNAVAILABLE"); }
         catch (JsonException) { throw new BusinessException(503, "IAM_OWNER_LOOKUP_INVALID"); }
+    }
+    private Uri Destination()
+    {
+        var authority = configuration["IamOwnerProvisioning:AllowedAuthority"];
+        if (string.IsNullOrWhiteSpace(authority) || !Uri.TryCreate(configuration["IamOwnerProvisioning:BaseUrl"], UriKind.Absolute, out var uri) ||
+            uri.Scheme != "https" || !string.Equals(uri.Authority, authority, StringComparison.OrdinalIgnoreCase) || uri.AbsolutePath != "/" ||
+            uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0) throw new BusinessException(503, "IAM_OWNER_DESTINATION_NOT_CONFIGURED");
+        return uri;
+    }
+    private sealed record Admins(Guid[] AccountIds);
+    public async Task<IReadOnlyList<Guid>> AssociationAdminsAsync(Guid tenantId, CancellationToken ct)
+    {
+        Rules.Require(tenantId != Guid.Empty, 400, "INVALID_OWNER_LOOKUP");
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(Destination(), "/api/internal/company/association-admins"));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await credentials.GetLookupAsync(tenantId, ct));
+        request.Content = JsonContent.Create(new { tenantId });
+        try
+        {
+            using var response = await client.SendAsync(request, ct);
+            Rules.Require(response.IsSuccessStatusCode, 503, "ASSOCIATION_ADMIN_LOOKUP_UNAVAILABLE");
+            var result = await response.Content.ReadFromJsonAsync<Admins>(cancellationToken: ct);
+            Rules.Require(result?.AccountIds is { Length: > 0 and <= 1000 } ids && ids.All(x => x != Guid.Empty), 503, "ASSOCIATION_ADMIN_LOOKUP_INVALID");
+            return result!.AccountIds.Distinct().ToArray();
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new BusinessException(503, "IAM_OWNER_LOOKUP_TIMEOUT"); }
+        catch (HttpRequestException) { throw new BusinessException(503, "ASSOCIATION_ADMIN_LOOKUP_UNAVAILABLE"); }
+        catch (JsonException) { throw new BusinessException(503, "ASSOCIATION_ADMIN_LOOKUP_INVALID"); }
     }
     public void Dispose() => client.Dispose();
 }

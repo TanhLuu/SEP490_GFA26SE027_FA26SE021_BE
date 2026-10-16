@@ -92,9 +92,9 @@ public sealed class InvitationWorkflowTests(PostgreSqlFixture fixture)
             var expired = await Invite(api, s, expiry: DateTimeOffset.UtcNow.AddHours(1)); var id = expired.Invitation.InvitationId;
             await using (var db = database.OpenContext())
             { var tracked = await db.MembershipInvitations.SingleAsync(x => x.InvitationId == id); tracked.ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1); await db.SaveChangesAsync(); }
-            var view = await api.GetAsync<MembershipInvitationView>(Business(s) + "/" + id, s.Owner);
+            var view = Assert.Single((await api.GetAsync<MembershipPage<MembershipInvitationView>>(Business(s) + "?status=EXPIRED", s.Owner)).Items,
+                x => x.Invitation.InvitationId == id);
             Assert.Equal(MembershipInvitationStatus.PENDING, view.Invitation.Status); Assert.Equal(MembershipInvitationStatus.EXPIRED, view.EffectiveStatus);
-            Assert.Contains((await api.GetAsync<MembershipPage<MembershipInvitationView>>(Business(s) + "?status=EXPIRED", s.Owner)).Items, x => x.Invitation.InvitationId == id);
             Assert.DoesNotContain((await api.GetAsync<MembershipPage<MembershipInvitationView>>(Business(s) + "?status=PENDING", s.Owner)).Items, x => x.Invitation.InvitationId == id);
             var result = await api.SendAsync(HttpMethod.Post, (command == "cancel" ? Association(s) : Business(s)) + "/" + id + "/" + command, null, command == "cancel" ? s.Admin : s.Owner, HttpStatusCode.Conflict);
             Assert.Contains("INVITATION_EXPIRED", result);
@@ -113,8 +113,6 @@ public sealed class InvitationWorkflowTests(PostgreSqlFixture fixture)
         var s = await Arrange(database, api); var invitation = await Invite(api, s); var id = invitation.Invitation.InvitationId;
         Assert.Single((await api.GetAsync<MembershipPage<MembershipInvitationView>>(Association(s), s.Admin)).Items);
         Assert.Single((await api.GetAsync<MembershipPage<MembershipInvitationView>>(Business(s), s.Owner)).Items);
-        await api.GetAsync<MembershipInvitationView>(Association(s) + "/" + id, s.Admin);
-        await api.GetAsync<MembershipInvitationView>(Business(s) + "/" + id, s.Owner);
         foreach (var token in new[] { s.SuperAdmin, s.Custom, s.Owner })
         {
             await api.SendAsync(HttpMethod.Get, Association(s), null, token, HttpStatusCode.Forbidden);
@@ -129,10 +127,8 @@ public sealed class InvitationWorkflowTests(PostgreSqlFixture fixture)
         }
         await api.SendAsync(HttpMethod.Get, Association(s), null, null, HttpStatusCode.Unauthorized);
         await api.SendAsync(HttpMethod.Get, s.OtherCatalog + "/membership-invitations", null, s.Admin, HttpStatusCode.Forbidden);
-        await api.SendAsync(HttpMethod.Get, s.OtherCatalog + "/membership-invitations/" + id, null, s.OtherAdmin, HttpStatusCode.NotFound);
         await api.SendAsync(HttpMethod.Post, s.OtherCatalog + "/membership-invitations/" + id + "/cancel", new { }, s.OtherAdmin, HttpStatusCode.NotFound);
         var otherCompany = "/api/companies/" + s.OtherCompany.CompanyId + "/membership-invitations/" + id;
-        await api.SendAsync(HttpMethod.Get, otherCompany, null, s.OtherOwner, HttpStatusCode.NotFound);
         await api.SendAsync(HttpMethod.Post, otherCompany + "/accept", new { }, s.OtherOwner, HttpStatusCode.NotFound);
         await api.SendAsync(HttpMethod.Post, otherCompany + "/decline", new { }, s.OtherOwner, HttpStatusCode.NotFound);
         await api.SendAsync(HttpMethod.Get, Association(s) + "?pageSize=101", null, s.Admin, HttpStatusCode.BadRequest);
@@ -189,7 +185,7 @@ public sealed class InvitationWorkflowTests(PostgreSqlFixture fixture)
         await using (var db = new CompanyMembershipDbContext(options))
         {
             var store = new CompanyStore(db); var actor = new Owner(s.ApplicantId);
-            var applications = new MembershipApplicationService(store, actor, TimeProvider.System, new UnverifiedTargetTenantValidation(), TestDocuments.Shared);
+            var applications = new MembershipApplicationService(store, actor, TimeProvider.System, new VerifiedTargetTenantForInvitationTest(), TestDocuments.Shared);
             var service = new MembershipInvitationService(store, actor, TimeProvider.System, applications, new TestOwnerLookup(), new TestInvitationDelivery());
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.AcceptAsync(s.Company.CompanyId, id, default));
         }
@@ -213,3 +209,6 @@ public sealed class InvitationWorkflowTests(PostgreSqlFixture fixture)
             throw new InvalidOperationException("Controlled failure after SQL writes before transaction commit.");
     }
 }
+
+internal sealed class VerifiedTargetTenantForInvitationTest : ITargetTenantValidation
+{ public Task<TargetTenantState> ValidateAsync(Guid id, CancellationToken ct) => Task.FromResult(TargetTenantState.ACTIVE); }

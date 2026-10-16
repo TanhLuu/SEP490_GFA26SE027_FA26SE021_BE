@@ -30,6 +30,10 @@ public sealed class PaymentApi(TestDatabase database, PayOsFixture transport, Se
             // End-user fixture is controlled, while service JWT verification and PayOS signing use production adapters.
             services.RemoveAll<IBillingIdentityVerifier>(); services.AddSingleton<IBillingIdentityVerifier,TestIdentityVerifier>();
             services.RemoveAll<IPayOsSecretResolver>(); services.AddSingleton<IPayOsSecretResolver>(transport);
+            services.RemoveAll<IPaymentActivityGuard>();
+            services.AddSingleton<IPaymentActivityGuard, ActivePaymentActivity>();
+            services.RemoveAll<ITenantActivityGuard>();
+            services.AddSingleton<ITenantActivityGuard, ActivePaymentActivity>();
             services.RemoveAll<IPayOsClient>();
             services.AddSingleton<IPayOsClient>(new PayOsClient(new HttpClient(transport, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) }, transport));
         });

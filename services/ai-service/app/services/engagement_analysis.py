@@ -88,7 +88,7 @@ class EngagementAnalysisService:
 
         try:
             execution = await self.grounded.execution.execute(augmented, grounding=grounding, prompt=prompt,
-                validator=EngagementAnalysisOutputValidator(self.settings.engagement_max_rationale_chars), success_writer=persist,
+                validator=EngagementAnalysisOutputValidator(self.settings.engagement_max_rationale_chars, vietnamese=True), success_writer=persist,
                 request_identity=request_hash)
         except ExecutionError as failure:
             if failure.code == ErrorCode.IDEMPOTENCY_CONFLICT:

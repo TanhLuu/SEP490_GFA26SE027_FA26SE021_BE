@@ -8,13 +8,15 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class AssociationColorsTests
 {
     private static readonly DateTimeOffset Now = new(2027, 11, 1, 8, 0, 0, TimeSpan.Zero);
 
-    [Fact]
+    [PostgreSqlFact]
     public async Task Business_can_read_only_active_association_colors_without_private_branding_access()
     {
+        using var provider = new PostgreSqlTestScope();
         await using var factory = new PlatformTenantWebApplicationFactory(useRelationalDatabase: true);
         using var business = factory.CreateAuthenticatedClient(role: "BUSINESS_OWNER");
         var active = Guid.NewGuid();
@@ -23,18 +25,28 @@ public sealed class AssociationColorsTests
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-            db.Tenants.AddRange(CreateTenant(active, true), CreateTenant(pending, false), CreateTenant(unbranded, true));
+            var association = CreateTenant(active, true);
+            association.ChangeSubdomain("hoabinh", Now);
+            db.Tenants.AddRange(association, CreateTenant(pending, false), CreateTenant(unbranded, true));
+            db.TenantProfiles.AddRange(new[] { active, pending, unbranded }
+                .Select(id => TenantProfile.CreateInitial(id, "Colors association", null, null, null, null, Now)));
             db.TenantBranding.Add(TenantBranding.Create(active, "private-logo-key", "private-favicon-key", "#123456", "#abcdef", Now));
             await db.SaveChangesAsync();
         }
         using var response = await business.GetAsync($"/api/associations/{active}/colors");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal(new[] { "primaryColor", "secondaryColor", "tenantId" },
+        Assert.Equal(new[] { "displayName", "primaryColor", "secondaryColor", "subdomain", "tenantId" },
             json.RootElement.EnumerateObject().Select(p => p.Name).Order().ToArray());
+        Assert.Equal("hoabinh", json.RootElement.GetProperty("subdomain").GetString());
+        Assert.Equal("Colors association", json.RootElement.GetProperty("displayName").GetString());
         Assert.Equal("#123456", json.RootElement.GetProperty("primaryColor").GetString());
         using var defaults = JsonDocument.Parse(await business.GetStringAsync($"/api/associations/{unbranded}/colors"));
         Assert.Equal(JsonValueKind.Null, defaults.RootElement.GetProperty("primaryColor").ValueKind);
+        Assert.Equal(JsonValueKind.Null, defaults.RootElement.GetProperty("subdomain").ValueKind);
+        using var staff = factory.CreateAuthenticatedClient(tenantId: active, role: "EVENT_READER",
+            permissions: ["COMMUNITY_EVENT_READ"]);
+        Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync($"/api/associations/{active}/colors")).StatusCode);
         foreach (var id in new[] { pending, Guid.NewGuid() })
             Assert.Equal(HttpStatusCode.NotFound, (await business.GetAsync($"/api/associations/{id}/colors")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await business.GetAsync($"/api/tenants/{active}/branding")).StatusCode);
@@ -42,9 +54,10 @@ public sealed class AssociationColorsTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync($"/api/associations/{active}/colors")).StatusCode);
     }
 
-    [Fact]
+    [PostgreSqlFact]
     public async Task Branding_validates_colors_preserves_authorization_and_can_restore_default_colors()
     {
+        using var provider = new PostgreSqlTestScope();
         await using var factory = new PlatformTenantWebApplicationFactory(useRelationalDatabase: true);
         factory.Clock.SetUtcNow(Now);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
@@ -67,9 +80,10 @@ public sealed class AssociationColorsTests
         Assert.Equal(JsonValueKind.Null, cleared.RootElement.GetProperty("primaryColor").ValueKind);
     }
 
-    [Fact]
+    [PostgreSqlFact]
     public async Task Removed_export_routes_and_storage_are_unavailable_and_closed_colors_are_not_exposed()
     {
+        using var provider = new PostgreSqlTestScope();
         await using var factory = new PlatformTenantWebApplicationFactory(useRelationalDatabase: true);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
         var id = Guid.NewGuid();

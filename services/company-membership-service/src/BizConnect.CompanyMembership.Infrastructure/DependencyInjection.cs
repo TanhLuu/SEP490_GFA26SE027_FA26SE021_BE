@@ -25,6 +25,7 @@ public static class DependencyInjection
                 provider.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>()?.HttpContext?.Request.Headers["X-Correlation-ID"].ToString()));
         services.AddSingleton<Application.Business.IDocumentStorage, Business.DevelopmentDocumentStorage>();
         services.AddScoped<Application.Features.Community.Queries.ICommunityLookupReader, Business.CommunityLookupReader>();
+        services.AddScoped<Application.Features.Community.Queries.ICommunityParticipantDirectory, Business.CommunityParticipantDirectory>();
         services.AddScoped<Application.Business.IAiMembershipSnapshotSource, Business.AiMembershipSnapshotSource>();
         services.AddScoped<Application.Business.IAiAssistantClient>(provider =>
             new Business.AiAssistantClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
@@ -91,7 +92,7 @@ public static class DependencyInjection
             new Business.BillingMembershipFeeClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 262144 },
             provider.GetRequiredService<Application.Business.IBillingCallCredentials>(), configuration["BillingApi:BaseUrl"], configuration["BillingApi:AllowedAuthority"]));
-        services.AddSingleton<Application.Business.ITargetTenantValidation, Identity.UnverifiedTargetTenantValidation>();
+        services.AddScoped<Application.Business.ITargetTenantValidation, Identity.PlatformTargetTenantValidation>();
         services.AddSingleton<Application.Business.IIamIdentity>(_ =>
             new Identity.IamHttpIdentity(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 262144 }, configuration["IamApi:BaseUrl"], configuration));

@@ -17,11 +17,11 @@ public sealed class MerchantConfigurationTests
         ["CredentialEncryption:CurrentKeyVersion"] = "unit-v1",
         ["CredentialEncryption:Keys:unit-v1"] = Convert.ToBase64String(Enumerable.Repeat((byte)31, 32).ToArray())
     }).Build());
-    private static MerchantConfigurationService Service(Store store, string role = "SUPER_ADMIN", Guid? tenant = null, IMerchantConnectionProbe? probe = null)
+    private static MerchantConfigurationService Service(Store store, string role = "SUPER_ADMIN", Guid? tenant = null)
     {
         var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(), role, "SYSTEM",
             role == "SUPER_ADMIN" ? "PLATFORM" : role == "BUSINESS_OWNER" ? "COMPANY" : "TENANT", tenant));
-        return new(actor, store, Cipher(), TimeProvider.System, probe);
+        return new(actor, store, Cipher(), TimeProvider.System);
     }
     private static MerchantConfigurationInput Merchant(Guid? version = null) => new() {
         MerchantId = "merchant-a", ApiKey = "fixture-api", ChecksumKey = "fixture-checksum", ExpectedVersion = version
@@ -63,6 +63,12 @@ public sealed class MerchantConfigurationTests
             MerchantId = "client-b", ApiKey = "fixture-api-b", ChecksumKey = "fixture-checksum-b", ExpectedVersion = first.Version
         }), default);
         Assert.NotEqual(first.TenantPaymentConfigurationId, next.TenantPaymentConfigurationId);
+        Assert.Equal(ActiveStatus.INACTIVE, next.TenantConfiguration!.Status);
+        Assert.False(next.TenantConfiguration.IsDefault);
+        Assert.Equal("client-a", next.ReceivingConfiguration!.MerchantId);
+        var read = await service.Handle(new GetMerchantConfigurationQuery(store.PayOs, Tenant), default);
+        Assert.Equal(next.TenantConfiguration, read.TenantConfiguration);
+        Assert.Equal(next.ReceivingConfiguration, read.ReceivingConfiguration);
         Assert.Equal("client-a", config.DestinationReference); Assert.True(config.IsDefault);
         Assert.Equal(ActiveStatus.INACTIVE, store.Configurations.Single(x => x.TenantPaymentConfigurationId == next.TenantPaymentConfigurationId).Status);
         var source = new MerchantCredentialSource(store, Cipher());
@@ -140,63 +146,44 @@ public sealed class MerchantConfigurationTests
         await source.AuthorizeLegacyTenantAsync("secret://fixture/legacy",PaymentProvider.PAYOS,Tenant,default);
     }
     [Fact]
-    public async Task TestConnection_UsesSavedEncryptedKeys_DoesNotRotateOrActivate()
-    {
-        var store = new Store(); var probe = new Probe(); var service = Service(store, "ASSOCIATION_ADMIN", Tenant, probe);
-        var saved = await service.Handle(new SaveMerchantConfigurationCommand(store.PayOs, Tenant, Merchant()), default);
-        var result = await service.Handle(new TestMerchantConnectionCommand(store.PayOs, Tenant, saved.Version), default);
-        Assert.True(result.Connected); Assert.False(result.CredentialsVerified);
-        Assert.Equal(PaymentProvider.PAYOS, probe.Provider); Assert.Equal("merchant-a", probe.Merchant);
-        Assert.Equal("fixture-checksum", probe.Keys!.ChecksumKey); Assert.Single(store.Credentials);
-        Assert.True(store.Credentials.Single().IsCurrent);
-        Assert.Equal(ActiveStatus.INACTIVE, store.Configurations.Single().Status); Assert.False(store.Configurations.Single().IsDefault);
-    }
-    [Fact]
-    public async Task TestConnection_RequiresSavedConfigurationAndMatchingVersion()
-    {
-        var store = new Store(); var probe = new Probe(); var service = Service(store, probe: probe);
-        Assert.Equal("MERCHANT_CREDENTIAL_NOT_AVAILABLE", (await Assert.ThrowsAsync<BillingException>(() =>
-            service.Handle(new TestMerchantConnectionCommand(store.PayOs, null, null), default))).Code);
-        await service.Handle(new SaveMerchantConfigurationCommand(store.PayOs, null, Merchant()), default);
-        Assert.Equal("MERCHANT_CONFIGURATION_CHANGED", (await Assert.ThrowsAsync<BillingException>(() =>
-            service.Handle(new TestMerchantConnectionCommand(store.PayOs, null, Guid.NewGuid()), default))).Code);
-        Assert.Null(probe.Keys);
-    }
-    [Theory]
-    [InlineData("BUSINESS_OWNER")]
-    [InlineData("ASSOCIATION_ADMIN")]
-    public async Task TestConnection_PlatformDeniedBeforeStoreOrProvider(string role)
-    {
-        var store = new Store(); var probe = new Probe(); var service = Service(store, role, Tenant, probe);
-        Assert.Equal(403, (await Assert.ThrowsAsync<BillingException>(() =>
-            service.Handle(new TestMerchantConnectionCommand(store.PayOs, null, null), default))).Status);
-        Assert.Equal(0, store.Reads); Assert.Null(probe.Keys);
-    }
-    [Fact]
-    public async Task TestConnection_ForeignTenantDeniedBeforeStoreOrProvider()
-    {
-        var store = new Store(); var probe = new Probe(); var service = Service(store, "ASSOCIATION_ADMIN", Tenant, probe);
-        Assert.Equal(403, (await Assert.ThrowsAsync<BillingException>(() =>
-            service.Handle(new TestMerchantConnectionCommand(store.PayOs, Guid.NewGuid(), null), default))).Status);
-        Assert.Equal(0, store.Reads); Assert.Null(probe.Keys);
-    }
-    [Fact]
-    public async Task SavedAndTestedMerchants_RegisterTheWebhookAfterCommit_AndAFailedRegistrationKeepsTheKeys()
+    public async Task SavedMerchants_RegisterTheWebhookAfterCommit_AndResaveRetriesAfterFailure()
     {
         var store = new Store(); var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(), "SUPER_ADMIN", "SYSTEM", "PLATFORM", null));
         var webhooks = new Webhooks(store) { Result = WebhookRegistration.Rejected };
-        var service = new MerchantConfigurationService(actor, store, Cipher(), TimeProvider.System, new Probe(), webhooks);
+        var service = new MerchantConfigurationService(actor, store, Cipher(), TimeProvider.System, webhooks);
         var saved = await service.Handle(new SaveMerchantConfigurationCommand(store.PayOs, null, Merchant()), default);
         Assert.Equal(WebhookRegistration.Rejected, saved.WebhookStatus);
         Assert.Equal((PaymentProvider.PAYOS, "merchant-a", "fixture-api", 1), (webhooks.Provider, webhooks.Merchant, webhooks.Keys!.ApiKey, webhooks.SavedCredentials));
         Assert.True(store.Credentials.Single().IsCurrent);
 
         webhooks.Result = WebhookRegistration.Registered;
-        var tested = await service.Handle(new TestMerchantConnectionCommand(store.PayOs, null, saved.Version), default);
-        Assert.Equal(WebhookRegistration.Registered, tested.WebhookStatus);
+        var retried = await service.Handle(new SaveMerchantConfigurationCommand(store.PayOs, null,
+            new() { MerchantId = "merchant-a", ExpectedVersion = saved.Version }), default);
+        Assert.Equal(WebhookRegistration.Registered, retried.WebhookStatus);
+        Assert.Equal("fixture-checksum", Cipher().Unprotect(store.Credentials.Single(x => x.IsCurrent)).ChecksumKey);
         Assert.Equal(2, webhooks.Calls);
         Assert.Equal(WebhookRegistration.NotConfigured,
-            (await Service(store).Handle(new SaveMerchantConfigurationCommand(store.PayOs, null, Merchant(saved.Version)), default)).WebhookStatus);
+            (await Service(store).Handle(new SaveMerchantConfigurationCommand(store.PayOs, null, Merchant(retried.Version)), default)).WebhookStatus);
+    }
+    [Fact]
+    public async Task Receiving_state_excludes_inactive_history_and_other_tenants()
+    {
+        var store = new Store();
+        store.Configurations.Add(new() { TenantPaymentConfigurationId = Guid.NewGuid(), TenantId = Tenant,
+            PaymentChannelId = store.PayOs, DestinationReference = "historical-demo", Status = ActiveStatus.INACTIVE });
+        store.Configurations.Add(new() { TenantPaymentConfigurationId = Guid.NewGuid(), TenantId = Guid.NewGuid(),
+            PaymentChannelId = store.PayOs, DestinationReference = "foreign-account", Status = ActiveStatus.ACTIVE, IsDefault = true });
+        var view = await Service(store, "ASSOCIATION_ADMIN", Tenant).Handle(new GetMerchantConfigurationQuery(store.PayOs, Tenant), default);
+        Assert.False(view.CredentialConfigured); Assert.Null(view.TenantConfiguration); Assert.Null(view.ReceivingConfiguration);
+        Assert.DoesNotContain("historical-demo", JsonSerializer.Serialize(view));
+        Assert.DoesNotContain("foreign-account", JsonSerializer.Serialize(view));
+    }
+    [Fact]
+    public async Task Platform_merchant_does_not_include_tenant_receiving_state()
+    {
+        var store = new Store();
+        var view = await Service(store).Handle(new SaveMerchantConfigurationCommand(store.PayOs, null, Merchant()), default);
+        Assert.Null(view.TenantConfiguration); Assert.Null(view.ReceivingConfiguration);
     }
     private sealed class Webhooks(Store store) : IWebhookRegistrar
     {
@@ -211,14 +198,6 @@ public sealed class MerchantConfigurationTests
             Calls++; SavedCredentials = store.Credentials.Count; Provider = provider; Merchant = merchant; Keys = keys;
             return Task.FromResult(Result);
         }
-    }
-    private sealed class Probe : IMerchantConnectionProbe
-    {
-        public MerchantSecrets? Keys { get; private set; }
-        public PaymentProvider Provider { get; private set; }
-        public string? Merchant { get; private set; }
-        public Task<bool> TestAsync(PaymentProvider provider, string merchant, MerchantSecrets keys, CancellationToken ct)
-        { Provider = provider; Merchant = merchant; Keys = keys; return Task.FromResult(false); }
     }
     private sealed class Store : IMerchantStore
     {
@@ -235,6 +214,8 @@ public sealed class MerchantConfigurationTests
         public Task<MerchantCredential?> CurrentPlatformAsync(PaymentProvider p, CancellationToken ct) => Task.FromResult(Credentials.SingleOrDefault(x => x.ScopeType == "PLATFORM" && x.ProviderCode == p && x.IsCurrent));
         public Task<MerchantCredential?> FindAsync(Guid id, CancellationToken ct) => Task.FromResult(Credentials.SingleOrDefault(x => x.MerchantCredentialId == id));
         public Task<TenantPaymentConfiguration?> ConfigurationAsync(Guid id, Guid tenant, CancellationToken ct) => Task.FromResult(Configurations.SingleOrDefault(x => x.TenantPaymentConfigurationId == id && x.TenantId == tenant));
+        public Task<TenantPaymentConfiguration?> DefaultForTenantAsync(Guid tenant, CancellationToken ct) =>
+            Task.FromResult(Configurations.SingleOrDefault(x => x.TenantId == tenant && x.IsDefault && x.Status == ActiveStatus.ACTIVE));
         public void Add(MerchantCredential c) => Credentials.Add(c);
         public void Add(TenantPaymentConfiguration c) => Configurations.Add(c);
         public Task SaveAsync(CancellationToken ct) => Task.CompletedTask;

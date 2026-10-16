@@ -1,0 +1,132 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using BizConnect.PlatformTenant.Application.Support;
+using BizConnect.PlatformTenant.Domain.Entities;
+using BizConnect.PlatformTenant.Domain.Enums;
+using BizConnect.PlatformTenant.Infrastructure.Persistence;
+using BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace BizConnect.PlatformTenant.Infrastructure.Identity;
+
+public sealed class SupportNoticeDispatcher(PlatformTenantDbContext db, PlatformMachineClient machine, IHttpClientFactory clients,
+    IConfiguration config, IHostEnvironment environment, TimeProvider clock)
+{
+    public async Task<bool> SendOneAsync(CancellationToken ct)
+    {
+        if (!Uri.TryCreate(config["NotificationSupport:BaseUrl"], UriKind.Absolute, out var address)) return false;
+        if (address.Scheme != "https" && !(environment.IsDevelopment() && address.Scheme == "http" && address.IsLoopback))
+            throw new InvalidOperationException("Support notification destination must use HTTPS.");
+        if (!string.IsNullOrEmpty(address.UserInfo) || address.Query.Length > 0 || address.Fragment.Length > 0)
+            throw new InvalidOperationException("Invalid support notification destination.");
+        if (!string.Equals(address.Authority,config["NotificationSupport:AllowedAuthority"],StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Support notification authority is not allowed.");
+        var now = clock.GetUtcNow();
+        OutboxMessage? notice;
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            notice = await db.OutboxMessages.FromSqlInterpolated($"""
+                SELECT * FROM outbox_messages WHERE event_type IN ({SupportConversationRepository.NoticeEvent}, {"platform.tenant.status_changed.v1"})
+                AND (status='PENDING' OR (status='FAILED' AND next_attempt_at <= {now}))
+                AND (lease_until IS NULL OR lease_until <= {now}) ORDER BY occurred_at,event_id
+                LIMIT 1 FOR UPDATE SKIP LOCKED
+                """).SingleOrDefaultAsync(ct);
+            if (notice is null) return false;
+            notice.Claim(Guid.NewGuid(),now,TimeSpan.FromSeconds(180));
+            await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
+        }
+        var token = notice.ClaimToken;
+        string? error = null;
+        try
+        {
+            object payload;
+            if (notice.EventType == "platform.tenant.status_changed.v1")
+            {
+                var fact = JsonSerializer.Deserialize<TenantFact>(notice.Payload, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                    ?? throw new InvalidOperationException();
+                if (fact.TenantId == Guid.Empty || fact.Status is not ("ACTIVE" or "SUSPENDED") || string.IsNullOrWhiteSpace(fact.Reason))
+                    throw new InvalidOperationException();
+                var recipients = await machine.SendAsync("Iam", HttpMethod.Get,
+                    $"api/internal/platform-tenant/support-recipients?tenantId={fact.TenantId:D}&side=AA",
+                    fact.TenantId, "iam.tenant-access.manage", null, ct);
+                var ids = recipients.GetProperty("accountIds").EnumerateArray().Select(x => x.GetGuid()).Distinct().ToArray();
+                if (ids.Length is < 1 or > 1000) throw new InvalidOperationException();
+                payload = new { EventId = notice.EventId, TopicCode = "TENANT_STATUS_CHANGED", TenantId = fact.TenantId,
+                    Title = fact.Status == "SUSPENDED" ? "Hiệp hội đang tạm đình chỉ" : "Hiệp hội được khôi phục hoạt động",
+                    Body = $"Lý do: {fact.Reason}. Mở trang hiệp hội để xem thông tin và gửi hỗ trợ.",
+                    ObjectType = "TENANT", ObjectId = fact.TenantId, RecipientAccountIds = ids };
+            }
+            else
+            {
+                var fact = JsonSerializer.Deserialize<Fact>(notice.Payload) ?? throw new InvalidOperationException();
+                Guid[] ids;
+                if (fact.CompanyId is { } company && fact.Side == "AA")
+                    ids = [fact.RequesterAccountId ?? throw new InvalidOperationException()]; // The business owner who asked.
+                else
+                {
+                    // The service token is bound to the subject: the association, or the requesting company for platform recipients.
+                    var subject = fact.TenantId ?? fact.CompanyId ?? throw new InvalidOperationException();
+                    var query = fact.TenantId is { } tenant ? $"tenantId={tenant:D}" : $"companyId={subject:D}";
+                    var recipients = await machine.SendAsync("Iam",HttpMethod.Get,
+                        $"api/internal/platform-tenant/support-recipients?{query}&side={fact.Side}",subject,"iam.tenant-access.manage",null,ct);
+                    ids = recipients.GetProperty("accountIds").EnumerateArray().Select(x => x.GetGuid()).Distinct().ToArray();
+                }
+                if (ids.Length is < 1 or > 1000) throw new InvalidOperationException();
+                var activity = await db.SupportMessages.AsNoTracking().SingleAsync(x => x.MessageId == fact.MessageId && x.SupportRequestId == fact.RequestId,ct);
+                payload = new { EventId=notice.EventId,TopicCode="SUPPORT_UPDATED",TenantId=fact.TenantId,
+                    Title=activity.Kind switch { "CREATED"=>"Có yêu cầu hỗ trợ mới", "REMINDER"=>"Nhắc xác nhận kết quả hỗ trợ",
+                        "AUTO_CLOSED"=>"Yêu cầu hỗ trợ đã tự đóng", "RESOLVE"=>"Yêu cầu hỗ trợ đã được giải quyết", _=>"Yêu cầu hỗ trợ có cập nhật" },
+                    Body="Mở yêu cầu hỗ trợ để xem nội dung và phản hồi.",ObjectType="SUPPORT_REQUEST",ObjectId=fact.RequestId,RecipientAccountIds=ids };
+            }
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(address, "api/internal/notifications/in-app"));
+            request.Headers.Add("X-Platform-Delivery-KeyId", config["NotificationSupport:KeyId"]);
+            request.Headers.Add("X-Platform-Delivery-Credential", config["NotificationSupport:Credential"]);
+            request.Content = JsonContent.Create(payload);
+            using var response = await clients.CreateClient("SupportNotifications").SendAsync(request,ct);
+            if (!response.IsSuccessStatusCode) throw new HttpRequestException();
+        }
+        catch (OperationCanceledException) when(ct.IsCancellationRequested) { throw; }
+        catch { error = "SUPPORT_NOTIFICATION_UNAVAILABLE"; }
+        now = clock.GetUtcNow();
+        var owned = db.OutboxMessages.Where(x => x.EventId == notice.EventId && x.ClaimToken == token && x.LeaseUntil > now);
+        if (error is null) await owned.ExecuteUpdateAsync(s => s.SetProperty(x=>x.Status,OutboxMessageStatus.PUBLISHED)
+            .SetProperty(x=>x.PublishedAt,now).SetProperty(x=>x.ClaimToken,(Guid?)null).SetProperty(x=>x.LeaseUntil,(DateTimeOffset?)null)
+            .SetProperty(x=>x.NextAttemptAt,(DateTimeOffset?)null).SetProperty(x=>x.LastError,(string?)null),ct);
+        else await owned.ExecuteUpdateAsync(s => s.SetProperty(x=>x.Status,OutboxMessageStatus.FAILED)
+            .SetProperty(x=>x.RetryCount,x=>x.RetryCount+1).SetProperty(x=>x.LastError,error)
+            .SetProperty(x=>x.NextAttemptAt,(DateTimeOffset?)now.AddMinutes(Math.Min(60,1+notice.RetryCount*2)))
+            .SetProperty(x=>x.ClaimToken,(Guid?)null).SetProperty(x=>x.LeaseUntil,(DateTimeOffset?)null),ct);
+        db.ChangeTracker.Clear(); return true;
+    }
+    private sealed record TenantFact(Guid TenantId, string Status, string Reason);
+    private sealed record Fact(Guid? TenantId,Guid RequestId,Guid MessageId,string Side,Guid? CompanyId = null,Guid? RequesterAccountId = null);
+}
+
+public sealed class SupportWorkflowWorker(IServiceScopeFactory scopes, IConfiguration config, TimeProvider clock, ILogger<SupportWorkflowWorker> log) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        if (!config.GetValue("SupportWorkflow:Enabled",true)) return;
+        var nextScan = DateTimeOffset.MinValue;
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                using var scope = scopes.CreateScope();
+                if (clock.GetUtcNow() >= nextScan)
+                {
+                    await scope.ServiceProvider.GetRequiredService<ISupportConversationRepository>().MaintainAsync(clock.GetUtcNow(),ct);
+                    nextScan = clock.GetUtcNow().AddMinutes(5);
+                }
+                await scope.ServiceProvider.GetRequiredService<SupportNoticeDispatcher>().SendOneAsync(ct);
+            }
+            catch (OperationCanceledException) when(ct.IsCancellationRequested) { return; }
+            catch { log.LogWarning("Support workflow cycle failed; committed notices remain available for retry."); }
+            try { await Task.Delay(TimeSpan.FromSeconds(5),ct); } catch(OperationCanceledException) when(ct.IsCancellationRequested) { return; }
+        }
+    }
+}

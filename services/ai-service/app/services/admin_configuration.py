@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app.api.dependencies.service_auth import BoundaryError
 from app.db.base import utc_now
 from app.models.entitlement import AiEntitlementProjection
-from app.models import AiExecution, AiModel, AiProvider, AiTenantConfiguration
+from app.models import AiExecution, AiModel, AiProvider
 from app.providers.registry import descriptor, list_descriptors
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.model_selector import validate_base_url
@@ -50,15 +50,13 @@ class AdminConfiguration:
                     if referenced:
                         raise BoundaryError("AI_ADMIN_PROVIDER_HAS_MODELS", 409)
                     historical = exists().where(AiExecution.provider_id == provider.id)
-                    legacy = exists().where(AiTenantConfiguration.default_provider_id == provider.id)
                 else:
                     row = await session.scalar(select(AiModel).where(AiModel.provider_id == provider.id, AiModel.code == model_code).with_for_update())
                     if row is None:
                         raise BoundaryError("AI_ADMIN_MODEL_NOT_FOUND", 404)
                     policy["model_code"] = model_code
                     historical = exists().where(AiExecution.model_id == row.id)
-                    legacy = exists().where(AiTenantConfiguration.default_model_id == row.id)
-                if await session.scalar(select(historical | legacy)):
+                if await session.scalar(select(historical)):
                     raise BoundaryError("AI_ADMIN_RESOURCE_IN_USE", 409)
                 if await session.scalar(select(exists().where(AiEntitlementProjection.ai_models.contains([policy])))):
                     raise BoundaryError("AI_ADMIN_PACKAGE_REFERENCE", 409)

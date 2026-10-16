@@ -47,7 +47,8 @@ message ValidateMembershipTargetsResponse {
 
 message CheckVotingEligibilityRequest {
   string tenant_id = 1;
-  repeated string membership_package_ids = 2;
+  reserved 2;
+  reserved "membership_package_ids";
 }
 
 message VotingEligibilityResponse {

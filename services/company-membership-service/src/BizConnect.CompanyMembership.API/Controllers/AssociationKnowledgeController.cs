@@ -11,7 +11,6 @@ namespace BizConnect.CompanyMembership.API.Controllers;
 public sealed class KnowledgeUploadInput
 {
     [Required, StringLength(256)] public string Title { get; init; } = "";
-    [Required, StringLength(80)] public string Category { get; init; } = "";
     public long? Version { get; init; }
     [Required] public IFormFile File { get; init; } = null!;
 }
@@ -43,14 +42,14 @@ public sealed class AssociationKnowledgeController(AssociationKnowledgeService k
     public async Task<AssociationKnowledgeDocument> Upload([FromQuery] Guid tenantId, [FromForm] KnowledgeUploadInput input, CancellationToken ct)
     {
         await using var stream = input.File.OpenReadStream();
-        return await knowledge.UploadAsync(tenantId, null, null, input.Title, input.Category, input.File.FileName,
+        return await knowledge.UploadAsync(tenantId, null, null, input.Title, input.File.FileName,
             input.File.ContentType, input.File.Length, stream, ct);
     }
     [HttpPost("{documentId:guid}/versions"), ServiceFilter(typeof(KnowledgeUploadBudget))]
     public async Task<AssociationKnowledgeDocument> Replace(Guid documentId, [FromQuery] Guid tenantId, [FromForm] KnowledgeUploadInput input, CancellationToken ct)
     {
         await using var stream = input.File.OpenReadStream();
-        return await knowledge.UploadAsync(tenantId, documentId, input.Version, input.Title, input.Category, input.File.FileName,
+        return await knowledge.UploadAsync(tenantId, documentId, input.Version, input.Title, input.File.FileName,
             input.File.ContentType, input.File.Length, stream, ct);
     }
     [HttpPost("{documentId:guid}/activate")] public Task<AssociationKnowledgeDocument> Activate(Guid documentId, [FromQuery] Guid tenantId, VersionCommand input, CancellationToken ct) =>
@@ -62,8 +61,6 @@ public sealed class AssociationKnowledgeController(AssociationKnowledgeService k
 [ApiController, Authorize, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AssociationKnowledgeConfigurationController(AssociationKnowledgeService knowledge) : ControllerBase
 {
-    [HttpGet("api/association/knowledge-document-categories")]
-    public Task<IReadOnlyList<KnowledgeDocumentCategory>> Categories([FromQuery] Guid tenantId, CancellationToken ct) => knowledge.CategoriesAsync(tenantId, ct);
     [HttpGet("api/association/ai-policy")] public Task<AiPolicyView> Policy([FromQuery] Guid tenantId, CancellationToken ct) => knowledge.PolicyAsync(tenantId, null, ct);
     [HttpPut("api/association/ai-policy")] public Task<AiPolicyView> SavePolicy([FromQuery] Guid tenantId, AiPolicyInput input, CancellationToken ct) => knowledge.SavePolicyAsync(tenantId, input, ct);
     [HttpDelete("api/association/ai-policy")] public Task<bool> Reset([FromQuery] Guid tenantId, VersionCommand input, CancellationToken ct) =>

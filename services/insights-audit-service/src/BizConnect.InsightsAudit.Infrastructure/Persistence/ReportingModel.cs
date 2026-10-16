@@ -100,20 +100,6 @@ public static class ReportingModel
         inboxMessage.Property(x => x.Status).HasColumnName("status").HasMaxLength(200).IsRequired();
         inboxMessage.Property(x => x.RetryCount).HasColumnName("retry_count");
         inboxMessage.Property(x => x.LastError).HasColumnName("last_error").HasMaxLength(200);
-        var outboxMessage = m.Entity<OutboxMessage>();
-        outboxMessage.ToTable("OutboxMessage");
-        outboxMessage.HasKey(x => x.EventId);
-        outboxMessage.Property(x => x.EventId).HasColumnName("event_id");
-        outboxMessage.Property(x => x.EventType).HasColumnName("event_type").HasMaxLength(200).IsRequired();
-        outboxMessage.Property(x => x.AggregateType).HasColumnName("aggregate_type").HasMaxLength(200);
-        outboxMessage.Property(x => x.AggregateId).HasColumnName("aggregate_id");
-        outboxMessage.Property(x => x.PayloadVersion).HasColumnName("payload_version");
-        outboxMessage.Property(x => x.Payload).HasColumnName("payload").HasColumnType("jsonb").IsRequired();
-        outboxMessage.Property(x => x.OccurredAt).HasColumnName("occurred_at");
-        outboxMessage.Property(x => x.PublishedAt).HasColumnName("published_at");
-        outboxMessage.Property(x => x.Status).HasColumnName("status").HasMaxLength(200).IsRequired();
-        outboxMessage.Property(x => x.RetryCount).HasColumnName("retry_count");
-        outboxMessage.Property(x => x.LastError).HasColumnName("last_error").HasMaxLength(200);
         auditEvent.HasIndex(x => new { x.TenantId, x.OccurredAt });
         auditEvent.HasIndex(x => new { x.Category, x.OccurredAt });
         auditEvent.HasIndex(x => x.CorrelationId);
@@ -128,7 +114,6 @@ public static class ReportingModel
         auditExportJob.HasIndex(x => new { x.TenantId, x.RequestedByAccountId, x.RequestedAt });
         auditExportJob.HasIndex(x => x.Status);
         inboxMessage.HasIndex(x => new { x.ProducerService, x.OccurredAt });
-        outboxMessage.HasIndex(x => new { x.Status, x.OccurredAt });
         auditEvent.ToTable("AuditEvent", t => {
             t.HasCheckConstraint("ck_audit_category", "category IN ('SECURITY','BUSINESS','ADMIN','PAYMENT','PRIVILEGED_ACCESS')");
             t.HasCheckConstraint("ck_audit_actor", "actor_type IN ('ACCOUNT','SYSTEM','PROVIDER')");
@@ -157,6 +142,5 @@ public static class ReportingModel
             t.HasCheckConstraint("ck_audit_export_ready", "status <> 'READY' OR (object_key IS NOT NULL AND completed_at IS NOT NULL AND expires_at IS NOT NULL AND expires_at > completed_at)");
         });
         inboxMessage.ToTable("InboxMessage", t => {t.HasCheckConstraint("ck_inbox_status", "status IN ('PENDING','PROCESSED','FAILED')");t.HasCheckConstraint("ck_inbox_retry", "retry_count >= 0 AND payload_version >= 1");});
-        outboxMessage.ToTable("OutboxMessage", t => {t.HasCheckConstraint("ck_outbox_status", "status IN ('PENDING','PUBLISHED','FAILED')");t.HasCheckConstraint("ck_outbox_retry", "retry_count >= 0 AND payload_version >= 1");});
     }
 }

@@ -216,7 +216,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
             message with { EventId = Guid.NewGuid(), Payload = "{malformed}" }, message with { EventId = Guid.NewGuid(), Payload = "{}" },
             message with { EventId = Guid.NewGuid(), Payload = null! }, message with { EventId = Guid.NewGuid(), Payload = " " },
             message with { EventId = Guid.NewGuid(), Payload = message.Payload.TrimEnd('}') + ",\"unknown\":\"rejected\"}" } }) Assert.False((await Handle(db, billing, bad)).Processed);
-        foreach (var status in new[] { "PARTIALLY_PAID", "ISSUED", "OVERDUE", "VOID" }) Assert.True((await Handle(db, billing, Event(approved.Membership, status))).Processed);
+        foreach (var status in new[] { "PARTIALLY_PAID", "ISSUED", "VOID" }) Assert.True((await Handle(db, billing, Event(approved.Membership, status))).Processed);
         await using (var verify = db.OpenContext()) { Assert.Equal(MembershipStatus.PENDING_FEE, (await verify.Memberships.SingleAsync()).Status); Assert.Equal(0, await verify.MembershipHistories.CountAsync(x => x.EventType == "PACKAGE_PAID")); Assert.Equal(16, await verify.InboxMessages.CountAsync(x => x.Status == InboxStatus.FAILED)); }
         handler.InvoiceStatus = "VOID";
         Assert.Equal("BILLING_CURRENT_PAID_EVIDENCE_REQUIRED", (await Handle(db, billing, message)).ErrorCode);

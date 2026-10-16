@@ -20,7 +20,7 @@ public sealed class InsightsReader(BillingPaymentDbContext db):IInsightsReader {
   void Add(string code,decimal value,string dimension="NONE",Guid? id=null,string? label=null)=>rows.Add(new(Producer,code,tenant,dimension,id,label,value,start,end,captured));
   if(tenant is null)throw new ArgumentException("Tenant scope required.");
   if(current){Add("INVOICE_PAID",await db.Invoices.CountAsync(x=>x.TenantId==tenant&&x.Status==BizConnect.BillingPayment.Domain.Enums.InvoiceStatus.PAID,ct));
-   Add("INVOICE_UNPAID",await db.Invoices.CountAsync(x=>x.TenantId==tenant&&(x.Status==BizConnect.BillingPayment.Domain.Enums.InvoiceStatus.ISSUED||x.Status==BizConnect.BillingPayment.Domain.Enums.InvoiceStatus.OVERDUE||x.Status==BizConnect.BillingPayment.Domain.Enums.InvoiceStatus.PARTIALLY_PAID),ct));}
+   Add("INVOICE_UNPAID",await db.Invoices.CountAsync(x=>x.TenantId==tenant&&(x.Status==BizConnect.BillingPayment.Domain.Enums.InvoiceStatus.ISSUED||x.Status==BizConnect.BillingPayment.Domain.Enums.InvoiceStatus.PARTIALLY_PAID),ct));}
   // Sum successful verified allocations, not invoice face values or provider intent.
   var collected=await (from a in db.PaymentAllocations join t in db.PaymentTransactions on a.PaymentTransactionId equals t.PaymentTransactionId join i in db.Invoices on a.InvoiceId equals i.InvoiceId where i.TenantId==tenant&&t.TransactionType==BizConnect.BillingPayment.Domain.Enums.TransactionType.PAYMENT&&t.Status==BizConnect.BillingPayment.Domain.Enums.PaymentTransactionStatus.SUCCEEDED&&t.VerifiedAt!=null&&t.VerifiedAt>=start&&t.VerifiedAt<end select a.AllocatedAmount).GroupBy(_=>1).Select(g=>(decimal?)g.Sum()).SingleOrDefaultAsync(ct);
   if(collected.HasValue)Add("PAYMENT_COLLECTED",collected.Value);

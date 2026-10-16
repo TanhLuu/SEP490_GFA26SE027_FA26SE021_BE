@@ -154,8 +154,8 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
         new(eventId ?? Guid.NewGuid(), "test.projection", "test.company-membership", null, null, 1, "{}", DateTimeOffset.UtcNow);
 
     public static UpsertCompanySearchProjectionCommand Company(Guid companyId, string name = "Company",
-        long version = 1, string visibility = "PUBLIC", string status = "ACTIVE", Guid? eventId = null) =>
-        new(Event(eventId), companyId, name, "Directory description", null, visibility, status, version, DateTimeOffset.UtcNow);
+        long version = 1, string status = "ACTIVE", Guid? eventId = null) =>
+        new(Event(eventId), companyId, name, "Directory description", null, status, version, DateTimeOffset.UtcNow);
 
     public static UpsertCompanyMembershipProjectionCommand Membership(Guid tenant, Guid company, Guid? membershipId = null,
         long version = 1, string status = "ACTIVE") =>

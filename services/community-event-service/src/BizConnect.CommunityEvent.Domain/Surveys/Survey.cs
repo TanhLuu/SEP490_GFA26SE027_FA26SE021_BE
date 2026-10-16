@@ -84,6 +84,9 @@ public sealed class Survey
         Status = "CANCELLED";
     }
 
+    public string DisplayStatus(DateTimeOffset now) => Status != "OPEN" ? Status :
+        ClosesAt <= now ? "CLOSED" : OpensAt > now ? "SCHEDULED" : "OPEN";
+
     public bool AcceptsResponses(DateTimeOffset now) =>
         Status == "OPEN" && (OpensAt is null || OpensAt <= now) && (ClosesAt is null || now < ClosesAt);
 }

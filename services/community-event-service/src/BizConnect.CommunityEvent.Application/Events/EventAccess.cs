@@ -14,8 +14,17 @@ public interface IEventFeeConfigurationBoundary
 {
     Task<bool> HasValidConfigurationAsync(Guid tenantId, Guid eventId, CancellationToken ct);
 }
-public sealed class UnavailableEventBoundary : IEventParticipantBoundary, IEventFeeConfigurationBoundary
+public sealed class EventPaymentConflictException(string code) : Exception(code)
 {
+    public string Code { get; } = code;
+}
+public interface IEventPaymentCancellation
+{
+    Task CancelUnpaidAsync(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, CancellationToken ct);
+}
+public sealed class UnavailableEventBoundary : IEventParticipantBoundary, IEventFeeConfigurationBoundary, IEventPaymentCancellation
+{
+    public Task CancelUnpaidAsync(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, CancellationToken ct) => throw new ExternalDependencyUnavailableException();
     public Task<EventParticipantContext> ResolveAsync(Guid tenantId, Guid accountId, Guid companyId, CancellationToken ct) =>
         throw new ExternalDependencyUnavailableException();
     public Task<bool> HasValidConfigurationAsync(Guid tenantId, Guid eventId, CancellationToken ct) => throw new ExternalDependencyUnavailableException();
@@ -43,7 +52,7 @@ public sealed class EventAccess(ICurrentActor actor, ICommunityAccessAuthorizer 
     }
     public static void EnsureEligible(Event e, EventParticipantContext context)
     {
-        if (e.TenantId != context.TenantId || !context.CompanyUsable || e.Visibility == "TARGETED" ||
+        if (e.TenantId != context.TenantId || !context.CompanyUsable ||
             (e.Visibility == "MEMBERS_ONLY" && (!context.MembershipActive || context.MembershipId is null))) throw new ForbiddenException();
     }
 }

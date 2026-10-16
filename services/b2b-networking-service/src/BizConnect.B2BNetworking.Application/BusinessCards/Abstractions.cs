@@ -15,11 +15,6 @@ public static class BusinessCardTokens
         return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_') == token;
     }
 }
-public static class BusinessCardVisibility
-{
-    public static bool CanResolve(string status, string visibility, bool ownCompany, bool sharedEligibleMembership) =>
-        DiscoveryVisibility.CanSee(status, visibility, ownCompany, sharedEligibleMembership);
-}
 public sealed record BusinessCardView(Guid BusinessCardId, Guid CompanyId, string DisplayName, string? PositionTitle,
     string Status, DateTimeOffset IssuedAt, DateTimeOffset? ExpiresAt)
 {
@@ -32,7 +27,6 @@ public interface IBusinessCardRepository
     Task<CompanySearchProjection?> CompanyAsync(Guid company, CancellationToken ct);
     Task<BusinessCard?> OwnAsync(Guid company, Guid account, Guid id, CancellationToken ct);
     Task<BusinessCard?> ByHashAsync(byte[] hash, CancellationToken ct);
-    Task<bool> SharedMembershipAsync(Guid tenant, Guid scannerCompany, Guid cardCompany, CancellationToken ct);
     void Add(BusinessCard card);
     Task<PagedResult<BusinessCardView>> OwnListAsync(Guid company, Guid account, int page, int size, CancellationToken ct);
 }

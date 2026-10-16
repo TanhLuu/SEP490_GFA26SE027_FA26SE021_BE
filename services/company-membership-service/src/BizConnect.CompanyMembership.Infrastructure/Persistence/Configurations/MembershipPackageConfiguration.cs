@@ -16,7 +16,6 @@ public sealed class MembershipPackageConfiguration : IEntityTypeConfiguration<Me
         builder.Property(x => x.BillingCycle).HasColumnName("billing_cycle").HasMaxLength(20);
         builder.Property(x => x.CurrentVersion).HasColumnName("current_version");
         builder.Property(x => x.CurrentVersionId).HasColumnName("current_version_id");
-        builder.Property(x => x.Benefits).HasColumnName("benefits").HasColumnType("text");
         builder.HasKey(entity => entity.PackageId);
         builder.Property(entity => entity.PackageId).HasColumnName("package_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();
         builder.Property(entity => entity.TenantId).HasColumnName("tenant_id").HasColumnType("uuid").IsRequired();

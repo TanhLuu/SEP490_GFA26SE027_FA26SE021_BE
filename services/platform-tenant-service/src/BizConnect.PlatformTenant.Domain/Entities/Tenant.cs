@@ -147,6 +147,19 @@ public sealed class Tenant
         return true;
     }
 
+    public bool Suspend(Guid actor, string reason, DateTimeOffset at) =>
+        Transition(TenantStatus.ACTIVE, TenantStatus.SUSPENDED, actor, at, SuspensionReason(reason));
+
+    public bool Restore(Guid actor, string reason, DateTimeOffset at) =>
+        Transition(TenantStatus.SUSPENDED, TenantStatus.ACTIVE, actor, at, SuspensionReason(reason));
+
+    private static string SuspensionReason(string reason)
+    {
+        var normalized = Guard.Required(reason, 500, nameof(reason));
+        if (normalized.Any(char.IsControl)) throw new DomainValidationException("Reason contains invalid characters.");
+        return normalized;
+    }
+
     public bool Reactivate(Guid changedByAccountId, DateTimeOffset changedAt)
     {
         if (Status == TenantStatus.ACTIVE)
@@ -213,7 +226,8 @@ public sealed class Tenant
         TenantStatus requiredStatus,
         TenantStatus nextStatus,
         Guid changedByAccountId,
-        DateTimeOffset changedAt)
+        DateTimeOffset changedAt,
+        string? reason = null)
     {
         if (Status != requiredStatus)
         {
@@ -231,7 +245,7 @@ public sealed class Tenant
             requiredStatus,
             nextStatus,
             changedByAccountId,
-            timestamp));
+            timestamp, reason));
         return true;
     }
 }

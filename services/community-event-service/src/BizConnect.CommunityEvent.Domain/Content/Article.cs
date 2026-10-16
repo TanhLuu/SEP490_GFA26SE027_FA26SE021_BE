@@ -2,7 +2,6 @@ namespace BizConnect.CommunityEvent.Domain.Content;
 
 public sealed class Article
 {
-    private readonly List<ArticleAudience> _audiences = [];
     private readonly List<ArticleMedia> _media = [];
     private Article() { }
     public Guid ArticleId { get; private set; }
@@ -11,6 +10,8 @@ public sealed class Article
     public string Title { get; private set; } = null!;
     public string? Summary { get; private set; }
     public string Body { get; private set; } = null!;
+    public string BodyFormat { get; private set; } = "TEXT";
+    public string? CoverObjectKey { get; private set; }
     public string Status { get; private set; } = "DRAFT";
     public string Visibility { get; private set; } = null!;
     public Guid AuthorAccountId { get; private set; }
@@ -19,12 +20,11 @@ public sealed class Article
     public DateTimeOffset UpdatedAt { get; private set; }
     public long Version { get; private set; }
     public ContentCategory? Category { get; private set; }
-    public IReadOnlyCollection<ArticleAudience> Audiences => _audiences.AsReadOnly();
     public IReadOnlyCollection<ArticleMedia> Media => _media.AsReadOnly();
 
     public static Article Create(Guid tenantId, Guid authorAccountId, ContentCategory? category,
         string title, string? summary, string body, string visibility,
-        IReadOnlyCollection<AudienceTarget> audiences, IReadOnlyCollection<MediaMetadata> media, DateTimeOffset now)
+        IReadOnlyCollection<MediaMetadata> media, DateTimeOffset now)
     {
         ContentRules.Id(tenantId);
         ContentRules.Id(authorAccountId);
@@ -35,7 +35,7 @@ public sealed class Article
             AuthorAccountId = authorAccountId,
             CreatedAt = now.ToUniversalTime()
         };
-        article.Update(category, title, summary, body, visibility, audiences, media, now);
+        article.Update(category, title, summary, body, visibility, media, now);
         return article;
     }
 
@@ -45,21 +45,15 @@ public sealed class Article
     }
 
     public void Update(ContentCategory? category, string title, string? summary, string body, string visibility,
-        IReadOnlyCollection<AudienceTarget> audiences, IReadOnlyCollection<MediaMetadata> media, DateTimeOffset now)
+        IReadOnlyCollection<MediaMetadata> media, DateTimeOffset now)
     {
-        if (Status != "DRAFT") throw new ContentStateException();
+        if (Status is not ("DRAFT" or "PUBLISHED")) throw new ContentStateException();
         ContentRules.Text(title, 300);
         ContentRules.Text(body, 1_000_000);
         ContentRules.OptionalText(summary, 10_000);
-        ArgumentNullException.ThrowIfNull(audiences);
         ArgumentNullException.ThrowIfNull(media);
-        if (visibility is not ("PUBLIC" or "MEMBERS_ONLY" or "TARGETED") ||
-            (visibility == "TARGETED" ? audiences.Count == 0 : audiences.Count != 0) ||
-            audiences.Count > 200 || media.Count > 50)
+        if (visibility is not ("PUBLIC" or "MEMBERS_ONLY") || media.Count > 50)
             throw new ArgumentException("Invalid visibility or child collection.");
-        var nextAudience = audiences.Select(x => ArticleAudience.Create(ArticleId, x)).ToArray();
-        if (nextAudience.Select(x => (x.AudienceType, x.AudienceId)).Distinct().Count() != nextAudience.Length)
-            throw new ArgumentException("Duplicate audience.");
         var nextMedia = media.Select(x => ArticleMedia.Create(ArticleId, x)).ToArray();
         if (category?.CategoryId != CategoryId) category?.EnsureAssignable(TenantId);
         if (category is not null && category.TenantId != TenantId) throw new ArgumentException("Invalid category.");
@@ -71,11 +65,22 @@ public sealed class Article
         Body = body;
         Visibility = visibility;
         UpdatedAt = now.ToUniversalTime();
-        // Preserve unchanged audience row identities and avoid transient unique-index collisions.
-        _audiences.RemoveAll(old => !nextAudience.Any(x => x.AudienceType == old.AudienceType && x.AudienceId == old.AudienceId));
-        _audiences.AddRange(nextAudience.Where(x => !_audiences.Any(old => old.AudienceType == x.AudienceType && old.AudienceId == x.AudienceId)));
         _media.Clear();
         _media.AddRange(nextMedia);
+    }
+
+    public void Presentation(string format, string? cover)
+    {
+        if (format is not ("TEXT" or "MARKDOWN")) throw new ArgumentException("Unsupported article format.");
+        if (cover is not null && !_media.Any(x => x.MediaType == "IMAGE" && x.ObjectKey == cover))
+            throw new ArgumentException("Cover must be an attached image.");
+        BodyFormat = format; CoverObjectKey = cover;
+    }
+
+    public void Restore(DateTimeOffset now)
+    {
+        if (Status != "ARCHIVED" || now < UpdatedAt) throw new ContentStateException();
+        Status = "PUBLISHED"; UpdatedAt = now.ToUniversalTime();
     }
 
     public void Publish(DateTimeOffset now)
@@ -84,7 +89,6 @@ public sealed class Article
         if (now < UpdatedAt) throw new ArgumentException("Invalid publication timestamp.");
         ContentRules.Text(Title, 300);
         ContentRules.Text(Body, 1_000_000);
-        if (Visibility == "TARGETED" && _audiences.Count == 0) throw new ArgumentException("Audience is required.");
         Status = "PUBLISHED";
         PublishedAt = now.ToUniversalTime();
         UpdatedAt = now.ToUniversalTime();

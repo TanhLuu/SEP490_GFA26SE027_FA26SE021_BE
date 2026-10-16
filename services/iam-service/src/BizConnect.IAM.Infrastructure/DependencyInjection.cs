@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
+using BizConnect.IAM.Application.Features.Authentication;
 using BizConnect.IAM.Infrastructure.Security;
 using BizConnect.IAM.Infrastructure.Services;
 using Microsoft.AspNetCore.Identity;
@@ -25,7 +26,6 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         services.AddDbContext<IAMDbContext>(options => options.UseNpgsql(connectionString));
         services.TryAddSingleton(TimeProvider.System);
-        services.AddScoped<BizConnect.IAM.Application.Features.Community.Queries.ICommunityAccountReader, CommunityAccountReader>();
         services.AddOptions<PasswordPolicyOptions>().Bind(configuration.GetSection("PasswordPolicy"))
             .Validate(x => x.MinimumLength >= 8 && x.MaximumLength >= x.MinimumLength && x.MaximumLength <= 128
                 && x.RequireUppercase && x.RequireLowercase && x.RequireDigit && x.RequireNonAlphanumeric,
@@ -118,11 +118,19 @@ public static class DependencyInjection
         services.AddScoped<IIntegrationEventReceiver, InboxReceiver>();
         services.AddScoped<OutboxDispatcher>();
         services.AddHostedService<OutboxWorker>();
+        services.AddOptions<TokenRetentionOptions>().Bind(configuration.GetSection("TokenRetention"))
+            .Validate(x => x.IsValid(), "Token retention settings are invalid.").ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<TokenRetentionOptions>>().Value);
+        services.AddScoped<TokenRetentionService>();
+        services.AddHostedService<TokenRetentionWorker>();
         services.AddScoped<BizConnect.IAM.Application.Features.B2B.ICompanyRepresentationReader, BizConnect.IAM.Infrastructure.Persistence.CompanyRepresentationReader>();
         services.AddScoped<BizConnect.IAM.Application.Insights.IInsightsReader, InsightsReader>();
         services.AddScoped<EngagementSignalReader>();
         services.AddScoped<BizConnect.IAM.Application.Insights.IEngagementSignalReader>(sp=>sp.GetRequiredService<EngagementSignalReader>());
         services.AddScoped<BizConnect.IAM.Application.Insights.ITenantAdministratorReader>(sp=>sp.GetRequiredService<EngagementSignalReader>());
+        services.AddHttpClient<BizConnect.IAM.Application.Abstractions.ITenantMutationGate, BizConnect.IAM.Infrastructure.Integration.PlatformTenantMutationGate>(client =>
+        { client.Timeout = TimeSpan.FromSeconds(5); client.MaxResponseContentBufferSize = 16384; })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         return services;
     }
 }

@@ -8,10 +8,12 @@ public sealed class SupportRequestConfiguration : IEntityTypeConfiguration<Suppo
 {
     public void Configure(EntityTypeBuilder<SupportRequest> builder)
     {
-        builder.ToTable("support_requests");
+        builder.ToTable("support_requests", table => table.HasCheckConstraint("ck_support_requests_requester",
+            "(tenant_id IS NULL) <> (requester_company_id IS NULL)"));
         builder.HasKey(item => item.SupportRequestId);
         builder.Property(item => item.SupportRequestId).HasColumnName("support_request_id").ValueGeneratedNever();
         builder.Property(item => item.TenantId).HasColumnName("tenant_id");
+        builder.Property(item => item.RequesterCompanyId).HasColumnName("requester_company_id");
         builder.Property(item => item.RequesterAccountId).HasColumnName("requester_account_id");
         builder.Property(item => item.Category).HasColumnName("category").HasMaxLength(80).IsRequired();
         builder.Property(item => item.Subject).HasColumnName("subject").HasMaxLength(200).IsRequired();
@@ -19,7 +21,16 @@ public sealed class SupportRequestConfiguration : IEntityTypeConfiguration<Suppo
         builder.Property(item => item.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(30);
         builder.Property(item => item.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone");
         builder.Property(item => item.ResolvedAt).HasColumnName("resolved_at").HasColumnType("timestamp with time zone");
-        builder.HasOne(item => item.Tenant).WithMany().HasForeignKey(item => item.TenantId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(item => item.ResolutionText).HasColumnName("resolution_text").HasMaxLength(8000);
+        builder.Property(item => item.AutoCloseAt).HasColumnName("auto_close_at");
+        builder.Property(item => item.ReminderSentAt).HasColumnName("reminder_sent_at");
+        builder.Property(item => item.ClosedAt).HasColumnName("closed_at");
+        builder.Property(item => item.ClosedByAccountId).HasColumnName("closed_by_account_id");
+        builder.Property(item => item.ClosureReason).HasColumnName("closure_reason").HasMaxLength(30);
+        builder.Property(item => item.Version).HasColumnName("version").HasDefaultValue(0L).IsConcurrencyToken();
+        builder.HasIndex(item => new {item.Status,item.AutoCloseAt});
+        builder.HasOne(item => item.Tenant).WithMany().HasForeignKey(item => item.TenantId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(item => new { item.RequesterCompanyId, item.CreatedAt }).HasDatabaseName("ix_support_requests_company_created_at");
         builder.HasIndex(item => new { item.TenantId, item.Status, item.CreatedAt })
             .HasDatabaseName("ix_support_requests_tenant_status_created_at");
         builder.HasIndex(item => new { item.Status, item.CreatedAt })

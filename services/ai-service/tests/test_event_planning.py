@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.main import create_app
 from app.models.entitlement import AiEntitlementProjection
-from app.models import AiExecution, AiTenantConfiguration, AiTokenBudgetReservation
+from app.models import AiExecution, AiTokenBudgetReservation
 from app.prompts.registry import PROMPTS
 from app.schemas.event_planning import EventPlanProposal
 from app.services.token_budget import TokenBudget, lock_tenant

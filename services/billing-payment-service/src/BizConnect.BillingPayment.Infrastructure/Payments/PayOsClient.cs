@@ -22,9 +22,10 @@ public sealed class PayOsClient(HttpClient http, IPayOsSecretResolver resolver) 
             Content = JsonContent.Create(new
             {
                 orderCode = order.OrderCode, amount = order.Amount, description = order.Description,
+                expiredAt = order.ExpiresAt?.ToUnixTimeSeconds(),
                 cancelUrl = destination.CancelUrl.AbsoluteUri, returnUrl = destination.ReturnUrl.AbsoluteUri,
                 signature = PayOsProtocol.Sign(PayOsProtocol.CreateInput(destination, order), credential.ChecksumKey)
-            })
+            }, options: new JsonSerializerOptions(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull })
         };
         using var response = await Send(request, credential, ct);
         var root = response.RootElement;
@@ -65,6 +66,19 @@ public sealed class PayOsClient(HttpClient http, IPayOsSecretResolver resolver) 
             }
         }
         return new(orderCode, Long(data, "amount"), Long(data, "amountPaid"), Text(data, "status", 30), reference, paidAt);
+    }
+
+    public async Task<PayOsPaymentState> CancelAsync(PayOsDestination destination, long orderCode, CancellationToken ct)
+    {
+        var credential = await Credential(destination, ct);
+        using var request = new HttpRequestMessage(HttpMethod.Post,
+            new Uri(destination.Endpoint, "v2/payment-requests/" + orderCode.ToString(CultureInfo.InvariantCulture) + "/cancel"))
+        { Content = JsonContent.Create(new { cancellationReason = "Event registration cancelled" }) };
+        using var response = await Send(request, credential, ct);
+        if (Text(response.RootElement, "code", 10) != "00") throw new BillingException(502, "PAYOS_CANCELLATION_NOT_CONFIRMED");
+        var data = Data(response.RootElement, credential);
+        if (Long(data, "orderCode") != orderCode) throw new BillingException(502, "PAYOS_RESULT_MISMATCH");
+        return await QueryAsync(destination, orderCode, ct);
     }
 
     public async Task<bool> VerifyWebhookAsync(PayOsDestination destination, JsonElement data, string signature, CancellationToken ct)

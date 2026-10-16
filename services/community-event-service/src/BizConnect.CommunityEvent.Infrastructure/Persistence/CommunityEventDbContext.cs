@@ -14,13 +14,16 @@ public sealed class CommunityEventDbContext(DbContextOptions<CommunityEventDbCon
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<ContentCategory> ContentCategories => Set<ContentCategory>();
+    public DbSet<ArticleFile> ArticleFiles => Set<ArticleFile>();
+    public DbSet<ArticleRevision> ArticleRevisions => Set<ArticleRevision>();
+    public DbSet<ArticleRead> ArticleReads => Set<ArticleRead>();
     public DbSet<Article> Articles => Set<Article>();
-    public DbSet<ArticleAudience> ArticleAudiences => Set<ArticleAudience>();
     public DbSet<ArticleMedia> ArticleMedia => Set<ArticleMedia>();
     public DbSet<Survey> Surveys => Set<Survey>();
     public DbSet<SurveyAudience> SurveyAudiences => Set<SurveyAudience>();
     public DbSet<SurveyQuestion> SurveyQuestions => Set<SurveyQuestion>();
     public DbSet<SurveyOption> SurveyOptions => Set<SurveyOption>();
+    public DbSet<SurveyParticipation> SurveyParticipations => Set<SurveyParticipation>();
     public DbSet<SurveyResponse> SurveyResponses => Set<SurveyResponse>();
     public DbSet<SurveyAnswer> SurveyAnswers => Set<SurveyAnswer>();
     public DbSet<SurveyAnswerOption> SurveyAnswerOptions => Set<SurveyAnswerOption>();

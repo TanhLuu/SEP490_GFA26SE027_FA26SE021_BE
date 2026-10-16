@@ -10,8 +10,10 @@ namespace BizConnect.CommunityEvent.API.Controllers;
 // Explicit consumer surface. PUBLIC follows the existing authenticated-access policy.
 [ApiController]
 [Route("api/tenants/{tenantId:guid}/content/feed")]
-public sealed class ContentFeedController(ISender sender) : ControllerBase
+public sealed class ContentFeedController(ISender sender, ArticleWorkspaceService workspace) : ControllerBase
 {
+    [HttpGet("categories")]
+    public Task<IReadOnlyList<CategoryResponse>> Categories(Guid tenantId, CancellationToken ct) => workspace.ReaderCategoriesAsync(tenantId,ct);
     [HttpGet]
     public Task<PageResult<ArticleSummary>> List(Guid tenantId, [FromQuery] ContentQuery query, CancellationToken ct) =>
         sender.Send(new GetAvailableArticlesQuery(tenantId, query), ct);

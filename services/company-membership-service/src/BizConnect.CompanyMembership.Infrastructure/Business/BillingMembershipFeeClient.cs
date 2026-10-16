@@ -53,7 +53,10 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
                 DueAt = request.DueAt.ToString("O"),
                 PackageVersionId = request.PackageVersionId?.ToString("D") ?? "",
                 Amount = request.Amount?.ToString(CultureInfo.InvariantCulture) ?? "",
-                BillingCycle = request.BillingCycle ?? ""
+                BillingCycle = request.BillingCycle ?? "",
+                DiscountAmount = request.DiscountAmount?.ToString(CultureInfo.InvariantCulture) ?? "",
+                DiscountDescription = request.DiscountDescription ?? "",
+                PromotionId = request.PromotionId?.ToString("D") ?? ""
             }, headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);
 
             var invoice = Reference(response);

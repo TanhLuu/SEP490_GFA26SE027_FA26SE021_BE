@@ -17,9 +17,9 @@ public sealed class CompaniesController(ISender sender) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), 401)]
     [ProducesResponseType(typeof(ProblemDetails), 403)]
     public Task<PagedResult<CompanyView>> Search(Guid tenantId, [FromQuery] string? keyword,
-        [FromQuery] Guid? industryId, [FromQuery] Guid? capabilityId, [FromQuery] string? capabilityKeyword,
+        [FromQuery] Guid? industryId,
         CancellationToken cancellationToken, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        sender.Send(new SearchCompaniesQuery(tenantId, keyword, industryId, capabilityId, capabilityKeyword, page, pageSize), cancellationToken);
+        sender.Send(new SearchCompaniesQuery(tenantId, keyword, industryId, page, pageSize), cancellationToken);
 
     /// <summary>Read a company directory profile permitted by the current tenant visibility rules.</summary>
     [HttpGet("{companyId:guid}")]

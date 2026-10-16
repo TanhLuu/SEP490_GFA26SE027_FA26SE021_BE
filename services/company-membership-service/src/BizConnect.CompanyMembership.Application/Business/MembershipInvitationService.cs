@@ -58,14 +58,32 @@ public sealed class MembershipInvitationService(ICompanyStore store, IBusinessAc
             foreach (var company in candidates.Items)
             {
                 var activeOwners = live.Where(x => x.CompanyId == company.CompanyId).ToArray();
-                if (activeOwners.Length > 0 && (company.DisplayName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                    company.LegalName.Contains(term, StringComparison.OrdinalIgnoreCase) || activeOwners.Any(x => x.Email.Contains(term, StringComparison.OrdinalIgnoreCase))))
-                    matches.Add(new(company.CompanyId, company.DisplayName));
+                var byEmail = activeOwners.FirstOrDefault(x => x.Email.Contains(term, StringComparison.OrdinalIgnoreCase));
+                if (activeOwners.Length > 0 && (byEmail is not null || company.DisplayName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    company.LegalName.Contains(term, StringComparison.OrdinalIgnoreCase)))
+                    matches.Add(new(company.CompanyId, company.DisplayName, MaskEmail((byEmail ?? activeOwners[0]).Email, term)));
             }
             if (examined >= candidates.Total) break;
         }
         var ordered = matches.OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.CompanyId).ToArray();
-        return new(ordered.Skip((page - 1) * pageSize).Take(pageSize).ToArray(), page, pageSize, ordered.Length);
+        var items = ordered.Skip((page - 1) * pageSize).Take(pageSize).ToArray();
+        var ids = items.Select(x => x.CompanyId).ToArray();
+        var now = clock.GetUtcNow();
+        // Shown next to each suggestion so the administrator does not invite a member or re-invite while one is open.
+        var members = (await store.ListAsync<Membership>(x => x.TenantId == tenantId && ids.Contains(x.CompanyId) &&
+            (x.Status == MembershipStatus.ACTIVE || x.Status == MembershipStatus.PENDING_FEE || x.Status == MembershipStatus.SUSPENDED), ct))
+            .Select(x => x.CompanyId).ToHashSet();
+        var invited = (await store.ListAsync<MembershipInvitation>(x => x.TenantId == tenantId && ids.Contains(x.CompanyId) &&
+            x.Status == MembershipInvitationStatus.PENDING && (x.ExpiresAt == null || x.ExpiresAt > now), ct))
+            .Select(x => x.CompanyId).ToHashSet();
+        return new(items.Select(x => x with { Relationship = members.Contains(x.CompanyId) ? "MEMBER" : invited.Contains(x.CompanyId) ? "INVITED" : null })
+            .ToArray(), page, pageSize, ordered.Length);
+    }
+    private static string MaskEmail(string email, string term)
+    {
+        if (email.Equals(term, StringComparison.OrdinalIgnoreCase)) return email;
+        var at = email.IndexOf('@');
+        return at <= 0 ? "***" : $"{email[..Math.Min(2, at)]}***{email[at..]}";
     }
     public async Task<MembershipInvitationView> CreateAsync(Guid tenantId, InvitationCreateInput input, CancellationToken ct)
     {
@@ -113,20 +131,10 @@ public sealed class MembershipInvitationService(ICompanyStore store, IBusinessAc
         await actor.AssociationAsync(tenantId, ct); Page(status, page, size);
         return Views(await store.InvitationsAsync(tenantId, null, status, page, size, clock.GetUtcNow(), ct));
     }
-    public async Task<MembershipInvitationView> AssociationGetAsync(Guid tenantId, Guid id, CancellationToken ct)
-    {
-        await actor.AssociationAsync(tenantId, ct);
-        return View(await store.FindAsync<MembershipInvitation>(x => x.InvitationId == id && x.TenantId == tenantId, ct) ?? throw new BusinessException(404, "INVITATION_NOT_FOUND"));
-    }
     public async Task<MembershipPage<MembershipInvitationView>> BusinessListAsync(Guid companyId, MembershipInvitationStatus? status, int page, int size, CancellationToken ct)
     {
         await actor.OwnerAsync(companyId, ct); Page(status, page, size);
         return Views(await store.InvitationsAsync(null, companyId, status, page, size, clock.GetUtcNow(), ct));
-    }
-    public async Task<MembershipInvitationView> BusinessGetAsync(Guid companyId, Guid id, CancellationToken ct)
-    {
-        await actor.OwnerAsync(companyId, ct);
-        return View(await store.FindAsync<MembershipInvitation>(x => x.InvitationId == id && x.CompanyId == companyId, ct) ?? throw new BusinessException(404, "INVITATION_NOT_FOUND"));
     }
     private sealed record Mutation(MembershipInvitation Invitation, MembershipApplicationView? Application = null, bool Expired = false);
     private async Task<bool> NormalizeExpiredAsync(MembershipInvitation invitation, CancellationToken ct)

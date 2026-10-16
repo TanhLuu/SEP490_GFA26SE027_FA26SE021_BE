@@ -36,16 +36,6 @@ public sealed class TenantOperationsApiTests
         using var wrongTenant = factory.CreateAuthenticatedClient(
             tenantId: Guid.NewGuid(), role: "ASSOCIATION_ADMIN");
 
-        // Legacy rows remain readable as history, but cannot change purchased rights.
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var legacyDb = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-            legacyDb.Add(BizConnect.PlatformTenant.Domain.Entities.TenantFeatureOverride.Create(
-                setup.TenantId, setup.FeatureId, false, "Historical restriction", Now, Now.AddDays(14), Guid.NewGuid(), Now));
-            legacyDb.Add(BizConnect.PlatformTenant.Domain.Entities.TenantQuotaOverride.Create(
-                setup.TenantId, setup.QuotaId, 200m, "Historical capacity", Now, Now.AddDays(14), Guid.NewGuid(), Now));
-            await legacyDb.SaveChangesAsync();
-        }
         foreach (var area in new[] { "feature-overrides", "quota-overrides" })
         {
             var route = $"/api/admin/tenants/{setup.TenantId}/{area}";
@@ -63,12 +53,10 @@ public sealed class TenantOperationsApiTests
         Assert.True(entitlements.TenantOperational);
         Assert.True(effectiveFeature.IsEnabled);
         Assert.Equal("PLAN", effectiveFeature.Source);
-        Assert.Null(effectiveFeature.OverrideId);
         var quotas = await tenantAdmin.GetFromJsonAsync<EffectiveQuotasResponse>(
             $"/api/tenants/{setup.TenantId}/quotas", JsonOptions);
         Assert.Equal(100m, Assert.Single(quotas!.Quotas).LimitValue);
         Assert.Equal("PLAN", Assert.Single(quotas.Quotas).Source);
-        Assert.Null(Assert.Single(quotas.Quotas).OverrideId);
         using var wrongTenantRead = await wrongTenant.GetAsync(
             $"/api/tenants/{setup.TenantId}/entitlements");
         Assert.Equal(HttpStatusCode.Forbidden, wrongTenantRead.StatusCode);
@@ -120,7 +108,7 @@ public sealed class TenantOperationsApiTests
             admin, $"/api/admin/tenants/{setup.TenantId}/start-closing", new { })).Status);
         using var closingMutation = await tenantAdmin.PutAsJsonAsync(
             $"/api/tenants/{setup.TenantId}/profile",
-            new UpdateTenantProfileRequest("Blocked", null, null, null, null, null, null), JsonOptions);
+            new UpdateTenantProfileRequest("Blocked", null, null, null, null, null), JsonOptions);
         Assert.Equal(HttpStatusCode.Conflict, closingMutation.StatusCode);
         var closingEntitlements = await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>(
             $"/api/tenants/{setup.TenantId}/entitlements", JsonOptions);
@@ -143,15 +131,13 @@ public sealed class TenantOperationsApiTests
 
         await using var verificationScope = factory.Services.CreateAsyncScope();
         var db = verificationScope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-        Assert.Equal(1, await db.TenantFeatureOverrides.CountAsync());
-        Assert.Equal(1, await db.TenantQuotaOverrides.CountAsync());
         Assert.Equal(1, await db.TenantUsageSnapshots.CountAsync());
         Assert.Equal(1, await db.SupportRequests.CountAsync());
         Assert.Equal(1, await db.SupportAccessGrants.CountAsync());
     }
 
     [Fact]
-    public async Task LegacyOverrides_CannotGrantUnpurchasedFeatureOrQuota()
+    public async Task UnpurchasedFeatureAndQuotaRemainUnavailable()
     {
         await using var factory = new PlatformTenantWebApplicationFactory(useRelationalDatabase: true);
         factory.Clock.SetUtcNow(Now);
@@ -162,12 +148,6 @@ public sealed class TenantOperationsApiTests
         var extraQuota = BizConnect.PlatformTenant.Domain.Entities.QuotaDefinition.Create(
             "LEGACY_QUOTA", "Historical quota", "items", null);
         db.Add(extraQuota);
-        db.Add(BizConnect.PlatformTenant.Domain.Entities.TenantFeatureOverride.Create(
-            setup.TenantId, setup.FeatureId, true, "Historical grant", Now, null, Guid.NewGuid(), Now));
-        db.Add(BizConnect.PlatformTenant.Domain.Entities.TenantQuotaOverride.Create(
-            setup.TenantId, setup.QuotaId, 0, "Historical restriction", Now, null, Guid.NewGuid(), Now));
-        db.Add(BizConnect.PlatformTenant.Domain.Entities.TenantQuotaOverride.Create(
-            setup.TenantId, extraQuota.QuotaId, 999, "Historical grant", Now, null, Guid.NewGuid(), Now));
         await db.SaveChangesAsync();
 
         var repository = scope.ServiceProvider.GetRequiredService<ITenantOperationsRepository>();
@@ -175,12 +155,10 @@ public sealed class TenantOperationsApiTests
         Assert.False(feature.PlatformEnabled);
         Assert.False(feature.OperationalEnabled);
         Assert.Equal("PLAN", feature.Source);
-        Assert.Null(feature.OverrideId);
         var quota = Assert.Single((await repository.GetEffectiveQuotasAsync(setup.TenantId, Now, default)).Quotas);
         Assert.Equal(setup.QuotaId, quota.QuotaId);
         Assert.Equal(100m, quota.LimitValue);
         Assert.Equal("PLAN", quota.Source);
-        Assert.Null(quota.OverrideId);
         var policy = await scope.ServiceProvider.GetRequiredService<IQuotaPolicyReader>()
             .ReadAsync(setup.TenantId, "ACTIVE_MEMBERS", default);
         Assert.True(policy.Operational);

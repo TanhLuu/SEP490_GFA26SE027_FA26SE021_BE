@@ -22,7 +22,7 @@ public sealed class PostgresRecommendationTests(PostgresFixture fixture)
         await using (var db = database.Context())
         {
             foreach (var id in new[] { owner, partner, other })
-                db.Companies.Add(new CompanySearchProjection { CompanyId = id, DisplayName = "Company", ProfileVisibility = "PUBLIC",
+                db.Companies.Add(new CompanySearchProjection { CompanyId = id, DisplayName = "Company",
                     Status = "ACTIVE", SourceVersion = 1, UpdatedAt = Now });
             db.BusinessNeeds.Add(need); await db.SaveChangesAsync();
         }

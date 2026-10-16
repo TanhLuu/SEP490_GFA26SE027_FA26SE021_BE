@@ -104,15 +104,6 @@ public sealed class AiMembershipProjectionClient(HttpClient client, IConfigurati
             {
                 request.Industries.Add(ind);
             }
-            foreach (var cap in snapshot.Capabilities)
-            {
-                request.Capabilities.Add(cap);
-            }
-            foreach (var prod in snapshot.Products)
-            {
-                request.Products.Add(prod);
-            }
-
             try
             {
             var response = await aiClient.SyncCompanyMembershipAsync(request, headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);

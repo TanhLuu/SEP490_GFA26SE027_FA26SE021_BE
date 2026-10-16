@@ -31,30 +31,38 @@ public sealed class DeliveryOperationsTests(PostgreSqlFixture fixture)
     }
     /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Workers_DefaultDisabledEnabledRunInvalidConfigAndGracefulStopAreSafe()
     {
-        var probe=new ReminderProbe();var services=new ServiceCollection();services.AddScoped<IReminderProcessor>(_=>probe);
+        var probe=new OutboxProbe();var services=new ServiceCollection();services.AddScoped<IOutboxStore>(_=>probe);
+        services.AddSingleton<IEventTransport>(new ProbeTransport());services.AddSingleton(TimeProvider.System);services.AddScoped<OutboxPublisher>();
         using var provider=services.BuildServiceProvider(new ServiceProviderOptions{ValidateScopes=true});var log=new SafeWorkerLog();
         var config=new ConfigurationBuilder().AddInMemoryCollection().Build();
-        using(var disabled=new BillingDeliveryWorker("Reminder",provider.GetRequiredService<IServiceScopeFactory>(),config,TimeProvider.System,log))
+        using(var disabled=new BillingDeliveryWorker(provider.GetRequiredService<IServiceScopeFactory>(),config,TimeProvider.System,log))
         {await disabled.StartAsync(default);Assert.Equal(0,probe.Calls);await disabled.StopAsync(default);}
-        config["Workers:Reminder:Enabled"]="true";config["Workers:Reminder:BatchSize"]="7";
-        using(var enabled=new BillingDeliveryWorker("Reminder",provider.GetRequiredService<IServiceScopeFactory>(),config,TimeProvider.System,log))
-        {await enabled.StartAsync(default);await probe.Entered.Task.WaitAsync(TimeSpan.FromSeconds(3));Assert.Equal(7,probe.Batch);
+        config["Workers:Outbox:Enabled"]="true";config["Workers:Outbox:BatchSize"]="7";
+        using(var enabled=new BillingDeliveryWorker(provider.GetRequiredService<IServiceScopeFactory>(),config,TimeProvider.System,log))
+        {await enabled.StartAsync(default);await probe.Entered.Task.WaitAsync(TimeSpan.FromSeconds(3));Assert.Equal(1,probe.Calls);
             using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(2));await enabled.StopAsync(deadline.Token);}
         // Invalid settings and dependency failure are sanitized, then deferred; the process does not die.
-        config["Workers:Reminder:BatchSize"]="garbage";
-        using(var invalid=new BillingDeliveryWorker("Reminder",provider.GetRequiredService<IServiceScopeFactory>(),config,TimeProvider.System,log))
+        config["Workers:Outbox:BatchSize"]="garbage";
+        using(var invalid=new BillingDeliveryWorker(provider.GetRequiredService<IServiceScopeFactory>(),config,TimeProvider.System,log))
         {await invalid.StartAsync(default);await invalid.StopAsync(default);}
         Assert.Contains(log.Messages,m=>m.Contains("INVALID_WORKER_CONFIGURATION"));
-        config["Workers:Reminder:BatchSize"]="7";probe.Throw=true;
-        using(var failed=new BillingDeliveryWorker("Reminder",provider.GetRequiredService<IServiceScopeFactory>(),config,TimeProvider.System,log))
+        config["Workers:Outbox:BatchSize"]="7";probe.Throw=true;
+        using(var failed=new BillingDeliveryWorker(provider.GetRequiredService<IServiceScopeFactory>(),config,TimeProvider.System,log))
         {await failed.StartAsync(default);await failed.StopAsync(default);}
         Assert.Contains(log.Messages,m=>m.Contains("WORKER_DEPENDENCY_FAILURE"));Assert.DoesNotContain(log.Messages,m=>m.Contains("broker-password"));
         Assert.DoesNotContain(log.Messages,m=>m.Contains("Exception:"));
     }
-    private sealed class ReminderProbe:IReminderProcessor
+    private sealed class OutboxProbe:IOutboxStore
     {
-        public int Calls;public bool Throw;public int Batch;public TaskCompletionSource Entered=new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public Task<int> RunAsync(int batchSize,CancellationToken ct){Calls++;Batch=batchSize;Entered.TrySetResult();if(Throw)throw new InvalidOperationException("broker-password");return Task.FromResult(0);}
+        public int Calls;public bool Throw;public TaskCompletionSource Entered=new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task<bool> ProcessNextAsync(DateTimeOffset now,Func<OutboxMessage,CancellationToken,Task> operation,CancellationToken ct)
+        {Calls++;Entered.TrySetResult();if(Throw)throw new InvalidOperationException("broker-password");return Task.FromResult(false);}
+    }
+    private sealed class ProbeTransport:IEventTransport
+    {
+        public bool Configured=>true;
+        public Task<bool> ReadyAsync(CancellationToken ct)=>Task.FromResult(true);
+        public Task<PublishOutcome> PublishAsync(IntegrationEnvelope envelope,CancellationToken ct)=>Task.FromResult(PublishOutcome.Acknowledged);
     }
     private sealed class SafeWorkerLog:ILogger<BillingDeliveryWorker>
     {

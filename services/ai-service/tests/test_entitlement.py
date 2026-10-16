@@ -10,7 +10,7 @@ from sqlalchemy import delete, func, select
 from app.db.base import utc_now
 from app.main import create_app
 from app.models.entitlement import AiEntitlementProjection
-from app.models import AiExecution, AiTenantConfiguration, AiTokenBudgetReservation
+from app.models import AiExecution, AiTokenBudgetReservation
 from app.models.entitlement import AiEntitlementProjection
 from app.schemas.entitlement import EntitlementSnapshot
 from app.services.entitlement import EntitlementProjection

@@ -54,7 +54,7 @@ public sealed class SubscriptionApiTests
         await Post<TenantActivationResult>(admin, $"/api/admin/tenants/{id}/complete-provisioning", null, HttpStatusCode.OK);
         using var tenant = factory.CreateAuthenticatedClient(tenantId: id, role: "ASSOCIATION_ADMIN");
         using var wrongTenant = factory.CreateAuthenticatedClient(tenantId: Guid.NewGuid(), role: "ASSOCIATION_ADMIN");
-        using var profileUpdate = await tenant.PutAsJsonAsync($"/api/tenants/{id}/profile", new UpdateTenantProfileRequest("Phase 7", null, null, null, null, null, null), Json);
+        using var profileUpdate = await tenant.PutAsJsonAsync($"/api/tenants/{id}/profile", new UpdateTenantProfileRequest("Phase 7", null, null, null, null, null), Json);
         Assert.Equal(HttpStatusCode.OK, profileUpdate.StatusCode);
         Assert.Equal("Phase 7", (await tenant.GetFromJsonAsync<TenantProfileResponse>($"/api/tenants/{id}/profile", Json))!.DisplayName);
         await Post<SupportRequestResponse>(tenant, $"/api/tenants/{id}/support-requests", new CreateSupportRequest("TECHNICAL", "Subscription question", "Review plan options"), HttpStatusCode.Created);
@@ -91,11 +91,6 @@ public sealed class SubscriptionApiTests
             await using var usageScope = factory.Services.CreateAsyncScope();
             await usageScope.ServiceProvider.GetRequiredService<ITenantUsageRecorder>().RecordAsync(
                 new RecordTenantUsageSnapshot(id, quota.QuotaId, 50m, Now.AddDays(-1), Now, Now), default);
-            // Old tenant exceptions must not hide a purchased target-plan quota warning.
-            var legacyDb = usageScope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-            legacyDb.Add(BizConnect.PlatformTenant.Domain.Entities.TenantQuotaOverride.Create(
-                id, quota.QuotaId, 1000m, "Historical capacity", Now, null, Guid.NewGuid(), Now));
-            await legacyDb.SaveChangesAsync();
         }
         var route = $"/api/tenants/{id}/subscriptions/{(changePlan ? "change-plan" : "renew")}";
         var created = await Post<SubscriptionChangeResponse>(tenant, route, new RenewSubscriptionRequest(targetVersion), HttpStatusCode.Created);

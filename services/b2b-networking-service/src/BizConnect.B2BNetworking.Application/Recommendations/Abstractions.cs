@@ -85,7 +85,7 @@ public interface IRecommendationNotifier
 
 /// <param name="IsNew">Recommended for the need and not yet seen by the owner (need lists only).</param>
 public sealed record StoredCompanyRecommendationView(Guid CompanyId, string DisplayName, string Description,
-    IReadOnlyList<MatchingIndustry> Industries, IReadOnlyList<MatchingCapability> Capabilities, int Rank, double LexicalScore,
+    IReadOnlyList<MatchingIndustry> Industries, int Rank, double LexicalScore,
     DateTimeOffset? FirstRecommendedAt, bool IsNew, string ScoreKind = "LEXICAL_FTS");
 
 /// <param name="Status">READY when a list has been generated, PENDING while the first run is outstanding.</param>

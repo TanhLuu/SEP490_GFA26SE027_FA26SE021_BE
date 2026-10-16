@@ -14,7 +14,7 @@ from app.core.config import Settings
 from app.db.base import utc_now
 from app.db.session import Database
 from app.models import AiExecution
-from app.providers.base import ProviderCompletion, ProviderTransport
+from app.providers.base import DeltaSink, ProviderCompletion, ProviderTransport
 from app.prompts.registry import PromptContract
 from app.schemas.execution import ExecutionRequest, ExecutionResult
 from app.services.errors import ErrorCode, ExecutionError
@@ -67,7 +67,7 @@ class ExecutionService:
     async def execute(self, request: ExecutionRequest, *, grounding: ExecutionGrounding | None = None,
                       prompt: PromptContract | None = None, validator: OutputValidator | None = None,
                       success_writer: SuccessWriter | None = None, request_identity: str | None = None,
-                      response_schema: dict | None = None) -> ExecutionResult:
+                      response_schema: dict | None = None, on_delta: DeltaSink | None = None) -> ExecutionResult:
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)
         try:
@@ -90,6 +90,14 @@ class ExecutionService:
         uncertain_tokens = 0
         attempted = set()
         in_flight = False
+        emitted = False
+
+        async def relay(piece: str) -> None:
+            nonlocal emitted
+            emitted = True
+            await on_delta(piece)
+        # Streaming is opt-in; adapters and test doubles without it keep their original call shape.
+        streaming = {"on_delta": relay} if on_delta is not None else {}
         try:
             while True:
                 attempted.add((selection.provider_code, selection.model_code))
@@ -98,7 +106,8 @@ class ExecutionService:
                     # Provider I/O never holds an ORM transaction. Each package
                     # candidate is attempted once, under the same idempotency claim.
                     in_flight = True
-                    completion = await self._transport_for(selection).complete(selection, request.messages, credential, response_schema=response_schema)
+                    completion = await self._transport_for(selection).complete(selection, request.messages, credential,
+                                                                               response_schema=response_schema, **streaming)
                     in_flight = False
                     break
                 except ExecutionError as failure:
@@ -107,7 +116,8 @@ class ExecutionService:
                         completion = failure.completion
                     if entitlement.ai_models is not None and failure.usage_uncertain:
                         uncertain_tokens += estimate_input_tokens(request.messages) + selection.max_output_tokens
-                    if entitlement.ai_models is None or not failure.provider_retryable:
+                    # Text already shown to the caller cannot be continued by another model.
+                    if entitlement.ai_models is None or not failure.provider_retryable or emitted:
                         raise
                     try:
                         next_model = await self.selector.select(request, ai_models=entitlement.ai_models, excluded=attempted,

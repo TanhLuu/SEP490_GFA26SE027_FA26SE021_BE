@@ -1,4 +1,6 @@
 using BizConnect.CompanyMembership.Application.Business;
+using BizConnect.CompanyMembership.Application.Features.Companies.Commands.ChangeCompanyStatus;
+using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Application.Features.Companies.Queries.GetVerifiedCompany;
 using BizConnect.CompanyMembership.Application.Features.Companies.Queries.ListVerifiedCompanies;
 using BizConnect.CompanyMembership.Domain.Enums;
@@ -15,4 +17,8 @@ public sealed class AdminCompaniesController(IMediator mediator) : ControllerBas
     [HttpGet] public Task<AdminCompanyPage> List(CancellationToken ct, [FromQuery] CompanyStatus? status = null, [FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
         => mediator.Send(new ListVerifiedCompaniesQuery(status, search, page, pageSize), ct);
     [HttpGet("{companyId:guid}")] public Task<AdminCompanyDetail> Get(Guid companyId, CancellationToken ct) => mediator.Send(new GetVerifiedCompanyQuery(companyId), ct);
+    /// <summary>Stops the company's business activity; the owner can still sign in and read the reason.</summary>
+    [HttpPost("{companyId:guid}/suspend")] public Task<Company> Suspend(Guid companyId, CompanyStatusInput input, CancellationToken ct) => mediator.Send(new ChangeCompanyStatusCommand(companyId, false, input), ct);
+    /// <summary>Resumes activity and starts packages paid during the suspension; accounts and memberships are untouched.</summary>
+    [HttpPost("{companyId:guid}/restore")] public Task<Company> Restore(Guid companyId, CompanyStatusInput input, CancellationToken ct) => mediator.Send(new ChangeCompanyStatusCommand(companyId, true, input), ct);
 }

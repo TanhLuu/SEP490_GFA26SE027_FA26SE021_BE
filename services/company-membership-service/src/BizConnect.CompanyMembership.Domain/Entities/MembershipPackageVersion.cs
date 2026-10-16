@@ -8,7 +8,6 @@ public sealed class MembershipPackageVersion
     public int Version { get; set; }
     public string Name { get; set; } = "";
     public string? Description { get; set; }
-    public string Benefits { get; set; } = "";
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public IReadOnlyList<MembershipPackageVersionBenefit> BenefitLimits { get; set; } = [];
     public decimal Price { get; set; }

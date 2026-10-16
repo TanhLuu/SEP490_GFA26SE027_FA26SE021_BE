@@ -14,7 +14,7 @@ public sealed class GetVotingSessionQueryHandler(
     {
         var tenant = message.Tenant;
         var id = message.Id;
-        await access.ManagementAsync(tenant, CommunityPermissions.VOTING_READ, ct);
+        await access.ManagementAsync(tenant, CommunityPermissions.VOTING_READ, ct, historicalRead: true);
         return VotingDto.From(await repository.FindAsync(tenant, id, ct) ?? throw new NotFoundException());
     }
 }

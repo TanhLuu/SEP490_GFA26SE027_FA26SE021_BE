@@ -22,7 +22,7 @@ namespace BizConnect.CommunityEvent.API.Controllers;
 
 [ApiController]
 [Route("api/tenants/{tenantId:guid}/events")]
-public sealed class EventsController(ISender sender) : ControllerBase
+public sealed class EventsController(ISender sender, BizConnect.CommunityEvent.API.Integration.CommunityParticipantNames names) : ControllerBase
 {
     [HttpGet("quota-usage")]
     public Task<EventQuotaUsage> QuotaUsage(Guid tenantId, CancellationToken ct) => sender.Send(new GetEventQuotaUsageQuery(tenantId), ct);
@@ -59,6 +59,12 @@ public sealed class EventsController(ISender sender) : ControllerBase
     [HttpPost("{eventId:guid}/registrations/me/cancel")]
     public Task<EventRegistrationDto> CancelMine(Guid tenantId, Guid eventId, EventVersionRequest request, CancellationToken ct) => sender.Send(new CancelEventRegistrationCommand(tenantId, eventId, request), ct);
     [HttpGet("{eventId:guid}/registrations")]
-    public Task<PageResult<EventRegistrationDto>> Registrations(Guid tenantId, Guid eventId, CancellationToken ct, int page = 1, int pageSize = 20, string? status = null) =>
-        sender.Send(new GetEventRegistrationsQuery(tenantId, eventId, new(page, pageSize), status), ct);
+    public async Task<PageResult<EventRegistrationDto>> Registrations(Guid tenantId, Guid eventId, CancellationToken ct, int page = 1, int pageSize = 20, string? status = null)
+    {
+        var result = await sender.Send(new GetEventRegistrationsQuery(tenantId, eventId, new(page, pageSize), status), ct);
+        var directory = await names.ReadAsync(tenantId, [], result.Items.Select(r => r.CompanyId).Distinct().ToArray(), ct);
+        return result with { Items = result.Items.Select(r => r with {
+            CompanyName = directory.FirstOrDefault(n => n.CompanyId == r.CompanyId)?.CompanyName,
+            AccountName = directory.FirstOrDefault(n => n.AccountId == r.AccountId)?.AccountName }).ToArray() };
+    }
 }

@@ -143,6 +143,29 @@ async def test_hybrid_ranking_uses_vectors_not_lexical_order(monkeypatch):
     assert "<=>" in str(statements[-1]) and "vector_dims" in str(statements[-1])
     assert model in statements[-1].params.values() and tenant in statements[-1].params.values()
 
+async def test_repeated_query_reuses_its_vector_without_another_embedding_call(monkeypatch):
+    model=uuid4(); calls=[]
+    first,second=hit(.2),hit(.9)
+    rows=[first.__dict__,second.__dict__]
+    class Session:
+        async def execute(self,statement): return SimpleNamespace(mappings=lambda:SimpleNamespace(all=lambda:rows))
+        async def scalars(self,statement): return SimpleNamespace(all=lambda:[first.chunk_id,second.chunk_id])
+    class Pool:
+        @asynccontextmanager
+        async def __call__(self): yield Session()
+    async def embed(tenant,texts,**options):
+        calls.append(tuple(texts)); return model, "a"*64, [[1,0]]
+    monkeypatch.setattr("app.services.hybrid_context_retriever.create_embedding_service",lambda *a:SimpleNamespace(embed_with_model=embed))
+    tenant=uuid4(); service=HybridContextRetriever(SimpleNamespace(sessions=Pool()),SETTINGS)
+    await service.retrieve(RetrievalRequest(tenant_id=tenant,query="phí hội viên",top_k=2))
+    await service.retrieve(RetrievalRequest(tenant_id=tenant,query="phí hội viên",top_k=2))
+    assert calls==[("phí hội viên",)]
+    await service.retrieve(RetrievalRequest(tenant_id=uuid4(),query="phí hội viên",top_k=2))
+    assert len(calls)==2
+    disabled=Settings(_env_file=None,AI_ENVIRONMENT="Test",AI_QUERY_EMBEDDING_CACHE_SECONDS=0)
+    await HybridContextRetriever(SimpleNamespace(sessions=Pool()),disabled).retrieve(RetrievalRequest(tenant_id=tenant,query="phí hội viên",top_k=2))
+    assert len(calls)==3
+
 @pytest.mark.parametrize("code,fallback",[(ErrorCode.MODEL_NOT_CONFIGURED,True),(ErrorCode.TOKEN_BUDGET_EXCEEDED,False),(ErrorCode.ENTITLEMENT_DENIED,False)])
 async def test_hybrid_only_falls_back_when_embedding_is_not_configured(monkeypatch,code,fallback):
     values=[hit(.5),hit(0),hit(0,"ASSOCIATION_PROFILE")]

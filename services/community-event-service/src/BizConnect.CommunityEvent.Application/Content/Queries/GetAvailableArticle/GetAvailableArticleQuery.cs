@@ -15,7 +15,7 @@ public sealed class GetAvailableArticleQueryHandler(
         var accountId = preparation.ConsumerAccount();
         var article = await repository.FindArticleAsync(tenantId, id, ct) ?? throw new NotFoundException();
         if (article.Status != "PUBLISHED") throw new NotFoundException();
-        var context = ContentReadPolicy.NeedsVerification(article, accountId)
+        var context = ContentReadPolicy.NeedsVerification(article)
             ? await preparation.Reader(tenantId, accountId, ct) : ContentReaderContext.AccountOnly(tenantId, accountId);
         if (!ContentReadPolicy.CanRead(article, context)) throw new NotFoundException();
         return ArticleResponse.From(article);

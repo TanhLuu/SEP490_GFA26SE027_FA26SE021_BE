@@ -10,6 +10,8 @@ public sealed class TenantStatusHistoryConfiguration
     public void Configure(EntityTypeBuilder<TenantStatusHistory> builder)
     {
         builder.ToTable("tenant_status_history");
+        builder.Property(item => item.Reason).HasColumnName("reason").HasMaxLength(500);
+
         builder.HasKey(history => history.HistoryId);
 
         builder.Property(history => history.HistoryId)

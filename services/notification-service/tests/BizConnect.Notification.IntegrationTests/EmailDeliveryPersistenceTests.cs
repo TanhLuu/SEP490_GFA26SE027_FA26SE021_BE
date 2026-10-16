@@ -63,8 +63,8 @@ public sealed class EmailDeliveryPersistenceTests
         await using var inspect=fixture.Context();var notification=await inspect.Notifications.AsNoTracking().SingleAsync();
         Assert.Null(notification.Body);Assert.Null(notification.Title);Assert.Equal(request.RequestId,notification.SourceEventId);Assert.Equal(prepared.VersionId,notification.SourceObjectId);
         var attempt=await inspect.DeliveryAttempts.AsNoTracking().SingleAsync();Assert.Equal(GlobalSmtp.ProviderId,attempt.NotificationProviderId);Assert.Equal(DeliveryStatus.SENT,attempt.Status);Assert.Equal(1,attempt.AttemptNo);
-        Assert.Null(attempt.ProviderMessageId);Assert.Null(attempt.ErrorCode);Assert.Null(attempt.DeliveredAt);
-        Assert.Empty(await inspect.InboxMessages.ToListAsync());Assert.Empty(await inspect.OutboxMessages.ToListAsync());
+        Assert.Null(attempt.ErrorCode);Assert.Null(attempt.DeliveredAt);
+        Assert.Empty(await inspect.OutboxMessages.ToListAsync());
         await AssertNotInDatabase(fixture,token,request.TemplateVariables.Single(v=>v.Name=="actionUrl").Value!,session.Message.HtmlBody!,session.Message.Subject!,credential,request.RecipientEmail);
         var saved=await Run(fixture,cipher,s=>s.SaveConfiguration(new(prepared.Configuration.NotificationProviderId,prepared.Configuration.Version,
             "new-mail.example.test",2626,SmtpSecurityMode.SSL_TLS,EmailAuthType.USER_PASSWORD,"mailer@example.test",null,
@@ -114,7 +114,7 @@ public sealed class EmailDeliveryPersistenceTests
         await fixture.SqlAsync("UPDATE email_configuration SET credential_ciphertext=$1 WHERE email_configuration_id=$2",tampered,config.EmailConfigurationId);
         var corrupt=await Deliver(fixture,cipher,sessions,Request("corrupt-marker-"+Guid.NewGuid().ToString("N")));
         Assert.Equal("SMTP_CREDENTIAL_INVALID",corrupt.Code);Assert.Null(sessions.Created.Last().AuthenticatedCredential);Assert.Null(sessions.Created.Last().Message);
-        Assert.Equal(2,await db.DeliveryAttempts.CountAsync());Assert.Empty(await db.InboxMessages.ToListAsync());Assert.Empty(await db.OutboxMessages.ToListAsync());
+        Assert.Equal(2,await db.DeliveryAttempts.CountAsync());Assert.Empty(await db.OutboxMessages.ToListAsync());
         await AssertNotInDatabase(fixture,marker,request.TemplateVariables.Single(v=>v.Name=="actionUrl").Value!,request.RecipientEmail);
         await Seed(fixture);Assert.Equal(2,await db.DeliveryAttempts.CountAsync());
     }

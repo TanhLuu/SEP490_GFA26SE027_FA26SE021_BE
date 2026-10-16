@@ -13,8 +13,11 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
             table.HasCheckConstraint("CK_Invoice_payer_type", "\"payer_type\" IN ('TENANT', 'COMPANY')");
             table.HasCheckConstraint("CK_Invoice_payee_type", "\"payee_type\" IN ('PLATFORM', 'TENANT')");
             table.HasCheckConstraint("CK_Invoice_source_type", "\"source_type\" IN ('PLATFORM_SUBSCRIPTION', 'MEMBERSHIP_FEE', 'EVENT_FEE')");
-            table.HasCheckConstraint("CK_Invoice_status", "\"status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'VOID')");
+            table.HasCheckConstraint("CK_Invoice_status", "\"status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOID')");
             table.HasCheckConstraint("CK_Invoice_amounts", "\"subtotal\" >= 0 AND \"total_amount\" >= 0 AND \"paid_amount\" >= 0");
+            table.HasCheckConstraint("CK_Invoice_discount", "\"discount_amount\" >= 0 AND \"total_amount\" = \"subtotal\" - \"discount_amount\" AND " +
+                "((\"discount_amount\" = 0 AND \"discount_description\" IS NULL AND \"discount_source_id\" IS NULL) OR " +
+                "(\"discount_amount\" > 0 AND \"discount_description\" IS NOT NULL AND \"discount_source_id\" IS NOT NULL))");
             table.HasCheckConstraint("CK_Invoice_charge_parties", "(\"source_type\" = 'PLATFORM_SUBSCRIPTION' AND \"payer_type\" = 'TENANT' AND \"payee_type\" = 'PLATFORM' AND \"payee_id\" IS NULL) OR (\"source_type\" IN ('MEMBERSHIP_FEE','EVENT_FEE') AND \"payer_type\" = 'COMPANY' AND \"payee_type\" = 'TENANT' AND \"payee_id\" IS NOT NULL)");
         });
         builder.HasKey(entity => entity.InvoiceId);
@@ -28,6 +31,9 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder.Property(entity => entity.SourceId).HasColumnName("source_id").HasColumnType("uuid").IsRequired();
         builder.Property(entity => entity.InvoiceNumber).HasColumnName("invoice_number").HasColumnType("character varying(80)").HasMaxLength(80).IsRequired();
         builder.Property(entity => entity.Subtotal).HasColumnName("subtotal").HasColumnType("numeric(18,2)").IsRequired();
+        builder.Property(entity => entity.DiscountAmount).HasColumnName("discount_amount").HasColumnType("numeric(18,2)").IsRequired().HasDefaultValue(0m);
+        builder.Property(entity => entity.DiscountDescription).HasColumnName("discount_description").HasColumnType("character varying(200)").HasMaxLength(200);
+        builder.Property(entity => entity.DiscountSourceId).HasColumnName("discount_source_id").HasColumnType("uuid");
         builder.Property(entity => entity.TotalAmount).HasColumnName("total_amount").HasColumnType("numeric(18,2)").IsRequired();
         builder.Property(entity => entity.PaidAmount).HasColumnName("paid_amount").HasColumnType("numeric(18,2)").IsRequired().HasDefaultValue(0m);
         builder.Property(entity => entity.Status).HasColumnName("status").HasColumnType("character varying(30)").HasConversion<string>().HasMaxLength(30).IsRequired();

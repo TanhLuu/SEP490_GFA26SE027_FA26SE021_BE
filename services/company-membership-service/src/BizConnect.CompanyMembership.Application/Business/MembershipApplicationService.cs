@@ -25,9 +25,9 @@ public sealed class MembershipApplicationService(ICompanyStore store, IBusinessA
     private async Task<MembershipApplicationView> ViewAsync(MembershipApplication application, CancellationToken ct, bool association = false)
     {
         var company = await store.FindAsync<Company>(x => x.CompanyId == application.CompanyId, ct) ?? throw new BusinessException(404, "COMPANY_NOT_FOUND");
-        // A review is not blanket access to private CompanyContact/representative/B2B data.
+        // Company facts and approved evidence only; B2B conversations remain separate.
         return new(application, new(company.CompanyId, company.TaxId, company.LegalName, company.DisplayName, company.Status,
-            company.FoundedDate, company.WebsiteUrl, company.Description, company.CompanySize),
+            company.FoundedDate, company.Description, company.Email, company.Phone, company.Address),
             association && application.Status == MembershipApplicationStatus.DRAFT ? null : await ApprovedBusinessProfile.ViewAsync(store, company.CompanyId, ct));
     }
     public Task<MembershipApplicationView> CreateAsync(Guid companyId, ApplicationCreateInput input, CancellationToken ct) => store.TransactionAsync(async () =>
@@ -53,12 +53,22 @@ public sealed class MembershipApplicationService(ICompanyStore store, IBusinessA
     }
     public async Task<MembershipApplicationView> GetAsync(Guid id, CancellationToken ct) => await ViewAsync(await OwnerApplicationAsync(id, ct), ct);
     public async Task<MembershipApplicationView> ReviewAsync(Guid tenantId, Guid id, CancellationToken ct) => await ViewAsync(await ReviewApplicationAsync(tenantId, id, ct), ct, true);
-    public async Task<MembershipPage<MembershipApplication>> ListAsync(Guid tenantId, MembershipApplicationStatus? status, Guid? companyId, string? search, int page, int size, CancellationToken ct)
+    /// <summary>The owner's own join applications to every association, newest first.</summary>
+    public async Task<MembershipPage<MembershipApplication>> ListOwnedAsync(Guid companyId, MembershipApplicationStatus? status, int page, int size, CancellationToken ct)
+    {
+        await actor.OwnerAsync(companyId, ct); Rules.Page(page, size);
+        Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
+        // A company applies to a handful of associations; ordering in memory keeps newest-first paging simple.
+        var all = (await store.ListAsync<MembershipApplication>(x => x.CompanyId == companyId && (status == null || x.Status == status), ct))
+            .OrderByDescending(x => x.CreatedAt).ThenBy(x => x.ApplicationId).ToArray();
+        return new(all.Skip((page - 1) * size).Take(size).ToArray(), page, size, all.Length);
+    }
+    public async Task<MembershipPage<MembershipApplication>> ListAsync(Guid tenantId, MembershipApplicationStatus? status, string? search, int page, int size, CancellationToken ct)
     {
         await actor.AssociationAsync(tenantId, ct); Rules.Page(page, size);
         Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
         Rules.Require(search is null || search.Length <= 255, 400, "INVALID_SEARCH");
-        return await store.ApplicationsAsync(tenantId, status, companyId, search, page, size, ct);
+        return await store.ApplicationsAsync(tenantId, status, search, page, size, ct);
     }
     private async Task SaveAsync(MembershipApplication application, CancellationToken ct)
     {

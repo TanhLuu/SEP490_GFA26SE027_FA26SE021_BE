@@ -9,6 +9,13 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class CommunityCapabilityController(IMediator mediator) : ControllerBase
 {
+    [HttpGet("/api/internal/community/tenants/{tenantId:guid}/operational")]
+    public async Task<IActionResult> Operational(Guid tenantId, [FromServices] BizConnect.PlatformTenant.Application.PlatformCatalog.IQuotaPolicyReader source, CancellationToken ct)
+    {
+        if (tenantId == Guid.Empty || User.FindFirst("tenant_id")?.Value != tenantId.ToString("D")) return Forbid(CommunityLookupAuthentication.SchemeName);
+        return Ok(await source.ReadAsync(tenantId, "ACTIVE_MEMBERS", ct));
+    }
+
     [HttpGet]
     public async Task<ActionResult<VotingCapability>> Get(Guid tenantId, CancellationToken ct)
     {

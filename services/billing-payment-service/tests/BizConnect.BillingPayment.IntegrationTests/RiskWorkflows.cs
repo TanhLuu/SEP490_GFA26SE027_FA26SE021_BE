@@ -11,14 +11,11 @@ public sealed class RiskWorkflows(PostgreSqlFixture fixture)
         await new PersistenceTests(fixture).ProviderEventsAndInboxOutbox_RoundTripJsonAndProtectFinancialReferences();
         await new PersistenceTests(fixture).InvoiceVersion_AdvancesOnUpdatesAndRejectsStaleWriter();
     }
-    [Fact] public async System.Threading.Tasks.Task I11_ReminderOperations()
+    [Fact] public async System.Threading.Tasks.Task I11_DeliveryOperations()
     {
         await new DeliveryOperationsTests(fixture).Readiness_TracksDatabaseAndEnabledBrokerWhileLivenessStaysIndependent();
         await new DeliveryOperationsTests(fixture).Workers_DefaultDisabledEnabledRunInvalidConfigAndGracefulStopAreSafe();
         await new HealthTests().Health_ReturnsOk_WithoutDatabaseConnection();
-        await new ReminderDeliveryTests(fixture).Reminder_StatusBalanceAndTimingMatrixEnqueuesOnlyOutstandingOccurrences();
-        await new ReminderDeliveryTests(fixture).Reminder_TwoInstancesAndRetryCreateOneLogicalOverdueEvent();
-        await new ReminderDeliveryTests(fixture).Reminder_SaveFailureRollsBackScheduleAndOutboxThenRetrySucceeds();
         await new ScaffoldTests().DevelopmentSwagger_ExposesConfigurationInvoiceAndPayOsApis_WithoutDatabaseOrProvider();
     }
     [Fact] public async System.Threading.Tasks.Task I2_ConfigurationAndServiceAuthority()

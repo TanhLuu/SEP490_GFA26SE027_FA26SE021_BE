@@ -35,26 +35,22 @@ public sealed class CommunityLookupReader(CompanyMembershipDbContext db) : IComm
     }
     public async Task<EligibilityResult> EligibilityAsync(Guid tenant, EligibilityInput input, CancellationToken ct)
     {
-        if (input is null || input.MembershipPackageIds is null ||
-            input.MembershipPackageIds.Count > 100 || input.MembershipPackageIds.Contains(Guid.Empty))
-            throw new BusinessException(400, "INVALID_COMMUNITY_CRITERIA");
+        ArgumentNullException.ThrowIfNull(input);
         await using var tx = await Snapshot(ct);
-        var packages = input.MembershipPackageIds.Distinct().ToArray();
-        var valid = await db.MembershipPackages.CountAsync(x => x.TenantId == tenant && packages.Contains(x.PackageId), ct) == packages.Length;
-        if (!valid) { await tx.CommitAsync(ct); return new(tenant, false, []); }
         var ids = await db.Memberships.AsNoTracking().Where(m => m.TenantId == tenant && m.Status == MembershipStatus.ACTIVE && (m.EndsAt == null || m.EndsAt > DateTimeOffset.UtcNow)
-            && db.Companies.Any(c => c.CompanyId == m.CompanyId && c.Status == CompanyStatus.ACTIVE)
-            && (packages.Length == 0 || m.PackageId != null && packages.Contains(m.PackageId.Value)))
+            && db.Companies.Any(c => c.CompanyId == m.CompanyId && c.Status == CompanyStatus.ACTIVE) )
             .OrderBy(x => x.MembershipId).Select(x => x.MembershipId).Take(10001).ToArrayAsync(ct);
         if (ids.Length > 10000) throw new BusinessException(503, "COMMUNITY_LOOKUP_TOO_LARGE");
         await tx.CommitAsync(ct); return new(tenant, true, ids);
     }
-    public async Task<IReadOnlyList<Guid>> ActiveMemberCompaniesAsync(Guid tenant, int skip, int take, CancellationToken ct)
+    public async Task<IReadOnlyList<Guid>> ActiveMemberCompaniesAsync(Guid tenant, int skip, int take, CancellationToken ct, IReadOnlyList<Guid>? packageIds = null)
     {
         if (tenant == Guid.Empty) throw new BusinessException(400, "INVALID_COMMUNITY_TARGETS");
         var now = DateTimeOffset.UtcNow;
+        var packages = packageIds?.Distinct().ToArray() ?? [];
         return await db.Memberships.AsNoTracking()
             .Where(m => m.TenantId == tenant && m.Status == MembershipStatus.ACTIVE && (m.EndsAt == null || m.EndsAt > now)
+                && (packages.Length == 0 || m.PackageId != null && packages.Contains(m.PackageId.Value))
                 && db.Companies.Any(c => c.CompanyId == m.CompanyId && c.Status == CompanyStatus.ACTIVE))
             .OrderBy(m => m.CompanyId).Select(m => m.CompanyId)
             .Skip(skip).Take(take).ToArrayAsync(ct);

@@ -112,7 +112,7 @@ public sealed class InternalDeliveryApiTests
         Assert.Equal(2, transport.Messages.Count); Assert.Equal(2, await db.DeliveryAttempts.CountAsync());
         Assert.Equal(1, await db.DeliveryAttempts.CountAsync(a => a.Status == DeliveryStatus.FAILED));
         await EmailDeliveryPersistenceTests.AssertNotInDatabase(fixture, second.TemplateVariables.Single(v => v.Name == "actionUrl").Value!, transport.Messages[1].HtmlBody, key);
-        Assert.Empty(await db.InboxMessages.ToListAsync()); Assert.Empty(await db.OutboxMessages.ToListAsync());
+        Assert.Empty(await db.OutboxMessages.ToListAsync());
     }
     private sealed class MemoryTransport : IEmailTransport
     {

@@ -24,7 +24,7 @@ INTERNAL_PATHS = {
     "/internal/ai/match-candidates/deactivate":"post",
     "/internal/ai/recommendations":"post",
     "/internal/ai/recommendations/explain":"post",
-    "/internal/ai/assistant/answer":"post",
+    "/internal/ai/assistant/answer":"post", "/internal/ai/assistant/answer/stream":"post",
     "/internal/ai/engagement/analyze":"post",
     "/internal/ai/engagement/risk/v2":"post",
 }

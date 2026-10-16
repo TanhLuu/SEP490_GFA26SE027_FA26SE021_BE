@@ -5,23 +5,13 @@ namespace BizConnect.CommunityEvent.Application.Voting;
 
 public sealed record VotingWriteRequest(string Title, DateTimeOffset OpensAt, DateTimeOffset ClosesAt,
     string ResultVisibility = "INTERNAL_ONLY", string DecisionRule = "NONE", decimal? ThresholdPercent = null,
-    string? Description = null, IReadOnlyList<VotingOptionInput>? Options = null)
+    string? Description = null, IReadOnlyList<VotingOptionInput>? Options = null, decimal? MinimumTurnoutPercent = 50m)
 {
     public VotingConfiguration Configuration() => new(Title, Description, OpensAt, ClosesAt, ResultVisibility,
-        DecisionRule, ThresholdPercent, Options);
+        DecisionRule, ThresholdPercent, Options, MinimumTurnoutPercent ?? throw new ArgumentException("Minimum turnout is required."));
 }
-public sealed record VotingEligibilityRequest(IReadOnlyList<Guid>? MembershipPackageIds = null)
-{
-    public VotingEligibilityRequest ValidatedCopy()
-    {
-        static Guid[] Copy(IReadOnlyList<Guid>? ids)
-        {
-            if (ids?.Count > 100 || ids?.Contains(Guid.Empty) == true) throw new ArgumentException("Invalid eligibility criteria.");
-            return (ids ?? []).Distinct().ToArray();
-        }
-        return new(Copy(MembershipPackageIds));
-    }
-}
+[System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
+public sealed record VotingEligibilityRequest;
 public sealed record CastVoteRequest(Guid VotingOptionId);
 public sealed record VoteReceipt(bool Accepted, DateTimeOffset VotedAt);
 public sealed record VotingOptionDto(Guid VotingOptionId, string OptionText, int SortOrder);
@@ -31,18 +21,19 @@ public sealed record VotingParticipationDto(Guid VotingSessionId, string Title, 
 public sealed record VotingDto(Guid VotingSessionId, Guid TenantId, string Title, string? Description, string Status,
     DateTimeOffset OpensAt, DateTimeOffset ClosesAt, string ResultVisibility, string DecisionRule, decimal? ThresholdPercent,
     DateTimeOffset? EligibilitySnapshottedAt, DateTimeOffset? ClosedAt, DateTimeOffset? PublishedAt,
-    Guid CreatedByAccountId, DateTimeOffset CreatedAt, IReadOnlyList<VotingOptionDto> Options)
+    Guid CreatedByAccountId, DateTimeOffset CreatedAt, IReadOnlyList<VotingOptionDto> Options, decimal? MinimumTurnoutPercent = null)
 {
     public static VotingOptionDto[] OptionsFor(VotingSession s) => s.Options.OrderBy(o => o.SortOrder).ThenBy(o => o.VotingOptionId)
         .Select(o => new VotingOptionDto(o.VotingOptionId, o.OptionText, o.SortOrder)).ToArray();
     public static VotingDto From(VotingSession s) => new(s.VotingSessionId, s.TenantId, s.Title, s.Description, s.Status,
         s.OpensAt, s.ClosesAt, s.ResultVisibility, s.DecisionRule, s.ThresholdPercent, s.EligibilitySnapshottedAt,
-        s.ClosedAt, s.PublishedAt, s.CreatedByAccountId, s.CreatedAt, OptionsFor(s));
+        s.ClosedAt, s.PublishedAt, s.CreatedByAccountId, s.CreatedAt, OptionsFor(s), s.MinimumTurnoutPercent);
 }
 public sealed record VotingOptionResult(Guid VotingOptionId, string OptionText, long Count, decimal Percentage);
 public sealed record VotingDecision(string Rule, IReadOnlyList<Guid> QualifyingOptionIds, bool IsTie);
 public sealed record VotingResults(Guid VotingSessionId, long TotalEligible, long TotalVotesCast, decimal TurnoutPercentage,
-    IReadOnlyList<VotingOptionResult> Options, VotingDecision? Decision);
+    IReadOnlyList<VotingOptionResult> Options, VotingDecision? Decision, decimal? MinimumTurnoutPercent = null,
+    long RequiredVotes = 0, bool QuorumReached = true, bool Recognized = false);
 
 public static class VotingResultCalculator
 {
@@ -51,8 +42,10 @@ public static class VotingResultCalculator
         var total = counts.Values.Sum();
         var options = VotingDto.OptionsFor(session).Select(o => new VotingOptionResult(o.VotingOptionId, o.OptionText,
             counts.GetValueOrDefault(o.VotingOptionId), total == 0 ? 0 : 100m * counts.GetValueOrDefault(o.VotingOptionId) / total)).ToArray();
+        var required = session.MinimumTurnoutPercent is { } minimum ? (long)decimal.Ceiling(eligible * minimum / 100m) : 0;
+        var quorum = session.MinimumTurnoutPercent is null || eligible > 0 && total >= required;
         VotingDecision? decision = null;
-        if (session.DecisionRule != "NONE")
+        if (quorum && session.DecisionRule != "NONE")
         {
             var max = options.Length == 0 ? 0 : options.Max(o => o.Count);
             var qualifying = options.Where(o => total > 0 && (session.DecisionRule switch
@@ -64,9 +57,11 @@ public static class VotingResultCalculator
             })).Select(o => o.VotingOptionId).ToArray();
             decision = new(session.DecisionRule, qualifying, session.DecisionRule == "HIGHEST_VOTES" && qualifying.Length > 1);
         }
-        return new(session.VotingSessionId, eligible, total, eligible == 0 ? 0 : 100m * total / eligible, options, decision);
+        return new(session.VotingSessionId, eligible, total, eligible == 0 ? 0 : 100m * total / eligible, options, decision, session.MinimumTurnoutPercent, required, quorum, session.Status == "CLOSED" && quorum && total > 0);
     }
 }
+
+public sealed record VotingParticipant(Guid MembershipId, bool HasVoted);
 
 public interface IVotingRepository
 {
@@ -79,5 +74,6 @@ public interface IVotingRepository
     Task<VoteParticipation?> ParticipationAsync(Guid sessionId, Guid membershipId, CancellationToken ct);
     Task CastAsync(VotingSession session, Guid membershipId, Guid optionId, DateTimeOffset now, CancellationToken ct);
     Task<PageResult<VotingSummary>> ListAsync(Guid tenantId, PageRequest page, Guid? membershipId, DateTimeOffset now, CancellationToken ct);
+    Task<PageResult<VotingParticipant>> ParticipantsAsync(Guid tenant, Guid sessionId, PageRequest page, bool? hasVoted, CancellationToken ct);
     Task<VotingResults> ResultsAsync(VotingSession session, CancellationToken ct);
 }

@@ -25,98 +25,68 @@ public sealed class MembershipLifecycleService(ICompanyStore store, IBusinessAct
     }
     private async Task<Membership> FindAsync(Guid tenant, Guid id, CancellationToken ct) =>
         await store.FindAsync<Membership>(x => x.TenantId == tenant && x.MembershipId == id, ct) ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
+    public async Task<IReadOnlyList<MembershipHistory>> OwnerHistoryAsync(Guid company, Guid id, CancellationToken ct)
+    {
+        await OwnerGetAsync(company, id, ct);
+        return (await store.ListAsync<MembershipHistory>(x => x.MembershipId == id, ct)).OrderBy(x => x.OccurredAt).ThenBy(x => x.HistoryId).ToArray();
+    }
     public async Task<Membership> TransitionAsync(Guid tenant, Guid id, MembershipStatus target, MembershipActionInput input, CancellationToken ct)
-    {
-        await actor.AssociationAsync(tenant, ct); MembershipManagementRules.Reason(input.Reason);
-        return await store.SerializedAsync(id, async () =>
-        {
-            var member = await store.LockMembershipAsync(id, tenant, ct) ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
-            Rules.Version(member.Version, input.Version);
-            Rules.Require(MembershipManagementRules.Transition(member.Status, target), 409, "INVALID_MEMBERSHIP_TRANSITION");
-            var now = clock.GetUtcNow();
-            if (target == MembershipStatus.EXPIRED) Rules.Require(member.EndsAt is { } end && end <= now, 409, "MEMBERSHIP_TERM_NOT_ENDED");
-            var from = member.Status; member.Status = target; member.UpdatedAt = now; store.Touch(member);
-            store.Add(MembershipBillingRules.History(member, target.ToString(), from, actor.AccountId, now, input.Reason));
-            await store.SaveAsync(ct); return member;
-        }, ct);
-    }
-    public async Task<MembershipChangeRequest> CreateChangeAsync(Guid company, Guid id, ChangeRequestInput input, CancellationToken ct)
-    {
-        await actor.OwnerAsync(company, ct); MembershipManagementRules.Reason(input.Reason);
-        var existing = await OwnerGetAsync(company, id, ct);
-        return await store.SerializedAsync(id, async () =>
-        {
-            var member = await store.LockMembershipAsync(id, existing.TenantId, ct) ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
-            Rules.Version(member.Version, input.Version);
-            Rules.Require(input.RequestType is { } type && Enum.IsDefined(type), 400, "INVALID_CHANGE_REQUEST_TYPE");
-            await ValidateChangeAsync(member, input.RequestType!.Value, ct);
-            Rules.Require((await store.ListAsync<MembershipChangeRequest>(x => x.MembershipId == id && x.Status == MembershipChangeRequestStatus.PENDING, ct)).Count == 0,
-                409, "PENDING_CHANGE_REQUEST_EXISTS");
-            var request = new MembershipChangeRequest { ChangeRequestId = Guid.NewGuid(), MembershipId = id, RequestType = input.RequestType.Value,
-                RequestedByAccountId = actor.AccountId, Reason = input.Reason,
-                Status = MembershipChangeRequestStatus.PENDING, CreatedAt = clock.GetUtcNow() };
-            store.Add(request); store.Touch(member); await store.SaveAsync(ct); return request;
-        }, ct);
-    }
-    private Task ValidateChangeAsync(Membership member, MembershipChangeRequestType type, CancellationToken ct)
-    {
-        Rules.Require(type is MembershipChangeRequestType.LEAVE_ASSOCIATION or MembershipChangeRequestType.REACTIVATE, 409, "USE_PACKAGE_PURCHASE");
-        Rules.Require(type == MembershipChangeRequestType.REACTIVATE ? MembershipManagementRules.Reactivate(member.Status) :
-            member.Status is MembershipStatus.ACTIVE or MembershipStatus.SUSPENDED or MembershipStatus.EXPIRED,
-            409, "CHANGE_REQUEST_NOT_ALLOWED");
-        if (type == MembershipChangeRequestType.REACTIVATE)
-            Rules.Require(member.EndsAt > clock.GetUtcNow() && member.BillingInvoiceId is not null, 409, "PAID_MEMBERSHIP_TERM_REQUIRED");
-        return Task.CompletedTask;
-    }
-    public async Task<MembershipPage<MembershipChangeRequest>> ChangesAsync(Guid tenant, Guid id, int page, int size, CancellationToken ct)
-    { await actor.AssociationAsync(tenant, ct); await FindAsync(tenant, id, ct); return await ChangesCore(id, page, size, ct); }
-    public async Task<MembershipPage<MembershipChangeRequest>> OwnerChangesAsync(Guid company, Guid id, int page, int size, CancellationToken ct)
-    { await OwnerGetAsync(company, id, ct); return await ChangesCore(id, page, size, ct); }
-    private Task<MembershipPage<MembershipChangeRequest>> ChangesCore(Guid id, int page, int size, CancellationToken ct) =>
-        store.PageAsync<MembershipChangeRequest>(x => x.MembershipId == id, x => x.ChangeRequestId, page, size, ct);
-    public async Task<MembershipChangeRequest> ChangeAsync(Guid scope, Guid id, Guid requestId, bool owner, CancellationToken ct)
-    {
-        if (owner) await OwnerGetAsync(scope, id, ct); else { await actor.AssociationAsync(scope, ct); await FindAsync(scope, id, ct); }
-        return await store.FindAsync<MembershipChangeRequest>(x => x.MembershipId == id && x.ChangeRequestId == requestId, ct) ?? throw new BusinessException(404, "CHANGE_REQUEST_NOT_FOUND");
-    }
-    public async Task<MembershipChangeRequest> ReviewAsync(Guid tenant, Guid id, Guid requestId, bool approve, MembershipActionInput input, CancellationToken ct)
     {
         await actor.AssociationAsync(tenant, ct); MembershipManagementRules.Reason(input.Reason);
         return await store.SerializedAsync(tenant, async () =>
         {
-            var member = await store.LockMembershipAsync(id, tenant, ct) ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
-            Rules.Version(member.Version, input.Version);
-            var request = await RequestAsync(id, requestId, ct);
-            if (approve)
-            {
-                await ValidateChangeAsync(member, request.RequestType, ct);
-                if (request.RequestType == MembershipChangeRequestType.REACTIVATE)
-                    await quota.EnsureAvailableAsync(tenant, ct);
-                var from = member.Status; var oldPackage = member.PackageId; var now = clock.GetUtcNow();
-                if (request.RequestType == MembershipChangeRequestType.LEAVE_ASSOCIATION) member.Status = MembershipStatus.CANCELLED;
-                else member.Status = MembershipStatus.ACTIVE;
-                member.UpdatedAt = now;
-                var history = MembershipBillingRules.History(member, request.RequestType == MembershipChangeRequestType.REACTIVATE ? "REACTIVATED" : "CANCELLED", from, actor.AccountId, now, input.Reason);
-                history.FromPackageId = oldPackage; store.Add(history);
-            }
-            request.Status = approve ? MembershipChangeRequestStatus.APPROVED : MembershipChangeRequestStatus.REJECTED;
-            request.ReviewedByAccountId = actor.AccountId; request.ReviewedAt = clock.GetUtcNow();
-            store.Touch(member); await store.SaveAsync(ct); return request;
+            var member = await LockedAsync(tenant, id, input, ct);
+            Rules.Require(MembershipManagementRules.Transition(member.Status, target), 409, "INVALID_MEMBERSHIP_TRANSITION");
+            await NoPendingPaymentAsync(id, ct);
+            return await ApplyAsync(member, target, target == MembershipStatus.SUSPENDED ? "SUSPENDED" : "TERMINATED", input.Reason.Trim(), ct);
         }, ct);
     }
-    private async Task<MembershipChangeRequest> RequestAsync(Guid id, Guid requestId, CancellationToken ct)
+    public async Task<Membership> RestoreAsync(Guid tenant, Guid id, VersionCommand input, CancellationToken ct)
     {
-        var request = await store.FindAsync<MembershipChangeRequest>(x => x.MembershipId == id && x.ChangeRequestId == requestId, ct) ?? throw new BusinessException(404, "CHANGE_REQUEST_NOT_FOUND");
-        Rules.Require(request.Status == MembershipChangeRequestStatus.PENDING, 409, "CHANGE_REQUEST_ALREADY_REVIEWED"); return request;
+        await actor.AssociationAsync(tenant, ct);
+        return await store.SerializedAsync(tenant, async () =>
+        {
+            var member = await LockedAsync(tenant, id, input, ct);
+            Rules.Require(member.Status == MembershipStatus.SUSPENDED, 409, "INVALID_MEMBERSHIP_TRANSITION");
+            await NoPendingPaymentAsync(id, ct);
+            var now = clock.GetUtcNow();
+            var paid = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == id && x.Status == "PAID"
+                && x.BillingInvoiceId != null && x.StartsAt <= now && x.EndsAt > now, ct);
+            Rules.Require(member.EndsAt <= now || member.EndsAt is null || paid.Count > 0, 409, "PAID_MEMBERSHIP_TERM_REQUIRED");
+            // Unfreezing an expired term permits buying again, never grants unpaid access.
+            var target = member.EndsAt > now && paid.Count > 0 ? MembershipStatus.ACTIVE
+                : member.StartsAt is null ? MembershipStatus.PENDING_FEE : MembershipStatus.EXPIRED;
+            if (target is MembershipStatus.ACTIVE or MembershipStatus.PENDING_FEE) await quota.EnsureAvailableAsync(tenant, ct);
+            return await ApplyAsync(member, target, "RESTORED", null, ct);
+        }, ct);
     }
-    public async Task<MembershipChangeRequest> CancelChangeAsync(Guid company, Guid id, Guid requestId, VersionCommand input, CancellationToken ct)
+    public async Task<Membership> LeaveAsync(Guid company, Guid id, VersionCommand input, CancellationToken ct)
     {
         var existing = await OwnerGetAsync(company, id, ct);
-        return await store.SerializedAsync(id, async () =>
+        return await store.SerializedAsync(existing.TenantId, async () =>
         {
-            var member = await store.LockMembershipAsync(id, existing.TenantId, ct) ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
-            Rules.Version(member.Version, input.Version); var request = await RequestAsync(id, requestId, ct);
-            request.Status = MembershipChangeRequestStatus.CANCELLED; store.Touch(member); await store.SaveAsync(ct); return request;
+            var member = await LockedAsync(existing.TenantId, id, input, ct);
+            Rules.Require(member.CompanyId == company, 404, "MEMBERSHIP_NOT_FOUND");
+            Rules.Require(member.Status != MembershipStatus.CANCELLED, 409, "INVALID_MEMBERSHIP_TRANSITION");
+            await NoPendingPaymentAsync(id, ct);
+            return await ApplyAsync(member, MembershipStatus.CANCELLED, "LEFT", null, ct);
         }, ct);
+    }
+    private async Task<Membership> LockedAsync(Guid tenant, Guid id, VersionCommand input, CancellationToken ct)
+    {
+        var member = await store.LockMembershipAsync(id, tenant, ct) ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
+        Rules.Version(member.Version, input.Version); return member;
+    }
+    private async Task NoPendingPaymentAsync(Guid id, CancellationToken ct) => Rules.Require(
+        (await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == id && x.Status == "PENDING", ct)).Count == 0,
+        409, "MEMBERSHIP_PAYMENT_IN_PROGRESS");
+    private async Task<Membership> ApplyAsync(Membership member, MembershipStatus target, string action, string? reason, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow(); var from = member.Status;
+        member.Status = target; member.UpdatedAt = now; store.Touch(member);
+        store.Add(MembershipBillingRules.History(member, action, from, actor.AccountId, now, reason));
+        store.Add(MembershipBillingRules.Fact(member, MembershipNotifications.StatusChanged,
+            new { member.MembershipId, member.TenantId, member.CompanyId, action, reason, status = target.ToString() }, now));
+        await store.SaveAsync(ct); return member;
     }
 }

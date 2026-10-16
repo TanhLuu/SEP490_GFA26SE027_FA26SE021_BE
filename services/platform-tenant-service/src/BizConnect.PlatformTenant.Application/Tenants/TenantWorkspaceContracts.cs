@@ -5,7 +5,6 @@ public sealed record UpdateTenantProfileRequest(
     string DisplayName,
     string? ShortName,
     string? Description,
-    string? WebsiteUrl,
     string? ContactEmail,
     string? ContactPhone,
     string? AddressText);

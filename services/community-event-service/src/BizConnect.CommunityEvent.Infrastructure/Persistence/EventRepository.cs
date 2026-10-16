@@ -63,11 +63,38 @@ public sealed class EventRepository(CommunityEventDbContext db, IEventQuotaPolic
         // A reused integration scope must not validate a cached Event after obtaining its DB lock.
         await db.Entry(e).ReloadAsync(ct);
         await db.Entry(e).Collection(e => e.Schedule).LoadAsync(ct);
+        await PromoteWaitlistAsync(e, ct);
         var result = await action(e);
+        AppendNotices(e);
+
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException ex) when (CheckInConstraints.OperationDuplicate(ex)) { throw new ConflictException(); }
+        await PromoteWaitlistAsync(e, ct);
         await transaction.CommitAsync(ct);
         return result;
+    }
+    private void AppendNotices(Event e)
+    {
+        foreach (var entry in db.ChangeTracker.Entries<EventRegistration>().Where(x => x.State == EntityState.Modified &&
+            x.Entity.EventId == e.EventId && x.Property(r => r.Status).OriginalValue != x.Entity.Status).ToArray())
+            db.OutboxMessages.Add(CommunityLifecycleMessages.Registration(e, entry.Entity, clock.GetUtcNow()));
+    }
+    private async Task PromoteWaitlistAsync(Event e, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        if (e.Status != "OPEN" || now >= e.StartsAt || e.RegistrationClosesAt <= now || e.RegistrationOpensAt > now) return;
+        var occupied = await OccupiedAsync(e.EventId, ct);
+        var available = e.Capacity is { } capacity ? Math.Max(0, capacity - occupied) : 100;
+        if (available == 0) return;
+        var waiting = await db.EventRegistrations.Where(r => r.EventId == e.EventId && r.Status == "WAITLISTED")
+            .OrderBy(r => r.RegisteredAt).ThenBy(r => r.RegistrationId).Take((int)Math.Min(available, 100)).ToArrayAsync(ct);
+        foreach (var r in waiting)
+        {
+            r.Promote(e, occupied++, now);
+            if (r.Status == "PENDING_PAYMENT") db.OutboxMessages.Add(EventFeeMessages.Request(e, r));
+        }
+        AppendNotices(e);
+        if (waiting.Length > 0) await db.SaveChangesAsync(ct);
     }
     public async Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct)
     {
@@ -81,9 +108,11 @@ public sealed class EventRepository(CommunityEventDbContext db, IEventQuotaPolic
         return new(items, total, page.Page, page.PageSize);
     }
     public Task<EventRegistration?> RegistrationAsync(Guid eventId, Guid account, CancellationToken ct) =>
-        db.EventRegistrations.SingleOrDefaultAsync(r => r.EventId == eventId && r.AccountId == account, ct);
+        db.EventRegistrations.Where(r => r.EventId == eventId && r.AccountId == account).OrderBy(r => r.Status == "CANCELLED").ThenByDescending(r => r.RegisteredAt).ThenByDescending(r => r.RegistrationId).FirstOrDefaultAsync(ct);
     public Task<EventRegistration?> RegistrationByIdAsync(Guid eventId, Guid registration, CancellationToken ct) =>
         db.EventRegistrations.SingleOrDefaultAsync(r => r.EventId == eventId && r.RegistrationId == registration, ct);
+    public async Task<IReadOnlyList<EventRegistration>> LifecycleRegistrationsAsync(Guid eventId, CancellationToken ct) =>
+        await db.EventRegistrations.Where(r => r.EventId == eventId).OrderBy(r => r.RegisteredAt).ThenBy(r => r.RegistrationId).ToArrayAsync(ct);
     public Task<long> OccupiedAsync(Guid eventId, CancellationToken ct) =>
         db.EventRegistrations.LongCountAsync(r => r.EventId == eventId && (r.Status == "CONFIRMED" || r.Status == "PENDING_PAYMENT"), ct);
     public void AddRegistration(EventRegistration registration) => db.EventRegistrations.Add(registration);
@@ -94,7 +123,7 @@ public sealed class EventRepository(CommunityEventDbContext db, IEventQuotaPolic
         var total = await query.LongCountAsync(ct);
         var items = await query.OrderBy(r => r.RegisteredAt).ThenBy(r => r.RegistrationId).Skip(page.Offset).Take(page.PageSize)
             .Select(r => new EventRegistrationDto(r.RegistrationId, r.EventId, r.AccountId, r.CompanyId, r.MembershipId,
-                r.Status, r.RegisteredAt, r.CancelledAt, r.BillingInvoiceId, r.Version)).ToArrayAsync(ct);
+                r.Status, r.RegisteredAt, r.CancelledAt, r.BillingInvoiceId, r.Version, r.HoldExpiresAt, null, null)).ToArrayAsync(ct);
         return new(items, total, page.Page, page.PageSize);
     }
     // A valid Billing delivery always locks its owning Event before receipt inspection/insertion.

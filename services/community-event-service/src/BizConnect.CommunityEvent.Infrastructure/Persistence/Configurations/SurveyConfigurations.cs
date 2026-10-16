@@ -42,7 +42,7 @@ public sealed class SurveyAudienceConfiguration : IEntityTypeConfiguration<Surve
         builder.Property(x => x.AudienceType).HasColumnName("audience_type").HasMaxLength(30).IsRequired();
         builder.Property(x => x.AudienceId).HasColumnName("audience_id").HasColumnType("uuid");
         builder.ToTable("survey_audiences", t => t.HasCheckConstraint("ck_survey_audience",
-            "(audience_type = 'ALL_MEMBERS' AND audience_id IS NULL) OR (audience_type IN ('MEMBERSHIP_PACKAGE', 'COMPANY') AND audience_id IS NOT NULL)"));
+            "(audience_type = 'ALL_MEMBERS' AND audience_id IS NULL) OR (audience_type = 'MEMBERSHIP_PACKAGE' AND audience_id IS NOT NULL)"));
     }
 }
 
@@ -129,5 +129,17 @@ public sealed class SurveyAnswerOptionConfiguration : IEntityTypeConfiguration<S
         builder.Property(x => x.OptionId).HasColumnName("option_id").HasColumnType("uuid");
         builder.HasKey(x => new { x.AnswerId, x.OptionId });
         builder.HasOne<SurveyOption>().WithMany().HasForeignKey(x => x.OptionId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class SurveyParticipationConfiguration : IEntityTypeConfiguration<SurveyParticipation>
+{
+    public void Configure(EntityTypeBuilder<SurveyParticipation> builder)
+    {
+        builder.ToTable("survey_participations");
+        builder.HasKey(x => new { x.SurveyId, x.CompanyId });
+        builder.Property(x => x.SurveyId).HasColumnName("survey_id").HasColumnType("uuid");
+        builder.Property(x => x.CompanyId).HasColumnName("company_id").HasColumnType("uuid");
+        builder.HasOne<Survey>().WithMany().HasForeignKey(x => x.SurveyId).OnDelete(DeleteBehavior.Restrict);
     }
 }

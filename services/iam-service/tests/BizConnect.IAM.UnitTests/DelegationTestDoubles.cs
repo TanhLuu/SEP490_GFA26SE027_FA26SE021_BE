@@ -42,7 +42,7 @@ internal sealed class DelegationStore(Role role, IReadOnlyList<PermissionView> p
         => assignment is null ? throw Unexpected() : Task.FromResult<AccountRoleAssignment?>(id == assignment.AssignmentId ? assignment : null);
     public Task ExpireAssignmentsAsync(Guid a, DateTimeOffset n, CancellationToken ct) => throw Unexpected();
     public Task<AccountRoleAssignment?> ActiveAssignmentAsync(Guid a, CancellationToken ct) => throw Unexpected();
-    public Task<Page<AssignmentView>> AssignmentsAsync(Scope s, Guid? a, Guid? r, RoleAssignmentStatus? st, int p, int z, CancellationToken ct) => throw Unexpected();
+    public Task<Page<AssignmentView>> AssignmentsAsync(Scope s, Guid? a, Guid? r, RoleAssignmentStatus? st, int p, int z, CancellationToken ct, bool latest = false) => throw Unexpected();
     public void Add(Role r) => throw Unexpected();
     public void Add(AccountRoleAssignment a) => throw Unexpected();
     public void Touch(Role r, DateTimeOffset n) => throw Unexpected();

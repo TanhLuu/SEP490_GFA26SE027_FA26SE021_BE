@@ -25,7 +25,8 @@ public sealed class OpenSurveyCommandHandler(
             // A concurrent draft edit must not introduce an unverified audience.
             if (!validatedTargets.SetEquals(survey.Audiences.Select(a => (a.AudienceType, a.AudienceId))))
                 throw new ConflictException();
-            return Task.FromResult(SurveyDto.From(survey));
+            repository.AnnounceOpened(survey, clock.GetUtcNow());
+            return Task.FromResult(SurveyDto.From(survey, clock.GetUtcNow()));
         }, ct);
     }
 }

@@ -77,6 +77,7 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db) : ISubscr
         try
         {
             var tenant = await LockTenantAsync(tenantId, ct);
+            if (tenant.Status == TenantStatus.SUSPENDED) throw new ConflictException("Subscription changes are unavailable while the Tenant is suspended.");
             var term = tenant.Subscriptions.SingleOrDefault(s => s.SubscriptionId == subscriptionId)
                 ?? throw new NotFoundException("Subscription was not found in this Tenant.");
             if (term.Status == TenantSubscriptionStatus.ACTIVE && tenant.Subscriptions.Any(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT))
@@ -158,7 +159,7 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db) : ISubscr
     }
     private static SubscriptionResponse Map(TenantSubscription s, DateTimeOffset now) => new(s.SubscriptionId, s.TenantId,
         new(s.PlanVersion.PlanId, s.PlanVersionId, s.PlanVersion.VersionNo, s.PlanVersion.PriceAmount, s.PlanVersion.BillingPeriod),
-        s.Status, s.StartsAt, s.EndsAt, s.AutoRenew, s.BillingInvoiceId, s.CreatedAt, s.UpdatedAt, s.Operation,
+        s.Status, s.StartsAt, s.EndsAt, s.BillingInvoiceId, s.CreatedAt, s.UpdatedAt, s.Operation,
         s.CancelAtPeriodEnd, s.CancellationReason, s.CancelledAt, s.BillingInvoiceId.HasValue,
         s.Tenant.Status == TenantStatus.ACTIVE && s.IsCurrentAt(now));
 }

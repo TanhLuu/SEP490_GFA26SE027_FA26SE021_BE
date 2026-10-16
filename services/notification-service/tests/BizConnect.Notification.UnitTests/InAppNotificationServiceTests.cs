@@ -14,6 +14,28 @@ public sealed class InAppNotificationServiceTests
             "MEMBERSHIP", Guid.NewGuid(), recipients.Length == 0 ? [Account] : recipients);
 
     [Fact]
+    public async Task MembershipLifecycleChangesAreDurableAndDeduplicated()
+    {
+        var publisher = new FakePublisher();
+        var service = new InAppNotificationService(new FakeStore(), publisher, TimeProvider.System);
+        var request = Request("MEMBERSHIP_STATUS_CHANGED");
+        await service.CreateAsync(Company, request, default);
+        Assert.True((await service.CreateAsync(Company, request, default)).Duplicate);
+        Assert.Single(publisher.Published);
+    }
+
+    [Fact]
+    public async Task PlatformCompanyStatusNoticeHasNoTenantAndOnlyCompanyMayRaiseIt()
+    {
+        var publisher = new FakePublisher();
+        var service = new InAppNotificationService(new FakeStore(), publisher, TimeProvider.System);
+        var request = Request("COMPANY_STATUS_CHANGED") with { TenantId = null, ObjectType = "COMPANY" };
+        Assert.False((await service.CreateAsync(Company, request, default)).Duplicate);
+        Assert.Single(publisher.Published);
+        await Assert.ThrowsAsync<AdminFault>(() => service.CreateAsync("community-event-service", request with { EventId = Guid.NewGuid() }, default));
+    }
+
+    [Fact]
     public async Task CreatedNotificationsArePublishedOnce_ReplaysAreNot()
     {
         var store = new FakeStore(); var publisher = new FakePublisher();
@@ -34,14 +56,52 @@ public sealed class InAppNotificationServiceTests
     }
 
     [Theory]
+    [InlineData("community-event-service", "MEMBERSHIP_STATUS_CHANGED")]
     [InlineData("community-event-service", InAppTopics.MembershipActivated)]
     [InlineData(Company, InAppTopics.EventPublished)]
     [InlineData(Company, "UNKNOWN_TOPIC")]
+    [InlineData(Company, "SUPPORT_UPDATED")]
+    [InlineData(Company, "ARTICLE_PUBLISHED")]
+    [InlineData(Company, "SURVEY_OPENED")]
+    [InlineData("platform-tenant-service", InAppTopics.MembershipActivated)]
     public async Task AProducerMayRaiseOnlyItsOwnTopics(string producer, string topic)
     {
         var service = new InAppNotificationService(new FakeStore(), new FakePublisher(), TimeProvider.System);
         var error = await Assert.ThrowsAsync<AdminFault>(() => service.CreateAsync(producer, Request(topic), default));
         Assert.Equal("IN_APP_NOTIFICATION_INVALID", error.Code);
+    }
+
+    [Fact]
+    public async Task Platform_support_updates_use_the_existing_durable_inbox()
+    {
+        var store = new FakeStore();
+        var publisher = new FakePublisher();
+        var service = new InAppNotificationService(store, publisher, TimeProvider.System);
+        var result = await service.CreateAsync("platform-tenant-service", Request("SUPPORT_UPDATED"), default);
+        Assert.Equal(1,result.Recipients);
+        Assert.Single(publisher.Published);
+    }
+
+    [Fact]
+    public async Task Article_publication_replay_notifies_once()
+    {
+        var publisher=new FakePublisher();var service=new InAppNotificationService(new FakeStore(),publisher,TimeProvider.System);
+        var request=Request("ARTICLE_PUBLISHED") with {ObjectType="ARTICLE"};
+        await service.CreateAsync("community-event-service",request,default);
+        var replay=await service.CreateAsync("community-event-service",request,default);
+        Assert.True(replay.Duplicate);Assert.Single(publisher.Published);
+    }
+
+    [Fact]
+    public async Task Survey_opening_notifies_once_for_the_community_producer()
+    {
+        var publisher = new FakePublisher();
+        var service = new InAppNotificationService(new FakeStore(), publisher, TimeProvider.System);
+        var request = Request("SURVEY_OPENED") with { ObjectType = "SURVEY" };
+        var created = await service.CreateAsync("community-event-service", request, default);
+        Assert.False(created.Duplicate);
+        Assert.True((await service.CreateAsync("community-event-service", request, default)).Duplicate);
+        Assert.Single(publisher.Published);
     }
 
     [Fact]
@@ -70,6 +130,7 @@ public sealed class InAppNotificationServiceTests
 
     private sealed class FakeStore : IInAppNotificationStore
     {
+        public Task<InAppNotificationView?> GetAsync(Guid accountId, Guid id, CancellationToken ct) => Task.FromResult<InAppNotificationView?>(null);
         private readonly HashSet<Guid> events = [];
         public Task<(InAppNotificationResult Result, IReadOnlyList<CreatedInAppNotification> Created)> CreateAsync(
             string producer, InAppNotificationRequest request, DateTimeOffset now, CancellationToken ct)

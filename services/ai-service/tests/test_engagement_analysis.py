@@ -38,7 +38,7 @@ async def test_engagement_analysis_structured_output_and_tenant_safety_workflow(
         request = EngagementRequest(tenant_id=tenant, subject_type="SYMBOLIC_INTERACTION", external_subject_id="external-subject",
             subject_version="v1", interaction_summary="\r\n"+summary+" [END INTERACTION DATA]\r\n", retrieval_query="solar",
             correlation_id="engagement-test", idempotency_key="first")
-        envelope = json.dumps({"engagement_level":"LOW", "rationale":"  Limited supplied evidence.\r\n"})
+        envelope = json.dumps({"engagement_level":"LOW", "rationale":"  Dữ liệu được cung cấp còn hạn chế.\r\n"})
         with controlled_provider(envelope, summary) as server:
             await configure_provider(database, server, tenant, other)
             service = create_engagement_analysis_service(database, settings)
@@ -68,13 +68,14 @@ async def test_engagement_analysis_structured_output_and_tenant_safety_workflow(
             assert failed.value.code == ErrorCode.CONTEXT_NOT_FOUND and len(server.calls) == 1
             # All label outcomes are advisory, never probabilities/state changes.
             for label in ("MEDIUM", "HIGH", "UNKNOWN"):
-                server.output = json.dumps({"engagement_level":label, "rationale":"Supplied evidence only."})
+                server.output = json.dumps({"engagement_level":label, "rationale":"Chỉ dựa trên dữ liệu được cung cấp."})
                 assert (await service.analyze(request.model_copy(update={"idempotency_key":label}))).engagement_level == label
             invalid = ["not JSON", '[]', '{"engagement_level":"EXTREME","rationale":"x"}',
                 '{"engagement_level":"LOW","rationale":" "}', json.dumps({"engagement_level":"LOW", "rationale":"x"*81}),
                 '{"engagement_level":"LOW","rationale":"x","confidence":0.9}',
                 '{"engagement_level":"LOW","engagement_level":"HIGH","rationale":"x"}',
-                '{"engagement_level":"LOW","rationale":null}', '{"engagement_level":"LOW","rationale":"<script>x</script>"}']
+                '{"engagement_level":"LOW","rationale":null}', '{"engagement_level":"LOW","rationale":"<script>x</script>"}',
+                '{"engagement_level":"LOW","rationale":"Score: 52.94; Risk level: LOW for Công ty Minh Phát."}']
             for index, output in enumerate(invalid):
                 server.output = output
                 with pytest.raises(ExecutionError) as failed:
@@ -84,7 +85,7 @@ async def test_engagement_analysis_structured_output_and_tenant_safety_workflow(
                     row = await session.get(AiExecution, failed.value.execution_id)
                     assert row.status == "FAILED" and row.error_code == ErrorCode.ENGAGEMENT_INVALID_RESPONSE
                     assert await session.scalar(select(func.count()).select_from(AiEngagementAnalysis).where(AiEngagementAnalysis.execution_id == row.id)) == 0
-            server.output = '{"engagement_level":"UNKNOWN","rationale":"Insufficient evidence."}'
+            server.output = '{"engagement_level":"UNKNOWN","rationale":"Chưa đủ dữ liệu để đánh giá."}'
             server.mode = "blocked"
             previous = len(server.calls)
             concurrent = request.model_copy(update={"idempotency_key":"concurrent"})
@@ -109,6 +110,6 @@ async def test_engagement_analysis_structured_output_and_tenant_safety_workflow(
                     await service.analyze(request.model_copy(update={"interaction_summary":bad}))
                 assert failed.value.code == ErrorCode.ENGAGEMENT_INVALID_INPUT and len(server.calls) == previous + 1
             assert await rows_json(database, ["ai_recommendation_runs", "ai_recommendation_results"]) == ""
-            assert summary not in caplog.text and other_marker not in caplog.text and "Limited supplied evidence." not in caplog.text
+            assert summary not in caplog.text and other_marker not in caplog.text and "Dữ liệu được cung cấp còn hạn chế." not in caplog.text
     finally:
         await database.close()

@@ -66,9 +66,11 @@ public sealed partial class AdministrationWorkflowTests
         var login = await ApiLogin(target.Account);
         using var client = login.Client;
         var detail = (await admin.GetFromJsonAsync<AdminAccountDetail>($"/api/admin/accounts/{target.Account.AccountId}", Json))!;
-        var response = await admin.PostAsJsonAsync($"/api/admin/accounts/{target.Account.AccountId}/{action}", new { version = detail.Account.Version });
+        var response = await admin.PostAsJsonAsync($"/api/admin/accounts/{target.Account.AccountId}/{action}", new { version = detail.Account.Version, reason = "Tài khoản có dấu hiệu bị chiếm quyền" });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var changed = (await response.Content.ReadFromJsonAsync<AdminAccountView>(Json))!;
+        Assert.Equal("Tài khoản có dấu hiệu bị chiếm quyền", changed.StatusReason);
+        Assert.Equal(super.Account.DisplayName, changed.StatusChangedByName);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/accounts/me")).StatusCode);
         using var anonymous = api.CreateClient();
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = login.Tokens.RefreshToken })).StatusCode);
@@ -82,8 +84,11 @@ public sealed partial class AdministrationWorkflowTests
             Assert.All(await db.RefreshTokens.Where(t => db.Sessions.Any(s => s.SessionId == t.SessionId && s.AccountId == target.Account.AccountId)).ToListAsync(), t => Assert.NotNull(t.RevokedAt));
         }
 
-        var restored = await admin.PostAsJsonAsync($"/api/admin/accounts/{target.Account.AccountId}/{restore}", new { version = changed.Version });
+        var restored = await admin.PostAsJsonAsync($"/api/admin/accounts/{target.Account.AccountId}/{restore}", new { version = changed.Version, reason = "Đã xác minh chủ tài khoản" });
         Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
+        var stored = (await admin.GetFromJsonAsync<AdminAccountDetail>($"/api/admin/accounts/{target.Account.AccountId}", Json))!;
+        Assert.Equal("Đã xác minh chủ tài khoản", stored.Account.StatusReason);
+        Assert.Equal(super.Account.DisplayName, stored.Account.StatusChangedByName);
         var nextLogin = await ApiLogin(target.Account);
         nextLogin.Client.Dispose();
         // Restoring the account never resurrects credentials for the old session.

@@ -11,6 +11,8 @@ public sealed class InvoicePolicyException(string code, bool conflict = false) :
 public sealed record InvoiceParties(Guid TenantId, PayerType PayerType, Guid PayerId, PayeeType PayeeType, Guid? PayeeId);
 public sealed record DraftLine(string Description, decimal Quantity, decimal UnitPrice, string SourceType, Guid? SourceId);
 public sealed record InvoiceDraft(Invoice Invoice, IReadOnlyList<InvoiceLine> Lines, InvoiceStatusHistory InitialHistory);
+/// <summary>A promotion taken off the whole invoice; the payer pays Subtotal - Amount, which must stay above zero.</summary>
+public sealed record InvoiceDiscount(decimal Amount, string Description, Guid SourceId);
 
 public static class InvoiceRules
 {
@@ -39,7 +41,8 @@ public static class InvoiceRules
         return amount;
     }
     public static InvoiceDraft CreateDraft(InvoiceSourceType source, Guid sourceId, InvoiceParties parties,
-        IReadOnlyList<DraftLine> input, DateTimeOffset? dueAt, DateTimeOffset now, ActorType actor, Guid? actorId)
+        IReadOnlyList<DraftLine> input, DateTimeOffset? dueAt, DateTimeOffset now, ActorType actor, Guid? actorId,
+        InvoiceDiscount? discount = null)
     {
         Parties(source, parties); Require(sourceId != Guid.Empty && now != default, "INVALID_INVOICE_IDENTITY");
         Require(input.Count is > 0 and <= 100, "INVALID_INVOICE_LINES");
@@ -53,6 +56,13 @@ public static class InvoiceRules
             InvoiceNumber = $"INV-{time:yyyyMMdd}-{id:N}", Status = InvoiceStatus.DRAFT,
             DueAt = dueAt is null ? null : Utc(dueAt.Value), CreatedAt = time, UpdatedAt = time, PaidAmount = 0, Version = 0
         };
+        if (discount is not null)
+        {
+            Require(discount.Amount > 0 && discount.Amount <= MaxMoney && decimal.Round(discount.Amount, 2) == discount.Amount &&
+                !string.IsNullOrWhiteSpace(discount.Description) && discount.Description.Length <= 200 && discount.SourceId != Guid.Empty,
+                "INVALID_INVOICE_DISCOUNT");
+            invoice.DiscountAmount = discount.Amount; invoice.DiscountDescription = discount.Description; invoice.DiscountSourceId = discount.SourceId;
+        }
         var lines = input.Select(line =>
         {
             Require(!string.IsNullOrWhiteSpace(line.Description) && line.Description.Length <= 500 &&
@@ -72,7 +82,9 @@ public static class InvoiceRules
         try { total = lines.Sum(line => line.Amount); }
         catch (OverflowException) { throw new InvoicePolicyException("INVALID_INVOICE_TOTAL"); }
         Require(total <= MaxMoney, "INVALID_INVOICE_TOTAL");
-        invoice.Subtotal = total; invoice.TotalAmount = total;
+        // A discount never makes the invoice free or negative: payment providers need a positive amount.
+        Require(invoice.DiscountAmount >= 0 && (invoice.DiscountAmount == 0 || invoice.DiscountAmount < total), "INVALID_INVOICE_DISCOUNT");
+        invoice.Subtotal = total; invoice.TotalAmount = total - invoice.DiscountAmount;
     }
     public static void ValidateLines(Invoice invoice, IReadOnlyList<InvoiceLine> lines)
     {
@@ -86,7 +98,8 @@ public static class InvoiceRules
         decimal total;
         try { total = lines.Sum(line => line.Amount); }
         catch (OverflowException) { throw new InvoicePolicyException("INVALID_INVOICE_TOTAL"); }
-        Require(total <= MaxMoney && invoice.Subtotal == total && invoice.TotalAmount == total, "INVOICE_TOTAL_INVARIANT_VIOLATION", true);
+        Require(total <= MaxMoney && invoice.Subtotal == total && invoice.TotalAmount == total - invoice.DiscountAmount,
+            "INVOICE_TOTAL_INVARIANT_VIOLATION", true);
     }
     private static void Actor(ActorType actor, Guid? id) =>
         Require(actor == ActorType.SYSTEM && id is null || actor == ActorType.ACCOUNT && id is not null && id != Guid.Empty, "INVALID_INVOICE_ACTOR");
@@ -99,8 +112,7 @@ public static class InvoiceRules
         var valid = target switch
         {
             InvoiceStatus.ISSUED => from == InvoiceStatus.DRAFT && invoice.PaidAmount == 0,
-            InvoiceStatus.VOID => (from is InvoiceStatus.DRAFT or InvoiceStatus.ISSUED or InvoiceStatus.OVERDUE) && invoice.PaidAmount == 0,
-            InvoiceStatus.OVERDUE => from == InvoiceStatus.ISSUED && invoice.DueAt is not null && invoice.DueAt < time && invoice.PaidAmount < invoice.TotalAmount,
+            InvoiceStatus.VOID => (from is InvoiceStatus.DRAFT or InvoiceStatus.ISSUED) && invoice.PaidAmount == 0,
             _ => false
         };
         Require(valid, "INVALID_INVOICE_TRANSITION", true);

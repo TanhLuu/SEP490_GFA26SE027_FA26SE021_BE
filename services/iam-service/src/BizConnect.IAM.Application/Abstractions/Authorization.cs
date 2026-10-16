@@ -39,7 +39,9 @@ public interface IAuthorizationStore
     Task<AccountRoleAssignment?> AssignmentAsync(Guid id, CancellationToken ct);
     Task ExpireAssignmentsAsync(Guid accountId, DateTimeOffset now, CancellationToken ct);
     Task<AccountRoleAssignment?> ActiveAssignmentAsync(Guid accountId, CancellationToken ct);
-    Task<Page<AssignmentView>> AssignmentsAsync(Scope scope, Guid? accountId, Guid? roleId, RoleAssignmentStatus? status, int page, int size, CancellationToken ct);
+    /// <param name="latestPerAccount">Only each account's newest assignment in the scope (one row per person), current authority first.</param>
+    Task<Page<AssignmentView>> AssignmentsAsync(Scope scope, Guid? accountId, Guid? roleId, RoleAssignmentStatus? status, int page, int size, CancellationToken ct,
+        bool latestPerAccount = false);
     void Add(Role role);
     void Add(AccountRoleAssignment assignment);
     void Touch(Role role, DateTimeOffset now);

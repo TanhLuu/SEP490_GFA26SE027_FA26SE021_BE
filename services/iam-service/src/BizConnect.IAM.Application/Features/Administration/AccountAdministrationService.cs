@@ -31,9 +31,11 @@ public sealed class AccountAdministrationService(IAuthorizationStore transaction
         await RequireAsync("iam.accounts.read", ct);
         return await store.DetailAsync(id, clock.GetUtcNow(), ct) ?? throw new IamException("ACCOUNT_NOT_FOUND", ErrorKind.NotFound);
     }
-    public Task<AdminAccountView> ChangeStateAsync(Guid id, string action, VersionRequest request, CancellationToken ct = default) => transactions.TransactionAsync(async cancel =>
+    public Task<AdminAccountView> ChangeStateAsync(Guid id, string action, AdminActionRequest request, CancellationToken ct = default) => transactions.TransactionAsync(async cancel =>
     {
         await RequireAsync("iam.accounts.manage", cancel);
+        // Locking or unlocking a person never changes the company or association they act for.
+        var reason = AccountAdministrationRules.Reason(request.Reason);
         var account = await accounts.LockAccountAsync(id, cancel) ?? throw new IamException("ACCOUNT_NOT_FOUND", ErrorKind.NotFound);
         ScopeRules.Version(account.Version, request.Version);
         var next = AccountAdministrationRules.Transition(account.Status, action, account.EmailVerifiedAt != null); var now = clock.GetUtcNow();
@@ -45,15 +47,17 @@ public sealed class AccountAdministrationService(IAuthorizationStore transaction
         var state = await accounts.SecurityAsync(id, cancel) ?? throw new IamException("ACCOUNT_NOT_ELIGIBLE");
         var previous = account.Status;
         account.Status = next; account.StatusChangedAt = account.UpdatedAt = now;
+        account.StatusReason = reason; account.StatusChangedByAccountId = Actor;
         state.SecurityStamp = Guid.NewGuid(); state.UpdatedAt = now;
         if (next == AccountStatus.ACTIVE) { state.FailedLoginCount = 0; state.LockedUntil = null; }
         await accounts.RevokeSessionsAsync(id, "ADMIN_" + action.ToUpperInvariant(), now, cancel);
         var eventType = action switch { "suspend" => "AccountSuspended", "reactivate" => "AccountReactivated", _ => "AccountDeactivated" };
-        Event(eventType, id, "ADMIN_" + action.ToUpperInvariant(), new { previousStatus = previous.ToString(), status = next.ToString() }, now);
+        Event(eventType, id, reason, new { action = "ADMIN_" + action.ToUpperInvariant(), previousStatus = previous.ToString(), status = next.ToString() }, now);
         // The read projection cannot see the pending tracked status until commit. Construct safe result from tracked entity.
         var detail = await store.DetailAsync(id, now, cancel);
         return new AdminAccountView(id, account.Email, account.DisplayName, account.Phone, next.ToString(), account.EmailVerifiedAt != null,
-            account.CreationSource.ToString(), account.CreatedAt, now, account.Version + 1, state.LastSuccessfulLoginAt, detail?.Account.MfaEnabled ?? false, 0);
+            account.CreationSource.ToString(), account.CreatedAt, now, account.Version + 1, state.LastSuccessfulLoginAt, detail?.Account.MfaEnabled ?? false, 0,
+            reason, now, (await accounts.FindAccountAsync(Actor, cancel))?.DisplayName);
     }, ct);
     public Task<ForceRevokeResult> ForceRevokeAsync(Guid id, AdminActionRequest request, CancellationToken ct = default) => transactions.TransactionAsync(async cancel =>
     {

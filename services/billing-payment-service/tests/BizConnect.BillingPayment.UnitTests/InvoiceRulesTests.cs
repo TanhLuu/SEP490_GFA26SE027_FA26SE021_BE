@@ -7,13 +7,27 @@ namespace BizConnect.BillingPayment.UnitTests;
 
 public sealed class InvoiceRulesTests
 {
+    [Fact]
+    public void PastDueTimestamp_DoesNotCreateDebtStatusOrAllowManualSettlement()
+    {
+        var draft = Draft(Now.AddDays(-30));
+        InvoiceRules.Transition(draft.Invoice, InvoiceStatus.ISSUED, 0, Now, ActorType.SYSTEM, null, null);
+        Assert.Equal(InvoiceStatus.ISSUED, draft.Invoice.Status);
+        Assert.True(BizConnect.BillingPayment.Application.Payments.PaymentRules.Collectible(draft.Invoice.Status));
+        foreach (var target in new[] { InvoiceStatus.PAID, InvoiceStatus.PARTIALLY_PAID, (InvoiceStatus)99 })
+            Assert.Throws<InvoicePolicyException>(() => InvoiceRules.Transition(draft.Invoice, target, 0,
+                Now.AddDays(10), ActorType.ACCOUNT, Guid.NewGuid(), null));
+        Assert.Equal(InvoiceStatus.ISSUED, draft.Invoice.Status);
+        Assert.Equal(0, draft.Invoice.PaidAmount);
+    }
+
     private static readonly DateTimeOffset Now = new(2026, 10, 3, 12, 0, 0, TimeSpan.Zero);
     private static InvoiceDraft Draft(DateTimeOffset? due = null) => InvoiceRules.CreateDraft(InvoiceSourceType.MEMBERSHIP_FEE,
         Guid.NewGuid(), new(Guid.Parse("51050000-0000-0000-0000-000000001001"), PayerType.COMPANY, Guid.NewGuid(), PayeeType.TENANT,
             Guid.Parse("51050000-0000-0000-0000-000000001001")),
         [new("Membership Fee snapshot", 1, 500000m, "CHARGE_RULE", Guid.NewGuid())], due, Now, ActorType.SYSTEM, null);
     /* Named assertion step retained by RiskWorkflows.cs. */
-    public void PartyAndSnapshotRules_EnforceAllThreeProductFlowsAndServerTotals()
+    internal void PartyAndSnapshotRules_EnforceAllThreeProductFlowsAndServerTotals()
     {
         var tenant = Guid.NewGuid(); var company = Guid.NewGuid();
         InvoiceRules.Parties(InvoiceSourceType.PLATFORM_SUBSCRIPTION, new(tenant, PayerType.TENANT, tenant, PayeeType.PLATFORM, null));
@@ -42,13 +56,12 @@ public sealed class InvoiceRulesTests
             new(tenant, PayerType.COMPANY, company, PayeeType.TENANT, tenant), [new("line", 1, 1.001m, "CHARGE_RULE", null)], null, Now, ActorType.SYSTEM, null));
     }
     /* Named assertion step retained by RiskWorkflows.cs. */
-    public void Lifecycle_AllowsOnlyApprovedTransitionsAndProtectsIssuedSnapshots()
+    internal void Lifecycle_AllowsOnlyApprovedTransitionsAndProtectsIssuedSnapshots()
     {
         var issued = Draft(Now.AddDays(-1));
         var history = InvoiceRules.Transition(issued.Invoice, InvoiceStatus.ISSUED, 0, Now, ActorType.SYSTEM, null, "Issued");
         Assert.Equal(InvoiceStatus.DRAFT, history.FromStatus); Assert.Equal(Now, issued.Invoice.IssuedAt);
         Assert.Throws<InvoicePolicyException>(() => InvoiceRules.SetDraftTotals(issued.Invoice, issued.Lines));
-        InvoiceRules.Transition(issued.Invoice, InvoiceStatus.OVERDUE, 0, Now, ActorType.ACCOUNT, Guid.NewGuid(), "Past due");
         InvoiceRules.Transition(issued.Invoice, InvoiceStatus.VOID, 0, Now, ActorType.ACCOUNT, Guid.NewGuid(), "Void unpaid");
         Assert.Throws<InvoicePolicyException>(() => InvoiceRules.Transition(issued.Invoice, InvoiceStatus.ISSUED, 0, Now, ActorType.SYSTEM, null, null));
         var draft = Draft(); InvoiceRules.Transition(draft.Invoice, InvoiceStatus.VOID, 0, Now, ActorType.SYSTEM, null, null);
@@ -58,9 +71,8 @@ public sealed class InvoiceRulesTests
         paid.Invoice.PaidAmount = 1;
         Assert.Throws<InvoicePolicyException>(() => InvoiceRules.Transition(paid.Invoice, InvoiceStatus.VOID, 0, Now, ActorType.SYSTEM, null, null));
         paid.Invoice.PaidAmount = paid.Invoice.TotalAmount;
-        Assert.Throws<InvoicePolicyException>(() => InvoiceRules.Transition(paid.Invoice, InvoiceStatus.OVERDUE, 0, Now, ActorType.SYSTEM, null, null));
+        Assert.Throws<InvoicePolicyException>(() => InvoiceRules.Transition(paid.Invoice, (InvoiceStatus)99, 0, Now, ActorType.SYSTEM, null, null));
         var future = Draft(Now.AddDays(1)); InvoiceRules.Transition(future.Invoice, InvoiceStatus.ISSUED, 0, Now, ActorType.SYSTEM, null, null);
-        Assert.Throws<InvoicePolicyException>(() => InvoiceRules.Transition(future.Invoice, InvoiceStatus.OVERDUE, 0, Now, ActorType.SYSTEM, null, null));
         foreach (var target in new[] { InvoiceStatus.DRAFT, InvoiceStatus.PAID, InvoiceStatus.PARTIALLY_PAID })
             Assert.Throws<InvoicePolicyException>(() => InvoiceRules.Transition(future.Invoice, target, 0, Now, ActorType.SYSTEM, null, null));
         Assert.Equal("INVOICE_VERSION_CONFLICT", Assert.Throws<InvoicePolicyException>(() =>
@@ -68,7 +80,7 @@ public sealed class InvoiceRulesTests
         Assert.Throws<InvoicePolicyException>(() => InvoiceRules.Transition(future.Invoice, InvoiceStatus.VOID, 0, Now, ActorType.PROVIDER, null, null));
     }
     /* Named assertion step retained by RiskWorkflows.cs. */
-    public void TimestampAndServiceScope_AreExplicitAndDoNotDependOnCallerHeaders()
+    internal void TimestampAndServiceScope_AreExplicitAndDoNotDependOnCallerHeaders()
     {
         var offset = Now.ToOffset(TimeSpan.FromHours(7)).AddTicks(7);
         Assert.Equal(Now, InvoiceRules.Utc(offset)); Assert.Equal(TimeSpan.Zero, InvoiceRules.Utc(offset).Offset);

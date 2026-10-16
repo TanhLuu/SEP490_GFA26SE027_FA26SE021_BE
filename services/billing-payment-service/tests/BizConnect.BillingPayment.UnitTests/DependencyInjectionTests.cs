@@ -16,6 +16,8 @@ public sealed class DependencyInjectionTests
     private sealed class StubPaymentStore : IPaymentStore
     {
         public Task<T> InRequestAsync<T>(Guid key, Func<Task<T>> action, CancellationToken ct) => throw new NotImplementedException();
+        public Task<IReadOnlyList<Invoice>> EventFeeInvoicesAsync(Guid tenant, IReadOnlyList<Guid> registrations, CancellationToken ct) => throw new NotImplementedException();
+        public Task<IReadOnlyList<PaymentIntent>> InvoiceIntentsAsync(Guid invoice, CancellationToken ct) => throw new NotImplementedException();
         public Task LockInvoiceAsync(Guid id, CancellationToken ct) => throw new NotImplementedException();
         public Task LockProviderTransactionAsync(string id, CancellationToken ct) => throw new NotImplementedException();
         public Task<Invoice?> InvoiceAsync(Guid id, CancellationToken ct) => throw new NotImplementedException();
@@ -29,6 +31,7 @@ public sealed class DependencyInjectionTests
         public Task<PaymentTransaction?> TransactionAsync(string providerId, CancellationToken ct) => throw new NotImplementedException();
         public Task<PaymentWebhookEvent?> WebhookAsync(PaymentProvider provider, string eventId, CancellationToken ct) => throw new NotImplementedException();
         public Task<decimal> AllocatedAsync(Guid invoice, CancellationToken ct) => throw new NotImplementedException();
+        public Task<bool> PayerHeldAsync(Guid tenant, Guid company, CancellationToken ct) => throw new NotImplementedException();
         public void AddIntent(PaymentIntent intent) { }
         public void AddTransaction(PaymentTransaction transaction, PaymentAllocation allocation) { }
         public void AddWebhook(PaymentWebhookEvent webhook) { }
@@ -46,6 +49,7 @@ public sealed class DependencyInjectionTests
     {
         public Task<PayOsCreateResult> CreateAsync(PayOsDestination destination, PayOsOrder order, CancellationToken ct) => throw new NotImplementedException();
         public Task<PayOsPaymentState> QueryAsync(PayOsDestination destination, long orderCode, CancellationToken ct) => throw new NotImplementedException();
+        public Task<PayOsPaymentState> CancelAsync(PayOsDestination destination, long orderCode, CancellationToken ct) => throw new NotImplementedException();
         public Task<bool> VerifyWebhookAsync(PayOsDestination destination, System.Text.Json.JsonElement data, string signature, CancellationToken ct) => throw new NotImplementedException();
     }
 
@@ -62,6 +66,7 @@ public sealed class DependencyInjectionTests
         Assert.Contains(existing, services);
 
         // MediatR smoke test: verify resolution and command dispatch
+        services.AddSingleton<ITenantActivityGuard>(new BizConnect.BillingPayment.Testing.ActivePaymentActivity());
         services.AddSingleton<IPaymentStore>(new StubPaymentStore());
         services.AddSingleton<IPayOsRuntime>(new StubPayOsRuntime());
         services.AddSingleton<IPayOsClient>(new StubPayOsClient());

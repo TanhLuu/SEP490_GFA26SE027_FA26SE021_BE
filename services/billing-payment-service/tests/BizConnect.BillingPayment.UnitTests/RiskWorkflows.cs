@@ -27,10 +27,9 @@ public sealed class RiskWorkflows
     {
         new FinancialPolicyTests().ReceiptPayment_RequiresVerifiedCollectedPayment();
     }
-    [Fact] public void U5_MessagingReminderPolicy()
+    [Fact] public void U5_MessagingPolicy()
     {
         new DeliveryRulesTests().Envelope_PreservesEightFieldsAndRejectsMalformedOrOversizedContracts();
         new DeliveryRulesTests().Backoff_IsBoundedAndLegacyMetadataDoesNotBreakRecovery();
-        new DeliveryRulesTests().Reminder_RequiresOutstandingStatusBalanceAndReachedSchedule();
     }
 }

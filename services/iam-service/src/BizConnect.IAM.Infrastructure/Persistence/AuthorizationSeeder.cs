@@ -55,7 +55,7 @@ public sealed class AuthorizationSeeder(IAMDbContext db, TimeProvider clock) : I
                 var permission = permissions.SingleOrDefault(p => p.Code == definition.Code);
                 if (permission is null)
                 {
-                    permission = new Permission { PermissionId = Guid.NewGuid(), Code = definition.Code, Name = definition.Code,
+                    permission = new Permission { PermissionId = Guid.NewGuid(), Code = definition.Code, Name = definition.Name, Description = definition.Description,
                         ServiceName = definition.Code.StartsWith("INSIGHTS_", StringComparison.Ordinal) ? "InsightsAudit" : definition.Code.StartsWith("B2B_", StringComparison.Ordinal) ? "B2BNetworking" : definition.Code.StartsWith("COMMUNITY_", StringComparison.Ordinal) ? "CommunityEvent" : definition.Code.StartsWith("TENANT_", StringComparison.Ordinal) ? "PlatformTenant" : "IAM", IsCustomAssignable = definition.CustomAssignable, Status = PermissionStatus.ACTIVE, CreatedAt = now };
                     db.Permissions.Add(permission); permissions.Add(permission);
                     foreach (var type in definition.Scopes) db.PermissionScopes.Add(new PermissionScope { PermissionId = permission.PermissionId, ScopeType = type });
@@ -65,6 +65,12 @@ public sealed class AuthorizationSeeder(IAMDbContext db, TimeProvider clock) : I
                     var actual = scopes.Where(s => s.PermissionId == permission.PermissionId).Select(s => s.ScopeType).ToHashSet();
                     if (permission.ServiceName != (definition.Code.StartsWith("INSIGHTS_", StringComparison.Ordinal) ? "InsightsAudit" : definition.Code.StartsWith("B2B_", StringComparison.Ordinal) ? "B2BNetworking" : definition.Code.StartsWith("COMMUNITY_", StringComparison.Ordinal) ? "CommunityEvent" : definition.Code.StartsWith("TENANT_", StringComparison.Ordinal) ? "PlatformTenant" : "IAM") || permission.IsCustomAssignable != definition.CustomAssignable || permission.Status != PermissionStatus.ACTIVE || !actual.SetEquals(definition.Scopes))
                         throw new InvalidOperationException("Canonical IAM permission metadata is inconsistent.");
+                    // Display text follows the catalog so administrators always read the current wording.
+                    if (permission.Name != definition.Name || permission.Description != definition.Description)
+                    {
+                        permission.Name = definition.Name;
+                        permission.Description = definition.Description;
+                    }
                 }
             }
             var roleIds = roles.Select(r => r.RoleId).ToArray();

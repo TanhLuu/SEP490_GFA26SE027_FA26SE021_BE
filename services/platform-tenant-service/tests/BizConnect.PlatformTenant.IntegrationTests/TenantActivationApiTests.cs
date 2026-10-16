@@ -289,7 +289,6 @@ public sealed class TenantActivationApiTests
             displayName,
             "ACTIVE",
             "Description",
-            "https://example.com",
             "contact@example.com",
             "+84 900 000 000",
             "Ho Chi Minh City");

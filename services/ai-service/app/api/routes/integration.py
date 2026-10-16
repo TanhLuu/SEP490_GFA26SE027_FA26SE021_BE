@@ -34,6 +34,8 @@ from app.application.features.integration.handlers import (
     AnalyzeCommandHandler,
     AnalyzeRiskCommandHandler,
 )
+import asyncio
+import json
 from typing import Annotated
 from uuid import UUID
 
@@ -51,6 +53,7 @@ from app.documents.upload import UPLOAD_OPENAPI
 from app.schemas.integration import ConversationBody, ConversationCreateBody
 from app.schemas.integration import ContextDocumentActivationBody
 from app.services.context_ingestion import ContextIngestionService
+from app.services.errors import ExecutionError
 from app.schemas.event_planning import EventPlanningBody, EventPlanningResponse
 from app.schemas.company_membership import CompanyMembershipSnapshot
 from app.schemas.entitlement import EntitlementSnapshot
@@ -160,16 +163,69 @@ async def explain(body: ExplanationBody, request: Request, call: Call):
     return response(request, call, {**jsonable_encoder(result), "recommendation_result_id":body.recommendation_result_id, "prompt_key":prompt.key, "prompt_version":prompt.version})
 
 
-@router.post("/assistant/answer", description=DESCRIPTION)
-async def answer(body: AssistantBody, request: Request, call: Call):
-    result = await AnswerCommandHandler(request.app.state.database, request.app.state.settings).handle(AnswerCommand(command(AssistantRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key), call.subject))
+def answer_payload(body: AssistantBody, result) -> dict:
     # Response DTO deliberately excludes provider/model routing metadata.
     prompt = PROMPTS["assistant.grounded.v3"]
-    return response(request, call, {"execution_id":result.execution_id, "duplicate":result.duplicate,
+    return {"execution_id":result.execution_id, "duplicate":result.duplicate,
         "status":result.status, "content":result.content, "prompt_key":prompt.key, "prompt_version":prompt.version,
         "retrieved_chunk_count":result.retrieved_chunk_count,
         "citations": jsonable_encoder(result.citations), "no_evidence": result.no_evidence,
-        **({"conversation_id": body.conversation_id, "history_message_count_used": result.history_message_count_used} if body.conversation_id else {})})
+        **({"conversation_id": body.conversation_id, "history_message_count_used": result.history_message_count_used} if body.conversation_id else {})}
+
+
+@router.post("/assistant/answer", description=DESCRIPTION)
+async def answer(body: AssistantBody, request: Request, call: Call):
+    result = await AnswerCommandHandler(request.app.state.database, request.app.state.settings).handle(AnswerCommand(command(AssistantRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key), call.subject))
+    return response(request, call, answer_payload(body, result))
+
+
+def sse(event: str, data) -> bytes:
+    return f"event: {event}\ndata: {json.dumps(jsonable_encoder(data), ensure_ascii=False, separators=(',', ':'))}\n\n".encode("utf-8")
+
+
+@router.post("/assistant/answer/stream", description=DESCRIPTION + " Same contract as /assistant/answer delivered as server-sent events: "
+             "`delta` {text} pieces of unvalidated text while the model writes, then exactly one `done` (the /assistant/answer body, "
+             "whose content replaces the streamed text) or `error` {code}. Errors before the first event are plain HTTP errors.")
+async def answer_stream(body: AssistantBody, request: Request, call: Call):
+    from fastapi.responses import StreamingResponse
+    events: asyncio.Queue = asyncio.Queue()
+
+    async def on_delta(text: str) -> None:
+        await events.put(("delta", {"text": text}))
+
+    async def run() -> None:
+        try:
+            result = await AnswerCommandHandler(request.app.state.database, request.app.state.settings).handle(AnswerCommand(
+                command(AssistantRequest, **body.model_dump(), correlation_id=call.correlation_id,
+                        idempotency_key=call.idempotency_key), call.subject), on_delta=on_delta)
+            await events.put(("done", answer_payload(body, result)))
+        except Exception as failure:  # Delivered to the caller as an HTTP error or an `error` event.
+            await events.put(("error", failure))
+
+    task = asyncio.create_task(run())
+    first = await events.get()
+    if first[0] == "error":
+        raise first[1]  # Nothing streamed yet: the usual exception handlers produce the HTTP error.
+
+    async def stream():
+        item = first
+        try:
+            while True:
+                kind, value = item
+                if kind == "error":
+                    code = value.code.value if isinstance(value, ExecutionError) else getattr(value, "code", "INTERNAL_ERROR")
+                    yield sse("error", {"code": code})
+                    return
+                yield sse(kind, value)
+                if kind == "done":
+                    return
+                item = await events.get()
+        finally:
+            if not task.done():
+                task.cancel()  # The caller left: the execution records a cancellation instead of finishing unseen.
+
+    return StreamingResponse(stream(), media_type="text/event-stream", headers={"X-Correlation-Id": call.correlation_id,
+        "Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 @router.post("/conversations", description=DESCRIPTION)

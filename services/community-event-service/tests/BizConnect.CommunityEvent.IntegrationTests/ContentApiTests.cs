@@ -11,9 +11,9 @@ namespace BizConnect.CommunityEvent.IntegrationTests;
 
 public sealed class ContentApiTests
 {
-    private static ArticleWriteRequest Write(string visibility = "PUBLIC", IReadOnlyList<AudienceTarget>? audiences = null,
+    private static ArticleWriteRequest Write(string visibility = "PUBLIC",
         Guid? categoryId = null, IReadOnlyList<MediaMetadata>? media = null) =>
-        new("Article title", "Private full body", visibility, categoryId, "Summary only", audiences, media);
+        new("Article title", "Private full body", visibility, categoryId, "Summary only", media);
 
     private static async Task<T> Read<T>(HttpResponseMessage response, HttpStatusCode status = HttpStatusCode.OK)
     {

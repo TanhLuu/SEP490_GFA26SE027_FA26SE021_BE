@@ -77,7 +77,7 @@ async def test_authenticated_projection_and_ai_capability_integration_workflow(t
                 assert replay['duplicate'] and replay['content'] is None and len(provider.calls)==2
                 assert 'tenant B exclusive marker' not in json.dumps(provider.calls[-1]['payload'])
                 assert token not in json.dumps(provider.calls) and provider.calls[-1]['authorization']=='Bearer '+provider_secret
-                provider.output='{"engagement_level":"UNKNOWN","rationale":"Insufficient supplied evidence."}'
+                provider.output='{"engagement_level":"UNKNOWN","rationale":"Dữ liệu được cung cấp chưa đủ để đánh giá."}'
                 engagement={'tenant_id':str(tenant),'subject_type':'SYMBOLIC','external_subject_id':'symbol','subject_version':'v1','interaction_summary':'Limited interaction','retrieval_query':'solar'}
                 analysis=await call('POST','/engagement/analyze',engagement,'analysis')
                 assert analysis['engagement_level']=='UNKNOWN' and 'confidence' not in analysis

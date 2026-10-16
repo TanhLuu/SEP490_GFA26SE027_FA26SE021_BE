@@ -30,17 +30,29 @@ public sealed class RoleManagementService(IAuthorizationStore store, IAccountLif
     }
     public Task<RoleView> CreateAsync(CreateRoleRequest request, CancellationToken ct = default) => store.TransactionAsync(async cancel =>
     {
-        var role = new Role { RoleId = Guid.NewGuid(), Code = ScopeRules.RoleCode(request.Code), Name = Name(request.Name),
+        var generated = string.IsNullOrWhiteSpace(request.Code);
+        var role = new Role { RoleId = Guid.NewGuid(), Code = generated ? "" : ScopeRules.RoleCode(request.Code), Name = Name(request.Name),
             Description = Description(request.Description), RoleType = RoleType.CUSTOM, OwnerScopeType = request.OwnerScopeType,
             OwnerScopeId = request.OwnerScopeId, Status = RoleStatus.ACTIVE, CreatedAt = clock.GetUtcNow(), UpdatedAt = clock.GetUtcNow(), CreatedByAccountId = Actor };
         if (role.OwnerScopeType != OwnerScopeType.TENANT) throw new IamException("INVALID_ROLE_OWNER_SCOPE");
         // PLATFORM SUPER_ADMIN coverage may authorize this Tenant, but the definition still belongs to that Tenant.
         await RequireAsync("iam.roles.manage", ScopeRules.Owner(role), cancel);
+        if (generated) role.Code = await UniqueCodeAsync(ScopeRules.RoleCodeFromName(role.Name), role, cancel);
         if (await store.RoleCodeExistsAsync(role.Code, role.OwnerScopeType, role.OwnerScopeId, cancel)) throw new IamException("ROLE_CODE_ALREADY_EXISTS", ErrorKind.Conflict);
         store.Add(role);
         Event("CustomRoleCreated", "Role", role.RoleId, new { role.RoleId, role.Code, role.OwnerScopeType, role.OwnerScopeId, ActorId = Actor });
         return ScopeRules.View(role);
     }, ct);
+    private async Task<string> UniqueCodeAsync(string code, Role role, CancellationToken ct)
+    {
+        var candidate = code;
+        for (var n = 2; await store.RoleCodeExistsAsync(candidate, role.OwnerScopeType, role.OwnerScopeId, ct); n++)
+        {
+            if (n > 999) throw new IamException("ROLE_CODE_ALREADY_EXISTS", ErrorKind.Conflict);
+            candidate = $"{code}_{n}";
+        }
+        return candidate;
+    }
     public async Task<Page<RoleView>> ListAsync(OwnerScopeType type, Guid? id, int page = 1, int size = 20, CancellationToken ct = default)
     {
         ScopeRules.Pagination(page, size);
@@ -94,37 +106,6 @@ public sealed class RoleManagementService(IAuthorizationStore store, IAccountLif
     }
     public async Task<EffectivePermissions> EffectiveAsync(Scope scope, CancellationToken ct = default)
     { ScopeRules.Validate(scope); return await authorization.EffectiveAsync(Actor, current.SessionId, scope, ct); }
-    public Task<AssignmentView> GrantAsync(GrantRoleRequest request, CancellationToken ct = default) => store.TransactionAsync(async cancel =>
-    {
-        var scope = new Scope(request.TargetScopeType, request.TargetScopeId);
-        await RequireAsync("iam.role_assignments.manage", scope, cancel);
-        await rules.RequireAssociationAdminAsync(store, Actor, scope, clock.GetUtcNow(), cancel);
-        var role = await RequireRoleAsync(request.RoleId, "iam.role_assignments.manage", cancel);
-        if (role.Status != RoleStatus.ACTIVE) throw new IamException("ROLE_INACTIVE");
-        if (!await rules.CompatibleAsync(role, scope, cancel)) throw new IamException("INVALID_ASSIGNMENT_SCOPE");
-        var permissions = await store.RolePermissionsAsync(role.RoleId, cancel);
-        await ValidateDelegationAsync(permissions, ScopeRules.Owner(role), cancel);
-        foreach (var permission in permissions)
-        {
-            if (!permission.AllowedScopes.Contains(scope.Type)) throw new IamException("PERMISSION_SCOPE_MISMATCH");
-            await RequireAsync(permission.Code, scope, cancel);
-        }
-        var account = await accounts.LockAccountAsync(request.AccountId, cancel);
-        if (account is null) throw new IamException("ACCOUNT_NOT_FOUND", ErrorKind.NotFound);
-        if (account.Status != AccountStatus.ACTIVE || account.EmailVerifiedAt is null) throw new IamException("ACCOUNT_NOT_ELIGIBLE");
-        await ActiveRoleAssignmentPolicy.CheckAsync(store, request.AccountId, clock.GetUtcNow(), cancel);
-        var assignment = NewAssignment(request.AccountId, request.RoleId, scope, request.EffectiveFrom, request.ExpiresAt, RoleGrantSourceType.MANUAL, null, clock.GetUtcNow());
-        store.Add(assignment);
-        Event("RoleAssignmentGranted", "AccountRoleAssignment", assignment.AssignmentId, new { assignment.AssignmentId, assignment.AccountId, assignment.RoleId, assignment.TargetScopeType, assignment.TargetScopeId, ActorId = Actor, assignment.GrantSourceType, assignment.EffectiveFrom, assignment.ExpiresAt });
-        return ScopeRules.View(assignment);
-    }, ct);
-    public async Task<Page<AssignmentView>> AssignmentsAsync(Scope scope, Guid? accountId, Guid? roleId, RoleAssignmentStatus? status, int page = 1, int size = 20, CancellationToken ct = default)
-    {
-        ScopeRules.Pagination(page, size);
-        if (status.HasValue && !Enum.IsDefined(status.Value)) throw new IamException("INVALID_ASSIGNMENT_STATUS");
-        await RequireAsync("iam.role_assignments.read", scope, ct);
-        return await store.AssignmentsAsync(scope, accountId, roleId, status, page, size, ct);
-    }
     public Task<AssignmentView> RevokeAsync(Guid id, RevokeRoleRequest request, CancellationToken ct = default) => store.TransactionAsync(async cancel =>
     {
         var assignment = await store.AssignmentAsync(id, cancel) ?? throw new IamException("RESOURCE_NOT_FOUND", ErrorKind.NotFound);

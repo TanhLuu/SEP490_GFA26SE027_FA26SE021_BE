@@ -54,7 +54,7 @@ public sealed class Event
             c.RegistrationClosesAt > c.StartsAt || c.RegistrationOpensAt >= c.StartsAt)
             throw new ArgumentException("Invalid event or registration window.");
         if (c.Capacity is <= 0) throw new ArgumentException("Capacity must be positive or null.");
-        if (c.Visibility is not ("MEMBERS_ONLY" or "PUBLIC" or "TARGETED")) throw new ArgumentException("Invalid visibility.");
+        if (c.Visibility is not ("MEMBERS_ONLY" or "PUBLIC")) throw new ArgumentException("Invalid visibility.");
         if (c.VenueName?.Length > 200 || c.OnlineUrl?.Length > 1000) throw new ArgumentException("Location text is too long.");
         if (c.OnlineUrl is not null && (!Uri.TryCreate(c.OnlineUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http")))
             throw new ArgumentException("Online URL must use HTTP or HTTPS.");
@@ -70,8 +70,8 @@ public sealed class Event
     {
         var next = (Status, operation) switch
         {
-            ("DRAFT", "publish") when Visibility != "TARGETED" => "PUBLISHED",
-            ("PUBLISHED", "open") when Visibility != "TARGETED" => "OPEN",
+            ("DRAFT", "publish") => "PUBLISHED",
+            ("PUBLISHED", "open") when now < StartsAt && (RegistrationClosesAt is null || now < RegistrationClosesAt) => "OPEN",
             ("OPEN", "close") => "CLOSED",
             ("CLOSED", "complete") when now >= EndsAt => "COMPLETED",
             ("DRAFT" or "PUBLISHED" or "OPEN" or "CLOSED", "cancel") => "CANCELLED",
@@ -81,7 +81,7 @@ public sealed class Event
     }
     public void EnsureRegistrationOpen(DateTimeOffset now)
     {
-        if (Status != "OPEN" || Visibility == "TARGETED" || now >= StartsAt ||
+        if (Status != "OPEN" || now >= StartsAt ||
             (RegistrationOpensAt is not null && now < RegistrationOpensAt) ||
             (RegistrationClosesAt is not null && now >= RegistrationClosesAt)) throw new EventStateException("Registration is closed.");
     }

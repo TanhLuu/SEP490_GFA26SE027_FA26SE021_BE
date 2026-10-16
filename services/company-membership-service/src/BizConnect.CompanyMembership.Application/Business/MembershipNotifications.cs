@@ -8,17 +8,27 @@ using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Business;
 
 /// <summary>
-/// Membership facts that become Business Owner notifications (in-app, and email for renewal reminders).
+/// Membership facts for Business Owners and association admins (in-app, and email for renewal reminders).
 /// The facts are written to the Company outbox in the same transaction as the state change.
 /// </summary>
 public static class MembershipNotifications
 {
+    public const string StatusChanged = "company.membership.status_changed.v1";
     public const string Created = "company.membership.created.v1";
     public const string Activated = "company.membership.activated.v1";
     public const string Expired = "company.membership.expired.v1";
     public const string JoinRejectedEvent = "company.membership.join_rejected.v1";
     public const string RenewalDue = "company.membership.renewal_due.v1";
-    public static readonly string[] EventTypes = [Created, Activated, Expired, JoinRejectedEvent, RenewalDue];
+    public const string CompanyStatusChanged = "company.status_changed.v1";
+    public static readonly string[] EventTypes = [Created, Activated, Expired, JoinRejectedEvent, RenewalDue, StatusChanged, CompanyStatusChanged];
+
+    /// <summary>The platform suspended or restored the company; told to its owners whatever association they belong to.</summary>
+    public static OutboxMessage CompanyStatus(Company company, DateTimeOffset at) => new()
+    {
+        EventId = Guid.NewGuid(), EventType = CompanyStatusChanged, AggregateType = "Company", AggregateId = company.CompanyId,
+        PayloadVersion = 1, OccurredAt = at, Status = OutboxStatus.PENDING,
+        Payload = JsonSerializer.Serialize(new { company.CompanyId, Status = company.Status.ToString(), Reason = company.StatusReason }, Json)
+    };
 
     /// <summary>Reminder thresholds before a paid term ends.</summary>
     public static readonly TimeSpan[] RenewalReminders = [TimeSpan.FromDays(7), TimeSpan.FromDays(1)];
@@ -58,7 +68,7 @@ public static class MembershipNotifications
 }
 
 /// <summary>In-app notification request accepted by Notification (topic codes are owned by Notification's catalog).</summary>
-public sealed record InAppNotice(Guid EventId, string TopicCode, Guid TenantId, string Title, string Body,
+public sealed record InAppNotice(Guid EventId, string TopicCode, Guid? TenantId, string Title, string Body,
     string ObjectType, Guid ObjectId, IReadOnlyList<Guid> RecipientAccountIds);
 
 public interface IMembershipNotificationSender

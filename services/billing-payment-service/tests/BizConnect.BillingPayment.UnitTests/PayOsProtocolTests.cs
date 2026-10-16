@@ -80,6 +80,22 @@ public sealed class PayOsProtocolTests
     }
 
     [Fact]
+    public async Task CancellationUsesDocumentedPostAndRequeriesTheSignedState()
+    {
+        var handler = new Handler(); var client = new PayOsClient(new HttpClient(handler), new Credentials());
+        var result = await client.CancelAsync(Destination, Order.OrderCode, default);
+        Assert.Equal("CANCELLED", result.Status); Assert.Equal(0, result.AmountPaid);
+        Assert.Equal(HttpMethod.Post, handler.Requests[0].Method);
+        Assert.Equal("/v2/payment-requests/123456/cancel", handler.Requests[0].RequestUri!.AbsolutePath);
+        Assert.Contains("cancellationReason", handler.Bodies[0]);
+        Assert.Equal(HttpMethod.Get, handler.Requests[1].Method);
+        Assert.Equal("/v2/payment-requests/123456", handler.Requests[1].RequestUri!.AbsolutePath);
+        handler.TamperSignature = true;
+        var error = await Assert.ThrowsAsync<BillingException>(() => client.CancelAsync(Destination, Order.OrderCode, default));
+        Assert.Equal("PAYOS_RESPONSE_SIGNATURE_INVALID", error.Code);
+    }
+
+    [Fact]
     public async Task CredentialsOfAnotherMerchantAreRefused()
     {
         var client = new PayOsClient(new HttpClient(new Handler()), new Credentials("someone-else"));
@@ -131,12 +147,15 @@ public sealed class PayOsProtocolTests
         public List<string> Bodies { get; } = [];
         public bool TamperSignature { get; set; }
         public string SignatureMode { get; set; } = "valid";
+        private bool cancelled;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             Requests.Add(request);
             Bodies.Add(request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct));
-            var data = request.Method == HttpMethod.Post
+            if (request.RequestUri!.AbsolutePath.EndsWith("/cancel", StringComparison.Ordinal)) cancelled = true;
+            var data = cancelled ? """{"orderCode":123456,"amount":2000,"amountPaid":0,"status":"CANCELLED","transactions":[]}"""
+                : request.Method == HttpMethod.Post
                 ? """{"orderCode":123456,"amount":2000,"checkoutUrl":"https://pay.payos.vn/web/abc","status":"PENDING"}"""
                 : """{"orderCode":123456,"amount":2000,"amountPaid":2000,"status":"PAID","transactions":[{"reference":"FT123","amount":2000,"transactionDateTime":"2026-10-13 15:30:00"}]}""";
             using var parsed = JsonDocument.Parse(data);

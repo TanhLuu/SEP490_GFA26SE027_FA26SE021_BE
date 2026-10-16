@@ -5,6 +5,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.Json.Serialization;
 using BizConnect.IAM.API.Controllers;
+using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Application.Features.Administration;
 using BizConnect.IAM.Application.Features.Administration.Commands.ChangeAccountState;
 using BizConnect.IAM.Application.Features.Authorization;
@@ -41,8 +42,7 @@ public sealed class AccountStateContractTests
         {
             var method = typeof(AdminAccountsController).GetMethod(name)!;
             var request = Assert.Single(method.GetParameters(), p => p.Name == "request");
-            Assert.Equal(typeof(VersionRequest), request.ParameterType);
-            Assert.Null(request.ParameterType.GetProperty("Reason"));
+            Assert.Equal(typeof(AdminActionRequest), request.ParameterType);
         }
     }
 
@@ -50,7 +50,7 @@ public sealed class AccountStateContractTests
     [InlineData("suspend")]
     [InlineData("reactivate")]
     [InlineData("deactivate")]
-    public async Task Version_only_json_reaches_state_command_without_a_reason(string action)
+    public async Task Version_and_reason_reach_the_state_command(string action)
     {
         var mediator = DispatchProxy.Create<IMediator, RecordingMediator>();
         var recording = (RecordingMediator)mediator;
@@ -59,37 +59,33 @@ public sealed class AccountStateContractTests
         client.DefaultRequestHeaders.Authorization = new("BindingTest");
         var id = Guid.NewGuid();
 
-        var response = await client.PostAsJsonAsync($"/api/admin/accounts/{id}/{action}", new { version = 7 });
+        var response = await client.PostAsJsonAsync($"/api/admin/accounts/{id}/{action}", new { version = 7, reason = "Lộ mật khẩu" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var command = Assert.IsType<ChangeAccountStateCommand>(recording.Command);
         Assert.Equal(id, command.AccountId);
         Assert.Equal(action, command.Action);
         Assert.Equal(7, command.Request.Version);
+        Assert.Equal("Lộ mật khẩu", command.Request.Reason);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public void State_changes_require_a_reason(string? reason)
+    {
+        var error = Assert.Throws<IamException>(() => AccountAdministrationRules.Reason(reason));
+        Assert.Equal("ADMIN_REASON_REQUIRED", error.Code);
     }
 
     [Fact]
-    public async Task Removed_reason_field_is_rejected_without_dispatching_a_state_command()
+    public async Task State_changes_are_never_anonymous()
     {
         var mediator = DispatchProxy.Create<IMediator, RecordingMediator>();
         using var server = CreateServer(mediator);
         using var client = server.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new("BindingTest");
 
-        var response = await client.PostAsJsonAsync($"/api/admin/accounts/{Guid.NewGuid()}/suspend", new { version = 7, reason = "" });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Null(((RecordingMediator)mediator).Command);
-    }
-
-    [Fact]
-    public async Task Removing_reason_does_not_allow_anonymous_state_mutation()
-    {
-        var mediator = DispatchProxy.Create<IMediator, RecordingMediator>();
-        using var server = CreateServer(mediator);
-        using var client = server.CreateClient();
-
-        var response = await client.PostAsJsonAsync($"/api/admin/accounts/{Guid.NewGuid()}/suspend", new { version = 7 });
+        var response = await client.PostAsJsonAsync($"/api/admin/accounts/{Guid.NewGuid()}/suspend", new { version = 7, reason = "Lộ mật khẩu" });
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Null(((RecordingMediator)mediator).Command);

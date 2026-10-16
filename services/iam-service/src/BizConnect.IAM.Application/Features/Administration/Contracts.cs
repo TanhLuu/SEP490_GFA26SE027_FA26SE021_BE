@@ -7,9 +7,19 @@ namespace BizConnect.IAM.Application.Features.Administration;
 public sealed class AdminActionRequest : VersionRequest { public string Reason { get; init; } = ""; }
 public sealed record AdminAccountView(Guid AccountId, string Email, string DisplayName, string? Phone, string Status,
     bool EmailVerified, string CreationSource, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, long Version,
-    DateTimeOffset? LastSuccessfulLoginAt, bool MfaEnabled, int ActiveSessionCount);
+    DateTimeOffset? LastSuccessfulLoginAt, bool MfaEnabled, int ActiveSessionCount,
+    string? StatusReason = null, DateTimeOffset? StatusChangedAt = null, string? StatusChangedByName = null);
 public sealed record AdminAccountDetail(AdminAccountView Account, int FailedLoginCount, DateTimeOffset? LockedUntil,
-    DateTimeOffset? LastFailedLoginAt, DateTimeOffset? LastMfaFailureAt, IReadOnlyList<string> EffectiveSystemRoles);
+    DateTimeOffset? LastFailedLoginAt, DateTimeOffset? LastMfaFailureAt, IReadOnlyList<string> EffectiveSystemRoles,
+    IReadOnlyList<Guid>? SoleAdministratorOfTenants = null);
+/// <summary>Hands an account over to a new person: new email and name, temporary password, no MFA or sessions.</summary>
+public sealed class AccountHandoverRequest : VersionRequest
+{
+    public string Reason { get; init; } = "";
+    public string Email { get; init; } = "";
+    public string DisplayName { get; init; } = "";
+}
+public sealed record AccountHandoverResult(AdminAccountView Account, bool EmailAccepted);
 public sealed record ForceRevokeResult(Guid AccountId, int RevokedSessionCount, DateTimeOffset OccurredAt);
 /// <summary>Explicit first-run inputs from a secret provider; never adopts an existing account or supplies default credentials.</summary>
 public sealed class BootstrapSuperAdminOptions

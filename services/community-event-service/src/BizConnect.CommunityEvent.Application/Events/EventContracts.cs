@@ -20,10 +20,10 @@ public sealed record EventDto(Guid EventId, Guid TenantId, string Title, string?
 }
 public sealed record EventSummary(Guid EventId, string Title, string Visibility, string Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool PaymentRequired);
 public sealed record EventRegistrationDto(Guid RegistrationId, Guid EventId, Guid AccountId, Guid CompanyId, Guid? MembershipId,
-    string Status, DateTimeOffset RegisteredAt, DateTimeOffset? CancelledAt, Guid? BillingInvoiceId, long Version)
+    string Status, DateTimeOffset RegisteredAt, DateTimeOffset? CancelledAt, Guid? BillingInvoiceId, long Version, DateTimeOffset? HoldExpiresAt = null, string? CompanyName = null, string? AccountName = null)
 {
     public static EventRegistrationDto From(EventRegistration r) => new(r.RegistrationId, r.EventId, r.AccountId, r.CompanyId,
-        r.MembershipId, r.Status, r.RegisteredAt, r.CancelledAt, r.BillingInvoiceId, r.Version);
+        r.MembershipId, r.Status, r.RegisteredAt, r.CancelledAt, r.BillingInvoiceId, r.Version, r.HoldExpiresAt);
 }
 public interface IEventRepository
 {
@@ -36,6 +36,7 @@ public interface IEventRepository
     Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct);
     Task<EventRegistration?> RegistrationAsync(Guid eventId, Guid account, CancellationToken ct);
     Task<EventRegistration?> RegistrationByIdAsync(Guid eventId, Guid registration, CancellationToken ct);
+    Task<IReadOnlyList<EventRegistration>> LifecycleRegistrationsAsync(Guid eventId, CancellationToken ct);
     Task<long> OccupiedAsync(Guid eventId, CancellationToken ct);
     void AddRegistration(EventRegistration registration);
     Task<PageResult<EventRegistrationDto>> RegistrationsAsync(Guid eventId, PageRequest page, string? status, CancellationToken ct);

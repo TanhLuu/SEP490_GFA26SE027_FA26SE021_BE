@@ -6,14 +6,8 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence;
 public sealed class CompanyMembershipDbContext(DbContextOptions<CompanyMembershipDbContext> options) : DbContext(options)
 {
     public DbSet<Company> Companies => Set<Company>();
-    public DbSet<CompanyContact> CompanyContacts => Set<CompanyContact>();
-    public DbSet<CompanyRepresentative> CompanyRepresentatives => Set<CompanyRepresentative>();
     public DbSet<Industry> Industries => Set<Industry>();
     public DbSet<CompanyIndustry> CompanyIndustrys => Set<CompanyIndustry>();
-    public DbSet<ProductService> ProductServices => Set<ProductService>();
-    public DbSet<CompanyCapability> CompanyCapabilities => Set<CompanyCapability>();
-    public DbSet<CompanyMarket> CompanyMarkets => Set<CompanyMarket>();
-    public DbSet<CompanyVisibilityPolicy> CompanyVisibilityPolicies => Set<CompanyVisibilityPolicy>();
     public DbSet<BusinessRegistration> BusinessRegistrations => Set<BusinessRegistration>();
     public DbSet<BusinessRegistrationDocument> BusinessRegistrationDocuments => Set<BusinessRegistrationDocument>();
     public DbSet<BusinessRegistrationHistory> BusinessRegistrationHistories => Set<BusinessRegistrationHistory>();
@@ -26,15 +20,12 @@ public sealed class CompanyMembershipDbContext(DbContextOptions<CompanyMembershi
     public DbSet<MembershipBenefitDefinition> MembershipBenefitDefinitions => Set<MembershipBenefitDefinition>();
     public DbSet<MembershipPackageVersionBenefit> MembershipPackageVersionBenefits => Set<MembershipPackageVersionBenefit>();
     public DbSet<MembershipBenefitUsage> MembershipBenefitUsages => Set<MembershipBenefitUsage>();
-    public DbSet<KnowledgeDocumentCategory> KnowledgeDocumentCategories => Set<KnowledgeDocumentCategory>();
     public DbSet<AssociationKnowledgeDocument> AssociationKnowledgeDocuments => Set<AssociationKnowledgeDocument>();
     public DbSet<AssociationAiPolicy> AssociationAiPolicies => Set<AssociationAiPolicy>();
-    public DbSet<MembershipContact> MembershipContacts => Set<MembershipContact>();
-    public DbSet<MembershipChangeRequest> MembershipChangeRequests => Set<MembershipChangeRequest>();
     public DbSet<MembershipHistory> MembershipHistories => Set<MembershipHistory>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
-    public DbSet<MemberOffer> MemberOffers => Set<MemberOffer>();
+    public DbSet<MembershipPackagePromotion> MembershipPackagePromotions => Set<MembershipPackagePromotion>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

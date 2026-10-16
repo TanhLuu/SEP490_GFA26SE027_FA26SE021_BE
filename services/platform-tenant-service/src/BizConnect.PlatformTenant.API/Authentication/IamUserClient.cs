@@ -33,6 +33,12 @@ public sealed class IamUserClient(HttpClient http, IHttpContextAccessor accessor
                 using var scoped = await GetAsync("api/accounts/me/permissions?scopeType=TENANT&scopeId=" + tenant.ToString("D"), ct);
                 if (scoped is not null) Project(scoped.RootElement, "TENANT", tenant, identity, false);
             }
+            var companyAt = Array.IndexOf(path, "companies");
+            if (companyAt >= 0 && path.Length > companyAt + 1 && Guid.TryParse(path[companyAt + 1], out var company))
+            {
+                using var scoped = await GetAsync("api/accounts/me/permissions?scopeType=COMPANY&scopeId=" + company.ToString("D"), ct);
+                if (scoped is not null) Project(scoped.RootElement, "COMPANY", company, identity, false);
+            }
             return true;
         }
         catch (Exception error) when (error is JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
@@ -51,9 +57,10 @@ public sealed class IamUserClient(HttpClient http, IHttpContextAccessor accessor
         if (onlySuperAdmin && !superAdmin) return false;
         if (kind is not ("SYSTEM" or "CUSTOM") || string.IsNullOrWhiteSpace(code) || code.Length > 100
             || ((superAdmin || code == "ASSOCIATION_ADMIN") && !root.GetProperty("mfaVerified").GetBoolean())) return false;
-        if (kind == "SYSTEM" && (superAdmin || code == "ASSOCIATION_ADMIN" && scope == "TENANT"))
+        if (kind == "SYSTEM" && (superAdmin || code == "ASSOCIATION_ADMIN" && scope == "TENANT" || code == "BUSINESS_OWNER" && scope == "COMPANY"))
             identity.AddClaim(new(options.Value.RoleClaim, code));
-        if (tenant is not null) identity.AddClaim(new(options.Value.TenantIdClaim, tenant.Value.ToString("D")));
+        if (tenant is not null)
+            identity.AddClaim(new(scope == "COMPANY" ? options.Value.CompanyIdClaim : options.Value.TenantIdClaim, tenant.Value.ToString("D")));
         foreach (var permission in root.GetProperty("permissions").EnumerateArray())
         {
             var value = permission.GetString();

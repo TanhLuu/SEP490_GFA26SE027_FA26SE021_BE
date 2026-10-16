@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BizConnect.CompanyMembership.API.Controllers;
 /// <summary>Anonymous association portal (landing page): only public offers, an aggregate count and consenting members.</summary>
 [ApiController, AllowAnonymous, Route("api/public/tenants/{tenantId:guid}/landing")]
-[ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class PublicLandingController(IMediator mediator) : ControllerBase
 {
     [HttpGet]

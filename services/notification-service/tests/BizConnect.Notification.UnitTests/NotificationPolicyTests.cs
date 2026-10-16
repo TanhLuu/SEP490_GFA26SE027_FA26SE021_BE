@@ -43,14 +43,6 @@ public sealed class NotificationPolicyTests
         version.VersionNo = 1; version.Channel = (NotificationChannel)99; Assert.Throws<ArgumentException>(() => NotificationRules.Validate(version));
         var provider = new NotificationProvider { NotificationProviderId = Guid.NewGuid(), ProviderCode = "SMTP", Name = "Metadata", Channel = NotificationChannel.IN_APP };
         Assert.Throws<ArgumentException>(() => NotificationRules.Validate(provider));
-        var schedule = new NotificationSchedule { NotificationScheduleId = Guid.NewGuid(), TopicCode = "NOTICE", SourceObjectType = "External",
-            SourceObjectId = Guid.NewGuid(), CreatedAt = DateTimeOffset.UtcNow, ScheduledAt = DateTimeOffset.UtcNow.AddMinutes(-1) };
-        Assert.Throws<ArgumentException>(() => NotificationRules.Validate(schedule));
-        var inbox = new InboxMessage { EventId = Guid.NewGuid(), EventType = "Notice", ProducerService = "External", PayloadVersion = 1,
-            Payload = JsonDocument.Parse("[]"), OccurredAt = DateTimeOffset.UtcNow, ReceivedAt = DateTimeOffset.UtcNow };
-        Assert.Throws<ArgumentException>(() => NotificationRules.Validate(inbox));
-        inbox.Payload = JsonDocument.Parse("{}"); NotificationRules.Validate(inbox);
-        inbox.RetryCount = -1; Assert.Throws<ArgumentException>(() => NotificationRules.Validate(inbox));
         var device = new DeviceToken { DeviceTokenId = Guid.NewGuid(), AccountId = Guid.NewGuid(), TokenCiphertext = new byte[29], TokenHash = new byte[32],
             CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-1), LastSeenAt = DateTimeOffset.UtcNow };
         NotificationRules.Validate(device);

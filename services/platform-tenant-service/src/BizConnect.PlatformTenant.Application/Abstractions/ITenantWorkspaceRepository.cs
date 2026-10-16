@@ -11,7 +11,6 @@ public interface ITenantWorkspaceRepository
         string displayName,
         string? shortName,
         string? description,
-        string? websiteUrl,
         string? contactEmail,
         string? contactPhone,
         string? addressText,

@@ -22,9 +22,6 @@ public sealed class TenantProfileConfiguration : IEntityTypeConfiguration<Tenant
             .HasColumnName("short_name")
             .HasMaxLength(100);
         builder.Property(profile => profile.Description).HasColumnName("description");
-        builder.Property(profile => profile.WebsiteUrl)
-            .HasColumnName("website_url")
-            .HasMaxLength(500);
         builder.Property(profile => profile.ContactEmail)
             .HasColumnName("contact_email")
             .HasMaxLength(320);

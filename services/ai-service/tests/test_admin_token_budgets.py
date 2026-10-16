@@ -12,7 +12,7 @@ from app.core.config import Settings
 from app.db.base import utc_now
 from app.db.session import Database
 from app.main import create_app
-from app.models import AiExecution, AiProvider, AiTenantConfiguration, AiTokenBudgetReservation, AiTokenUsagePeriod
+from app.models import AiExecution, AiProvider, AiTokenBudgetReservation, AiTokenUsagePeriod
 from app.schemas.execution import ExecutionRequest, Message
 from app.models.entitlement import AiEntitlementProjection
 from app.services.errors import ErrorCode, ExecutionError

@@ -10,6 +10,9 @@ public interface ICurrentAccount
 
     Guid? TenantId { get; }
 
+    /// <summary>Company IAM confirmed for this request (BUSINESS_OWNER @ COMPANY); null otherwise.</summary>
+    Guid? CompanyId => null;
+
     IReadOnlyCollection<string> Roles { get; }
 
     IReadOnlyCollection<string> Permissions { get; }

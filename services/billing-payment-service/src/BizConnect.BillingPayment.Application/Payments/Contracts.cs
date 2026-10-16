@@ -14,6 +14,8 @@ public sealed record PaymentLaunch(PaymentIntentView Intent, string? PayUrl = nu
 public interface IPaymentStore
 {
     Task<T> InRequestAsync<T>(Guid key, Func<Task<T>> action, CancellationToken ct);
+    Task<IReadOnlyList<Invoice>> EventFeeInvoicesAsync(Guid tenant, IReadOnlyList<Guid> registrations, CancellationToken ct);
+    Task<IReadOnlyList<PaymentIntent>> InvoiceIntentsAsync(Guid invoice, CancellationToken ct);
     Task LockInvoiceAsync(Guid id, CancellationToken ct);
     Task LockProviderTransactionAsync(string id, CancellationToken ct);
     Task<Invoice?> InvoiceAsync(Guid id, CancellationToken ct);

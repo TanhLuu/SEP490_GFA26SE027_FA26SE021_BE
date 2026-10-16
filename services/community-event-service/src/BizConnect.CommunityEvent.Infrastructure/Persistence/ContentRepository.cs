@@ -33,12 +33,14 @@ public sealed class ContentRepository(CommunityEventDbContext db) : IContentRepo
     }
 
     public Task<Article?> FindArticleAsync(Guid tenantId, Guid articleId, CancellationToken ct) =>
-        db.Articles.AsSplitQuery().Include(x => x.Category).Include(x => x.Audiences).Include(x => x.Media)
+        db.Articles.AsSplitQuery().Include(x => x.Category).Include(x => x.Media)
             .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.ArticleId == articleId, ct);
 
     private IQueryable<Article> Filter(Guid tenantId, ContentQuery filter)
     {
         var query = db.Articles.AsNoTracking().Where(x => x.TenantId == tenantId);
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+            query = query.Where(x => x.Title.ToLower().Contains(filter.Search.Trim().ToLower()));
         if (filter.Status is not null) query = query.Where(x => x.Status == filter.Status);
         if (filter.Visibility is not null) query = query.Where(x => x.Visibility == filter.Visibility);
         if (filter.CategoryId is not null) query = query.Where(x => x.CategoryId == filter.CategoryId);
@@ -47,11 +49,8 @@ public sealed class ContentRepository(CommunityEventDbContext db) : IContentRepo
         return query;
     }
 
-    public Task<bool> NeedsReaderVerificationAsync(Guid tenantId, Guid accountId, ContentQuery filter, CancellationToken ct) =>
-        Filter(tenantId, filter).AnyAsync(x => x.Status == "PUBLISHED" &&
-            (x.Visibility == "MEMBERS_ONLY" || (x.Visibility == "TARGETED" &&
-             !x.Audiences.Any(a => a.AudienceType == "ACCOUNT" && a.AudienceId == accountId) &&
-             x.Audiences.Any(a => a.AudienceType != "ACCOUNT"))), ct);
+    public Task<bool> NeedsReaderVerificationAsync(Guid tenantId, ContentQuery filter, CancellationToken ct) =>
+        Filter(tenantId, filter).AnyAsync(x => x.Status == "PUBLISHED" && x.Visibility == "MEMBERS_ONLY", ct);
 
     public async Task<PageResult<ArticleSummary>> ArticlesAsync(Guid tenantId, ContentQuery filter, PageRequest page,
         ContentReaderContext? reader, CancellationToken ct)
@@ -59,13 +58,8 @@ public sealed class ContentRepository(CommunityEventDbContext db) : IContentRepo
         var query = Filter(tenantId, filter);
         if (reader is not null)
         {
-            var packageIds = reader.MembershipPackageIds.ToArray();
             query = query.Where(x => x.Status == "PUBLISHED" && x.TenantId == reader.TenantId &&
-                (x.Visibility == "PUBLIC" || (x.Visibility == "MEMBERS_ONLY" && reader.ActiveMembership) ||
-                 (x.Visibility == "TARGETED" && x.Audiences.Any(a =>
-                     (a.AudienceType == "ACCOUNT" && a.AudienceId == reader.AccountId) ||
-                     (a.AudienceType == "COMPANY" && reader.CompanyUsable && reader.ActiveMembership && a.AudienceId == reader.CompanyId) ||
-                     (a.AudienceType == "MEMBERSHIP_PACKAGE" && reader.ActiveMembership && packageIds.Contains(a.AudienceId))))));
+                (x.Visibility == "PUBLIC" || (x.Visibility == "MEMBERS_ONLY" && reader.ActiveMembership)));
         }
         // Eligibility is part of the SQL predicate before COUNT/OFFSET/LIMIT, never post-page filtering.
         var count = await query.LongCountAsync(ct);

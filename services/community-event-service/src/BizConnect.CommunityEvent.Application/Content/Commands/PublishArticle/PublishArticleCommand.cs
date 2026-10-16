@@ -12,7 +12,7 @@ public sealed record PublishArticleCommand(Guid TenantId, Guid Id, long Version)
 
 public sealed class PublishArticleCommandHandler(
     IContentRepository repository, ICommunityUnitOfWork unitOfWork, IOutboxRepository outbox,
-    ICommunityAccessAuthorizer access, ContentPreparation preparation, TimeProvider clock) : IRequestHandler<PublishArticleCommand, ArticleResponse>
+    ICommunityAccessAuthorizer access, TimeProvider clock) : IRequestHandler<PublishArticleCommand, ArticleResponse>
 {
     public async Task<ArticleResponse> Handle(PublishArticleCommand message, CancellationToken ct)
     {
@@ -26,7 +26,6 @@ public sealed class PublishArticleCommandHandler(
         var now = clock.GetUtcNow();
         // Check lifecycle before calling upstream, so repeated/stale requests always conflict.
         article.Publish(now);
-        await preparation.VerifyAudiences(article, ct);
         var eventId = Guid.NewGuid();
         var eventType = "CommunityArticlePublished";
         var payload = IntegrationPayload.Serialize(JsonSerializer.SerializeToElement(new
@@ -34,6 +33,7 @@ public sealed class PublishArticleCommandHandler(
             eventId,
             tenantId,
             articleId = article.ArticleId,
+            notifyReaders = true,
             occurredAt = now,
             articleVersion = checked(article.Version + 1)
         }));

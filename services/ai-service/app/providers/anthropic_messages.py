@@ -6,7 +6,7 @@ import httpx2
 from pydantic import SecretStr
 
 from app.core.config import Settings
-from app.providers.base import AdapterDescriptor, ConnectionProbe, ProviderCompletion
+from app.providers.base import AdapterDescriptor, ConnectionProbe, DeltaSink, ProviderCompletion
 from app.providers.capacity import ProviderCapacity
 from app.schemas.execution import Message
 from app.services.errors import ErrorCode, ExecutionError
@@ -44,7 +44,7 @@ class AnthropicMessagesTransport:
                                         timeout=timeout, max_retries=0, http_client=http_client)
 
     async def complete(self, selection: SelectedModel, messages: tuple[Message, ...], secret: SecretStr | None,
-                       *, response_schema: dict | None = None) -> ProviderCompletion:
+                       *, response_schema: dict | None = None, on_delta: DeltaSink | None = None) -> ProviderCompletion:
         if secret is None:
             raise ExecutionError(ErrorCode.SECRET_UNAVAILABLE, provider_retryable=True, usage_uncertain=False)
         system = "\n\n".join(message.content for message in messages if message.role == "system")
@@ -62,7 +62,15 @@ class AnthropicMessagesTransport:
         try:
             async with self.capacity.hold(), asyncio.timeout(self.timeout):
                 async with self._client(selection.base_url, secret, self.timeout) as client:
-                    result = await client.messages.create(**request)
+                    if on_delta is not None and response_schema is None:
+                        # Same request, delivered as server-sent events; the final message keeps usage/stop reason.
+                        async with client.messages.stream(**request) as stream:
+                            async for piece in stream.text_stream:
+                                if piece:
+                                    await on_delta(piece)
+                            result = await stream.get_final_message()
+                    else:
+                        result = await client.messages.create(**request)
         except (anthropic.APITimeoutError, TimeoutError):
             raise ExecutionError(ErrorCode.TIMEOUT) from None
         except anthropic.APIStatusError as failure:

@@ -30,12 +30,12 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         output.WriteLine(fixture.Version);
         Assert.True(fixture.WasEmpty);
         await using var db = fixture.NewDb();
-        Assert.Equal(6, fixture.Migrations.Length);
+        Assert.Equal(13, fixture.Migrations.Length);
         Assert.Equal(fixture.Migrations, await db.Database.GetAppliedMigrationsAsync());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         var tables = (await fixture.Query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '__EFMigrationsHistory' ORDER BY tablename")).Select(r => r[0]).ToArray();
-        Assert.Equal(24, tables.Length);
-        Assert.Equal("176", (await fixture.Query("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name <> '__EFMigrationsHistory'"))[0][0]);
+        Assert.Equal(27, tables.Length);
+        Assert.Equal("197", (await fixture.Query("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name <> '__EFMigrationsHistory'"))[0][0]);
         Assert.Equal(db.Model.GetEntityTypes().Select(e => e.GetTableName()!).Order(), tables);
         var keys = await fixture.Query("""
             SELECT c.conname, n.nspname, s.relname, nt.nspname, t.relname, c.confdeltype::text
@@ -43,9 +43,9 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
             JOIN pg_class t ON t.oid=c.confrelid JOIN pg_namespace nt ON nt.oid=t.relnamespace
             WHERE c.contype='f' AND n.nspname='public'
             """);
-        Assert.Equal(23, keys.Count);
-        string[] cascadingChildren = ["article_audiences", "article_media", "survey_audiences", "survey_questions",
-            "survey_options", "voting_options", "event_schedule_items"];
+        Assert.Equal(25, keys.Count);
+        string[] cascadingChildren = ["article_media", "survey_audiences", "survey_questions",
+            "survey_options", "voting_options", "event_schedule_items", "article_reads", "article_revisions"];
         Assert.All(keys, row =>
         {
             Assert.Equal("public", row[3]); Assert.Contains(row[4], tables);
@@ -261,6 +261,30 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         var replay = await Read<OfflineReceipt>(await Offline(host, staff, seed.Event, winner));
         Assert.Equal(stored.ReceivedAt, replay.ReceivedAt);
         await AttendanceFor(seed.Event);
+    }
+
+    [PostgresFact]
+    public async Task ConcurrentCancellationPromotesWaitlistOnce_AndReregistrationPreservesHistory()
+    {
+        var gate = new PostgresRaceGate();
+        await using var host = fixture.Host(new Clock(), gate);
+        using var first = host.Client("BUSINESS_OWNER");
+        using var waiting = host.Client("BUSINESS_OWNER", account: Guid.NewGuid(), company: Guid.NewGuid());
+        var e = await SeedEvent(host, capacity: 1);
+        var original = await Read<EventRegistrationDto>(await Register(host, first, e));
+        var queued = await Read<EventRegistrationDto>(await Register(host, waiting, e));
+        Assert.Equal("WAITLISTED", queued.Status);
+        gate.Arm();
+        var replies = await Task.WhenAll(first.PostAsJsonAsync(EventPath(host, e) + "/registrations/me/cancel", new EventVersionRequest(original.Version)),
+            first.PostAsJsonAsync(EventPath(host, e) + "/registrations/me/cancel", new EventVersionRequest(original.Version)));
+        await OneSuccessOneConflict(replies); Raced(gate);
+        var replacement = await Read<EventRegistrationDto>(await Register(host, first, e));
+        Assert.NotEqual(original.RegistrationId, replacement.RegistrationId); Assert.Equal("WAITLISTED", replacement.Status);
+        await using var db = fixture.NewDb();
+        Assert.Equal("CONFIRMED", (await db.EventRegistrations.SingleAsync(r => r.RegistrationId == queued.RegistrationId)).Status);
+        Assert.Equal("CANCELLED", (await db.EventRegistrations.SingleAsync(r => r.RegistrationId == original.RegistrationId)).Status);
+        Assert.Equal(3, await db.EventRegistrations.CountAsync(r => r.EventId == e.EventId));
+        Assert.Equal(1, await db.EventRegistrations.CountAsync(r => r.EventId == e.EventId && r.Status == "CONFIRMED"));
     }
 
     private static readonly DateTimeOffset Now = new(2026, 10, 7, 10, 0, 0, TimeSpan.Zero);

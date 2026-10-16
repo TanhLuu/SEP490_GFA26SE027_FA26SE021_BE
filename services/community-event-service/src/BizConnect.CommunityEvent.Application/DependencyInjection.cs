@@ -11,6 +11,7 @@ public static class DependencyInjection
         services.TryAddScoped<Security.ICommunityPackagePolicy, Security.UnavailablePackagePolicy>();
         services.AddScoped<Security.ICommunityAccessAuthorizer, Security.CommunityAccessAuthorizer>();
         services.AddScoped<Content.ContentPreparation>();
+        services.AddScoped<Content.ArticleWorkspaceService>();
         services.AddScoped<Surveys.SurveyAudienceValidation>();
         services.AddScoped<Surveys.SurveyAccess>();
         services.AddScoped<Voting.VotingAccess>();
@@ -23,6 +24,7 @@ public static class DependencyInjection
         services.TryAddSingleton<CheckIn.IVenueCodeKey, CheckIn.UnavailableVenueCodeKey>();
         services.TryAddScoped<Events.IEventParticipantBoundary, Events.UnavailableEventBoundary>();
         services.TryAddScoped<Events.IEventFeeConfigurationBoundary, Events.UnavailableEventBoundary>();
+        services.TryAddScoped<Events.IEventPaymentCancellation, Events.UnavailableEventBoundary>();
         services.TryAddScoped<Voting.IVotingFeatureGate, Voting.UnavailableVotingBoundary>();
         services.TryAddScoped<Voting.IVotingEligibilityProvider, Voting.UnavailableVotingBoundary>();
         services.TryAddScoped<Voting.IVotingMembershipResolver, Voting.UnavailableVotingBoundary>();

@@ -59,7 +59,6 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
     {
         var query = db.MembershipInvitations.AsNoTracking().AsQueryable();
         if (tenantId is not null) query = query.Where(x => x.TenantId == tenantId);
-        if (companyId is not null) query = query.Where(x => x.CompanyId == companyId);
         if (tenantId is null && companyId is null) throw new InvalidOperationException("Invitation listing requires an authorized scope.");
         if (status == MembershipInvitationStatus.EXPIRED)
             query = query.Where(x => x.Status == MembershipInvitationStatus.EXPIRED || x.Status == MembershipInvitationStatus.PENDING && x.ExpiresAt <= now);
@@ -120,8 +119,13 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
             query = query.Where(x => db.Companies.Any(c => c.CompanyId == x.CompanyId &&
                 (c.TaxId.Contains(search) || c.LegalName.Contains(search) || c.DisplayName.Contains(search))));
         var total = await query.CountAsync(ct);
-        return new(await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.RegistrationId)
-            .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct), page, pageSize, total);
+        var items = await (from registration in query
+                           join company in db.Companies.AsNoTracking() on registration.CompanyId equals company.CompanyId
+                           orderby registration.CreatedAt descending, registration.RegistrationId
+                           select new RegistrationItem(registration.RegistrationId, registration.CompanyId, company.LegalName,
+                               company.DisplayName, registration.Status, registration.SubmittedAt, registration.CreatedAt))
+            .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct);
+        return new(items, page, pageSize, total);
     }
     public async Task<AdminCompanyPage> VerifiedCompaniesAsync(CompanyStatus? status, string? search, int page, int pageSize, CancellationToken ct)
     {
@@ -159,8 +163,8 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
     }
     public async Task<IReadOnlyList<Industry>> IndustriesAsync(string? search, int page, int pageSize, CancellationToken ct)
     {
-        var query = db.Industries.AsNoTracking().AsQueryable();
-        if (!string.IsNullOrWhiteSpace(search)) query = query.Where(x => x.Name.Contains(search) || x.Code.Contains(search));
+        var query = db.Industries.AsNoTracking().Where(x => x.Status == ActiveStatus.ACTIVE);
+        if (!string.IsNullOrWhiteSpace(search)) query = query.Where(x => x.Name.ToLower().Contains(search.ToLower()) || x.Code.ToLower().Contains(search.ToLower()));
         return await query.OrderBy(x => x.Code).ThenBy(x => x.IndustryId).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct);
     }
     public async Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct)
@@ -170,11 +174,10 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
         var total = await query.CountAsync(ct);
         return new(await query.OrderBy(x => x.Code).ThenBy(x => x.PackageId).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct), page, pageSize, total);
     }
-    public async Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenantId, MembershipApplicationStatus? status, Guid? companyId, string? search, int page, int pageSize, CancellationToken ct)
+    public async Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenantId, MembershipApplicationStatus? status, string? search, int page, int pageSize, CancellationToken ct)
     {
         var query = db.MembershipApplications.AsNoTracking().Where(x => x.TenantId == tenantId);
         if (status is not null) query = query.Where(x => x.Status == status);
-        if (companyId is not null) query = query.Where(x => x.CompanyId == companyId);
         if (!string.IsNullOrWhiteSpace(search))
             query = query.Where(x => db.Companies.Any(c => c.CompanyId == x.CompanyId &&
                 (c.TaxId.Contains(search) || c.LegalName.Contains(search) || c.DisplayName.Contains(search))));

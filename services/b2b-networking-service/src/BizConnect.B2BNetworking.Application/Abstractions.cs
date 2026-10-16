@@ -38,7 +38,6 @@ public interface IIntegrationEventProcessor
 public interface IProjectionRepository
 {
     Task UpsertAsync(CompanySearchProjection projection, CancellationToken cancellationToken);
-    Task UpsertAsync(CompanyCapabilityProjection projection, CancellationToken cancellationToken);
     Task UpsertAsync(CompanyMembershipProjection projection, CancellationToken cancellationToken);
     Task ReplaceIndustriesAsync(Guid companyId, IReadOnlyList<CompanyIndustryProjection> industries,
         CancellationToken cancellationToken);

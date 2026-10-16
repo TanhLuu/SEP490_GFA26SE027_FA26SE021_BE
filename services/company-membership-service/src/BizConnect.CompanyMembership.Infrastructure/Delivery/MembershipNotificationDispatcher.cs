@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace BizConnect.CompanyMembership.Infrastructure.Delivery;
 
 /// <summary>
-/// Delivers committed membership facts to Notification as Business Owner notifications. One short claim
+/// Delivers committed membership facts to Notification for Business Owners or association admins. One short claim
 /// transaction per message; no database transaction is held over the HTTP call. Notification deduplicates by
 /// the outbox EventId, so a retry after an uncertain response never creates a second notification.
 /// </summary>
@@ -64,11 +64,40 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
         return true;
     }
 
-    private sealed record Fact(Guid? MembershipId, Guid? ApplicationId, Guid TenantId, Guid CompanyId, DateTimeOffset? EndsAt);
+    private sealed record Fact(Guid? MembershipId, Guid? ApplicationId, Guid TenantId, Guid CompanyId, DateTimeOffset? EndsAt, string? Action, string? Reason, string? Status);
+
+    private sealed record CompanyFact(Guid CompanyId, string Status, string? Reason);
+
+    /// <summary>Platform-level notice (no tenant). Recipients are the accounts whose company registration the platform
+    /// approved, i.e. the owners it granted; IAM owner lookup is tenant-scoped and a company may belong to none.</summary>
+    private async Task DeliverCompanyStatusAsync(OutboxMessage message, CancellationToken ct)
+    {
+        var fact = JsonSerializer.Deserialize<CompanyFact>(message.Payload, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        if (fact is null || fact.CompanyId == Guid.Empty) throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+        var company = await db.Companies.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == fact.CompanyId, ct)
+            ?? throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+        var (title, body) = fact.Status switch
+        {
+            "SUSPENDED" => ("Doanh nghiệp bị đình chỉ hoạt động",
+                $"Quản trị nền tảng đã đình chỉ hoạt động của {company.DisplayName}. Bạn vẫn xem được hồ sơ, hội viên và hóa đơn nhưng chưa thể thực hiện các hoạt động nghiệp vụ."),
+            "ACTIVE" => ("Doanh nghiệp được khôi phục hoạt động",
+                $"Quản trị nền tảng đã khôi phục hoạt động của {company.DisplayName}. Gói đã thanh toán trong thời gian đình chỉ được kích hoạt."),
+            _ => throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT")
+        };
+        if (!string.IsNullOrWhiteSpace(fact.Reason)) body += $" Lý do: {Clip(fact.Reason, 500)}";
+        body = Clip(new string(body.Select(c => char.IsControl(c) && c != '\n' ? ' ' : c).ToArray()), 1999);
+        var recipients = await db.BusinessRegistrations.AsNoTracking()
+            .Where(x => x.CompanyId == company.CompanyId && x.Status == BusinessRegistrationStatus.APPROVED)
+            .Select(x => x.ApplicantAccountId).Distinct().ToArrayAsync(ct);
+        if (recipients.Length == 0) return; // Imported companies without an approved owner have nobody to tell.
+        await sender.SendInAppAsync(new InAppNotice(message.EventId, "COMPANY_STATUS_CHANGED", null, title, body,
+            "COMPANY", company.CompanyId, recipients), ct);
+    }
 
     private async Task DeliverAsync(OutboxMessage message, CancellationToken ct)
     {
         if (message.PayloadVersion != 1) throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+        if (message.EventType == MembershipNotifications.CompanyStatusChanged) { await DeliverCompanyStatusAsync(message, ct); return; }
         var fact = JsonSerializer.Deserialize<Fact>(message.Payload, new JsonSerializerOptions(JsonSerializerDefaults.Web))
             ?? throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
         if (fact.TenantId == Guid.Empty || fact.CompanyId == Guid.Empty) throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
@@ -79,6 +108,19 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
         string topic, title, body, objectType; Guid objectId;
         switch (message.EventType)
         {
+            case MembershipNotifications.StatusChanged when membership is not null:
+                (topic, title, objectType, objectId) = ("MEMBERSHIP_STATUS_CHANGED", "Cập nhật tư cách hội viên", "MEMBERSHIP", membership.MembershipId);
+                body = fact.Action switch
+                {
+                    "LEFT" => $"{company.DisplayName} đã rời hiệp hội.",
+                    "SUSPENDED" => $"Tư cách hội viên của {company.DisplayName} đã tạm ngưng.",
+                    "TERMINATED" => $"Tư cách hội viên của {company.DisplayName} đã chấm dứt.",
+                    "RESTORED" when fact.Status == "ACTIVE" => $"{company.DisplayName} đã được khôi phục quyền hội viên theo kỳ gói còn hiệu lực.",
+                    "RESTORED" => $"{company.DisplayName} đã được bỏ tạm ngưng. Hãy mua gói để sử dụng quyền hội viên.",
+                    _ => throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT")
+                };
+                if (!string.IsNullOrWhiteSpace(fact.Reason)) body += $" Lý do: {Clip(fact.Reason, 2000)}";
+                break;
             case MembershipNotifications.Created when membership is not null:
                 (topic, title, objectType, objectId) = ("MEMBERSHIP_JOIN_DECISION", "Yêu cầu gia nhập đã được chấp nhận", "MEMBERSHIP", membership.MembershipId);
                 body = $"Hiệp hội đã chấp nhận {company.DisplayName} gia nhập. Hãy chọn gói hội viên và thanh toán để kích hoạt quyền hội viên.";
@@ -109,6 +151,14 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
                 throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
         }
 
+        body = Clip(new string(body.Select(c => char.IsControl(c) && c != '\n' ? ' ' : c).ToArray()), 1999);
+        if (message.EventType == MembershipNotifications.StatusChanged && fact.Action == "LEFT")
+        {
+            var admins = await owners.AssociationAdminsAsync(fact.TenantId, ct);
+            Rules.Require(admins.Count > 0, 503, "ASSOCIATION_ADMIN_LOOKUP_UNAVAILABLE");
+            await sender.SendInAppAsync(new InAppNotice(message.EventId, topic, fact.TenantId, title, body, objectType, objectId, admins), ct);
+            return;
+        }
         var recipients = (await owners.LookupAsync(fact.TenantId, [company.CompanyId], ct)).DistinctBy(x => x.AccountId).ToArray();
         Rules.Require(recipients.Length > 0, 503, "BUSINESS_OWNER_UNAVAILABLE");
         await sender.SendInAppAsync(new InAppNotice(message.EventId, topic, fact.TenantId, title, body, objectType, objectId,

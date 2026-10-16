@@ -41,7 +41,7 @@ public sealed class EventConfigurationMapping : IEntityTypeConfiguration<Event>
         b.ToTable("events", t =>
         {
             t.HasCheckConstraint("ck_events_status", "status IN ('DRAFT','PUBLISHED','OPEN','CLOSED','CANCELLED','COMPLETED')");
-            t.HasCheckConstraint("ck_events_visibility", "visibility IN ('MEMBERS_ONLY','PUBLIC','TARGETED')");
+            t.HasCheckConstraint("ck_events_visibility", "visibility IN ('MEMBERS_ONLY','PUBLIC')");
             t.HasCheckConstraint("ck_events_capacity", "capacity IS NULL OR capacity > 0");
             t.HasCheckConstraint("ck_events_time", "starts_at < ends_at AND (registration_opens_at IS NULL OR registration_opens_at < starts_at) AND (registration_closes_at IS NULL OR registration_closes_at <= starts_at) AND (registration_opens_at IS NULL OR registration_closes_at IS NULL OR registration_opens_at < registration_closes_at)");
         });
@@ -63,8 +63,8 @@ public sealed class EventRegistrationConfiguration : IEntityTypeConfiguration<Ev
         EventColumns.Map(b, "event_registrations", nameof(EventRegistration.RegistrationId));
         b.Property(r => r.Status).HasMaxLength(20).IsRequired(); b.Property(r => r.Version).IsConcurrencyToken();
         b.HasOne<Event>().WithMany().HasForeignKey(r => r.EventId).OnDelete(DeleteBehavior.Restrict);
-        b.HasIndex(r => new { r.EventId, r.AccountId }).IsUnique().HasDatabaseName("ux_event_registrations_event_account");
+        b.HasIndex(r => new { r.EventId, r.AccountId }).IsUnique().HasFilter("status <> 'CANCELLED'").HasDatabaseName("ux_event_registrations_event_account");
         b.HasIndex(r => new { r.EventId, r.Status }).HasDatabaseName("ix_event_registrations_event_status");
-        b.ToTable("event_registrations", t => t.HasCheckConstraint("ck_event_registration_status", "status IN ('PENDING_PAYMENT','CONFIRMED','CANCELLED','WAITLISTED','REJECTED')"));
+        b.ToTable("event_registrations", t => t.HasCheckConstraint("ck_event_registration_status", "status IN ('PENDING_PAYMENT','CONFIRMED','CANCELLED','WAITLISTED')"));
     }
 }

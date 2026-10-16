@@ -21,11 +21,15 @@ public sealed class AdminAccountsController(IMediator mediator) : ControllerBase
     [HttpGet("{id:guid}")]
     public Task<AdminAccountDetail> Get(Guid id, CancellationToken ct) => mediator.Send(new GetAdminAccountQuery(id), ct);
     [HttpPost("{id:guid}/suspend")]
-    public Task<AdminAccountView> Suspend(Guid id, VersionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "suspend", request), ct);
+    public Task<AdminAccountView> Suspend(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "suspend", request), ct);
     [HttpPost("{id:guid}/reactivate")]
-    public Task<AdminAccountView> Reactivate(Guid id, VersionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "reactivate", request), ct);
+    public Task<AdminAccountView> Reactivate(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "reactivate", request), ct);
     [HttpPost("{id:guid}/deactivate")]
-    public Task<AdminAccountView> Deactivate(Guid id, VersionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "deactivate", request), ct);
+    public Task<AdminAccountView> Deactivate(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "deactivate", request), ct);
+    /// <summary>Gives the account to a new person (new email, temporary password); what it administers stays bound to it.</summary>
+    [HttpPost("{id:guid}/handover")]
+    public Task<AccountHandoverResult> HandOver(Guid id, AccountHandoverRequest request,
+        [FromServices] BizConnect.IAM.Infrastructure.Integration.AccountHandoverService handover, CancellationToken ct) => handover.HandOverAsync(id, request, ct);
     [HttpPost("{id:guid}/sessions/revoke")]
     public Task<ForceRevokeResult> Revoke(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ForceRevokeSessionsCommand(id, request), ct);
 }

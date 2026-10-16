@@ -33,7 +33,6 @@ public sealed class SurveyAccess(ICurrentActor actor, IContentMembershipBoundary
         survey.Audiences.Any(a => a.AudienceType switch
         {
             "ALL_MEMBERS" => true,
-            "COMPANY" => a.AudienceId == reader.CompanyId,
             "MEMBERSHIP_PACKAGE" => reader.MembershipPackageIds.Contains(a.AudienceId!.Value),
             _ => false
         });

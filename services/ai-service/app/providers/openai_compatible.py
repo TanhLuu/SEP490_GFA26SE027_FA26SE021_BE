@@ -7,7 +7,7 @@ import httpx
 from pydantic import SecretStr
 
 from app.core.config import Settings
-from app.providers.base import AdapterDescriptor, ConnectionProbe, ProviderCompletion
+from app.providers.base import AdapterDescriptor, ConnectionProbe, DeltaSink, ProviderCompletion
 from app.providers.capacity import ProviderCapacity
 from app.providers.endpoints import openai_endpoint
 from app.schemas.execution import Message
@@ -32,7 +32,7 @@ class OpenAiCompatibleTransport:
             logging.getLogger(name).setLevel(logging.WARNING)
 
     async def complete(self, selection: SelectedModel, messages: tuple[Message, ...], secret: SecretStr | None,
-                       *, response_schema: dict | None = None) -> ProviderCompletion:
+                       *, response_schema: dict | None = None, on_delta: DeltaSink | None = None) -> ProviderCompletion:
         payload = {"model": selection.provider_model_name, "messages": [message.model_dump() for message in messages]}
         embedding = selection.model_kind == "EMBEDDING"
         if embedding:
@@ -56,6 +56,10 @@ class OpenAiCompatibleTransport:
                     verify=True, follow_redirects=False, trust_env=False,
                     **({"transport": self.http_transport} if self.http_transport is not None else {}),
                 ) as client:
+                    if on_delta is not None and not embedding and response_schema is None:
+                        streamed = await self._stream_chat(client, selection, payload, headers, on_delta)
+                        if streamed is not None:
+                            return streamed
                     async with client.stream("POST", openai_endpoint(selection.base_url, "embeddings" if embedding else "chat/completions"), json=payload, headers=headers) as response:
                         if not 200 <= response.status_code < 300:
                             raise ExecutionError(ErrorCode.REJECTED,
@@ -71,6 +75,43 @@ class OpenAiCompatibleTransport:
             raise ExecutionError(ErrorCode.TIMEOUT) from None
         except httpx.RequestError:
             raise ExecutionError(ErrorCode.UNAVAILABLE) from None
+
+    async def _stream_chat(self, client, selection: SelectedModel, payload: dict, headers: dict,
+                           on_delta: DeltaSink) -> ProviderCompletion | None:
+        """Server-sent chat completion: forwards each text delta, then returns the assembled completion.
+
+        Returns None when the endpoint refuses streaming options (HTTP 400/422 before any text), so the caller
+        repeats the request without streaming; a refused request was not billed."""
+        body = {**payload, "stream": True, "stream_options": {"include_usage": True}}
+        async with client.stream("POST", openai_endpoint(selection.base_url, "chat/completions"), json=body, headers=headers) as response:
+            if response.status_code in {400, 422}:
+                return None
+            if not 200 <= response.status_code < 300:
+                raise ExecutionError(ErrorCode.REJECTED,
+                    provider_retryable=response.status_code in {401, 403, 408, 429} or response.status_code >= 500,
+                    usage_uncertain=response.status_code == 408 or response.status_code >= 500)
+            pieces, usage, size = [], None, 0
+            try:
+                async for line in response.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    size += len(data)
+                    if size > 4 * 1048576:
+                        raise ValueError
+                    event = json.loads(data)
+                    if isinstance(event.get("usage"), dict):
+                        usage = event["usage"]
+                    for choice in event.get("choices") or ():
+                        piece = (choice.get("delta") or {}).get("content")
+                        if isinstance(piece, str) and piece:
+                            pieces.append(piece)
+                            await on_delta(piece)
+            except (ValueError, TypeError, AttributeError, UnicodeError):
+                raise ExecutionError(ErrorCode.INVALID_RESPONSE, usage_uncertain=True) from None
+        return self.parse_response(json.dumps({"choices": [{"message": {"content": "".join(pieces)}}], "usage": usage}).encode())
 
     async def probe(self, base_url: str, secret: SecretStr | None, model_name: str | None) -> ConnectionProbe:
         """Read-only /models probe: no completion, token reservation or saved credential."""

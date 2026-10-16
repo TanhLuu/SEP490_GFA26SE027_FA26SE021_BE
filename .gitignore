@@ -10,3 +10,8 @@ TestResults/
 # Local document storage (uploaded/seed files); never commit.
 services/company-membership-service/src/BizConnect.CompanyMembership.API/.local/
 
+
+# Firebase Admin credentials / persisted push encryption keys are operator-managed secrets.
+**/*firebase-adminsdk*.json
+**/service-account*.json
+**/.push-keys/

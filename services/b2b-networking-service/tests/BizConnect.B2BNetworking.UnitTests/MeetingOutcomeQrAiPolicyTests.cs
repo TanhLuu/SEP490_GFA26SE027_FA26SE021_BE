@@ -213,16 +213,12 @@ internal sealed class OutcomeCardPolicies
             var token = BusinessCardTokens.Generate(); var company = Guid.NewGuid(); var repo = new CardRepository
             {
                 Card = BusinessCard.Issue(company, Guid.NewGuid(), "Owner", "Director", BusinessCardTokens.Hash(token), Now, null),
-                Company = new CompanySearchProjection { CompanyId = company, DisplayName = "Public company", Status = "ACTIVE", ProfileVisibility = "PUBLIC", LogoObjectKey = "secret-object-key" }
+                Company = new CompanySearchProjection { CompanyId = company, DisplayName = "Public company", Status = "ACTIVE", LogoObjectKey = "secret-object-key" }
             };
-            var resolver = new BusinessCardResolver(repo, new Actor(Guid.NewGuid()), new Clock(), new CardAuthority(repo), new AllowedB2BPackage());
-            var view = await resolver.ResolveAsync(token, null, default); Assert.Equal(company, view.CompanyId);
+            var resolver = new BusinessCardResolver(repo, new Clock(), new CardAuthority(repo), new AllowedB2BPackage());
+            var view = await resolver.ResolveAsync(token, default); Assert.Equal(company, view.CompanyId);
             Assert.DoesNotContain(typeof(BusinessCardQrView).GetProperties(), x => x.Name is "OwnerAccountId" or "QrTokenHash" or "QrToken" or "LogoObjectKey");
-            repo.Company.ProfileVisibility = "PRIVATE"; Assert.Equal(404, (await Assert.ThrowsAsync<RequestFailure>(() => resolver.ResolveAsync(token, null, default))).Status);
-            repo.Company.ProfileVisibility = "MEMBERS_ONLY"; repo.Shared = false;
-            await Assert.ThrowsAsync<RequestFailure>(() => resolver.ResolveAsync(token, Guid.NewGuid(), default));
-            repo.Shared = true; Assert.Equal(company, (await resolver.ResolveAsync(token, Guid.NewGuid(), default)).CompanyId);
-            repo.Company.Status = "SUSPENDED"; await Assert.ThrowsAsync<RequestFailure>(() => resolver.ResolveAsync(token, Guid.NewGuid(), default));
+            repo.Company.Status = "SUSPENDED"; await Assert.ThrowsAsync<RequestFailure>(() => resolver.ResolveAsync(token, default));
             Assert.Equal(0, repo.AddCalls);
         }
         // Qr Request: Direct Canonical Provenance No Self Connection And Starts Pending
@@ -249,11 +245,9 @@ internal sealed class OutcomeCardPolicies
     private sealed class CardRepository : IBusinessCardRepository
     {
         public BusinessCard Card { get; set; } = null!; public CompanySearchProjection Company { get; set; } = null!;
-        public bool Shared { get; set; }
         public int AddCalls { get; private set; }
         public Task<CompanySearchProjection?> CompanyAsync(Guid company, CancellationToken ct) => Task.FromResult<CompanySearchProjection?>(Company);
         public Task<BusinessCard?> ByHashAsync(byte[] hash, CancellationToken ct) => Task.FromResult<BusinessCard?>(hash.SequenceEqual(Card.QrTokenHash) ? Card : null);
-        public Task<bool> SharedMembershipAsync(Guid tenant, Guid scannerCompany, Guid cardCompany, CancellationToken ct) => Task.FromResult(Shared);
         public void Add(BusinessCard card) { AddCalls++; throw new InvalidOperationException("Query attempted mutation"); }
         public Task<BusinessCard?> OwnAsync(Guid company, Guid account, Guid id, CancellationToken ct) => throw new InvalidOperationException("Query attempted owner mutation path");
         public Task<PagedResult<BusinessCardView>> OwnListAsync(Guid company, Guid account, int page, int size, CancellationToken ct) => throw new NotSupportedException();
@@ -283,21 +277,6 @@ internal sealed class MatchingPolicies
             }
             var privateNeed = Need(company, tenant, "PRIVATE"); privateNeed.Activate(0, Now);
             Assert.Equal(403, Assert.Throws<RequestFailure>(() => MatchingPolicy.Need(privateNeed, tenant, true, Now)).Status);
-        }
-        // Candidate Policy: Active Membership And Visible Profile Capability Only
-        {
-            foreach (var visibility in new[] { "PUBLIC", "MEMBERS_ONLY" })
-            {
-                Assert.True(MatchingPolicy.Candidate("ACTIVE", "ACTIVE", visibility));
-                Assert.True(MatchingPolicy.Capability("ACTIVE", visibility));
-            }
-            foreach (var visibility in new[] { "PRIVATE", "CONNECTED_ONLY", "UNKNOWN" })
-            {
-                Assert.False(MatchingPolicy.Candidate("ACTIVE", "ACTIVE", visibility)); Assert.False(MatchingPolicy.Capability("ACTIVE", visibility));
-            }
-            Assert.False(MatchingPolicy.Candidate("SUSPENDED", "ACTIVE", "PUBLIC"));
-            Assert.False(MatchingPolicy.Candidate("ACTIVE", "SUSPENDED", "PUBLIC"));
-            Assert.False(MatchingPolicy.Capability("ARCHIVED", "PUBLIC"));
         }
         // Response Validation: Drops Unknown Cross Tenant Inactive Not Originally Allowed And Rejects Malformed Ranking
         {

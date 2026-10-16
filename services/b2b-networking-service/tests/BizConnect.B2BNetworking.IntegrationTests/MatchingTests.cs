@@ -87,9 +87,9 @@ public sealed class MatchingTests
         await f.InspectAsync(async db => { db.BusinessNeeds.Add(need); await db.SaveChangesAsync(); });
         return new(owner, tenant, candidate, need);
     }
-    private static async Task Company(FoundationFactory f, Guid tenant, Guid id, string status = "ACTIVE", string visibility = "PUBLIC", string membership = "ACTIVE")
+    private static async Task Company(FoundationFactory f, Guid tenant, Guid id, string status = "ACTIVE", string membership = "ACTIVE")
     {
-        await f.SendAsync(FoundationFactory.Company(id, "Company " + id, status: status, visibility: visibility));
+        await f.SendAsync(FoundationFactory.Company(id, "Company " + id, status: status));
         await f.SendAsync(FoundationFactory.Membership(tenant, id, status: membership));
     }
     private static HttpClient Client(FoundationFactory f, Guid company, Guid? tenant = null, string role = "BUSINESS_OWNER", bool permission = true)

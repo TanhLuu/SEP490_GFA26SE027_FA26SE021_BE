@@ -60,11 +60,6 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("notification_recipient_id");
 
-                    b.Property<string>("ProviderMessageId")
-                        .HasMaxLength(180)
-                        .HasColumnType("character varying(180)")
-                        .HasColumnName("provider_message_id");
-
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -286,83 +281,69 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.Notification.Domain.Entities.InboxMessage", b =>
+            modelBuilder.Entity("BizConnect.Notification.Domain.Entities.FcmConfiguration", b =>
                 {
-                    b.Property<Guid>("EventId")
+                    b.Property<Guid>("FcmConfigurationId")
                         .HasColumnType("uuid")
-                        .HasColumnName("event_id");
+                        .HasColumnName("fcm_configuration_id");
 
-                    b.Property<Guid?>("AggregateId")
+                    b.Property<string>("ClientEmail")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("client_email");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByAccountId")
                         .HasColumnType("uuid")
-                        .HasColumnName("aggregate_id");
+                        .HasColumnName("created_by_account_id");
 
-                    b.Property<string>("AggregateType")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("aggregate_type");
-
-                    b.Property<string>("EventType")
+                    b.Property<byte[]>("CredentialCiphertext")
                         .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
-                        .HasColumnName("event_type");
+                        .HasColumnType("bytea")
+                        .HasColumnName("credential_ciphertext");
 
-                    b.Property<string>("LastError")
-                        .HasColumnType("text")
-                        .HasColumnName("last_error");
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
 
-                    b.Property<DateTimeOffset>("OccurredAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("occurred_at");
-
-                    b.Property<JsonDocument>("Payload")
-                        .IsRequired()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("payload");
-
-                    b.Property<int>("PayloadVersion")
-                        .HasColumnType("integer")
-                        .HasColumnName("payload_version");
-
-                    b.Property<DateTimeOffset?>("ProcessedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("processed_at");
-
-                    b.Property<string>("ProducerService")
+                    b.Property<string>("ProjectId")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
-                        .HasColumnName("producer_service");
+                        .HasColumnName("project_id");
 
-                    b.Property<DateTimeOffset>("ReceivedAt")
+                    b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("received_at");
+                        .HasColumnName("updated_at");
 
-                    b.Property<int>("RetryCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("retry_count");
+                    b.Property<Guid?>("UpdatedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_account_id");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("version");
 
-                    b.HasKey("EventId");
+                    b.HasKey("FcmConfigurationId");
 
-                    b.HasIndex("Status", "ReceivedAt");
-
-                    b.ToTable("inbox_message", null, t =>
+                    b.ToTable("fcm_configuration", null, t =>
                         {
-                            t.HasCheckConstraint("ck_inbox_message_eventtype_text", "length(btrim(event_type)) > 0");
+                            t.HasCheckConstraint("ck_fcm_configuration_clientemail_text", "length(btrim(client_email)) > 0");
 
-                            t.HasCheckConstraint("ck_inbox_message_payload", "payload_version > 0 AND retry_count >= 0 AND jsonb_typeof(payload) = 'object'");
+                            t.HasCheckConstraint("ck_fcm_configuration_credential", "octet_length(credential_ciphertext) >= 29");
 
-                            t.HasCheckConstraint("ck_inbox_message_producerservice_text", "length(btrim(producer_service)) > 0");
+                            t.HasCheckConstraint("ck_fcm_configuration_projectid_text", "length(btrim(project_id)) > 0");
 
-                            t.HasCheckConstraint("ck_inbox_message_status", "status IN ('PENDING','PROCESSED','FAILED')");
+                            t.HasCheckConstraint("ck_fcm_configuration_singleton", "fcm_configuration_id = '00000000-0000-0000-0000-000000000001'::uuid");
 
-                            t.HasCheckConstraint("ck_inbox_message_time", "processed_at IS NULL OR processed_at >= received_at");
+                            t.HasCheckConstraint("ck_fcm_configuration_time", "version >= 0 AND updated_at >= created_at");
                         });
                 });
 
@@ -565,62 +546,6 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_notification_recipient_in_app_status", "in_app_status IN ('UNREAD','READ','ARCHIVED')");
 
                             t.HasCheckConstraint("ck_notification_recipient_read_time", "(read_at IS NULL OR read_at >= created_at) AND (in_app_status <> 'UNREAD' OR read_at IS NULL)");
-                        });
-                });
-
-            modelBuilder.Entity("BizConnect.Notification.Domain.Entities.NotificationSchedule", b =>
-                {
-                    b.Property<Guid>("NotificationScheduleId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("notification_schedule_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<DateTimeOffset>("ScheduledAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("scheduled_at");
-
-                    b.Property<Guid>("SourceObjectId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("source_object_id");
-
-                    b.Property<string>("SourceObjectType")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)")
-                        .HasColumnName("source_object_type");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
-                    b.Property<Guid?>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.Property<string>("TopicCode")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)")
-                        .HasColumnName("topic_code");
-
-                    b.HasKey("NotificationScheduleId");
-
-                    b.HasIndex("Status", "ScheduledAt");
-
-                    b.ToTable("notification_schedule", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_notification_schedule_sourceobjecttype_text", "length(btrim(source_object_type)) > 0");
-
-                            t.HasCheckConstraint("ck_notification_schedule_status", "status IN ('SCHEDULED','TRIGGERED','CANCELLED')");
-
-                            t.HasCheckConstraint("ck_notification_schedule_time", "scheduled_at >= created_at");
-
-                            t.HasCheckConstraint("ck_notification_schedule_topiccode_text", "length(btrim(topic_code)) > 0");
                         });
                 });
 

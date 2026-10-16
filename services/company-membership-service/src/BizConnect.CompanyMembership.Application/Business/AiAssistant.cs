@@ -10,18 +10,20 @@ public sealed record AiAssistantInput(
     [Required] Guid ClientRequestId);
 public sealed record AiConversationView(Guid ConversationId, bool IsActive, DateTimeOffset? ExpiresAt = null);
 public sealed record AiCitationView(string SourceType, string ExternalSourceId, string ExternalDocumentId,
-    string? Title, string Excerpt, double Score, string SourceVersion, string? Category = null);
+    string? Title, string Excerpt, double Score, string SourceVersion);
 public sealed record AiAnswerView(Guid? ExecutionId, string Status, string? Content, bool Duplicate,
     int? InputTokens, int? OutputTokens, int? TotalTokens, int? RetrievedChunkCount,
     IReadOnlyList<AiCitationView>? Citations = null, string? Disclaimer = null, bool NoEvidence = false);
 public enum AiAssistantOperation { Create, Answer, Deactivate }
+/// <summary>Receives answer text as the model writes it. Pieces are unvalidated; the returned answer replaces them.</summary>
+public delegate Task AiAnswerDeltaSink(string text, CancellationToken ct);
 public interface IAiAssistantClient
 {
     Task<object> SendAsync(AiAssistantOperation operation, Guid tenant, Guid actor, Guid? conversation,
-        AiAssistantInput? input, CancellationToken ct);
+        AiAssistantInput? input, CancellationToken ct, AiAnswerDeltaSink? onDelta = null);
 }
 public sealed record AiAssistantCommand(AiAssistantOperation Operation, Guid TenantId, Guid CompanyId,
-    Guid? ConversationId, AiAssistantInput? Input) : IRequest<object>;
+    Guid? ConversationId, AiAssistantInput? Input, AiAnswerDeltaSink? OnDelta = null) : IRequest<object>;
 
 public sealed class AiAssistantHandler(IBusinessActor actor, ICompanyStore store, IAiAssistantClient client, TimeProvider? time = null, MembershipBenefitService? benefits = null)
     : IRequestHandler<AiAssistantCommand, object>
@@ -58,7 +60,7 @@ public sealed class AiAssistantHandler(IBusinessActor actor, ICompanyStore store
         try
         {
             var answer = await client.SendAsync(command.Operation, command.TenantId, actor.AccountId,
-                command.ConversationId, command.Input, ct);
+                command.ConversationId, command.Input, ct, command.Operation == AiAssistantOperation.Answer ? command.OnDelta : null);
             if (reservation is not null && answer is AiAnswerView result && (result.Status is "FAILED" or "CANCELLED" || result.NoEvidence))
                 await benefits!.ReleaseAsync(reservation! with { IdempotencyKey = "release:" + decision!.ConsumptionId!.Value.ToString("N") }, CancellationToken.None);
             return answer;

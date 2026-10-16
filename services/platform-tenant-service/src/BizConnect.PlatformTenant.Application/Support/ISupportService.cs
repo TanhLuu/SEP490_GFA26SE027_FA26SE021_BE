@@ -7,8 +7,6 @@ public interface ISupportService
     Task<SupportRequestResponse> CancelAsync(Guid tenantId, Guid requestId, CancellationToken cancellationToken);
     Task<SupportRequestResponse> GetByIdAsync(Guid requestId, CancellationToken cancellationToken);
     Task<SupportRequestResponse> StartAsync(Guid requestId, CancellationToken cancellationToken);
-    Task<SupportRequestResponse> ResolveAsync(Guid requestId, CancellationToken cancellationToken);
-    Task<SupportRequestResponse> CloseAsync(Guid requestId, CancellationToken cancellationToken);
     Task<SupportAccessGrantResponse> GrantAccessAsync(Guid requestId, CreateSupportAccessGrantRequest request, CancellationToken cancellationToken);
     Task<SupportAccessGrantResponse> RevokeAccessAsync(Guid requestId, Guid grantId, CancellationToken cancellationToken);
 }

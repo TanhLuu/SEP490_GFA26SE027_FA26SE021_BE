@@ -22,8 +22,8 @@ public sealed class EngagementSignalReader(CommunityEventDbContext db):IEngageme
    where session.TenantId==tenant&&eligibility.MembershipId==r.MembershipId&&p.HasVoted&&p.VotedAt>=start&&p.VotedAt<end
    select session.VotingSessionId).Distinct().CountAsync(ct);
   var eventOpportunities=await db.Events.AsNoTracking().Where(EngagementOpportunities.Events(periods))
-   .CountAsync(e=>e.TenantId==tenant&&e.Status!="DRAFT"&&e.Status!="CANCELLED"&&e.Visibility!="TARGETED",ct);
-  var surveyOpportunities=await db.Surveys.AsNoTracking().Where(EngagementOpportunities.Surveys(periods,company))
+   .CountAsync(e=>e.TenantId==tenant&&e.Status!="DRAFT"&&e.Status!="CANCELLED",ct);
+  var surveyOpportunities=await db.Surveys.AsNoTracking().Where(EngagementOpportunities.Surveys(periods))
    .CountAsync(s=>s.TenantId==tenant&&!s.AnonymousResponse&&(s.Status=="OPEN"||s.Status=="CLOSED"),ct);
   var votingOpportunities=await db.VotingSessions.AsNoTracking().Where(EngagementOpportunities.Votes(periods))
    .CountAsync(s=>s.TenantId==tenant&&s.Status!="DRAFT"&&s.Status!="CANCELLED"&&

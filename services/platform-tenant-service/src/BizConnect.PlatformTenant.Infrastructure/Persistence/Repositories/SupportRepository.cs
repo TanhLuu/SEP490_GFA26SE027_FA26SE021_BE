@@ -17,12 +17,28 @@ public sealed class SupportRepository(
     {
         var tenant = await dbContext.Tenants.AsNoTracking().SingleOrDefaultAsync(item => item.TenantId == tenantId, cancellationToken)
             ?? throw new NotFoundException($"Tenant '{tenantId}' was not found.");
-        if (tenant.Status != TenantStatus.ACTIVE)
+        if (tenant.Status is not (TenantStatus.ACTIVE or TenantStatus.SUSPENDED))
             throw new ConflictException($"Support requests cannot be created while Tenant status is {tenant.Status}.");
         var entity = SupportRequest.Create(tenantId, requesterId, request.Category, request.Subject, request.Description, now);
         dbContext.SupportRequests.Add(entity);
+        SupportConversationRepository.AddActivity(dbContext, entity, requesterId, "AA", "CREATED", "Hiệp hội đã gửi yêu cầu hỗ trợ.", now);
         await dbContext.SaveChangesAsync(cancellationToken);
         return Map(entity);
+    }
+
+    public async Task<SupportRequestResponse> CreateForCompanyAsync(Guid companyId, Guid requesterId, CreateSupportRequest request, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var entity = SupportRequest.CreateForCompany(companyId, requesterId, request.Category, request.Subject, request.Description, now);
+        dbContext.SupportRequests.Add(entity);
+        SupportConversationRepository.AddActivity(dbContext, entity, requesterId, "BUSINESS", "CREATED", "Doanh nghiệp đã gửi yêu cầu hỗ trợ.", now);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Map(entity);
+    }
+
+    public async Task<SupportRequestResponse?> GetCompanyRequestAsync(Guid companyId, Guid requestId, CancellationToken cancellationToken)
+    {
+        var entity = await Query().SingleOrDefaultAsync(item => item.RequesterCompanyId == companyId && item.SupportRequestId == requestId, cancellationToken);
+        return entity is null ? null : Map(entity);
     }
 
     public async Task<SupportRequestResponse?> GetTenantRequestAsync(Guid tenantId, Guid requestId, CancellationToken cancellationToken)
@@ -31,40 +47,10 @@ public sealed class SupportRepository(
         return entity is null ? null : Map(entity);
     }
 
-    public async Task<SupportRequestResponse> CancelAsync(Guid tenantId, Guid requestId, CancellationToken cancellationToken)
-    {
-        var entity = await dbContext.SupportRequests.Include(item => item.AccessGrants)
-            .SingleOrDefaultAsync(item => item.TenantId == tenantId && item.SupportRequestId == requestId, cancellationToken)
-            ?? throw new NotFoundException($"SupportRequest '{requestId}' was not found.");
-        await TransitionAsync(entity.Cancel, cancellationToken);
-        return Map(entity);
-    }
-
     public async Task<SupportRequestResponse?> GetByIdAsync(Guid requestId, CancellationToken cancellationToken)
     {
         var entity = await Query().SingleOrDefaultAsync(item => item.SupportRequestId == requestId, cancellationToken);
         return entity is null ? null : Map(entity);
-    }
-
-    public async Task<SupportRequestResponse> StartAsync(Guid requestId, CancellationToken cancellationToken)
-    {
-        var entity = await GetTrackedAsync(requestId, cancellationToken);
-        await TransitionAsync(entity.Start, cancellationToken);
-        return Map(entity);
-    }
-
-    public async Task<SupportRequestResponse> ResolveAsync(Guid requestId, DateTimeOffset now, CancellationToken cancellationToken)
-    {
-        var entity = await GetTrackedAsync(requestId, cancellationToken);
-        await TransitionAsync(() => entity.Resolve(now), cancellationToken);
-        return Map(entity);
-    }
-
-    public async Task<SupportRequestResponse> CloseAsync(Guid requestId, CancellationToken cancellationToken)
-    {
-        var entity = await GetTrackedAsync(requestId, cancellationToken);
-        await TransitionAsync(entity.Close, cancellationToken);
-        return Map(entity);
     }
 
     public async Task<SupportAccessGrantResponse> GrantAccessAsync(Guid requestId, CreateSupportAccessGrantRequest request, Guid actorId, DateTimeOffset now, CancellationToken cancellationToken)
@@ -74,6 +60,8 @@ public sealed class SupportRepository(
         {
             var supportRequest = await LoadRequestWithLockAsync(requestId, cancellationToken)
                 ?? throw new NotFoundException($"SupportRequest '{requestId}' was not found.");
+            // Access grants open an association's data to support staff; a company request has none to open.
+            if (supportRequest.TenantId is null) throw new ConflictException("Access grants apply only to association requests.");
             if (supportRequest.Status is not (SupportRequestStatus.OPEN or SupportRequestStatus.IN_PROGRESS))
                 throw new ConflictException("Access can only be granted for an OPEN or IN_PROGRESS request.");
             if (supportRequest.AccessGrants.Any(item => item.IsValidAt(request.GrantedToAccountId, request.ScopeCode, now)))
@@ -111,10 +99,6 @@ public sealed class SupportRepository(
 
     private IQueryable<SupportRequest> Query() => dbContext.SupportRequests.AsNoTracking().Include(item => item.AccessGrants).AsSplitQuery();
 
-    private async Task<SupportRequest> GetTrackedAsync(Guid requestId, CancellationToken cancellationToken) =>
-        await dbContext.SupportRequests.Include(item => item.AccessGrants).SingleOrDefaultAsync(item => item.SupportRequestId == requestId, cancellationToken)
-        ?? throw new NotFoundException($"SupportRequest '{requestId}' was not found.");
-
     private async Task<SupportRequest?> LoadRequestWithLockAsync(Guid requestId, CancellationToken cancellationToken)
     {
         IQueryable<SupportRequest> query = dbContext.SupportRequests;
@@ -122,16 +106,10 @@ public sealed class SupportRepository(
         return await query.Include(item => item.AccessGrants).SingleOrDefaultAsync(item => item.SupportRequestId == requestId, cancellationToken);
     }
 
-    private async Task TransitionAsync(Func<bool> transition, CancellationToken cancellationToken)
-    {
-        try { transition(); await dbContext.SaveChangesAsync(cancellationToken); }
-        catch (DomainValidationException exception) { throw new ConflictException(exception.Message, exception); }
-        catch (DbUpdateException exception) { throw new ConflictException("Support request changed concurrently.", exception); }
-    }
-
-    private static SupportRequestResponse Map(SupportRequest item) =>
+    internal static SupportRequestResponse Map(SupportRequest item) =>
         new(item.SupportRequestId, item.TenantId, item.RequesterAccountId, item.Category, item.Subject, item.Description,
-            item.Status, item.CreatedAt, item.ResolvedAt, item.AccessGrants.OrderBy(grant => grant.GrantedAt).Select(Map).ToArray());
+            item.Status, item.CreatedAt, item.ResolvedAt, item.AccessGrants.OrderBy(grant => grant.GrantedAt).Select(Map).ToArray(),
+            item.Version, item.ResolutionText, item.AutoCloseAt, item.ReminderSentAt, item.ClosedAt, item.ClosureReason, item.RequesterCompanyId);
     private static SupportAccessGrantResponse Map(SupportAccessGrant item) =>
         new(item.GrantId, item.SupportRequestId, item.GrantedToAccountId, item.ScopeCode, item.Reason, item.GrantedAt, item.ExpiresAt, item.RevokedAt);
 }

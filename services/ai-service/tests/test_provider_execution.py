@@ -9,7 +9,7 @@ from sqlalchemy import select, text
 
 from app.core.config import Settings
 from app.db.session import Database
-from app.models import AiExecution, AiModel, AiProvider, AiTenantConfiguration
+from app.models import AiExecution, AiModel, AiProvider
 from app.schemas.execution import ExecutionRequest, Message
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.execution_service import create_execution_service
@@ -36,7 +36,6 @@ async def test_provider_execution_idempotency_and_failure_workflow(monkeypatch, 
                 model = AiModel(provider_id=provider.id, code="controlled", display_name="Controlled model", provider_model_name="controlled-model", model_kind="CHAT", max_output_tokens=60, is_enabled=True)
                 session.add(model)
                 await session.flush()
-                session.add(AiTenantConfiguration(tenant_id=tenant, default_provider_id=provider.id, default_model_id=model.id, max_output_tokens=40))
                 from advisory_helpers import entitled_projection
                 session.add(entitled_projection(tenant, provider_code=provider.code, model_code=model.code, output=40))
             service = create_execution_service(database, Settings(AI_ENVIRONMENT="Test", AI_PROVIDER_TIMEOUT_SECONDS=.4))
@@ -152,7 +151,7 @@ async def test_provider_execution_idempotency_and_failure_workflow(monkeypatch, 
             # Scan complete textual/JSON representations of every owned business
             # table, not just the execution row's selected fields.
             async with database.sessions() as session:
-                for table in ("ai_providers", "ai_models", "ai_executions", "ai_tenant_configurations"):
+                for table in ("ai_providers", "ai_models", "ai_executions"):
                     rows = (await session.execute(text(f"SELECT row_to_json(t)::text FROM {table} t"))).scalars().all()
                     assert all(marker not in serialized for serialized in rows for marker in (input_marker,output_marker,secret_marker))
             assert all(marker not in caplog.text for marker in (input_marker,output_marker,secret_marker))

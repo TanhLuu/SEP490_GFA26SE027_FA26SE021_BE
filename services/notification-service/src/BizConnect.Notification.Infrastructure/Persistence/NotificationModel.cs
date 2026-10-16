@@ -6,7 +6,7 @@ using NotificationRecord = BizConnect.Notification.Domain.Entities.Notification;
 
 namespace BizConnect.Notification.Infrastructure.Persistence;
 
-/// <summary>Approved Database_Service Final baseline: thirteen tables; all foreign keys stay inside notification_db.</summary>
+/// <summary>Notification delivery model: twelve tables; all foreign keys stay inside notification_db.</summary>
 internal static class NotificationModel
 {
     public static void Configure(ModelBuilder model)
@@ -95,7 +95,7 @@ internal static class NotificationModel
 
         var attempt = Table<DeliveryAttempt>(model, "delivery_attempt", nameof(DeliveryAttempt.DeliveryAttemptId));
         Enum<DeliveryAttempt, NotificationChannel>(attempt, "Channel", "channel"); Enum<DeliveryAttempt, DeliveryStatus>(attempt, "Status", "status");
-        Text(attempt, "ProviderMessageId", 180, false); Text(attempt, "ErrorCode", 100, false);
+        Text(attempt, "ErrorCode", 100, false);
         Check(attempt, "sequence_time", "attempt_no > 0 AND (delivered_at IS NULL OR delivered_at >= attempted_at)");
         Check(attempt, "provider", "(channel = 'IN_APP' AND notification_provider_id IS NULL) OR (channel IN ('EMAIL','PUSH') AND notification_provider_id IS NOT NULL)");
         attempt.HasIndex(e => new { e.NotificationRecipientId, e.Channel, e.AttemptNo }).IsUnique();
@@ -103,17 +103,13 @@ internal static class NotificationModel
         attempt.HasOne<NotificationRecipient>().WithMany().HasForeignKey(e => e.NotificationRecipientId).OnDelete(DeleteBehavior.Restrict);
         attempt.HasOne<NotificationProvider>().WithMany().HasForeignKey(e => e.NotificationProviderId).OnDelete(DeleteBehavior.Restrict);
 
-        var schedule = Table<NotificationSchedule>(model, "notification_schedule", nameof(NotificationSchedule.NotificationScheduleId));
-        Text(schedule, "TopicCode", 120); Text(schedule, "SourceObjectType", 80);
-        Enum<NotificationSchedule, ScheduleStatus>(schedule, "Status", "status");
-        Check(schedule, "time", "scheduled_at >= created_at"); schedule.HasIndex(e => new { e.Status, e.ScheduledAt });
-
-        var inbox = Table<InboxMessage>(model, "inbox_message", nameof(InboxMessage.EventId));
-        Text(inbox, "EventType", 150); Text(inbox, "ProducerService", 100); Text(inbox, "AggregateType", 100, false);
-        inbox.Property(e => e.Payload).HasColumnType("jsonb").IsRequired(); inbox.Property(e => e.LastError).HasColumnType("text");
-        Enum<InboxMessage, InboxStatus>(inbox, "Status", "status");
-        Check(inbox, "payload", "payload_version > 0 AND retry_count >= 0 AND jsonb_typeof(payload) = 'object'");
-        Check(inbox, "time", "processed_at IS NULL OR processed_at >= received_at"); inbox.HasIndex(e => new { e.Status, e.ReceivedAt });
+        var fcm = Table<FcmConfiguration>(model, "fcm_configuration", nameof(FcmConfiguration.FcmConfigurationId));
+        Text(fcm, "ProjectId", 100); Text(fcm, "ClientEmail", 320);
+        fcm.Property(e => e.CredentialCiphertext).HasColumnType("bytea").IsRequired();
+        fcm.Property(e => e.Version).IsConcurrencyToken().HasDefaultValue(0L);
+        Check(fcm, "singleton", "fcm_configuration_id = '00000000-0000-0000-0000-000000000001'::uuid");
+        Check(fcm, "credential", "octet_length(credential_ciphertext) >= 29");
+        Check(fcm, "time", "version >= 0 AND updated_at >= created_at");
 
         var outbox = Table<OutboxMessage>(model, "outbox_message", nameof(OutboxMessage.EventId));
         Text(outbox, "EventType", 150); Text(outbox, "AggregateType", 100, false);

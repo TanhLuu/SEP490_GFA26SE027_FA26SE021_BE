@@ -23,7 +23,7 @@ public static class PostgresCases
         await using var db = database.Context();
         foreach (var id in new[] { a, b, other })
         {
-            db.Companies.Add(new() { CompanyId = id, DisplayName = "Verification Company", Description = "Directory context", ProfileVisibility = "PUBLIC", Status = "ACTIVE", SourceVersion = 10, UpdatedAt = Now });
+            db.Companies.Add(new() { CompanyId = id, DisplayName = "Verification Company", Description = "Directory context", Status = "ACTIVE", SourceVersion = 10, UpdatedAt = Now });
             db.Memberships.Add(new() { MembershipId = Guid.NewGuid(), CompanyId = id, TenantId = tenant, Status = "ACTIVE", SourceVersion = 10, UpdatedAt = Now });
         }
         var need = BusinessNeed.Create(a, accountA, new("Verification Need", "Subject context", "BUY", "ASSOCIATION_SCOPED"), [tenant], Now); need.Activate(0, Now);

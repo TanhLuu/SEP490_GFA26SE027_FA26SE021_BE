@@ -113,7 +113,7 @@ public sealed class RecommendationReader(MatchingContextBuilder builder, IMatchi
                 var company = current[x.CompanyId];
                 var state = feedback is not null && feedback.TryGetValue(x.CompanyId, out var found) ? found : null;
                 return new StoredCompanyRecommendationView(company.CompanyId, company.DisplayName, company.Description,
-                    company.Industries, company.Capabilities, index + 1, x.LexicalScore,
+                    company.Industries, index + 1, x.LexicalScore,
                     state?.FirstRecommendedAt, state is not null && state.SeenAt is null, x.ScoreKind);
             }).ToArray();
         return new(tenant, type, subject, items.Any(x => x.ScoreKind == "EMBEDDING_COSINE") ? "SEMANTIC_EMBEDDING" : Method, "AVAILABLE", set.GeneratedAt is null ? "PENDING" : "READY", set.GeneratedAt,

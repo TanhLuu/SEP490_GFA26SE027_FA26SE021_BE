@@ -2,11 +2,12 @@
 from datetime import timedelta
 from uuid import uuid4
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.base import utc_now
-from app.models import AiContextChunk, AiContextDocument, AiContextSource, AiEngagementAnalysis, AiExecution, AiModel, AiProvider
+from app.models import AiEngagementAnalysis, AiExecution
+from app.services.cache_manifest import context_manifest, model_manifest
 from app.services.advisory_support import scoped_execution_key
 from app.services.entitlement import require_entitlement
 from app.services.errors import ErrorCode, ExecutionError
@@ -29,8 +30,6 @@ def request_identity(request, summary, prompt, settings):
 
 
 class EngagementResultCache:
-    MAX_MANIFEST_CHUNKS = 4096
-
     def __init__(self, database, settings):
         self.database, self.settings = database, settings
 
@@ -68,50 +67,17 @@ class EngagementResultCache:
         try:
             async with self.database.sessions() as session:
                 entitlement = await require_entitlement(session, request.tenant_id)
-                # Legacy/unconfigured model selection has no stable package model policy to cache against.
-                if not entitlement.ai_models:
+                models = await model_manifest(session, entitlement)
+                if models is None:
                     return None
-                candidates = [and_(AiProvider.code == entry['provider_code'], AiModel.code == entry['model_code'])
-                    for entry in entitlement.ai_models]
-                models = (await session.execute(select(AiProvider.code.label('provider'), AiModel.code.label('model'),
-                    AiProvider.updated_at.label('provider_updated'), AiModel.updated_at.label('model_updated'),
-                    AiProvider.is_enabled.label('provider_enabled'), AiModel.is_enabled.label('model_enabled'),
-                    AiProvider.adapter_type, AiProvider.base_url, AiProvider.credential_updated_at,
-                    AiModel.model_kind, AiModel.provider_model_name, AiModel.context_window, AiModel.max_output_tokens)
-                    .join(AiProvider, AiModel.provider_id == AiProvider.id).where(or_(*candidates))
-                    .order_by(AiProvider.code, AiModel.code))).mappings().all()
-                if not any(row['provider_enabled'] and row['model_enabled'] and row['model_kind'] == 'CHAT' for row in models):
-                    raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)
-                metadata = select(AiContextSource.id.label('source_id'), AiContextSource.source_type,
-                    AiContextSource.external_source_id, AiContextSource.updated_at.label('source_updated'),
-                    AiContextDocument.id.label('document_id'), AiContextDocument.source_version,
-                    AiContextDocument.external_document_id, AiContextDocument.content_sha256.label('document_hash'), AiContextDocument.title,
-                    AiContextDocument.updated_at.label('document_updated'), AiContextDocument.expires_at,
-                    AiContextChunk.id.label('chunk_id'), AiContextChunk.chunk_index,
-                    AiContextChunk.content_sha256.label('chunk_hash')).select_from(AiContextSource).join(AiContextDocument,
-                        AiContextDocument.source_id == AiContextSource.id).join(AiContextChunk,
-                        AiContextChunk.document_id == AiContextDocument.id).where(
-                    AiContextSource.tenant_id == request.tenant_id, AiContextSource.is_active.is_(True),
-                    AiContextDocument.is_active.is_(True),
-                    or_(AiContextDocument.expires_at.is_(None), AiContextDocument.expires_at > utc_now()))
-                if request.source_types is not None:
-                    metadata = metadata.where(AiContextSource.source_type.in_(request.source_types))
-                if request.external_source_ids is not None:
-                    metadata = metadata.where(AiContextSource.external_source_id.in_(request.external_source_ids))
-                if self.settings.association_document_source_type:
-                    # Engagement has no approved uploaded-document allowlist, just like its real retriever.
-                    metadata = metadata.where(AiContextSource.source_type != self.settings.association_document_source_type)
-                rows = (await session.execute(metadata.order_by(AiContextSource.id, AiContextDocument.id,
-                    AiContextChunk.chunk_index).limit(self.MAX_MANIFEST_CHUNKS + 1))).mappings().all()
-                if not rows or len(rows) > self.MAX_MANIFEST_CHUNKS:
+                # Engagement has no approved uploaded-document allowlist, just like its real retriever.
+                context = await context_manifest(session, request.tenant_id, request.source_types,
+                    request.external_source_ids, excluded_source_type=self.settings.association_document_source_type)
+                if context is None:
                     return None
-                def values(items):
-                    return [{key: str(value) if value is not None else None for key, value in row.items()} for row in items]
                 return hash_json(dict(request=request_identity(request, summary, prompt, self.settings),
-                    context=values(rows), models=values(models), ttl=self.settings.engagement_cache_seconds,
-                    policy=dict(subscription=str(entitlement.source_subscription_id),
-                        plan=str(entitlement.source_plan_version_id), models=entitlement.ai_models,
-                        tokens=entitlement.ai_token_policy)))
+                    context=context, models=models['models'], ttl=self.settings.engagement_cache_seconds,
+                    policy=models['policy']))
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE) from None
 

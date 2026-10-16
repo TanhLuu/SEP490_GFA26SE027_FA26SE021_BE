@@ -9,13 +9,19 @@ public sealed class Company : IVersionedEntity
     public string TaxId { get; set; } = string.Empty;
     public string LegalName { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
+    public string? Email { get; set; }
+    public string? Phone { get; set; }
+    public string? Address { get; set; }
     public CompanyStatus Status { get; set; }
     public DateOnly? FoundedDate { get; set; }
-    public string? WebsiteUrl { get; set; }
     public string? Description { get; set; }
     public string? LogoObjectKey { get; set; }
-    public string? CompanySize { get; set; }
     public DateTimeOffset? VerifiedAt { get; set; }
+    /// <summary>Reason the platform gave for the current status (suspension or restoration), when and by whom.</summary>
+    public string? StatusReason { get; set; }
+    public DateTimeOffset? StatusChangedAt { get; set; }
+    // Platform administrator identity stays out of owner-facing payloads.
+    [System.Text.Json.Serialization.JsonIgnore] public Guid? StatusChangedByAccountId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public long Version { get; set; }

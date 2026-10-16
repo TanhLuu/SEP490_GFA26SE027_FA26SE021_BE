@@ -23,17 +23,17 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
     {
         await using var db = fixture.Context();
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(4, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(db.Database.GetMigrations().Count(), (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(0L, await fixture.SqlAsync("SELECT count(*) FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='notification_template_version' AND column_name='locale'"));
-        var expected = new[] { "delivery_attempt", "device_token", "email_configuration", "inbox_message", "notification",
-            "notification_preference", "notification_provider", "notification_recipient", "notification_schedule", "notification_template",
+        var expected = new[] { "delivery_attempt", "device_token", "email_configuration", "fcm_configuration", "notification",
+            "notification_preference", "notification_provider", "notification_recipient", "notification_template",
             "notification_template_version", "notification_topic", "outbox_message" };
         var actual = await db.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname=current_schema() AND tablename <> '__EFMigrationsHistory'").ToListAsync();
         Assert.Equal(expected, actual.Order().ToArray());
-        Assert.Equal(13L, await fixture.SqlAsync("SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace JOIN pg_class r ON r.oid=c.conrelid WHERE n.nspname=current_schema() AND contype='p' AND r.relname <> '__EFMigrationsHistory'"));
+        Assert.Equal(12L, await fixture.SqlAsync("SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace JOIN pg_class r ON r.oid=c.conrelid WHERE n.nspname=current_schema() AND contype='p' AND r.relname <> '__EFMigrationsHistory'"));
         Assert.Equal(8L, await fixture.SqlAsync("SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname=current_schema() AND contype='f'"));
         Assert.Equal(0L, await fixture.SqlAsync("SELECT count(*) FROM pg_constraint c JOIN pg_class r ON r.oid=c.confrelid JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname=current_schema() AND contype='f' AND r.relnamespace <> c.connamespace"));
-        Assert.Equal(2L, await fixture.SqlAsync("SELECT count(*) FROM information_schema.columns WHERE table_schema=current_schema() AND data_type='jsonb'"));
+        Assert.Equal(1L, await fixture.SqlAsync("SELECT count(*) FROM information_schema.columns WHERE table_schema=current_schema() AND data_type='jsonb'"));
         Assert.All(db.Model.GetEntityTypes().SelectMany(t => t.GetProperties()).Where(p => (Nullable.GetUnderlyingType(p.ClrType) ?? p.ClrType) == typeof(DateTimeOffset)), p => Assert.Equal("timestamp with time zone", p.GetColumnType()));
         Assert.Equal(3L, await fixture.SqlAsync("SELECT count(*) FROM pg_trigger t JOIN pg_class r ON r.oid=t.tgrelid JOIN pg_namespace n ON n.oid=r.relnamespace WHERE n.nspname=current_schema() AND NOT t.tgisinternal"));
         var index = (string)(await fixture.SqlAsync("SELECT indexdef FROM pg_indexes WHERE schemaname=current_schema() AND indexname='ux_email_configuration_one_active'"))!;
@@ -77,8 +77,6 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
         var push = new NotificationProvider { NotificationProviderId = Guid.NewGuid(), ProviderCode = "TEST_PUSH", Name = "Test", Channel = NotificationChannel.PUSH };
         db.NotificationProviders.Add(push); await db.SaveChangesAsync();
         await ExpectSql("23514", "UPDATE email_configuration SET notification_provider_id=$1 WHERE email_configuration_id=$2", push.NotificationProviderId, email.EmailConfigurationId);
-        await ExpectSql("23514", "INSERT INTO inbox_message (event_id,event_type,producer_service,aggregate_type,aggregate_id,payload_version,payload,occurred_at,received_at,processed_at,status,retry_count,last_error) VALUES ($1,'Notice','External',NULL,NULL,1,'[]',now(),now(),NULL,'PENDING',0,NULL)", Guid.NewGuid());
-        await ExpectSql("23514", "INSERT INTO notification_schedule (notification_schedule_id,tenant_id,topic_code,source_object_type,source_object_id,scheduled_at,status,created_at) VALUES ($1,NULL,'NOTICE','External',$2,now()-interval '1 hour','SCHEDULED',now())", Guid.NewGuid(), Guid.NewGuid());
     }
 
     [Fact, Trait("Suite", "Infrastructure")]
@@ -128,7 +126,7 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
         Assert.Null(persisted.CredentialCiphertext); Assert.Null(persisted.CredentialKeyVersion); Assert.Equal(0, persisted.Version);
         Assert.Empty(await after.EmailConfigurations.Where(e => e.Status == CatalogStatus.ACTIVE).ToListAsync());
         Assert.Empty(await after.Notifications.ToListAsync()); Assert.Empty(await after.DeviceTokens.ToListAsync());
-        Assert.Empty(await after.DeliveryAttempts.ToListAsync()); Assert.Empty(await after.InboxMessages.ToListAsync()); Assert.Empty(await after.OutboxMessages.ToListAsync());
+        Assert.Empty(await after.DeliveryAttempts.ToListAsync()); Assert.Empty(await after.OutboxMessages.ToListAsync());
         foreach (var resource in typeof(NotificationSeedService).Assembly.GetManifestResourceNames())
         {
             using var stream = typeof(NotificationSeedService).Assembly.GetManifestResourceStream(resource)!; using var reader = new StreamReader(stream);

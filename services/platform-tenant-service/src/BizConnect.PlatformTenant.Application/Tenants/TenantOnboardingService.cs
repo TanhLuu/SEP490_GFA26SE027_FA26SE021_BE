@@ -84,11 +84,12 @@ public sealed class TenantOnboardingService(
             profile.DisplayName,
             profile.ShortName,
             profile.Description,
-            profile.WebsiteUrl,
             profile.ContactEmail,
             profile.ContactPhone,
             profile.AddressText,
-            profile.UpdatedAt);
+            profile.UpdatedAt,
+            // Loaded with its tenant, so the subdomain comes from the same row.
+            profile.Tenant?.Subdomain);
 
     private static TenantBrandingResponse MapBranding(TenantBranding branding) =>
         new(
@@ -114,7 +115,6 @@ public sealed class TenantOnboardingService(
             subscription.Status,
             subscription.StartsAt,
             subscription.EndsAt,
-            subscription.AutoRenew,
             subscription.BillingInvoiceId,
             subscription.CreatedAt,
             subscription.UpdatedAt,
@@ -126,5 +126,5 @@ public sealed class TenantOnboardingService(
             history.FromStatus,
             history.ToStatus,
             history.ChangedByAccountId,
-            history.ChangedAt);
+            history.ChangedAt, history.Reason);
 }

@@ -6,8 +6,6 @@ using System.Text;
 using System.Text.Json;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Events;
-using BizConnect.CommunityEvent.Application.Events.Commands.HandleEventFeeInvoiceCreated;
-using BizConnect.CommunityEvent.Application.Events.Commands.HandleEventFeeInvoiceRejected;
 using BizConnect.CommunityEvent.Application.Events.Commands.HandleEventFeePaymentFailed;
 using BizConnect.CommunityEvent.Application.Events.Commands.HandleEventFeePaymentVerified;
 using BizConnect.CommunityEvent.Domain.Integration;
@@ -22,13 +20,28 @@ namespace BizConnect.CommunityEvent.API.Integration;
 /// billing-payment-service. The price is the association's EVENT_FEE charge rule for the event in Billing.
 /// </summary>
 public sealed class BillingEventFeeClient(IHttpClientFactory clients, CommunityPrivateClient tokens, IConfiguration config,
-    IHostEnvironment environment) : IEventFeeConfigurationBoundary
+    IHostEnvironment environment) : IEventFeeConfigurationBoundary, IEventPaymentCancellation
 {
     public const string Scope = "billing.event-fee.create billing.event-fee.read";
 
     public sealed record InvoiceRef(Guid InvoiceId, string Status);
 
     public bool Configured => !string.IsNullOrWhiteSpace(config["BillingEventFee:BaseUrl"]);
+
+    public async Task CancelUnpaidAsync(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, CancellationToken ct)
+    {
+        if (registrations.Count == 0) return;
+        using var response = await SendAsync(tenant, HttpMethod.Post, "api/internal/billing/event-fees/cancel-unpaid",
+            new { tenantId = tenant, operationId = operation, registrationIds = registrations }, ct);
+        if (response.StatusCode == HttpStatusCode.NoContent) return;
+        if (response.StatusCode == HttpStatusCode.Conflict)
+        {
+            using var json = await Json(response, ct);
+            var code = json.RootElement.TryGetProperty("code", out var value) ? value.GetString() : null;
+            if (code is "EVENT_PAYMENT_ALREADY_COLLECTED" or "EVENT_PAYMENT_CANCELLATION_PENDING") throw new EventPaymentConflictException(code);
+        }
+        throw new ExternalDependencyUnavailableException();
+    }
 
     public async Task<bool> HasValidConfigurationAsync(Guid tenantId, Guid eventId, CancellationToken ct)
     {
@@ -137,18 +150,24 @@ public sealed class EventFeeDispatcher(CommunityEventDbContext db, BillingEventF
     private async Task InvoiceAsync(OutboxMessage message, CancellationToken ct)
     {
         var fact = JsonSerializer.Deserialize<RequestedFact>(message.Payload) ?? throw new ArgumentException("Invalid event fee request.");
-        var e = await db.Events.AsNoTracking().SingleOrDefaultAsync(x => x.EventId == fact.EventId && x.TenantId == fact.TenantId, ct)
-            ?? throw new ArgumentException("Unknown event.");
-        // Pay within three days, and before the event starts; never in the past.
+        // This is the same event lock used by cancellation and registration changes. Invoice creation cannot arrive after cancellation.
+        var e = await db.Events.FromSqlInterpolated($"SELECT * FROM events WHERE event_id = {fact.EventId} AND tenant_id = {fact.TenantId} FOR UPDATE")
+            .SingleOrDefaultAsync(ct) ?? throw new ArgumentException("Unknown event.");
+        var registration = await db.EventRegistrations.SingleOrDefaultAsync(r => r.EventId == fact.EventId && r.RegistrationId == fact.RegistrationId, ct);
+        if (registration is null || registration.Status != "PENDING_PAYMENT" || e.Status is "CANCELLED" or "COMPLETED") return;
         var now = clock.GetUtcNow();
-        var due = new[] { fact.OccurredAt.AddDays(3), e.StartsAt }.Min();
-        if (due < now.AddHours(1)) due = now.AddHours(1);
+        var due = registration.HoldExpiresAt ?? new[] { registration.RegisteredAt.AddMinutes(15), e.StartsAt }.Min();
+        if (due <= now) return;
         var invoice = await billing.CreateInvoiceAsync(fact.TenantId, fact.EventId, fact.RegistrationId, fact.CompanyId, due, ct);
-        var notice = new EventFeeNotice(DeliveryId(invoice is null ? "rejected" : "created", fact.RegistrationId, invoice?.InvoiceId),
-            invoice is null ? "EventFeeInvoiceRejected" : "EventFeeInvoiceCreated", 1, fact.TenantId, fact.EventId, fact.RegistrationId,
-            fact.AccountId, fact.CompanyId, invoice?.InvoiceId, fact.OccurredAt);
-        await SendAsync(invoice is null ? new HandleEventFeeInvoiceRejectedCommand(notice) : new HandleEventFeeInvoiceCreatedCommand(notice), ct);
-        if (invoice?.Status == "PAID") await SettleAsync(notice, invoice, ct);
+        var previousStatus = registration.Status;
+        if (invoice is null) registration.CancelFailedPayment(now);
+        else
+        {
+            registration.RecordInvoice(invoice.InvoiceId);
+            if (invoice.Status == "PAID") registration.ConfirmVerifiedPayment(e, invoice.InvoiceId,
+                await db.EventRegistrations.LongCountAsync(r => r.EventId == e.EventId && (r.Status == "CONFIRMED" || r.Status == "PENDING_PAYMENT"), ct));
+        }
+        if (previousStatus != registration.Status) db.OutboxMessages.Add(CommunityLifecycleMessages.Registration(e, registration, now));
     }
 
     /// <summary>Confirms up to <paramref name="batch"/> pending registrations whose invoice is PAID (or records VOID).</summary>

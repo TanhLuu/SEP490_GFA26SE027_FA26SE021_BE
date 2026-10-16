@@ -12,7 +12,6 @@ public sealed class InsightsAuditDbContext(DbContextOptions<InsightsAuditDbConte
     public DbSet<ReportExportJob> ReportExports => Set<ReportExportJob>();
     public DbSet<AuditExportJob> AuditExports => Set<AuditExportJob>();
     public DbSet<InboxMessage> Inbox => Set<InboxMessage>();
-    public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
     public DbSet<EngagementNarrativeJob> EngagementNarrativeJobs => Set<EngagementNarrativeJob>();
     protected override void OnModelCreating(ModelBuilder model) { ReportingModel.Configure(model); EngagementPolicyModel.Configure(model); EngagementNarrativeJobModel.Configure(model); }
     private void CheckEvidence()

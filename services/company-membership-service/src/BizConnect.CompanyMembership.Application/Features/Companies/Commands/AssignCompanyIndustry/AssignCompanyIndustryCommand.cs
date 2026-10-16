@@ -4,4 +4,4 @@ using BizConnect.CompanyMembership.Domain.Entities;
 
 namespace BizConnect.CompanyMembership.Application.Features.Companies.Commands.AssignCompanyIndustry;
 
-public sealed record AssignCompanyIndustryCommand(Guid CompanyId, Guid IndustryId, IndustryInput Input) : ICommand<CompanyIndustry>;
+public sealed record AssignCompanyIndustryCommand(Guid CompanyId, Guid IndustryId, VersionCommand Input) : ICommand<CompanyIndustry>;

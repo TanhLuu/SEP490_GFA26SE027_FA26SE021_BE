@@ -15,6 +15,7 @@ public static class DependencyInjection
         services.AddDbContext<CommunityEventDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IntegrationRepository>();
         services.AddScoped<Application.Content.IContentRepository, ContentRepository>();
+        services.AddScoped<Application.Content.IArticleWorkspaceStore, ArticleWorkspaceStore>();
         services.AddScoped<Application.Surveys.ISurveyRepository, SurveyRepository>();
         services.AddScoped<Application.Voting.IVotingRepository, VotingRepository>();
         services.AddScoped<Application.Events.IEventRepository, EventRepository>();

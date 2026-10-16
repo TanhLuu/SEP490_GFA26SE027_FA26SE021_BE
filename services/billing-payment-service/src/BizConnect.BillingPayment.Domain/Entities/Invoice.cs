@@ -15,6 +15,12 @@ public sealed class Invoice
     public Guid SourceId { get; set; }
     public string InvoiceNumber { get; set; } = string.Empty;
     public decimal Subtotal { get; set; }
+    /// <summary>Promotion taken off the subtotal (TotalAmount = Subtotal - DiscountAmount); 0 when none.</summary>
+    public decimal DiscountAmount { get; set; }
+    /// <summary>Snapshot of the promotion's name at issue time; later edits of the promotion never change it.</summary>
+    public string? DiscountDescription { get; set; }
+    /// <summary>The issuing service's promotion id (no cross-database key).</summary>
+    public Guid? DiscountSourceId { get; set; }
     public decimal TotalAmount { get; set; }
     public decimal PaidAmount { get; set; }
     public InvoiceStatus Status { get; set; }

@@ -41,6 +41,18 @@ public sealed class IamNotificationIdentity(HttpClient client, IConfiguration co
             var account = profile.RootElement;
             if (!account.TryGetProperty("accountId", out var id) || !id.TryGetGuid(out var accountId) || accountId == Guid.Empty ||
                 !account.TryGetProperty("status", out var status) || status.GetString() != "ACTIVE") return null;
+            if (request.Path.StartsWithSegments("/api/notifications/me/push-devices") ||
+                request.Path == "/api/notifications/me/push-configuration")
+            {
+                using var company = await Lookup(baseUri, "api/accounts/me/company-access", bearer, ct);
+                if (company is null) return null;
+                var access = company.RootElement;
+                if (access.GetProperty("scopeType").GetString() != "COMPANY" ||
+                    !access.GetProperty("scopeId").TryGetGuid(out var companyId) || companyId == Guid.Empty ||
+                    !access.GetProperty("roles").EnumerateArray().Any(r => r.GetProperty("code").GetString() == "BUSINESS_OWNER" && r.GetProperty("type").GetString() == "SYSTEM"))
+                    return new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, accountId.ToString())], NotificationAuthentication.SchemeName));
+                return new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, accountId.ToString()), new Claim("mobileBusiness", "true")], NotificationAuthentication.SchemeName));
+            }
             using var effective = await Lookup(baseUri, "api/accounts/me/permissions?scopeType=PLATFORM", bearer, ct);
             if (effective is null) return null;
             var authority = effective.RootElement;
@@ -66,7 +78,7 @@ public sealed class IamNotificationIdentity(HttpClient client, IConfiguration co
         using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(baseUri, path));
         message.Headers.Authorization = bearer;
         using var response = await client.SendAsync(message, ct);
-        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) return null;
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NoContent) return null;
         if (!response.IsSuccessStatusCode) throw new HttpRequestException("IAM identity lookup failed.");
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
     }

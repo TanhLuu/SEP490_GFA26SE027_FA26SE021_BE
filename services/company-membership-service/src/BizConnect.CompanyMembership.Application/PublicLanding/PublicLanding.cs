@@ -1,13 +1,14 @@
 using MediatR;
+using BizConnect.CompanyMembership.Domain.Entities;
 
 namespace BizConnect.CompanyMembership.Application.PublicLanding;
 
 /// <summary>A benefit a package includes; Limit null = unlimited. Names and units are catalog data.</summary>
 public sealed record PublicBenefitLimit(string Name, string Unit, long? Limit, string ResetPeriod);
 public sealed record PublicPackage(Guid PackageId, string Name, string? Description, decimal? Price, string? BillingCycle,
-    string Benefits, IReadOnlyList<PublicBenefitLimit> Limits);
+    IReadOnlyList<PublicBenefitLimit> Limits, PackagePromotionOffer? Promotion = null);
 /// <summary>Only companies that chose a PUBLIC profile; nothing else about them.</summary>
-public sealed record PublicMember(Guid CompanyId, string DisplayName, string? WebsiteUrl);
+public sealed record PublicMember(Guid CompanyId, string DisplayName);
 public sealed record PublicLandingView(Guid TenantId, IReadOnlyList<PublicPackage> Packages, int ActiveMemberCount,
     IReadOnlyList<PublicMember> FeaturedMembers);
 

@@ -3,6 +3,8 @@ using BizConnect.CommunityEvent.Application.Content;
 using BizConnect.CommunityEvent.Application.Surveys;
 using BizConnect.CommunityEvent.Domain.Surveys;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
+using BizConnect.CommunityEvent.Domain.Integration;
 
 namespace BizConnect.CommunityEvent.Infrastructure.Persistence;
 
@@ -46,12 +48,26 @@ public sealed class SurveyRepository(CommunityEventDbContext db) : ISurveyReposi
     }
 
     public void AddResponse(SurveyResponse response) => db.SurveyResponses.Add(response);
+    public Task<bool> HasParticipatedAsync(Guid surveyId, Guid companyId, CancellationToken ct) =>
+        db.SurveyParticipations.AnyAsync(x => x.SurveyId == surveyId && x.CompanyId == companyId, ct);
+    public void RecordParticipation(Guid surveyId, Guid companyId) =>
+        db.SurveyParticipations.Add(SurveyParticipation.Record(surveyId, companyId));
+    public void AnnounceOpened(Survey survey, DateTimeOffset now)
+    {
+        var id = Guid.NewGuid();
+        db.OutboxMessages.Add(OutboxMessage.CreatePending(new(id, "CommunitySurveyOpened", 1,
+            JsonSerializer.Serialize(new { surveyId = survey.SurveyId, tenantId = survey.TenantId, page = 1, originalEventId = id }),
+            now, "Survey", survey.SurveyId)));
+    }
 
     public async Task<PageResult<SurveySummary>> ListAsync(Guid tenantId, PageRequest page, string? status,
         ContentReaderContext? reader, DateTimeOffset now, CancellationToken ct)
     {
         var query = db.Surveys.AsNoTracking().Where(s => s.TenantId == tenantId);
-        if (status is not null) query = query.Where(s => s.Status == status);
+        if (status == "SCHEDULED") query = query.Where(s => s.Status == "OPEN" && s.OpensAt > now && (s.ClosesAt == null || s.ClosesAt > now));
+        else if (status == "CLOSED") query = query.Where(s => s.Status == "CLOSED" || s.Status == "OPEN" && s.ClosesAt <= now);
+        else if (status == "OPEN") query = query.Where(s => s.Status == "OPEN" && (s.OpensAt == null || s.OpensAt <= now) && (s.ClosesAt == null || s.ClosesAt > now));
+        else if (status is not null) query = query.Where(s => s.Status == status);
         if (reader is not null)
         {
             var packages = reader.MembershipPackageIds.ToArray();
@@ -59,17 +75,30 @@ public sealed class SurveyRepository(CommunityEventDbContext db) : ISurveyReposi
                 (s.ClosesAt == null || now < s.ClosesAt) && s.TenantId == reader.TenantId &&
                 reader.ActiveMembership && reader.CompanyUsable && reader.CompanyId != null &&
                 s.Audiences.Any(a => a.AudienceType == "ALL_MEMBERS" ||
-                    (a.AudienceType == "COMPANY" && a.AudienceId == reader.CompanyId) ||
                     (a.AudienceType == "MEMBERSHIP_PACKAGE" && packages.Contains(a.AudienceId!.Value))));
         }
         var total = await query.LongCountAsync(ct);
+        var participantCompany = reader?.CompanyId;
         var items = await query.OrderByDescending(s => s.CreatedAt).ThenBy(s => s.SurveyId).Skip(page.Offset).Take(page.PageSize)
-            .Select(s => new SurveySummary(s.SurveyId, s.TenantId, s.Title, s.Status, s.AnonymousResponse,
-                s.OpensAt, s.ClosesAt, s.CreatedAt)).ToListAsync(ct);
+            .Select(s => new SurveySummary(s.SurveyId, s.TenantId, s.Title,
+                s.Status == "OPEN" ? (s.ClosesAt <= now ? "CLOSED" : s.OpensAt > now ? "SCHEDULED" : "OPEN") : s.Status, s.AnonymousResponse,
+                s.OpensAt, s.ClosesAt, s.CreatedAt, participantCompany != null && db.SurveyParticipations.Any(p => p.SurveyId == s.SurveyId && p.CompanyId == participantCompany))).ToListAsync(ct);
         return new(items, total, page.Page, page.PageSize);
     }
 
-    public async Task<SurveyResults> ResultsAsync(Survey survey, CancellationToken ct)
+    public async Task<PageResult<SurveyTextAnswer>> TextAnswersAsync(Survey survey, Guid questionId, PageRequest page, CancellationToken ct)
+    {
+        if (!survey.Questions.Any(q => q.QuestionId == questionId && q.QuestionType == "TEXT")) throw new NotFoundException();
+        var query = db.SurveyAnswers.AsNoTracking().Where(a => a.QuestionId == questionId && a.TextValue != null &&
+            db.SurveyResponses.Any(r => r.SurveyId == survey.SurveyId && r.ResponseId == a.ResponseId));
+        var total = await query.LongCountAsync(ct);
+        // No identity, response id or precise submission time is exposed, including for anonymous surveys.
+        var items = await query.OrderBy(a => a.AnswerId).Skip(page.Offset).Take(page.PageSize)
+            .Select(a => new SurveyTextAnswer(a.TextValue!)).ToListAsync(ct);
+        return new(items, total, page.Page, page.PageSize);
+    }
+
+    public async Task<SurveyResults> ResultsAsync(Survey survey, CancellationToken ct, IReadOnlyList<Guid>? eligible = null)
     {
         var responses = db.SurveyResponses.Where(r => r.SurveyId == survey.SurveyId);
         var total = await responses.LongCountAsync(ct);
@@ -97,6 +126,15 @@ public sealed class SurveyRepository(CommunityEventDbContext db) : ISurveyReposi
             return new SurveyQuestionResult(q.QuestionId, q.QuestionText, q.QuestionType, stat?.Answered ?? 0,
                 stat?.Numeric ?? 0, stat?.Average, options);
         }).ToArray();
-        return new(survey.SurveyId, total, questions);
+        var participants = db.SurveyParticipations.Where(p => p.SurveyId == survey.SurveyId);
+        var participating = await participants.LongCountAsync(ct);
+        var eligibleIds = eligible?.Distinct().ToArray();
+        long? eligibleParticipating = eligibleIds is null ? null :
+            await participants.LongCountAsync(p => eligibleIds.Contains(p.CompanyId), ct);
+        // Legacy anonymous responses have no recoverable company identity; unknown is not zero.
+        var completeParticipation = !survey.AnonymousResponse || participating == total;
+        return new(survey.SurveyId, total, questions, completeParticipation ? participating : null, eligibleIds?.LongLength,
+            completeParticipation ? eligibleParticipating : null,
+            completeParticipation && eligibleIds is { Length: > 0 } ? 100m * eligibleParticipating / eligibleIds.LongLength : null);
     }
 }

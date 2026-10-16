@@ -4,8 +4,14 @@ using BizConnect.InsightsAudit.Domain.Entities;
 
 namespace BizConnect.InsightsAudit.Application;
 
-public sealed record EngagementNarrativeView(Guid AnalysisId, string EngagementLevel, string RationaleText, bool Duplicate);
+public sealed record EngagementNarrativeView(Guid AnalysisId, string EngagementLevel, string RationaleText, bool Duplicate,
+    string Source = "AI");
 public sealed record EngagementNarrativePreparation(string InteractionSummaryJson, string SubjectVersion, string ExpectedLevel);
+/// <summary>The stored activity result shown to administrators; explanations describe exactly this result.</summary>
+public interface IEngagementRiskSnapshot
+{
+    Task<EngagementRiskProjection?> CurrentAsync(Guid tenant, Guid company, CancellationToken ct);
+}
 public interface IEngagementNarrative
 {
     Task<EngagementNarrativeView> AnalyzeAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct);
@@ -26,14 +32,26 @@ public interface IEngagementNarrativeJobs
     Task<bool> PrepareAsync(Guid jobId, Guid leaseToken, EngagementNarrativePreparation preparation, CancellationToken ct);
     Task CompleteAsync(Guid jobId, Guid leaseToken, EngagementNarrativeView? result, string? error, CancellationToken ct);
 }
-public sealed class EngagementNarrativeJobHandler(ICurrentActor actor, IEngagementNarrativeJobs jobs, IInsightsPackagePolicy policy)
+/// <summary>Wakes idle narrative workers in this process as soon as a job is queued; other hosts still poll.</summary>
+public sealed class EngagementNarrativeWakeup
+{
+    private TaskCompletionSource signal = New();
+    private static TaskCompletionSource New() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+    /// <summary>Completes on the next <see cref="Notify"/>. Read it before looking for work so no wakeup is missed.</summary>
+    public Task Next => Volatile.Read(ref signal).Task;
+    public void Notify() => Interlocked.Exchange(ref signal, New()).TrySetResult();
+}
+public sealed class EngagementNarrativeJobHandler(ICurrentActor actor, IEngagementNarrativeJobs jobs, IInsightsPackagePolicy policy,
+    EngagementNarrativeWakeup? wakeup = null)
     : IRequestHandler<QueueEngagementNarrative, EngagementNarrativeJobView>, IRequestHandler<GetEngagementNarrativeJob, EngagementNarrativeJobView>
 {
     public async Task<EngagementNarrativeJobView> Handle(QueueEngagementNarrative request, CancellationToken ct)
     {
         var account = ReportingService.RequireAuthorization(actor, request.TenantId, "INSIGHTS_REPORT_READ");
         ReportingRules.Require(request.TenantId != Guid.Empty && request.CompanyId != Guid.Empty && request.ClientRequestId != Guid.Empty, "INVALID_SUBJECT");
-        return await ProtectResultAsync(await jobs.QueueAsync(request.TenantId, request.CompanyId, account, request.ClientRequestId, ct), ct);
+        var job = await jobs.QueueAsync(request.TenantId, request.CompanyId, account, request.ClientRequestId, ct);
+        if (job.Status == "QUEUED") wakeup?.Notify();
+        return await ProtectResultAsync(job, ct);
     }
     public async Task<EngagementNarrativeJobView> Handle(GetEngagementNarrativeJob request, CancellationToken ct)
     {
@@ -56,12 +74,13 @@ public sealed class EngagementNarrativeJobRunner(IEngagementNarrativeJobs jobs, 
 {
     public async Task RunAsync(EngagementNarrativeJob job, Guid leaseToken, CancellationToken ct)
     {
+        EngagementNarrativePreparation? prepared = null;
         try
         {
             ReportingRules.Require(job.Attempts <= 5, "AI_ANALYSIS_RECOVERY_EXHAUSTED", 503);
             await policy.RequireAsync(job.TenantId, "ADVANCED_ANALYTICS", ct);
             await policy.RequireAsync(job.TenantId, "AI_ACCESS", ct);
-            var prepared = job.PreparedSummaryJson is null
+            prepared = job.PreparedSummaryJson is null
                 ? await narrative.PrepareAsync(job.TenantId, job.CompanyId, job.JobId, ct)
                 : new EngagementNarrativePreparation(job.PreparedSummaryJson, job.SubjectVersion!, job.ExpectedLevel!);
             if (job.PreparedSummaryJson is null && !await jobs.PrepareAsync(job.JobId, leaseToken, prepared, ct)) return;
@@ -69,8 +88,36 @@ public sealed class EngagementNarrativeJobRunner(IEngagementNarrativeJobs jobs, 
             await jobs.CompleteAsync(job.JobId, leaseToken, result, null, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (InsightsFailure error) { await jobs.CompleteAsync(job.JobId, leaseToken, null, PublicError(error.Code), ct); }
-        catch { await jobs.CompleteAsync(job.JobId, leaseToken, null, "AI_DEPENDENCY_UNAVAILABLE", ct); }
+        catch (InsightsFailure error) { await FailAsync(job, leaseToken, prepared, PublicError(error.Code), ct); }
+        catch { await FailAsync(job, leaseToken, prepared, "AI_DEPENDENCY_UNAVAILABLE", ct); }
+    }
+
+    /// <summary>
+    /// When the model failed to write an acceptable explanation, the administrator still gets one: the scoring summary
+    /// behind the score on screen (always Vietnamese and exact), marked as rule-based. Package, quota and data
+    /// refusals are reported as errors, never replaced.
+    /// </summary>
+    private async Task FailAsync(EngagementNarrativeJob job, Guid leaseToken, EngagementNarrativePreparation? prepared, string code, CancellationToken ct)
+    {
+        var fallback = code is "AI_ENGAGEMENT_INVALID_RESPONSE" or "AI_PROVIDER_INVALID_RESPONSE" or "AI_PROVIDER_TIMEOUT"
+            or "AI_DEPENDENCY_TIMEOUT" or "AI_PROVIDER_UNAVAILABLE" or "AI_DEPENDENCY_UNAVAILABLE" or "AI_PROVIDER_REJECTED"
+            or "AI_PROVIDER_CAPACITY_EXCEEDED" or "AI_MODEL_NOT_CONFIGURED" or "AI_CONTRACT_INVALID"
+            ? RuleRationale(job, prepared) : null;
+        await jobs.CompleteAsync(job.JobId, leaseToken, fallback, fallback is null ? code : null, ct);
+    }
+
+    private static EngagementNarrativeView? RuleRationale(EngagementNarrativeJob job, EngagementNarrativePreparation? prepared)
+    {
+        if (prepared is null) return null;
+        try
+        {
+            using var summary = System.Text.Json.JsonDocument.Parse(prepared.InteractionSummaryJson);
+            var evidence = summary.RootElement.TryGetProperty("evidence", out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String
+                ? value.GetString() : null;
+            return string.IsNullOrWhiteSpace(evidence) ? null
+                : new EngagementNarrativeView(job.JobId, prepared.ExpectedLevel, evidence.Trim(), false, "RULES");
+        }
+        catch (System.Text.Json.JsonException) { return null; }
     }
 
     // No exception messages, raw downstream responses or provider details enter the status endpoint.

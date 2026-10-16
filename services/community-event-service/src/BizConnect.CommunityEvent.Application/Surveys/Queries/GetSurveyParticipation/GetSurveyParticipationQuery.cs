@@ -14,10 +14,12 @@ public sealed class GetSurveyParticipationQueryHandler(
         var id = message.Id;
         participantAccess.EnsureParticipant(tenantId);
         var survey = await repository.FindAsync(tenantId, id, ct) ?? throw new NotFoundException();
-        if (!survey.AcceptsResponses(clock.GetUtcNow())) throw new NotFoundException();
+        if (survey.Status is "DRAFT" or "CANCELLED") throw new NotFoundException();
         var reader = await participantAccess.ResolveAsync(tenantId, ct);
         if (!SurveyAccess.Matches(survey, reader)) throw new ForbiddenException();
+        var submitted = await repository.HasParticipatedAsync(id, reader.CompanyId!.Value, ct);
+        if (!submitted && !survey.AcceptsResponses(clock.GetUtcNow())) throw new NotFoundException();
         return new(survey.SurveyId, survey.Title, survey.Description, survey.AnonymousResponse,
-            survey.OpensAt, survey.ClosesAt, SurveyDto.Questionnaire(survey));
+            survey.OpensAt, survey.ClosesAt, submitted ? [] : SurveyDto.Questionnaire(survey), submitted);
     }
 }

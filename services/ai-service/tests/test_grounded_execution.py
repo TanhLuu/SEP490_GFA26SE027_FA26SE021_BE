@@ -9,7 +9,7 @@ from sqlalchemy import select, text, update
 from app.core.config import Settings
 from app.db.base import utc_now
 from app.db.session import Database
-from app.models import AiContextDocument, AiExecution, AiModel, AiProvider, AiTenantConfiguration
+from app.models import AiContextDocument, AiExecution, AiModel, AiProvider
 from app.schemas.context import ContextIngestionRequest, GroundedExecutionRequest, RetrievalRequest
 from app.schemas.execution import Message
 from app.services.context_ingestion import ContextIngestionService
@@ -76,7 +76,6 @@ async def test_context_retrieval_and_grounded_execution_workflow(caplog):
                 model = AiModel(provider_id=provider.id,code="controlled",display_name="Controlled",provider_model_name="controlled-model",model_kind="CHAT",is_enabled=True)
                 session.add(model)
                 await session.flush()
-                session.add(AiTenantConfiguration(tenant_id=tenant,default_model_id=model.id,default_provider_id=provider.id))
                 from advisory_helpers import entitled_projection
                 session.add(entitled_projection(tenant, provider_code=provider.code, model_code=model.code))
             service = create_grounded_execution_service(database,settings)

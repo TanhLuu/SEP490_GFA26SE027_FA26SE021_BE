@@ -2,6 +2,8 @@ namespace BizConnect.PlatformTenant.Application.Tenants;
 
 public interface ITenantOperationsService
 {
+    Task<TenantLifecycleResponse> ChangeSuspensionAsync(Guid tenantId, bool suspend, TenantSuspensionRequest request, CancellationToken ct);
+
     Task<EffectiveEntitlementsResponse> GetEffectiveFeaturesAsync(Guid tenantId, CancellationToken cancellationToken);
     Task<EffectiveEntitlementsResponse> GetFeatureSettingsAsync(Guid tenantId, CancellationToken cancellationToken);
     Task<EffectiveFeatureResponse> SetFeaturePreferenceAsync(Guid tenantId, string featureCode, UpdateTenantFeaturePreferenceRequest request, CancellationToken cancellationToken);

@@ -51,16 +51,15 @@ public sealed class AuthoritativeLookupTests
     }
     [Theory]
     [InlineData("MEMBERSHIP_PACKAGE")]
-    public async Task ArticleAndSurvey_RejectForeignUnknownAndUnavailableTargets(string type)
+    public async Task Survey_RejectsForeignUnknownAndUnavailableTargets(string type)
     {
         await using var h=new ContentTestHost(useMembershipFake:false);using var u=new Upstream(h);h.IntegrationConfigure=u.Configure;
         using var a=await h.InitializeAsync();a.DefaultRequestHeaders.Add("X-Correlation-Id","lookup-tests");
-        Task<HttpResponseMessage> Article(Guid id)=>a.PostAsJsonAsync($"/api/tenants/{h.Tenant}/articles",new ArticleWriteRequest("Targeted","Body","TARGETED",Audiences:[new(type,id)]));
         Task<HttpResponseMessage> Survey(Guid id)=>a.PostAsJsonAsync($"/api/tenants/{h.Tenant}/surveys",new SurveyWriteRequest("Targeted",Audiences:[new(type,id)],Questions:[new("Text","TEXT",true,0)]));
-        Assert.Equal(HttpStatusCode.Created,(await Article(u.Valid)).StatusCode);Assert.Equal(HttpStatusCode.Created,(await Survey(u.Valid)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest,(await Article(Guid.NewGuid())).StatusCode);Assert.Equal(HttpStatusCode.BadRequest,(await Survey(Guid.NewGuid())).StatusCode);
-        u.Status=HttpStatusCode.ServiceUnavailable;Assert.Equal(HttpStatusCode.ServiceUnavailable,(await Article(u.Valid)).StatusCode);Assert.Equal(HttpStatusCode.ServiceUnavailable,(await Survey(u.Valid)).StatusCode);
-        u.Status=HttpStatusCode.OK;u.WrongTenant=true;Assert.Equal(HttpStatusCode.ServiceUnavailable,(await Article(u.Valid)).StatusCode);Assert.Equal(HttpStatusCode.ServiceUnavailable,(await Survey(u.Valid)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created,(await Survey(u.Valid)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await Survey(Guid.NewGuid())).StatusCode);
+        u.Status=HttpStatusCode.ServiceUnavailable;Assert.Equal(HttpStatusCode.ServiceUnavailable,(await Survey(u.Valid)).StatusCode);
+        u.Status=HttpStatusCode.OK;u.WrongTenant=true;Assert.Equal(HttpStatusCode.ServiceUnavailable,(await Survey(u.Valid)).StatusCode);
     }
 
     [Fact]

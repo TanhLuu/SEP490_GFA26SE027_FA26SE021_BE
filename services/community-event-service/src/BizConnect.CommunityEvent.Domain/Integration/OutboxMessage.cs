@@ -16,6 +16,7 @@ public sealed class OutboxMessage
     public string Status { get; private set; } = "PENDING";
     public int RetryCount { get; private set; }
     public string? LastError { get; private set; }
+    public DateTimeOffset? NextAttemptAt { get; private set; }
 
     public static OutboxMessage CreatePending(MessageData data)
     {
@@ -41,6 +42,7 @@ public sealed class OutboxMessage
         Status = "PUBLISHED";
         PublishedAt = at.ToUniversalTime();
         LastError = null;
+        NextAttemptAt = null;
     }
 
     // Pass a sanitized diagnostic code, never a payload, credential or raw exception.
@@ -51,5 +53,11 @@ public sealed class OutboxMessage
         Status = "FAILED";
         RetryCount++;
         LastError = error;
+    }
+
+    public void ScheduleRetry(string error, DateTimeOffset now)
+    {
+        MarkFailed(error);
+        NextAttemptAt = now.ToUniversalTime().AddSeconds(Math.Min(3600,10*Math.Pow(2,Math.Min(RetryCount,8))));
     }
 }

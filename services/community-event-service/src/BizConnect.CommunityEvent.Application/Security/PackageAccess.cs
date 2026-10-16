@@ -6,9 +6,11 @@ namespace BizConnect.CommunityEvent.Application.Security;
 public interface ICommunityPackagePolicy
 {
     Task RequireAsync(Guid tenant, string code, CancellationToken ct);
+    Task RequireOperationalAsync(Guid tenant, CancellationToken ct);
 }
 public sealed class UnavailablePackagePolicy : ICommunityPackagePolicy
 {
+    public Task RequireOperationalAsync(Guid tenant, CancellationToken ct) => throw new ExternalDependencyUnavailableException();
     public Task RequireAsync(Guid tenant, string code, CancellationToken ct) => throw new ExternalDependencyUnavailableException();
 }
 
@@ -30,7 +32,9 @@ public sealed class PackageAccessBehavior<TRequest, TResponse>(ICurrentActor act
             ?? type.GetProperty("TenantId")?.GetValue(request) as Guid?;
         if (!actor.IsAuthenticated || actor.AccountId is null) throw new UnauthenticatedException();
         if (tenant is null || tenant == Guid.Empty || actor.TenantId != tenant) throw new ForbiddenException();
-        await policy.RequireAsync(tenant.Value, code, ct);
+        var surveyRead = ns.Contains(".Surveys.Queries.", StringComparison.Ordinal) &&
+            type.Name is "GetSurveysQuery" or "GetSurveyQuery" or "GetSurveyResultsQuery" or "GetSurveyTextAnswersQuery";
+        if (!surveyRead) await policy.RequireAsync(tenant.Value, code, ct);
         if (planning) await policy.RequireAsync(tenant.Value, "AI_ACCESS", ct);
         return await next();
     }

@@ -13,7 +13,6 @@ public sealed class TenantProfile
         string displayName,
         string? shortName,
         string? description,
-        string? websiteUrl,
         string? contactEmail,
         string? contactPhone,
         string? addressText,
@@ -23,7 +22,6 @@ public sealed class TenantProfile
         DisplayName = displayName;
         ShortName = shortName;
         Description = description;
-        WebsiteUrl = websiteUrl;
         ContactEmail = contactEmail;
         ContactPhone = contactPhone;
         AddressText = addressText;
@@ -37,8 +35,6 @@ public sealed class TenantProfile
     public string? ShortName { get; private set; }
 
     public string? Description { get; private set; }
-
-    public string? WebsiteUrl { get; private set; }
 
     public string? ContactEmail { get; private set; }
 
@@ -65,7 +61,6 @@ public sealed class TenantProfile
             Guard.Required(displayName, 255, nameof(DisplayName)),
             Guard.Optional(shortName, 100, nameof(ShortName)),
             description: null,
-            websiteUrl: null,
             Guard.Optional(contactEmail, 320, nameof(ContactEmail)),
             Guard.Optional(contactPhone, 30, nameof(ContactPhone)),
             Guard.Optional(addressText),
@@ -76,7 +71,6 @@ public sealed class TenantProfile
         string? displayName,
         string? shortName,
         string? description,
-        string? websiteUrl,
         string? contactEmail,
         string? contactPhone,
         string? addressText,
@@ -85,7 +79,6 @@ public sealed class TenantProfile
         DisplayName = Guard.Required(displayName, 255, nameof(DisplayName));
         ShortName = Guard.Optional(shortName, 100, nameof(ShortName));
         Description = Guard.Optional(description);
-        WebsiteUrl = Guard.Optional(websiteUrl, 500, nameof(WebsiteUrl));
         ContactEmail = Guard.Optional(contactEmail, 320, nameof(ContactEmail));
         ContactPhone = Guard.Optional(contactPhone, 30, nameof(ContactPhone));
         AddressText = Guard.Optional(addressText);

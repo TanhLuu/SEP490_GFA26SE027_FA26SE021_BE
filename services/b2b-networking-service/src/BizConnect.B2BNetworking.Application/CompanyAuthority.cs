@@ -34,9 +34,8 @@ public sealed class CompanyAuthorityBehavior<TRequest, TResponse>(ICurrentActor 
         return await next();
     }
 }
-public sealed record CompanySnapshotIndustry(Guid IndustryId, string IndustryName, bool IsPrimary);
-public sealed record CompanySnapshotCapability(Guid CapabilityId, string Name, string Description, string VisibilityLevel, string Status);
+public sealed record CompanySnapshotIndustry(Guid IndustryId, string IndustryName);
 public sealed record CompanySnapshotMembership(Guid MembershipId, Guid TenantId, Guid? PackageId, string Status, long SourceVersion, DateTimeOffset UpdatedAt);
 public sealed record CompanySnapshot(Guid CompanyId, string DisplayName, string? Description, string? LogoObjectKey,
-    string ProfileVisibility, string Status, long SourceVersion, DateTimeOffset UpdatedAt,
-    IReadOnlyList<CompanySnapshotIndustry> Industries, IReadOnlyList<CompanySnapshotCapability> Capabilities, IReadOnlyList<CompanySnapshotMembership> Memberships);
+     string Status, long SourceVersion, DateTimeOffset UpdatedAt,
+    IReadOnlyList<CompanySnapshotIndustry> Industries, IReadOnlyList<CompanySnapshotMembership> Memberships);

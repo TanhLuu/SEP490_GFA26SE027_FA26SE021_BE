@@ -4,12 +4,18 @@ using BizConnect.IAM.Domain.Enums;
 namespace BizConnect.IAM.Application.Features.Authorization;
 
 /// <summary>Combines live subject/MFA validity with effective role-permission paths; missing or unverifiable scope evidence denies access.</summary>
-public sealed class ScopedAuthorizationService(IAuthorizationStore store, ScopeRules rules, TimeProvider clock, IMfaRequirementEvaluator mfaPolicy) : IScopedAuthorizationService
+public sealed class ScopedAuthorizationService(IAuthorizationStore store, ScopeRules rules, TimeProvider clock, IMfaRequirementEvaluator mfaPolicy, ITenantMutationGate? tenants = null) : IScopedAuthorizationService
 {
     public async Task<AuthorizationDecision> AuthorizeAsync(Guid accountId, Guid sessionId, string permission, Scope scope, CancellationToken ct = default)
     {
         var result = await EvaluateAsync(accountId, sessionId, scope, ct);
-        return result.Permissions.Contains(permission) ? new(true, "ALLOWED") : new(false, result.Reason);
+        if (!result.Permissions.Contains(permission)) return new(false, result.Reason);
+        if (scope.Type == ScopeType.TENANT && scope.Id is { } tenant && !permission.EndsWith(".read", StringComparison.Ordinal))
+        {
+            var denial = tenants is null ? "TENANT_STATUS_UNAVAILABLE" : await tenants.DenialAsync(tenant, ct);
+            if (denial is not null) return new(false, denial);
+        }
+        return new(true, "ALLOWED");
     }
 
     public async Task<EffectivePermissions> EffectiveAsync(Guid accountId, Guid sessionId, Scope scope, CancellationToken ct = default)

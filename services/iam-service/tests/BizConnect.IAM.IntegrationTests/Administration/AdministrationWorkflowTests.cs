@@ -66,5 +66,5 @@ public sealed partial class AdministrationWorkflowTests : IAsyncLifetime
         return await Roles(owner, s => s.ReplacePermissionsAsync(role.RoleId, new() { Version = role.Version, PermissionCodes = permissions.ToList() }));
     }
     private Task<AdminAccountView> State(User actor, Account target, string action, long? version = null) => Admin(actor,
-        s => s.ChangeStateAsync(target.AccountId, action, new() { Version = version ?? target.Version }));
+        s => s.ChangeStateAsync(target.AccountId, action, new() { Version = version ?? target.Version, Reason = "Kiểm tra quản trị" }));
 }

@@ -34,7 +34,7 @@ public sealed record SupportAccessGrantResponse(
 
 public sealed record SupportRequestResponse(
     Guid SupportRequestId,
-    Guid TenantId,
+    Guid? TenantId,
     Guid RequesterAccountId,
     string Category,
     string Subject,
@@ -42,4 +42,28 @@ public sealed record SupportRequestResponse(
     SupportRequestStatus Status,
     DateTimeOffset CreatedAt,
     DateTimeOffset? ResolvedAt,
-    IReadOnlyCollection<SupportAccessGrantResponse> AccessGrants);
+    IReadOnlyCollection<SupportAccessGrantResponse> AccessGrants,
+    long Version = 0, string? ResolutionText = null, DateTimeOffset? AutoCloseAt = null,
+    DateTimeOffset? ReminderSentAt = null, DateTimeOffset? ClosedAt = null, string? ClosureReason = null,
+    Guid? RequesterCompanyId = null);
+
+public sealed record SupportReplyInput(Guid ClientRequestId, long Version, string Body, IReadOnlyList<Guid>? AttachmentIds = null);
+public sealed record SupportConfirmInput(Guid ClientRequestId, long Version);
+public sealed record SupportAttachmentView(Guid AttachmentId, string FileName, string ContentType);
+public sealed record SupportMessageView(Guid MessageId, Guid? AuthorAccountId, string AuthorRole, string Kind,
+    string Body, DateTimeOffset CreatedAt, IReadOnlyList<SupportAttachmentView> Attachments);
+public sealed record SupportMessagePage(IReadOnlyList<SupportMessageView> Items, int Page, int PageSize, int Total);
+public sealed record SupportAttachmentFile(string FileName, string ContentType, byte[] Content);
+
+public interface ISupportConversationRepository
+{
+    Task<SupportRequestResponse> StartAsync(Guid requestId, Guid actorId, DateTimeOffset now, CancellationToken ct);
+    /// <summary>Requester-side cancel; <paramref name="tenantId"/> is null for a company request (scope already checked).</summary>
+    Task<SupportRequestResponse> CancelAsync(Guid? tenantId, Guid requestId, Guid actorId, string role, DateTimeOffset now, CancellationToken ct);
+    Task<SupportMessagePage> MessagesAsync(Guid requestId, int page, int pageSize, CancellationToken ct);
+    Task<SupportRequestResponse> ApplyAsync(Guid? tenantId, Guid requestId, Guid actorId, string role,
+        string action, SupportReplyInput input, DateTimeOffset now, CancellationToken ct);
+    Task<SupportAttachmentView> UploadAsync(Guid? tenantId, Guid requestId, Guid actorId, bool requester, string fileName, string contentType, byte[] content, DateTimeOffset now, CancellationToken ct);
+    Task<SupportAttachmentFile> DownloadAsync(Guid requestId, Guid attachmentId, Guid actorId, CancellationToken ct);
+    Task<int> MaintainAsync(DateTimeOffset now, CancellationToken ct);
+}

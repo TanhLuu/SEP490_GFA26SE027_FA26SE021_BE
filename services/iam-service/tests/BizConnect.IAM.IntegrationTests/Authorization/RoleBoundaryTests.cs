@@ -62,13 +62,10 @@ public sealed partial class AuthorizationWorkflowTests
 
         // Staff cannot administer assignments or create accounts even with legacy delegated permission mappings.
         var recipient = await Register();
-        await Reject(() => As(admin.Account, admin.Session, s => s.GrantAsync(new()
-            { AccountId = recipient.AccountId, RoleId = managerRole.RoleId, TargetScopeType = ScopeType.TENANT, TargetScopeId = admin.Scope.Id })), "PERMISSION_NOT_ASSIGNABLE");
+        await Reject(() => AsStaffAdmin(admin.Account, admin.Session, s => s.CreateAsync(NewStaff(managerRole, admin.Scope, recipient.Email))),
+            "PERMISSION_NOT_ASSIGNABLE");
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/staff-accounts", new
             { email = recipient.Email, displayName = "Staff", managerRole.RoleId, targetScopeType = "TENANT", targetScopeId = admin.Scope.Id })).StatusCode);
-        var granted = await client.PostAsJsonAsync("/api/role-assignments", new
-            { recipient.AccountId, viewer.RoleId, targetScopeType = "TENANT", targetScopeId = admin.Scope.Id });
-        Assert.Equal(HttpStatusCode.Forbidden, granted.StatusCode);
         var assignment = await Grant(admin, viewer, await Account());
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync($"/api/role-assignments/{assignment.AssignmentId}/revoke",
             new { version = assignment.Version, reason = "Manager workflow" })).StatusCode);
@@ -144,7 +141,6 @@ public sealed partial class AuthorizationWorkflowTests
         Assert.Equal(HttpStatusCode.NotFound, (await client.PatchAsJsonAsync($"/api/roles/{role.RoleId}", new { version = role.Version, name = "No" })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync($"/api/roles/{role.RoleId}/deactivate", new { version = role.Version })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"/api/roles/{role.RoleId}/permissions", new { version = role.Version, permissionCodes = new[] { "iam.roles.read" } })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/role-assignments", new { target.AccountId, role.RoleId, targetScopeType = "TENANT", targetScopeId = association.Scope.Id })).StatusCode);
         foreach (var type in new[] { "TENANT", "COMPANY" })
             Assert.Equal(type == "COMPANY" ? HttpStatusCode.BadRequest : HttpStatusCode.Forbidden,
                 (await client.PostAsJsonAsync("/api/staff-accounts", new { email = target.Email, displayName = "Staff", role.RoleId, targetScopeType = type, targetScopeId = company.Id })).StatusCode);
@@ -176,7 +172,8 @@ public sealed partial class AuthorizationWorkflowTests
         var custom = await Create(owner);
         await Grant(owner, custom, staff);
         await Reject(() => GrantSystem(staff, "BUSINESS_OWNER", company), "ROLE_ALREADY_ASSIGNED");
-        await Reject(() => Grant(owner, custom, staff), "ROLE_ALREADY_ASSIGNED");
+        await Reject(() => AsStaffAdmin(owner.Account, owner.Session, s => s.ReinstateAsync(staff.AccountId,
+            new() { RoleId = custom.RoleId, TargetScopeType = owner.Scope.Type, TargetScopeId = owner.Scope.Id!.Value })), "ROLE_ALREADY_ASSIGNED");
         var racing = await Account();
         async Task<string> Attempt(string code, Scope scope)
         { try { await GrantSystem(racing, code, scope); return "ok"; } catch (IamException e) { return e.Code; } }

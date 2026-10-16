@@ -9,9 +9,9 @@ namespace BizConnect.BillingPayment.API.Controllers;
 
 /// <summary>Event fees for Community & Event: price check before publishing, invoice per paid registration, settlement read.</summary>
 [ApiController, Authorize(AuthenticationSchemes = BillingServiceAuthentication.SchemeName)]
-[Route("api/internal/billing/event-fees"), RequestSizeLimit(65536)]
+[Route("api/internal/billing/event-fees"), RequestSizeLimit(524288)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class EventFeeInvoicesController(IMediator mediator) : ControllerBase
+public sealed class EventFeeInvoicesController(IMediator mediator, BizConnect.BillingPayment.Application.Payments.PaymentService payments, BillingServiceActor caller) : ControllerBase
 {
     [HttpGet("events/{eventId:guid}/configuration")]
     public Task<EventFeeConfigurationV1> Configuration(Guid eventId, [FromQuery] Guid tenantId, CancellationToken ct) =>
@@ -22,7 +22,17 @@ public sealed class EventFeeInvoicesController(IMediator mediator) : ControllerB
         var outcome = await mediator.Send(new CreateEventFeeInvoiceCommand(request), ct);
         return outcome.Created ? StatusCode(201, outcome.Invoice) : Ok(outcome.Invoice);
     }
+    public sealed record CancelFeesRequest(Guid TenantId, Guid OperationId, IReadOnlyList<Guid> RegistrationIds);
+    [HttpPost("cancel-unpaid")]
+    public async Task<IActionResult> CancelUnpaid(CancelFeesRequest request, CancellationToken ct)
+    {
+        await payments.CancelEventFeesAsync(request.TenantId, request.OperationId, request.RegistrationIds, caller, ct);
+        return NoContent();
+    }
     [HttpGet("invoices/by-source/{registrationId:guid}")]
-    public Task<InvoiceResultV1> BySource(Guid registrationId, [FromQuery] Guid tenantId, CancellationToken ct) =>
-        mediator.Send(new EventFeeInvoiceBySourceQuery(registrationId, tenantId), ct);
+    public async Task<InvoiceResultV1> BySource(Guid registrationId, [FromQuery] Guid tenantId, CancellationToken ct)
+    {
+        await payments.ReconcileEventFeeAsync(tenantId, registrationId, caller, ct);
+        return await mediator.Send(new EventFeeInvoiceBySourceQuery(registrationId, tenantId), ct);
+    }
 }

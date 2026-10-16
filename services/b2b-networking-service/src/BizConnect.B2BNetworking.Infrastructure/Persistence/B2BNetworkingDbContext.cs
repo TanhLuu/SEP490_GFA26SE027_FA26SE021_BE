@@ -7,7 +7,6 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
 {
     public DbSet<CompanySearchProjection> Companies => Set<CompanySearchProjection>();
     public DbSet<CompanyIndustryProjection> Industries => Set<CompanyIndustryProjection>();
-    public DbSet<CompanyCapabilityProjection> Capabilities => Set<CompanyCapabilityProjection>();
     public DbSet<CompanyMembershipProjection> Memberships => Set<CompanyMembershipProjection>();
     public DbSet<InboxMessage> Inbox => Set<InboxMessage>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();

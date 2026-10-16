@@ -169,27 +169,30 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
         Assert.Equal(1L, issue.GetProperty("version").GetInt64()); Assert.Equal("ISSUED", issue.GetProperty("status").GetString());
         await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/void"), new { version = 0 }), HttpStatusCode.Conflict);
         await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/issue"), new { version = 1 }), HttpStatusCode.Conflict);
-        var races = await Task.WhenAll(aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/mark-overdue"), new { version = 1 }), aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/mark-overdue"), new { version = 1 }));
-        Assert.Equal(1, races.Count(x => x.StatusCode == HttpStatusCode.OK)); Assert.Equal(1, races.Count(x => x.StatusCode == HttpStatusCode.Conflict));
         var beforeRollback = await Body(await aa.GetAsync(Invoices + "/" + id), HttpStatusCode.OK);
         var failOptions = new DbContextOptionsBuilder<BillingPaymentDbContext>().UseNpgsql(database.ConnectionString).AddInterceptors(new FailAfterSave()).Options;
         await using (var failing = new BillingPaymentDbContext(failOptions))
-            await Assert.ThrowsAsync<InvalidOperationException>(() => Service(failing).ActAsync(BillingApi.TenantA, id, InvoiceStatus.VOID, new() { Version = 2 }, default));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Service(failing).ActAsync(BillingApi.TenantA, id, InvoiceStatus.VOID, new() { Version = 1 }, default));
         await using (var db = database.OpenContext())
         {
-            Assert.Equal(InvoiceStatus.OVERDUE, (await db.Invoices.SingleAsync()).Status);
-            Assert.Equal(3, await db.InvoiceStatusHistories.CountAsync()); Assert.Equal(2, await db.OutboxMessages.CountAsync());
+            Assert.Equal(InvoiceStatus.ISSUED, (await db.Invoices.SingleAsync()).Status);
+            Assert.Equal(2, await db.InvoiceStatusHistories.CountAsync()); Assert.Equal(1, await db.OutboxMessages.CountAsync());
             Assert.Equal(300000m, (await db.InvoiceLines.SingleAsync()).Amount);
         }
-        var voided = await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/void"), new { version = 2, reason = "Unpaid cancellation" }), HttpStatusCode.OK);
-        Assert.Equal(3L, voided.GetProperty("version").GetInt64()); Assert.Equal("VOID", voided.GetProperty("status").GetString());
-        await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/issue"), new { version = 3 }), HttpStatusCode.Conflict);
+        var cancellations = await Task.WhenAll(
+            aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/void"), new { version = 1, reason = "Unpaid cancellation" }),
+            aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/void"), new { version = 1, reason = "Unpaid cancellation" }));
+        Assert.Single(cancellations, response => response.StatusCode == HttpStatusCode.OK);
+        Assert.Single(cancellations, response => response.StatusCode == HttpStatusCode.Conflict);
+        var voided = await Body(cancellations.Single(response => response.StatusCode == HttpStatusCode.OK), HttpStatusCode.OK);
+        Assert.Equal(2L, voided.GetProperty("version").GetInt64()); Assert.Equal("VOID", voided.GetProperty("status").GetString());
+        await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/issue"), new { version = 2 }), HttpStatusCode.Conflict);
         await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/void"), new { }), HttpStatusCode.BadRequest);
         await using (var db = database.OpenContext())
         {
             var rows = await db.InvoiceStatusHistories.OrderBy(x => x.ChangedAt).ToArrayAsync();
-            Assert.Equal(4, rows.Length); Assert.All(rows.Skip(1), x => { Assert.Equal(ActorType.ACCOUNT, x.ChangedByType); Assert.NotNull(x.ChangedById); });
-            var events = await db.OutboxMessages.ToArrayAsync(); Assert.Equal(3, events.Length);
+            Assert.Equal(3, rows.Length); Assert.All(rows.Skip(1), x => { Assert.Equal(ActorType.ACCOUNT, x.ChangedByType); Assert.NotNull(x.ChangedById); });
+            var events = await db.OutboxMessages.ToArrayAsync(); Assert.Equal(2, events.Length);
             Assert.All(events, x => { Assert.Equal(OutboxStatus.PENDING, x.Status); Assert.Equal(1, x.PayloadVersion); Assert.Equal(InvoiceEvents.StatusChanged, x.EventType); });
             var payload = JsonSerializer.Deserialize<JsonElement>(events[0].Payload);
             Assert.Equal(id, payload.GetProperty("invoiceId").GetGuid()); Assert.True(payload.TryGetProperty("fromStatus", out _));
@@ -197,7 +200,6 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
         await Seed(database); using var caller = api.Client("company-service");
         var future = await Body(await caller.PostAsJsonAsync(Internal, Request(due: DateTimeOffset.UtcNow.AddDays(1))), HttpStatusCode.Created);
         var futureId = future.GetProperty("invoiceId").GetGuid();
-        await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + futureId + "/mark-overdue"), new { version = 0 }), HttpStatusCode.Conflict);
         await using (var db = database.OpenContext())
         {
             var paid = await db.Invoices.SingleAsync(x => x.InvoiceId == futureId); paid.PaidAmount = 1; await db.SaveChangesAsync();

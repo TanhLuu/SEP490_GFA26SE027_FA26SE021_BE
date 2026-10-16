@@ -17,8 +17,7 @@ public sealed class AiMatchingClientTests
 
     private static MatchingCompany Company(string name, string description, long version = 1) =>
         new(Guid.NewGuid(), name, description, version,
-            [new MatchingIndustry(Guid.NewGuid(), "Phần mềm", true)],
-            [new MatchingCapability(Guid.NewGuid(), "ERP", "Triển khai ERP")]);
+            [new MatchingIndustry(Guid.NewGuid(), "Phần mềm")]);
 
     private static MatchingContext Context(Guid tenant, int topK, MatchingCompany[] candidates, params MatchingCompany[] excluded) =>
         new(tenant, new MatchingSubject("NEED", Need, "Cần đối tác ERP", "Triển khai phần mềm kế toán", "BUY",
@@ -78,8 +77,8 @@ public sealed class AiMatchingClientTests
         var projected = puts.Select(x => JsonDocument.Parse(x.Body).RootElement).ToArray();
         Assert.Equal(new[] { a, b, c, owner }.Select(x => "b2b:" + x.CompanyId).Order(),
             projected.Select(x => x.GetProperty("external_candidate_id").GetString()).Order());
-        Assert.All(projected, x => Assert.StartsWith("1.", x.GetProperty("source_version").GetString()));
-        Assert.Contains(projected, x => x.GetProperty("profile_text").GetString()!.Contains("Triển khai ERP"));
+        Assert.All(projected, x => Assert.StartsWith("profile3.1.", x.GetProperty("source_version").GetString()));
+        Assert.Contains(projected, x => x.GetProperty("profile_text").GetString()!.Contains("Phần mềm kế toán"));
         Assert.Equal(4, store.Rows[tenant].Count);
 
         var post = Assert.Single(ai.Requests, x => x.Path == "/internal/ai/recommendations");

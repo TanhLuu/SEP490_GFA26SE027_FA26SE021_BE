@@ -50,13 +50,23 @@ public sealed class GrpcMembershipFeeService(IMediator mediator) : BillingMember
                 throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_MEMBERSHIP_PACKAGE_PRICE"));
             versionId = parsedVersion; amount = parsedAmount;
         }
+        decimal? discount = null; Guid? promotionId = null;
+        if (!string.IsNullOrEmpty(request.DiscountAmount))
+        {
+            if (!decimal.TryParse(request.DiscountAmount, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsedDiscount) ||
+                !Guid.TryParse(request.PromotionId, out var parsedPromotion))
+                throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_MEMBERSHIP_DISCOUNT"));
+            discount = parsedDiscount; promotionId = parsedPromotion;
+        }
         var req = new MembershipFeeInvoiceRequestV1
         {
             TenantId = tenantId,
             MembershipFeeObligationId = obligationId,
             CompanyId = companyId,
             MembershipPackageId = packageId,
-            DueAt = dueAt, PackageVersionId = versionId, Amount = amount, BillingCycle = request.BillingCycle
+            DueAt = dueAt, PackageVersionId = versionId, Amount = amount, BillingCycle = request.BillingCycle,
+            DiscountAmount = discount, PromotionId = promotionId,
+            DiscountDescription = string.IsNullOrEmpty(request.DiscountDescription) ? null : request.DiscountDescription
         };
         var outcome = await mediator.Send(new CQRS.MembershipFeeInvoices.Commands.Create.CreateCommand(req), context.CancellationToken);
 
@@ -75,7 +85,8 @@ public sealed class GrpcMembershipFeeService(IMediator mediator) : BillingMember
             PayeeId = inv.PayeeId?.ToString("D") ?? string.Empty,
             DueAt = inv.DueAt?.ToString("O") ?? string.Empty,
             Status = inv.Status.ToString(),
-            TotalAmount = inv.TotalAmount.ToString(CultureInfo.InvariantCulture)
+            TotalAmount = inv.TotalAmount.ToString(CultureInfo.InvariantCulture),
+                DiscountAmount = inv.DiscountAmount.ToString(CultureInfo.InvariantCulture)
         };
     }
 
@@ -106,7 +117,8 @@ public sealed class GrpcMembershipFeeService(IMediator mediator) : BillingMember
                 PayeeId = inv.PayeeId?.ToString("D") ?? string.Empty,
                 DueAt = inv.DueAt?.ToString("O") ?? string.Empty,
                 Status = inv.Status.ToString(),
-                TotalAmount = inv.TotalAmount.ToString(CultureInfo.InvariantCulture)
+                TotalAmount = inv.TotalAmount.ToString(CultureInfo.InvariantCulture),
+                DiscountAmount = inv.DiscountAmount.ToString(CultureInfo.InvariantCulture)
             }
         };
 

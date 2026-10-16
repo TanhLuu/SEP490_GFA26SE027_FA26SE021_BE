@@ -29,7 +29,7 @@ public sealed class EngagementOpportunitiesTests
     public void Survey_audience_package_must_match_during_the_actual_access_period()
     {
         var previous=Guid.NewGuid();var company=Guid.NewGuid();
-        var eligible=EngagementOpportunities.Surveys([Period(-30,-20,previous),Period(-2,0)],company).Compile();
+        var eligible=EngagementOpportunities.Surveys([Period(-30,-20,previous),Period(-2,0)]).Compile();
         Assert.False(eligible(Survey(-10,-5,previous)));
         Assert.False(eligible(Survey(-10,-5,Package)));
         Assert.True(eligible(Survey(-2,-1,Package)));
@@ -52,7 +52,7 @@ public sealed class EngagementOpportunitiesTests
             .UseNpgsql("Host=127.0.0.1;Database=unused;Username=unused;Password=unused").Options);
         var periods=Enumerable.Range(0,64).Select(_=>Period(-2,0)).ToArray();
         Assert.Contains("starts_at",db.Events.Where(EngagementOpportunities.Events(periods)).ToQueryString());
-        var surveys=db.Surveys.Where(EngagementOpportunities.Surveys(periods,Guid.NewGuid())).ToQueryString();
+        var surveys=db.Surveys.Where(EngagementOpportunities.Surveys(periods)).ToQueryString();
         Assert.Contains("survey_audiences",surveys);Assert.DoesNotContain("survey_answers",surveys);
         var votes=db.VotingSessions.Where(EngagementOpportunities.Votes(periods)).ToQueryString();
         Assert.Contains("closed_at",votes);Assert.DoesNotContain("ballots",votes);

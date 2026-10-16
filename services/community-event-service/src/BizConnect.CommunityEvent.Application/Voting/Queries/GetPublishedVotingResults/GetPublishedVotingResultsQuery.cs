@@ -14,7 +14,7 @@ public sealed class GetPublishedVotingResultsQueryHandler(
     {
         var tenant = message.Tenant;
         var id = message.Id;
-        var membership = await access.ParticipantAsync(tenant, ct);
+        var membership = await access.ParticipantAsync(tenant, ct, historicalRead: true);
         // Serialize aggregation with open/cast/close so eligibility and ballot totals form one consistent view.
         return await repository.WithReadLockAsync(tenant, id, async session =>
         {

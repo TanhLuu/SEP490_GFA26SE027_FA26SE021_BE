@@ -22,7 +22,7 @@ public sealed class DeliveryRulesTests
             Assert.Throws<BillingException>(()=>bad.Validate());
         Assert.Throws<JsonException>(()=>JsonSerializer.Deserialize<IntegrationEnvelope>(
             JsonSerializer.Serialize(envelope,IntegrationEnvelope.Json).TrimEnd('}')+",\"role\":\"SUPER_ADMIN\"}",IntegrationEnvelope.Json));
-        foreach(var type in new[]{"billing.membership_fee.invoice_issued.v1","billing.invoice.status_changed.v1",DeliveryRules.ReminderDue})
+        foreach(var type in new[]{"billing.membership_fee.invoice_issued.v1","billing.invoice.status_changed.v1"})
         { Assert.True(DeliveryRules.SupportedOutbox(type,1)); Assert.False(DeliveryRules.SupportedOutbox(type,2)); }
         Assert.False(DeliveryRules.SupportedOutbox("invented",1));
         var deep=string.Concat(Enumerable.Repeat("{\"nested\":",24))+"{}"+new string('}',24);
@@ -39,21 +39,5 @@ public sealed class DeliveryRulesTests
             Assert.Null(DeliveryRules.NextAttempt(old));
         foreach(var invalid in new[]{new RetrySettings(0),new RetrySettings(31),new RetrySettings(8,0),new RetrySettings(8,60,2)})
             Assert.Throws<BillingException>(invalid.Validate);
-    }
-    /* Named assertion step retained by RiskWorkflows.cs. */ public void Reminder_RequiresOutstandingStatusBalanceAndReachedSchedule()
-    {
-        var invoice=new Invoice{InvoiceId=Guid.NewGuid(),TotalAmount=100,PaidAmount=40,DueAt=Now};
-        var reminder=new PaymentReminder{ScheduledAt=Now,Status=ReminderStatus.SCHEDULED};
-        foreach(var status in Enum.GetValues<InvoiceStatus>())
-        {
-            invoice.Status=status;
-            Assert.Equal(status is InvoiceStatus.ISSUED or InvoiceStatus.OVERDUE or InvoiceStatus.PARTIALLY_PAID,
-                DeliveryRules.ReminderEligible(invoice,reminder,Now));
-        }
-        invoice.Status=InvoiceStatus.ISSUED;invoice.PaidAmount=100;
-        Assert.False(DeliveryRules.Outstanding(invoice));invoice.PaidAmount=110;Assert.False(DeliveryRules.Outstanding(invoice));
-        invoice.PaidAmount=0;reminder.ScheduledAt=Now.AddSeconds(1);Assert.False(DeliveryRules.ReminderEligible(invoice,reminder,Now));
-        reminder.ScheduledAt=Now;reminder.Status=ReminderStatus.TRIGGERED;Assert.False(DeliveryRules.ReminderEligible(invoice,reminder,Now));
-        Assert.Equal(DeliveryRules.OverdueId(invoice),DeliveryRules.OverdueId(invoice));
     }
 }

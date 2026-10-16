@@ -62,6 +62,7 @@ public sealed class EventFeeInboxTests
         public Task<EventRegistration?> RegistrationByIdAsync(Guid eventId, Guid registration, CancellationToken ct) => Task.FromResult<EventRegistration?>(Registration);
         public Task<InboxMessage?> FindInboxAsync(Guid messageId, CancellationToken ct) => Task.FromResult(inbox);
         public void AddInbox(InboxMessage message) { inbox = message; InboxWrites++; }
+        public Task<IReadOnlyList<EventRegistration>> LifecycleRegistrationsAsync(Guid eventId, CancellationToken ct) => throw new NotSupportedException();
         public Task<long> OccupiedAsync(Guid eventId, CancellationToken ct) => Task.FromResult(Registration.Status is "PENDING_PAYMENT" or "CONFIRMED" ? 1L : 0L);
         public Task<Event> CreateDraftAsync(Guid tenant, Func<DateTimeOffset, Event> create, CancellationToken ct) => throw new NotImplementedException();
         public Task<EventQuotaUsage> QuotaUsageAsync(Guid tenant, CancellationToken ct) => throw new NotImplementedException();

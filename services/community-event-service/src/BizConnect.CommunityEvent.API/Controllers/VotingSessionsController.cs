@@ -20,7 +20,7 @@ namespace BizConnect.CommunityEvent.API.Controllers;
 
 [ApiController]
 [Route("api/tenants/{tenantId:guid}/voting-sessions")]
-public sealed class VotingSessionsController(ISender sender) : ControllerBase
+public sealed class VotingSessionsController(ISender sender, BizConnect.CommunityEvent.API.Integration.CommunityParticipantNames names) : ControllerBase
 {
     [HttpPost]
     [ProducesResponseType(typeof(VotingDto), StatusCodes.Status201Created)]
@@ -48,6 +48,13 @@ public sealed class VotingSessionsController(ISender sender) : ControllerBase
     public Task<VotingDto> Publish(Guid tenantId, Guid sessionId, CancellationToken ct) => sender.Send(new PublishVotingResultsCommand(tenantId, sessionId), ct);
     [HttpGet("{sessionId:guid}/results")]
     public Task<VotingResults> Results(Guid tenantId, Guid sessionId, CancellationToken ct) => sender.Send(new GetVotingResultsQuery(tenantId, sessionId), ct);
+    [HttpGet("{sessionId:guid}/participants")]
+    public async Task<IActionResult> Participants(Guid tenantId, Guid sessionId, CancellationToken ct, int page = 1, int pageSize = 20, bool? hasVoted = null)
+    {
+        var result = await sender.Send(new BizConnect.CommunityEvent.Application.Voting.Queries.GetVotingParticipantsQuery(tenantId, sessionId, new PageRequest(page, pageSize), hasVoted), ct);
+        var directory = await names.ReadAsync(tenantId, result.Items.Select(x => x.MembershipId).ToArray(), [], ct);
+        return Ok(new { items = result.Items.Select(x => new { x.MembershipId, x.HasVoted, companyName = directory.FirstOrDefault(n => n.MembershipId == x.MembershipId)?.CompanyName ?? "Doanh nghiệp không còn trong danh bạ" }), result.TotalCount, result.Page, result.PageSize });
+    }
     [HttpGet("available")]
     public Task<PageResult<VotingSummary>> Available(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20) =>
         sender.Send(new GetAvailableVotingSessionsQuery(tenantId, new PageRequest(page, pageSize)), ct);

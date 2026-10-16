@@ -74,7 +74,6 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
         Type("CompanySearchProjection", "CompanyId", "uuid"); Type("InboxMessage", "Payload", "jsonb"); Type("OutboxMessage", "Payload", "jsonb");
         Type("BusinessCard", "QrTokenHash", "bytea"); Type("BusinessNeed", "Version", "bigint"); Type("CompanySearchProjection", "SourceVersion", "bigint");
         Type("MessageAttachment", "FileSizeBytes", "bigint"); Type("InboxMessage", "PayloadVersion", "integer"); Type("OutboxMessage", "RetryCount", "integer");
-        Type("CompanyIndustryProjection", "IsPrimary", "boolean");
         foreach (var (table, column, length) in new[] { ("CompanySearchProjection","DisplayName","255"), ("BusinessNeed","Title","250"),
             ("Conversation","Status","20"), ("MessageAttachment","FileName","255"), ("Meeting","Title","250"),
             ("Meeting","MeetingUrl","1000"), ("BusinessCard","DisplayName","150"), ("BusinessCard","PositionTitle","150") })
@@ -92,7 +91,7 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
             ("MeetingParticipant","MeetingId,AccountId"), ("OutcomeConfirmation","ConnectionOutcomeId,CompanyId"), ("BusinessCard","QrTokenHash") })
             Index(table, cols, true);
         // Current canonical mappings deliberately use separate single-column indexes for these four tables.
-        foreach (var (table, cols) in new[] { ("CompanyCapabilityProjection","CompanyId"), ("CompanyCapabilityProjection","Status"),
+        foreach (var (table, cols) in new[] {
             ("CompanyMembershipProjection","TenantId"), ("CompanyMembershipProjection","CompanyId"), ("InboxMessage","Status"), ("InboxMessage","ReceivedAt"),
             ("OutboxMessage","Status"), ("OutboxMessage","OccurredAt"), ("Connection","Status"), ("ConnectionHistory","ConnectionId,OccurredAt"),
             ("Message","ConversationId,SentAt") }) Index(table, cols);
@@ -103,7 +102,7 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
     }
 
     internal static readonly string[] Tables = ["AiCandidateSync", "BusinessCard", "BusinessIntroduction", "BusinessNeed", "BusinessNeedScope",
-        "CompanyCapabilityProjection", "CompanyIndustryProjection", "CompanyMembershipProjection", "CompanySearchProjection",
+        "CompanyIndustryProjection", "CompanyMembershipProjection", "CompanySearchProjection",
         "Connection", "ConnectionContext", "ConnectionHistory", "ConnectionOutcome", "Conversation", "InboxMessage", "Meeting",
         "MeetingHistory", "MeetingParticipant", "Message", "MessageAttachment", "MessageReceipt",
         "NeedRecommendationFeedback", "NeedRecommendationItem", "NeedRecommendationSet",
@@ -111,7 +110,7 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
     internal static readonly string[] DerivedTables = ["NeedRecommendationFeedback", "NeedRecommendationItem", "NeedRecommendationSet", "SavedPost"];
     internal static readonly string[] Migrations = ["20261007071147_InitialB2BNetworkingFoundation", "20261007073454_AddBusinessNeeds",
         "20261007075901_AddTradeOpportunities", "20261007082539_AddIntroductionsAndConnections", "20261007085428_AddB2BMessaging",
-        "20261007092037_AddB2BMeetings", "20261007101307_AddOutcomesAndBusinessCards", "20261012143805_AddPartnerRecommendations", "20261012150105_AddRecommendationSeenAt", "20261012173929_AddRecommendationScoreKind", "20261013020501_MembershipPackagesCompatibility", "20261014184121_UnifyBusinessB2BPosts"];
+        "20261007092037_AddB2BMeetings", "20261007101307_AddOutcomesAndBusinessCards", "20261012143805_AddPartnerRecommendations", "20261012150105_AddRecommendationSeenAt", "20261012173929_AddRecommendationScoreKind", "20261013020501_MembershipPackagesCompatibility", "20261014184121_UnifyBusinessB2BPosts", "20261015032719_ExcludePrivateBusinessNeedPublication", "20261016053926_RemoveCompanyCapabilitiesAndPrimaryIndustry", "20261016075053_RemoveCompanyProfileVisibility"];
     internal static async Task<List<string[]>> Query(PostgresDatabase database, string sql)
     {
         await using var c = await database.OpenAsync(); await using var cmd = new NpgsqlCommand(sql, c);

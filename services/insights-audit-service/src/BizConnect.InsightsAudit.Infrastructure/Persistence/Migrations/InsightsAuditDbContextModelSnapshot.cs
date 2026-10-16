@@ -230,6 +230,11 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(16384)")
                         .HasColumnName("prepared_summary_json");
 
+                    b.Property<string>("RationaleSource")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("rationale_source");
+
                     b.Property<string>("RationaleText")
                         .HasMaxLength(8000)
                         .HasColumnType("character varying(8000)")
@@ -877,72 +882,6 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_snapshot_dimension", "dimension_type IN ('NONE','PACKAGE','INDUSTRY','EVENT_TYPE','OTHER') AND ((dimension_type = 'NONE' AND dimension_id IS NULL) OR (dimension_type <> 'NONE' AND dimension_id IS NOT NULL))");
 
                             t.HasCheckConstraint("ck_snapshot_period", "period_start < period_end");
-                        });
-                });
-
-            modelBuilder.Entity("BizConnect.InsightsAudit.Domain.Entities.OutboxMessage", b =>
-                {
-                    b.Property<Guid>("EventId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("event_id");
-
-                    b.Property<Guid?>("AggregateId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("aggregate_id");
-
-                    b.Property<string>("AggregateType")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("aggregate_type");
-
-                    b.Property<string>("EventType")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("event_type");
-
-                    b.Property<string>("LastError")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("last_error");
-
-                    b.Property<DateTimeOffset>("OccurredAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("occurred_at");
-
-                    b.Property<string>("Payload")
-                        .IsRequired()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("payload");
-
-                    b.Property<int>("PayloadVersion")
-                        .HasColumnType("integer")
-                        .HasColumnName("payload_version");
-
-                    b.Property<DateTimeOffset?>("PublishedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("published_at");
-
-                    b.Property<int>("RetryCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("retry_count");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("status");
-
-                    b.HasKey("EventId");
-
-                    b.HasIndex("Status", "OccurredAt");
-
-                    b.ToTable("OutboxMessage", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_outbox_retry", "retry_count >= 0 AND payload_version >= 1");
-
-                            t.HasCheckConstraint("ck_outbox_status", "status IN ('PENDING','PUBLISHED','FAILED')");
                         });
                 });
 

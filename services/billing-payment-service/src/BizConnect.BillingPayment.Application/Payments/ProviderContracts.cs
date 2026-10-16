@@ -64,7 +64,7 @@ public sealed class PayOsCredentials(string clientId, string apiKey, string chec
 public interface IPayOsSecretResolver { Task<PayOsCredentials> ResolveAsync(string reference, CancellationToken ct); }
 
 /// <summary>PayOS order: numeric order code (≤ 2^53-1), VND amount and a short transfer description (≤ 25 chars).</summary>
-public sealed record PayOsOrder(long OrderCode, long Amount, string Description);
+public sealed record PayOsOrder(long OrderCode, long Amount, string Description, DateTimeOffset? ExpiresAt = null);
 public sealed record PayOsCreateResult(bool Accepted, string? CheckoutUrl);
 
 /// <summary>Authoritative payment-link state from the PayOS API.</summary>
@@ -74,6 +74,7 @@ public interface IPayOsClient
 {
     Task<PayOsCreateResult> CreateAsync(PayOsDestination destination, PayOsOrder order, CancellationToken ct);
     Task<PayOsPaymentState> QueryAsync(PayOsDestination destination, long orderCode, CancellationToken ct);
+    Task<PayOsPaymentState> CancelAsync(PayOsDestination destination, long orderCode, CancellationToken ct);
     /// <summary>Checks the webhook `signature` over its `data` object with the merchant checksum key.</summary>
     Task<bool> VerifyWebhookAsync(PayOsDestination destination, System.Text.Json.JsonElement data, string signature, CancellationToken ct);
 }

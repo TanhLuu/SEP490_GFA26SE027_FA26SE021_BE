@@ -91,7 +91,7 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
                     tenant_version = tenant.Version, profile_version = tenant.Profile?.UpdatedAt.UtcTicks ?? tenant.CreatedAt.UtcTicks,
                     eligible = tenant.Status == BizConnect.PlatformTenant.Domain.Enums.TenantStatus.ACTIVE,
                     display_name = tenant.Profile?.DisplayName ?? tenant.LegalName,
-                    description = tenant.Profile?.Description, website_url = tenant.Profile?.WebsiteUrl });
+                    description = tenant.Profile?.Description });
                 using var projected = await client.SendAsync(knowledge, ct);
                 if (!projected.IsSuccessStatusCode) throw new InvalidOperationException("AI_SYNC_REJECTED");
             }

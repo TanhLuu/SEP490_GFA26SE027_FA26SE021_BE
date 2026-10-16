@@ -43,16 +43,15 @@ public static class NotificationRules
                 if (e.Channel == NotificationChannel.IN_APP) Invalid(nameof(e.Channel)); break;
             case EmailConfiguration e:
                 ValidateEmail(e); break;
+            case FcmConfiguration e:
+                Text(e.ProjectId, 100); Email(e.ClientEmail);
+                if (e.FcmConfigurationId != FcmConfiguration.SingletonId || e.CredentialCiphertext.Length < 29 ||
+                    e.Version < 0 || e.UpdatedAt < e.CreatedAt) Invalid("FcmConfiguration");
+                break;
             case DeliveryAttempt e:
                 if (e.AttemptNo < 1 || e.DeliveredAt < e.AttemptedAt) Invalid("DeliveryAttempt");
                 if ((e.Channel == NotificationChannel.IN_APP) != (e.NotificationProviderId is null)) Invalid(nameof(e.NotificationProviderId));
-                Optional(e.ProviderMessageId, 180); Optional(e.ErrorCode, 100); break;
-            case NotificationSchedule e:
-                Code(e.TopicCode, 120); Text(e.SourceObjectType, 80);
-                if (e.ScheduledAt < e.CreatedAt) Invalid(nameof(e.ScheduledAt)); break;
-            case InboxMessage e:
-                Text(e.EventType, 150); Text(e.ProducerService, 100); Optional(e.AggregateType, 100); Optional(e.LastError);
-                Message(e.Payload, e.PayloadVersion, e.RetryCount); if (e.ProcessedAt < e.ReceivedAt) Invalid(nameof(e.ProcessedAt)); break;
+                Optional(e.ErrorCode, 100); break;
             case OutboxMessage e:
                 Text(e.EventType, 150); Optional(e.AggregateType, 100); Optional(e.LastError);
                 Message(e.Payload, e.PayloadVersion, e.RetryCount); if (e.PublishedAt < e.OccurredAt) Invalid(nameof(e.PublishedAt)); break;

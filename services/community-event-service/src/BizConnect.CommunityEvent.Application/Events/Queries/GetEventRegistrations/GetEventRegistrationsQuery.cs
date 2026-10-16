@@ -17,7 +17,7 @@ public sealed class GetEventRegistrationsQueryHandler(
         var status = message.Status;
         access.Manage(tenant, true);
         if (await repository.FindAsync(tenant, id, ct) is null) throw new NotFoundException();
-        if (status is not null and not ("PENDING_PAYMENT" or "CONFIRMED" or "CANCELLED" or "WAITLISTED" or "REJECTED")) throw new ArgumentException("Invalid status.");
+        if (status is not null and not ("PENDING_PAYMENT" or "CONFIRMED" or "CANCELLED" or "WAITLISTED")) throw new ArgumentException("Invalid status.");
         return await repository.RegistrationsAsync(id, page, status, ct);
     }
 }

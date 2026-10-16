@@ -172,6 +172,21 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<decimal>("DiscountAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("discount_amount");
+
+                    b.Property<string>("DiscountDescription")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("discount_description");
+
+                    b.Property<Guid?>("DiscountSourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("discount_source_id");
+
                     b.Property<DateTimeOffset?>("DueAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("due_at");
@@ -272,13 +287,15 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_Invoice_charge_parties", "(\"source_type\" = 'PLATFORM_SUBSCRIPTION' AND \"payer_type\" = 'TENANT' AND \"payee_type\" = 'PLATFORM' AND \"payee_id\" IS NULL) OR (\"source_type\" IN ('MEMBERSHIP_FEE','EVENT_FEE') AND \"payer_type\" = 'COMPANY' AND \"payee_type\" = 'TENANT' AND \"payee_id\" IS NOT NULL)");
 
+                            t.HasCheckConstraint("CK_Invoice_discount", "\"discount_amount\" >= 0 AND \"total_amount\" = \"subtotal\" - \"discount_amount\" AND ((\"discount_amount\" = 0 AND \"discount_description\" IS NULL AND \"discount_source_id\" IS NULL) OR (\"discount_amount\" > 0 AND \"discount_description\" IS NOT NULL AND \"discount_source_id\" IS NOT NULL))");
+
                             t.HasCheckConstraint("CK_Invoice_payee_type", "\"payee_type\" IN ('PLATFORM', 'TENANT')");
 
                             t.HasCheckConstraint("CK_Invoice_payer_type", "\"payer_type\" IN ('TENANT', 'COMPANY')");
 
                             t.HasCheckConstraint("CK_Invoice_source_type", "\"source_type\" IN ('PLATFORM_SUBSCRIPTION', 'MEMBERSHIP_FEE', 'EVENT_FEE')");
 
-                            t.HasCheckConstraint("CK_Invoice_status", "\"status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'VOID')");
+                            t.HasCheckConstraint("CK_Invoice_status", "\"status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOID')");
                         });
                 });
 
@@ -377,9 +394,9 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_InvoiceStatusHistory_changed_by_type", "\"changed_by_type\" IN ('SYSTEM', 'ACCOUNT', 'PROVIDER')");
 
-                            t.HasCheckConstraint("CK_InvoiceStatusHistory_from_status", "\"from_status\" IS NULL OR \"from_status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'VOID')");
+                            t.HasCheckConstraint("CK_InvoiceStatusHistory_from_status", "\"from_status\" IS NULL OR \"from_status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOID')");
 
-                            t.HasCheckConstraint("CK_InvoiceStatusHistory_to_status", "\"to_status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'VOID')");
+                            t.HasCheckConstraint("CK_InvoiceStatusHistory_to_status", "\"to_status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOID')");
                         });
                 });
 
@@ -688,48 +705,6 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_PaymentIntent_requested_amount", "\"requested_amount\" > 0");
 
                             t.HasCheckConstraint("CK_PaymentIntent_status", "\"status\" IN ('CREATED', 'PENDING', 'SUCCEEDED', 'FAILED', 'CANCELLED', 'EXPIRED')");
-                        });
-                });
-
-            modelBuilder.Entity("BizConnect.BillingPayment.Domain.Entities.PaymentReminder", b =>
-                {
-                    b.Property<Guid>("PaymentReminderId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("payment_reminder_id");
-
-                    b.Property<Guid>("InvoiceId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("invoice_id");
-
-                    b.Property<string>("ReminderType")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("reminder_type");
-
-                    b.Property<DateTimeOffset>("ScheduledAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("scheduled_at");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
-                    b.Property<DateTimeOffset?>("TriggeredAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("triggered_at");
-
-                    b.HasKey("PaymentReminderId");
-
-                    b.HasIndex("InvoiceId");
-
-                    b.ToTable("PaymentReminder", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_PaymentReminder_reminder_type", "\"reminder_type\" IN ('UPCOMING_DUE', 'DUE', 'OVERDUE')");
-
-                            t.HasCheckConstraint("CK_PaymentReminder_status", "\"status\" IN ('SCHEDULED', 'TRIGGERED', 'CANCELLED')");
                         });
                 });
 
@@ -1055,15 +1030,6 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantPaymentConfigurationId")
                         .OnDelete(DeleteBehavior.Restrict);
-                });
-
-            modelBuilder.Entity("BizConnect.BillingPayment.Domain.Entities.PaymentReminder", b =>
-                {
-                    b.HasOne("BizConnect.BillingPayment.Domain.Entities.Invoice", null)
-                        .WithMany()
-                        .HasForeignKey("InvoiceId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("BizConnect.BillingPayment.Domain.Entities.PaymentTransaction", b =>

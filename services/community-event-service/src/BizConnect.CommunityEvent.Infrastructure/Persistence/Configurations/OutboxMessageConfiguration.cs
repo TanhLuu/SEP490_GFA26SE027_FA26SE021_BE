@@ -23,7 +23,9 @@ public sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outbox
         builder.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).IsRequired();
         builder.Property(x => x.RetryCount).HasColumnName("retry_count").HasColumnType("integer").HasDefaultValue(0);
         builder.Property(x => x.LastError).HasColumnName("last_error").HasColumnType("text");
+        builder.Property(x => x.NextAttemptAt).HasColumnName("next_attempt_at");
         builder.HasIndex(x => new { x.Status, x.OccurredAt })
             .HasDatabaseName("ix_outbox_messages_status_occurred_at");
+        builder.HasIndex(x=>new{x.EventType,x.Status,x.NextAttemptAt});
     }
 }

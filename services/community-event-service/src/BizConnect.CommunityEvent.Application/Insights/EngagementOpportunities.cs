@@ -10,9 +10,9 @@ public static class EngagementOpportunities
     public static Expression<Func<Event,bool>> Events(IReadOnlyList<EngagementMembershipPeriod> periods) =>
         Any<Event>(periods,p=>e=>e.StartsAt<p.End&&e.EndsAt>p.Start);
 
-    public static Expression<Func<Survey,bool>> Surveys(IReadOnlyList<EngagementMembershipPeriod> periods,Guid company) =>
+    public static Expression<Func<Survey,bool>> Surveys(IReadOnlyList<EngagementMembershipPeriod> periods) =>
         Any<Survey>(periods,p=>s=>(s.OpensAt??s.CreatedAt)<p.End&&(s.ClosesAt==null||s.ClosesAt>p.Start)&&
-            s.Audiences.Any(a=>a.AudienceType=="ALL_MEMBERS"||(a.AudienceType=="COMPANY"&&a.AudienceId==company)||
+            s.Audiences.Any(a=>a.AudienceType=="ALL_MEMBERS"||
                 (a.AudienceType=="MEMBERSHIP_PACKAGE"&&a.AudienceId==p.PackageId)));
 
     public static Expression<Func<VotingSession,bool>> Votes(IReadOnlyList<EngagementMembershipPeriod> periods) =>

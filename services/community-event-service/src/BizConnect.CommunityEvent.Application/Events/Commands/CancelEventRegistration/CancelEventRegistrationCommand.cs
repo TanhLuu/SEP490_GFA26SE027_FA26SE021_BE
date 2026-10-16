@@ -8,6 +8,7 @@ public sealed record CancelEventRegistrationCommand(Guid Tenant, Guid Id, EventV
 public sealed class CancelEventRegistrationCommandHandler(
     IEventRepository repository,
     EventAccess access,
+    IEventPaymentCancellation payments,
     TimeProvider clock) : IRequestHandler<CancelEventRegistrationCommand, EventRegistrationDto>
 {
     public async Task<EventRegistrationDto> Handle(CancelEventRegistrationCommand message, CancellationToken ct)
@@ -20,7 +21,10 @@ public sealed class CancelEventRegistrationCommandHandler(
         {
             var r = await repository.RegistrationAsync(id, context.AccountId, ct) ?? throw new NotFoundException();
             if (r.CompanyId != context.CompanyId) throw new NotFoundException();
-            r.CheckVersion(request.Version); r.Cancel(e, clock.GetUtcNow());
+            r.CheckVersion(request.Version);
+            e.EnsureCanCancelRegistration(clock.GetUtcNow());
+            if (e.PaymentRequired && r.Status != "WAITLISTED") await payments.CancelUnpaidAsync(tenant, r.RegistrationId, [r.RegistrationId], ct);
+            r.Cancel(e, clock.GetUtcNow());
             return r;
         }, ct);
         return EventRegistrationDto.From(registration);

@@ -97,6 +97,44 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
         if (payload.ToStatus != "PAID") return null;
         if (current.Status != "PAID") return "BILLING_CURRENT_PAID_EVIDENCE_REQUIRED";
         if (member.Status is MembershipStatus.CANCELLED or MembershipStatus.SUSPENDED) return "MEMBERSHIP_PAYMENT_ACTIVATION_NOT_ALLOWED";
+        if (await store.FindAsync<Company>(x => x.CompanyId == member.CompanyId && x.Status == CompanyStatus.SUSPENDED, ct) is not null)
+        {
+            // The money is kept by Billing; the term stays PENDING and starts when the platform restores the company.
+            if (await store.FindAsync<MembershipHistory>(x => x.MembershipId == member.MembershipId && x.EventType == DeferredEvent
+                    && x.OccurredAt >= term.CreatedAt, ct) is null)
+                store.Add(MembershipBillingRules.History(member, DeferredEvent, member.Status, null, clock.GetUtcNow(), "COMPANY_SUSPENDED"));
+            return null;
+        }
+        return await ActivateAsync(member, term, payload.InvoiceId, "VERIFIED_BILLING_PAID", ct);
+    }
+
+    private const string DeferredEvent = "PACKAGE_PAID_ACTIVATION_DEFERRED";
+
+    /// <summary>Starts every package term of the company that Billing reports as paid but that is still pending,
+    /// i.e. paid while the company was suspended. Billing failures propagate so the caller's transaction rolls back.</summary>
+    public async Task<int> ActivateDeferredAsync(Guid companyId, CancellationToken ct)
+    {
+        var members = (await store.ListAsync<Membership>(x => x.CompanyId == companyId, ct)).ToDictionary(x => x.MembershipId);
+        var ids = members.Keys.ToArray();
+        var pending = await store.ListAsync<MembershipPackageSubscription>(x => ids.Contains(x.MembershipId) && x.Status == "PENDING" && x.BillingInvoiceId != null, ct);
+        var activated = 0;
+        foreach (var candidate in pending.OrderBy(x => x.CreatedAt).ThenBy(x => x.SubscriptionId))
+        {
+            var member = await store.LockMembershipAsync(candidate.MembershipId, members[candidate.MembershipId].TenantId, ct);
+            var term = await store.LockPackageSubscriptionAsync(candidate.SubscriptionId, ct) ?? candidate;
+            if (member is null || term.Status != "PENDING" || member.Status is MembershipStatus.CANCELLED or MembershipStatus.SUSPENDED) continue;
+            var current = await billing.FindBySourceAsync(member.TenantId, term.SubscriptionId, ct);
+            if (current is null || current.InvoiceId != term.BillingInvoiceId || current.SourceType != "MEMBERSHIP_FEE"
+                || current.PayerType != "COMPANY" || current.PayerId != member.CompanyId || current.PayeeId != member.TenantId) continue;
+            if (current.Status == "VOID") { term.Status = "VOID"; continue; }
+            if (current.Status != "PAID") continue;
+            if (await ActivateAsync(member, term, current.InvoiceId, "DEFERRED_BILLING_PAID", ct) is null) activated++;
+        }
+        return activated;
+    }
+
+    private async Task<string?> ActivateAsync(Membership member, MembershipPackageSubscription term, Guid invoiceId, string source, CancellationToken ct)
+    {
         var offer = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == term.PackageVersionId, ct);
         if (offer is null) return "PACKAGE_VERSION_MISSING";
         var now = clock.GetUtcNow();
@@ -105,8 +143,8 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
         var from = member.Status;
         member.Status = MembershipStatus.ACTIVE; member.PackageId = offer.PackageId;
         member.StartsAt ??= start; member.EndsAt = term.EndsAt; member.ActivatedAt ??= now;
-        member.BillingInvoiceId = payload.InvoiceId; member.UpdatedAt = now; store.Touch(member);
-        store.Add(MembershipBillingRules.History(member, "PACKAGE_PAID", from, null, now, "VERIFIED_BILLING_PAID"));
+        member.BillingInvoiceId = invoiceId; member.UpdatedAt = now; store.Touch(member);
+        store.Add(MembershipBillingRules.History(member, "PACKAGE_PAID", from, null, now, source));
         store.Add(MembershipBillingRules.Fact(member, "company.membership.activated.v1",
             new { member.MembershipId, member.TenantId, member.CompanyId, member.PackageId, term.SubscriptionId, term.PackageVersionId, member.EndsAt }, now));
         return null;

@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
 using BizConnect.InsightsAudit.Application;
 using BizConnect.InsightsAudit.Domain;
+using BizConnect.InsightsAudit.Domain.Entities;
 using BizConnect.InsightsAudit.Infrastructure.Integration;
 using Microsoft.Extensions.Configuration;
 using Xunit;
@@ -11,10 +13,12 @@ namespace BizConnect.InsightsAudit.UnitTests;
 
 public sealed class EngagementNarrativeTests
 {
-    private sealed class Analyzer(decimal? score = 35, string risk = "HIGH") : IEngagementAnalyzer
+    private sealed class Snapshot(decimal? score = 35, string risk = "HIGH", bool exists = true) : IEngagementRiskSnapshot
     {
-        public Task<AiRiskFact> AnalyzeAsync(Guid tenant, Guid company, Guid request, CancellationToken ct) =>
-            Task.FromResult(new AiRiskFact(tenant, company, Guid.NewGuid(), score, risk, "Stored participation evidence", DateTimeOffset.UtcNow));
+        public Task<EngagementRiskProjection?> CurrentAsync(Guid tenant, Guid company, CancellationToken ct) =>
+            Task.FromResult(exists ? new EngagementRiskProjection { TenantId = tenant, CompanyId = company, MembershipId = Guid.NewGuid(),
+                Score = score, RiskLevel = risk, AvailablePoints = 80, WindowDays = 30, ExplanationSummary = "Điểm hoạt động 43.75/100",
+                ContributionsJson = "[{\"signal\":\"EVENT_CHECKIN\",\"points\":10}]" } : null);
     }
 
     private sealed class Replies(Func<HttpResponseMessage> reply) : HttpMessageHandler
@@ -32,7 +36,7 @@ public sealed class EngagementNarrativeTests
         private readonly string keyPath = Path.GetTempFileName();
         private readonly HttpClient http;
         public AiEngagementNarrative Narrative { get; }
-        public Fixture(Func<HttpResponseMessage> reply, IEngagementAnalyzer? analyzer = null)
+        public Fixture(Func<HttpResponseMessage> reply, IEngagementRiskSnapshot? snapshot = null)
         {
             using var rsa = RSA.Create(2048);
             File.WriteAllText(keyPath, rsa.ExportPkcs8PrivateKeyPem());
@@ -44,7 +48,7 @@ public sealed class EngagementNarrativeTests
                 ["OwnerSync:ai-service:BaseUrl"] = "https://ai.invalid/",
                 ["OwnerSync:ai-service:AllowedAuthority"] = "ai.invalid"
             }).Build();
-            Narrative = new(http, new OwnerProjectionSync(http, config, null!, TimeProvider.System), analyzer ?? new Analyzer());
+            Narrative = new(http, new OwnerProjectionSync(http, config, null!, TimeProvider.System), snapshot ?? new Snapshot());
         }
         public void Dispose() { http.Dispose(); File.Delete(keyPath); }
     }
@@ -96,9 +100,25 @@ public sealed class EngagementNarrativeTests
     [Fact]
     public async Task InsufficientActivityDoesNotCallTheModel()
     {
-        using var fixture = new Fixture(() => throw new InvalidOperationException("Provider must not be called"), new Analyzer(null, "UNKNOWN"));
-        var error = await Assert.ThrowsAsync<InsightsFailure>(() => fixture.Narrative.AnalyzeAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), default));
-        Assert.Equal(422, error.Status); Assert.Equal("ENGAGEMENT_DATA_INSUFFICIENT", error.Code);
+        foreach (var snapshot in new[] { new Snapshot(null, "UNKNOWN"), new Snapshot(exists: false) })
+        {
+            using var fixture = new Fixture(() => throw new InvalidOperationException("Provider must not be called"), snapshot);
+            var error = await Assert.ThrowsAsync<InsightsFailure>(() => fixture.Narrative.AnalyzeAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), default));
+            Assert.Equal(422, error.Status); Assert.Equal("ENGAGEMENT_DATA_INSUFFICIENT", error.Code);
+        }
+    }
+
+    [Fact]
+    public async Task ExplanationDescribesTheStoredScoreOnItsOwnScale()
+    {
+        using var fixture = new Fixture(() => throw new InvalidOperationException("Provider must not be called"), new Snapshot(43.75m, "MEDIUM"));
+        var prepared = await fixture.Narrative.PrepareAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), default);
+        using var summary = JsonDocument.Parse(prepared.InteractionSummaryJson);
+        Assert.Equal(43.75m, summary.RootElement.GetProperty("activity_score").GetDecimal());
+        Assert.Equal(35m, summary.RootElement.GetProperty("earned_points").GetDecimal());
+        Assert.Equal(80m, summary.RootElement.GetProperty("applicable_points").GetDecimal());
+        Assert.Equal("MEDIUM", summary.RootElement.GetProperty("activity_level").GetString());
+        Assert.Equal("MEDIUM", prepared.ExpectedLevel);
     }
 
     [Fact]

@@ -20,16 +20,15 @@ public sealed class AssociationKnowledgeTests
     [Fact] public async Task UploadLimitsComeFromConfig_ReplacementIncrementsVersion_AndDeactivateOnlyTargetsOwnedDocument()
     {
         var store = new MembershipBenefitTests.Store(); var client = new Client(); var tenant = Guid.NewGuid();
-        store.Rows.Add(new KnowledgeDocumentCategory { Code = "CUSTOM_TYPE", Name = "Dynamic category", Status = ActiveStatus.ACTIVE });
         var service = new AssociationKnowledgeService(store, new MembershipBenefitTests.Actor(), client,
             new(40, 1, [".txt"], 100, TimeSpan.FromMinutes(3), 15), TimeProvider.System);
-        Assert.Throws<BusinessException>(() => service.ValidateUpload("Doc", "CUSTOM_TYPE", "file.txt", 41));
-        Assert.Throws<BusinessException>(() => service.ValidateUpload("Doc", "CUSTOM_TYPE", "file.pdf", 10));
+        Assert.Throws<BusinessException>(() => service.ValidateUpload("Doc", "file.txt", 41));
+        Assert.Throws<BusinessException>(() => service.ValidateUpload("Doc", "file.pdf", 10));
         using var content = new MemoryStream([1]);
-        var document = await service.UploadAsync(tenant, null, null, "Original", "CUSTOM_TYPE", "file.txt", "text/plain", 1, content, default);
+        var document = await service.UploadAsync(tenant, null, null, "Original", "file.txt", "text/plain", 1, content, default);
         Assert.Equal("ACTIVE", document.Status); Assert.Equal(1, document.SourceVersion);
-        await Assert.ThrowsAsync<BusinessException>(() => service.UploadAsync(tenant, null, null, "Other", "CUSTOM_TYPE", "file.txt", "text/plain", 1, content, default));
-        var replaced = await service.UploadAsync(tenant, document.DocumentId, document.Version, "Updated", "CUSTOM_TYPE", "file.txt", "text/plain", 1, content, default);
+        await Assert.ThrowsAsync<BusinessException>(() => service.UploadAsync(tenant, null, null, "Other", "file.txt", "text/plain", 1, content, default));
+        var replaced = await service.UploadAsync(tenant, document.DocumentId, document.Version, "Updated", "file.txt", "text/plain", 1, content, default);
         Assert.Equal(2, replaced.SourceVersion);
         await Assert.ThrowsAsync<BusinessException>(() => service.SetActiveAsync(Guid.NewGuid(), document.DocumentId, document.Version, false, default));
         await service.SetActiveAsync(tenant, document.DocumentId, document.Version, false, default);
@@ -39,12 +38,11 @@ public sealed class AssociationKnowledgeTests
     [Fact] public async Task FailedUploadRetainsSafeMetadata_AndPolicyOverrideCanReturnToDatabaseDefault()
     {
         var store = new MembershipBenefitTests.Store(); var client = new Client { Fail = true }; var tenant = Guid.NewGuid();
-        store.Rows.Add(new KnowledgeDocumentCategory { Code = "CUSTOM", Name = "Dynamic", Status = ActiveStatus.ACTIVE });
         store.Rows.Add(new AssociationAiPolicy { ScopeKey = "PLATFORM", Disclaimer = "Platform policy", NoEvidenceMessage = "Platform missing evidence" });
         var service = new AssociationKnowledgeService(store, new MembershipBenefitTests.Actor(), client,
             new(40, 2, [".txt"], 100, TimeSpan.FromMinutes(3), 15), TimeProvider.System);
         using var content = new MemoryStream([1]);
-        await Assert.ThrowsAsync<BusinessException>(() => service.UploadAsync(tenant, null, null, "Doc", "CUSTOM", "file.txt", "text/plain", 1, content, default));
+        await Assert.ThrowsAsync<BusinessException>(() => service.UploadAsync(tenant, null, null, "Doc", "file.txt", "text/plain", 1, content, default));
         var document = Assert.Single(store.Rows.OfType<AssociationKnowledgeDocument>());
         Assert.Equal("FAILED", document.Status); Assert.Equal("AI_DOCUMENT_TEXT_NOT_FOUND", document.FailureCode);
         Assert.True((await service.ResolvePolicyAsync(tenant, default)).Inherited);
@@ -117,7 +115,6 @@ public sealed class AssociationKnowledgeTests
         var service = new AssociationKnowledgeService(store, new NonAssociationActor(), new Client(),
             new(40, 1, [".txt"], 100, TimeSpan.FromMinutes(3), 15), TimeProvider.System);
         Func<Task>[] actions = [
-            async () => await service.CategoriesAsync(tenant, default),
             async () => await service.DocumentsAsync(tenant, default),
             async () => await service.LimitsAsync(tenant, default),
             async () => await service.PolicyAsync(tenant, null, default),

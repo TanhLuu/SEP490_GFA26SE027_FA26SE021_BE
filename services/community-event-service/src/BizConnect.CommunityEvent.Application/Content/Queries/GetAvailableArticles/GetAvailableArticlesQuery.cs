@@ -14,7 +14,7 @@ public sealed class GetAvailableArticlesQueryHandler(
         var query = message.Query;
         var accountId = preparation.ConsumerAccount();
         var page = query.Validate(true);
-        var context = await repository.NeedsReaderVerificationAsync(tenantId, accountId, query, ct)
+        var context = await repository.NeedsReaderVerificationAsync(tenantId, query, ct)
             ? await preparation.Reader(tenantId, accountId, ct) : ContentReaderContext.AccountOnly(tenantId, accountId);
         return await repository.ArticlesAsync(tenantId, query, page, context, ct);
     }

@@ -6,16 +6,12 @@ namespace BizConnect.B2BNetworking.Application;
 
 // Internal application inputs, not production event contracts or public API DTOs.
 public sealed record UpsertCompanySearchProjectionCommand(IntegrationEnvelope Event, Guid CompanyId,
-    string DisplayName, string? Description, string? LogoObjectKey, string ProfileVisibility,
+    string DisplayName, string? Description, string? LogoObjectKey,
     string Status, long SourceVersion, DateTimeOffset UpdatedAt) : IRequest<ProjectionResult>;
 
-public sealed record IndustryInput(Guid IndustryId, string IndustryName, bool IsPrimary);
+public sealed record IndustryInput(Guid IndustryId, string IndustryName);
 public sealed record ReplaceCompanyIndustryProjectionCommand(IntegrationEnvelope Event, Guid CompanyId,
     IReadOnlyList<IndustryInput> Industries) : IRequest<ProjectionResult>;
-
-public sealed record UpsertCompanyCapabilityProjectionCommand(IntegrationEnvelope Event, Guid CapabilityId,
-    Guid CompanyId, string Name, string Description, string VisibilityLevel, string Status,
-    long SourceVersion, DateTimeOffset UpdatedAt) : IRequest<ProjectionResult>;
 
 public sealed record UpsertCompanyMembershipProjectionCommand(IntegrationEnvelope Event, Guid MembershipId,
     Guid TenantId, Guid CompanyId, Guid? PackageId, string Status, long SourceVersion,
@@ -57,7 +53,6 @@ public sealed class UpsertCompanySearchProjectionHandler(IProjectionRepository r
             request.Status is "ACTIVE" or "SUSPENDED" or "DEACTIVATED" &&
             (request.LogoObjectKey is null || request.LogoObjectKey.Length <= 500));
         ProjectionValidation.Text(request.DisplayName, 255);
-        ProjectionValidation.Text(request.ProfileVisibility, 40);
         ProjectionValidation.Version(request.SourceVersion, request.UpdatedAt);
         return processor.ProcessAsync(request.Event, ct => repository.UpsertAsync(new CompanySearchProjection
         {
@@ -65,7 +60,6 @@ public sealed class UpsertCompanySearchProjectionHandler(IProjectionRepository r
             DisplayName = request.DisplayName,
             Description = request.Description,
             LogoObjectKey = request.LogoObjectKey,
-            ProfileVisibility = request.ProfileVisibility,
             Status = request.Status,
             SourceVersion = request.SourceVersion,
             UpdatedAt = request.UpdatedAt
@@ -78,35 +72,6 @@ public sealed class ReplaceCompanyIndustryProjectionHandler : IRequestHandler<Re
 {
     public Task<ProjectionResult> Handle(ReplaceCompanyIndustryProjectionCommand request, CancellationToken cancellationToken) =>
         throw new RequestFailure(400, "VERSIONED_COMPANY_SNAPSHOT_REQUIRED");
-}
-
-public sealed class UpsertCompanyCapabilityProjectionHandler(IProjectionRepository repository, IIntegrationEventProcessor processor)
-    : IRequestHandler<UpsertCompanyCapabilityProjectionCommand, ProjectionResult>
-{
-    public Task<ProjectionResult> Handle(UpsertCompanyCapabilityProjectionCommand request, CancellationToken cancellationToken)
-    {
-        ProjectionValidation.Envelope(request.Event);
-        ProjectionValidation.Require(request.CapabilityId != Guid.Empty && request.CompanyId != Guid.Empty &&
-            request.Status is "ACTIVE" or "ARCHIVED");
-        ProjectionValidation.Text(request.Name, 200);
-        ProjectionValidation.Text(request.Description, int.MaxValue);
-        ProjectionValidation.Text(request.VisibilityLevel, 40);
-        ProjectionValidation.Version(request.SourceVersion, request.UpdatedAt);
-        // No private capability contents are persisted without a producer grant.
-        // A newer redaction marker prevents stale public events resurrecting data.
-        var allowed = request.VisibilityLevel is "PUBLIC" or "MEMBERS_ONLY";
-        return processor.ProcessAsync(request.Event, ct => repository.UpsertAsync(new CompanyCapabilityProjection
-        {
-            CapabilityId = request.CapabilityId,
-            CompanyId = request.CompanyId,
-            Name = allowed ? request.Name : "[redacted]",
-            Description = allowed ? request.Description : "",
-            VisibilityLevel = request.VisibilityLevel,
-            Status = allowed ? request.Status : "ARCHIVED",
-            SourceVersion = request.SourceVersion,
-            UpdatedAt = request.UpdatedAt
-        }, ct), cancellationToken);
-    }
 }
 
 public sealed class UpsertCompanyMembershipProjectionHandler(IProjectionRepository repository, IIntegrationEventProcessor processor)

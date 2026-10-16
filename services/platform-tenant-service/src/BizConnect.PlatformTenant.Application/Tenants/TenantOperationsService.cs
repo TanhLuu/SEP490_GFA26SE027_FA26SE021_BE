@@ -45,6 +45,9 @@ public sealed class TenantOperationsService(
         return repository.GetUsageAsync(tenantId, quotaId, periodStart, periodEnd, timeProvider.GetUtcNow(), cancellationToken);
     }
 
+    public Task<TenantLifecycleResponse> ChangeSuspensionAsync(Guid tenantId, bool suspend, TenantSuspensionRequest request, CancellationToken ct) =>
+        repository.ChangeSuspensionAsync(tenantId, GetAccountId(), suspend, request, timeProvider.GetUtcNow(), ct);
+
     public Task<TenantLifecycleResponse> ReactivateAsync(Guid tenantId, CancellationToken cancellationToken) =>
         repository.ReactivateAsync(tenantId, GetAccountId(), timeProvider.GetUtcNow(), cancellationToken);
 

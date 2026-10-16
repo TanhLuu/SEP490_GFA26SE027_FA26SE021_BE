@@ -11,7 +11,7 @@ public sealed class RiskWorkflowTests
         new MembershipRulesTests().JoinTransitionsOnlyAllowSubmissionAcceptanceRejection();
         new MembershipRulesTests().PackageSelectionRequiresActiveSameTenantAndJoiningCannotAssignAuthority();
         new InvitationRulesTests().ExpiryAndTransitions_AreClosed_AndCallerCannotAssignProvenanceOrSystemFields();
-        new Phase5RulesTests().LifecycleMatrix_OnlyExplicitTransitionsAndReviewedReactivation();
+        new Phase5RulesTests().LifecycleMatrix_OnlyDirectActions();
         await Task.CompletedTask;
     }
     [Fact]
@@ -29,20 +29,13 @@ public sealed class RiskWorkflowTests
         await Task.CompletedTask;
     }
     [Fact]
-    public async Task ActorValidationLegalVisibilityAndDependencyBoundaries()
+    public async Task ActorValidationLegalAndDependencyBoundaries()
     {
         await new IamJwtAssertions().SignatureClaimsRotationAndMissingTrust();
         new BusinessRulesTests().RegistrationLifecycle_AllowsRejectedCorrections_ButApprovalIsFinal();
-        new BusinessRulesTests().Visibility_RequiresActiveAndExplicitPublic_AndDefaultsArePrivate();
         new BusinessRulesTests().VersionsAndOwnerDto_ProtectLegalAndSystemFields();
         await new DependencyInjectionTests().AddApplication_PreservesExistingRegistrations();
-        new Phase5RulesTests().RequestContracts_RequireVersionReasonAndContactName();
-        await Task.CompletedTask;
-    }
-    [Fact]
-    public async Task ActiveOfferEligibility()
-    {
-        new Phase5RulesTests().OfferVisibility_RequiresActiveMembershipAndHalfOpenUtcPeriod();
+        new Phase5RulesTests().ActionContracts_RequireVersionAndReason();
         await Task.CompletedTask;
     }
 }

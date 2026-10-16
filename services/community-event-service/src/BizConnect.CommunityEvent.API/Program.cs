@@ -57,6 +57,15 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 }
 
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    var actor = context.RequestServices.GetRequiredService<BizConnect.CommunityEvent.Application.Security.ICurrentActor>();
+    if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method) && !HttpMethods.IsOptions(context.Request.Method)
+        && actor.IsAuthenticated && actor.TenantId is { } tenant && !context.Request.Path.StartsWithSegments("/api/internal"))
+        await context.RequestServices.GetRequiredService<BizConnect.CommunityEvent.Application.Security.ICommunityPackagePolicy>()
+            .RequireOperationalAsync(tenant, context.RequestAborted);
+    await next(context);
+});
 app.UseAuthorization();
 app.MapGrpcService<BizConnect.CommunityEvent.API.GrpcServices.GrpcInsightsSyncService>();
 app.MapControllers();

@@ -31,14 +31,13 @@ public sealed class CommunityLookupTests(PostgreSqlFixture fixture)
         Assert.Equal(new[]{true,false,false,false,true},result.Targets.Select(x=>x.IsValid));
         var ctx=(await api.Client.GetFromJsonAsync<MembershipContext>(route+$"/companies/{company.CompanyId}/membership-context"))!;
         Assert.True(ctx.ActiveMembership);Assert.Equal(new[]{package.PackageId},ctx.MembershipPackageIds);
-        async Task<EligibilityResult> Eligible(Guid selectedPackage)
-        { var r=await api.Client.PostAsJsonAsync(route+"/voting-eligibility",new EligibilityInput([selectedPackage]));Assert.Equal(HttpStatusCode.OK,r.StatusCode);return (await r.Content.ReadFromJsonAsync<EligibilityResult>())!; }
-        var snapshot=await Eligible(package.PackageId);Assert.True(snapshot.CriteriaValid);Assert.Equal(new[]{member.MembershipId},snapshot.MembershipIds);
-        var rejected=await Eligible(other.PackageId);Assert.False(rejected.CriteriaValid);Assert.Empty(rejected.MembershipIds);
+        async Task<EligibilityResult> Eligible()
+        { var r=await api.Client.PostAsJsonAsync(route+"/voting-eligibility",new EligibilityInput());Assert.Equal(HttpStatusCode.OK,r.StatusCode);return (await r.Content.ReadFromJsonAsync<EligibilityResult>())!; }
+        var snapshot=await Eligible();Assert.True(snapshot.CriteriaValid);Assert.Equal(new[]{member.MembershipId},snapshot.MembershipIds);
         member.Status=MembershipStatus.SUSPENDED;await db.SaveChangesAsync();
         ctx=(await api.Client.GetFromJsonAsync<MembershipContext>(route+$"/companies/{company.CompanyId}/membership-context"))!;
         Assert.False(ctx.ActiveMembership);Assert.Equal(member.MembershipId,ctx.MembershipId);Assert.Empty(ctx.MembershipPackageIds);
-        Assert.Empty((await Eligible(package.PackageId)).MembershipIds);Assert.Single(snapshot.MembershipIds);
+        Assert.Empty((await Eligible()).MembershipIds);Assert.Single(snapshot.MembershipIds);
         Assert.False(db.Database.HasPendingModelChanges());
     }
     [Fact]

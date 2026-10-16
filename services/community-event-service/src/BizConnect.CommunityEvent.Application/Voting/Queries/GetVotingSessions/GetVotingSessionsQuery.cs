@@ -15,7 +15,7 @@ public sealed class GetVotingSessionsQueryHandler(
     {
         var tenant = message.Tenant;
         var page = message.Page;
-        await access.ManagementAsync(tenant, CommunityPermissions.VOTING_READ, ct);
+        await access.ManagementAsync(tenant, CommunityPermissions.VOTING_READ, ct, historicalRead: true);
         return await repository.ListAsync(tenant, page, null, clock.GetUtcNow(), ct);
     }
 }

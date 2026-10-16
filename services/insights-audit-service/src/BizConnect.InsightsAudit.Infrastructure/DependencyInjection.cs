@@ -27,6 +27,8 @@ public static class DependencyInjection
         services.AddScoped<EngagementRiskRunner>();
         services.AddScoped<IEngagementNarrativeJobs,EngagementNarrativeJobs>();
         services.AddScoped<EngagementNarrativeJobRunner>();
+        services.AddSingleton<EngagementNarrativeWakeup>();
+        services.AddScoped<IEngagementRiskSnapshot, EngagementRiskSnapshot>();
         services.AddScoped<EngagementAutomation>();
         services.AddHttpClient<IEngagementNarrative, Integration.AiEngagementNarrative>(c =>
         {

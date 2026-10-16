@@ -29,19 +29,19 @@ public sealed class UnavailableVotingBoundary : IVotingFeatureGate, IVotingEligi
 public sealed class VotingAccess(ICurrentActor actor, ICommunityAccessAuthorizer authorizer,
     IVotingFeatureGate feature, IVotingMembershipResolver membership)
 {
-    public async Task ManagementAsync(Guid tenantId, string permission, CancellationToken ct)
+    public async Task ManagementAsync(Guid tenantId, string permission, CancellationToken ct, bool historicalRead = false)
     {
         // No unit ownership exists in the canonical schema: never pass a caller-provided unit.
         authorizer.EnsureTenantPermission(tenantId, permission);
-        await EnabledAsync(tenantId, ct);
+        if (!historicalRead) await EnabledAsync(tenantId, ct);
     }
-    public async Task<Guid> ParticipantAsync(Guid tenantId, CancellationToken ct)
+    public async Task<Guid> ParticipantAsync(Guid tenantId, CancellationToken ct, bool historicalRead = false)
     {
         if (!actor.IsAuthenticated || actor.AccountId is null) throw new UnauthenticatedException();
         if (tenantId == Guid.Empty || actor.TenantId != tenantId || actor.CompanyId is null ||
             !(actor.Role == "BUSINESS_OWNER" || (actor.Role is "CUSTOM" or "ASSOCIATION_ADMIN" &&
                 actor.Permissions.Contains(CommunityPermissions.VOTING_CAST)))) throw new ForbiddenException();
-        await EnabledAsync(tenantId, ct);
+        if (!historicalRead) await EnabledAsync(tenantId, ct);
         var identity = await membership.ResolveAsync(tenantId, actor.AccountId.Value, actor.CompanyId.Value, ct);
         if (identity is null) throw new ForbiddenException();
         if (identity.TenantId != tenantId || identity.AccountId != actor.AccountId || identity.CompanyId != actor.CompanyId ||

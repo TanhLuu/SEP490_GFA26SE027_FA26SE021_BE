@@ -13,9 +13,11 @@ public sealed class MembershipPackage
     public string? BillingCycle { get; set; }
     public int CurrentVersion { get; set; }
     public Guid? CurrentVersionId { get; set; }
-    public string Benefits { get; set; } = "";
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public IReadOnlyList<MembershipPackageVersionBenefit> BenefitLimits { get; set; } = [];
+    /// <summary>Promotion running now on this package (listings only).</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public PackagePromotionOffer? Promotion { get; set; }
     public ActiveStatus Status { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

@@ -5,7 +5,6 @@ using BizConnect.IAM.Application.Features.Accounts.Queries.GetMyProfile;
 using BizConnect.IAM.Application.Features.Authorization.Queries.GetEffectivePermissions;
 using BizConnect.IAM.Application.Features.Authorization.Queries.GetMyCompanyAccess;
 using BizConnect.IAM.Application.Features.B2B;
-using BizConnect.IAM.Application.Features.Community.Queries;
 using BizConnect.IAM.Domain.Enums;
 using Grpc.Core;
 using MediatR;
@@ -115,40 +114,6 @@ public sealed class GrpcAccountService(IMediator mediator) : IamAccountService.I
         foreach (var p in access.Permissions)
         {
             response.Permissions.Add(p);
-        }
-        return response;
-    }
-
-    [Authorize(AuthenticationSchemes = CommunityLookupAuthentication.SchemeName)]
-    public override async Task<ValidateAccountTargetsResponse> ValidateAccountTargets(ValidateAccountTargetsRequest request, ServerCallContext context)
-    {
-        var user = context.GetHttpContext().User;
-        if (!Guid.TryParse(request.TenantId, out var tenantId) || tenantId == Guid.Empty ||
-            user.FindFirst("tenant_id")?.Value != tenantId.ToString("D"))
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, "SERVICE_TENANT_SCOPE_MISMATCH"));
-        }
-
-        if (request.AccountIds.Any(id => !Guid.TryParse(id, out var value) || value == Guid.Empty) || request.AccountIds.Select(Guid.Parse).Distinct().Count() != request.AccountIds.Count)
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_TARGET_IDS"));
-
-        var accounts = request.AccountIds
-            .Select(id => Guid.TryParse(id, out var g) ? g : Guid.Empty)
-            .Where(g => g != Guid.Empty)
-            .ToList();
-
-        var batch = await mediator.Send(new GetAccountTargetBatchQuery(tenantId, accounts), context.CancellationToken);
-        var response = new ValidateAccountTargetsResponse();
-        foreach (var acc in batch.Accounts)
-        {
-            response.Targets.Add(new AccountTargetItem
-            {
-                TenantId = acc.TenantId.ToString("D"),
-                AccountId = acc.AccountId.ToString("D"),
-                IsUsable = acc.IsUsable,
-                TenantScoped = acc.TenantScoped,
-                CompanyId = acc.CompanyId?.ToString("D") ?? string.Empty
-            });
         }
         return response;
     }

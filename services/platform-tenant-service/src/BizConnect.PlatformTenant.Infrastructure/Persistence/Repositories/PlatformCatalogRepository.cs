@@ -22,8 +22,7 @@ public sealed class PlatformCatalogRepository(PlatformTenantDbContext dbContext)
                 ?? throw new NotFoundException("Feature definition was not found.");
             if (ImplementedCatalog.Definition.Features.Any(f => f.Code == entity.Code && f.IsCore))
                 throw new ApplicationValidationException("Basic membership access cannot be deleted. Configure its quota instead.");
-            if (await dbContext.PlanVersionFeatures.AnyAsync(f => f.FeatureId == id, ct) ||
-                await dbContext.TenantFeatureOverrides.AnyAsync(f => f.FeatureId == id, ct))
+            if (await dbContext.PlanVersionFeatures.AnyAsync(f => f.FeatureId == id, ct))
                 throw new ConflictException("A referenced feature must be retained for subscription history; mark it INACTIVE instead.");
             dbContext.FeatureDefinitions.Remove(entity);
         }
@@ -32,7 +31,6 @@ public sealed class PlatformCatalogRepository(PlatformTenantDbContext dbContext)
             var entity = await dbContext.QuotaDefinitions.SingleOrDefaultAsync(q => q.QuotaId == id, ct)
                 ?? throw new NotFoundException("Quota definition was not found.");
             if (await dbContext.PlanVersionQuotas.AnyAsync(q => q.QuotaId == id, ct) ||
-                await dbContext.TenantQuotaOverrides.AnyAsync(q => q.QuotaId == id, ct) ||
                 await dbContext.TenantUsageSnapshots.AnyAsync(q => q.QuotaId == id, ct))
                 throw new ConflictException("A referenced quota must be retained for subscription and usage history.");
             dbContext.QuotaDefinitions.Remove(entity);

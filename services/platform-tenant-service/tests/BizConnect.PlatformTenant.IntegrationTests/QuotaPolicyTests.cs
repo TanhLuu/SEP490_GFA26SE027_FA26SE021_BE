@@ -60,12 +60,6 @@ public sealed class QuotaPolicyTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await machine.GetAsync(route)).StatusCode);
         machine.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(setup.TenantId));
         var boundary = host.Clock.GetUtcNow().AddSeconds(3);
-        await using (var scope = host.Services.CreateAsyncScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-            db.TenantQuotaOverrides.Add(TenantQuotaOverride.Create(setup.TenantId, setup.QuotaId, 2, "Temporary", host.Clock.GetUtcNow(), boundary, Guid.NewGuid(), host.Clock.GetUtcNow()));
-            await db.SaveChangesAsync();
-        }
         policy = (await machine.GetFromJsonAsync<QuotaPolicy>(route))!;
         Assert.Equal(100, policy.LimitValue);
         Assert.Equal(policy.EvaluatedAt.AddSeconds(10), policy.ValidUntil);

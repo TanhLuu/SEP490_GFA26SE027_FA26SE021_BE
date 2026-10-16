@@ -49,25 +49,21 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
                 var processor = new IntegrationEventProcessor(failed, new Clock(), NullLogger<IntegrationEventProcessor>.Instance);
                 await Assert.ThrowsAsync<InvalidOperationException>(() => processor.ProcessAsync(failedEnvelope, async ct =>
                 {
-                    await new ProjectionRepository(failed).UpsertAsync(new CompanySearchProjection() { CompanyId = failedId, DisplayName = "Rolled back", Status = "ACTIVE", ProfileVisibility = "PUBLIC", SourceVersion = 1, UpdatedAt = Now }, ct);
+                    await new ProjectionRepository(failed).UpsertAsync(new CompanySearchProjection() { CompanyId = failedId, DisplayName = "Rolled back", Status = "ACTIVE", SourceVersion = 1, UpdatedAt = Now }, ct);
                     await failed.SaveChangesAsync(ct); throw new InvalidOperationException("Injected after actual projection write");
                 }, default));
             }
             await using (var read = database.Context()) { Assert.False(await read.Companies.AnyAsync(x => x.CompanyId == failedId)); Assert.False(await read.Inbox.AnyAsync(x => x.EventId == failedEnvelope.EventId)); }
-            var capability = Guid.NewGuid(); var membership = Guid.NewGuid(); var tenant = Guid.NewGuid();
+            var membership = Guid.NewGuid(); var tenant = Guid.NewGuid();
             foreach (var version in new long[] { 10, 9, 10 })
             {
                 await using var context = database.Context();
                 var repository = new ProjectionRepository(context);
                 var processor = new IntegrationEventProcessor(context, new Clock(), NullLogger<IntegrationEventProcessor>.Instance);
-                await new UpsertCompanyCapabilityProjectionHandler(repository, processor).Handle(new(FoundationFactory.Event(), capability, id,
-                    "Version " + version, "Allowed context", "PUBLIC", "ACTIVE", version, Now), default);
                 await new UpsertCompanyMembershipProjectionHandler(repository, processor).Handle(new(FoundationFactory.Event(), membership, tenant, id, null, "ACTIVE", version, Now), default);
             }
             await using (var read = database.Context())
             {
-                Assert.Equal(10, (await read.Capabilities.SingleAsync()).SourceVersion);
-                Assert.Equal("Version 10", (await read.Capabilities.SingleAsync()).Name);
                 Assert.Equal(10, (await read.Memberships.SingleAsync()).SourceVersion);
             }
         }
@@ -78,16 +74,14 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
             var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build();
             var authority = new BizConnect.B2BNetworking.Infrastructure.Integration.CompanyAuthority(
                 new(new HttpClient(), config), db, inbox, new ProjectionRepository(db), config);
-            var company = Guid.NewGuid(); var industry = Guid.NewGuid(); var capability = Guid.NewGuid(); var member = Guid.NewGuid(); var tenant = Guid.NewGuid();
-            var snapshot = new CompanySnapshot(company, "Current company", "Permitted profile", null, "PUBLIC", "ACTIVE", 10, Now,
-                [new(industry, "New industry", true)], [new(capability, "Private capability", "Secret marker", "PRIVATE", "ACTIVE")],
+            var company = Guid.NewGuid(); var industry = Guid.NewGuid(); var member = Guid.NewGuid(); var tenant = Guid.NewGuid();
+            var snapshot = new CompanySnapshot(company, "Current company", "Permitted profile", null, "ACTIVE", 10, Now,
+                [new(industry, "New industry")],
                 [new(member, tenant, Guid.NewGuid(), "ACTIVE", 10, Now)]);
             Assert.Equal(ProjectionResult.Processed, await authority.ApplyAsync(snapshot, default));
             Assert.Equal(ProjectionResult.Duplicate, await authority.ApplyAsync(snapshot, default));
-            await authority.ApplyAsync(snapshot with { SourceVersion = 9, Industries = [new(industry, "Stale industry", true)] }, default);
+            await authority.ApplyAsync(snapshot with { SourceVersion = 9, Industries = [new(industry, "Stale industry")] }, default);
             Assert.Equal("New industry", (await db.Industries.SingleAsync()).IndustryName);
-            Assert.Equal("[redacted]", (await db.Capabilities.SingleAsync()).Name);
-            Assert.Equal("", (await db.Capabilities.SingleAsync()).Description);
             await authority.ApplyAsync(snapshot with { SourceVersion = 11, Status = "SUSPENDED", Industries = [] }, default);
             Assert.Empty(await db.Industries.ToListAsync());
             await authority.ApplyAsync(snapshot, default);

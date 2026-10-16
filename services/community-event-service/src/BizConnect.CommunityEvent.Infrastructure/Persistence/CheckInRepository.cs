@@ -70,7 +70,7 @@ public sealed class CheckInRepository(CommunityEventDbContext db) : ICheckInRepo
         var items = await query.OrderBy(x => x.Registration.RegistrationId).Skip(page.Offset).Take(page.PageSize)
             .Select(x => new RegistrationCheckInDto(x.Registration.RegistrationId, x.Registration.AccountId, x.Registration.CompanyId,
                 x.Registration.Status, x.Attendance != null, x.Attendance == null ? null : x.Attendance.CheckedInAt,
-                x.Attendance == null ? null : x.Attendance.Method)).ToArrayAsync(ct);
+                x.Attendance == null ? null : x.Attendance.Method, null, null)).ToArrayAsync(ct);
         return new(items, count, page.Page, page.PageSize);
     }
 }

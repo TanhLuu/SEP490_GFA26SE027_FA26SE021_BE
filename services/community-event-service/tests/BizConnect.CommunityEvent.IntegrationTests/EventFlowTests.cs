@@ -62,7 +62,7 @@ public sealed class EventFlowTests
         await Read<EventRegistrationDto>(await client.GetAsync($"{Route(h)}/{e.EventId}/registrations/me"));
 
     [Fact]
-    public async Task MembersOnlyRequiresAuthoritativeMembershipAndTargetedCannotPublish()
+    public async Task MembersOnlyRequiresAuthoritativeMembershipAndUnsupportedVisibilityIsRejected()
     {
         await using var h = new ContentTestHost(useEventFake: true); using var admin = await h.InitializeAsync(); using var owner = h.Client("BUSINESS_OWNER");
         var e = await Open(h, admin, Config(visibility: "MEMBERS_ONLY"));
@@ -71,9 +71,7 @@ public sealed class EventFlowTests
         Assert.Empty((await Read<PageResult<EventSummary>>(await owner.GetAsync(Route(h) + "/available"))).Items);
         h.EventBoundary.MemberActive = true;
         var r = await Read<EventRegistrationDto>(await Register(h, owner, e)); Assert.Equal(h.EventBoundary.Membership, r.MembershipId);
-        var targeted = await Create(h, admin, Config(visibility: "TARGETED"));
-        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"{Route(h)}/{targeted.EventId}/publish", new EventVersionRequest(targeted.Version))).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Register(h, owner, targeted)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(Route(h), Config(visibility: "TARGETED"))).StatusCode);
         await using var production = new ContentTestHost(); using var prodAdmin = await production.InitializeAsync(); using var prodOwner = production.Client("BUSINESS_OWNER");
         var free = await Open(production, prodAdmin);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await Register(production, prodOwner, free)).StatusCode);

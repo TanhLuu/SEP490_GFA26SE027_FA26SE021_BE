@@ -37,7 +37,12 @@ public sealed class VotingRepository(CommunityEventDbContext db) : IVotingReposi
         else throw new NotSupportedException("A supported relational provider is required.");
         if (session is null) throw new NotFoundException();
         await db.Entry(session).Collection(s => s.Options).LoadAsync(ct);
+        var previousStatus = session.Status;
+        var previousPublication = session.PublishedAt;
         var result = await action(session);
+        if (saveChanges && (previousStatus == "DRAFT" && session.Status == "OPEN" || previousPublication is null && session.PublishedAt is not null))
+            db.OutboxMessages.Add(BizConnect.CommunityEvent.Application.Events.CommunityLifecycleMessages.Voting(session, session.PublishedAt is not null,
+                session.PublishedAt ?? session.EligibilitySnapshottedAt!.Value));
         if (saveChanges) await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return result;
@@ -67,12 +72,23 @@ public sealed class VotingRepository(CommunityEventDbContext db) : IVotingReposi
     {
         var query = db.VotingSessions.AsNoTracking().Where(s => s.TenantId == tenantId);
         if (membershipId is not null)
-            query = query.Where(s => s.Status == "OPEN" && s.OpensAt <= now && now < s.ClosesAt &&
+            query = query.Where(s => s.Status != "DRAFT" &&
                 db.VoteEligibilities.Any(e => e.VotingSessionId == s.VotingSessionId && e.MembershipId == membershipId));
         var total = await query.LongCountAsync(ct);
         var items = await query.OrderByDescending(s => s.CreatedAt).ThenBy(s => s.VotingSessionId).Skip(page.Offset).Take(page.PageSize)
             .Select(s => new VotingSummary(s.VotingSessionId, s.Title, s.Status, s.OpensAt, s.ClosesAt)).ToListAsync(ct);
         return new(items, total, page.Page, page.PageSize);
+    }
+    public async Task<PageResult<VotingParticipant>> ParticipantsAsync(Guid tenant, Guid sessionId, PageRequest page, bool? hasVoted, CancellationToken ct)
+    {
+        var query = from e in db.VoteEligibilities.AsNoTracking()
+                    join s in db.VotingSessions on e.VotingSessionId equals s.VotingSessionId
+                    join p in db.VoteParticipations on e.VoteEligibilityId equals p.VoteEligibilityId
+                    where s.TenantId == tenant && s.VotingSessionId == sessionId && (hasVoted == null || p.HasVoted == hasVoted)
+                    orderby e.MembershipId
+                    select new VotingParticipant(e.MembershipId, p.HasVoted);
+        var total = await query.LongCountAsync(ct);
+        return new(await query.Skip(page.Offset).Take(page.PageSize).ToArrayAsync(ct), total, page.Page, page.PageSize);
     }
     public async Task<VotingResults> ResultsAsync(VotingSession session, CancellationToken ct)
     {

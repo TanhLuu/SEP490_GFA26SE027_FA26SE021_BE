@@ -21,8 +21,19 @@ public sealed class StaffScopeRequest
     public ScopeType TargetScopeType { get; init; }
     public Guid TargetScopeId { get; init; }
 }
+public sealed class ReinstateStaffRequest
+{
+    public Guid RoleId { get; init; }
+    public ScopeType TargetScopeType { get; init; }
+    public Guid TargetScopeId { get; init; }
+}
 /// <summary>EmailSent=false: the account exists but the temporary password was not accepted for delivery; reissue it.</summary>
 public sealed record StaffAccountResult(Guid AccountId, Guid AssignmentId, bool EmailSent);
+/// <summary>One Staff member as their association sees them. AwaitingFirstPassword: still on the emailed temporary password.
+/// Assignments: their roles in this scope, oldest first; Permissions: what the current (or last) role allows.</summary>
+public sealed record StaffAccountDetail(Guid AccountId, string DisplayName, string Email, string? Phone, string AccountStatus,
+    DateTimeOffset CreatedAt, string? CreatedByName, bool AwaitingFirstPassword, DateTimeOffset? LastSignInAt,
+    IReadOnlyList<AssignmentView> Assignments, IReadOnlyList<PermissionView> Permissions);
 
 /// <summary>Association administrators create Staff accounts directly: IAM issues a temporary password, emails it after
 /// commit and flags the credential so the first sign-in must replace it (PASSWORD_CHANGE_REQUIRED).</summary>
@@ -30,7 +41,7 @@ public sealed record StaffAccountResult(Guid AccountId, Guid AssignmentId, bool 
 /// reissued while the Staff member has never signed in with their own password, so an administrator cannot take over
 /// an account that is in use.</remarks>
 public sealed class StaffAccountService(IAuthorizationStore transactions, IAccountLifecycleStore accounts,
-    StaffDelegationValidator delegation, ICurrentAccount current, IStaffWelcomeMessageSender sender,
+    StaffDelegationValidator delegation, IScopedAuthorizationService authorization, ICurrentAccount current, IStaffWelcomeMessageSender sender,
     IPasswordHasher passwords, PasswordPolicy policy, TimeProvider clock)
 {
     private Guid Actor => current.IsAuthenticated ? current.AccountId : throw new IamException("UNAUTHORIZED", ErrorKind.Unauthorized);
@@ -94,6 +105,62 @@ public sealed class StaffAccountService(IAuthorizationStore transactions, IAccou
             return new Issued(account, assignment.AssignmentId, role.Name, creator.DisplayName);
         }, ct);
         return new(accountId, issued.AssignmentId, await DeliverAsync(issued, password, ct));
+    }
+
+    /// <summary>One row per person who holds or held a role in the scope: their newest assignment, current Staff first.</summary>
+    public async Task<Page<AssignmentView>> ListAsync(StaffScopeRequest request, RoleAssignmentStatus? status, int page, int size,
+        CancellationToken ct = default)
+    {
+        ScopeRules.Pagination(page, size);
+        if (status.HasValue && !Enum.IsDefined(status.Value)) throw new IamException("INVALID_ASSIGNMENT_STATUS");
+        var scope = await RequireReadAsync(request, ct);
+        return await transactions.AssignmentsAsync(scope, null, null, status, page, size, ct, latestPerAccount: true);
+    }
+
+    /// <summary>Gives a role again to someone whose authority in this association was revoked or expired.</summary>
+    /// <remarks>Only former Staff of the same scope qualify (anyone else is "not found"), so an administrator can never pull an
+    /// unrelated account into the association. Delegation, MFA and the one-active-assignment rule are those of a new grant.</remarks>
+    public Task<AssignmentView> ReinstateAsync(Guid accountId, ReinstateStaffRequest request, CancellationToken ct = default)
+        => transactions.TransactionAsync(async cancel =>
+        {
+            var target = new Scope(request.TargetScopeType, request.TargetScopeId);
+            var role = await delegation.ValidateAsync(Actor, current.SessionId, request.RoleId, target, cancel);
+            if ((await transactions.AssignmentsAsync(target, accountId, null, null, 1, 1, cancel)).Total == 0)
+                throw new IamException("STAFF_ACCOUNT_NOT_FOUND", ErrorKind.NotFound);
+            var account = await accounts.LockAccountAsync(accountId, cancel) ?? throw new IamException("STAFF_ACCOUNT_NOT_FOUND", ErrorKind.NotFound);
+            if (account.Status != AccountStatus.ACTIVE) throw new IamException("ACCOUNT_NOT_ELIGIBLE");
+            var now = clock.GetUtcNow();
+            await ActiveRoleAssignmentPolicy.CheckAsync(transactions, accountId, now, cancel);
+            var assignment = RoleManagementService.NewAssignment(accountId, role.RoleId, target, now, null, RoleGrantSourceType.MANUAL, null, now);
+            transactions.Add(assignment);
+            Event("RoleAssignmentGranted", "AccountRoleAssignment", assignment.AssignmentId, accountId, role.RoleId, target, assignment.AssignmentId, now);
+            return ScopeRules.View(assignment) with { AccountName = account.DisplayName, RoleName = role.Name };
+        }, ct);
+
+    private async Task<Scope> RequireReadAsync(StaffScopeRequest request, CancellationToken ct)
+    {
+        var scope = new Scope(request.TargetScopeType, request.TargetScopeId);
+        ScopeRules.Validate(scope);
+        var decision = await authorization.AuthorizeAsync(Actor, current.SessionId, "iam.role_assignments.read", scope, ct);
+        if (!decision.Allowed)
+            throw new IamException(decision.Reason == "MFA_REQUIRED" ? "MFA_REQUIRED" : "FORBIDDEN", ErrorKind.Forbidden);
+        return scope;
+    }
+
+    public async Task<StaffAccountDetail> DetailAsync(Guid accountId, StaffScopeRequest request, CancellationToken ct = default)
+    {
+        var scope = await RequireReadAsync(request, ct);
+        // Only people who hold or held a role in this scope are its Staff; anyone else is "not found".
+        var history = await transactions.AssignmentsAsync(scope, accountId, null, null, 1, 100, ct);
+        var account = history.Items.Count == 0 ? null : await accounts.FindAccountAsync(accountId, ct);
+        if (account is null) throw new IamException("STAFF_ACCOUNT_NOT_FOUND", ErrorKind.NotFound);
+        var credential = await accounts.CredentialAsync(accountId, ct);
+        var security = await accounts.SecurityAsync(accountId, ct);
+        var creator = account.CreatedByAccountId is { } creatorId ? await accounts.FindAccountAsync(creatorId, ct) : null;
+        var role = history.Items.LastOrDefault(a => a.Status == nameof(RoleAssignmentStatus.ACTIVE)) ?? history.Items[^1];
+        return new(account.AccountId, account.DisplayName, account.Email, account.Phone, account.Status.Canonical().ToString(),
+            account.CreatedAt, creator?.DisplayName, credential?.MustChangePassword == true, security?.LastSuccessfulLoginAt,
+            history.Items, await transactions.RolePermissionsAsync(role.RoleId, ct));
     }
 
     private async Task<bool> DeliverAsync(Issued issued, string password, CancellationToken ct)

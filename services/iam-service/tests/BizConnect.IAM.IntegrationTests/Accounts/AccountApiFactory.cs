@@ -81,8 +81,13 @@ public sealed class AccountApiFactory(PostgresFixture fixture, int permitLimit =
             services.AddScoped(_ => fixture.CreateContext());
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
+            services.RemoveAll<ITenantMutationGate>();
+            services.AddSingleton<ITenantMutationGate, ActiveTenantFixture>();
             services.RemoveAll<IAccountActionMessageSender>();
             services.AddSingleton<IAccountActionMessageSender>(Sender);
         });
     }
 }
+
+internal sealed class ActiveTenantFixture : ITenantMutationGate
+{ public Task<string?> DenialAsync(Guid id, CancellationToken ct) => Task.FromResult<string?>(null); }

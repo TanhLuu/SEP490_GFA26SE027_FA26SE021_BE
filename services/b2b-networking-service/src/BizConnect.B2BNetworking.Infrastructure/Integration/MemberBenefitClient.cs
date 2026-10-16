@@ -61,7 +61,7 @@ public sealed class MemberBenefitClient(HttpClient http, IConfiguration config, 
                 {
                     using var error = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct));
                     if (error.RootElement.TryGetProperty("code", out var value) && value.GetString() is
-                        "MEMBERSHIP_BENEFIT_LIMIT_REACHED" or "MEMBERSHIP_BENEFIT_NOT_INCLUDED" or "MEMBERSHIP_NOT_ACTIVE" or "BENEFIT_IDEMPOTENCY_CONFLICT")
+                        "MEMBERSHIP_BENEFIT_LIMIT_REACHED" or "MEMBERSHIP_BENEFIT_NOT_INCLUDED" or "MEMBERSHIP_NOT_ACTIVE" or "TENANT_NOT_ACTIVE" or "ACTIVE_COMPANY_REQUIRED" or "BENEFIT_IDEMPOTENCY_CONFLICT")
                         code = value.GetString()!;
                 }
                 throw new RequestFailure(code == "MEMBERSHIP_BENEFIT_UNAVAILABLE" ? 503 : (int)response.StatusCode, code);

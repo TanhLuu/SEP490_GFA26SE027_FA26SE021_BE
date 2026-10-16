@@ -109,6 +109,11 @@ public static class DependencyInjection
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .RedactLoggedHeaders(["Authorization"]);
         services.AddScoped<ISupportRepository, SupportRepository>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.Support.ISupportConversationRepository, SupportConversationRepository>();
+        services.AddHttpClient("SupportNotifications", client => client.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
+        services.AddScoped<SupportNoticeDispatcher>();
+        services.AddHostedService<SupportWorkflowWorker>();
         services.AddScoped<IOutboxDispatcher, IamOutboxDispatcher>();
         services.AddHostedService<IamOutboxBackgroundService>();
         services.AddHostedService<PlatformIntegrationWorker>();

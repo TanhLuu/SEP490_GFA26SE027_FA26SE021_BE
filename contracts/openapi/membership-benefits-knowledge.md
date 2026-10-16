@@ -47,11 +47,10 @@ Prefix Gateway `/company-membership/api`.
 
 | Role/scope | API | Payload/kết quả |
 |---|---|---|
-| AA TENANT | GET `/association/knowledge-document-categories?tenantId=` | danh mục động |
-| AA TENANT | GET `/association/knowledge-documents?tenantId=` | metadata: documentId/title/category/status/sourceVersion/version; không trả file gốc |
+| AA TENANT | GET `/association/knowledge-documents?tenantId=` | metadata: documentId/title/status/sourceVersion/version; không trả file gốc |
 | AA TENANT | GET `/association/knowledge-documents/limits?tenantId=` | maxFileBytes/maxDocumentsPerTenant/allowedFileTypes/maxPages từ config |
-| AA TENANT | POST `/association/knowledge-documents?tenantId=` | multipart `title,category,file` |
-| AA TENANT | POST `/association/knowledge-documents/{documentId}/versions?tenantId=` | multipart `title,category,file,version`; tăng sourceVersion |
+| AA TENANT | POST `/association/knowledge-documents?tenantId=` | multipart `title,file` |
+| AA TENANT | POST `/association/knowledge-documents/{documentId}/versions?tenantId=` | multipart `title,file,version`; tăng sourceVersion |
 | AA TENANT | POST `/association/knowledge-documents/{documentId}/activate?tenantId=` | `{version}` |
 | AA TENANT | DELETE `/association/knowledge-documents/{documentId}?tenantId=` | `{version}`; tắt riêng tài liệu |
 | AA TENANT | GET/PUT/DELETE `/association/ai-policy?tenantId=` | cùng policy; DELETE `{version}` dùng lại mặc định hệ thống |
@@ -59,7 +58,7 @@ Prefix Gateway `/company-membership/api`.
 
 Answer giữ route `/companies/{company}/tenants/{tenant}/ai/conversations/{conversation}/messages`
 Chỉ Business owner có Company ACTIVE và membership ACTIVE được chat. Không còn 3 API chat `/tenants/{tenant}/ai/conversations...` của AA. AA quản lý tài liệu/thông báo, không dùng màn chat tư vấn. Response thêm:
-`citations:[{sourceType,externalSourceId,externalDocumentId,title,excerpt,score,sourceVersion,category}],disclaimer,noEvidence`.
+`citations:[{sourceType,externalSourceId,externalDocumentId,title,excerpt,score,sourceVersion}],disclaimer,noEvidence`.
 `executionId` chỉ nullable khi `noEvidence=true`, status SUCCEEDED, retrievedChunkCount=0, citations rỗng.
 Khi không có bằng chứng: không gọi model chat, không tính câu hỏi; tìm kiếm embedding vẫn tuân thủ ngân sách token nền tảng.
 Citations lấy từ chunk đã chọn; lưu cùng message để replay. UI hiển thị văn bản, không render HTML của model.

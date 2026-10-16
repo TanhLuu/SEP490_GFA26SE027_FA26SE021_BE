@@ -18,7 +18,6 @@ public sealed class GrpcCompanyB2BDirectoryService(IMediator mediator) : Company
             DisplayName = s.DisplayName,
             Description = s.Description ?? string.Empty,
             LogoObjectKey = s.LogoObjectKey ?? string.Empty,
-            ProfileVisibility = s.ProfileVisibility,
             Status = s.Status,
             SourceVersion = s.SourceVersion,
             UpdatedAt = s.UpdatedAt.ToString("O")
@@ -29,20 +28,7 @@ public sealed class GrpcCompanyB2BDirectoryService(IMediator mediator) : Company
             response.Industries.Add(new B2BIndustryItem
             {
                 IndustryId = ind.IndustryId.ToString("D"),
-                IndustryName = ind.IndustryName,
-                IsPrimary = ind.IsPrimary
-            });
-        }
-
-        foreach (var cap in s.Capabilities)
-        {
-            response.Capabilities.Add(new B2BCapabilityItem
-            {
-                CapabilityId = cap.CapabilityId.ToString("D"),
-                Name = cap.Name,
-                Description = cap.Description,
-                VisibilityLevel = cap.VisibilityLevel,
-                Status = cap.Status
+                IndustryName = ind.IndustryName
             });
         }
 

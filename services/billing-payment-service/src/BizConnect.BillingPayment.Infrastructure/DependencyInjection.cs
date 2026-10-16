@@ -23,10 +23,6 @@ public static class DependencyInjection
         services.AddSingleton<IMerchantCipher,Payments.MerchantCipher>();
         services.AddScoped<IMerchantCredentialSource,Payments.MerchantCredentialSource>();
         services.AddScoped<IMerchantReadiness,Payments.MerchantReadiness>();
-        services.AddHttpClient<IMerchantConnectionProbe,Payments.MerchantConnectionProbe>(client =>
-        { client.Timeout = TimeSpan.FromSeconds(30); client.MaxResponseContentBufferSize = 65536; })
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
-            .RedactLoggedHeaders(["x-api-key", "x-client-id"]);
         // PayOS waits for its test delivery to the webhook before answering confirm-webhook.
         services.AddHttpClient<IWebhookRegistrar,Payments.PayOsWebhookRegistrar>(client =>
         { client.Timeout = TimeSpan.FromSeconds(30); client.MaxResponseContentBufferSize = 65536; })
@@ -43,6 +39,14 @@ public static class DependencyInjection
         { client.Timeout = TimeSpan.FromSeconds(30); client.MaxResponseContentBufferSize = 65536; })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .RedactLoggedHeaders(["x-api-key"]);
+        services.AddHttpClient<BizConnect.BillingPayment.Application.Payments.IPaymentActivityGuard, Payments.PaymentActivityClient>(client =>
+        { client.Timeout = TimeSpan.FromSeconds(5); client.MaxResponseContentBufferSize = 16384; })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers();
+        services.AddHttpClient<BizConnect.BillingPayment.Application.Payments.ITenantActivityGuard, Payments.PaymentActivityClient>(client =>
+        { client.Timeout = TimeSpan.FromSeconds(5); client.MaxResponseContentBufferSize = 16384; })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers();
         services.AddHttpContextAccessor();
         services.AddHttpClient<IBillingIdentityVerifier, IamBillingIdentityVerifier>(client =>
         {
@@ -59,10 +63,8 @@ public static class DependencyInjection
         services.AddScoped<BizConnect.BillingPayment.Application.Delivery.IOutboxStore, Delivery.OutboxStore>();
         services.AddScoped<BizConnect.BillingPayment.Application.Delivery.OutboxPublisher>();
         services.AddScoped<BizConnect.BillingPayment.Application.Delivery.IInboxProcessor, Delivery.InboxProcessor>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Delivery.IReminderProcessor, Delivery.ReminderProcessor>();
         services.AddHealthChecks().AddCheck<Delivery.DeliveryReadiness>("billing-readiness", tags: new[] { "readiness" });
-        foreach (var lane in new[] { "Outbox", "Reminder" })
-            services.AddSingleton<Microsoft.Extensions.Hosting.IHostedService>(provider => new Delivery.BillingDeliveryWorker(lane,
+        services.AddSingleton<Microsoft.Extensions.Hosting.IHostedService>(provider => new Delivery.BillingDeliveryWorker(
                 provider.GetRequiredService<IServiceScopeFactory>(), configuration, provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Delivery.BillingDeliveryWorker>>()));
         services.AddScoped<BizConnect.BillingPayment.Application.Insights.IInsightsReader,Persistence.InsightsReader>();

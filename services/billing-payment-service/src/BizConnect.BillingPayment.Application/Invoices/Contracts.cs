@@ -15,10 +15,15 @@ public sealed class MembershipFeeInvoiceRequestV1
     public Guid? PackageVersionId { get; init; }
     public decimal? Amount { get; init; }
     public string? BillingCycle { get; init; }
+    /// <summary>Package promotion applied at purchase: amount off Amount, its name snapshot and Company's promotion id.</summary>
+    public decimal? DiscountAmount { get; init; }
+    public string? DiscountDescription { get; init; }
+    public Guid? PromotionId { get; init; }
 }
 public sealed record InvoiceResultV1(Guid InvoiceId, string InvoiceNumber, Guid TenantId, InvoiceSourceType SourceType, Guid SourceId,
     PayerType PayerType, Guid PayerId, PayeeType PayeeType, Guid? PayeeId, decimal Subtotal, decimal TotalAmount,
-    decimal PaidAmount, InvoiceStatus Status, DateTimeOffset? IssuedAt, DateTimeOffset? DueAt, long Version);
+    decimal PaidAmount, InvoiceStatus Status, DateTimeOffset? IssuedAt, DateTimeOffset? DueAt, long Version,
+    decimal DiscountAmount = 0, string? DiscountDescription = null);
 public sealed record MembershipFeeInvoiceOutcome(bool Created, InvoiceResultV1 Invoice);
 // Immutable Platform price snapshot, accepted only from its independently authenticated service.
 public sealed record PlatformSubscriptionInvoiceRequestV1(Guid SubscriptionId, Guid TenantId, Guid PlanVersionId,

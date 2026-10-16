@@ -42,6 +42,7 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
             Domain.Surveys.SurveyStateException => (409, "Conflict"),
             Domain.Voting.VotingStateException => (409, "Conflict"),
             Domain.Events.EventStateException => (409, "Conflict"),
+            Application.Events.EventPaymentConflictException failure => (409, failure.Code),
             DbUpdateException { InnerException: Npgsql.PostgresException { SqlState: "23505" } } => (409, "Conflict"),
             ExternalDependencyUnavailableException => (503, "External dependency unavailable"),
             _ => (500, "An unexpected error occurred")
@@ -54,7 +55,9 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
             HttpContext = context,
             ProblemDetails = new ProblemDetails { Status = status, Title = title,
                 Extensions = exception is Application.Events.EventQuotaExceededException
-                    ? new Dictionary<string, object?> { ["code"] = "EVENT_QUOTA_EXCEEDED" } : [] }
+                    ? new Dictionary<string, object?> { ["code"] = "EVENT_QUOTA_EXCEEDED" }
+                    : exception is Application.Events.EventPaymentConflictException payment
+                        ? new Dictionary<string, object?> { ["code"] = payment.Code } : [] }
         });
     }
 }

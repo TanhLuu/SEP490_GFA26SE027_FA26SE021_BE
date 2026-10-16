@@ -7,8 +7,10 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict, replace
 from datetime import timedelta
 
+from uuid import uuid4
+
 from sqlalchemy import func, select, text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.db.base import utc_now
 from app.models import AiConversation, AiConversationMessage, AiExecution
@@ -18,6 +20,9 @@ from app.schemas.execution import ContextCitation, ExecutionResult, Message
 from app.services.advisory_support import data_block
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.output_validation import PlainTextOutputValidator, GroundedOutputValidator
+from app.services.assistant_cache import AssistantAnswerCache, CachedAnswer
+from app.services.entitlement import require_entitlement
+from app.services.token_budget import lock_tenant
 
 
 def lock_key(identity):
@@ -73,6 +78,42 @@ class ConversationService:
                 raise ExecutionError(ErrorCode.CONVERSATION_EXPIRED)
         return conversation
 
+    async def reuse(self, request, subject, message, prompt, fingerprint, cached):
+        """Records a cached opening answer as this turn: a zero-token SUCCEEDED execution and both messages, in one commit.
+
+        Returns None when another turn landed first or the idempotency key was claimed meanwhile; the caller then takes
+        the normal path, which resolves both cases."""
+        identity, now = uuid4(), utc_now()
+        try:
+            async with self.database.sessions.begin() as session:
+                # Same admission order as a provider execution, without a token reservation.
+                await lock_tenant(session, request.tenant_id)
+                await require_entitlement(session, request.tenant_id)
+                conversation = await self.owned(session, request.conversation_id, request.tenant_id,
+                    subject, request.external_actor_id, row_lock=True)
+                if await session.scalar(select(func.count()).select_from(AiConversationMessage).where(
+                        AiConversationMessage.conversation_id == conversation.id)):
+                    return None
+                session.add(AiExecution(id=identity, tenant_id=request.tenant_id, capability=prompt.key,
+                    provider_id=None, model_id=None, correlation_id=request.correlation_id, idempotency_key=request.idempotency_key,
+                    request_fingerprint=fingerprint if request.idempotency_key is not None else None,
+                    context_fingerprint=cached.context_fingerprint, retrieved_chunk_count=cached.retrieved_chunk_count,
+                    prompt_key=prompt.key, prompt_version=prompt.version, status="SUCCEEDED", started_at=now,
+                    completed_at=now, input_tokens=0, output_tokens=0, total_tokens=0))
+                await session.flush()
+                for offset, role, value in ((1, "USER", message), (2, "ASSISTANT", cached.content)):
+                    session.add(AiConversationMessage(conversation_id=conversation.id, sequence_number=offset,
+                        role=role, content=value, content_sha256=hashlib.sha256(value.encode()).hexdigest(), execution_id=identity,
+                        citations=[asdict(item) for item in cached.citations] if role == "ASSISTANT" else []))
+                conversation.updated_at = now
+        except IntegrityError:
+            return None
+        except SQLAlchemyError:
+            raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None
+        return ExecutionResult(identity, "SUCCEEDED", None, None, content=cached.content, input_tokens=0,
+            output_tokens=0, total_tokens=0, retrieved_chunk_count=cached.retrieved_chunk_count,
+            history_message_count_used=0, citations=cached.citations)
+
     async def create(self, tenant, subject, actor, expires_at=None):
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)
@@ -103,7 +144,7 @@ class ConversationService:
                     conversation.is_active = False
                     conversation.updated_at = utc_now()
 
-    async def answer(self, request, subject, message, grounded):
+    async def answer(self, request, subject, message, grounded, on_delta=None):
         if subject is None or request.external_actor_id is None:
             raise ExecutionError(ErrorCode.CONVERSATION_INVALID_INPUT)
         if len(message) > self.settings.conversation_message_max_chars:
@@ -140,6 +181,16 @@ class ConversationService:
                 history = (await session.scalars(select(AiConversationMessage).where(
                     AiConversationMessage.conversation_id == request.conversation_id).order_by(
                     AiConversationMessage.sequence_number.desc()).limit(self.settings.conversation_history_max_messages))).all()
+            cache, cache_key = AssistantAnswerCache(self.settings), None
+            if count == 0 and cache.enabled:
+                # Checked before retrieval: a reused opening answer needs no embedding or provider call.
+                async with self.database.sessions() as session:
+                    cache_key = await cache.fingerprint(session, request, message, prompt)
+                cached = cache.get(cache_key)
+                if cached is not None:
+                    reused = await self.reuse(request, subject, message, prompt, fingerprint, cached)
+                    if reused is not None:
+                        return reused
             command = GroundedExecutionRequest(**request.model_dump(exclude={"user_message", "conversation_id", "external_actor_id", "no_evidence_message"}),
                 capability=prompt.key, messages=(Message(role="user", content=data_block("USER", message)),))
             augmented, grounding = await grounded.prepare(command, prompt=prompt)
@@ -176,6 +227,10 @@ class ConversationService:
             result = await grounded.execution.execute(augmented, grounding=grounding, prompt=prompt,
                 request_identity=fingerprint if request.idempotency_key is not None else None,
                 validator=GroundedOutputValidator(PlainTextOutputValidator(min(self.settings.assistant_max_output_chars,
-                    self.settings.conversation_message_max_chars), ErrorCode.ASSISTANT_INVALID_RESPONSE), grounding.retrieved_chunk_count), success_writer=persist_pair)
+                    self.settings.conversation_message_max_chars), ErrorCode.ASSISTANT_INVALID_RESPONSE), grounding.retrieved_chunk_count), success_writer=persist_pair,
+                **({"on_delta": on_delta} if on_delta is not None else {}))
+            if result.status == "SUCCEEDED" and result.content is not None and not result.duplicate:
+                cache.put(cache_key, CachedAnswer(result.content, grounding.citations,
+                    grounding.context_fingerprint, grounding.retrieved_chunk_count))
             return replace(result, history_message_count_used=len(selected),
                 citations=grounding.citations if result.status == "SUCCEEDED" and result.content is not None else ())

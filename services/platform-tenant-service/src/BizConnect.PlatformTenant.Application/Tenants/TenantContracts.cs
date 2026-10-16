@@ -2,15 +2,16 @@ using BizConnect.PlatformTenant.Domain.Enums;
 
 namespace BizConnect.PlatformTenant.Application.Tenants;
 
+/// <summary>Subdomain: the association's portal address on BizConnect, assigned by Super Admin; read-only here.</summary>
 public sealed record TenantProfileResponse(
     string DisplayName,
     string? ShortName,
     string? Description,
-    string? WebsiteUrl,
     string? ContactEmail,
     string? ContactPhone,
     string? AddressText,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    string? Subdomain);
 
 public sealed record TenantBrandingResponse(
     string? LogoObjectKey,
@@ -25,7 +26,6 @@ public sealed record TenantSubscriptionResponse(
     TenantSubscriptionStatus Status,
     DateTimeOffset StartsAt,
     DateTimeOffset EndsAt,
-    bool AutoRenew,
     Guid? BillingInvoiceId,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
@@ -36,7 +36,8 @@ public sealed record TenantStatusHistoryResponse(
     TenantStatus? FromStatus,
     TenantStatus ToStatus,
     Guid? ChangedByAccountId,
-    DateTimeOffset ChangedAt);
+    DateTimeOffset ChangedAt,
+    string? Reason = null);
 
 public sealed record TenantSummaryResponse(
     Guid TenantId,

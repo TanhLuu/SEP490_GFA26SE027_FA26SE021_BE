@@ -75,16 +75,6 @@ public sealed class MembershipBenefitUsageConfiguration : IEntityTypeConfigurati
         MembershipReferenceData.Columns(b);
     }
 }
-public sealed class KnowledgeDocumentCategoryConfiguration : IEntityTypeConfiguration<KnowledgeDocumentCategory>
-{
-    public void Configure(EntityTypeBuilder<KnowledgeDocumentCategory> b)
-    {
-        b.ToTable("KnowledgeDocumentCategory"); b.HasKey(x => x.Code);
-        b.Property(x => x.Code).HasMaxLength(80); b.Property(x => x.Name).HasMaxLength(150).IsRequired();
-        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20); b.Property(x => x.Version).IsConcurrencyToken();
-        MembershipReferenceData.Columns(b); b.HasData(MembershipReferenceData.Read<KnowledgeDocumentCategory>("categories"));
-    }
-}
 public sealed class AssociationKnowledgeDocumentConfiguration : IEntityTypeConfiguration<AssociationKnowledgeDocument>
 {
     public void Configure(EntityTypeBuilder<AssociationKnowledgeDocument> b)
@@ -92,11 +82,10 @@ public sealed class AssociationKnowledgeDocumentConfiguration : IEntityTypeConfi
         b.ToTable("AssociationKnowledgeDocument", t => t.HasCheckConstraint("CK_KnowledgeDocument_status",
             "status IN ('PROCESSING','ACTIVE','FAILED','INACTIVE')"));
         b.HasKey(x => x.DocumentId); b.Property(x => x.DocumentId).ValueGeneratedNever();
-        b.Property(x => x.Title).HasMaxLength(256).IsRequired(); b.Property(x => x.Category).HasMaxLength(80).IsRequired();
+        b.Property(x => x.Title).HasMaxLength(256).IsRequired();
         b.Property(x => x.OriginalFileName).HasMaxLength(255).IsRequired(); b.Property(x => x.DetectedFileType).HasMaxLength(20);
         b.Property(x => x.Status).HasMaxLength(20).IsRequired(); b.Property(x => x.FailureCode).HasMaxLength(100);
         b.Property(x => x.Version).IsConcurrencyToken(); b.HasIndex(x => new { x.TenantId, x.Status });
-        b.HasOne<KnowledgeDocumentCategory>().WithMany().HasForeignKey(x => x.Category).OnDelete(DeleteBehavior.Restrict);
         MembershipReferenceData.Columns(b);
     }
 }

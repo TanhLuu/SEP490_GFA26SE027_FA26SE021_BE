@@ -12,10 +12,6 @@ public sealed class BusinessCardRepository(B2BNetworkingDbContext db) : IBusines
         db.BusinessCards.SingleOrDefaultAsync(x => x.CompanyId == company && x.OwnerAccountId == account && x.BusinessCardId == id, ct);
     public Task<BusinessCard?> ByHashAsync(byte[] hash, CancellationToken ct) =>
         db.BusinessCards.AsNoTracking().SingleOrDefaultAsync(x => x.QrTokenHash == hash, ct);
-    public async Task<bool> SharedMembershipAsync(Guid tenant, Guid scannerCompany, Guid cardCompany, CancellationToken ct) =>
-        await db.Companies.AsNoTracking().AnyAsync(x => x.CompanyId == scannerCompany && x.Status == "ACTIVE", ct) &&
-        await db.Memberships.AsNoTracking().AnyAsync(x => x.TenantId == tenant && x.CompanyId == scannerCompany && x.Status == "ACTIVE", ct) &&
-        await db.Memberships.AsNoTracking().AnyAsync(x => x.TenantId == tenant && x.CompanyId == cardCompany && x.Status == "ACTIVE", ct);
     public void Add(BusinessCard card) => db.BusinessCards.Add(card);
     public async Task<PagedResult<BusinessCardView>> OwnListAsync(Guid company, Guid account, int page, int size, CancellationToken ct)
     {

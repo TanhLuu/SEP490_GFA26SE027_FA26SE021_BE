@@ -73,6 +73,4 @@ public sealed class MembershipDisplayReader(ICompanyStore store)
             ProposedPackageName = x.Invitation.ProposedPackageId is { } id ? names.Packages.GetValueOrDefault(id) : null }).ToArray(),
             page.Page, page.PageSize, page.Total);
     }
-    public async Task<MembershipInvitationView> InvitationAsync(MembershipInvitationView invitation, CancellationToken ct) =>
-        (await InvitationsAsync(new([invitation], 1, 1, 1), ct)).Items[0];
 }

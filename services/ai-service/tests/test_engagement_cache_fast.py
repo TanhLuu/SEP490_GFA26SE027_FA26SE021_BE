@@ -455,3 +455,18 @@ async def test_disabled_reusable_cache_still_supports_exact_idempotent_replay():
     session = Session(scalars=[analysis(body)], entitlement=entitlement())
     result = await EngagementAnalysisService(database(session), forbidden_grounding(), settings).analyze(body)
     assert result.duplicate and len(session.statements) == 1
+
+
+def test_engagement_rationale_must_be_vietnamese():
+    from app.services.output_validation import EngagementAnalysisOutputValidator, looks_vietnamese
+    validator = EngagementAnalysisOutputValidator(3000, vietnamese=True)
+    vietnamese = ("Doanh nghiệp đạt 52,94/100 điểm hoạt động trong 30 ngày. "
+                  "Điểm chủ yếu đến từ khảo sát, check-in sự kiện và kết nối B2B.")
+    assert json.loads(validator.validate(json.dumps({"engagement_level": "MEDIUM", "rationale": vietnamese})))["rationale"] == vietnamese
+    for english in ("Score: 52.94; Risk level: MEDIUM, indicating moderate activity based on available interaction data points.",
+                    "Công ty Minh Phát shows moderate activity based on the supplied interaction data points."):
+        assert not looks_vietnamese(english)
+        with pytest.raises(ExecutionError) as failed:
+            validator.validate(json.dumps({"engagement_level": "MEDIUM", "rationale": english}))
+        assert failed.value.code == ErrorCode.ENGAGEMENT_INVALID_RESPONSE
+    assert EngagementAnalysisOutputValidator(3000).validate(json.dumps({"engagement_level": "LOW", "rationale": "Limited evidence."}))

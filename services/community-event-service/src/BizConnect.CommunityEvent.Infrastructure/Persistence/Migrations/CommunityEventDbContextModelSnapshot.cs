@@ -163,9 +163,22 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("body");
 
+                    b.Property<string>("BodyFormat")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("TEXT")
+                        .HasColumnName("body_format");
+
                     b.Property<Guid?>("CategoryId")
                         .HasColumnType("uuid")
                         .HasColumnName("category_id");
+
+                    b.Property<string>("CoverObjectKey")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("cover_object_key");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -224,39 +237,56 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_articles_status", "status IN ('DRAFT', 'PUBLISHED', 'ARCHIVED')");
 
-                            t.HasCheckConstraint("ck_articles_visibility", "visibility IN ('PUBLIC', 'MEMBERS_ONLY', 'TARGETED')");
+                            t.HasCheckConstraint("ck_articles_visibility", "visibility IN ('PUBLIC', 'MEMBERS_ONLY')");
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Content.ArticleAudience", b =>
+            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Content.ArticleFile", b =>
                 {
-                    b.Property<Guid>("ArticleAudienceId")
+                    b.Property<Guid>("FileId")
                         .HasColumnType("uuid")
-                        .HasColumnName("article_audience_id");
+                        .HasColumnName("file_id");
 
-                    b.Property<Guid>("ArticleId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("article_id");
-
-                    b.Property<Guid>("AudienceId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("audience_id");
-
-                    b.Property<string>("AudienceType")
+                    b.Property<byte[]>("Content")
                         .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("audience_type");
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
 
-                    b.HasKey("ArticleAudienceId");
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("content_type");
 
-                    b.HasIndex("ArticleId", "AudienceType", "AudienceId")
-                        .IsUnique()
-                        .HasDatabaseName("ux_article_audiences_article_type_target");
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
-                    b.ToTable("article_audiences", null, t =>
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("file_name");
+
+                    b.Property<bool>("Retained")
+                        .HasColumnType("boolean")
+                        .HasColumnName("retained");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UploadedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by_account_id");
+
+                    b.HasKey("FileId");
+
+                    b.HasIndex("TenantId", "UploadedByAccountId");
+
+                    b.ToTable("article_files", null, t =>
                         {
-                            t.HasCheckConstraint("ck_article_audiences_type", "audience_type IN ('MEMBERSHIP_PACKAGE', 'COMPANY', 'ACCOUNT')");
+                            t.HasCheckConstraint("ck_article_file_size", "octet_length(content) BETWEEN 4 AND 10485760");
                         });
                 });
 
@@ -305,6 +335,64 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_article_media_type", "media_type IN ('IMAGE', 'FILE', 'VIDEO_LINK')");
                         });
+                });
+
+            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Content.ArticleRead", b =>
+                {
+                    b.Property<Guid>("ArticleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("article_id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("FirstReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_read_at");
+
+                    b.Property<DateTimeOffset>("LastReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_read_at");
+
+                    b.HasKey("ArticleId", "AccountId");
+
+                    b.ToTable("article_reads", (string)null);
+                });
+
+            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Content.ArticleRevision", b =>
+                {
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<Guid>("ArticleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("article_id");
+
+                    b.Property<Guid>("EditedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("edited_by_account_id");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("saved_at");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("RevisionId");
+
+                    b.HasIndex("ArticleId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("article_revisions", (string)null);
                 });
 
             modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Content.ContentCategory", b =>
@@ -449,7 +537,7 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_events_time", "starts_at < ends_at AND (registration_opens_at IS NULL OR registration_opens_at < starts_at) AND (registration_closes_at IS NULL OR registration_closes_at <= starts_at) AND (registration_opens_at IS NULL OR registration_closes_at IS NULL OR registration_opens_at < registration_closes_at)");
 
-                            t.HasCheckConstraint("ck_events_visibility", "visibility IN ('MEMBERS_ONLY','PUBLIC','TARGETED')");
+                            t.HasCheckConstraint("ck_events_visibility", "visibility IN ('MEMBERS_ONLY','PUBLIC')");
                         });
                 });
 
@@ -479,6 +567,10 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("event_id");
 
+                    b.Property<DateTimeOffset?>("HoldExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hold_expires_at");
+
                     b.Property<Guid?>("MembershipId")
                         .HasColumnType("uuid")
                         .HasColumnName("membership_id");
@@ -502,14 +594,15 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("EventId", "AccountId")
                         .IsUnique()
-                        .HasDatabaseName("ux_event_registrations_event_account");
+                        .HasDatabaseName("ux_event_registrations_event_account")
+                        .HasFilter("status <> 'CANCELLED'");
 
                     b.HasIndex("EventId", "Status")
                         .HasDatabaseName("ix_event_registrations_event_status");
 
                     b.ToTable("event_registrations", null, t =>
                         {
-                            t.HasCheckConstraint("ck_event_registration_status", "status IN ('PENDING_PAYMENT','CONFIRMED','CANCELLED','WAITLISTED','REJECTED')");
+                            t.HasCheckConstraint("ck_event_registration_status", "status IN ('PENDING_PAYMENT','CONFIRMED','CANCELLED','WAITLISTED')");
                         });
                 });
 
@@ -655,6 +748,10 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("last_error");
 
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
@@ -688,6 +785,8 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status", "OccurredAt")
                         .HasDatabaseName("ix_outbox_messages_status_occurred_at");
+
+                    b.HasIndex("EventType", "Status", "NextAttemptAt");
 
                     b.ToTable("outbox_messages", null, t =>
                         {
@@ -829,7 +928,7 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
 
                     b.ToTable("survey_audiences", null, t =>
                         {
-                            t.HasCheckConstraint("ck_survey_audience", "(audience_type = 'ALL_MEMBERS' AND audience_id IS NULL) OR (audience_type IN ('MEMBERSHIP_PACKAGE', 'COMPANY') AND audience_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_survey_audience", "(audience_type = 'ALL_MEMBERS' AND audience_id IS NULL) OR (audience_type = 'MEMBERSHIP_PACKAGE' AND audience_id IS NOT NULL)");
                         });
                 });
 
@@ -858,6 +957,21 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                     b.HasIndex("QuestionId");
 
                     b.ToTable("survey_options", (string)null);
+                });
+
+            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Surveys.SurveyParticipation", b =>
+                {
+                    b.Property<Guid>("SurveyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("survey_id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.HasKey("SurveyId", "CompanyId");
+
+                    b.ToTable("survey_participations", (string)null);
                 });
 
             modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Surveys.SurveyQuestion", b =>
@@ -1079,6 +1193,11 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("eligibility_snapshotted_at");
 
+                    b.Property<decimal?>("MinimumTurnoutPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("minimum_turnout_percent");
+
                     b.Property<DateTimeOffset>("OpensAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("opens_at");
@@ -1122,6 +1241,8 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                     b.ToTable("voting_sessions", null, t =>
                         {
                             t.HasCheckConstraint("ck_voting_decision", "(decision_rule IN ('NONE', 'HIGHEST_VOTES', 'SIMPLE_MAJORITY') AND threshold_percent IS NULL) OR (decision_rule = 'SUPERMAJORITY_PERCENT' AND threshold_percent IS NOT NULL AND threshold_percent > 0 AND threshold_percent <= 100)");
+
+                            t.HasCheckConstraint("ck_voting_minimum_turnout", "minimum_turnout_percent IS NULL OR (minimum_turnout_percent > 0 AND minimum_turnout_percent <= 100)");
 
                             t.HasCheckConstraint("ck_voting_status", "status IN ('DRAFT', 'OPEN', 'CLOSED', 'CANCELLED')");
 
@@ -1180,19 +1301,28 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                     b.Navigation("Category");
                 });
 
-            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Content.ArticleAudience", b =>
+            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Content.ArticleMedia", b =>
                 {
                     b.HasOne("BizConnect.CommunityEvent.Domain.Content.Article", null)
-                        .WithMany("Audiences")
+                        .WithMany("Media")
                         .HasForeignKey("ArticleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Content.ArticleMedia", b =>
+            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Content.ArticleRead", b =>
                 {
                     b.HasOne("BizConnect.CommunityEvent.Domain.Content.Article", null)
-                        .WithMany("Media")
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Content.ArticleRevision", b =>
+                {
+                    b.HasOne("BizConnect.CommunityEvent.Domain.Content.Article", null)
+                        .WithMany()
                         .HasForeignKey("ArticleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1264,6 +1394,15 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Surveys.SurveyParticipation", b =>
+                {
+                    b.HasOne("BizConnect.CommunityEvent.Domain.Surveys.Survey", null)
+                        .WithMany()
+                        .HasForeignKey("SurveyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Surveys.SurveyQuestion", b =>
                 {
                     b.HasOne("BizConnect.CommunityEvent.Domain.Surveys.Survey", null)
@@ -1326,8 +1465,6 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Content.Article", b =>
                 {
-                    b.Navigation("Audiences");
-
                     b.Navigation("Media");
                 });
 

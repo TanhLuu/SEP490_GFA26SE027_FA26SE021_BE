@@ -56,7 +56,6 @@ public sealed class TenantFeatureSettingsApiTests
             Assert.True(setting.IsEnabled);
             Assert.Equal((await db.FeatureDefinitions.SingleAsync()).FeatureId,
                 (await db.PlanVersionFeatures.SingleAsync()).FeatureId);
-            Assert.Empty(await db.TenantFeatureOverrides.ToArrayAsync());
             Assert.Single(await db.PlanVersions.ToArrayAsync());
         }
         using var closing = await admin.PostAsJsonAsync($"/api/admin/tenants/{setup.TenantId}/start-closing", new { });
@@ -106,7 +105,7 @@ public sealed class TenantFeatureSettingsApiTests
         var route = $"/api/tenants/{setup.TenantId}";
         (HttpMethod Method, string Path, object? Body, string Permission, HttpStatusCode Expected)[] operations =
         [
-            (HttpMethod.Put, "profile", new UpdateTenantProfileRequest("Updated", null, null, null, null, null, null),
+            (HttpMethod.Put, "profile", new UpdateTenantProfileRequest("Updated", null, null, null, null, null),
                 TenantPermissions.ProfileUpdate, HttpStatusCode.OK),
             (HttpMethod.Put, "branding", new UpdateTenantBrandingRequest(null, null, "#112233", "#445566"),
                 TenantPermissions.BrandingUpdate, HttpStatusCode.OK),

@@ -64,6 +64,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, PlatformServiceAuthentication>(PlatformServiceAuthentication.SchemeName, _ => { });
 builder.Services.AddScoped<BizConnect.IAM.Infrastructure.Integration.PlatformTenantAccessProcessor>();
 builder.Services.AddScoped<BizConnect.IAM.Infrastructure.Integration.AssociationAdministratorProvisioner>();
+builder.Services.AddScoped<BizConnect.IAM.Infrastructure.Integration.AccountHandoverService>();
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, CompanyServiceAuthentication>(CompanyServiceAuthentication.SchemeName, _ => { });
 builder.Services.AddScoped<BizConnect.IAM.Infrastructure.Integration.CompanyOwnerAccessProcessor>();
 builder.Services.AddScoped<BizConnect.IAM.Application.Integration.ICompanyOwnerLookup, BizConnect.IAM.Infrastructure.Persistence.CompanyOwnerLookup>();
@@ -84,7 +85,6 @@ builder.Services.AddOptions<MfaRateLimitOptions>().Bind(builder.Configuration.Ge
     .Validate(x => x.PermitLimit > 0 && x.PermitLimit <= 10000 && x.WindowSeconds > 0 && x.WindowSeconds <= 3600,
         "MFA rate configuration is invalid.").ValidateOnStart();
 
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.IAM.API.Extensions.CommunityLookupAuthentication>(BizConnect.IAM.API.Extensions.CommunityLookupAuthentication.SchemeName, _ => { });
 
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.IAM.API.Extensions.B2BLookupAuthentication>(BizConnect.IAM.API.Extensions.B2BLookupAuthentication.SchemeName, _ => { });
 

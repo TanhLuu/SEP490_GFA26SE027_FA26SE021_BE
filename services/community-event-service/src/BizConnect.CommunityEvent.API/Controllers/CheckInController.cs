@@ -17,7 +17,7 @@ namespace BizConnect.CommunityEvent.API.Controllers;
 
 [ApiController]
 [Route("api/tenants/{tenantId:guid}/events/{eventId:guid}")]
-public sealed class CheckInController(ISender sender) : ControllerBase
+public sealed class CheckInController(ISender sender, BizConnect.CommunityEvent.API.Integration.CommunityParticipantNames names) : ControllerBase
 {
     [HttpPost("registrations/me/checkin-token")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -45,7 +45,13 @@ public sealed class CheckInController(ISender sender) : ControllerBase
     [HttpGet("registrations/me/attendance")]
     public Task<AttendanceDto?> Mine(Guid tenantId, Guid eventId, CancellationToken ct) => sender.Send(new GetMyAttendanceQuery(tenantId, eventId), ct);
     [HttpGet("attendance/registrations")]
-    public Task<PageResult<RegistrationCheckInDto>> Registrations(Guid tenantId, Guid eventId, CancellationToken ct, int page = 1, int pageSize = 20,
-        string? status = null, bool? checkedIn = null, Guid? accountId = null, Guid? companyId = null) =>
-        sender.Send(new GetCheckInRegistrationsQuery(tenantId, eventId, new(page, pageSize), status, checkedIn, accountId, companyId), ct);
+    public async Task<PageResult<RegistrationCheckInDto>> Registrations(Guid tenantId, Guid eventId, CancellationToken ct, int page = 1, int pageSize = 20,
+        string? status = null, bool? checkedIn = null, Guid? accountId = null, Guid? companyId = null)
+    {
+        var result = await sender.Send(new GetCheckInRegistrationsQuery(tenantId, eventId, new(page, pageSize), status, checkedIn, accountId, companyId), ct);
+        var directory = await names.ReadAsync(tenantId, [], result.Items.Select(r => r.CompanyId).Distinct().ToArray(), ct);
+        return result with { Items = result.Items.Select(r => r with {
+            CompanyName = directory.FirstOrDefault(n => n.CompanyId == r.CompanyId)?.CompanyName,
+            AccountName = directory.FirstOrDefault(n => n.AccountId == r.AccountId)?.AccountName }).ToArray() };
+    }
 }

@@ -11,6 +11,7 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/BizConnect.Notification.API/BizConnect.Notification.API.csproj" />
     <ProjectReference Include="../../src/BizConnect.Notification.Domain/BizConnect.Notification.Domain.csproj" />
     <ProjectReference Include="../../src/BizConnect.Notification.Application/BizConnect.Notification.Application.csproj" />
   </ItemGroup>

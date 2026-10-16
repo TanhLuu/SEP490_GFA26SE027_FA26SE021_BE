@@ -79,7 +79,7 @@ public sealed class AccountLifecycleStore(IAMDbContext db, IntegrationContext? i
             .ExecuteUpdateAsync(set => set.SetProperty(x => x.InvalidatedAt, now), ct);
 
     public Task<bool> RecentlyIssuedAsync(Guid id, AccountActionTokenPurpose purpose, DateTimeOffset since, CancellationToken ct)
-        => db.AccountActionTokens.AnyAsync(x => x.AccountId == id && x.Purpose == purpose && x.CreatedAt > since, ct);
+        => db.AccountActionTokens.AnyAsync(x => x.AccountId == id && x.Purpose == purpose && x.CreatedAt > since && x.InvalidatedAt == null && x.ConsumedAt == null, ct);
 
     public async Task RevokeSessionsAsync(Guid id, string reason, DateTimeOffset now, CancellationToken ct)
     {

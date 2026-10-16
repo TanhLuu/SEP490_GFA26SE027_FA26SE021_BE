@@ -29,8 +29,7 @@ class CompanyMembershipProjection:
         for key in ("display_name", "description"):
             if data[key]:
                 data[key] = normalize_match_text(data[key], self.settings, profile=True)
-        for key in ("industries", "capabilities", "products"):
-            data[key] = sorted(set(normalize_match_text(x, self.settings, profile=True) for x in data[key]))
+        data["industries"] = sorted(set(normalize_match_text(x, self.settings, profile=True) for x in data["industries"]))
         profile = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         fingerprint = hashlib.sha256(profile.encode()).hexdigest()
         identity = PREFIX + str(body.company_id)
@@ -98,18 +97,16 @@ class CompanyMembershipProjection:
                     return None
                 result = {"source":"CompanyMembership local projection (advisory, last synchronized state)",
                           "active_member_count":count}
-                for field in ("industries", "capabilities", "products"):
-                    rows = (await session.execute(text(f"""
-                        WITH members AS MATERIALIZED (SELECT profile_text::jsonb AS profile FROM ai_match_candidates WHERE {scope})
-                        SELECT value AS label, count(*) AS count FROM members,
-                        LATERAL jsonb_array_elements_text(profile->'{field}') AS value
-                        GROUP BY value ORDER BY count(*) DESC, value COLLATE "C" LIMIT 20
-                    """), {"tenant":tenant_id})).all()
-                    result[field] = [{"label":label,"count":number} for label, number in rows]
+                rows = (await session.execute(text(f"""
+                    WITH members AS MATERIALIZED (SELECT profile_text::jsonb AS profile FROM ai_match_candidates WHERE {scope})
+                    SELECT value AS label, count(*) AS count FROM members,
+                    LATERAL jsonb_array_elements_text(profile->'industries') AS value
+                    GROUP BY value ORDER BY count(*) DESC, value COLLATE "C" LIMIT 20
+                """), {"tenant":tenant_id})).all()
+                result["industries"] = [{"label":label,"count":number} for label, number in rows]
                 # UTF-8 bound, independent of tenant size. Keep totals; trim least-frequent labels first.
                 while len(json.dumps(result, ensure_ascii=False).encode()) > 6000:
-                    key = max(("industries", "capabilities", "products"), key=lambda k:len(result[k]))
-                    result[key].pop()
+                    result["industries"].pop()
                 return result
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE) from None

@@ -23,7 +23,7 @@ public sealed class OpenVotingSessionCommandHandler(
         draft.EnsureCanOpen();
         // Transient comparison detects an edit during the external call without adding a schema column.
         var original = JsonSerializer.Serialize(VotingDto.From(draft));
-        var resolved = await eligibility.ResolveEligibleMembershipsAsync(tenant, request.ValidatedCopy(), ct);
+        var resolved = await eligibility.ResolveEligibleMembershipsAsync(tenant, request, ct);
         if (resolved is null || resolved.Any(id => id == Guid.Empty)) throw new ExternalDependencyUnavailableException();
         var memberships = resolved.Distinct().ToArray();
         return await repository.WithLockedAsync(tenant, id, s =>

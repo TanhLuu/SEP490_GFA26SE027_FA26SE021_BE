@@ -7,6 +7,12 @@ using System.Text;
 
 namespace BizConnect.InsightsAudit.Infrastructure.Persistence;
 
+public sealed class EngagementRiskSnapshot(InsightsAuditDbContext db) : IEngagementRiskSnapshot
+{
+    public Task<EngagementRiskProjection?> CurrentAsync(Guid tenant, Guid company, CancellationToken ct) =>
+        db.EngagementRisks.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenant && x.CompanyId == company, ct);
+}
+
 public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvider clock) : IEngagementNarrativeJobs
 {
     private DateTimeOffset Now => clock.GetUtcNow();
@@ -82,10 +88,11 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
                 .SetProperty(j => j.AnalysisId, result == null ? (Guid?)null : result.AnalysisId)
                 .SetProperty(j => j.EngagementLevel, result == null ? null : result.EngagementLevel)
                 .SetProperty(j => j.RationaleText, result == null ? null : result.RationaleText)
-                .SetProperty(j => j.Duplicate, result == null ? (bool?)null : result.Duplicate).SetProperty(j => j.ErrorCode, error), ct);
+                .SetProperty(j => j.Duplicate, result == null ? (bool?)null : result.Duplicate).SetProperty(j => j.ErrorCode, error)
+                .SetProperty(j => j.RationaleSource, result == null ? null : result.Source), ct);
     }
 
     private static EngagementNarrativeJobView View(EngagementNarrativeJob job) => new(job.JobId, job.TenantId, job.CompanyId, job.Status,
-        job.RequestedAt, job.StartedAt, job.CompletedAt, job.Status is "QUEUED" or "RUNNING" ? 2 : 0,
-        job.Status == "SUCCEEDED" ? new(job.AnalysisId!.Value, job.EngagementLevel!, job.RationaleText!, job.Duplicate!.Value) : null, job.ErrorCode);
+        job.RequestedAt, job.StartedAt, job.CompletedAt, job.Status is "QUEUED" or "RUNNING" ? 1 : 0,
+        job.Status == "SUCCEEDED" ? new(job.AnalysisId!.Value, job.EngagementLevel!, job.RationaleText!, job.Duplicate!.Value, job.RationaleSource ?? "AI") : null, job.ErrorCode);
 }

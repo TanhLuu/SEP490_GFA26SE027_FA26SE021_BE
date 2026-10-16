@@ -34,7 +34,17 @@ public sealed class PlatformListQueries(PlatformTenantDbContext db) : IPlatformL
         if (tenantId.HasValue) query = query.Where(r => r.TenantId == tenantId);
         var total = await query.CountAsync(ct);
         var items = await query.OrderBy(r => r.SupportRequestId).Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(r => new SupportRequestListItemResponse(r.SupportRequestId, r.TenantId, r.Category, r.Subject, r.Status, r.CreatedAt, r.ResolvedAt)).ToArrayAsync(ct);
+            .Select(r => new SupportRequestListItemResponse(r.SupportRequestId, r.TenantId, r.Category, r.Subject, r.Status, r.CreatedAt, r.ResolvedAt, r.RequesterCompanyId)).ToArrayAsync(ct);
+        return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
+    }
+
+    public async Task<PagedResponse<SupportRequestListItemResponse>> GetCompanySupportRequestsAsync(Guid companyId, int page, int pageSize, CancellationToken ct)
+    {
+        Validate(page, pageSize);
+        var query = db.SupportRequests.AsNoTracking().Where(r => r.RequesterCompanyId == companyId);
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.SupportRequestId).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(r => new SupportRequestListItemResponse(r.SupportRequestId, r.TenantId, r.Category, r.Subject, r.Status, r.CreatedAt, r.ResolvedAt, r.RequesterCompanyId)).ToArrayAsync(ct);
         return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 
@@ -72,7 +82,7 @@ public sealed class PlatformListQueries(PlatformTenantDbContext db) : IPlatformL
                     from branding in colors.DefaultIfEmpty()
                     select new AssociationColorsResponse(tenant.TenantId,
                         branding == null ? null : branding.PrimaryColor,
-                        branding == null ? null : branding.SecondaryColor, profile.DisplayName);
+                        branding == null ? null : branding.SecondaryColor, profile.DisplayName, tenant.Subdomain);
         return await query.SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException("Active association was not found.");
     }

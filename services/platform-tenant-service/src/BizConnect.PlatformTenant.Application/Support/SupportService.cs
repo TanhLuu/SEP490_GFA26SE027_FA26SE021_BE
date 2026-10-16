@@ -8,7 +8,7 @@ public sealed class SupportService(
     ISupportRepository repository,
     ITenantAccessAuthorizer accessAuthorizer,
     ICurrentAccount currentAccount,
-    TimeProvider timeProvider) : ISupportService, ISupportAccessService
+    TimeProvider timeProvider, ISupportConversationRepository conversation) : ISupportService, ISupportAccessService
 {
     public Task<SupportRequestResponse> CreateAsync(Guid tenantId, CreateSupportRequest request, CancellationToken cancellationToken)
     {
@@ -26,16 +26,18 @@ public sealed class SupportService(
     public Task<SupportRequestResponse> CancelAsync(Guid tenantId, Guid requestId, CancellationToken cancellationToken)
     {
         accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.SupportCancel);
-        return repository.CancelAsync(tenantId, requestId, cancellationToken);
+        return conversation.CancelAsync(tenantId, requestId, GetAccountId(), "AA", timeProvider.GetUtcNow(), cancellationToken);
     }
 
     public async Task<SupportRequestResponse> GetByIdAsync(Guid requestId, CancellationToken cancellationToken) =>
         await repository.GetByIdAsync(requestId, cancellationToken)
         ?? throw new NotFoundException($"SupportRequest '{requestId}' was not found.");
 
-    public Task<SupportRequestResponse> StartAsync(Guid requestId, CancellationToken cancellationToken) => repository.StartAsync(requestId, cancellationToken);
-    public Task<SupportRequestResponse> ResolveAsync(Guid requestId, CancellationToken cancellationToken) => repository.ResolveAsync(requestId, timeProvider.GetUtcNow(), cancellationToken);
-    public Task<SupportRequestResponse> CloseAsync(Guid requestId, CancellationToken cancellationToken) => repository.CloseAsync(requestId, cancellationToken);
+    public Task<SupportRequestResponse> StartAsync(Guid requestId, CancellationToken cancellationToken)
+    {
+        if (!currentAccount.IsSuperAdmin) throw new ForbiddenException("Super Admin is required.");
+        return conversation.StartAsync(requestId, GetAccountId(), timeProvider.GetUtcNow(), cancellationToken);
+    }
 
     public Task<SupportAccessGrantResponse> GrantAccessAsync(Guid requestId, CreateSupportAccessGrantRequest request, CancellationToken cancellationToken)
     {

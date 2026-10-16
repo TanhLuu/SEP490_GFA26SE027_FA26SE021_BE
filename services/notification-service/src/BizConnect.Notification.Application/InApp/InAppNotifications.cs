@@ -17,12 +17,22 @@ public static class InAppTopics
     public static readonly IReadOnlyDictionary<string, (string Name, string Producer)> Catalog =
         new Dictionary<string, (string, string)>(StringComparer.Ordinal)
         {
+            ["MEMBERSHIP_STATUS_CHANGED"] = ("Cập nhật tư cách hội viên", "company-membership-service"),
             [MembershipJoinDecision] = ("Kết quả yêu cầu gia nhập", "company-membership-service"),
             [MembershipActivated] = ("Hội viên được kích hoạt", "company-membership-service"),
             [MembershipRenewalDue] = ("Nhắc gia hạn gói hội viên", "company-membership-service"),
             [MembershipExpired] = ("Gói hội viên đã hết hạn", "company-membership-service"),
+            // Platform-level (no tenant): the platform suspended or restored the company itself.
+            ["COMPANY_STATUS_CHANGED"] = ("Trạng thái hoạt động của doanh nghiệp", "company-membership-service"),
             [EventPublished] = ("Sự kiện mới của hiệp hội", "community-event-service"),
+            ["VOTING_OPENED"] = ("Mời tham gia biểu quyết", "community-event-service"),
+            ["VOTING_RESULTS_PUBLISHED"] = ("Đã công bố kết quả biểu quyết", "community-event-service"),
+            ["EVENT_REGISTRATION_UPDATED"] = ("Đăng ký sự kiện đã được cập nhật", "community-event-service"),
+            ["SURVEY_OPENED"] = ("Khảo sát mới của hiệp hội", "community-event-service"),
+            ["ARTICLE_PUBLISHED"] = ("Tin tức mới của hiệp hội", "community-event-service"),
             [MemberEngagementHighRisk] = ("Hội viên có mức hoạt động thấp", "insights-audit-service"),
+            ["TENANT_STATUS_CHANGED"] = ("Trạng thái hoạt động của hiệp hội", "platform-tenant-service"),
+            ["SUPPORT_UPDATED"] = ("Yêu cầu hỗ trợ được cập nhật", "platform-tenant-service"),
         };
 
     /// <summary>Stable topic row id derived from the code, so concurrent first use converges on one row.</summary>
@@ -55,6 +65,7 @@ public interface IInAppNotificationStore
         string producer, InAppNotificationRequest request, DateTimeOffset now, CancellationToken ct);
     Task<InAppNotificationPage> ListAsync(Guid accountId, bool unreadOnly, int page, int pageSize, CancellationToken ct);
     Task<int> UnreadCountAsync(Guid accountId, CancellationToken ct);
+    Task<InAppNotificationView?> GetAsync(Guid accountId, Guid id, CancellationToken ct);
     Task<bool> MarkReadAsync(Guid accountId, Guid notificationId, DateTimeOffset now, CancellationToken ct);
     Task<int> MarkAllReadAsync(Guid accountId, DateTimeOffset now, CancellationToken ct);
 }
@@ -87,6 +98,9 @@ public sealed class InAppNotificationService(IInAppNotificationStore store, IInA
         if (page is < 1 or > 10000 || pageSize is < 1 or > 100) throw new AdminFault(400, "INVALID_PAGINATION");
         return store.ListAsync(accountId, unreadOnly, page, pageSize, ct);
     }
+
+    public async Task<InAppNotificationView> GetAsync(Guid accountId, Guid id, CancellationToken ct) =>
+        await store.GetAsync(accountId, id, ct) ?? throw new AdminFault(404, "NOTIFICATION_NOT_FOUND");
 
     public Task<int> UnreadCountAsync(Guid accountId, CancellationToken ct) => store.UnreadCountAsync(accountId, ct);
 
