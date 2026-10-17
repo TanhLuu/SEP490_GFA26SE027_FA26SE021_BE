@@ -15,3 +15,38 @@ services/company-membership-service/src/BizConnect.CompanyMembership.API/.local/
 **/*firebase-adminsdk*.json
 **/service-account*.json
 **/.push-keys/
+
+# Machine-local tools, runtimes, credentials, uploads and logs
+.local/
+.secrets/
+*.log
+*.pid
+*.pid.lock
+erl_crash.dump
+
+# Python environments and generated caches outside the AI service
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+.coverage.*
+htmlcov/
+
+# Other generated output
+node_modules/
+coverage/
+*.tsbuildinfo
+
+# Environment-specific settings; retain distributable templates
+.env.*
+*.env
+*.env.*
+!.env.example
+!.env.*.example
+!*.env.example
+!*.env.*.example

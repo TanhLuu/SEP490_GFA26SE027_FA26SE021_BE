@@ -185,7 +185,7 @@ public sealed class TenantOperationsApiTests
             new CreatePlanVersionRequest
             {
                 VersionNo = 1,
-                PriceAmount = 100m,
+                PriceAmount = 10000m,
                 BillingPeriod = BillingPeriod.MONTHLY,
                 EffectiveFrom = Now.AddDays(-1),
                 Features = featureEnabled ? [new CreatePlanVersionFeatureRequest(feature.FeatureId)] : [],

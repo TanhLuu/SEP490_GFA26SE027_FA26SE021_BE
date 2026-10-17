@@ -127,6 +127,29 @@ public sealed class PayOsProtocolTests
         if (allowed) Assert.Equal("http", (await runtime.DestinationAsync("client-1", "secret://payos/client-1", default)).ReturnUrl.Scheme);
         else Assert.Equal("PAYOS_CALLBACK_CONFIGURATION_INVALID", (await Assert.ThrowsAsync<BillingException>(() => runtime.DestinationAsync("client-1", "secret://payos/client-1", default))).Code);
     }
+    [Theory]
+    [InlineData("http://abc.localhost:5173", true)]
+    [InlineData("http://localhost:5173", true)]
+    [InlineData("http://abc.localhost:9999", false)]
+    [InlineData("http://abc.localhost.attacker.test:5173", false)]
+    [InlineData("http://a.b.localhost:5173", false)]
+    [InlineData("http://abc.localhost:5173/other-path", false)]
+    [InlineData("http://user@abc.localhost:5173", false)]
+    public async Task BrowserOriginIsRestrictedAndCallbackPathIsServerOwned(string origin, bool allowed)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
+            ["PayOS:ReturnUrl"] = "http://localhost:5173/payment/return",
+            ["PayOS:CancelUrl"] = "http://localhost:5173/payment/cancel",
+            ["PayOS:TenantBaseDomains:0"] = "localhost"
+        }).Build();
+        var runtime = new PayOsRuntime(config, new Host("Development"));
+        var destination = await runtime.DestinationAsync("client-1", "secret://payos/client-1", default);
+        if (!allowed) { Assert.Throws<BillingException>(() => runtime.ForBrowser(destination, origin)); return; }
+        var browser = runtime.ForBrowser(destination, origin);
+        Assert.Equal(new Uri(origin).Host, browser.ReturnUrl.Host);
+        Assert.Equal("/payment/return", browser.ReturnUrl.AbsolutePath);
+        Assert.Equal("/payment/cancel", browser.CancelUrl.AbsolutePath);
+    }
     private sealed class Host(string name) : Microsoft.Extensions.Hosting.IHostEnvironment
     {
         public string EnvironmentName { get; set; } = name;

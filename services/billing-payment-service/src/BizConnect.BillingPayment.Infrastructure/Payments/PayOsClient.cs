@@ -65,7 +65,13 @@ public sealed class PayOsClient(HttpClient http, IPayOsSecretResolver resolver) 
                 break;
             }
         }
-        return new(orderCode, Long(data, "amount"), Long(data, "amountPaid"), Text(data, "status", 30), reference, paidAt);
+        // The signed provider response supplies the link ID; never accept a checkout
+        // destination from callback query parameters or another caller-controlled URL.
+        string? checkout = null;
+        if (data.TryGetProperty("id", out var link) && link.ValueKind == JsonValueKind.String &&
+            link.GetString() is { } id && System.Text.RegularExpressions.Regex.IsMatch(id, "\\A[a-fA-F0-9]{32}\\z"))
+            checkout = "https://pay.payos.vn/web/" + id;
+        return new(orderCode, Long(data, "amount"), Long(data, "amountPaid"), Text(data, "status", 30), reference, paidAt, checkout);
     }
 
     public async Task<PayOsPaymentState> CancelAsync(PayOsDestination destination, long orderCode, CancellationToken ct)
@@ -73,7 +79,7 @@ public sealed class PayOsClient(HttpClient http, IPayOsSecretResolver resolver) 
         var credential = await Credential(destination, ct);
         using var request = new HttpRequestMessage(HttpMethod.Post,
             new Uri(destination.Endpoint, "v2/payment-requests/" + orderCode.ToString(CultureInfo.InvariantCulture) + "/cancel"))
-        { Content = JsonContent.Create(new { cancellationReason = "Event registration cancelled" }) };
+        { Content = JsonContent.Create(new { cancellationReason = "Unpaid purchase cancelled" }) };
         using var response = await Send(request, credential, ct);
         if (Text(response.RootElement, "code", 10) != "00") throw new BillingException(502, "PAYOS_CANCELLATION_NOT_CONFIRMED");
         var data = Data(response.RootElement, credential);

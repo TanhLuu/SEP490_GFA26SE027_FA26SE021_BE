@@ -12,6 +12,26 @@ namespace BizConnect.BillingPayment.Infrastructure.Payments;
 /// </summary>
 public sealed class PayOsRuntime(IConfiguration configuration, IHostEnvironment environment, IMerchantCredentialSource? merchants = null) : IPayOsRuntime
 {
+    public PayOsDestination ForBrowser(PayOsDestination destination, string? origin)
+    {
+        if (string.IsNullOrWhiteSpace(origin)) return destination;
+        if (!Uri.TryCreate(origin, UriKind.Absolute, out var browser) || browser.AbsolutePath != "/" ||
+            browser.Query.Length != 0 || browser.Fragment.Length != 0 || browser.UserInfo.Length != 0 || origin.Any(char.IsControl))
+            throw new BillingException(422, "PAYOS_RETURN_ORIGIN_NOT_ALLOWED");
+        var canonical = destination.ReturnUrl;
+        var exact = browser.GetLeftPart(UriPartial.Authority) == canonical.GetLeftPart(UriPartial.Authority);
+        var configured = configuration.GetSection("PayOS:AllowedWebOrigins").GetChildren()
+            .Any(item => item.Value == browser.GetLeftPart(UriPartial.Authority));
+        var tenant = browser.Scheme == canonical.Scheme && browser.Port == canonical.Port &&
+            configuration.GetSection("PayOS:TenantBaseDomains").GetChildren().Any(item =>
+                !string.IsNullOrWhiteSpace(item.Value) && browser.Host.EndsWith("." + item.Value, StringComparison.OrdinalIgnoreCase) &&
+                !browser.Host[..^(item.Value.Length + 1)].Contains('.'));
+        if (!(exact || configured || tenant) || !(browser.Scheme == "https" || environment.IsDevelopment() &&
+            browser.Scheme == "http" && (browser.IsLoopback || browser.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))))
+            throw new BillingException(422, "PAYOS_RETURN_ORIGIN_NOT_ALLOWED");
+        Uri AtOrigin(Uri callback) => new UriBuilder(callback) { Scheme = browser.Scheme, Host = browser.Host, Port = browser.Port }.Uri;
+        return destination with { ReturnUrl = AtOrigin(destination.ReturnUrl), CancelUrl = AtOrigin(destination.CancelUrl) };
+    }
     public async Task<PayOsDestination> PlatformAsync(CancellationToken ct)
     {
         if (merchants is not null && await merchants.CurrentPlatformAsync(BizConnect.BillingPayment.Domain.Enums.PaymentProvider.PAYOS, ct) is { } stored)

@@ -13,6 +13,9 @@ public static class SubscriptionInvoiceRequest
 
     public static OutboxMessage Create(TenantSubscription subscription, PlanVersion plan, DateTimeOffset now)
     {
+        if (plan.PriceAmount != decimal.Truncate(plan.PriceAmount) || plan.PriceAmount is < 1000 or > 50_000_000)
+            throw new BizConnect.PlatformTenant.Application.Common.ApplicationValidationException(
+                "Số tiền gói phải là số nguyên từ 1.000 đến 50.000.000 đồng để thanh toán qua PayOS.");
         var eventId = Guid.NewGuid();
         var payload = new PlatformSubscriptionInvoiceRequested(eventId, subscription.TenantId,
             subscription.SubscriptionId, plan.PlanVersionId, plan.PriceAmount,

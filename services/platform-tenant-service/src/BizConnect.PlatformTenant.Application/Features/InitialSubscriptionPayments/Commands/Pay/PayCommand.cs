@@ -6,4 +6,4 @@ namespace BizConnect.PlatformTenant.Application.Features.InitialSubscriptionPaym
 
 public sealed record PayCommand(
     Guid RegistrationId,
-    Guid ClientRequestId) : ICommand<JsonElement>;
+    Guid ClientRequestId, string? ReturnOrigin = null) : ICommand<JsonElement>;

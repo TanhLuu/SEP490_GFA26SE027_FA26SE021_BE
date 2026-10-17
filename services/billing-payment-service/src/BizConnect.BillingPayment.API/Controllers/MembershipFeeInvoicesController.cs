@@ -2,6 +2,7 @@ using MediatR;
 using CQRS = BizConnect.BillingPayment.Application.Features;
 using BizConnect.BillingPayment.API.Security;
 using BizConnect.BillingPayment.Application.Invoices;
+using BizConnect.BillingPayment.Application.Payments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,6 +13,13 @@ namespace BizConnect.BillingPayment.API.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class MembershipFeeInvoicesController(IMediator mediator) : ControllerBase
 {
+    [HttpPost("by-source/{sourceId:guid}/cancel")]
+    public async Task<PaymentCancellationView> Cancel(Guid sourceId, [FromQuery] Guid tenantId, CancelMembershipInvoice request, CancellationToken ct)
+    {
+        var detail = await mediator.Send(new CQRS.MembershipFeeInvoices.Queries.BySource.BySourceQuery(sourceId, tenantId), ct);
+        return await mediator.Send(new CQRS.MembershipFeeInvoices.Commands.Cancel.CancelCommand(tenantId, sourceId, request.CompanyId,
+            detail.Invoice.InvoiceId, new(request.ClientRequestId, request.Reason)), ct);
+    }
     [HttpGet("by-source/{sourceId:guid}")]
     public Task<InvoiceDetail> BySource(Guid sourceId, [FromQuery] Guid tenantId, CancellationToken ct) =>
         mediator.Send(new CQRS.MembershipFeeInvoices.Queries.BySource.BySourceQuery(sourceId, tenantId), ct);
@@ -23,3 +31,4 @@ public sealed class MembershipFeeInvoicesController(IMediator mediator) : Contro
             : Ok(outcome.Invoice);
     }
 }
+public sealed record CancelMembershipInvoice(Guid CompanyId, Guid ClientRequestId, string Reason);

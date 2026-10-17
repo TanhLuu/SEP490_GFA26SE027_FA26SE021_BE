@@ -18,6 +18,7 @@ public sealed class JwtBillingCallCredentials(IConfiguration configuration, Time
     {
         BillingCredentialPurpose.ServiceInvoiceCreate => "billing.membership-fee.create",
         BillingCredentialPurpose.ServiceInvoiceRead => "billing.membership-fee.read",
+        BillingCredentialPurpose.ServiceInvoiceCancel => "billing.membership-fee.read billing.membership-fee.cancel",
         _ => throw new BusinessException(503, "BILLING_TRUSTED_AUTHENTICATION_NOT_CONFIGURED")
     };
     public Task<BillingCallCredential> GetAsync(BillingCredentialPurpose purpose, Guid tenantId, CancellationToken ct)

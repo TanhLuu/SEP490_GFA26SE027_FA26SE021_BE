@@ -86,6 +86,7 @@ public static class DependencyInjection
         services.AddScoped<IIamTenantAccessService>(provider => provider.GetRequiredService<PlatformMachineClient>());
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.Integration.ISubscriptionInvoiceCancellation, SubscriptionInvoiceCancellation>();
         services.AddScoped<IPlatformListQueries, PlatformListQueries>();
         services.AddScoped<ITenantActivationRepository, TenantActivationRepository>();
         services.AddScoped<ITenantWorkspaceRepository, TenantWorkspaceRepository>();

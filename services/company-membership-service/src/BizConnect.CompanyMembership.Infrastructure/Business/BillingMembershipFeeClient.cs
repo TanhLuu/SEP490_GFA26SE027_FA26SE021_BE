@@ -157,6 +157,13 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
         catch (HttpRequestException) { throw new BusinessException(503, "BILLING_DEPENDENCY_UNAVAILABLE"); }
         catch (JsonException) { throw new BusinessException(503, "BILLING_INVALID_RESPONSE"); }
     }
+    public async Task CancelAsync(Guid tenantId, Guid obligationId, Guid companyId, string reason, CancellationToken ct)
+    {
+        using var json = await SendRestAsync(HttpMethod.Post,
+            $"/api/internal/billing/membership-fee-invoices/by-source/{obligationId:D}/cancel?tenantId={tenantId:D}", tenantId,
+            BillingCredentialPurpose.ServiceInvoiceCancel, new { CompanyId = companyId, ClientRequestId = obligationId, Reason = reason }, false, ct);
+        if (json is null || json.RootElement.GetProperty("status").GetString() != "VOID") throw Invalid();
+    }
 
     private static BusinessException RpcFailure(RpcException error)
     {

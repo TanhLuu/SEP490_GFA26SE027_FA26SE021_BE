@@ -631,6 +631,11 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("payment_intent_id");
 
+                    b.Property<string>("CheckoutUrl")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("checkout_url");
+
                     b.Property<Guid>("ClientRequestId")
                         .HasColumnType("uuid")
                         .HasColumnName("client_request_id");
@@ -660,10 +665,19 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("payment_channel_id");
 
+                    b.Property<decimal?>("ProviderAmountPaid")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("provider_amount_paid");
+
                     b.Property<string>("ProviderReference")
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("provider_reference");
+
+                    b.Property<string>("ProviderStatus")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("provider_status");
 
                     b.Property<decimal>("RequestedAmount")
                         .HasColumnType("numeric(18,2)")

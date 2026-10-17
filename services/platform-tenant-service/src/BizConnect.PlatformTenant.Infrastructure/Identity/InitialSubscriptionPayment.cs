@@ -11,9 +11,11 @@ namespace BizConnect.PlatformTenant.Infrastructure.Identity;
 public sealed class InitialSubscriptionPayment(PlatformTenantDbContext db, ICurrentAccount actor, PlatformMachineClient billing) : IInitialSubscriptionPayment
 {
     public Task<JsonElement> GetInvoiceAsync(Guid registrationId, CancellationToken ct) => SendAsync(registrationId, null, ct);
-    public Task<JsonElement> CreateIntentAsync(Guid registrationId, Guid clientRequestId, CancellationToken ct) => clientRequestId == Guid.Empty
-        ? throw new ApplicationValidationException("ClientRequestId is required.") : SendAsync(registrationId, clientRequestId, ct);
-    private async Task<JsonElement> SendAsync(Guid registrationId, Guid? requestId, CancellationToken ct)
+    public Task<JsonElement> CreateIntentAsync(Guid registrationId, Guid clientRequestId, CancellationToken ct, string? returnOrigin = null) => clientRequestId == Guid.Empty
+        ? throw new ApplicationValidationException("ClientRequestId is required.") : SendAsync(registrationId, clientRequestId, ct, returnOrigin);
+    public Task<JsonElement> RefreshIntentAsync(Guid registrationId, Guid intentId, CancellationToken ct) => intentId == Guid.Empty
+        ? throw new ApplicationValidationException("PaymentIntentId is required.") : SendAsync(registrationId, null, ct, intentId: intentId);
+    private async Task<JsonElement> SendAsync(Guid registrationId, Guid? requestId, CancellationToken ct, string? returnOrigin = null, Guid? intentId = null)
     {
         if (!actor.IsAuthenticated || actor.AccountId is null) throw new ForbiddenException("Authentication is required.");
         var registration = await db.AssociationRegistrations.AsNoTracking().SingleOrDefaultAsync(r => r.AssociationRegistrationId == registrationId
@@ -27,12 +29,13 @@ public sealed class InitialSubscriptionPayment(PlatformTenantDbContext db, ICurr
             throw new ConflictException("Initial payment is no longer available.");
         var path = $"api/internal/billing/platform-subscription-invoices/by-source/{subscription.SubscriptionId:D}";
         if (requestId is not null) path += "/payment-intents";
+        if (intentId is not null) path += $"/payment-intents/{intentId:D}/refresh";
         path += $"?tenantId={tenant:D}";
         try
         {
-            return await billing.SendAsync("Billing", requestId is null ? HttpMethod.Get : HttpMethod.Post, path, tenant,
-                requestId is null ? "billing.platform-subscription.read" : "billing.platform-subscription.read billing.platform-subscription.pay",
-                requestId is null ? null : new { ClientRequestId = requestId }, ct);
+            return await billing.SendAsync("Billing", requestId is null && intentId is null ? HttpMethod.Get : HttpMethod.Post, path, tenant,
+                requestId is null && intentId is null ? "billing.platform-subscription.read" : "billing.platform-subscription.read billing.platform-subscription.pay",
+                requestId is null ? null : new { ClientRequestId = requestId, ReturnOrigin = returnOrigin, RegistrationId = registrationId }, ct);
         }
         catch (HttpRequestException) { throw new ServiceUnavailableException("Initial billing is temporarily unavailable."); }
     }
