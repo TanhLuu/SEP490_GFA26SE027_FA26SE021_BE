@@ -68,15 +68,26 @@ public sealed class VotingRepository(CommunityEventDbContext db) : IVotingReposi
         if (affected != 1) throw new ConflictException();
         db.Ballots.Add(ballot);
     }
-    public async Task<PageResult<VotingSummary>> ListAsync(Guid tenantId, PageRequest page, Guid? membershipId, DateTimeOffset now, CancellationToken ct)
+    public async Task<PageResult<VotingSummary>> ListAsync(Guid tenantId, PageRequest page, Guid? membershipId, DateTimeOffset now, CancellationToken ct, string? view = null)
     {
         var query = db.VotingSessions.AsNoTracking().Where(s => s.TenantId == tenantId);
         if (membershipId is not null)
             query = query.Where(s => s.Status != "DRAFT" &&
                 db.VoteEligibilities.Any(e => e.VotingSessionId == s.VotingSessionId && e.MembershipId == membershipId));
+        if (membershipId is not null && view == "pending")
+            query = query.Where(s => s.Status == "OPEN" && s.OpensAt <= now && s.ClosesAt > now &&
+                !db.VoteEligibilities.Any(e => e.VotingSessionId == s.VotingSessionId && e.MembershipId == membershipId && db.VoteParticipations.Any(p => p.VoteEligibilityId == e.VoteEligibilityId && p.HasVoted)));
+        if (membershipId is not null && view == "voted")
+            query = query.Where(s => db.VoteEligibilities.Any(e => e.VotingSessionId == s.VotingSessionId && e.MembershipId == membershipId && db.VoteParticipations.Any(p => p.VoteEligibilityId == e.VoteEligibilityId && p.HasVoted)));
+        if (membershipId is not null && view == "closed")
+            query = query.Where(s => s.Status == "CLOSED" || s.Status == "CANCELLED" || s.Status == "OPEN" && s.ClosesAt <= now);
         var total = await query.LongCountAsync(ct);
-        var items = await query.OrderByDescending(s => s.CreatedAt).ThenBy(s => s.VotingSessionId).Skip(page.Offset).Take(page.PageSize)
-            .Select(s => new VotingSummary(s.VotingSessionId, s.Title, s.Status, s.OpensAt, s.ClosesAt)).ToListAsync(ct);
+        var ordered = view == "pending"
+            ? query.OrderBy(s => s.ClosesAt).ThenByDescending(s => s.CreatedAt).ThenBy(s => s.VotingSessionId)
+            : query.OrderByDescending(s => s.CreatedAt).ThenBy(s => s.VotingSessionId);
+        var items = await ordered.Skip(page.Offset).Take(page.PageSize)
+            .Select(s => new VotingSummary(s.VotingSessionId, s.Title, s.Status, s.OpensAt, s.ClosesAt,
+                membershipId != null && db.VoteEligibilities.Any(e => e.VotingSessionId == s.VotingSessionId && e.MembershipId == membershipId && db.VoteParticipations.Any(p => p.VoteEligibilityId == e.VoteEligibilityId && p.HasVoted)))).ToListAsync(ct);
         return new(items, total, page.Page, page.PageSize);
     }
     public async Task<PageResult<VotingParticipant>> ParticipantsAsync(Guid tenant, Guid sessionId, PageRequest page, bool? hasVoted, CancellationToken ct)

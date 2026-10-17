@@ -27,6 +27,12 @@ public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         builder.Property(entity => entity.StatusChangedByAccountId).HasColumnName("status_changed_by_account_id").HasColumnType("uuid");
         builder.Property(entity => entity.Description).HasColumnName("description").HasColumnType("text");
         builder.Property(entity => entity.LogoObjectKey).HasColumnName("logo_object_key").HasColumnType("varchar(500)").HasMaxLength(500);
+        builder.Property(entity => entity.PublicShowDescription).HasColumnName("public_show_description").HasColumnType("boolean").IsRequired().HasDefaultValue(true);
+        builder.Property(entity => entity.PublicShowFoundedDate).HasColumnName("public_show_founded_date").HasColumnType("boolean").IsRequired().HasDefaultValue(true);
+        builder.Property(entity => entity.PublicShowEmail).HasColumnName("public_show_email").HasColumnType("boolean").IsRequired().HasDefaultValue(false);
+        builder.Property(entity => entity.PublicShowPhone).HasColumnName("public_show_phone").HasColumnType("boolean").IsRequired().HasDefaultValue(false);
+        builder.Property(entity => entity.PublicShowAddress).HasColumnName("public_show_address").HasColumnType("boolean").IsRequired().HasDefaultValue(false);
+        builder.Property(entity => entity.PublicShowRepresentative).HasColumnName("public_show_representative").HasColumnType("boolean").IsRequired().HasDefaultValue(false);
         builder.Property(entity => entity.VerifiedAt).HasColumnName("verified_at").HasColumnType("timestamptz");
         builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").HasColumnType("timestamptz").IsRequired();
         builder.Property(entity => entity.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamptz").IsRequired();

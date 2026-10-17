@@ -15,9 +15,9 @@ public sealed record VotingEligibilityRequest;
 public sealed record CastVoteRequest(Guid VotingOptionId);
 public sealed record VoteReceipt(bool Accepted, DateTimeOffset VotedAt);
 public sealed record VotingOptionDto(Guid VotingOptionId, string OptionText, int SortOrder);
-public sealed record VotingSummary(Guid VotingSessionId, string Title, string Status, DateTimeOffset OpensAt, DateTimeOffset ClosesAt);
+public sealed record VotingSummary(Guid VotingSessionId, string Title, string Status, DateTimeOffset OpensAt, DateTimeOffset ClosesAt, bool HasVoted = false);
 public sealed record VotingParticipationDto(Guid VotingSessionId, string Title, string Status, bool Eligible, bool HasVoted,
-    DateTimeOffset OpensAt, DateTimeOffset ClosesAt, IReadOnlyList<VotingOptionDto> Options);
+    DateTimeOffset OpensAt, DateTimeOffset ClosesAt, IReadOnlyList<VotingOptionDto> Options, string? Description = null, string? DecisionRule = null, decimal? ThresholdPercent = null, decimal? MinimumTurnoutPercent = null);
 public sealed record VotingDto(Guid VotingSessionId, Guid TenantId, string Title, string? Description, string Status,
     DateTimeOffset OpensAt, DateTimeOffset ClosesAt, string ResultVisibility, string DecisionRule, decimal? ThresholdPercent,
     DateTimeOffset? EligibilitySnapshottedAt, DateTimeOffset? ClosedAt, DateTimeOffset? PublishedAt,
@@ -73,7 +73,7 @@ public interface IVotingRepository
     void AddSnapshot(IReadOnlyList<VoteEligibility> snapshot);
     Task<VoteParticipation?> ParticipationAsync(Guid sessionId, Guid membershipId, CancellationToken ct);
     Task CastAsync(VotingSession session, Guid membershipId, Guid optionId, DateTimeOffset now, CancellationToken ct);
-    Task<PageResult<VotingSummary>> ListAsync(Guid tenantId, PageRequest page, Guid? membershipId, DateTimeOffset now, CancellationToken ct);
+    Task<PageResult<VotingSummary>> ListAsync(Guid tenantId, PageRequest page, Guid? membershipId, DateTimeOffset now, CancellationToken ct, string? view = null);
     Task<PageResult<VotingParticipant>> ParticipantsAsync(Guid tenant, Guid sessionId, PageRequest page, bool? hasVoted, CancellationToken ct);
     Task<VotingResults> ResultsAsync(VotingSession session, CancellationToken ct);
 }

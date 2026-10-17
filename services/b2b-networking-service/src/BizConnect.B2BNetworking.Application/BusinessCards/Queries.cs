@@ -1,4 +1,5 @@
 using MediatR;
+using BizConnect.B2BNetworking.Domain;
 using BizConnect.B2BNetworking.Application.Networking;
 namespace BizConnect.B2BNetworking.Application.BusinessCards;
 
@@ -12,13 +13,25 @@ public sealed class GetMyBusinessCardsHandler(IBusinessCardRepository repository
         return repository.OwnListAsync(r.CompanyId, account, r.Page, r.PageSize, ct);
     }
 }
-public sealed class BusinessCardResolver(IBusinessCardRepository repository, IClock clock, ICompanyAuthority source, IB2BPackageAccess package)
+public sealed class BusinessCardResolver(IBusinessCardRepository repository, IClock clock, ICompanyAuthority source, IB2BPackageAccess package, IBusinessCardShareTokens? shareTokens = null)
 {
     private static RequestFailure NotFound() => new(404, "BUSINESS_CARD_QR_NOT_FOUND");
     public async Task<BusinessCardQrView> ResolveAsync(string token, CancellationToken ct)
     {
-        if (!BusinessCardTokens.Valid(token)) throw NotFound();
-        var card = await repository.ByHashAsync(BusinessCardTokens.Hash(token), ct);
+        if (string.IsNullOrEmpty(token) || token.Length > 2048) throw NotFound();
+        BusinessCard? card;
+        if (token.StartsWith("bc1.", StringComparison.Ordinal))
+        {
+            var share = shareTokens?.Read(token);
+            if (share is null) throw NotFound();
+            card = await repository.ByIdAsync(share.CardId, ct);
+            if (card is null || !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(card.QrTokenHash, share.Fingerprint)) throw NotFound();
+        }
+        else
+        {
+            if (!BusinessCardTokens.Valid(token)) throw NotFound();
+            card = await repository.ByHashAsync(BusinessCardTokens.Hash(token), ct);
+        }
         if (card is null || !card.IsUsable(clock.UtcNow)) throw NotFound();
         if (!await source.RefreshAsync(card.CompanyId, ct)) throw NotFound();
         await package.RequireCompanyAsync(card.CompanyId, ct);

@@ -55,6 +55,7 @@ try
     Trust(iam, "PlatformServiceAuthentication", platformMachine);
     Trust(billing, "BillingPlatformServiceAuthentication", platformMachine);
     var companyIam = Key(company, "IamCompanyServiceAuthentication", "company-iam");
+    company.Set("IamOwnerProvisioning:Enabled", company.Get("IamOwnerProvisioning:Enabled") ?? "true");
     Trust(iam, "CompanyServiceAuthentication", companyIam);
     Trust(platform, "CompanyQuotaAuthentication", companyIam);
     company.Set("PlatformQuotas:BaseUrl", "http://localhost:5201/");

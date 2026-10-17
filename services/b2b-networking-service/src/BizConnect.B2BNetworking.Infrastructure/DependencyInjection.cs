@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Microsoft.AspNetCore.DataProtection;
 
 namespace BizConnect.B2BNetworking.Infrastructure;
 
@@ -18,6 +19,13 @@ public static class DependencyInjection
             throw new InvalidOperationException("B2B must use its exclusively owned b2b_networking_db.");
         services.AddDbContext<B2BNetworkingDbContext>(options => options.UseNpgsql(connectionString));
         services.AddSingleton<IClock, SystemClock>();
+        var cardKeys = services.AddDataProtection().SetApplicationName("BizConnect.B2BNetworking");
+        if (configuration["BusinessCards:DataProtectionKeysPath"] is { Length: > 0 } cardKeyPath)
+            cardKeys.PersistKeysToFileSystem(new DirectoryInfo(cardKeyPath));
+        services.AddSingleton<Application.BusinessCards.IBusinessCardShareTokens, Integration.BusinessCardShareTokens>();
+        services.AddHttpClient<Application.BusinessCards.IBusinessCardOwnerProfile, Integration.BusinessCardOwnerProfile>(client =>
+            { client.Timeout = TimeSpan.FromSeconds(10); client.MaxResponseContentBufferSize = 65536; })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddScoped<IProjectionRepository, ProjectionRepository>();
         services.AddScoped<IIntegrationEventProcessor, IntegrationEventProcessor>();
         services.AddScoped<ICompanyDirectoryRepository, CompanyDirectoryRepository>();

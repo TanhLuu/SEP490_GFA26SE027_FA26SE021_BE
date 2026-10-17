@@ -27,3 +27,12 @@ Tỷ lệ tham gia tính trên doanh nghiệp đủ điều kiện **hiện tạ
 Khi mở thực tế, outbox `CommunitySurveyOpened` gửi topic `SURVEY_OPENED` cho chủ doanh nghiệp đúng đối tượng. Chạy lại không tạo thông báo trùng. Link chứa tenantId. Thông báo trong ứng dụng dùng SignalR và polling dự phòng, không dùng FCM. Khảo sát này chưa gửi email hoặc nhắc hạn tự động.
 
 Migration `HardenSurveyParticipation`: thêm survey_participations, thu hẹp constraint đối tượng, backfill từ phản hồi không ẩn danh và trigger bảo vệ RATING. Migration dừng nếu còn đối tượng COMPANY, khảo sát ẩn danh OPEN đã có phản hồi, hoặc điểm cũ không hợp lệ; không tự mở rộng đối tượng hoặc sửa nội dung phản hồi cũ.
+
+
+## Business: bộ lọc hoạt động (17/10/2026)
+
+GET `/api/tenants/{tenant}/surveys/available` nhận thêm `view=pending|submitted` (không bắt buộc). Bỏ view giữ hành vi cũ: khảo sát đang mở đủ điều kiện.
+- `pending`: đang mở trong thời gian nhận trả lời và doanh nghiệp chưa gửi.
+- `submitted`: khảo sát OPEN/CLOSED mà doanh nghiệp đã gửi, gồm khảo sát đã đóng. Vẫn xác minh doanh nghiệp/hội viên và đối tượng hiện tại; không mở dữ liệu doanh nghiệp khác. Không đòi mua lại tính năng SURVEYS chỉ để xem xác nhận lịch sử.
+- Bộ lọc áp dụng tại SQL trước COUNT và phân trang. `SurveySummary.questionCount` bổ sung số câu hỏi. Không có phản hồi, lựa chọn, tài khoản hay thời gian gửi được thêm vào bảng participation ẩn danh.
+- View lạ trả 400; không rơi về danh sách tất cả. Không thay schema/migration.

@@ -18,7 +18,7 @@ public sealed record EventDto(Guid EventId, Guid TenantId, string Title, string?
         e.Schedule.OrderBy(i => i.SortOrder).ThenBy(i => i.StartsAt).ThenBy(i => i.ScheduleItemId)
             .Select(i => new EventScheduleDto(i.ScheduleItemId, i.Title, i.Description, i.StartsAt, i.EndsAt, i.SortOrder)).ToArray());
 }
-public sealed record EventSummary(Guid EventId, string Title, string Visibility, string Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool PaymentRequired);
+public sealed record EventSummary(Guid EventId, string Title, string Visibility, string Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool PaymentRequired, string? VenueName = null, string? AddressText = null, string? RegistrationStatus = null);
 public sealed record EventRegistrationDto(Guid RegistrationId, Guid EventId, Guid AccountId, Guid CompanyId, Guid? MembershipId,
     string Status, DateTimeOffset RegisteredAt, DateTimeOffset? CancelledAt, Guid? BillingInvoiceId, long Version, DateTimeOffset? HoldExpiresAt = null, string? CompanyName = null, string? AccountName = null)
 {
@@ -33,7 +33,7 @@ public interface IEventRepository
     void MarkEventChanged(Event e);
     Task<Event?> FindAsync(Guid tenant, Guid id, CancellationToken ct);
     Task<T> WithLockedAsync<T>(Guid tenant, Guid id, Func<Event, Task<T>> action, CancellationToken ct);
-    Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct);
+    Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct, string? view = null);
     Task<EventRegistration?> RegistrationAsync(Guid eventId, Guid account, CancellationToken ct);
     Task<EventRegistration?> RegistrationByIdAsync(Guid eventId, Guid registration, CancellationToken ct);
     Task<IReadOnlyList<EventRegistration>> LifecycleRegistrationsAsync(Guid eventId, CancellationToken ct);

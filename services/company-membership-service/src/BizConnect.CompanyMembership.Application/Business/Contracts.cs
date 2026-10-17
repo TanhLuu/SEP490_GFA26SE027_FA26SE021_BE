@@ -18,12 +18,13 @@ public static class Rules
         Require(expected is >= 0, 400, "VERSION_REQUIRED");
         Require(actual == expected, 409, "CONCURRENCY_CONFLICT");
     }
+    // Legacy REJECTED dossiers can still be corrected; new reviews only approve or request supplementation.
     public static bool Editable(BusinessRegistrationStatus status) => status is BusinessRegistrationStatus.DRAFT or BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.REJECTED;
     public static bool Transition(BusinessRegistrationStatus from, BusinessRegistrationStatus to) => (from, to) switch
     {
         (BusinessRegistrationStatus.DRAFT, BusinessRegistrationStatus.SUBMITTED) => true,
         (BusinessRegistrationStatus.SUBMITTED, BusinessRegistrationStatus.UNDER_REVIEW) => true,
-        (BusinessRegistrationStatus.UNDER_REVIEW, BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.APPROVED or BusinessRegistrationStatus.REJECTED) => true,
+        (BusinessRegistrationStatus.UNDER_REVIEW, BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.APPROVED) => true,
         (BusinessRegistrationStatus.NEED_MORE_INFO, BusinessRegistrationStatus.SUBMITTED) => true,
         (BusinessRegistrationStatus.REJECTED, BusinessRegistrationStatus.SUBMITTED) => true,
         _ => false
@@ -77,22 +78,32 @@ public interface ICompanyStore
 public class VersionCommand { [Required, Range(0, long.MaxValue)] public long? Version { get; init; } }
 public class ProfileFields
 {
-    [Required, StringLength(255)] public string DisplayName { get; init; } = "";
-    [EmailAddress, StringLength(320)] public string? Email { get; init; }
-    [StringLength(50)] public string? Phone { get; init; }
-    [StringLength(500)] public string? Address { get; init; }
-    public DateOnly? FoundedDate { get; init; }
-    [StringLength(4000)] public string? Description { get; init; }
+    [Required, StringLength(255, MinimumLength = 2)] public string DisplayName { get; init; } = "";
+    [Required, EmailAddress, StringLength(320)] public string? Email { get; init; }
+    [Required, StringLength(50)] public string? Phone { get; init; }
+    [Required, StringLength(500, MinimumLength = 5)] public string? Address { get; init; }
+    [Required] public DateOnly? FoundedDate { get; init; }
+    [Required, StringLength(4000, MinimumLength = 10)] public string? Description { get; init; }
     [StringLength(500)] public string? LogoObjectKey { get; init; }
 }
 public sealed class RegistrationInput : ProfileFields
 {
     [Required, StringLength(50)] public string TaxId { get; init; } = "";
-    [Required, StringLength(255)] public string LegalName { get; init; } = "";
+    [Required, StringLength(255, MinimumLength = 2)] public string LegalName { get; init; } = "";
     public long? Version { get; init; }
     public long? CompanyVersion { get; init; }
+    [MaxLength(20)] public Guid[]? IndustryIds { get; init; }
 }
 public sealed class ProfileInput : ProfileFields { [Required, Range(0, long.MaxValue)] public long? Version { get; init; } }
+public sealed class PublicProfileSettingsInput : VersionCommand
+{
+    [Required] public bool? ShowDescription { get; init; }
+    [Required] public bool? ShowFoundedDate { get; init; }
+    [Required] public bool? ShowEmail { get; init; }
+    [Required] public bool? ShowPhone { get; init; }
+    [Required] public bool? ShowAddress { get; init; }
+    public bool ShowRepresentative { get; init; }
+}
 public sealed class ReviewCommand : VersionCommand { [StringLength(2000)] public string? Reason { get; init; } }
 public sealed class DocumentInput : VersionCommand
 {
@@ -102,7 +113,7 @@ public sealed class DocumentInput : VersionCommand
     [Required, StringLength(120)] public string ContentType { get; init; } = "";
     [Required, RegularExpression("^[a-fA-F0-9]{64}$")] public string ChecksumSha256 { get; init; } = "";
 }
-public sealed record RegistrationView(BusinessRegistration Registration, Company Company);
+public sealed record RegistrationView(BusinessRegistration Registration, Company Company, IReadOnlyList<IndustryView>? Industries = null);
 public sealed record RegistrationItem(Guid RegistrationId, Guid CompanyId, string LegalName, string DisplayName,
     BusinessRegistrationStatus Status, DateTimeOffset? SubmittedAt, DateTimeOffset CreatedAt);
 public sealed record RegistrationPage(IReadOnlyList<RegistrationItem> Items, int Page, int PageSize, int Total);
@@ -125,7 +136,14 @@ public sealed record AdminCompanyDetail(OwnerProfile Profile, Guid? Registration
 /// Relationship with the association: MEMBER (current membership), INVITED (open invitation) or null.</summary>
 public sealed record CompanyLookupItem(Guid CompanyId, string DisplayName, string? OwnerEmail = null, string? Relationship = null);
 public sealed record IndustryView(Guid IndustryId, string Code, string Name);
-public sealed record OwnerProfile(Company Company, IReadOnlyList<IndustryView> Industries);
-public sealed record PublicCompany(Guid CompanyId, string DisplayName, DateOnly? FoundedDate,
-    string? Description, string? LogoObjectKey);
+public sealed record OwnerProfile(Company Company, IReadOnlyList<IndustryView> Industries, Guid? RegistrationId = null);
+public sealed record PublicCompany(Guid CompanyId, string DisplayName,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] DateOnly? FoundedDate,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Description,
+    string? LogoObjectKey,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Email = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Phone = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Address = null,
+    bool Verified = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? RepresentativeName = null);
 public sealed record PublicProfile(PublicCompany Company, IReadOnlyList<IndustryView> Industries);

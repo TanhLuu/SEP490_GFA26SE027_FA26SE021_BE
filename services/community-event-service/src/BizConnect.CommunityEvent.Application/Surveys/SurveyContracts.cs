@@ -27,7 +27,7 @@ public sealed record SurveyDto(Guid SurveyId, Guid TenantId, string Title, strin
 public sealed record SurveyParticipationDto(Guid SurveyId, string Title, string? Description, bool AnonymousResponse,
     DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, IReadOnlyList<SurveyQuestionDto> Questions, bool AlreadySubmitted = false);
 public sealed record SurveySummary(Guid SurveyId, Guid TenantId, string Title, string Status, bool AnonymousResponse,
-    DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, DateTimeOffset CreatedAt, bool AlreadySubmitted = false);
+    DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, DateTimeOffset CreatedAt, bool AlreadySubmitted = false, int QuestionCount = 0);
 public sealed record SurveySubmissionReceipt(Guid? ResponseId, DateTimeOffset? SubmittedAt, bool AlreadySubmitted = false);
 public sealed record SurveyOptionResult(Guid OptionId, string OptionText, long Count, decimal? Percentage);
 public sealed record SurveyQuestionResult(Guid QuestionId, string QuestionText, string QuestionType,
@@ -57,6 +57,6 @@ public interface ISurveyRepository
     void AnnounceOpened(Survey survey, DateTimeOffset now);
     Task<PageResult<SurveyTextAnswer>> TextAnswersAsync(Survey survey, Guid questionId, PageRequest page, CancellationToken ct);
     Task<PageResult<SurveySummary>> ListAsync(Guid tenantId, PageRequest page, string? status,
-        ContentReaderContext? reader, DateTimeOffset now, CancellationToken ct);
+        ContentReaderContext? reader, DateTimeOffset now, CancellationToken ct, string? view = null);
     Task<SurveyResults> ResultsAsync(Survey survey, CancellationToken ct, IReadOnlyList<Guid>? eligible = null);
 }

@@ -30,10 +30,10 @@ public sealed class InvitationWorkflowTests(PostgreSqlFixture fixture)
         var invitation = await Invite(api, s); var id = invitation.Invitation.InvitationId;
         var accepted = await api.PostAsync<InvitationAcceptanceView>(Business(s) + "/" + id + "/accept", new { }, s.Owner);
         var app = accepted.Application.Application;
-        Assert.Equal(id, app.InvitationId); Assert.Equal(MembershipApplicationStatus.DRAFT, app.Status);
+        Assert.Equal(id, app.InvitationId); Assert.Equal(MembershipApplicationStatus.SUBMITTED, app.Status);
         Assert.Equal(BusinessRegistrationStatus.APPROVED, accepted.Application.ApprovedBusinessRegistration!.Status);
         Assert.NotNull(accepted.Application.ApprovedBusinessRegistration);
-        var submitted = await api.PostAsync<MembershipApplicationView>(MembershipScenario.Application(app.ApplicationId) + "/submit", new { version = app.Version }, s.Owner);
+        var submitted = accepted.Application;
         var rejected = await api.PostAsync<MembershipApplicationView>(s.Review(app.ApplicationId) + "/reject", new { version = submitted.Application.Version, reason = "Membership criteria" }, s.Admin);
         Assert.Equal(id, rejected.Application.InvitationId); Assert.Equal(CompanyStatus.ACTIVE, rejected.Company.Status);
         await using var db = database.OpenContext(); Assert.Empty(await db.Memberships.ToArrayAsync());
@@ -64,10 +64,10 @@ public sealed class InvitationWorkflowTests(PostgreSqlFixture fixture)
         var first = await Invite(api, s); var second = await Invite(api, s, expiry: DateTimeOffset.UtcNow.AddHours(1));
         Assert.Null(first.Invitation.ProposedPackageId); Assert.Null(first.Invitation.ExpiresAt);
         Assert.NotNull(second.Invitation.ExpiresAt); Assert.NotEqual(first.Invitation.InvitationId, second.Invitation.InvitationId);
-        var accepted = await api.PostAsync<InvitationAcceptanceView>(Business(s) + "/" + first.Invitation.InvitationId + "/accept", new { }, s.Owner);
+        await api.SendAsync(HttpMethod.Post, Business(s) + "/" + first.Invitation.InvitationId + "/accept", new { }, s.Owner, HttpStatusCode.Conflict);
         await using var verify = database.OpenContext();
         Assert.Equal(MembershipInvitationStatus.ACCEPTED, (await verify.MembershipInvitations.SingleAsync(x => x.InvitationId == packageInvitation.Invitation.InvitationId)).Status);
-        Assert.Equal(2, await verify.MembershipApplications.CountAsync()); Assert.Empty(await verify.Memberships.ToArrayAsync());
+        Assert.Equal(1, await verify.MembershipApplications.CountAsync()); Assert.Empty(await verify.Memberships.ToArrayAsync());
     }
 
     // Assertion step composed by a named risk workflow; not independently discovered.
@@ -113,6 +113,7 @@ public sealed class InvitationWorkflowTests(PostgreSqlFixture fixture)
         var s = await Arrange(database, api); var invitation = await Invite(api, s); var id = invitation.Invitation.InvitationId;
         Assert.Single((await api.GetAsync<MembershipPage<MembershipInvitationView>>(Association(s), s.Admin)).Items);
         Assert.Single((await api.GetAsync<MembershipPage<MembershipInvitationView>>(Business(s), s.Owner)).Items);
+        Assert.Empty((await api.GetAsync<MembershipPage<MembershipInvitationView>>("/api/companies/" + s.OtherCompany.CompanyId + "/membership-invitations", s.OtherOwner)).Items);
         foreach (var token in new[] { s.SuperAdmin, s.Custom, s.Owner })
         {
             await api.SendAsync(HttpMethod.Get, Association(s), null, token, HttpStatusCode.Forbidden);
@@ -163,6 +164,12 @@ public sealed class InvitationWorkflowTests(PostgreSqlFixture fixture)
             Assert.Equal(MembershipInvitationStatus.ACCEPTED, (await db.MembershipInvitations.SingleAsync()).Status);
             var app = Assert.Single(await db.MembershipApplications.ToArrayAsync()); Assert.Equal(id, app.InvitationId);
             Assert.Empty(await db.Memberships.ToArrayAsync());
+        }
+        await using (var cleanup = database.OpenContext())
+        {
+            var previous = await cleanup.MembershipApplications.SingleAsync();
+            previous.Status = MembershipApplicationStatus.REJECTED;
+            await cleanup.SaveChangesAsync();
         }
         invitation = await Invite(api, s); id = invitation.Invitation.InvitationId;
         results = await Task.WhenAll(Send(Business(s) + "/" + id + "/accept", s.Owner), Send(Association(s) + "/" + id + "/cancel", s.Admin));

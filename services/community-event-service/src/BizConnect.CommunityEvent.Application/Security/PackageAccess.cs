@@ -34,6 +34,7 @@ public sealed class PackageAccessBehavior<TRequest, TResponse>(ICurrentActor act
         if (tenant is null || tenant == Guid.Empty || actor.TenantId != tenant) throw new ForbiddenException();
         var surveyRead = ns.Contains(".Surveys.Queries.", StringComparison.Ordinal) &&
             type.Name is "GetSurveysQuery" or "GetSurveyQuery" or "GetSurveyResultsQuery" or "GetSurveyTextAnswersQuery";
+        surveyRead = surveyRead || request is BizConnect.CommunityEvent.Application.Surveys.Queries.GetAvailableSurveys.GetAvailableSurveysQuery { View: "submitted" };
         if (!surveyRead) await policy.RequireAsync(tenant.Value, code, ct);
         if (planning) await policy.RequireAsync(tenant.Value, "AI_ACCESS", ct);
         return await next();

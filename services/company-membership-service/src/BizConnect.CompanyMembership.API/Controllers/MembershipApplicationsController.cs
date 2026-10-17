@@ -17,7 +17,7 @@ namespace BizConnect.CompanyMembership.API.Controllers;
 
 [ApiController, Authorize, Route("api/companies/{companyId:guid}"), RequestSizeLimit(65536)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class CompanyMembershipIntakeController(IMediator mediator) : ControllerBase
+public sealed class CompanyMembershipIntakeController(IMediator mediator, MembershipApplicationService applications) : ControllerBase
 {
     /// <summary>The company's own join applications (all associations), newest first.</summary>
     [HttpGet("membership-applications")]
@@ -27,6 +27,8 @@ public sealed class CompanyMembershipIntakeController(IMediator mediator) : Cont
         var result = await mediator.Send(new ListCompanyApplicationsQuery(companyId, status, page, pageSize), ct);
         return new(result.Items.Select(x => new MembershipApplicationSummary(x, null)).ToArray(), result.Page, result.PageSize, result.Total);
     }
+    [HttpGet("association-relationships")]
+    public Task<IReadOnlyList<AssociationRelationship>> Relationships(Guid companyId, CancellationToken ct) => applications.RelationshipsAsync(companyId, ct);
     [HttpGet("associations/{tenantId:guid}/membership-options")]
     public Task<MembershipOptions> Options(Guid companyId, Guid tenantId, CancellationToken ct) => mediator.Send(new GetMembershipOptionsQuery(companyId, tenantId), ct);
     [HttpPost("membership-applications")] public async Task<ActionResult<MembershipApplicationView>> Create(Guid companyId, ApplicationCreateInput input, CancellationToken ct)

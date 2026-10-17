@@ -65,10 +65,14 @@ public static class DependencyInjection
             new Business.IamCompanyOwnerClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 16384 },
             provider.GetRequiredService<Business.JwtIamCompanyOwnerCredentials>(), configuration));
-        services.AddScoped<Application.Business.ICompanyOwnerLookup>(provider =>
+        services.AddScoped<Business.IamCompanyOwnerLookup>(provider =>
             new Business.IamCompanyOwnerLookup(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 262144 },
             provider.GetRequiredService<Business.JwtIamCompanyOwnerCredentials>(), configuration));
+        services.AddScoped<Application.Business.ICompanyOwnerLookup>(provider =>
+            provider.GetRequiredService<Business.IamCompanyOwnerLookup>());
+        services.AddScoped<Application.Business.ICompanyRepresentativeLookup>(provider =>
+            provider.GetRequiredService<Business.IamCompanyOwnerLookup>());
         services.AddScoped<Application.Business.IMembershipInvitationEmail>(provider =>
             new Business.NotificationMembershipInvitationClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 16384 }, configuration,

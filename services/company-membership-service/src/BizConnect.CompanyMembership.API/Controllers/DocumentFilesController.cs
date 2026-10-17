@@ -20,12 +20,22 @@ public sealed class DocumentFilesController(IMediator mediator) : ControllerBase
         using var content = form.File.OpenReadStream();
         return StatusCode(201, await mediator.Send(new UploadRegistrationDocument(id, form.Version, form.DocumentType, form.File.FileName, form.File.ContentType, content), ct));
     }
+    [HttpDelete("api/business-registrations/{id:guid}/documents/{documentId:guid}")]
+    public async Task<IActionResult> RegistrationDelete(Guid id, Guid documentId, [FromBody] Application.Business.VersionCommand input, CancellationToken ct)
+    {
+        await mediator.Send(new DeleteRegistrationDocument(id, documentId, input), ct);
+        return NoContent();
+    }
     [HttpGet("api/business-registrations/{id:guid}/documents/{documentId:guid}/download")]
     public async Task<IActionResult> RegistrationDownload(Guid id, Guid documentId, CancellationToken ct) => Download(await mediator.Send(new DownloadRegistrationDocument(id, documentId, false), ct));
+    [HttpGet("api/business-registrations/{id:guid}/documents/{documentId:guid}/view")]
+    public async Task<IActionResult> RegistrationView(Guid id, Guid documentId, CancellationToken ct) =>
+        Preview(await mediator.Send(new DownloadRegistrationDocument(id, documentId, false), ct));
     [HttpGet("api/admin/business-registrations/{id:guid}/documents/{documentId:guid}/view")]
-    public async Task<IActionResult> RegistrationAdminView(Guid id, Guid documentId, CancellationToken ct)
+    public async Task<IActionResult> RegistrationAdminView(Guid id, Guid documentId, CancellationToken ct) =>
+        Preview(await mediator.Send(new DownloadRegistrationDocument(id, documentId, true), ct));
+    private FileContentResult Preview(Application.Business.DocumentDownload file)
     {
-        var file = await mediator.Send(new DownloadRegistrationDocument(id, documentId, true), ct);
         Application.Business.Rules.Require(file.ContentType is "application/pdf" or "image/png" or "image/jpeg" or "image/webp", 415, "DOCUMENT_PREVIEW_UNSUPPORTED");
         Response.Headers["X-Content-Type-Options"] = "nosniff";
         Response.Headers["Content-Disposition"] = "inline";

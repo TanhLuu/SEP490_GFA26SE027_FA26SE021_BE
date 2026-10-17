@@ -6,6 +6,8 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Configurations
 
 public sealed class BusinessRegistrationConfiguration : IEntityTypeConfiguration<BusinessRegistration>
 {
+    public const string ApplicantAccountIndex = "UX_BusinessRegistration_ApplicantAccount";
+
     public void Configure(EntityTypeBuilder<BusinessRegistration> builder)
     {
         builder.ToTable("BusinessRegistration", table =>
@@ -13,6 +15,7 @@ public sealed class BusinessRegistrationConfiguration : IEntityTypeConfiguration
             table.HasCheckConstraint("CK_BusinessRegistration_status", "\"status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED')");
         });
         builder.HasKey(entity => entity.RegistrationId);
+        builder.HasIndex(entity => entity.ApplicantAccountId).HasDatabaseName(ApplicantAccountIndex).IsUnique();
         builder.Property(entity => entity.RegistrationId).HasColumnName("registration_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();
         builder.Property(entity => entity.ApplicantAccountId).HasColumnName("applicant_account_id").HasColumnType("uuid").IsRequired();
         builder.Property(entity => entity.CompanyId).HasColumnName("company_id").HasColumnType("uuid").IsRequired();

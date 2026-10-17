@@ -3,7 +3,7 @@ using BizConnect.CompanyMembership.Domain.Enums;
 
 namespace BizConnect.CompanyMembership.Application.Business;
 
-public sealed class CompanyProfileService(ICompanyStore store, IBusinessActor actor, TimeProvider clock)
+public sealed class CompanyProfileService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, ICompanyRepresentativeLookup? representatives = null)
 {
     private async Task<Company> LoadAsync(Guid id, bool owner, CancellationToken ct, bool read = false)
     {
@@ -30,7 +30,15 @@ public sealed class CompanyProfileService(ICompanyStore store, IBusinessActor ac
             : store.TransactionAsync(ApplyAsync, ct);
     }
     private static T Found<T>(T? entity) where T : class => entity ?? throw new BusinessException(404, "PROFILE_RESOURCE_NOT_FOUND");
-    public async Task<OwnerProfile> GetAsync(Guid id, CancellationToken ct) => await ProjectAsync(await LoadAsync(id, true, ct, read: true), ct);
+    public async Task<OwnerProfile> GetAsync(Guid id, CancellationToken ct)
+    {
+        var company = await LoadAsync(id, true, ct, read: true);
+        // The dossier remains applicant-scoped, even when a company owner changes later.
+        var registration = (await store.ListAsync<BusinessRegistration>(x => x.CompanyId == id &&
+            x.ApplicantAccountId == actor.AccountId && x.Status == BusinessRegistrationStatus.APPROVED, ct))
+            .OrderByDescending(x => x.ReviewedAt).ThenByDescending(x => x.RegistrationId).FirstOrDefault();
+        return new(company, await IndustryViewsAsync(id, ct), registration?.RegistrationId);
+    }
     /// <summary>SA directory of verified companies, whatever their later status (suspended/deactivated stay listed).</summary>
     public async Task<AdminCompanyPage> AdminListAsync(CompanyStatus? status, string? search, int page, int pageSize, CancellationToken ct)
     {
@@ -65,14 +73,44 @@ public sealed class CompanyProfileService(ICompanyStore store, IBusinessActor ac
     {
         var company = await LoadAsync(id, false, ct);
         Rules.Require(company.Status == CompanyStatus.ACTIVE, 404, "PUBLIC_PROFILE_NOT_FOUND");
-        // Public identity only. Contact and legal-account details remain in authorized profiles.
-        return new(new(company.CompanyId, company.DisplayName, company.FoundedDate, company.Description, company.LogoObjectKey),
-            await IndustryViewsAsync(id, ct));
+        string? representative = null;
+        if (company.PublicShowRepresentative && representatives is not null)
+        {
+            try { representative = await representatives.NameAsync(id, ct); }
+            catch (BusinessException error) when (error.Status == 503) { /* An unavailable identity service must never expose a guessed or stale name. */ }
+        }
+        // Return only the company's explicitly public fields; legal/account data never enters this DTO.
+        return new(new(company.CompanyId, company.DisplayName,
+            company.PublicShowFoundedDate ? company.FoundedDate : null,
+            company.PublicShowDescription ? company.Description : null,
+            company.LogoObjectKey,
+            company.PublicShowEmail ? company.Email : null,
+            company.PublicShowPhone ? company.Phone : null,
+            company.PublicShowAddress ? company.Address : null, company.VerifiedAt is not null, representative), await IndustryViewsAsync(id, ct));
     }
+    public Task<Company> UpdatePublicSettingsAsync(Guid id, PublicProfileSettingsInput input, CancellationToken ct) => WriteAsync(id, input.Version, async () =>
+    {
+        Rules.Require(input.ShowDescription.HasValue && input.ShowFoundedDate.HasValue && input.ShowEmail.HasValue &&
+            input.ShowPhone.HasValue && input.ShowAddress.HasValue, 400, "PUBLIC_PROFILE_SETTINGS_REQUIRED");
+        var company = Found(await store.FindAsync<Company>(x => x.CompanyId == id, ct));
+        Rules.Require(!(input.ShowDescription == true && string.IsNullOrWhiteSpace(company.Description)) &&
+            !(input.ShowFoundedDate == true && company.FoundedDate is null) &&
+            !(input.ShowEmail == true && string.IsNullOrWhiteSpace(company.Email)) &&
+            !(input.ShowPhone == true && string.IsNullOrWhiteSpace(company.Phone)) &&
+            !(input.ShowAddress == true && string.IsNullOrWhiteSpace(company.Address)), 400, "PUBLIC_PROFILE_FIELD_EMPTY");
+        company.PublicShowDescription = input.ShowDescription!.Value;
+        company.PublicShowFoundedDate = input.ShowFoundedDate!.Value;
+        company.PublicShowEmail = input.ShowEmail!.Value;
+        company.PublicShowPhone = input.ShowPhone!.Value;
+        company.PublicShowAddress = input.ShowAddress!.Value;
+        company.PublicShowRepresentative = input.ShowRepresentative;
+        return company;
+    }, ct);
     public Task<Company> UpdateAsync(Guid id, ProfileInput input, CancellationToken ct) => WriteAsync(id, input.Version, async () =>
     {
         var company = Found(await store.FindAsync<Company>(x => x.CompanyId == id, ct));
         // TaxId and LegalName deliberately have no owner request fields: re-verification is not defined.
+        CompanyProfileRules.Validate(input, clock);
         RegistrationService.Apply(company, input);
         return company;
     }, ct);

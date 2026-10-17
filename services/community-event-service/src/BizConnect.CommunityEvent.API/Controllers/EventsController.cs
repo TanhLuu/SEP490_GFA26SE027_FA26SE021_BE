@@ -51,7 +51,7 @@ public sealed class EventsController(ISender sender, BizConnect.CommunityEvent.A
     [HttpPost("{eventId:guid}/complete")]
     public Task<EventDto> Complete(Guid tenantId, Guid eventId, EventVersionRequest request, CancellationToken ct) => sender.Send(new CompleteEventCommand(tenantId, eventId, request), ct);
     [HttpGet("available")]
-    public Task<PageResult<EventSummary>> Available(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20) => sender.Send(new GetAvailableEventsQuery(tenantId, new(page, pageSize)), ct);
+    public Task<PageResult<EventSummary>> Available(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20, string? view = null) => sender.Send(new GetAvailableEventsQuery(tenantId, new(page, pageSize), view), ct);
     [HttpPost("{eventId:guid}/registrations")]
     public Task<EventRegistrationDto> Register(Guid tenantId, Guid eventId, CancellationToken ct) => sender.Send(new RegisterForEventCommand(tenantId, eventId), ct);
     [HttpGet("{eventId:guid}/registrations/me")]

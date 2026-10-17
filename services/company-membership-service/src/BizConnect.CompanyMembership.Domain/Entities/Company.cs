@@ -16,6 +16,12 @@ public sealed class Company : IVersionedEntity
     public DateOnly? FoundedDate { get; set; }
     public string? Description { get; set; }
     public string? LogoObjectKey { get; set; }
+    public bool PublicShowDescription { get; set; } = true;
+    public bool PublicShowFoundedDate { get; set; } = true;
+    public bool PublicShowEmail { get; set; }
+    public bool PublicShowPhone { get; set; }
+    public bool PublicShowAddress { get; set; }
+    public bool PublicShowRepresentative { get; set; }
     public DateTimeOffset? VerifiedAt { get; set; }
     /// <summary>Reason the platform gave for the current status (suspension or restoration), when and by whom.</summary>
     public string? StatusReason { get; set; }

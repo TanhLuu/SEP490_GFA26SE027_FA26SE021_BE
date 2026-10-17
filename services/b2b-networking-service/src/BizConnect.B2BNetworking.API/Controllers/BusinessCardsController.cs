@@ -13,6 +13,14 @@ public sealed record RequestBusinessCardConnectionInput([Required] string QrToke
 [ApiController, Authorize, Route("api/companies/{companyId:guid}/b2b/business-cards")]
 public sealed class BusinessCardsController(ISender sender) : ControllerBase
 {
+    [HttpPost("personal")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<PersonalBusinessCardView> Personal(Guid companyId, CancellationToken ct) =>
+        sender.Send(new EnsurePersonalBusinessCardCommand(companyId), ct);
+    [HttpPost("personal/rotate")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<PersonalBusinessCardView> RotatePersonal(Guid companyId, CancellationToken ct) =>
+        sender.Send(new EnsurePersonalBusinessCardCommand(companyId, true), ct);
     [HttpPost]
     public async Task<ActionResult<IssuedBusinessCardView>> Issue(Guid companyId, IssueBusinessCardInput input, CancellationToken ct) =>
         StatusCode(StatusCodes.Status201Created, await sender.Send(new IssueBusinessCardCommand(companyId, input.DisplayName, input.PositionTitle, input.ExpiresAt), ct));

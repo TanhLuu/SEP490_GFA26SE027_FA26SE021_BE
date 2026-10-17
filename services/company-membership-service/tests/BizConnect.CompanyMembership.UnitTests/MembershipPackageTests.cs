@@ -286,7 +286,7 @@ public sealed class MembershipPackageTests
     [Fact]
     public async Task DraftCanSubmitEvenWhenPackageCatalogIsInactive()
     {
-        var f = new Fixture(); f.Package.Status = ActiveStatus.INACTIVE;
+        var f = new Fixture(); f.Data.Remove(f.Member); f.Package.Status = ActiveStatus.INACTIVE;
         var app = new MembershipApplication { ApplicationId = Guid.NewGuid(), CompanyId = f.Member.CompanyId, TenantId = f.Member.TenantId, Status = MembershipApplicationStatus.DRAFT };
         f.Data.Add(app);
         var service = new MembershipApplicationService(f.Store, new Actor(f.Member.CompanyId, f.Member.TenantId), new FixedClock(f.Now), new Tenant(), new UnusedDocuments());
@@ -475,6 +475,59 @@ public sealed class MembershipPackageTests
         Assert.Equal(expected, f.Package.Promotion.RenewalDiscount);
     }
 
+    [Fact]
+    public async Task InvitationAcceptanceSubmitsApprovedDossierWithoutCreatingMembershipOrInvoice()
+    {
+        var f = new Fixture(); f.Data.Remove(f.Member);
+        var actor = new Actor(f.Member.CompanyId, f.Member.TenantId);
+        var applications = new MembershipApplicationService(f.Store, actor, new FixedClock(f.Now), new Tenant(), new UnusedDocuments());
+        var service = new MembershipInvitationService(f.Store, actor, new FixedClock(f.Now), applications, null!, null!);
+        var invite = new MembershipInvitation { InvitationId = Guid.NewGuid(), TenantId = f.Member.TenantId, CompanyId = f.Member.CompanyId, Status = MembershipInvitationStatus.PENDING };
+        f.Data.Add(invite);
+        var result = await service.AcceptAsync(invite.CompanyId, invite.InvitationId, default);
+        Assert.Equal(MembershipInvitationStatus.ACCEPTED, result.Invitation.Invitation.Status);
+        Assert.Equal(MembershipApplicationStatus.SUBMITTED, result.Application.Application.Status);
+        Assert.Equal(f.Now, result.Application.Application.SubmittedAt);
+        Assert.Equal(invite.InvitationId, result.Application.Application.InvitationId);
+        Assert.Empty(f.Data.OfType<Membership>()); Assert.Equal(0, f.Billing.Creates);
+        Assert.Equal("INVALID_INVITATION_TRANSITION", (await Assert.ThrowsAsync<BusinessException>(() => service.AcceptAsync(invite.CompanyId, invite.InvitationId, default))).Code);
+    }
+    [Theory]
+    [InlineData(MembershipApplicationStatus.DRAFT)]
+    [InlineData(MembershipApplicationStatus.SUBMITTED)]
+    public async Task OpenJoinRequestPreventsAnotherDraftButAnotherAssociationIsIndependent(MembershipApplicationStatus status)
+    {
+        var f = new Fixture(); f.Data.Remove(f.Member);
+        var service = new MembershipApplicationService(f.Store, new Actor(f.Member.CompanyId, f.Member.TenantId), new FixedClock(f.Now), new Tenant(), new UnusedDocuments());
+        f.Data.Add(new MembershipApplication { ApplicationId = Guid.NewGuid(), CompanyId = f.Member.CompanyId, TenantId = f.Member.TenantId, Status = status });
+        Assert.Equal("MEMBERSHIP_APPLICATION_ALREADY_EXISTS", (await Assert.ThrowsAsync<BusinessException>(() => service.CreateAsync(f.Member.CompanyId, new() { TenantId = f.Member.TenantId }, default))).Code);
+        var different = await service.CreateAsync(f.Member.CompanyId, new() { TenantId = Guid.NewGuid() }, default);
+        Assert.Equal(MembershipApplicationStatus.DRAFT, different.Application.Status);
+    }
+    [Theory]
+    [InlineData(MembershipStatus.ACTIVE)]
+    [InlineData(MembershipStatus.PENDING_FEE)]
+    [InlineData(MembershipStatus.SUSPENDED)]
+    [InlineData(MembershipStatus.EXPIRED)]
+    public async Task ExistingMembershipPreventsNewApplication(MembershipStatus status)
+    {
+        var f = new Fixture(); f.Member.Status = status;
+        var service = new MembershipApplicationService(f.Store, new Actor(f.Member.CompanyId, f.Member.TenantId), new FixedClock(f.Now), new Tenant(), new UnusedDocuments());
+        Assert.Equal("MEMBERSHIP_ALREADY_EXISTS", (await Assert.ThrowsAsync<BusinessException>(() => service.CreateAsync(f.Member.CompanyId, new() { TenantId = f.Member.TenantId }, default))).Code);
+    }
+    [Fact]
+    public async Task RelationshipSummaryIsOwnerOnlyAndKeepsOtherCompaniesOut()
+    {
+        var f = new Fixture();
+        var service = new MembershipApplicationService(f.Store, new Actor(f.Member.CompanyId, f.Member.TenantId), new FixedClock(f.Now), new Tenant(), new UnusedDocuments());
+        f.Data.Add(new Membership { CompanyId = Guid.NewGuid(), TenantId = Guid.NewGuid(), Status = MembershipStatus.ACTIVE });
+        var result = await service.RelationshipsAsync(f.Member.CompanyId, default);
+        Assert.Equal(f.Member.TenantId, Assert.Single(result).TenantId);
+        Assert.Equal(403, (await Assert.ThrowsAsync<BusinessException>(() => service.RelationshipsAsync(Guid.NewGuid(), default))).Status);
+        f.Member.Status = MembershipStatus.CANCELLED;
+        Assert.Empty(await service.RelationshipsAsync(f.Member.CompanyId, default));
+        await service.CreateAsync(f.Member.CompanyId, new() { TenantId = f.Member.TenantId }, default);
+    }
     private sealed class Fixture
     {
         public DateTimeOffset Now { get; }
@@ -523,6 +576,7 @@ public sealed class MembershipPackageTests
                 case "FindAsync": return GetType().GetMethod(nameof(Find))!.MakeGenericMethod(method.GetGenericArguments()).Invoke(this, [args![0]]);
                 case "ListAsync": return GetType().GetMethod(nameof(List))!.MakeGenericMethod(method.GetGenericArguments()).Invoke(this, [args![0]]);
                 case "LockMembershipAsync": return Task.FromResult(Rows.OfType<Membership>().SingleOrDefault(x => x.MembershipId == (Guid)args![0]! && x.TenantId == (Guid)args[1]!));
+                case "LockInvitationAsync": return Task.FromResult(Rows.OfType<MembershipInvitation>().SingleOrDefault(x => x.InvitationId == (Guid)args![0]! && (args[2] is null || x.CompanyId == (Guid)args[2]!)));
                 case "LockPackageSubscriptionAsync": return Task.FromResult(Rows.OfType<MembershipPackageSubscription>().SingleOrDefault(x => x.SubscriptionId == (Guid)args![0]!));
                 case "Add": Rows.Add(args![0]!); return null;
                 case "Remove": Rows.Remove(args![0]!); return null;

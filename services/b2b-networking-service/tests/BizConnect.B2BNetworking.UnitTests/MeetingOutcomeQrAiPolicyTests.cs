@@ -244,6 +244,7 @@ internal sealed class OutcomeCardPolicies
     }
     private sealed class CardRepository : IBusinessCardRepository
     {
+        public Task<BusinessCard?> ByIdAsync(Guid id, CancellationToken ct) => Task.FromResult(Card?.BusinessCardId == id ? Card : null);
         public BusinessCard Card { get; set; } = null!; public CompanySearchProjection Company { get; set; } = null!;
         public int AddCalls { get; private set; }
         public Task<CompanySearchProjection?> CompanyAsync(Guid company, CancellationToken ct) => Task.FromResult<CompanySearchProjection?>(Company);

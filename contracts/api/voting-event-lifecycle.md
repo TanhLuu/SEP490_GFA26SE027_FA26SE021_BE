@@ -41,3 +41,11 @@
 - Sau cập nhật cần chạy lại Community, Company, Billing, Notification và Web; build/chạy lại Mobile. Không cần credential mới.
 - Worker kiểm tra mỗi khoảng 15 giây khi service hoạt động. Nếu Billing/PayOS gián đoạn, chỗ có thanh toán chưa rõ kết quả được giữ để tránh bán trùng.
 - Seed mới đặt tỷ lệ tham gia 50%. Không chạy lại toàn bộ seed để ghi đè dữ liệu thật.
+
+
+## Business: bố cục và bộ lọc cộng đồng (17/10/2026)
+
+- GET `voting-sessions/available?view=pending|voted|closed`: pending = đang nhận phiếu và mình chưa bỏ phiếu; voted = đã bỏ phiếu; closed = đã đóng/hủy hoặc hết thời gian. Không truyền view giữ danh sách snapshot như cũ. Pending yêu cầu tính năng VOTING đang khả dụng; lịch sử vẫn đọc theo danh tính và snapshot. `VotingSummary.hasVoted` chỉ trả trạng thái tham gia, không trả lựa chọn. Participation DTO thêm description, decisionRule, thresholdPercent, minimumTurnoutPercent để hiển thị thể lệ trước khi bỏ phiếu.
+- GET `events/available?view=upcoming|registered|past`: upcoming = chưa kết thúc và chưa hủy; registered = có đăng ký khác CANCELLED của chính account; past = đã kết thúc hoặc bị hủy. Không truyền view giữ hành vi cũ. `EventSummary` thêm venueName, addressText, registrationStatus của chính người đọc (null với danh sách quản trị). Không thay quy tắc giá, giữ chỗ, hủy hoặc xác minh thanh toán.
+- Mọi bộ lọc đặt trước COUNT/OFFSET/LIMIT, vẫn áp dụng phạm vi tenant và điều kiện tham gia. View lạ trả 400.
+- Tổng quan Web gọi các API đọc trên với pageSize nhỏ để lấy tổng số và hoạt động mới; lỗi một mục không biến thành số 0 và không chặn các mục khác. Không thay schema/migration.

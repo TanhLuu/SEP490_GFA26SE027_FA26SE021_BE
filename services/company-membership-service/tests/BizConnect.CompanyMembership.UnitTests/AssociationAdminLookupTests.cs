@@ -53,6 +53,27 @@ public sealed class AssociationAdminLookupTests
         using var client = Client(new Handler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable))));
         Assert.Equal("ASSOCIATION_ADMIN_LOOKUP_UNAVAILABLE", (await Assert.ThrowsAsync<BusinessException>(() => client.AssociationAdminsAsync(Guid.NewGuid(), default))).Code);
     }
+    [Fact]
+    public async Task RepresentativeLookupUsesCompanySignedScopeAndOnlyReturnsTheCurrentName()
+    {
+        var company = Guid.NewGuid();
+        using var client = Client(new Handler((request, _) =>
+        {
+            Assert.Equal($"https://iam.test/api/internal/company/{company:D}/representative", request.RequestUri!.AbsoluteUri);
+            var jwt = new JsonWebTokenHandler().ReadJsonWebToken(request.Headers.Authorization!.Parameter);
+            Assert.Equal(company.ToString("D"), jwt.GetClaim("company_id").Value);
+            Assert.Equal("iam.company-owner.manage", jwt.GetClaim("scope").Value);
+            Assert.False(jwt.TryGetClaim("tenant_id", out var unexpectedTenant));
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { displayName = "Current name" }) });
+        }));
+        Assert.Equal("Current name", await client.NameAsync(company, default));
+    }
+    [Fact]
+    public async Task RepresentativeLookupDoesNotAcceptMalformedControlCharacterNames()
+    {
+        using var client = Client(new Handler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { displayName = "Invalid\nname" }) })));
+        Assert.Equal("IAM_OWNER_LOOKUP_INVALID", (await Assert.ThrowsAsync<BusinessException>(() => client.NameAsync(Guid.NewGuid(), default))).Code);
+    }
     private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
     { protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => send(request, ct); }
 }

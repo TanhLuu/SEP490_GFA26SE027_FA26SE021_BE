@@ -43,3 +43,8 @@ Lần xuất bản đầu phát sự kiện `CommunityArticlePublished` trong c�
 Worker dùng API S2S hiện có `GET /api/internal/community/tenants/{tenantId}/member-owner-accounts?page=1` → `{tenantId,accountIds,page,hasMore}`. Xác thực RSA Community, tenant trong token phải khớp. Notification dùng trust Community đã có, dedup event/page.
 
 Worker chỉ xử lý sự kiện xuất bản mới có `notifyReaders=true`, không thông báo lại bài cũ khi nâng cấp. Mỗi giao dịch xử lý một trang người nhận, lưu công việc trang tiếp trong cùng transaction. Khi phụ thuộc lỗi, `outbox_messages.next_attempt_at` lưu lịch thử lại tăng dần; gửi lại dùng mã ổn định. Sửa/khôi phục không tạo thông báo xuất bản mới. Thông báo không chép nội dung bài riêng tư vào hộp thư.
+
+
+## Business: danh sách tin tức (17/10/2026)
+
+`ArticleSummary` bổ sung `coverObjectKey` nullable từ trường đã có trên Article, không thay schema. Web dùng endpoint file có sẵn `/api/tenants/{tenant}/content/feed/{article}/files/{objectKey}` để tải ảnh sau xác thực; không dựng URL storage công khai hoặc tải detail cho từng thẻ tin. Không có ảnh thì thẻ chỉ hiện nội dung. Bộ lọc ngày Web dùng đầu/cuối ngày theo múi giờ máy người dùng, gửi ISO UTC cho API.

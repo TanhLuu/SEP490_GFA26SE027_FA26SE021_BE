@@ -27,15 +27,15 @@ public sealed class CompanyProfileTests(PostgreSqlFixture fixture)
         await using var api = new BusinessApi(database);
         var owner = api.Iam.Add(Guid.NewGuid(), role: "BUSINESS_OWNER", companyId: company.CompanyId);
         var path = "/api/companies/" + company.CompanyId;
-        var updated = await api.SendAsync(HttpMethod.Put, path, new { version = 0, displayName = "Updated profile", description = new string('c', 100), email = "private@example.test", phone = "0901234567", address = "Company address" }, owner, HttpStatusCode.OK);
+        var updated = await api.SendAsync(HttpMethod.Put, path, new { version = 0, displayName = "Updated profile", description = new string('c', 100), email = "private@example.test", phone = "0901234567", address = "Company address", foundedDate = "2019-01-01" }, owner, HttpStatusCode.OK);
         Assert.Contains(new string('c', 100), updated);
-        await api.SendAsync(HttpMethod.Put, path, new { version = 0, displayName = "Stale" }, owner, HttpStatusCode.Conflict);
+        await api.SendAsync(HttpMethod.Put, path, new { email = "business@example.test", phone = "0901234567", address = "Registered address", foundedDate = "2019-01-01", description = "Business introduction", version = 0, displayName = "Stale" }, owner, HttpStatusCode.Conflict);
         foreach (var blocked in new[] { "taxId", "legalName", "status", "verifiedAt" })
         {
             var input = new Dictionary<string, object?> { ["version"] = 1, ["displayName"] = "Spoof", [blocked] = "evil" };
             await api.SendAsync(HttpMethod.Put, path, input, owner, HttpStatusCode.BadRequest);
         }
-        await api.SendAsync(HttpMethod.Put, "/api/companies/" + other.CompanyId, new { version = 0, displayName = "Steal" }, owner, HttpStatusCode.Forbidden);
+        await api.SendAsync(HttpMethod.Put, "/api/companies/" + other.CompanyId, new { email = "business@example.test", phone = "0901234567", address = "Registered address", foundedDate = "2019-01-01", description = "Business introduction", version = 0, displayName = "Steal" }, owner, HttpStatusCode.Forbidden);
         await api.SendAsync(HttpMethod.Put, path + "/industries/" + Guid.NewGuid(), new { version = await Version(api, path, owner) }, owner, HttpStatusCode.NotFound);
         await api.SendAsync(HttpMethod.Put, path + "/industries/" + industry.IndustryId, new { version = await Version(api, path, owner) }, owner, HttpStatusCode.OK);
         Assert.Single((await api.GetAsync<OwnerProfile>(path, owner)).Industries);

@@ -28,7 +28,7 @@ public sealed record ArticleResponse(Guid ArticleId, Guid TenantId, CategoryResp
 }
 public sealed record ArticleSummary(Guid ArticleId, Guid TenantId, Guid? CategoryId, string? CategoryName,
     string Title, string? Summary, string Status, string Visibility, DateTimeOffset? PublishedAt,
-    DateTimeOffset CreatedAt, long Version);
+    DateTimeOffset CreatedAt, long Version, string? CoverObjectKey = null);
 
 public sealed class ContentQuery
 {

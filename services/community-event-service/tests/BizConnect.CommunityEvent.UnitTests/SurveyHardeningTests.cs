@@ -126,6 +126,51 @@ public sealed class SurveyHardeningTests
         Assert.Equal(1, policy.Calls);
     }
 
+    [Theory]
+    [InlineData(null, "OPEN")]
+    [InlineData("pending", "OPEN")]
+    [InlineData("submitted", null)]
+    public async Task Reader_view_keeps_authenticated_company_and_server_paging(string? view, string? status)
+    {
+        var f = new Fixture();
+        var result = await new BizConnect.CommunityEvent.Application.Surveys.Queries.GetAvailableSurveys.GetAvailableSurveysQueryHandler(f.Repository, f.Access, new Clock())
+            .Handle(new(f.Survey.TenantId, new PageRequest(2, 12), view), default);
+        Assert.Equal(view, f.Repository.ListView);
+        Assert.Equal(status, f.Repository.ListStatus);
+        Assert.Equal(f.Actor.CompanyId, f.Repository.ListCompany);
+        Assert.Equal(2, result.Page); Assert.Equal(12, result.PageSize);
+        await Assert.ThrowsAsync<ForbiddenException>(() => new BizConnect.CommunityEvent.Application.Surveys.Queries.GetAvailableSurveys.GetAvailableSurveysQueryHandler(f.Repository, f.Access, new Clock())
+            .Handle(new(Guid.NewGuid(), new PageRequest(1, 12), view), default));
+    }
+    [Theory]
+    [InlineData("DRAFT")]
+    [InlineData("all-companies")]
+    public async Task Invalid_participant_filters_are_rejected_instead_of_falling_back_to_all_records(string view)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => new BizConnect.CommunityEvent.Application.Surveys.Queries.GetAvailableSurveys.GetAvailableSurveysQueryHandler(null!, null!, new Clock())
+            .Handle(new(Guid.NewGuid(), new PageRequest(1, 12), view), default));
+        await Assert.ThrowsAsync<ArgumentException>(() => new BizConnect.CommunityEvent.Application.Voting.Queries.GetAvailableVotingSessions.GetAvailableVotingSessionsQueryHandler(null!, null!, new Clock())
+            .Handle(new(Guid.NewGuid(), new PageRequest(1, 12), view), default));
+        await Assert.ThrowsAsync<ArgumentException>(() => new BizConnect.CommunityEvent.Application.Events.Queries.GetAvailableEvents.GetAvailableEventsQueryHandler(null!, null!)
+            .Handle(new(Guid.NewGuid(), new PageRequest(1, 12), view), default));
+    }
+    [Fact]
+    public async Task Submitted_history_does_not_require_renewing_the_survey_feature_but_pending_tasks_do()
+    {
+        var f = new Fixture(); var policy = new RejectingPolicy();
+        var behavior = new PackageAccessBehavior<BizConnect.CommunityEvent.Application.Surveys.Queries.GetAvailableSurveys.GetAvailableSurveysQuery, PageResult<SurveySummary>>(f.Actor, policy);
+        var result = new PageResult<SurveySummary>([], 0, 1, 12);
+        Assert.Same(result, await behavior.Handle(new(f.Survey.TenantId, new PageRequest(1, 12), "submitted"), _ => Task.FromResult(result), default));
+        Assert.Equal(0, policy.Calls);
+        await Assert.ThrowsAsync<ForbiddenException>(() => behavior.Handle(new(f.Survey.TenantId, new PageRequest(1, 12), "pending"), _ => Task.FromResult(result), default));
+        Assert.Equal(1, policy.Calls);
+    }
+    [Fact]
+    public void Community_read_model_changes_do_not_require_a_schema_migration()
+    {
+        using var db = new CommunityEventDbContext(new DbContextOptionsBuilder<CommunityEventDbContext>().UseNpgsql().Options);
+        Assert.False(db.Database.HasPendingModelChanges());
+    }
     private sealed class RejectingPolicy : ICommunityPackagePolicy
     {
         public int Calls;
@@ -169,6 +214,8 @@ public sealed class SurveyHardeningTests
     private sealed class Store(Survey survey) : ISurveyRepository
     {
         private readonly SemaphoreSlim gate = new(1);
+        public string? ListView, ListStatus;
+        public Guid? ListCompany;
         public List<SurveyResponse> Responses { get; } = [];
         public HashSet<Guid> Participants { get; } = [];
         public Task<Survey?> FindAsync(Guid tenant, Guid id, CancellationToken ct) => Task.FromResult<Survey?>(survey);
@@ -180,7 +227,11 @@ public sealed class SurveyHardeningTests
         public void RecordParticipation(Guid id, Guid company) => Participants.Add(company);
         public void AnnounceOpened(Survey survey, DateTimeOffset now) => throw new NotSupportedException();
         public Task CreateAsync(Survey survey, CancellationToken ct) => throw new NotSupportedException();
-        public Task<PageResult<SurveySummary>> ListAsync(Guid tenant, PageRequest page, string? status, ContentReaderContext? reader, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
+        public Task<PageResult<SurveySummary>> ListAsync(Guid tenant, PageRequest page, string? status, ContentReaderContext? reader, DateTimeOffset now, CancellationToken ct, string? view = null)
+        {
+            ListView = view; ListStatus = status; ListCompany = reader?.CompanyId;
+            return Task.FromResult(new PageResult<SurveySummary>([], 0, page.Page, page.PageSize));
+        }
         public Task<SurveyResults> ResultsAsync(Survey survey, CancellationToken ct, IReadOnlyList<Guid>? eligible = null) => throw new NotSupportedException();
         public Task<PageResult<SurveyTextAnswer>> TextAnswersAsync(Survey survey, Guid question, PageRequest page, CancellationToken ct) => throw new NotSupportedException();
     }

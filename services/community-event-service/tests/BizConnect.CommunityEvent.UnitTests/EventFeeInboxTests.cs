@@ -69,7 +69,7 @@ public sealed class EventFeeInboxTests
         public Task CreateAsync(Event e, CancellationToken ct) => throw new NotImplementedException();
         public void MarkEventChanged(Event e) => throw new NotImplementedException();
         public Task<Event?> FindAsync(Guid tenant, Guid id, CancellationToken ct) => throw new NotImplementedException();
-        public Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct) => throw new NotImplementedException();
+        public Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct, string? view = null) => throw new NotImplementedException();
         public Task<EventRegistration?> RegistrationAsync(Guid eventId, Guid account, CancellationToken ct) => throw new NotImplementedException();
         public void AddRegistration(EventRegistration registration) => throw new NotImplementedException();
         public Task<PageResult<EventRegistrationDto>> RegistrationsAsync(Guid eventId, PageRequest page, string? status, CancellationToken ct) => throw new NotImplementedException();

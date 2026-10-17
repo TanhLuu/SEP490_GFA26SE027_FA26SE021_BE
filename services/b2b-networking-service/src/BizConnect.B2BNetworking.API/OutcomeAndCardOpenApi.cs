@@ -22,8 +22,12 @@ public sealed class OutcomeAndCardSchemaFilter : ISchemaFilter
         }
         if (context.Type.Name == "BusinessCardView" && schema.Properties.TryGetValue("status", out var cardStatus))
             cardStatus.Enum = new[] { "ACTIVE", "REVOKED" }.Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
-        if (context.Type.Name is "ResolveBusinessCardInput" or "RequestBusinessCardConnectionInput" or "IssuedBusinessCardView")
-            if (schema.Properties.TryGetValue("qrToken", out var token)) { token.MaxLength = 43; token.MinLength = 43; token.Description = "Opaque random bearer token. Returned only at issue; never place in URL, logs or telemetry."; }
+        if (context.Type.Name is "ResolveBusinessCardInput" or "RequestBusinessCardConnectionInput" or "PersonalBusinessCardView" or "IssuedBusinessCardView")
+            if (schema.Properties.TryGetValue("qrToken", out var token))
+            {
+                token.MaxLength = context.Type.Name == "IssuedBusinessCardView" ? 43 : 2048;
+                token.Description = "Opaque share code. Send only in POST body; never place in URL, logs or telemetry.";
+            }
     }
 }
 

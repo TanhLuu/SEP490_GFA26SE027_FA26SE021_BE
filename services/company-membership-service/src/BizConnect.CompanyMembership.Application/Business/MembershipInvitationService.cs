@@ -163,22 +163,26 @@ public sealed class MembershipInvitationService(ICompanyStore store, IBusinessAc
         }, ct);
         return View(RejectExpired(mutation).Invitation);
     }
-    private Task<Mutation> RespondAsync(Guid companyId, Guid id, bool accept, CancellationToken ct) => store.TransactionAsync(async () =>
+    private async Task<Mutation> RespondAsync(Guid companyId, Guid id, bool accept, CancellationToken ct)
     {
         await actor.OwnerAsync(companyId, ct);
-        var invitation = await store.LockInvitationAsync(id, null, companyId, ct) ?? throw new BusinessException(404, "INVITATION_NOT_FOUND");
-        if (await NormalizeExpiredAsync(invitation, ct)) return new Mutation(invitation, Expired: true);
-        Pending(invitation);
-        var company = await CompanyAsync(companyId, ct);
-        invitation.Status = accept ? MembershipInvitationStatus.ACCEPTED : MembershipInvitationStatus.DECLINED;
-        invitation.RespondedByAccountId = actor.AccountId; invitation.RespondedAt = clock.GetUtcNow();
-        if (!accept) { await store.SaveAsync(ct); return new Mutation(invitation); }
-        // Reuse Phase3 validation, current ACTIVE-requirement snapshots and SaveChanges in THIS
-        // transaction. A failure rolls back responder/status, application and snapshots together.
-        // No Membership, IAM role, fee obligation, email or durable token payload is created here.
-        var application = await applications.CreateDraftInTransactionAsync(company, invitation.TenantId, invitation.InvitationId, ct);
-        return new Mutation(invitation, application);
-    }, ct);
+        var candidate = (await store.ListAsync<MembershipInvitation>(x => x.InvitationId == id && x.CompanyId == companyId, ct)).SingleOrDefault()
+            ?? throw new BusinessException(404, "INVITATION_NOT_FOUND");
+        return await store.SerializedAsync(candidate.TenantId, async () =>
+        {
+            var invitation = await store.LockInvitationAsync(id, null, companyId, ct) ?? throw new BusinessException(404, "INVITATION_NOT_FOUND");
+            if (await NormalizeExpiredAsync(invitation, ct)) return new Mutation(invitation, Expired: true);
+            Pending(invitation);
+            var company = await CompanyAsync(companyId, ct);
+            invitation.Status = accept ? MembershipInvitationStatus.ACCEPTED : MembershipInvitationStatus.DECLINED;
+            invitation.RespondedByAccountId = actor.AccountId; invitation.RespondedAt = clock.GetUtcNow();
+            if (!accept) { await store.SaveAsync(ct); return new Mutation(invitation); }
+            // Accept and submit the SA-approved dossier in the same transaction.
+            // Membership and payment still require the association's approval.
+            var application = await applications.CreateSubmittedInTransactionAsync(company, invitation.TenantId, invitation.InvitationId, ct);
+            return new Mutation(invitation, application);
+        }, ct);
+    }
     public async Task<MembershipInvitationView> DeclineAsync(Guid companyId, Guid id, CancellationToken ct) =>
         View(RejectExpired(await RespondAsync(companyId, id, false, ct)).Invitation);
     public async Task<InvitationAcceptanceView> AcceptAsync(Guid companyId, Guid id, CancellationToken ct)

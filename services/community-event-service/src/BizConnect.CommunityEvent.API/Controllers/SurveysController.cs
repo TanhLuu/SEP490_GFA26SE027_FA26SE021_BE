@@ -63,8 +63,8 @@ public sealed class SurveysController(ISender sender) : ControllerBase
         sender.Send(new GetSurveyTextAnswersQuery(tenantId, surveyId, questionId, new PageRequest(page, pageSize)), ct);
 
     [HttpGet("available")]
-    public Task<PageResult<SurveySummary>> Available(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20) =>
-        sender.Send(new GetAvailableSurveysQuery(tenantId, new PageRequest(page, pageSize)), ct);
+    public Task<PageResult<SurveySummary>> Available(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20, string? view = null) =>
+        sender.Send(new GetAvailableSurveysQuery(tenantId, new PageRequest(page, pageSize), view), ct);
 
     [HttpGet("{surveyId:guid}/participation")]
     public Task<SurveyParticipationDto> Participation(Guid tenantId, Guid surveyId, CancellationToken ct) =>

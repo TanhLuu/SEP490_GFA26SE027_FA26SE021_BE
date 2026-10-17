@@ -56,8 +56,8 @@ public sealed class VotingSessionsController(ISender sender, BizConnect.Communit
         return Ok(new { items = result.Items.Select(x => new { x.MembershipId, x.HasVoted, companyName = directory.FirstOrDefault(n => n.MembershipId == x.MembershipId)?.CompanyName ?? "Doanh nghiệp không còn trong danh bạ" }), result.TotalCount, result.Page, result.PageSize });
     }
     [HttpGet("available")]
-    public Task<PageResult<VotingSummary>> Available(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20) =>
-        sender.Send(new GetAvailableVotingSessionsQuery(tenantId, new PageRequest(page, pageSize)), ct);
+    public Task<PageResult<VotingSummary>> Available(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20, string? view = null) =>
+        sender.Send(new GetAvailableVotingSessionsQuery(tenantId, new PageRequest(page, pageSize), view), ct);
     [HttpGet("{sessionId:guid}/participation")]
     public Task<VotingParticipationDto> Participation(Guid tenantId, Guid sessionId, CancellationToken ct) => sender.Send(new GetVotingParticipationQuery(tenantId, sessionId), ct);
     [HttpPost("{sessionId:guid}/votes")]

@@ -51,6 +51,4 @@ public sealed class AdminBusinessRegistrationsController(IMediator mediator) : C
         => mediator.Send(new TransitionRegistrationCommand(registrationId, BusinessRegistrationStatus.NEED_MORE_INFO, input, true, false), ct);
     [HttpPost("{registrationId:guid}/approve")] public Task<RegistrationView> Approve(Guid registrationId, ReviewCommand input, CancellationToken ct)
         => mediator.Send(new TransitionRegistrationCommand(registrationId, BusinessRegistrationStatus.APPROVED, input, true, false), ct);
-    [HttpPost("{registrationId:guid}/reject")] public Task<RegistrationView> Reject(Guid registrationId, ReviewCommand input, CancellationToken ct)
-        => mediator.Send(new TransitionRegistrationCommand(registrationId, BusinessRegistrationStatus.REJECTED, input, true, false), ct);
 }

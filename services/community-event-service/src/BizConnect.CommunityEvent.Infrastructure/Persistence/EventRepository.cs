@@ -96,15 +96,23 @@ public sealed class EventRepository(CommunityEventDbContext db, IEventQuotaPolic
         AppendNotices(e);
         if (waiting.Length > 0) await db.SaveChangesAsync(ct);
     }
-    public async Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct)
+    public async Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct, string? view = null)
     {
         var query = db.Events.AsNoTracking().Where(e => e.TenantId == tenant);
         if (participant is not null)
             query = query.Where(e => e.Status != "DRAFT" && (e.Visibility == "PUBLIC" ||
                 (e.Visibility == "MEMBERS_ONLY" && participant.MembershipActive && participant.MembershipId != null)));
+        var now = clock.GetUtcNow();
+        var accountId = participant?.AccountId;
+        if (participant is not null && view == "upcoming") query = query.Where(e => e.EndsAt > now && e.Status != "CANCELLED");
+        if (participant is not null && view == "past") query = query.Where(e => e.EndsAt <= now || e.Status == "CANCELLED");
+        if (participant is not null && view == "registered") query = query.Where(e => db.EventRegistrations.Any(r => r.EventId == e.EventId && r.AccountId == participant.AccountId && r.Status != "CANCELLED"));
         var total = await query.LongCountAsync(ct);
         var items = await query.OrderBy(e => e.StartsAt).ThenBy(e => e.EventId).Skip(page.Offset).Take(page.PageSize)
-            .Select(e => new EventSummary(e.EventId, e.Title, e.Visibility, e.Status, e.StartsAt, e.EndsAt, e.PaymentRequired)).ToArrayAsync(ct);
+            .Select(e => new EventSummary(e.EventId, e.Title, e.Visibility, e.Status, e.StartsAt, e.EndsAt, e.PaymentRequired, e.VenueName, e.AddressText,
+                accountId == null ? null : db.EventRegistrations.Where(r => r.EventId == e.EventId && r.AccountId == accountId)
+                    .OrderBy(r => r.Status == "CANCELLED").ThenByDescending(r => r.RegisteredAt).ThenByDescending(r => r.RegistrationId)
+                    .Select(r => r.Status).FirstOrDefault())).ToArrayAsync(ct);
         return new(items, total, page.Page, page.PageSize);
     }
     public Task<EventRegistration?> RegistrationAsync(Guid eventId, Guid account, CancellationToken ct) =>

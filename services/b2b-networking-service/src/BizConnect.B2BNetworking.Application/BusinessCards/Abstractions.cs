@@ -27,6 +27,7 @@ public interface IBusinessCardRepository
     Task<CompanySearchProjection?> CompanyAsync(Guid company, CancellationToken ct);
     Task<BusinessCard?> OwnAsync(Guid company, Guid account, Guid id, CancellationToken ct);
     Task<BusinessCard?> ByHashAsync(byte[] hash, CancellationToken ct);
+    Task<BusinessCard?> ByIdAsync(Guid id, CancellationToken ct);
     void Add(BusinessCard card);
     Task<PagedResult<BusinessCardView>> OwnListAsync(Guid company, Guid account, int page, int size, CancellationToken ct);
 }

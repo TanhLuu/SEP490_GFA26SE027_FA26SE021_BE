@@ -11,3 +11,6 @@ public sealed class DownloadRegistrationDocumentHandler(RegistrationService serv
 public sealed record DownloadApprovedBusinessDocument(Guid Id, Guid DocumentId, Guid? TenantId) : IRequest<DocumentDownload>;
 public sealed class DownloadApprovedBusinessDocumentHandler(MembershipApplicationService service) : IRequestHandler<DownloadApprovedBusinessDocument, DocumentDownload>
 { public Task<DocumentDownload> Handle(DownloadApprovedBusinessDocument r, CancellationToken ct) => service.DownloadApprovedBusinessAsync(r.Id, r.DocumentId, r.TenantId, ct); }
+public sealed record DeleteRegistrationDocument(Guid Id, Guid DocumentId, VersionCommand Input) : IRequest;
+public sealed class DeleteRegistrationDocumentHandler(RegistrationService service) : IRequestHandler<DeleteRegistrationDocument>
+{ public Task Handle(DeleteRegistrationDocument r, CancellationToken ct) => service.DeleteDocumentAsync(r.Id, r.DocumentId, r.Input, ct); }

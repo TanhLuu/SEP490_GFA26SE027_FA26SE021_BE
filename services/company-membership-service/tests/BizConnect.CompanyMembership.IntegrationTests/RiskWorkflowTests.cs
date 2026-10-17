@@ -21,7 +21,7 @@ public sealed class RiskWorkflowTests(PostgreSqlFixture fixture)
     public async Task RegistrationDecisionAtomicityAndCompanyProfilePrivacy()
     {
         await new RegistrationWorkflowTests(fixture).MoreInfoCycle_Approval_IsAtomic_OutboxIsMinimal_AndNoMembershipIsCreated();
-        await new RegistrationWorkflowTests(fixture).Rejection_RequiresReason_PreservesPendingCompany_AndEvidence();
+        await new RegistrationWorkflowTests(fixture).Supplement_RequiresReason_PreservesPendingCompany_AndEvidence();
         await new RegistrationWorkflowTests(fixture).ApprovalFailureAfterSqlSave_RollsBackCompanyRegistrationHistoryAndOutbox();
         await new RegistrationWorkflowTests(fixture).CompetingApprovals_OnlyOneCommits_AndDuplicateEventCannotEscapeConcurrency();
         await new CompanyProfileTests(fixture).OwnerProfile_FlatContacts_Industries_Version_AndLegalFields();

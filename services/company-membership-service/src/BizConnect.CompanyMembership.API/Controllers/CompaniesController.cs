@@ -1,5 +1,6 @@
 using BizConnect.CompanyMembership.Application.Business;
 using BizConnect.CompanyMembership.Application.Features.Companies.Commands.AssignCompanyIndustry;
+using BizConnect.CompanyMembership.Application.Features.Companies.Commands.UpdatePublicProfileSettings;
 using BizConnect.CompanyMembership.Application.Features.Companies.Commands.UnassignCompanyIndustry;
 using BizConnect.CompanyMembership.Application.Features.Companies.Commands.UpdateCompanyProfile;
 using BizConnect.CompanyMembership.Application.Features.Companies.Queries.GetCompanyProfile;
@@ -18,6 +19,7 @@ public sealed class CompaniesController(IMediator mediator) : ControllerBase
 {
     [HttpGet] public Task<OwnerProfile> Get(Guid companyId, CancellationToken ct) => mediator.Send(new GetCompanyProfileQuery(companyId), ct);
     [HttpPut] public Task<Company> Update(Guid companyId, ProfileInput input, CancellationToken ct) => mediator.Send(new UpdateCompanyProfileCommand(companyId, input), ct);
+    [HttpPut("public-profile-settings")] public Task<Company> PublicSettings(Guid companyId, PublicProfileSettingsInput input, CancellationToken ct) => mediator.Send(new UpdatePublicProfileSettingsCommand(companyId, input), ct);
     [AllowAnonymous, HttpGet("public-profile")] public Task<PublicProfile> Public(Guid companyId, CancellationToken ct) => mediator.Send(new GetPublicCompanyProfileQuery(companyId), ct);
     [HttpGet("industries")] public async Task<IReadOnlyList<IndustryView>> Industries(Guid companyId, CancellationToken ct) => (await mediator.Send(new GetCompanyProfileQuery(companyId), ct)).Industries;
     [HttpPut("industries/{industryId:guid}")] public Task<CompanyIndustry> AssignIndustry(Guid companyId, Guid industryId, VersionCommand input, CancellationToken ct) => mediator.Send(new AssignCompanyIndustryCommand(companyId, industryId, input), ct);

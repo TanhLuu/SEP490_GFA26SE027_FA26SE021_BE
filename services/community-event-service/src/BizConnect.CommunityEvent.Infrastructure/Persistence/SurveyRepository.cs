@@ -61,7 +61,7 @@ public sealed class SurveyRepository(CommunityEventDbContext db) : ISurveyReposi
     }
 
     public async Task<PageResult<SurveySummary>> ListAsync(Guid tenantId, PageRequest page, string? status,
-        ContentReaderContext? reader, DateTimeOffset now, CancellationToken ct)
+        ContentReaderContext? reader, DateTimeOffset now, CancellationToken ct, string? view = null)
     {
         var query = db.Surveys.AsNoTracking().Where(s => s.TenantId == tenantId);
         if (status == "SCHEDULED") query = query.Where(s => s.Status == "OPEN" && s.OpensAt > now && (s.ClosesAt == null || s.ClosesAt > now));
@@ -71,18 +71,24 @@ public sealed class SurveyRepository(CommunityEventDbContext db) : ISurveyReposi
         if (reader is not null)
         {
             var packages = reader.MembershipPackageIds.ToArray();
-            query = query.Where(s => s.Status == "OPEN" && (s.OpensAt == null || s.OpensAt <= now) &&
-                (s.ClosesAt == null || now < s.ClosesAt) && s.TenantId == reader.TenantId &&
+            query = query.Where(s => (view == "submitted"
+                    ? (s.Status == "OPEN" || s.Status == "CLOSED") && db.SurveyParticipations.Any(p => p.SurveyId == s.SurveyId && p.CompanyId == reader.CompanyId)
+                    : s.Status == "OPEN" && (s.OpensAt == null || s.OpensAt <= now) && (s.ClosesAt == null || now < s.ClosesAt)) && s.TenantId == reader.TenantId &&
                 reader.ActiveMembership && reader.CompanyUsable && reader.CompanyId != null &&
                 s.Audiences.Any(a => a.AudienceType == "ALL_MEMBERS" ||
                     (a.AudienceType == "MEMBERSHIP_PACKAGE" && packages.Contains(a.AudienceId!.Value))));
         }
+        if (reader is not null && view == "pending")
+            query = query.Where(s => !db.SurveyParticipations.Any(p => p.SurveyId == s.SurveyId && p.CompanyId == reader.CompanyId));
         var total = await query.LongCountAsync(ct);
         var participantCompany = reader?.CompanyId;
-        var items = await query.OrderByDescending(s => s.CreatedAt).ThenBy(s => s.SurveyId).Skip(page.Offset).Take(page.PageSize)
+        var ordered = view == "pending"
+            ? query.OrderBy(s => s.ClosesAt).ThenByDescending(s => s.CreatedAt).ThenBy(s => s.SurveyId)
+            : query.OrderByDescending(s => s.CreatedAt).ThenBy(s => s.SurveyId);
+        var items = await ordered.Skip(page.Offset).Take(page.PageSize)
             .Select(s => new SurveySummary(s.SurveyId, s.TenantId, s.Title,
                 s.Status == "OPEN" ? (s.ClosesAt <= now ? "CLOSED" : s.OpensAt > now ? "SCHEDULED" : "OPEN") : s.Status, s.AnonymousResponse,
-                s.OpensAt, s.ClosesAt, s.CreatedAt, participantCompany != null && db.SurveyParticipations.Any(p => p.SurveyId == s.SurveyId && p.CompanyId == participantCompany))).ToListAsync(ct);
+                s.OpensAt, s.ClosesAt, s.CreatedAt, participantCompany != null && db.SurveyParticipations.Any(p => p.SurveyId == s.SurveyId && p.CompanyId == participantCompany), s.Questions.Count)).ToListAsync(ct);
         return new(items, total, page.Page, page.PageSize);
     }
 

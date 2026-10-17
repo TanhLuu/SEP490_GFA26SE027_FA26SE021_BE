@@ -4,8 +4,25 @@ using System.Text.Json;
 using BizConnect.CompanyMembership.Application.Business;
 using Microsoft.Extensions.Configuration;
 namespace BizConnect.CompanyMembership.Infrastructure.Business;
-public sealed class IamCompanyOwnerLookup(HttpClient client, JwtIamCompanyOwnerCredentials credentials, IConfiguration configuration) : ICompanyOwnerLookup, IDisposable
+public sealed class IamCompanyOwnerLookup(HttpClient client, JwtIamCompanyOwnerCredentials credentials, IConfiguration configuration) : ICompanyOwnerLookup, ICompanyRepresentativeLookup, IDisposable
 {
+    private sealed record Representative(string? DisplayName);
+    public async Task<string?> NameAsync(Guid companyId, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(Destination(), $"/api/internal/company/{companyId:D}/representative"));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await credentials.GetAsync(companyId, ct));
+        try
+        {
+            using var response = await client.SendAsync(request, ct);
+            Rules.Require(response.IsSuccessStatusCode, 503, "IAM_OWNER_LOOKUP_UNAVAILABLE");
+            var value = await response.Content.ReadFromJsonAsync<Representative>(cancellationToken: ct);
+            Rules.Require(value is not null && (value.DisplayName is null || value.DisplayName.Length <= 255 && !value.DisplayName.Any(char.IsControl)), 503, "IAM_OWNER_LOOKUP_INVALID");
+            return string.IsNullOrWhiteSpace(value!.DisplayName) ? null : value.DisplayName.Trim();
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new BusinessException(503, "IAM_OWNER_LOOKUP_TIMEOUT"); }
+        catch (HttpRequestException) { throw new BusinessException(503, "IAM_OWNER_LOOKUP_UNAVAILABLE"); }
+        catch (JsonException) { throw new BusinessException(503, "IAM_OWNER_LOOKUP_INVALID"); }
+    }
     public async Task<IReadOnlyList<CompanyOwnerRecipient>> LookupAsync(Guid tenantId, IReadOnlyList<Guid> companyIds, CancellationToken ct)
     {
         Rules.Require(tenantId != Guid.Empty && companyIds.Count is >= 1 and <= 100, 400, "INVALID_OWNER_LOOKUP");

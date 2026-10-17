@@ -30,7 +30,7 @@ public sealed class MembershipApplicationService(ICompanyStore store, IBusinessA
             company.FoundedDate, company.Description, company.Email, company.Phone, company.Address),
             association && application.Status == MembershipApplicationStatus.DRAFT ? null : await ApprovedBusinessProfile.ViewAsync(store, company.CompanyId, ct));
     }
-    public Task<MembershipApplicationView> CreateAsync(Guid companyId, ApplicationCreateInput input, CancellationToken ct) => store.TransactionAsync(async () =>
+    public Task<MembershipApplicationView> CreateAsync(Guid companyId, ApplicationCreateInput input, CancellationToken ct) => store.SerializedAsync(input.TenantId, async () =>
     {
         var company = await OwnerCompanyAsync(companyId, ct);
         return await CreateDraftInTransactionAsync(company, input.TenantId, null, ct);
@@ -42,6 +42,7 @@ public sealed class MembershipApplicationService(ICompanyStore store, IBusinessA
         Rules.Require(company.Status == CompanyStatus.ACTIVE, 409, "COMPANY_NOT_ACTIVE");
         await ApprovedBusinessProfile.RequireAsync(store, company.CompanyId, ct);
         await MembershipRules.TenantAsync(tenantValidation, tenantId, ct);
+        await EnsureAvailableAsync(company.CompanyId, tenantId, null, ct);
         var now = clock.GetUtcNow();
         var application = new MembershipApplication { ApplicationId = Guid.NewGuid(), TenantId = tenantId, CompanyId = company.CompanyId,
             InvitationId = invitationId, Status = MembershipApplicationStatus.DRAFT, SubmittedByAccountId = actor.AccountId,
@@ -50,6 +51,34 @@ public sealed class MembershipApplicationService(ICompanyStore store, IBusinessA
         // SA has already reviewed the business dossier. Joining a tenant does not
         // create a second set of document/information requirements.
         await store.SaveAsync(ct); return await ViewAsync(application, ct);
+    }
+    private async Task EnsureAvailableAsync(Guid companyId, Guid tenantId, Guid? exceptApplicationId, CancellationToken ct)
+    {
+        var member = await store.FindAsync<Membership>(x => x.CompanyId == companyId && x.TenantId == tenantId, ct);
+        Rules.Require(member is null || member.Status == MembershipStatus.CANCELLED, 409, "MEMBERSHIP_ALREADY_EXISTS");
+        var open = await store.ListAsync<MembershipApplication>(x => x.CompanyId == companyId && x.TenantId == tenantId &&
+            x.ApplicationId != exceptApplicationId && (x.Status == MembershipApplicationStatus.DRAFT || x.Status == MembershipApplicationStatus.SUBMITTED), ct);
+        Rules.Require(open.Count == 0, 409, "MEMBERSHIP_APPLICATION_ALREADY_EXISTS");
+    }
+    internal async Task<MembershipApplicationView> CreateSubmittedInTransactionAsync(Company company, Guid tenantId, Guid invitationId, CancellationToken ct)
+    {
+        var view = await CreateDraftInTransactionAsync(company, tenantId, invitationId, ct);
+        view.Application.Status = MembershipApplicationStatus.SUBMITTED;
+        view.Application.SubmittedAt = clock.GetUtcNow();
+        await SaveAsync(view.Application, ct);
+        return view;
+    }
+    public async Task<IReadOnlyList<AssociationRelationship>> RelationshipsAsync(Guid companyId, CancellationToken ct)
+    {
+        await actor.OwnerAsync(companyId, ct);
+        var members = await store.ListAsync<Membership>(x => x.CompanyId == companyId && x.Status != MembershipStatus.CANCELLED, ct);
+        var applications = await store.ListAsync<MembershipApplication>(x => x.CompanyId == companyId &&
+            (x.Status == MembershipApplicationStatus.DRAFT || x.Status == MembershipApplicationStatus.SUBMITTED), ct);
+        return members.Select(x => new AssociationRelationship(x.TenantId, x.MembershipId, x.Status.ToString(), null, null))
+            .Concat(applications.Where(x => !members.Any(m => m.TenantId == x.TenantId))
+                .GroupBy(x => x.TenantId).Select(g => g.OrderByDescending(x => x.CreatedAt).First())
+                .Select(x => new AssociationRelationship(x.TenantId, null, null, x.ApplicationId, x.Status.ToString())))
+            .ToArray();
     }
     public async Task<MembershipApplicationView> GetAsync(Guid id, CancellationToken ct) => await ViewAsync(await OwnerApplicationAsync(id, ct), ct);
     public async Task<MembershipApplicationView> ReviewAsync(Guid tenantId, Guid id, CancellationToken ct) => await ViewAsync(await ReviewApplicationAsync(tenantId, id, ct), ct, true);
@@ -76,20 +105,26 @@ public sealed class MembershipApplicationService(ICompanyStore store, IBusinessA
         // Submission and review share the application concurrency token.
         store.Touch(application); await store.SaveAsync(ct);
     }
-    public Task<MembershipApplicationView> SubmitAsync(Guid id, VersionCommand input, CancellationToken ct) => store.TransactionAsync(async () =>
+    public async Task<MembershipApplicationView> SubmitAsync(Guid id, VersionCommand input, CancellationToken ct)
     {
-        var application = await OwnerApplicationAsync(id, ct);
-        Rules.Version(application.Version, input.Version);
-        Rules.Require(application.Status == MembershipApplicationStatus.DRAFT,
-            409, "INVALID_APPLICATION_TRANSITION");
-        var company = await OwnerCompanyAsync(application.CompanyId, ct);
-        Rules.Require(company.Status == CompanyStatus.ACTIVE, 409, "COMPANY_NOT_ACTIVE");
-        await MembershipRules.TenantAsync(tenantValidation, application.TenantId, ct);
-        await ApprovedBusinessProfile.RequireAsync(store, company.CompanyId, ct);
-        // Joining uses the SA-approved business dossier.
-        application.Status = MembershipApplicationStatus.SUBMITTED; application.SubmittedAt = clock.GetUtcNow();
-        await SaveAsync(application, ct); return await ViewAsync(application, ct);
-    }, ct);
+        await actor.ApplicantAsync(ct);
+        var candidate = (await store.ListAsync<MembershipApplication>(x => x.ApplicationId == id, ct)).SingleOrDefault()
+            ?? throw new BusinessException(404, "APPLICATION_NOT_FOUND");
+        await actor.OwnerAsync(candidate.CompanyId, ct);
+        return await store.SerializedAsync(candidate.TenantId, async () =>
+        {
+            var application = await OwnerApplicationAsync(id, ct);
+            Rules.Version(application.Version, input.Version);
+            Rules.Require(application.Status == MembershipApplicationStatus.DRAFT, 409, "INVALID_APPLICATION_TRANSITION");
+            var company = await OwnerCompanyAsync(application.CompanyId, ct);
+            Rules.Require(company.Status == CompanyStatus.ACTIVE, 409, "COMPANY_NOT_ACTIVE");
+            await MembershipRules.TenantAsync(tenantValidation, application.TenantId, ct);
+            await ApprovedBusinessProfile.RequireAsync(store, company.CompanyId, ct);
+            await EnsureAvailableAsync(company.CompanyId, application.TenantId, application.ApplicationId, ct);
+            application.Status = MembershipApplicationStatus.SUBMITTED; application.SubmittedAt = clock.GetUtcNow();
+            await SaveAsync(application, ct); return await ViewAsync(application, ct);
+        }, ct);
+    }
     public async Task<DocumentDownload> DownloadApprovedBusinessAsync(Guid id, Guid documentId, Guid? tenantId, CancellationToken ct)
     {
         var application = tenantId is { } tenant ? await ReviewApplicationAsync(tenant, id, ct) : await OwnerApplicationAsync(id, ct);
@@ -112,3 +147,5 @@ public sealed class MembershipApplicationService(ICompanyStore store, IBusinessA
         await SaveAsync(application, ct); return await ViewAsync(application, ct);
     }, ct);
 }
+
+public sealed record AssociationRelationship(Guid TenantId, Guid? MembershipId, string? MembershipStatus, Guid? ApplicationId, string? ApplicationStatus);

@@ -66,7 +66,7 @@ public sealed class ContentRepository(CommunityEventDbContext db) : IContentRepo
         var items = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.ArticleId)
             .Skip(page.Offset).Take(page.PageSize)
             .Select(x => new ArticleSummary(x.ArticleId, x.TenantId, x.CategoryId, x.Category == null ? null : x.Category.Name,
-                x.Title, x.Summary, x.Status, x.Visibility, x.PublishedAt, x.CreatedAt, x.Version)).ToListAsync(ct);
+                x.Title, x.Summary, x.Status, x.Visibility, x.PublishedAt, x.CreatedAt, x.Version, x.CoverObjectKey)).ToListAsync(ct);
         return new(items, count, page.Page, page.PageSize);
     }
 }

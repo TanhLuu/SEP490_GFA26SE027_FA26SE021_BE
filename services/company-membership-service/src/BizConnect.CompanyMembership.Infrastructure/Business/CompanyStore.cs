@@ -4,6 +4,7 @@ using BizConnect.CompanyMembership.Application.Business;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
+using BizConnect.CompanyMembership.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -59,6 +60,7 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
     {
         var query = db.MembershipInvitations.AsNoTracking().AsQueryable();
         if (tenantId is not null) query = query.Where(x => x.TenantId == tenantId);
+        if (companyId is not null) query = query.Where(x => x.CompanyId == companyId);
         if (tenantId is null && companyId is null) throw new InvalidOperationException("Invitation listing requires an authorized scope.");
         if (status == MembershipInvitationStatus.EXPIRED)
             query = query.Where(x => x.Status == MembershipInvitationStatus.EXPIRED || x.Status == MembershipInvitationStatus.PENDING && x.ExpiresAt <= now);
@@ -104,6 +106,7 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
     }
     private static BusinessException Map(PostgresException error) => error.SqlState switch
     {
+        PostgresErrorCodes.UniqueViolation when error.ConstraintName == BusinessRegistrationConfiguration.ApplicantAccountIndex => new(409, "REGISTRATION_ALREADY_EXISTS"),
         PostgresErrorCodes.UniqueViolation => new(409, "UNIQUE_CONFLICT"),
         PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected => new(409, "CONCURRENCY_CONFLICT"),
         PostgresErrorCodes.ForeignKeyViolation => new(409, "REFERENCE_CONFLICT"),

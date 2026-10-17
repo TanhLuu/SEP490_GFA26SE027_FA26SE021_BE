@@ -15,7 +15,6 @@ public sealed class BusinessRulesTests
             (BusinessRegistrationStatus.UNDER_REVIEW, BusinessRegistrationStatus.NEED_MORE_INFO),
             (BusinessRegistrationStatus.NEED_MORE_INFO, BusinessRegistrationStatus.SUBMITTED),
             (BusinessRegistrationStatus.UNDER_REVIEW, BusinessRegistrationStatus.APPROVED),
-            (BusinessRegistrationStatus.UNDER_REVIEW, BusinessRegistrationStatus.REJECTED),
             (BusinessRegistrationStatus.REJECTED, BusinessRegistrationStatus.SUBMITTED)
         };
         foreach (var from in Enum.GetValues<BusinessRegistrationStatus>())

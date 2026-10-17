@@ -202,6 +202,10 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.HasKey("RegistrationId");
 
+                    b.HasIndex("ApplicantAccountId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_BusinessRegistration_ApplicantAccount");
+
                     b.HasIndex("CompanyId");
 
                     b.ToTable("BusinessRegistration", null, t =>
@@ -355,6 +359,42 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("varchar(50)")
                         .HasColumnName("phone");
+
+                    b.Property<bool>("PublicShowAddress")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("public_show_address");
+
+                    b.Property<bool>("PublicShowDescription")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("public_show_description");
+
+                    b.Property<bool>("PublicShowEmail")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("public_show_email");
+
+                    b.Property<bool>("PublicShowFoundedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("public_show_founded_date");
+
+                    b.Property<bool>("PublicShowPhone")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("public_show_phone");
+
+                    b.Property<bool>("PublicShowRepresentative")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("public_show_representative");
 
                     b.Property<string>("Status")
                         .IsRequired()

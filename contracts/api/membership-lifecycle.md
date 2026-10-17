@@ -11,3 +11,13 @@
 - Migration lưu yêu cầu cũ vào MembershipHistory (không thực thi yêu cầu chờ) rồi xóa MembershipChangeRequest. Migration lịch sử giữ nguyên.
 
 Company tra AA qua IAM nội bộ `POST /api/internal/company/association-admins` với `{tenantId}` và machine JWT có scope `iam.company-owner.lookup`, tenant ký phải trùng body. Chỉ lấy assignment AA đang hiệu lực và account ACTIVE; không mở endpoint này qua Gateway.
+
+
+## Business: hiệp hội và gói (17/10/2026)
+
+- GET `/api/companies/{companyId}/association-relationships`: chỉ chủ doanh nghiệp đã được IAM xác nhận; trả mảng `{tenantId,membershipId,membershipStatus,applicationId,applicationStatus}`. Chỉ gồm hội viên chưa CANCELLED và yêu cầu DRAFT/SUBMITTED; dùng để đánh dấu danh bạ, không cấp quyền truy cập.
+- POST `/api/companies/{companyId}/membership-invitations/{id}/accept`: sau khi Business xác nhận, chấp nhận lời mời và tạo yêu cầu **SUBMITTED** trong cùng transaction. Response `InvitationAcceptanceView` giữ nguyên cấu trúc, `application.application.status` là SUBMITTED. Không cần gọi submit lần nữa. Chưa tạo hội viên hoặc hóa đơn; vẫn chờ AA duyệt.
+- Tạo/nhận lời mời/gửi yêu cầu dùng khóa PostgreSQL theo hiệp hội, đồng bộ với duyệt hồ sơ. Trả 409 `MEMBERSHIP_APPLICATION_ALREADY_EXISTS` nếu đã có DRAFT/SUBMITTED; `MEMBERSHIP_ALREADY_EXISTS` nếu còn tư cách hội viên (kể cả EXPIRED/SUSPENDED). Đã CANCELLED được xin gia nhập lại. Không đổi/xóa hồ sơ lịch sử.
+- Danh sách lời mời Business phải lọc đúng CompanyId; không trả lời mời của doanh nghiệp khác.
+- Web và Mobile hiển thị “Hiệp hội & gói”: hiệp hội đã tham gia, yêu cầu đã gửi, lời mời nhận được. Danh sách bao gồm mọi hiệp hội của doanh nghiệp; bộ chuyển hiệp hội chỉ đổi ngữ cảnh cộng đồng/B2B.
+- Không thay schema; không yêu cầu migration cho thay đổi này.

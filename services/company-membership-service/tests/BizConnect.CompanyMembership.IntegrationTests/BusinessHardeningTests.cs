@@ -14,7 +14,7 @@ public sealed class BusinessHardeningTests(PostgreSqlFixture fixture)
     {
         await using var database = await fixture.CreateDatabaseAsync(); await using var api = new BusinessApi(database);
         var owner = api.Iam.Add(Guid.NewGuid()); var other = api.Iam.Add(Guid.NewGuid()); var sa = api.Iam.Add(Guid.NewGuid(),role:"SUPER_ADMIN");
-        var view = await api.PostAsync<RegistrationView>("/api/business-registrations",new RegistrationInput {TaxId="legal-hardening",DisplayName="Company",LegalName="Legal Company"},owner,HttpStatusCode.Created);
+        var view = await api.PostAsync<RegistrationView>("/api/business-registrations",new RegistrationInput {Email = "business@example.test", Phone = "0901234567", Address = "Registered address", FoundedDate = new DateOnly(2019, 1, 1), Description = "Business introduction", TaxId="1234567890",DisplayName="Company",LegalName="Legal Company"},owner,HttpStatusCode.Created);
         var id=view.Registration.RegistrationId; var path=$"/api/business-registrations/{id}"; var admin=$"/api/admin/business-registrations/{id}";
         Assert.Contains("BUSINESS_REGISTRATION_CERTIFICATE_REQUIRED",await api.SendAsync(HttpMethod.Post,path+"/submit",new {version=0},owner,HttpStatusCode.BadRequest));
         await api.SendDocumentAsync(HttpMethod.Post,path+"/documents",new {version=0,documentType=DocumentEvidence.RequiredLegalType,fileName="legal.pdf"},other,HttpStatusCode.Forbidden);

@@ -16,6 +16,6 @@ public sealed class GetVotingParticipationQueryHandler(
         var membership = await access.ParticipantAsync(tenant, ct, historicalRead: true);
         var s = await repository.FindAsync(tenant, id, ct) ?? throw new NotFoundException();
         var participation = await repository.ParticipationAsync(id, membership, ct) ?? throw new ForbiddenException();
-        return new(id, s.Title, s.Status, true, participation.HasVoted, s.OpensAt, s.ClosesAt, VotingDto.OptionsFor(s));
+        return new(id, s.Title, s.Status, true, participation.HasVoted, s.OpensAt, s.ClosesAt, VotingDto.OptionsFor(s), s.Description, s.DecisionRule, s.ThresholdPercent, s.MinimumTurnoutPercent);
     }
 }
