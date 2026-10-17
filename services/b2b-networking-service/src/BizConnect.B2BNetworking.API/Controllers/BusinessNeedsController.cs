@@ -8,18 +8,20 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BizConnect.B2BNetworking.API.Controllers;
 
+[System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record BusinessNeedInput(
-    [Required] string Title, [Required] string Description, [Required] string NeedType, [Required] string Visibility,
+    [Required] string Title, [Required] string Description, [Required] string NeedType,
     DateTimeOffset? ValidFrom = null, DateTimeOffset? ValidUntil = null, IReadOnlyCollection<Guid>? AssociationScopeTenantIds = null)
 {
-    public BusinessNeedDetails ToDetails() => new(Title, Description, NeedType, Visibility, ValidFrom, ValidUntil);
+    public BusinessNeedDetails ToDetails() => new(Title, Description, NeedType, ValidFrom, ValidUntil);
 }
+[System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record UpdateBusinessNeedInput(
-    [Required] string Title, [Required] string Description, [Required] string NeedType, [Required] string Visibility,
+    [Required] string Title, [Required] string Description, [Required] string NeedType,
     [Required, Range(0, long.MaxValue)] long? ExpectedVersion,
     DateTimeOffset? ValidFrom = null, DateTimeOffset? ValidUntil = null, IReadOnlyCollection<Guid>? AssociationScopeTenantIds = null)
 {
-    public BusinessNeedDetails ToDetails() => new(Title, Description, NeedType, Visibility, ValidFrom, ValidUntil);
+    public BusinessNeedDetails ToDetails() => new(Title, Description, NeedType, ValidFrom, ValidUntil);
 }
 public sealed record BusinessNeedVersionInput([Required, Range(0, long.MaxValue)] long? ExpectedVersion);
 

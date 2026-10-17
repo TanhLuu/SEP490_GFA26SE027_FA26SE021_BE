@@ -29,10 +29,11 @@ public sealed record IntroductionView(Guid IntroductionId, string IntroducerType
 }
 public sealed record ConnectionView(Guid ConnectionId, Guid CompanyAId, Guid CompanyBId,
     Guid RequestedByCompanyId, string Status, DateTimeOffset RequestedAt,
-    DateTimeOffset? ConnectedAt, DateTimeOffset? ClosedAt, long Version)
+    DateTimeOffset? ConnectedAt, DateTimeOffset? ClosedAt, long Version, Guid? BlockedByCompanyId = null,
+    string? CompanyAName = null, string? CompanyBName = null)
 {
     public static ConnectionView From(Connection x) => new(x.ConnectionId, x.CompanyAId, x.CompanyBId,
-        x.RequestedByCompanyId, x.Status, x.RequestedAt, x.ConnectedAt, x.ClosedAt, x.Version);
+        x.RequestedByCompanyId, x.Status, x.RequestedAt, x.ConnectedAt, x.ClosedAt, x.Version, x.BlockedByCompanyId);
 }
 public sealed record ConnectionContextView(Guid ConnectionContextId, Guid ConnectionId, Guid? TenantId,
     string SourceType, Guid? SourceRefId, DateTimeOffset CreatedAt);
@@ -54,7 +55,7 @@ public interface INetworkingRepository
     Task<IntroductionView?> GetIntroductionViewAsync(Guid company, Guid id, CancellationToken ct);
     Task<PagedResult<IntroductionView>> ListIntroductionsAsync(Guid company, string? status, int page, int size, CancellationToken ct);
     Task<ConnectionDetailView?> GetConnectionViewAsync(Guid company, Guid id, int page, int size, CancellationToken ct);
-    Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct);
+    Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct, string? direction = null);
     Task<PagedResult<ConnectionHistoryView>?> HistoryAsync(Guid company, Guid id, int page, int size, CancellationToken ct);
     Task<PagedResult<InteractionView>> InteractionsAsync(Guid company, int page, int size, CancellationToken ct);
 }
@@ -68,5 +69,5 @@ public static class NetworkingExecution
     public static Guid Owner(ICurrentActor actor, Guid company) => BusinessNeedAuthorization.RequireCompanyOwner(actor, company);
 }
 public sealed record IntroductionChangedV1(Guid IntroductionId, string Status);
-public sealed record ConnectionChangedV1(Guid ConnectionId, string Status, long Version);
+public sealed record ConnectionChangedV1(Guid ConnectionId, string Status, long Version, Guid RequestedByCompanyId = default);
 

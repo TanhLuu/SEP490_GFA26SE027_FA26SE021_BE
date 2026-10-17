@@ -18,7 +18,7 @@ public sealed class BusinessPostTests
         foreach (var id in new[] { a, b }) { await f.SendAsync(FoundationFactory.Company(id)); await f.SendAsync(FoundationFactory.Membership(tenant, id)); }
         using var owner = Client(a); using var other = Client(b); using var admin = Client(a, "ASSOCIATION_ADMIN");
         var root = $"/api/companies/{a}/b2b/needs";
-        var input = new BusinessNeedInput("Public post", "Business offer", direction, "ASSOCIATION_SCOPED", AssociationScopeTenantIds: [tenant]);
+        var input = new BusinessNeedInput("Public post", "Business offer", direction, AssociationScopeTenantIds: [tenant]);
         Assert.Equal(HttpStatusCode.Forbidden, (await admin.PostAsJsonAsync(root, input)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await other.PostAsJsonAsync(root, input)).StatusCode);
         var created = await owner.PostAsJsonAsync(root, input); Assert.Equal(HttpStatusCode.Created, created.StatusCode);

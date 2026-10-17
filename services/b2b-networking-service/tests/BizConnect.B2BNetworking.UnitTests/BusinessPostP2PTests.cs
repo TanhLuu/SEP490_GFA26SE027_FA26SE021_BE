@@ -16,7 +16,7 @@ public sealed class BusinessPostP2PTests
         var actor = new Actor(account, a, "BUSINESS_OWNER", "COMPANY", null, new HashSet<string>());
         Assert.Equal(account, BusinessNeedAuthorization.RequireCompanyOwner(actor, a));
         Assert.Throws<RequestFailure>(() => BusinessNeedAuthorization.RequireCompanyOwner(actor, b));
-        var post = BusinessNeed.Create(a, account, new("Offer", "Public business description", direction, "ASSOCIATION_SCOPED"), [tenant], DateTimeOffset.UtcNow);
+        var post = BusinessNeed.Create(a, account, new("Offer", "Public business description", direction), [tenant], DateTimeOffset.UtcNow);
         Assert.Equal("DRAFT", post.Status); post.Activate(0, DateTimeOffset.UtcNow); Assert.Equal("ACTIVE", post.Status);
         var connection = Connection.Request(b, a, DateTimeOffset.UtcNow);
         Assert.Equal("PENDING", connection.Status);
@@ -40,6 +40,6 @@ public sealed class BusinessPostP2PTests
     {
         Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.Context(Guid.NewGuid(), "TRADE_OPPORTUNITY", Guid.NewGuid()));
         foreach (var direction in new[] { "FIND_PARTNER", "FIND_SUPPLIER", "SERVICE", "OTHER" })
-            Assert.Throws<BusinessNeedRuleViolation>(() => BusinessNeedPolicy.Validate(new("Title", "Description", direction, "PUBLIC"), []));
+            Assert.Throws<BusinessNeedRuleViolation>(() => BusinessNeedPolicy.Validate(new("Title", "Description", direction), []));
     }
 }

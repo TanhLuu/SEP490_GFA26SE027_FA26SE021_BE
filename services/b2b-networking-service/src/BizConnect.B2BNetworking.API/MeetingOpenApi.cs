@@ -22,7 +22,7 @@ public sealed class MeetingSchemaFilter : ISchemaFilter
         if (context.Type.Name == "MeetingParticipantView" && schema.Properties.TryGetValue("responseStatus", out var response))
             response.Enum = new[] { "PENDING", "ACCEPTED", "DECLINED" }.Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
         if (context.Type.Name == "MeetingHistoryView" && schema.Properties.TryGetValue("eventType", out var history))
-            history.Enum = new[] { "CREATED", "RESCHEDULED", "CONFIRMED", "CANCELLED", "COMPLETED" }.Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
+            history.Enum = new[] { "CREATED", "RESCHEDULED", "CONFIRMED", "CANCELLED", "COMPLETED", "DECLINED", "EXPIRED" }.Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
     }
 }
 

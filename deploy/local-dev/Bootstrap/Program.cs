@@ -154,6 +154,7 @@ try
     // Insights tells association administrators when a member becomes high engagement risk.
     ConfigureEmail(insights, "NotificationInApp", notification, "InsightsInternalNotification", "development-insights");
     ConfigureEmail(platform, "NotificationSupport", notification, "PlatformInternalNotification", "development-platform");
+    ConfigureEmail(b2b, "NotificationInApp", notification, "B2BInternalNotification", "development-b2b");
     if (new[] { community.Get("NotificationInApp:Credential"), company.Get("NotificationMembership:Credential"), iam.Get("NotificationEmail:Credential") }
         .Contains(insights.Get("NotificationInApp:Credential")))
         throw new InvalidOperationException("Insights notification credential must be distinct.");

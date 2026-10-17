@@ -18,7 +18,7 @@ public static class NetworkingPolicy
 {
     public static readonly IReadOnlySet<string> IntroducerTypes = new HashSet<string> { "BUSINESS" };
     public static readonly IReadOnlySet<string> IntroductionStatuses = new HashSet<string> { "PROPOSED", "SENT", "ACCEPTED", "DECLINED", "EXPIRED" };
-    public static readonly IReadOnlySet<string> ConnectionStatuses = new HashSet<string> { "PENDING", "CONNECTED", "DECLINED", "BLOCKED", "CLOSED" };
+    public static readonly IReadOnlySet<string> ConnectionStatuses = new HashSet<string> { "PENDING", "CONNECTED", "DECLINED", "BLOCKED", "CLOSED", "CANCELLED" };
     public static readonly IReadOnlySet<string> SourceTypes = new HashSet<string> { "BUSINESS_NEED", "INTRODUCTION", "EVENT", "DIRECT" };
     public static string? OptionalText(string? text)
     {
@@ -82,6 +82,7 @@ public sealed class Connection
     public DateTimeOffset RequestedAt { get; private set; }
     public DateTimeOffset? ConnectedAt { get; private set; }
     public DateTimeOffset? ClosedAt { get; private set; }
+    public Guid? BlockedByCompanyId { get; private set; }
     public long Version { get; private set; }
     public CompanyPair Pair => new(CompanyAId, CompanyBId);
     public static Connection Request(Guid requester, Guid target, DateTimeOffset now)
@@ -105,6 +106,16 @@ public sealed class Connection
             if (company == RequestedByCompanyId) throw new NetworkingRuleViolation("CONNECTION_RECIPIENT_REQUIRED");
             if (Status != "PENDING") throw new NetworkingRuleViolation("CONNECTION_STATE_CONFLICT", true);
         }
+        else if (next == "CANCELLED")
+        {
+            if (Status != "PENDING" || company != RequestedByCompanyId)
+                throw new NetworkingRuleViolation("CONNECTION_REQUESTER_REQUIRED");
+        }
+        else if (next == "CLOSED" && Status == "BLOCKED")
+        {
+            if (BlockedByCompanyId != company) throw new NetworkingRuleViolation("CONNECTION_BLOCKER_REQUIRED");
+            BlockedByCompanyId = null;
+        }
         else if (next == "CLOSED")
         {
             if (Status != "CONNECTED") throw new NetworkingRuleViolation("CONNECTION_STATE_CONFLICT", true);
@@ -115,8 +126,22 @@ public sealed class Connection
         }
         else throw new NetworkingRuleViolation("INVALID_CONNECTION_TRANSITION");
         Status = next;
-        if (next == "CONNECTED") ConnectedAt = now.ToUniversalTime();
-        if (next == "CLOSED") ClosedAt = now.ToUniversalTime();
+        if (next == "CONNECTED") ConnectedAt ??= now.ToUniversalTime();
+        if (next is "CLOSED" or "CANCELLED" or "DECLINED" or "BLOCKED") ClosedAt = now.ToUniversalTime();
+        if (next == "BLOCKED") BlockedByCompanyId = company;
+        Version = checked(Version + 1);
+    }
+    public void RequestAgain(Guid requester, DateTimeOffset now, TimeSpan cooldown)
+    {
+        if (!Pair.Contains(requester)) throw new NetworkingRuleViolation("CONNECTION_PARTICIPANT_REQUIRED");
+        if (Status is not ("DECLINED" or "CLOSED" or "CANCELLED"))
+            throw new NetworkingRuleViolation("CONNECTION_REOPEN_POLICY_REQUIRED", true);
+        if (ClosedAt is null || now < ClosedAt.Value + cooldown)
+            throw new NetworkingRuleViolation("CONNECTION_RETRY_COOLDOWN", true);
+        RequestedByCompanyId = requester;
+        RequestedAt = now.ToUniversalTime();
+        ClosedAt = null;
+        Status = "PENDING";
         Version = checked(Version + 1);
     }
     public void RequireReusable()

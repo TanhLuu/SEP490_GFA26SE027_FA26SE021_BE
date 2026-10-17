@@ -37,8 +37,8 @@ public sealed record RecommendationSetVersions(RecommendationKey Key, bool Dirty
     DateTimeOffset? GeneratedAt, RecommendationSubjectState? Subject);
 
 /// <summary>Current subject facts needed to decide eligibility without loading the aggregate.</summary>
-public sealed record RecommendationSubjectState(Guid? OwnerCompanyId, string Status, string Visibility, DateTimeOffset? ValidFrom,
-    DateTimeOffset? ValidUntil, long Version);
+public sealed record RecommendationSubjectState(Guid? OwnerCompanyId, string Status, DateTimeOffset? ValidFrom,
+    DateTimeOffset? ValidUntil, long Version, string NeedType);
 
 public sealed record RecommendationSubjectCandidate(RecommendationKey Key, RecommendationSubjectState Subject);
 
@@ -71,7 +71,7 @@ public interface IRecommendationRepository
     /// <summary>Marks only the displayed, eligible partners as seen; returns how many changed.</summary>
     Task<int> MarkSeenAsync(Guid need, IReadOnlyCollection<Guid> companies, DateTimeOffset now, CancellationToken ct);
 
-    /// <summary>The company's ACTIVE, effective, non-private needs shown in the tenant, newest first.</summary>
+    /// <summary>The company's ACTIVE, effective posts explicitly scoped to the tenant, newest first.</summary>
     Task<PagedResult<BusinessNeed>> OwnScopedNeedsAsync(Guid company, Guid tenant, DateTimeOffset now, Pagination page, CancellationToken ct);
 }
 

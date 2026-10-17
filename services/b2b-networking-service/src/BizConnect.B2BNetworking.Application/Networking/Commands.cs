@@ -15,12 +15,15 @@ public sealed record AcceptConnectionCommand(Guid CompanyId, Guid ConnectionId, 
 public sealed record DeclineConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion, string? Reason = null) : IRequest<ConnectionView>;
 public sealed record CloseConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion, string? Reason = null) : IRequest<ConnectionView>;
 public sealed record BlockConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion, string? Reason = null) : IRequest<ConnectionView>;
+public sealed record WithdrawConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion) : IRequest<ConnectionView>;
+public sealed record UnblockConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion) : IRequest<ConnectionView>;
+public sealed record NetworkingOptions(int RetryCooldownSeconds = 86400);
 
 public sealed class NetworkingMutations(ICurrentActor actor,
     IMemberReferralFeatureGate feature, IEventConnectionVerifier events,
     IBusinessNeedRepository needs, INetworkingRepository repository, ConnectionContextValidator contexts,
     INetworkingUnitOfWork unitOfWork, IOutboxRepository outbox, IClock clock,
-    Messaging.IMessagingRepository messaging, MembershipBenefits.MemberBenefitGate benefits)
+    Messaging.IMessagingRepository messaging, MembershipBenefits.MemberBenefitGate benefits, NetworkingOptions? options = null)
 {
     public async Task<IntroductionView> BusinessAsync(SendBusinessIntroductionCommand r, CancellationToken ct)
     {
@@ -73,7 +76,9 @@ public sealed class NetworkingMutations(ICurrentActor actor,
                 proof = await events.VerifyAsync(r.SourceRefId!.Value, r.TenantId, r.CompanyId, r.TargetCompanyId, ct);
             var candidate = Connection.Request(r.CompanyId, r.TargetCompanyId, clock.UtcNow);
             var existing = await repository.FindPairAsync(pair, ct);
-            var reservations = existing is null
+            var previousVersion = existing?.Version;
+            var retry = existing?.Status is "DECLINED" or "CLOSED" or "CANCELLED";
+            var reservations = existing is null || retry
                 ? new[] { MembershipBenefits.MemberBenefitGate.Reservation(r.TenantId, r.CompanyId, "B2B_CONNECTION_REQUEST",
                     "connection:" + candidate.ConnectionId.ToString("N"), candidate.ConnectionId.ToString("N")) } : [];
             return await benefits.ExecuteAsync(reservations, () => unitOfWork.ExecuteAsync(async token =>
@@ -82,8 +87,16 @@ public sealed class NetworkingMutations(ICurrentActor actor,
                 var connection = await repository.FindPairAsync(pair, token);
                 if (connection is not null)
                 {
-                    connection.RequireReusable();
-                    if (connection.Status == "PENDING") throw new RequestFailure(409, "CONNECTION_PAIR_ALREADY_PENDING");
+                    if (retry)
+                    {
+                        if (connection.Version != previousVersion) throw new RequestFailure(409, "CONNECTION_VERSION_CONFLICT");
+                        var before = connection.Status;
+                        connection.RequestAgain(r.CompanyId, clock.UtcNow, TimeSpan.FromSeconds((options ?? new()).RetryCooldownSeconds));
+                        repository.Add(ConnectionHistory.Create(connection.ConnectionId, before, "PENDING", account, reason, clock.UtcNow));
+                        await ConnectionEventAsync(connection, "Requested", token);
+                    }
+                    else connection.RequireReusable();
+                    if (!retry && connection.Status == "PENDING") throw new RequestFailure(409, "CONNECTION_PAIR_ALREADY_PENDING");
                     if (!await repository.HasContextAsync(connection.ConnectionId, r.TenantId, r.SourceType, r.SourceRefId, token))
                         repository.Add(ConnectionContext.Create(connection.ConnectionId, r.TenantId, r.SourceType, r.SourceRefId, clock.UtcNow));
                     return ConnectionView.From(connection); // No lifecycle/version/history reset for provenance.
@@ -94,20 +107,23 @@ public sealed class NetworkingMutations(ICurrentActor actor,
                 repository.Add(ConnectionHistory.Create(connection.ConnectionId, null, "PENDING", account, reason, clock.UtcNow));
                 await ConnectionEventAsync(connection, "Requested", token);
                 return ConnectionView.From(connection);
-            }, ct), ct, result => result.ConnectionId == candidate.ConnectionId);
+            }, ct), ct, result => result.ConnectionId == candidate.ConnectionId || retry && result.Status == "PENDING" && result.Version == previousVersion + 1);
         });
-    public Task<ConnectionView> TransitionAsync(Guid company, Guid id, string next, long expected, string? reason, CancellationToken ct)
+    public Task<ConnectionView> TransitionAsync(Guid company, Guid id, string next, long expected, string? reason, CancellationToken ct, string? requiredStatus = null)
     {
         var account = NetworkingExecution.Owner(actor, company);
         return NetworkingExecution.RunAsync(() => unitOfWork.ExecuteAsync(async token =>
         {
             var connection = await repository.GetConnectionAsync(company, id, token) ?? throw new RequestFailure(404, "CONNECTION_NOT_FOUND");
+            if (requiredStatus is not null && connection.Status != requiredStatus) throw new RequestFailure(409, "CONNECTION_STATE_CONFLICT");
             if (!await needs.IsCompanyActiveAsync(company, token)) throw new RequestFailure(403, "ACTIVE_COMPANY_REQUIRED");
             if (next is "CONNECTED" or "DECLINED" && company == connection.RequestedByCompanyId)
                 throw new RequestFailure(403, "CONNECTION_RECIPIENT_REQUIRED");
             var cleaned = NetworkingPolicy.OptionalText(reason);
             var before = connection.Status;
             connection.Transition(company, next, expected, clock.UtcNow);
+            if (next == "CONNECTED")
+                (await messaging.FindByConnectionAsync(company, id, token))?.Reopen(connection);
             if (next is "CLOSED" or "BLOCKED") await messaging.CloseByConnectionAsync(id, token);
             repository.Add(ConnectionHistory.Create(id, before, next, account, cleaned, clock.UtcNow));
             await ConnectionEventAsync(connection, next switch { "CONNECTED" => "Connected", "DECLINED" => "Declined", "BLOCKED" => "Blocked", _ => "Closed" }, token);
@@ -118,7 +134,7 @@ public sealed class NetworkingMutations(ICurrentActor actor,
         EventAsync("BusinessIntroduction" + action, "BusinessIntroduction", x.IntroductionId,
             new IntroductionChangedV1(x.IntroductionId, x.Status), ct);
     private Task ConnectionEventAsync(Connection x, string action, CancellationToken ct) =>
-        EventAsync("Connection" + action, "Connection", x.ConnectionId, new ConnectionChangedV1(x.ConnectionId, x.Status, x.Version), ct);
+        EventAsync("Connection" + action, "Connection", x.ConnectionId, new ConnectionChangedV1(x.ConnectionId, x.Status, x.Version, x.RequestedByCompanyId), ct);
     private Task EventAsync<T>(string name, string aggregate, Guid id, T payload, CancellationToken ct) =>
         outbox.AddAsync(new OutboxMessage
         {

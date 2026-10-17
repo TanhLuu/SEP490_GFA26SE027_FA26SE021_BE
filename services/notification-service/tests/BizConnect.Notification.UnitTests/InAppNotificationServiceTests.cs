@@ -9,6 +9,22 @@ public sealed class InAppNotificationServiceTests
     private const string Company = "company-membership-service";
     private static readonly Guid Account = Guid.NewGuid();
 
+    [Theory]
+    [InlineData("B2B_CONNECTION_UPDATED")]
+    [InlineData("B2B_MEETING_UPDATED")]
+    [InlineData("B2B_MESSAGE")]
+    [InlineData("B2B_INTRODUCTION")]
+    public async Task B2BTopicsAreDurableDeduplicatedAndRejectOtherProducers(string topic)
+    {
+        var publisher = new FakePublisher();
+        var service = new InAppNotificationService(new FakeStore(), publisher, TimeProvider.System);
+        var request = Request(topic) with { TenantId = null, ObjectType = "B2B_CONNECTION" };
+        Assert.False((await service.CreateAsync("b2b-networking-service", request, default)).Duplicate);
+        Assert.True((await service.CreateAsync("b2b-networking-service", request, default)).Duplicate);
+        Assert.Single(publisher.Published);
+        await Assert.ThrowsAsync<AdminFault>(() => service.CreateAsync(Company, request, default));
+    }
+
     private static InAppNotificationRequest Request(string topic = InAppTopics.MembershipActivated, params Guid[] recipients) =>
         new(Guid.NewGuid(), topic, Guid.NewGuid(), "Hội viên đã kích hoạt", "Gói hội viên đã được thanh toán.",
             "MEMBERSHIP", Guid.NewGuid(), recipients.Length == 0 ? [Account] : recipients);

@@ -42,7 +42,7 @@ public sealed record MatchingCompany(Guid CompanyId, string DisplayName, string 
 public sealed record MatchingPost(Guid BusinessNeedId, string Direction, string Title, string Description);
 /// <param name="SubjectVersion">BusinessNeed.Version: changes whenever the post changes.</param>
 public sealed record MatchingSubject(string SubjectType, Guid SubjectId, string Title, string Description,
-    string Classification, string Visibility, DateTimeOffset? ValidUntil,
+    string Classification, DateTimeOffset? ValidUntil,
     long SubjectVersion = 0);
 /// <summary>
 /// One matching request. <paramref name="Candidates"/> are the members that may be recommended for this subject;

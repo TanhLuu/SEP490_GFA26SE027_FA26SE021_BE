@@ -99,7 +99,7 @@ public sealed class BusinessNeedMutations(ICurrentActor actor, IBusinessNeedRepo
             AggregateId = need.BusinessNeedId,
             PayloadVersion = 1,
             Payload = JsonSerializer.Serialize(new BusinessNeedChangedV1(need.BusinessNeedId, need.CompanyId,
-                need.Version, need.Status, need.Visibility, need.UpdatedAt)),
+                need.Version, need.Status, need.UpdatedAt)),
             OccurredAt = need.UpdatedAt
         }, ct);
 }

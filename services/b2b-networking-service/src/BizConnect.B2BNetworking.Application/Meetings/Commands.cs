@@ -57,6 +57,7 @@ public sealed class MeetingMutations(IMeetingRepository repository, IMeetingUnit
         return await uow.ExecuteAsync(async token =>
         {
             var meeting = await RequireMeetingAsync(company, id, token); meeting.RequireActive();
+            if (meeting.StartsAt <= clock.UtcNow) throw new RequestFailure(409, "MEETING_RESPONSE_WINDOW_ENDED");
             var participants = await repository.ParticipantsAsync(id, token);
             var own = participants.SingleOrDefault(x => x.AccountId == account && x.CompanyId == company)
                 ?? throw new RequestFailure(403, "MEETING_OWN_PARTICIPANT_REQUIRED");
@@ -64,6 +65,11 @@ public sealed class MeetingMutations(IMeetingRepository repository, IMeetingUnit
             var connection = await RequireConnectionAsync(company, meeting.ConnectionId, false, token);
             if (accept && meeting.ConfirmIfReady(participants, CompanyPair.Create(connection.CompanyAId, connection.CompanyBId)))
                 await RecordAsync(meeting, "CONFIRMED", "Meeting confirmed", account, token);
+            if (!accept)
+            {
+                meeting.Cancel(meeting.Version);
+                await RecordAsync(meeting, "DECLINED", "Đối tác từ chối lời mời tham gia lịch hẹn", account, token);
+            }
             return MeetingView.From(meeting);
         }, ct);
     });
@@ -153,6 +159,7 @@ public sealed class MeetingMutations(IMeetingRepository repository, IMeetingUnit
                 "CONFIRMED" => "BizConnect.B2BNetworking.MeetingConfirmed.v1",
                 "RESCHEDULED" => "BizConnect.B2BNetworking.MeetingRescheduled.v1",
                 "CANCELLED" => "BizConnect.B2BNetworking.MeetingCancelled.v1",
+                "DECLINED" => "BizConnect.B2BNetworking.MeetingDeclined.v1",
                 _ => "BizConnect.B2BNetworking.MeetingCompleted.v1"
             },
             AggregateType = "Meeting",

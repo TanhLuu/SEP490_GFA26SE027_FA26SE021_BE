@@ -17,9 +17,9 @@ public sealed class SavedPostRepository(B2BNetworkingDbContext db) : ISavedPostR
         db.SavedPosts.SingleOrDefaultAsync(x => x.AccountId == account && x.CompanyId == company && x.SavedPostId == id, ct);
     public void Add(SavedPost post) => db.SavedPosts.Add(post);
     public void Remove(SavedPost post) => db.SavedPosts.Remove(post);
-    public async Task<PagedResult<SavedPostView>> ListAsync(Guid account, Guid company, DateTimeOffset now, int page, int size, CancellationToken ct)
+    public async Task<PagedResult<SavedPostView>> ListAsync(Guid account, Guid company, DateTimeOffset now, int page, int size, CancellationToken ct, Guid? tenantId = null)
     {
-        var visible = Visible(company, now);
+        var visible = BusinessNeedRepository.DiscoverableInScopes(db, tenantId, company, now);
         var query = from saved in db.SavedPosts.AsNoTracking()
                     join post in visible on saved.BusinessNeedId equals post.BusinessNeedId
                     where saved.AccountId == account && saved.CompanyId == company

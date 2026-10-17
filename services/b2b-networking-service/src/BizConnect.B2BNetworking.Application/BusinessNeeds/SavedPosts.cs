@@ -6,7 +6,7 @@ namespace BizConnect.B2BNetworking.Application.BusinessNeeds;
 public sealed record SavedPostView(Guid SavedPostId, Guid BusinessNeedId, DateTimeOffset SavedAt, string Title);
 public sealed record SavePostCommand(Guid CompanyId, Guid BusinessNeedId) : IRequest<SavedPostView>;
 public sealed record RemoveSavedPostCommand(Guid CompanyId, Guid SavedPostId) : IRequest<Unit>;
-public sealed record GetSavedPostsQuery(Guid CompanyId, int Page = 1, int PageSize = 20) : IRequest<PagedResult<SavedPostView>>;
+public sealed record GetSavedPostsQuery(Guid CompanyId, int Page = 1, int PageSize = 20, Guid? TenantId = null) : IRequest<PagedResult<SavedPostView>>;
 public interface ISavedPostRepository
 {
     Task<bool> VisibleAsync(Guid company, Guid post, DateTimeOffset now, CancellationToken ct);
@@ -14,7 +14,7 @@ public interface ISavedPostRepository
     Task<SavedPost?> FindAsync(Guid account, Guid company, Guid id, CancellationToken ct);
     void Add(SavedPost post);
     void Remove(SavedPost post);
-    Task<PagedResult<SavedPostView>> ListAsync(Guid account, Guid company, DateTimeOffset now, int page, int size, CancellationToken ct);
+    Task<PagedResult<SavedPostView>> ListAsync(Guid account, Guid company, DateTimeOffset now, int page, int size, CancellationToken ct, Guid? tenantId = null);
 }
 public sealed class SavedPostHandler(ICurrentActor actor, ISavedPostRepository repository, IBusinessNeedUnitOfWork work, IClock clock) :
     IRequestHandler<SavePostCommand, SavedPostView>, IRequestHandler<RemoveSavedPostCommand, Unit>,
@@ -48,6 +48,7 @@ public sealed class SavedPostHandler(ICurrentActor actor, ISavedPostRepository r
     {
         var account = BusinessNeedAuthorization.RequireCompanyOwner(actor, request.CompanyId);
         _ = new Pagination(request.Page, request.PageSize).Offset;
-        return repository.ListAsync(account, request.CompanyId, clock.UtcNow, request.Page, request.PageSize, ct);
+        if (request.TenantId == Guid.Empty) throw new RequestFailure(400, "INVALID_TENANT");
+        return repository.ListAsync(account, request.CompanyId, clock.UtcNow, request.Page, request.PageSize, ct, request.TenantId);
     }
 }

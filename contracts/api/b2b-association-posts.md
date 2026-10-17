@@ -1,0 +1,52 @@
+# Giao thương B2B trong hiệp hội
+
+Luồng chính: Business đăng bài **Muốn Mua / Muốn Bán** → nhận gợi ý → Business khác gửi lời mời → bên nhận chấp nhận hoặc từ chối → trao đổi trực tiếp và đặt lịch hẹn. AA chỉ quản lý quyền sử dụng qua gói hội viên và xem thống kê; không đăng bài hoặc quyết định kết nối thay doanh nghiệp.
+
+## Bài đăng và phạm vi
+
+- Gateway prefix: `/b2b-networking`. Các đường dẫn bên dưới là đường dẫn tại service.
+- Tạo/sửa bài: `/api/companies/{companyId}/b2b/needs`. Payload gồm `title`, `description`, `needType` (`BUY`/`SELL`), `associationScopeTenantIds`, thời gian hiệu lực tùy chọn. Sửa phải gửi `expectedVersion`.
+- Bắt buộc chọn ít nhất một hiệp hội mà doanh nghiệp là hội viên ACTIVE. Bài đăng không có lựa chọn công khai, liên hiệp hội hoặc riêng tư; trường `visibility` đã bị loại bỏ và bị từ chối nếu vẫn gửi.
+- Danh sách/chi tiết để khám phá: `/api/tenants/{tenantId}/b2b/needs[/{businessNeedId}]`. BE kiểm tra bài ACTIVE, còn hiệu lực, có scope đúng hiệp hội, cả tác giả và người xem đều là doanh nghiệp ACTIVE với tư cách hội viên ACTIVE trong hiệp hội đó. Không biết ID là có quyền đọc.
+- Chủ bài xem được bản nháp và quản lý bài qua đường dẫn company của chính mình. Bài đã lưu trên Web/Mobile gửi thêm `tenantId` khi đọc `/saved-posts`, để danh sách khớp hiệp hội đang chọn. Lưu/bỏ lưu chỉ thuộc tài khoản hiện tại; mọi lần đọc kiểm tra lại quyền thấy bài.
+- Bài hết hạn bị ẩn ngay theo thời gian hiệu lực. Worker chạy mỗi phút chuyển ACTIVE → EXPIRED và ghi outbox trả hạn mức bài đang đăng.
+
+## Gợi ý
+
+- Gợi ý và nội dung đưa vào AI chỉ lấy trong hiệp hội tương ứng, không gồm tin nhắn, lịch hẹn hay tài liệu riêng.
+- Ưu tiên doanh nghiệp có bài ngược chiều BUY ↔ SELL còn hiệu lực trong cùng hiệp hội. Khi không có đối tác ngược chiều đủ điều kiện, dùng nhóm doanh nghiệp đủ điều kiện còn lại.
+- Loại tác giả, doanh nghiệp bị chặn và gợi ý đã ẩn. BE kiểm tra lại kết quả AI trước khi trả về và khi đọc danh sách đã lưu.
+- Giao diện hiển thị **thứ hạng**, không đổi điểm lexical/cosine thành phần trăm phù hợp hoặc cam kết thành công.
+- Danh sách lưu sẵn được worker cập nhật; thay đổi điều kiện ghép BUY/SELL dùng chung cách tính phiên bản với worker để tránh làm mới lặp lại khi dữ liệu không đổi.
+
+## Kết nối và lịch hẹn
+
+Prefix company: `/api/companies/{companyId}/b2b`.
+
+| API | Quy tắc |
+| --- | --- |
+| `GET /connections?status=&direction=&page=&pageSize=` | Chỉ kết nối của doanh nghiệp; `direction` là `INCOMING`/`OUTGOING`. Lọc trước khi phân trang. Danh sách bao gồm các hiệp hội của doanh nghiệp; tên hai bên có trong response. |
+| `POST /connections` | Xác minh hai doanh nghiệp đủ điều kiện trong `tenantId`; gửi mới hoặc gửi lại cặp đã DECLINED/CLOSED/CANCELLED sau thời gian chờ. Gửi lại không xóa lịch sử và phải được đối tác chấp nhận lại. |
+| `POST /connections/{id}/accept`, `/decline` | Chỉ bên nhận lời mời PENDING; gửi `expectedVersion`. |
+| `POST /connections/{id}/withdraw` | Chỉ bên gửi lời mời PENDING; chuyển CANCELLED. |
+| `POST /connections/{id}/block` | Ghi `blockedByCompanyId`; hai bên không gửi lại khi còn BLOCKED. |
+| `POST /connections/{id}/unblock` | Chỉ bên chặn; chuyển CLOSED, không tự kết nối lại. |
+| `GET /connections/{connectionId}/participants` | Chỉ bên tham gia kết nối CONNECTED; trả người đại diện của đối tác đã được IAM xác minh (`companyId`, `accountId`, `displayName`). Không suy ra từ lịch sử/tin nhắn. |
+
+Các thao tác thay đổi trạng thái dùng phiên bản hiện tại; phiên bản cũ trả 409. `Networking:RetryCooldownSeconds` mặc định 86.400 giây, cấu hình từ 1 đến 604.800 giây. Mỗi lần gửi lại là một lượt yêu cầu mới theo hạn mức gói.
+
+Kết nối được chấp nhận lại mở lại cuộc trò chuyện cũ, giữ tin nhắn và lịch sử. Từ chối lịch hẹn hủy đề xuất; đề xuất chưa xác nhận quá giờ bắt đầu tự chuyển CANCELLED với lịch sử EXPIRED. Không tự đánh dấu cuộc hẹn đã diễn ra. Sau giờ bắt đầu, BE không nhận phản hồi chấp nhận/từ chối nữa.
+
+## Thông báo và cấu hình
+
+- B2B ghi outbox cùng giao dịch nghiệp vụ. Dispatcher claim bằng lease, gửi ngoài transaction, thử lại có giới hạn; Notification chống trùng bằng event ID.
+- Các topic: `B2B_CONNECTION_UPDATED`, `B2B_MESSAGE`, `B2B_MEETING_UPDATED`, `B2B_INTRODUCTION`. Nội dung không chứa tin nhắn riêng, URL họp hay hồ sơ doanh nghiệp.
+- Dùng in-app/SignalR và FCM Mobile hiện có. Các topic này không tự gửi email.
+- Cấu hình B2B: `NotificationInApp:BaseUrl`, `KeyId`, `Credential`. Notification lưu khóa tương ứng tại `B2BInternalNotification:Credentials:{KeyId}`. Dùng secret store hoặc biến môi trường; không ghi credential vào Git.
+- Local: chạy `deploy/local-dev/Configure-LocalDevelopment.ps1` từ BE để cấp cấu hình/trust, rồi khởi động các service như bình thường. API tra người đại diện dùng trust B2B → IAM hiện có.
+
+## DB và seed
+
+Migration `20261017074438_AssociationOnlyBusinessPostsAndDelivery` bỏ `BusinessNeed.Visibility`, thêm `Connection.BlockedByCompanyId` và ba cột claim/retry trong `OutboxMessage`. Bài cũ PRIVATE hoặc không có scope hội viên hợp lệ được đưa về DRAFT; không tự mở rộng quyền đọc. Giữ bài đăng, scope, lịch sử và tin nhắn; chỉ bỏ cache gợi ý của phạm vi cũ không còn áp dụng. Migration lịch sử được giữ nguyên. Downgrade không khôi phục giá trị visibility cũ; cần bản sao lưu nếu phải phục hồi dữ liệu nguyên trạng.
+
+`tools/development/seed_local_complete.py` tạo bài BUY/SELL có scope hiệp hội, không ghi cột đã bỏ. Không cần chạy lại seed để dùng code mới.

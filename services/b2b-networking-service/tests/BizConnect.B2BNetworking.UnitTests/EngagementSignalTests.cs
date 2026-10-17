@@ -31,36 +31,6 @@ public sealed class EngagementSignalTests
     }
 
     [Fact]
-    public void PrivateActivationEarnsNoPublicationUntilActivePostIsMadeVisible()
-    {
-        var post = Draft(visibility: "PRIVATE");
-        post.Activate(0, Start);
-        Assert.Null(post.PublishedAt);
-        post.Update(post.Details with { Title = "Still private" }, [Tenant], 1, Start.AddDays(1));
-        Assert.Null(post.PublishedAt);
-        var published = Start.AddDays(2);
-        post.Update(post.Details with { Visibility = "PUBLIC" }, [Tenant], 2, published);
-        Assert.Equal(published, post.PublishedAt);
-        Assert.Single(Posts([post]));
-        post.Update(post.Details with { Visibility = "PRIVATE" }, [Tenant], 3, Start.AddDays(3));
-        Assert.Empty(Posts([post]));
-        post.Update(post.Details with { Visibility = "ASSOCIATION_SCOPED" }, [Tenant], 4, Start.AddDays(4));
-        Assert.Equal(published, post.PublishedAt);
-    }
-
-    [Fact]
-    public void PausedPrivatePostDoesNotPublishUntilItIsActivatedWhileVisible()
-    {
-        var post = Draft(visibility: "PRIVATE");
-        post.Activate(0, Start);
-        post.Pause(1, Start.AddDays(1));
-        post.Update(post.Details with { Visibility = "ASSOCIATION_SCOPED" }, [Tenant], 2, Start.AddDays(2));
-        Assert.Null(post.PublishedAt);
-        post.Activate(3, Start.AddDays(3));
-        Assert.Equal(Start.AddDays(3), post.PublishedAt);
-    }
-
-    [Fact]
     public void AddingTenantAfterFirstPublicationDoesNotRetroactivelyEarnThatTenantCredit()
     {
         var post = Published();
@@ -90,20 +60,6 @@ public sealed class EngagementSignalTests
         var publishedAtEnd = Published(at: End);
         var tooOld = Draft(created: Start.AddDays(-2)); tooOld.Activate(0, Start.AddTicks(-1));
         Assert.Equal(publishedAtStart.BusinessNeedId, Assert.Single(Posts([publishedAtStart, publishedAtEnd, tooOld])));
-    }
-
-    [Theory]
-    [InlineData("ASSOCIATION_SCOPED", true)]
-    [InlineData("CROSS_ASSOCIATION_OPT_IN", true)]
-    [InlineData("PUBLIC", true)]
-    [InlineData("PRIVATE", false)]
-    public void PublicationCountsOnlyVisiblePostsExplicitlyAttributedToTenant(string visibility, bool expected)
-    {
-        var scoped = Published(visibility: visibility);
-        Assert.Equal(expected ? 1 : 0, Posts([scoped]).Length);
-        Assert.Empty(EngagementSignalQueries.PublishedPosts(new[] { scoped }.AsQueryable(), Guid.NewGuid(), Company, Start, End));
-        var publicWithoutTenant = Published(visibility: "PUBLIC", tenant: Guid.NewGuid());
-        Assert.Empty(Posts([publicWithoutTenant]));
     }
 
     [Fact]
@@ -162,15 +118,15 @@ public sealed class EngagementSignalTests
         Assert.Empty(Connections([pending, wrongTenant, unrelated], contexts));
     }
 
-    private static BusinessNeed Draft(string visibility = "ASSOCIATION_SCOPED", Guid? company = null,
+    private static BusinessNeed Draft(Guid? company = null,
         Guid? tenant = null, string type = "BUY", DateTimeOffset? created = null) =>
-        BusinessNeed.Create(company ?? Company, Guid.NewGuid(), new("Post", "Description", type, visibility),
+        BusinessNeed.Create(company ?? Company, Guid.NewGuid(), new("Post", "Description", type),
             [tenant ?? Tenant], created ?? Start);
 
-    private static BusinessNeed Published(string visibility = "ASSOCIATION_SCOPED", Guid? company = null,
+    private static BusinessNeed Published(Guid? company = null,
         Guid? tenant = null, string type = "BUY", DateTimeOffset? at = null)
     {
-        var post = Draft(visibility, company, tenant, type);
+        var post = Draft(company, tenant, type);
         post.Activate(0, at ?? Start);
         return post;
     }

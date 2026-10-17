@@ -13,7 +13,6 @@ public static class BusinessNeedModel
         need.Property(x => x.Title).HasMaxLength(250).IsRequired();
         need.Property(x => x.Description).HasColumnType("text").IsRequired();
         need.Property(x => x.NeedType).HasMaxLength(40).IsRequired();
-        need.Property(x => x.Visibility).HasMaxLength(40).IsRequired();
         need.Property(x => x.Status).HasMaxLength(20).IsRequired();
         need.Property(x => x.Version).HasColumnType("bigint").HasDefaultValue(0L).IsConcurrencyToken();
         need.Property(x => x.PublishedAt).HasColumnType("timestamp with time zone");

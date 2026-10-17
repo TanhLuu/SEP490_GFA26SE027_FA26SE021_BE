@@ -19,6 +19,9 @@ public static class DependencyInjection
             throw new InvalidOperationException("B2B must use its exclusively owned b2b_networking_db.");
         services.AddDbContext<B2BNetworkingDbContext>(options => options.UseNpgsql(connectionString));
         services.AddSingleton<IClock, SystemClock>();
+        var retryCooldown = configuration.GetValue<int?>("Networking:RetryCooldownSeconds") ?? 86400;
+        if (retryCooldown is < 1 or > 604800) throw new InvalidOperationException("Networking retry cooldown must be between 1 and 604800 seconds.");
+        services.AddSingleton(new Application.Networking.NetworkingOptions(retryCooldown));
         var cardKeys = services.AddDataProtection().SetApplicationName("BizConnect.B2BNetworking");
         if (configuration["BusinessCards:DataProtectionKeysPath"] is { Length: > 0 } cardKeyPath)
             cardKeys.PersistKeysToFileSystem(new DirectoryInfo(cardKeyPath));
@@ -69,11 +72,19 @@ public static class DependencyInjection
         services.AddScoped<ICompanyAuthority, Integration.CompanyAuthority>();
         services.AddScoped<IB2BPackageAccess, Integration.B2BPackageAccess>();
         services.AddScoped<Application.Meetings.IMeetingParticipantVerifier, Integration.MeetingParticipantVerifier>();
+        services.AddScoped<Application.Meetings.ICompanyRepresentativeDirectory, Integration.CompanyRepresentativeDirectory>();
+        services.AddHttpClient<Integration.B2BNotificationSender>(client => client.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddScoped<Integration.B2BNotificationDispatcher>();
+        if (!string.IsNullOrWhiteSpace(configuration["NotificationInApp:BaseUrl"]))
+            services.AddHostedService<Integration.B2BNotificationWorker>();
         services.AddScoped<Application.Networking.IMemberReferralFeatureGate, Integration.MemberReferralFeatureGate>();
         services.AddHttpClient<Application.MembershipBenefits.IMemberBenefitBoundary, Integration.MemberBenefitClient>(client =>
             { client.Timeout = TimeSpan.FromSeconds(10); client.MaxResponseContentBufferSize = 65536; })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddScoped<Application.MembershipBenefits.MemberBenefitGate>();
+        services.AddScoped<Integration.B2BLifecycleMaintenance>();
+        services.AddHostedService<Integration.B2BLifecycleWorker>();
         services.AddSingleton<Application.MembershipBenefits.IMemberBenefitReleaseQueue, Integration.MemberBenefitReleaseQueue>();
         services.AddHostedService<Integration.MemberBenefitReleaseWorker>();
         services.AddHostedService<Integration.MemberBenefitBaselineWorker>();

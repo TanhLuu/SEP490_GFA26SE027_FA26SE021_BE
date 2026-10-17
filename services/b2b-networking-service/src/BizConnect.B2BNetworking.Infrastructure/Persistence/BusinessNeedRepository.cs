@@ -11,7 +11,7 @@ public sealed class BusinessNeedRepository(B2BNetworkingDbContext db) : IBusines
         db.Companies.AsNoTracking().AnyAsync(x => x.CompanyId == companyId && x.Status == "ACTIVE", ct);
     public async Task<bool> AreScopesEligibleAsync(Guid companyId, IReadOnlyCollection<Guid> tenantIds, CancellationToken ct)
     {
-        if (tenantIds.Count == 0) return true;
+        if (tenantIds.Count == 0) return false;
         var ids = tenantIds.Distinct().ToArray();
         var count = await db.Memberships.AsNoTracking().Where(x => x.CompanyId == companyId && x.Status == "ACTIVE" &&
             ids.Contains(x.TenantId)).Select(x => x.TenantId).Distinct().CountAsync(ct);
@@ -44,15 +44,12 @@ public sealed class BusinessNeedRepository(B2BNetworkingDbContext db) : IBusines
     internal static IQueryable<BusinessNeed> DiscoverableInScopes(B2BNetworkingDbContext db, Guid? tenantId,
         Guid callerCompanyId, DateTimeOffset now) =>
         db.BusinessNeeds.AsNoTracking().Where(x => x.Status == "ACTIVE" &&
-            (x.Visibility == "ASSOCIATION_SCOPED" || x.Visibility == "CROSS_ASSOCIATION_OPT_IN" || x.Visibility == "PUBLIC") &&
             (x.ValidFrom == null || x.ValidFrom <= now) && (x.ValidUntil == null || now < x.ValidUntil) &&
             db.Companies.Any(c => c.CompanyId == x.CompanyId && c.Status == "ACTIVE") &&
             db.Companies.Any(c => c.CompanyId == callerCompanyId && c.Status == "ACTIVE") &&
-            (x.Visibility == "PUBLIC" ||
-             x.Visibility == "CROSS_ASSOCIATION_OPT_IN" && x.Scopes.Any(s => db.Memberships.Any(m => m.CompanyId == x.CompanyId && m.TenantId == s.TenantId && m.Status == "ACTIVE")) ||
-             x.Visibility == "ASSOCIATION_SCOPED" && x.Scopes.Any(s => (tenantId == null || s.TenantId == tenantId) &&
+            x.Scopes.Any(s => (tenantId == null || s.TenantId == tenantId) &&
                 db.Memberships.Any(m => m.CompanyId == x.CompanyId && m.TenantId == s.TenantId && m.Status == "ACTIVE") &&
-                db.Memberships.Any(m => m.CompanyId == callerCompanyId && m.TenantId == s.TenantId && m.Status == "ACTIVE"))));
+                db.Memberships.Any(m => m.CompanyId == callerCompanyId && m.TenantId == s.TenantId && m.Status == "ACTIVE")));
 
     public Task<PagedResult<BusinessNeedView>> SearchAsync(SearchBusinessNeedsQuery query, Guid callerCompanyId,
         DateTimeOffset now, CancellationToken ct)

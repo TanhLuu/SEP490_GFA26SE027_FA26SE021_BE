@@ -10,8 +10,12 @@ public sealed class BusinessNeedSchemaFilter : ISchemaFilter
     public void Apply(OpenApiSchema schema, SchemaFilterContext context)
     {
         if (context.Type.Name is not ("BusinessNeedInput" or "UpdateBusinessNeedInput" or "BusinessNeedView" or "BusinessNeedVersionInput")) return;
+        if (context.Type.Name is "BusinessNeedInput" or "UpdateBusinessNeedInput")
+        {
+            schema.AdditionalPropertiesAllowed = false;
+            schema.Required.Add("associationScopeTenantIds");
+        }
         SetEnum(schema, "needType", BusinessNeedPolicy.NeedTypes);
-        SetEnum(schema, "visibility", BusinessNeedPolicy.Visibilities);
         SetEnum(schema, "status", BusinessNeedPolicy.Statuses);
         if (schema.Properties.TryGetValue("expectedVersion", out var expected))
         {
@@ -22,6 +26,7 @@ public sealed class BusinessNeedSchemaFilter : ISchemaFilter
             version.Description = "Optimistic concurrency token; starts at 0 and increments on every successful mutation.";
         if (schema.Properties.TryGetValue("associationScopeTenantIds", out var scopes))
         {
+            scopes.MinItems = context.Type.Name == "BusinessNeedView" ? 0 : 1;
             scopes.MaxItems = 100;
             scopes.Description = "Explicit association scopes, each requiring ACTIVE owner membership. Duplicate IDs normalize; no global visibility is implied.";
         }

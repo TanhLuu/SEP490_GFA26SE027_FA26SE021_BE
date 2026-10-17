@@ -78,11 +78,11 @@ public sealed class MatchingTests
     private sealed record Setup(Guid Owner, Guid Tenant, Guid Candidate, BusinessNeed Need);
     private static FoundationFactory Factory(bool fake = true) =>
         new(new Clock(), verifiedMatching: fake);
-    private static async Task<Setup> Seed(FoundationFactory f, string needVisibility = "ASSOCIATION_SCOPED")
+    private static async Task<Setup> Seed(FoundationFactory f)
     {
         var owner = Guid.NewGuid(); var tenant = Guid.NewGuid(); var candidate = Guid.NewGuid();
         await Company(f, tenant, owner); await Company(f, tenant, candidate);
-        var need = BusinessNeed.Create(owner, Guid.NewGuid(), new("Buy equipment", "Allowed need context", "BUY", needVisibility), [tenant], Now);
+        var need = BusinessNeed.Create(owner, Guid.NewGuid(), new("Buy equipment", "Allowed need context", "BUY"), [tenant], Now);
         need.Activate(0, Now);
         await f.InspectAsync(async db => { db.BusinessNeeds.Add(need); await db.SaveChangesAsync(); });
         return new(owner, tenant, candidate, need);

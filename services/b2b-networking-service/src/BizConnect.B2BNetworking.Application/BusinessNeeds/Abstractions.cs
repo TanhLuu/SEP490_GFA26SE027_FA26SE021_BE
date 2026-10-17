@@ -3,12 +3,12 @@ using BizConnect.B2BNetworking.Domain;
 namespace BizConnect.B2BNetworking.Application.BusinessNeeds;
 
 public sealed record BusinessNeedView(Guid BusinessNeedId, Guid CompanyId, Guid CreatedByAccountId,
-    string Title, string Description, string NeedType, string Visibility, string Status,
+    string Title, string Description, string NeedType, string Status,
     DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
     long Version, IReadOnlyList<Guid> AssociationScopeTenantIds)
 {
     public static BusinessNeedView From(BusinessNeed need) => new(need.BusinessNeedId, need.CompanyId,
-        need.CreatedByAccountId, need.Title, need.Description, need.NeedType, need.Visibility, need.Status,
+        need.CreatedByAccountId, need.Title, need.Description, need.NeedType, need.Status,
         need.ValidFrom, need.ValidUntil, need.CreatedAt, need.UpdatedAt, need.Version,
         need.Scopes.Select(x => x.TenantId).Order().ToArray());
 }
@@ -60,7 +60,7 @@ public static class BusinessNeedAuthorization
 
 // These locally owned v1 payloads contain no descriptions, credentials or transport DTOs.
 public sealed record BusinessNeedChangedV1(Guid BusinessNeedId, Guid CompanyId, long Version,
-    string Status, string Visibility, DateTimeOffset UpdatedAt);
+    string Status, DateTimeOffset UpdatedAt);
 
 public static class BusinessNeedExecution
 {

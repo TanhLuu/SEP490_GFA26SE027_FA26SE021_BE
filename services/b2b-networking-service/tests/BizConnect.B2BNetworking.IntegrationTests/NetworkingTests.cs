@@ -49,7 +49,7 @@ public sealed class NetworkingTests
         Assert.Equal(connection, reused);
         Assert.Equal(HttpStatusCode.Forbidden, (await Request(from, a, b, Guid.NewGuid())).StatusCode);
         var need = await Read<BusinessNeedView>(await to.PostAsJsonAsync($"/api/companies/{b}/b2b/needs",
-            new BusinessNeedInput("Need context", "Description", "BUY", "ASSOCIATION_SCOPED", AssociationScopeTenantIds: [t])), HttpStatusCode.Created);
+            new BusinessNeedInput("Need context", "Description", "BUY", AssociationScopeTenantIds: [t])), HttpStatusCode.Created);
         await Read<BusinessNeedView>(await to.PostAsJsonAsync($"/api/companies/{b}/b2b/needs/{need.BusinessNeedId}/activate", new BusinessNeedVersionInput(0)));
         Assert.Equal(connection, await Read<ConnectionView>(await Request(from, a, b, t, "BUSINESS_NEED", need.BusinessNeedId)));
         Assert.Equal(HttpStatusCode.NotFound, (await Request(to, b, a, t, "BUSINESS_NEED", need.BusinessNeedId)).StatusCode);

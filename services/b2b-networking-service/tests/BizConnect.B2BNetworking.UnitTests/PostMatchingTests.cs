@@ -22,7 +22,7 @@ public sealed class PostMatchingTests
     [InlineData("SELL")]
     public void RecommendationQueryContainsTheBusinessPostAndItsDirection(string direction)
     {
-        var subject = new MatchingSubject("NEED", Guid.NewGuid(), "ERP", "Inventory", direction, "PUBLIC", null);
+        var subject = new MatchingSubject("NEED", Guid.NewGuid(), "ERP", "Inventory", direction, null);
         Assert.Equal($"ERP\nInventory\n{direction}", MatchingText.Query(subject));
     }
 }

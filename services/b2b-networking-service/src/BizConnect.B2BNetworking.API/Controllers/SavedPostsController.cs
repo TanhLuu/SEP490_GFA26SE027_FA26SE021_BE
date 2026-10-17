@@ -11,8 +11,8 @@ public sealed record SavedPostInput(Guid BusinessNeedId);
 public sealed class SavedPostsController(ISender sender) : ControllerBase
 {
     [HttpGet]
-    public Task<PagedResult<SavedPostView>> Get(Guid companyId, CancellationToken ct, int page = 1, int pageSize = 20) =>
-        sender.Send(new GetSavedPostsQuery(companyId, page, pageSize), ct);
+    public Task<PagedResult<SavedPostView>> Get(Guid companyId, CancellationToken ct, int page = 1, int pageSize = 20, Guid? tenantId = null) =>
+        sender.Send(new GetSavedPostsQuery(companyId, page, pageSize, tenantId), ct);
     [HttpPost]
     public async Task<ActionResult<SavedPostView>> Save(Guid companyId, SavedPostInput input, CancellationToken ct) =>
         StatusCode(201, await sender.Send(new SavePostCommand(companyId, input.BusinessNeedId), ct));

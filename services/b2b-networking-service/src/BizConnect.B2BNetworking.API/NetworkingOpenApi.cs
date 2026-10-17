@@ -24,7 +24,7 @@ public sealed class NetworkingSchemaFilter : ISchemaFilter
         if (context.Type.Name == "ConnectionTransitionInput" && schema.Properties.TryGetValue("expectedVersion", out var version))
         { version.Minimum = 0; version.Description = "Required last-read Connection Version; stale values return 409."; }
         if (context.Type.Name == "InteractionView")
-            schema.Description = "Own Company history, partial Phase 4: introductions, requests, contexts and transitions; no meetings/outcomes.";
+            schema.Description = "Own Company interaction history: introductions, requests, contexts, connection transitions, meetings and outcomes.";
     }
     private static void Enum(OpenApiSchema schema, string name, IEnumerable<string> values)
     {

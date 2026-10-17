@@ -33,6 +33,10 @@ public static class InAppTopics
             [MemberEngagementHighRisk] = ("Hội viên có mức hoạt động thấp", "insights-audit-service"),
             ["TENANT_STATUS_CHANGED"] = ("Trạng thái hoạt động của hiệp hội", "platform-tenant-service"),
             ["SUPPORT_UPDATED"] = ("Yêu cầu hỗ trợ được cập nhật", "platform-tenant-service"),
+            ["B2B_CONNECTION_UPDATED"] = ("Lời mời và kết nối doanh nghiệp", "b2b-networking-service"),
+            ["B2B_MEETING_UPDATED"] = ("Cập nhật lịch hẹn giao thương", "b2b-networking-service"),
+            ["B2B_MESSAGE"] = ("Tin nhắn giao thương mới", "b2b-networking-service"),
+            ["B2B_INTRODUCTION"] = ("Lời giới thiệu doanh nghiệp", "b2b-networking-service"),
         };
 
     /// <summary>Stable topic row id derived from the code, so concurrent first use converges on one row.</summary>
@@ -117,7 +121,7 @@ public sealed class InAppNotificationService(IInAppNotificationStore store, IInA
         if (request.EventId == Guid.Empty || request.TenantId == Guid.Empty || request.ObjectId == Guid.Empty ||
             !InAppTopics.Catalog.TryGetValue(request.TopicCode ?? "", out var topic) || topic.Producer != producer ||
             !Text(request.Title, 300) || !Text(request.Body, 2000) ||
-            request.ObjectType is not null && (!Text(request.ObjectType, 80) || !request.ObjectType.All(c => char.IsAsciiLetterUpper(c) || c == '_')) ||
+            request.ObjectType is not null && (!Text(request.ObjectType, 80) || !request.ObjectType.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c == '_')) ||
             request.ObjectType is null != request.ObjectId is null ||
             request.RecipientAccountIds is null || request.RecipientAccountIds.Count is < 1 or > MaxRecipients ||
             request.RecipientAccountIds.Any(id => id == Guid.Empty) ||

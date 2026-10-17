@@ -42,6 +42,12 @@ public sealed class Conversation
         };
     }
     public void Close() => Status = "CLOSED";
+    public void Reopen(Connection connection)
+    {
+        if (connection.ConnectionId != ConnectionId || connection.CompanyAId != CompanyAId || connection.CompanyBId != CompanyBId || connection.Status != "CONNECTED")
+            throw new MessagingRuleViolation("CONNECTION_NOT_CONNECTED", true);
+        Status = "ACTIVE";
+    }
 }
 public sealed class Message
 {

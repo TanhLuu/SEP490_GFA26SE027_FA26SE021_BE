@@ -92,12 +92,12 @@ public sealed class RecommendationRepository(B2BNetworkingDbContext db) : IRecom
     {
         var needs = await (from need in db.BusinessNeeds.AsNoTracking()
                            join scope in db.BusinessNeedScopes.AsNoTracking() on need.BusinessNeedId equals scope.BusinessNeedId
-                           where need.Status == "ACTIVE" && need.Visibility != "PRIVATE" &&
+                           where need.Status == "ACTIVE" &&
                                  !db.NeedRecommendationSets.Any(s => s.BusinessNeedId == scope.BusinessNeedId && s.TenantId == scope.TenantId)
-                           select new { need.BusinessNeedId, scope.TenantId, need.CompanyId, need.Status, need.Visibility, need.ValidFrom, need.ValidUntil, need.Version })
+                           select new { need.BusinessNeedId, scope.TenantId, need.CompanyId, need.Status, need.ValidFrom, need.ValidUntil, need.Version, need.NeedType })
             .ToListAsync(ct);
         return needs.Select(x => new RecommendationSubjectCandidate(new(RecommendationKey.Need, x.BusinessNeedId, x.TenantId),
-                new(x.CompanyId, x.Status, x.Visibility, x.ValidFrom, x.ValidUntil, x.Version)))
+                new(x.CompanyId, x.Status, x.ValidFrom, x.ValidUntil, x.Version, x.NeedType)))
             .ToArray();
     }
 
@@ -133,11 +133,11 @@ public sealed class RecommendationRepository(B2BNetworkingDbContext db) : IRecom
                            select new
                            {
                                set.BusinessNeedId, set.TenantId, set.DirtySince, set.SubjectVersion, set.CandidateSetVersion, set.GeneratedAt,
-                               need.CompanyId, need.Status, need.Visibility, need.ValidFrom, need.ValidUntil, need.Version
+                               need.CompanyId, need.Status, need.ValidFrom, need.ValidUntil, need.Version, need.NeedType
                            }).ToListAsync(ct);
         return needs.Select(x => new RecommendationSetVersions(new(RecommendationKey.Need, x.BusinessNeedId, x.TenantId), x.DirtySince is not null,
                 x.SubjectVersion, x.CandidateSetVersion, x.GeneratedAt,
-                new(x.CompanyId, x.Status, x.Visibility, x.ValidFrom, x.ValidUntil, x.Version)))
+                new(x.CompanyId, x.Status, x.ValidFrom, x.ValidUntil, x.Version, x.NeedType)))
             .ToArray();
     }
 
@@ -197,7 +197,7 @@ public sealed class RecommendationRepository(B2BNetworkingDbContext db) : IRecom
     public async Task<PagedResult<BusinessNeed>> OwnScopedNeedsAsync(Guid company, Guid tenant, DateTimeOffset now, Pagination page, CancellationToken ct)
     {
         var query = db.BusinessNeeds.AsNoTracking().Where(x => x.CompanyId == company && x.Status == "ACTIVE" &&
-            x.Visibility != "PRIVATE" && x.Scopes.Any(s => s.TenantId == tenant) &&
+            x.Scopes.Any(s => s.TenantId == tenant) &&
             (x.ValidFrom == null || x.ValidFrom <= now) && (x.ValidUntil == null || x.ValidUntil > now));
         var total = await query.CountAsync(ct);
         var items = await query.Include(x => x.Scopes).OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.BusinessNeedId)

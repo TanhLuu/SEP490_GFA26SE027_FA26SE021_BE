@@ -110,7 +110,6 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
                 title = "Updated",
                 description = "Replacement context",
                 needType = "BUY",
-                visibility = "ASSOCIATION_SCOPED",
                 expectedVersion = 1,
                 associationScopeTenantIds = new[] { second }
             });

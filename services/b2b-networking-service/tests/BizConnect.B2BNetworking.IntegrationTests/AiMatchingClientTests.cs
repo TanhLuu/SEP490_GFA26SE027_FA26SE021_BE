@@ -21,7 +21,7 @@ public sealed class AiMatchingClientTests
 
     private static MatchingContext Context(Guid tenant, int topK, MatchingCompany[] candidates, params MatchingCompany[] excluded) =>
         new(tenant, new MatchingSubject("NEED", Need, "Cần đối tác ERP", "Triển khai phần mềm kế toán", "BUY",
-            "ASSOCIATION_SCOPED", null), topK, candidates, excluded);
+            null), topK, candidates, excluded);
 
     private static IConfiguration Config(RSA rsa, bool configured = true) => new ConfigurationBuilder().AddInMemoryCollection(
         new Dictionary<string, string?>

@@ -30,4 +30,7 @@ public sealed class OutboxMessage
     public string Status { get; set; } = "PENDING";
     public int RetryCount { get; set; }
     public string? LastError { get; set; }
+    public Guid? DeliveryClaimId { get; set; }
+    public DateTimeOffset? DeliveryLeaseUntil { get; set; }
+    public DateTimeOffset? NextDeliveryAttemptAt { get; set; }
 }

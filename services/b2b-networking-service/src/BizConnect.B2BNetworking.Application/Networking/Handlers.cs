@@ -33,4 +33,12 @@ public sealed class BlockConnectionHandler(NetworkingMutations m) : IRequestHand
 {
     public Task<ConnectionView> Handle(BlockConnectionCommand r, CancellationToken ct) => m.TransitionAsync(r.CompanyId, r.ConnectionId, "BLOCKED", r.ExpectedVersion, r.Reason, ct);
 }
+public sealed class WithdrawConnectionHandler(NetworkingMutations m) : IRequestHandler<WithdrawConnectionCommand, ConnectionView>
+{
+    public Task<ConnectionView> Handle(WithdrawConnectionCommand r, CancellationToken ct) => m.TransitionAsync(r.CompanyId, r.ConnectionId, "CANCELLED", r.ExpectedVersion, null, ct);
+}
+public sealed class UnblockConnectionHandler(NetworkingMutations m) : IRequestHandler<UnblockConnectionCommand, ConnectionView>
+{
+    public Task<ConnectionView> Handle(UnblockConnectionCommand r, CancellationToken ct) => m.TransitionAsync(r.CompanyId, r.ConnectionId, "CLOSED", r.ExpectedVersion, null, ct, "BLOCKED");
+}
 

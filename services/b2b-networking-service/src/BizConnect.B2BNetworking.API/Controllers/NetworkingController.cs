@@ -40,8 +40,8 @@ public sealed class ConnectionsController(ISender sender) : ControllerBase
     public Task<ConnectionView> CreateRequest(Guid companyId, ConnectionRequestInput input, CancellationToken ct) =>
         sender.Send(new RequestConnectionCommand(companyId, input.TargetCompanyId, input.TenantId, input.SourceType, input.SourceRefId, input.Reason), ct);
     [HttpGet]
-    public Task<PagedResult<ConnectionView>> List(Guid companyId, string? status, int page = 1, int pageSize = 20, CancellationToken ct = default) =>
-        sender.Send(new GetConnectionsQuery(companyId, status, page, pageSize), ct);
+    public Task<PagedResult<ConnectionView>> List(Guid companyId, string? status, int page = 1, int pageSize = 20, CancellationToken ct = default, string? direction = null) =>
+        sender.Send(new GetConnectionsQuery(companyId, status, page, pageSize, direction), ct);
     [HttpGet("{id:guid}")]
     public Task<ConnectionDetailView> Get(Guid companyId, Guid id, int contextPage = 1, int contextPageSize = 20, CancellationToken ct = default) =>
         sender.Send(new GetConnectionQuery(companyId, id, contextPage, contextPageSize), ct);
@@ -60,6 +60,12 @@ public sealed class ConnectionsController(ISender sender) : ControllerBase
     [HttpPost("{id:guid}/block")]
     public Task<ConnectionView> Block(Guid companyId, Guid id, ConnectionTransitionInput input, CancellationToken ct) =>
         sender.Send(new BlockConnectionCommand(companyId, id, input.ExpectedVersion!.Value, input.Reason), ct);
+    [HttpPost("{id:guid}/withdraw")]
+    public Task<ConnectionView> Withdraw(Guid companyId, Guid id, ConnectionTransitionInput input, CancellationToken ct) =>
+        sender.Send(new WithdrawConnectionCommand(companyId, id, input.ExpectedVersion!.Value), ct);
+    [HttpPost("{id:guid}/unblock")]
+    public Task<ConnectionView> Unblock(Guid companyId, Guid id, ConnectionTransitionInput input, CancellationToken ct) =>
+        sender.Send(new UnblockConnectionCommand(companyId, id, input.ExpectedVersion!.Value), ct);
 }
 [ApiController, Authorize, Route("api/companies/{companyId:guid}/b2b/interactions")]
 public sealed class InteractionsController(ISender sender) : ControllerBase

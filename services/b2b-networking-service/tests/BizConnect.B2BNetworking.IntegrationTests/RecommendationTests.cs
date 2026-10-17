@@ -196,7 +196,7 @@ public sealed class RecommendationTests
         }
         await f.SendAsync(FoundationFactory.Company(beta, "Company " + beta));
         await f.SendAsync(FoundationFactory.Membership(tenant, beta, betaMembership));
-        var need = BusinessNeed.Create(owner, Guid.NewGuid(), new("Cần đối tác ERP", "Triển khai phần mềm kế toán", "BUY", "ASSOCIATION_SCOPED"),
+        var need = BusinessNeed.Create(owner, Guid.NewGuid(), new("Cần đối tác ERP", "Triển khai phần mềm kế toán", "BUY"),
             [tenant], clock.UtcNow);
         need.Activate(0, clock.UtcNow);
         await f.InspectAsync(async db => { db.BusinessNeeds.Add(need); await db.SaveChangesAsync(); });

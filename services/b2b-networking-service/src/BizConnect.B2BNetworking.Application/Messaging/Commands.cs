@@ -24,7 +24,7 @@ public sealed class MessagingMutations(ICurrentActor actor, IMessagingRepository
                 ?? throw new RequestFailure(404, "CONNECTION_NOT_FOUND");
             if (parent.Status != "CONNECTED") throw new RequestFailure(409, "CONNECTION_NOT_CONNECTED");
             var existing = await repository.FindByConnectionAsync(r.CompanyId, parent.ConnectionId, token);
-            if (existing is not null) return ConversationView.From(existing);
+            if (existing is not null) { existing.Reopen(parent); return ConversationView.From(existing); }
             var c = Conversation.Open(parent, r.CompanyId, clock.UtcNow); repository.Add(c);
             return ConversationView.From(c);
         }, ct));

@@ -16,7 +16,7 @@ public sealed class PostgresRecommendationTests(PostgresFixture fixture)
         await using var database = await fixture.DatabaseAsync();
         var owner = Guid.NewGuid(); var partner = Guid.NewGuid(); var other = Guid.NewGuid();
         var tenantA = Guid.NewGuid(); var tenantB = Guid.NewGuid();
-        var need = BusinessNeed.Create(owner, Guid.NewGuid(), new("Cần đối tác ERP", "Triển khai phần mềm", "BUY", "ASSOCIATION_SCOPED"),
+        var need = BusinessNeed.Create(owner, Guid.NewGuid(), new("Cần đối tác ERP", "Triển khai phần mềm", "BUY"),
             [tenantA, tenantB], Now);
         need.Activate(0, Now);
         await using (var db = database.Context())

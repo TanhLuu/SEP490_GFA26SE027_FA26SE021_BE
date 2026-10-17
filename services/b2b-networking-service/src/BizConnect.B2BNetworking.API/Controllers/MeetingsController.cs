@@ -14,6 +14,9 @@ public sealed record AddMeetingParticipantInput(Guid CompanyId, Guid AccountId);
 [ApiController, Authorize, Route("api/companies/{companyId:guid}/b2b")]
 public sealed class MeetingsController(ISender sender) : ControllerBase
 {
+    [HttpGet("connections/{connectionId:guid}/participants")]
+    public Task<IReadOnlyList<CompanyRepresentative>> Participants(Guid companyId, Guid connectionId, CancellationToken ct) =>
+        sender.Send(new GetConnectionParticipantsQuery(companyId, connectionId), ct);
     [HttpPost("connections/{connectionId:guid}/meetings")]
     public async Task<ActionResult<MeetingView>> Create(Guid companyId, Guid connectionId, CreateMeetingInput input, CancellationToken ct)
     {

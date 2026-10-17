@@ -42,6 +42,7 @@ builder.Services.AddAuthentication(NotificationAuthentication.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, NotificationAuthentication>(NotificationAuthentication.SchemeName, _ => { })
     .AddScheme<AuthenticationSchemeOptions, InternalDeliveryAuthentication>(InternalDeliveryAuthentication.SchemeName, _ => { })
     .AddScheme<AuthenticationSchemeOptions, CompanyDeliveryAuthentication>(CompanyDeliveryAuthentication.SchemeName, _ => { })
+    .AddScheme<AuthenticationSchemeOptions, B2BDeliveryAuthentication>(B2BDeliveryAuthentication.SchemeName, _ => { })
     .AddScheme<AuthenticationSchemeOptions, CommunityDeliveryAuthentication>(CommunityDeliveryAuthentication.SchemeName, _ => { })
     .AddScheme<AuthenticationSchemeOptions, InsightsDeliveryAuthentication>(InsightsDeliveryAuthentication.SchemeName, _ => { })
     .AddScheme<AuthenticationSchemeOptions, PlatformDeliveryAuthentication>(PlatformDeliveryAuthentication.SchemeName, _ => { });
@@ -52,7 +53,7 @@ builder.Services.AddAuthorization(options =>
         policy.AddAuthenticationSchemes(NotificationAuthentication.SchemeName).RequireAuthenticatedUser()
             .RequireClaim(System.Security.Claims.ClaimTypes.NameIdentifier));
     options.AddPolicy(InAppProducerAuthorization.Policy, policy =>
-        policy.AddAuthenticationSchemes(CompanyDeliveryAuthentication.SchemeName, CommunityDeliveryAuthentication.SchemeName, InsightsDeliveryAuthentication.SchemeName, PlatformDeliveryAuthentication.SchemeName)
+        policy.AddAuthenticationSchemes(CompanyDeliveryAuthentication.SchemeName, CommunityDeliveryAuthentication.SchemeName, InsightsDeliveryAuthentication.SchemeName, PlatformDeliveryAuthentication.SchemeName, B2BDeliveryAuthentication.SchemeName)
             .RequireAuthenticatedUser().RequireClaim("producer", InAppProducerAuthorization.Producers));
 });
 builder.Services.AddAuthorization(options => options.AddPolicy("MobileBusinessPush", policy =>

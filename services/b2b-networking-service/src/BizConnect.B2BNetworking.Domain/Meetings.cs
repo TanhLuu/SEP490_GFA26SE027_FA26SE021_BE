@@ -62,6 +62,11 @@ public sealed class Meeting
     {
         if (Status is not ("PROPOSED" or "CONFIRMED")) throw new MeetingRuleViolation("MEETING_TERMINAL", true);
     }
+    public void ExpireProposal(DateTimeOffset now)
+    {
+        if (Status != "PROPOSED" || StartsAt > now) throw new MeetingRuleViolation("MEETING_NOT_EXPIRED", true);
+        Status = "CANCELLED"; Version++;
+    }
     public void RequireVersion(long expected)
     {
         if (expected < 0 || Version != expected) throw new MeetingRuleViolation("MEETING_VERSION_CONFLICT", true);
@@ -131,7 +136,7 @@ public sealed class MeetingHistory
     public DateTimeOffset OccurredAt { get; private set; }
     public static MeetingHistory Record(Guid meeting, string type, string? details, Guid? account, DateTimeOffset now)
     {
-        if (meeting == Guid.Empty || type is not ("CREATED" or "RESCHEDULED" or "CONFIRMED" or "CANCELLED" or "COMPLETED") || details?.Length > 1000)
+        if (meeting == Guid.Empty || type is not ("CREATED" or "RESCHEDULED" or "CONFIRMED" or "CANCELLED" or "COMPLETED" or "DECLINED" or "EXPIRED") || details?.Length > 1000)
             throw new MeetingRuleViolation("INVALID_MEETING_HISTORY");
         return new()
         {

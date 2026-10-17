@@ -5,29 +5,26 @@ public sealed class BusinessNeedRuleViolation(string code, bool conflict = false
     public bool Conflict { get; } = conflict;
 }
 
-public sealed record BusinessNeedDetails(string Title, string Description, string NeedType, string Visibility,
+public sealed record BusinessNeedDetails(string Title, string Description, string NeedType,
     DateTimeOffset? ValidFrom = null, DateTimeOffset? ValidUntil = null);
 
 public static class BusinessNeedPolicy
 {
     public static readonly IReadOnlySet<string> NeedTypes = new HashSet<string>(StringComparer.Ordinal)
         { "BUY", "SELL" };
-    public static readonly IReadOnlySet<string> Visibilities = new HashSet<string>(StringComparer.Ordinal)
-        { "PRIVATE", "ASSOCIATION_SCOPED", "CROSS_ASSOCIATION_OPT_IN", "PUBLIC" };
     public static readonly IReadOnlySet<string> Statuses = new HashSet<string>(StringComparer.Ordinal)
         { "DRAFT", "ACTIVE", "PAUSED", "CLOSED", "EXPIRED" };
 
     public static Guid[] Validate(BusinessNeedDetails details, IReadOnlyCollection<Guid> scopes)
     {
         if (string.IsNullOrWhiteSpace(details.Title) || details.Title.Trim().Length > 250 ||
-            string.IsNullOrWhiteSpace(details.Description) || !NeedTypes.Contains(details.NeedType) ||
-            !Visibilities.Contains(details.Visibility))
+            string.IsNullOrWhiteSpace(details.Description) || !NeedTypes.Contains(details.NeedType))
             throw new BusinessNeedRuleViolation("INVALID_BUSINESS_NEED");
         if (details.ValidFrom.HasValue && details.ValidUntil.HasValue && details.ValidFrom >= details.ValidUntil)
             throw new BusinessNeedRuleViolation("INVALID_NEED_VALIDITY_WINDOW");
         var normalized = scopes.Distinct().Order().ToArray();
         if (normalized.Contains(Guid.Empty) || scopes.Count > 100 ||
-            (details.Visibility is "ASSOCIATION_SCOPED" or "CROSS_ASSOCIATION_OPT_IN" && normalized.Length == 0))
+            normalized.Length == 0)
             throw new BusinessNeedRuleViolation("INVALID_NEED_SCOPES");
         return normalized;
     }
@@ -35,11 +32,10 @@ public static class BusinessNeedPolicy
     public static bool IsEffective(DateTimeOffset? from, DateTimeOffset? until, DateTimeOffset now) =>
         (!from.HasValue || from <= now) && (!until.HasValue || now < until);
 
-    // Normal discovery never includes PRIVATE, including the owner's private need.
-    public static bool CanDiscover(string status, string visibility, bool companyActive, bool matchingScope,
+    // Published posts require both companies to be active members of an explicit association scope.
+    public static bool CanDiscover(string status, bool companyActive, bool matchingScope,
         bool callerMember, bool ownerMember, DateTimeOffset? from, DateTimeOffset? until, DateTimeOffset now) =>
         status == "ACTIVE" && companyActive && matchingScope && callerMember && ownerMember &&
-        visibility is "ASSOCIATION_SCOPED" or "CROSS_ASSOCIATION_OPT_IN" or "PUBLIC" &&
         IsEffective(from, until, now);
 }
 
@@ -52,7 +48,6 @@ public sealed class BusinessNeed
     public string Title { get; private set; } = "";
     public string Description { get; private set; } = "";
     public string NeedType { get; private set; } = "";
-    public string Visibility { get; private set; } = "";
     public string Status { get; private set; } = "DRAFT";
     public DateTimeOffset? ValidFrom { get; private set; }
     public DateTimeOffset? ValidUntil { get; private set; }
@@ -88,7 +83,7 @@ public sealed class BusinessNeed
         var normalized = BusinessNeedPolicy.Validate(details, scopes);
         SetDetails(details);
         ReplaceScopes(normalized, now);
-        RecordFirstPublicActivation(now);
+        RecordFirstActivation(now);
         Touch(now);
     }
 
@@ -99,7 +94,7 @@ public sealed class BusinessNeed
         BusinessNeedPolicy.Validate(Details, Scopes.Select(x => x.TenantId).ToArray());
         if (ValidUntil.HasValue && ValidUntil <= now) throw new BusinessNeedRuleViolation("NEED_VALIDITY_ELAPSED");
         Status = "ACTIVE";
-        RecordFirstPublicActivation(now);
+        RecordFirstActivation(now);
         Touch(now);
     }
     public void Pause(long expectedVersion, DateTimeOffset now)
@@ -116,7 +111,14 @@ public sealed class BusinessNeed
         Status = "CLOSED";
         Touch(now);
     }
-    public BusinessNeedDetails Details => new(Title, Description, NeedType, Visibility, ValidFrom, ValidUntil);
+    public BusinessNeedDetails Details => new(Title, Description, NeedType, ValidFrom, ValidUntil);
+    public void Expire(DateTimeOffset now)
+    {
+        if (Status != "ACTIVE" || ValidUntil is null || ValidUntil > now)
+            throw new BusinessNeedRuleViolation("NEED_NOT_EXPIRED");
+        Status = "EXPIRED";
+        Touch(now);
+    }
 
     private void RequireEditable()
     {
@@ -134,7 +136,6 @@ public sealed class BusinessNeed
         Title = details.Title.Trim();
         Description = details.Description.Trim();
         NeedType = details.NeedType;
-        Visibility = details.Visibility;
         ValidFrom = details.ValidFrom?.ToUniversalTime();
         ValidUntil = details.ValidUntil?.ToUniversalTime();
     }
@@ -145,9 +146,9 @@ public sealed class BusinessNeed
             if (!Scopes.Any(x => x.TenantId == tenant))
                 Scopes.Add(new BusinessNeedScope(BusinessNeedId, tenant, now));
     }
-    private void RecordFirstPublicActivation(DateTimeOffset now)
+    private void RecordFirstActivation(DateTimeOffset now)
     {
-        if (Status == "ACTIVE" && Visibility is "PUBLIC" or "ASSOCIATION_SCOPED" or "CROSS_ASSOCIATION_OPT_IN")
+        if (Status == "ACTIVE")
             PublishedAt ??= now.ToUniversalTime();
     }
     private void Touch(DateTimeOffset now) { UpdatedAt = now.ToUniversalTime(); Version++; }

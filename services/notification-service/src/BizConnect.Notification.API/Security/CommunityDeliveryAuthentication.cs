@@ -40,5 +40,5 @@ public static class InAppProducerAuthorization
 {
     public const string Policy = "InAppNotificationProducer";
     public const string AccountPolicy = "NotificationAccount";
-    public static readonly string[] Producers = ["company-membership-service", "community-event-service", "insights-audit-service", "platform-tenant-service"];
+    public static readonly string[] Producers = ["company-membership-service", "community-event-service", "insights-audit-service", "platform-tenant-service", "b2b-networking-service"];
 }

@@ -19,7 +19,7 @@ public sealed class RecommendationRefresher(IRecommendationRepository store, Mat
             await workflow.SystemNeedAsync(key.SubjectId, key.TenantId, ct);
             return true;
         }
-        // Not found, closed, expired, private, out of scope or owner no longer a member: nothing to recommend.
+        // Not found, closed, expired, out of scope or owner no longer a member: nothing to recommend.
         catch (RequestFailure e) when (e.Status is >= 400 and < 500) { await store.DeleteAsync(key, ct); return true; }
         catch (RequestFailure e) { await store.FailAsync(key, e.Code, clock.UtcNow, ct); return true; }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
@@ -29,7 +29,7 @@ public sealed class RecommendationRefresher(IRecommendationRepository store, Mat
 
 /// <summary>
 /// Change detection without hooks in every write path: creates lists for newly eligible subjects and marks a list
-/// for refresh when its subject, the association's eligible members (profiles, memberships, visibility), the
+/// for refresh when its subject, the association's eligible members (profiles, memberships, scoped posts), the
 /// owner's exclusions (blocked/dismissed partners) or its eligibility changed, or when it is older than the max age.
 /// </summary>
 public sealed class RecommendationMaintenance(IRecommendationRepository store, IMatchingContextRepository matching,
@@ -44,7 +44,7 @@ public sealed class RecommendationMaintenance(IRecommendationRepository store, I
         async Task<bool> EligibleAsync(RecommendationKey key, RecommendationSubjectState subject)
         {
             if (!MatchingPolicy.NeedEffective(subject.Status, subject.ValidFrom, subject.ValidUntil, now) ||
-                !MatchingPolicy.NeedVisibility(subject.Visibility) || subject.OwnerCompanyId is not { } owner) return false;
+                subject.OwnerCompanyId is not { } owner) return false;
             if (!members.TryGetValue(key.TenantId, out var active)) members[key.TenantId] = active = await store.ActiveMembersAsync(key.TenantId, ct);
             return active.Contains(owner);
         }
@@ -67,6 +67,7 @@ public sealed class RecommendationMaintenance(IRecommendationRepository store, I
             if (!candidates.TryGetValue(set.Key.TenantId, out var tenantMembers))
                 candidates[set.Key.TenantId] = tenantMembers = await matching.TenantCandidatesAsync(set.Key.TenantId, limits, null, ct);
             IReadOnlySet<Guid> excluded = await matching.ExcludedForNeedAsync(set.Subject.OwnerCompanyId!.Value, set.Key.SubjectId, ct);
+            excluded = MatchingPolicy.PreferredExclusions(set.Subject.NeedType, tenantMembers, excluded);
             if (MatchingText.CandidateSetVersion(tenantMembers, excluded) != set.CandidateSetVersion) dirty.Add(set.Key);
         }
         return new(created, await store.MarkDirtyAsync(dirty, now, ct));

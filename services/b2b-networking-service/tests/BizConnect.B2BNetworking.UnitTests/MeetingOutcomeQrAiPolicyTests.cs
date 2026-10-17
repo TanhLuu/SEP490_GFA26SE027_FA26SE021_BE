@@ -65,7 +65,7 @@ internal sealed class MeetingPolicies
             Assert.Throws<MeetingRuleViolation>(() => p.Respond(Guid.NewGuid(), true, Now)); Assert.Equal("PENDING", p.ResponseStatus);
             p.Respond(account, false, Now); Assert.Equal("DECLINED", p.ResponseStatus); Assert.Equal(Now, p.RespondedAt);
             Assert.Throws<MeetingRuleViolation>(() => p.Respond(account, true, Now));
-            foreach (var type in new[] { "DECLINED", "NO_SHOW" })
+            foreach (var type in new[] { "NO_SHOW" })
                 Assert.Throws<MeetingRuleViolation>(() => MeetingHistory.Record(p.MeetingId, type, null, account, Now));
         }
         // Confirmation: Both Companies At Least One Acceptance And Single Transition
@@ -263,21 +263,35 @@ internal sealed class OutcomeCardPolicies
 
 internal sealed class MatchingPolicies
 {
+    internal static async Task AssertMaintenanceAsync()
+    {
+        var owner = Guid.NewGuid(); var tenant = Guid.NewGuid();
+        var need = Need(owner, tenant); need.Activate(0, Now);
+        var seller = Candidate(Guid.NewGuid()) with { Posts = [new(Guid.NewGuid(), "SELL", "Equipment", "Supply")] };
+        var buyer = Candidate(Guid.NewGuid()) with { Posts = [new(Guid.NewGuid(), "BUY", "Equipment", "Demand")] };
+        var repository = new Repository { Need = need, Candidates = [Candidate(owner), seller, buyer] };
+        var limits = new MatchingLimits();
+        var context = await new MatchingContextBuilder(repository, new Actor(owner), new Clock(), limits).SystemNeedAsync(need.BusinessNeedId, tenant, null, default);
+        Assert.Equal(seller.CompanyId, Assert.Single(context.Candidates).CompanyId);
+        var store = new Store { VersionStates = [new(new("NEED", need.BusinessNeedId, tenant), false, need.Version,
+            context.CandidateSetVersion, Now, new(owner, "ACTIVE", null, null, need.Version, "BUY"))] };
+        var maintenance = new RecommendationMaintenance(store, repository, limits, new Clock(), new());
+        Assert.Equal(0, (await maintenance.SweepAsync(default)).MarkedDirty);
+        repository.Candidates = [Candidate(owner), seller with { Posts = [] }, buyer];
+        Assert.Equal(1, (await maintenance.SweepAsync(default)).MarkedDirty);
+    }
     internal async Task AssertAsync()
     {
-        // Need Tenant Scope: Private Public And Cross Opt In Cannot Expand Tenant Or Membership
+        // Explicit association scope and active membership are always required.
         {
             var company = Guid.NewGuid(); var tenant = Guid.NewGuid();
-            foreach (var visibility in new[] { "ASSOCIATION_SCOPED", "PUBLIC", "CROSS_ASSOCIATION_OPT_IN" })
             {
-                var need = Need(company, tenant, visibility); need.Activate(0, Now);
+                var need = Need(company, tenant); need.Activate(0, Now);
                 MatchingPolicy.Need(need, tenant, true, Now);
                 Assert.Throws<RequestFailure>(() => MatchingPolicy.Need(need, Guid.NewGuid(), true, Now));
                 Assert.Throws<RequestFailure>(() => MatchingPolicy.Need(need, tenant, false, Now));
                 Assert.Throws<RequestFailure>(() => MatchingPolicy.Need(need, Guid.Empty, true, Now));
             }
-            var privateNeed = Need(company, tenant, "PRIVATE"); privateNeed.Activate(0, Now);
-            Assert.Equal(403, Assert.Throws<RequestFailure>(() => MatchingPolicy.Need(privateNeed, tenant, true, Now)).Status);
         }
         // Response Validation: Drops Unknown Cross Tenant Inactive Not Originally Allowed And Rejects Malformed Ranking
         {
@@ -324,11 +338,11 @@ internal sealed class MatchingPolicies
     }
 
     private static readonly DateTimeOffset Now = new(2026, 10, 7, 12, 0, 0, TimeSpan.Zero);
-    private static BusinessNeed Need(Guid company, Guid tenant, string visibility = "ASSOCIATION_SCOPED") =>
-        BusinessNeed.Create(company, Guid.NewGuid(), new("Need", "Allowed subject", "BUY", visibility), [tenant], Now);
+    private static BusinessNeed Need(Guid company, Guid tenant) =>
+        BusinessNeed.Create(company, Guid.NewGuid(), new("Need", "Allowed subject", "BUY"), [tenant], Now);
     private static MatchingCompany Candidate(Guid id) => new(id, "Company", "Allowed description", 1, [], []);
     private static MatchingContext Context(params Guid[] companies) =>
-        new(Guid.NewGuid(), new("NEED", Guid.NewGuid(), "Title", "Description", "BUY", "PUBLIC", null), 10, companies.Select(Candidate).ToArray());
+        new(Guid.NewGuid(), new("NEED", Guid.NewGuid(), "Title", "Description", "BUY", null), 10, companies.Select(Candidate).ToArray());
 
     private sealed class Clock : IClock { public DateTimeOffset UtcNow => Now; }
     private sealed class Actor(Guid company) : ICurrentActor
@@ -340,11 +354,12 @@ internal sealed class MatchingPolicies
     private sealed class Repository : IMatchingContextRepository
     {
         public BusinessNeed? Need { get; set; }
+        public IReadOnlyList<MatchingCompany>? Candidates { get; set; }
         public Task<BusinessNeed?> NeedAsync(Guid company, Guid id, CancellationToken ct) => Task.FromResult(Need?.CompanyId == company && Need.BusinessNeedId == id ? Need : null);
         public Task<bool> EligibleAsync(Guid tenant, Guid company, CancellationToken ct) => Task.FromResult(true);
         public Task<BusinessNeed?> NeedByIdAsync(Guid id, CancellationToken ct) => Task.FromResult(Need?.BusinessNeedId == id ? Need : null);
         public Task<IReadOnlyList<MatchingCompany>> TenantCandidatesAsync(Guid tenant, MatchingLimits limits, IReadOnlyCollection<Guid>? restrictTo, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<MatchingCompany>>(restrictTo is null ? [Candidate(Guid.NewGuid()), Candidate(Need!.CompanyId)] : restrictTo.Select(Candidate).ToArray());
+            Task.FromResult<IReadOnlyList<MatchingCompany>>(Candidates ?? (restrictTo is null ? [Candidate(Guid.NewGuid()), Candidate(Need!.CompanyId)] : restrictTo.Select(Candidate).ToArray()));
         public Task<IReadOnlySet<Guid>> ExcludedForNeedAsync(Guid owner, Guid need, CancellationToken ct) =>
             Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid> { owner });
     }
@@ -352,6 +367,7 @@ internal sealed class MatchingPolicies
     // Only the members the workflow uses; anything else would be an unexpected write path.
     private sealed class Store : IRecommendationRepository
     {
+        public IReadOnlyList<RecommendationSetVersions> VersionStates { get; set; } = [];
         public List<SavedList> Saved { get; } = [];
         public Task<bool> SaveAsync(RecommendationKey key, long subjectVersion, string candidateSetVersion, Guid? runId,
             IReadOnlyList<RecommendedCompany> items, DateTimeOffset now, CancellationToken ct)
@@ -363,12 +379,12 @@ internal sealed class MatchingPolicies
         public Task<IReadOnlyList<RecommendationKey>> DueAsync(DateTimeOffset now, int limit, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> ClaimAsync(RecommendationKey key, DateTimeOffset now, TimeSpan lease, CancellationToken ct) => throw new NotSupportedException();
         public Task FailAsync(RecommendationKey key, string code, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task<int> MarkDirtyAsync(IReadOnlyCollection<RecommendationKey> keys, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> MarkDirtyAsync(IReadOnlyCollection<RecommendationKey> keys, DateTimeOffset now, CancellationToken ct) => Task.FromResult(keys.Count);
         public Task<int> MarkNeedDirtyAsync(Guid need, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<RecommendationSubjectCandidate>> MissingSetsAsync(CancellationToken ct) => throw new NotSupportedException();
-        public Task<int> CreateAsync(IReadOnlyCollection<RecommendationKey> keys, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<RecommendationSetVersions>> VersionsAsync(CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlySet<Guid>> ActiveMembersAsync(Guid tenant, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<RecommendationSubjectCandidate>> MissingSetsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<RecommendationSubjectCandidate>>([]);
+        public Task<int> CreateAsync(IReadOnlyCollection<RecommendationKey> keys, DateTimeOffset now, CancellationToken ct) => Task.FromResult(keys.Count);
+        public Task<IReadOnlyList<RecommendationSetVersions>> VersionsAsync(CancellationToken ct) => Task.FromResult(VersionStates);
+        public Task<IReadOnlySet<Guid>> ActiveMembersAsync(Guid tenant, CancellationToken ct) => Task.FromResult<IReadOnlySet<Guid>>(VersionStates.Select(x => x.Subject!.OwnerCompanyId!.Value).ToHashSet());
         public Task<IReadOnlyDictionary<Guid, RecommendationFeedbackState>> FeedbackAsync(Guid need, CancellationToken ct) => throw new NotSupportedException();
         public Task SetDismissedAsync(Guid need, Guid company, bool dismissed, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
         public Task<PagedResult<BusinessNeed>> OwnScopedNeedsAsync(Guid company, Guid tenant, DateTimeOffset now, Pagination page, CancellationToken ct) =>

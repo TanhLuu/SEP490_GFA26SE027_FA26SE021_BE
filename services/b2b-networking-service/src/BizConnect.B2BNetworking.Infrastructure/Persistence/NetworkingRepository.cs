@@ -30,8 +30,10 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
             x.BusinessNeedId, x.Message, x.Status, x.CreatedAt,
             db.Companies.Where(c => c.CompanyId == x.FromCompanyId).Select(c => c.DisplayName).FirstOrDefault(),
             db.Companies.Where(c => c.CompanyId == x.ToCompanyId).Select(c => c.DisplayName).FirstOrDefault());
-    private static readonly Expression<Func<Connection, ConnectionView>> ConnectionProjection =
-        x => new(x.ConnectionId, x.CompanyAId, x.CompanyBId, x.RequestedByCompanyId, x.Status, x.RequestedAt, x.ConnectedAt, x.ClosedAt, x.Version);
+    private Expression<Func<Connection, ConnectionView>> ConnectionProjection =>
+        x => new(x.ConnectionId, x.CompanyAId, x.CompanyBId, x.RequestedByCompanyId, x.Status, x.RequestedAt, x.ConnectedAt, x.ClosedAt, x.Version, x.BlockedByCompanyId,
+            db.Companies.Where(c => c.CompanyId == x.CompanyAId).Select(c => c.DisplayName).FirstOrDefault(),
+            db.Companies.Where(c => c.CompanyId == x.CompanyBId).Select(c => c.DisplayName).FirstOrDefault());
     public Task<IntroductionView?> GetIntroductionViewAsync(Guid company, Guid id, CancellationToken ct) =>
         OwnIntroductions(company).Where(x => x.IntroductionId == id).Select(IntroductionProjection).SingleOrDefaultAsync(ct);
     public Task<PagedResult<IntroductionView>> ListIntroductionsAsync(Guid company, string? status, int page, int size, CancellationToken ct)
@@ -40,9 +42,11 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
         if (status is not null) query = query.Where(x => x.Status == status);
         return PageAsync(query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.IntroductionId).Select(IntroductionProjection), page, size, ct);
     }
-    public Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct)
+    public Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct, string? direction = null)
     {
         var query = OwnConnections(company);
+        if (direction == "INCOMING") query = query.Where(x => x.RequestedByCompanyId != company);
+        if (direction == "OUTGOING") query = query.Where(x => x.RequestedByCompanyId == company);
         if (status is not null) query = query.Where(x => x.Status == status);
         return PageAsync(query.OrderByDescending(x => x.RequestedAt).ThenBy(x => x.ConnectionId).Select(ConnectionProjection), page, size, ct);
     }

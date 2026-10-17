@@ -5,7 +5,7 @@ namespace BizConnect.B2BNetworking.Application.Networking;
 public sealed record GetIntroductionQuery(Guid CompanyId, Guid IntroductionId) : IRequest<IntroductionView>;
 public sealed record GetIntroductionsQuery(Guid CompanyId, string? Status = null, int Page = 1, int PageSize = 20) : IRequest<PagedResult<IntroductionView>>;
 public sealed record GetConnectionQuery(Guid CompanyId, Guid ConnectionId, int ContextPage = 1, int ContextPageSize = 20) : IRequest<ConnectionDetailView>;
-public sealed record GetConnectionsQuery(Guid CompanyId, string? Status = null, int Page = 1, int PageSize = 20) : IRequest<PagedResult<ConnectionView>>;
+public sealed record GetConnectionsQuery(Guid CompanyId, string? Status = null, int Page = 1, int PageSize = 20, string? Direction = null) : IRequest<PagedResult<ConnectionView>>;
 public sealed record GetConnectionHistoryQuery(Guid CompanyId, Guid ConnectionId, int Page = 1, int PageSize = 20) : IRequest<PagedResult<ConnectionHistoryView>>;
 public sealed record GetB2BInteractionHistoryQuery(Guid CompanyId, int Page = 1, int PageSize = 20) : IRequest<PagedResult<InteractionView>>;
 
@@ -48,7 +48,8 @@ public sealed class GetConnectionsHandler(ICurrentActor actor, INetworkingReposi
     public Task<PagedResult<ConnectionView>> Handle(GetConnectionsQuery r, CancellationToken ct)
     {
         NetworkingQueryPolicy.Validate(actor, r.CompanyId, r.Page, r.PageSize, r.Status);
-        return repository.ListConnectionsAsync(r.CompanyId, r.Status, r.Page, r.PageSize, ct);
+        if (r.Direction is not (null or "INCOMING" or "OUTGOING")) throw new RequestFailure(400, "INVALID_CONNECTION_DIRECTION");
+        return repository.ListConnectionsAsync(r.CompanyId, r.Status, r.Page, r.PageSize, ct, r.Direction);
     }
 }
 public sealed class GetConnectionHistoryHandler(ICurrentActor actor, INetworkingRepository repository) : IRequestHandler<GetConnectionHistoryQuery, PagedResult<ConnectionHistoryView>>

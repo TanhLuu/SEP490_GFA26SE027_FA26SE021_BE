@@ -35,8 +35,7 @@ public sealed class MatchingContextRepository(B2BNetworkingDbContext db) : IMatc
             foreach (var row in await db.BusinessNeeds.AsNoTracking().Where(x => batch.Contains(x.CompanyId) &&
                     x.Status == "ACTIVE" && (x.NeedType == "BUY" || x.NeedType == "SELL") &&
                     (x.ValidFrom == null || x.ValidFrom <= now) && (x.ValidUntil == null || now < x.ValidUntil) &&
-                    (x.Visibility == "PUBLIC" || x.Scopes.Any(scope => scope.TenantId == tenant) &&
-                        (x.Visibility == "ASSOCIATION_SCOPED" || x.Visibility == "CROSS_ASSOCIATION_OPT_IN")))
+                    x.Scopes.Any(scope => scope.TenantId == tenant))
                 .OrderBy(x => x.BusinessNeedId)
                 .Select(x => new { x.CompanyId, x.BusinessNeedId, x.NeedType, x.Title, x.Description }).ToListAsync(ct))
                 (posts.TryGetValue(row.CompanyId, out var list) ? list : posts[row.CompanyId] = [])
