@@ -29,4 +29,16 @@ public sealed class PlatformSubscriptionInvoicesController(IMediator mediator) :
         var detail = await mediator.Send(new CQRS.PlatformSubscriptionInvoices.Queries.PlatformSource.PlatformSourceQuery(subscriptionId, tenantId), ct);
         return await mediator.Send(new CQRS.PlatformSubscriptionInvoices.Commands.CreatePlatform.CreatePlatformCommand(tenantId, subscriptionId, detail.Invoice.InvoiceId, request), ct);
     }
+    [HttpPost("by-source/{subscriptionId:guid}/payment-intents/{intentId:guid}/refresh")]
+    public async Task<PaymentIntentView> Refresh(Guid subscriptionId, Guid intentId, [FromQuery] Guid tenantId, CancellationToken ct)
+    {
+        var detail = await mediator.Send(new CQRS.PlatformSubscriptionInvoices.Queries.PlatformSource.PlatformSourceQuery(subscriptionId, tenantId), ct);
+        return await mediator.Send(new CQRS.PlatformSubscriptionInvoices.Commands.Refresh.RefreshCommand(tenantId, subscriptionId, detail.Invoice.InvoiceId, intentId), ct);
+    }
+    [HttpPost("by-source/{subscriptionId:guid}/cancel")]
+    public async Task<PaymentCancellationView> Cancel(Guid subscriptionId, [FromQuery] Guid tenantId, CancelPlatformPayment request, CancellationToken ct)
+    {
+        var detail = await mediator.Send(new CQRS.PlatformSubscriptionInvoices.Queries.PlatformSource.PlatformSourceQuery(subscriptionId, tenantId), ct);
+        return await mediator.Send(new CQRS.PlatformSubscriptionInvoices.Commands.Cancel.CancelCommand(tenantId, subscriptionId, detail.Invoice.InvoiceId, request), ct);
+    }
 }

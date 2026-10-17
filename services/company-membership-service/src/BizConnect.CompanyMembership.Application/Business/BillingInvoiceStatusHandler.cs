@@ -93,7 +93,13 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
             current.TenantId != member.TenantId || current.PayerId != member.CompanyId || current.PayeeId != member.TenantId ||
             current.SourceType != "MEMBERSHIP_FEE" || current.PayerType != "COMPANY" || current.PayeeType != "TENANT")
             return "BILLING_CURRENT_PAID_EVIDENCE_REQUIRED";
-        if (payload.ToStatus == "VOID" && current.Status == "VOID") { term.Status = "VOID"; return null; }
+        if (payload.ToStatus == "VOID" && current.Status == "VOID")
+        {
+            term.Status = "VOID";
+            if (member.Status == MembershipStatus.PENDING_FEE && member.BillingInvoiceId == current.InvoiceId)
+            { member.BillingInvoiceId = null; member.UpdatedAt = clock.GetUtcNow(); store.Touch(member); }
+            return null;
+        }
         if (payload.ToStatus != "PAID") return null;
         if (current.Status != "PAID") return "BILLING_CURRENT_PAID_EVIDENCE_REQUIRED";
         if (member.Status is MembershipStatus.CANCELLED or MembershipStatus.SUSPENDED) return "MEMBERSHIP_PAYMENT_ACTIVATION_NOT_ALLOWED";

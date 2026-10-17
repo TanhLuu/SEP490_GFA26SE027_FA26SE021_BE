@@ -21,7 +21,7 @@ public sealed class FinancialStore(BillingPaymentDbContext db) : IFinancialStore
                select new PaymentAttemptView(intent.PaymentIntentId, intent.RequestedAmount, intent.Status, channel.ProviderCode,
                    intent.ProviderReference, intent.CreatedAt, intent.UpdatedAt,
                    db.PaymentTransactions.Where(t => t.PaymentIntentId == intent.PaymentIntentId && t.TransactionType == TransactionType.PAYMENT &&
-                       t.Status == PaymentTransactionStatus.SUCCEEDED).Select(t => (DateTimeOffset?)t.OccurredAt).FirstOrDefault()))
+                       t.Status == PaymentTransactionStatus.SUCCEEDED).Select(t => (DateTimeOffset?)t.OccurredAt).FirstOrDefault(), intent.ProviderStatus, intent.ProviderAmountPaid))
             .Take(200).ToListAsync(ct);
 
     public async Task<Page<PaymentTransaction>> TransactionsAsync(Guid invoiceId, int page, int size, CancellationToken ct)

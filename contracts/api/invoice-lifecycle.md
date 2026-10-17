@@ -1,5 +1,54 @@
 # Hóa đơn và phiên thanh toán
 
+Owner POST Company package-subscriptions/{subscriptionId}/reconcile takes no body, requires current
+Billing VOID evidence and completes closure of a missed cancellation only. It rejects payable invoices
+with BILLING_VOID_EVIDENCE_REQUIRED. Payment status projects remainingAmount=0 for VOID invoices;
+the original invoice total and paidAmount remain unchanged.
+
+Membership purchase cancellation: owner POST Company package-subscriptions/{subscriptionId}/cancel
+with `{reason}` delegates to tenant-bound Company service scope `billing.membership-fee.cancel`
+(and the existing source-read credential). Internal Billing POST
+`/api/internal/billing/membership-fee-invoices/by-source/{sourceId}/cancel?tenantId=...`
+receives `{companyId,clientRequestId,reason}`. It checks source/payer/payee and closes all uncollected
+checkout orders before VOID. AA manual membership invoice void now also closes provider orders
+under the same invoice transaction. Company clears the initial unpaid current invoice reference;
+paid subscriptions, active paid periods and their invoices remain unchanged.
+
+Unpaid future Platform term cancellation now closes Billing synchronously before Platform commits
+the term CANCELLED. Platform replays the immutable invoice creation request first, so delayed outbox
+delivery cannot recreate a payable invoice. Trusted endpoint:
+`POST /api/internal/billing/platform-subscription-invoices/by-source/{subscriptionId}/cancel?tenantId=...`,
+body `{clientRequestId,reason}`, requires tenant-bound `billing.platform-subscription.read` and
+`billing.platform-subscription.cancel`. Billing locks the invoice, verifies its source/payer/payee,
+rejects any collected funds, confirms all provider orders closed, then records VOID with history/outbox.
+Provider errors, unknown outcomes or any received money leave the invoice unvoided and Platform
+cancellation uncommitted. Retry is idempotent. ACTIVE end-of-term cancellation retains its paid invoice.
+Paid future terms and initial unpaid terms cannot be cancelled through this unpaid-renewal operation.
+
+Source purchase validation: before persisting a pending package purchase or emitting a platform
+subscription invoice request, the effective amount must be a whole VND value from 1,000 to
+50,000,000. Membership validation includes the frozen promotion discount and returns 422
+`PACKAGE_PAYMENT_AMOUNT_UNSUPPORTED`; rejected amounts create no purchase or invoice request.
+Catalog decimal precision is unchanged. Free-plan activation is not inferred from a zero amount.
+
+Checkout recovery: create-intent accepts optional `returnOrigin`. Billing validates it against
+`PayOS:AllowedWebOrigins` or a single tenant label under `PayOS:TenantBaseDomains`, matching the
+canonical callback's scheme/port. Callback paths remain server configured. Per-invoice locks reuse
+one open intent across client request IDs; launch returns the original `clientRequestId` and `payUrl`.
+Apply `PersistPaymentCheckoutAndProviderState` before starting updated Billing. It adds nullable
+`checkout_url`, `provider_status`, `provider_amount_paid` on PaymentIntent; no invoice money changes.
+Read-only intent and payment-attempt views expose `providerStatus` and `providerAmountPaid`.
+These observations are not ledger allocations; collected funds block an additional new checkout
+until reconciliation. CANCELLED/EXPIRED preserve their distinct states without voiding invoices.
+
+Initial onboarding refresh: owned Platform endpoint
+`POST /api/association-registrations/{registrationId}/initial-billing/payment-intents/{intentId}/refresh`
+resolves the owner, tenant and INITIAL term, then calls service-authenticated Billing
+`POST /api/internal/billing/platform-subscription-invoices/by-source/{subscriptionId}/payment-intents/{intentId}/refresh?tenantId=...`.
+The Billing call requires `billing.platform-subscription.pay` and exact intent/invoice/source binding.
+Initial launch adds server-owned `registrationId` to browser callback hints; it accepts
+`{clientRequestId, returnOrigin?}`. Neither callback hints nor provider redirect status grant authority.
+
 - `DRAFT`: bản nháp, chưa nhận thanh toán.
 - `ISSUED`: đã phát hành, chờ thanh toán.
 - `PARTIALLY_PAID`: Billing đã xác minh một phần số tiền; chưa kích hoạt quyền lợi.

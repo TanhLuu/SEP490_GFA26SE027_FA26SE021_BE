@@ -6,7 +6,8 @@ using static BizConnect.BillingPayment.Application.Configuration.BillingActor;
 
 namespace BizConnect.BillingPayment.Application.Invoices;
 
-public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, BillingServiceActor serviceActor, TimeProvider clock)
+public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, BillingServiceActor serviceActor, TimeProvider clock,
+    BizConnect.BillingPayment.Application.Payments.PaymentService? payments = null)
 {
     public static InvoiceResultV1 View(Invoice invoice) => new(invoice.InvoiceId, invoice.InvoiceNumber, invoice.TenantId, invoice.SourceType, invoice.SourceId,
         invoice.PayerType, invoice.PayerId, invoice.PayeeType, invoice.PayeeId, invoice.Subtotal, invoice.TotalAmount,
@@ -187,6 +188,11 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
                 Policy(() => { InvoiceRules.ValidateDraftForIssue(invoice, lines); return true; });
             }
             var changed = Policy(() => InvoiceRules.Transition(invoice, target, request.Version!.Value, clock.GetUtcNow(), ActorType.ACCOUNT, actor.Identity!.AccountId, request.Reason));
+            if (target == InvoiceStatus.VOID && invoice.SourceType == InvoiceSourceType.MEMBERSHIP_FEE)
+            {
+                if (payments is null) throw new BillingException(503, "PAYMENT_CANCELLATION_UNAVAILABLE");
+                await payments.CloseMembershipInvoiceAsync(invoice, ct);
+            }
             store.AddHistory(changed); store.AddEvent(InvoiceEvents.Changed(invoice, changed));
             if (target == InvoiceStatus.ISSUED && invoice.SourceType == InvoiceSourceType.MEMBERSHIP_FEE) store.AddEvent(InvoiceEvents.Issued(invoice));
             await store.SaveAsync(ct);

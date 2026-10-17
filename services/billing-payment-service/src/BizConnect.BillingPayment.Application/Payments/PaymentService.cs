@@ -20,12 +20,15 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IPa
     private DateTimeOffset Now => InvoiceRules.Utc(clock.GetUtcNow());
     private static PayOsOrder PayOsOrderOf(PaymentIntent intent) => new(OrderCode(intent),
         checked((long)intent.RequestedAmount), "BC" + intent.PaymentIntentId.ToString("N")[..7].ToUpperInvariant());
-    private static PayOsDestination BrowserDestination(PayOsDestination destination, Guid intent)
+    private PayOsDestination BrowserDestination(PayOsDestination destination, Guid intent, CreatePaymentIntent request, bool initial)
     {
-        static Uri Callback(Uri uri, Guid id)
+        destination = payOsRuntime.ForBrowser(destination, request.ReturnOrigin);
+        Uri Callback(Uri uri, Guid id)
         {
             var builder = new UriBuilder(uri);
             builder.Query = (uri.Query.Length > 1 ? uri.Query[1..] + "&" : "") + "paymentIntentId=" + id.ToString("D");
+            if (initial && request.RegistrationId is { } registration)
+                builder.Query = builder.Query[1..] + "&registrationId=" + registration.ToString("D");
             return builder.Uri;
         }
         return destination with { ReturnUrl = Callback(destination.ReturnUrl, intent), CancelUrl = Callback(destination.CancelUrl, intent) };
@@ -112,6 +115,12 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IPa
             if (activity is null) throw new BillingException(503, "PAYMENT_ACTIVITY_UNAVAILABLE");
             await activity.EnsureAsync(invoice, ct);
             var amount = PaymentRules.Payable(invoice);
+            var attempts = await store.InvoiceIntentsAsync(invoiceId, ct);
+            BillingActor.Require(!attempts.Any(i => i.Status != PaymentIntentStatus.SUCCEEDED && i.ProviderAmountPaid > 0),
+                409, "PAYMENT_REQUIRES_RECONCILIATION");
+            var open = attempts.Where(i => i.Status is PaymentIntentStatus.CREATED or PaymentIntentStatus.PENDING).ToArray();
+            BillingActor.Require(open.Length <= 1, 409, "PAYMENT_REQUIRES_RECONCILIATION");
+            if (open.Length == 1) return (Intent: open[0], Destination: (PayOsDestination?)null, New: false);
             PaymentChannel? channel;
             TenantPaymentConfiguration? config = null;
             if (invoice.SourceType == InvoiceSourceType.PLATFORM_SUBSCRIPTION)
@@ -133,6 +142,8 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IPa
             BillingActor.Require(provider == PaymentProvider.PAYOS, 422, "PAYMENT_CHANNEL_UNAVAILABLE");
             var destination = config is null ? await payOsRuntime.PlatformAsync(ct)
                 : await payOsRuntime.DestinationAsync(config.DestinationReference, config.SecretReference!, ct);
+            // Reject an untrusted browser origin before persisting a provider-order reservation.
+            destination = payOsRuntime.ForBrowser(destination, request.ReturnOrigin);
             var intent = new PaymentIntent { PaymentIntentId = Guid.NewGuid(), InvoiceId = invoiceId,
                 PaymentChannelId = channel!.PaymentChannelId, TenantPaymentConfigurationId = config?.TenantPaymentConfigurationId,
                 DestinationReferenceSnapshot = destination.ClientId, ClientRequestId = request.ClientRequestId,
@@ -154,7 +165,32 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IPa
             store.AddIntent(intent); await store.SaveAsync(ct);
             return (Intent: intent, Destination: (PayOsDestination?)destination, New: true);
         }, ct);
-        if (!prepared.New) return new(PaymentRules.View(prepared.Intent)); // Refresh queries existing order; retries never launch a second charge.
+        if (!prepared.New)
+        {
+            var intent = prepared.Intent;
+            if (intent.Status is not (PaymentIntentStatus.CREATED or PaymentIntentStatus.PENDING))
+                return new(PaymentRules.View(intent));
+            var invoice = await Invoice(invoiceId, ct);
+            if (!PaymentRules.Collectible(invoice.Status) || invoice.SourceType == InvoiceSourceType.EVENT_FEE && invoice.DueAt <= Now)
+                return new(PaymentRules.View(intent));
+            if (string.IsNullOrWhiteSpace(intent.CheckoutUrl))
+            {
+                var destination = await PayOsDestination(intent, ct);
+                var state = await payOs.QueryAsync(destination, OrderCode(intent), ct);
+                var recovered = await Settle(intent.ClientRequestId, VerifiedPayment.FromPayOs(destination.ClientId, state), false, ct);
+                if (recovered.Status is not (PaymentIntentStatus.CREATED or PaymentIntentStatus.PENDING)) return new(recovered);
+                await store.InRequestAsync(intent.ClientRequestId, async () =>
+                {
+                    await store.LockInvoiceAsync(invoiceId, ct);
+                    var current = (await store.ByRequestAsync(intent.ClientRequestId, ct))!;
+                    current.CheckoutUrl = state.CheckoutUrl;
+                    await store.SaveAsync(ct);
+                    return true;
+                }, ct);
+                intent = (await store.ByRequestAsync(intent.ClientRequestId, ct))!;
+            }
+            return new(PaymentRules.View(intent), intent.Status is PaymentIntentStatus.CREATED or PaymentIntentStatus.PENDING ? intent.CheckoutUrl : null);
+        }
         string? payUrl = null;
         var view = await store.InRequestAsync(request.ClientRequestId, async () =>
         {
@@ -166,8 +202,9 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IPa
             var current = (await store.ByRequestAsync(request.ClientRequestId, ct))!;
             if (current.Status != PaymentIntentStatus.CREATED) return PaymentRules.View(current);
             // The invoice lock serializes checkout creation against cancellation; an ambiguous I/O failure leaves CREATED persisted.
-            var created = await payOs.CreateAsync(BrowserDestination(prepared.Destination!, current.PaymentIntentId), PayOsOrderOf(current) with { ExpiresAt = invoice.SourceType == InvoiceSourceType.EVENT_FEE ? invoice.DueAt : null }, ct);
+            var created = await payOs.CreateAsync(BrowserDestination(prepared.Destination!, current.PaymentIntentId, request, platformSource is not null), PayOsOrderOf(current) with { ExpiresAt = invoice.SourceType == InvoiceSourceType.EVENT_FEE ? invoice.DueAt : null }, ct);
             payUrl = created.CheckoutUrl;
+            current.CheckoutUrl = created.Accepted ? created.CheckoutUrl : null;
             var next = created.Accepted ? PaymentIntentStatus.PENDING : PaymentIntentStatus.FAILED;
             if (current.Status == PaymentIntentStatus.CREATED)
             {
@@ -222,7 +259,8 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IPa
                         ValidateCancellation(intent, state);
                     }
                     BillingActor.Require(state.Status is "CANCELLED" or "EXPIRED", 409, "EVENT_PAYMENT_CANCELLATION_PENDING");
-                    intent.Status = PaymentIntentStatus.FAILED; intent.UpdatedAt = Now;
+                    intent.Status = state.Status == "EXPIRED" ? PaymentIntentStatus.EXPIRED : PaymentIntentStatus.CANCELLED;
+                    intent.ProviderStatus = state.Status; intent.ProviderAmountPaid = state.AmountPaid; intent.UpdatedAt = Now;
                 }
                 if (invoice.Status == InvoiceStatus.VOID) continue;
                 var history = InvoiceRules.Transition(invoice, InvoiceStatus.VOID, invoice.Version, Now,
@@ -233,11 +271,76 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IPa
             return true;
         }, ct);
     }
-    private static void ValidateCancellation(PaymentIntent intent, PayOsPaymentState state)
+    public async Task<PaymentCancellationView> CancelPlatformAsync(Guid tenant, Guid subscription, Guid invoiceId,
+        CancelPlatformPayment request, BillingServiceActor caller, CancellationToken ct)
+    {
+        caller.PlatformCaller(tenant, "billing.platform-subscription.cancel");
+        return await CancelSourceAsync(tenant, subscription, invoiceId, request, null, ct);
+    }
+    public Task<PaymentCancellationView> CancelMembershipAsync(Guid tenant, Guid source, Guid company, Guid invoiceId,
+        CancelPlatformPayment request, BillingServiceActor caller, CancellationToken ct)
+    {
+        caller.MembershipCaller(tenant, "billing.membership-fee.cancel");
+        BillingActor.Require(company != Guid.Empty, 400, "INVALID_COMPANY_ID");
+        return CancelSourceAsync(tenant, source, invoiceId, request, company, ct);
+    }
+    private async Task<PaymentCancellationView> CancelSourceAsync(Guid tenant, Guid subscription, Guid invoiceId,
+        CancelPlatformPayment request, Guid? company, CancellationToken ct)
+    {
+        BillingActor.Require(request.ClientRequestId != Guid.Empty && !string.IsNullOrWhiteSpace(request.Reason) && request.Reason.Length <= 2000,
+            400, "INVALID_SUBSCRIPTION_CANCELLATION");
+        return await store.InRequestAsync(request.ClientRequestId, async () =>
+        {
+            await store.LockInvoiceAsync(invoiceId, ct);
+            var invoice = await Invoice(invoiceId, ct);
+            var sameSource = invoice.SourceId == subscription && invoice.TenantId == tenant && (company is null
+                ? invoice.SourceType == InvoiceSourceType.PLATFORM_SUBSCRIPTION && invoice.PayerType == PayerType.TENANT && invoice.PayerId == tenant && invoice.PayeeType == PayeeType.PLATFORM && invoice.PayeeId is null
+                : invoice.SourceType == InvoiceSourceType.MEMBERSHIP_FEE && invoice.PayerType == PayerType.COMPANY && invoice.PayerId == company && invoice.PayeeType == PayeeType.TENANT && invoice.PayeeId == tenant);
+            BillingActor.Require(sameSource, 403, company is null ? "PLATFORM_PAYMENT_SOURCE_MISMATCH" : "MEMBERSHIP_PAYMENT_SOURCE_MISMATCH");
+            BillingActor.Require(invoice.PaidAmount == 0 && invoice.Status is not (InvoiceStatus.PAID or InvoiceStatus.PARTIALLY_PAID),
+                409, "SUBSCRIPTION_PAYMENT_ALREADY_COLLECTED");
+            await CloseUnpaidCheckoutsAsync(invoice, ct);
+            if (invoice.Status != InvoiceStatus.VOID)
+            {
+                var history = InvoiceRules.Transition(invoice, InvoiceStatus.VOID, invoice.Version, Now, ActorType.SYSTEM, null, request.Reason.Trim());
+                store.AddTransition(history, InvoiceEvents.Changed(invoice, history));
+            }
+            await store.SaveAsync(ct);
+            return new PaymentCancellationView(invoice.InvoiceId, invoice.Status);
+        }, ct);
+    }
+    // The caller owns the invoice transaction/lock. Payment and Invoice stores share the scoped DbContext.
+    public Task CloseMembershipInvoiceAsync(Invoice invoice, CancellationToken ct)
+    {
+        actor.Association(invoice.TenantId);
+        BillingActor.Require(invoice.SourceType == InvoiceSourceType.MEMBERSHIP_FEE, 409, "INVALID_MEMBERSHIP_INVOICE");
+        return CloseUnpaidCheckoutsAsync(invoice, ct);
+    }
+    private async Task CloseUnpaidCheckoutsAsync(Invoice invoice, CancellationToken ct)
+    {
+        BillingActor.Require(invoice.PaidAmount == 0, 409, "SUBSCRIPTION_PAYMENT_ALREADY_COLLECTED");
+        foreach (var intent in await store.InvoiceIntentsAsync(invoice.InvoiceId, ct))
+        {
+            BillingActor.Require(intent.Status != PaymentIntentStatus.SUCCEEDED && !(intent.ProviderAmountPaid > 0),
+                409, "SUBSCRIPTION_PAYMENT_ALREADY_COLLECTED");
+            var destination = await PayOsDestination(intent, ct);
+            var state = await payOs.QueryAsync(destination, OrderCode(intent), ct);
+            ValidateCancellation(intent, state, "SUBSCRIPTION");
+            if (state.Status is not ("CANCELLED" or "EXPIRED"))
+            {
+                state = await payOs.CancelAsync(destination, OrderCode(intent), ct);
+                ValidateCancellation(intent, state, "SUBSCRIPTION");
+            }
+            BillingActor.Require(state.Status is "CANCELLED" or "EXPIRED", 409, "SUBSCRIPTION_PAYMENT_CANCELLATION_PENDING");
+            intent.Status = state.Status == "EXPIRED" ? PaymentIntentStatus.EXPIRED : PaymentIntentStatus.CANCELLED;
+            intent.ProviderStatus = state.Status; intent.ProviderAmountPaid = state.AmountPaid; intent.UpdatedAt = Now;
+        }
+    }
+    private static void ValidateCancellation(PaymentIntent intent, PayOsPaymentState state, string source = "EVENT")
     {
         BillingActor.Require(state.OrderCode == OrderCode(intent) && state.Amount == intent.RequestedAmount, 409, "PAYOS_RESULT_MISMATCH");
-        BillingActor.Require(state.AmountPaid == 0 && state.Status != "PAID", 409, "EVENT_PAYMENT_ALREADY_COLLECTED");
-        BillingActor.Require(state.Status is "PENDING" or "PROCESSING" or "CANCELLED" or "EXPIRED", 409, "EVENT_PAYMENT_CANCELLATION_PENDING");
+        BillingActor.Require(state.AmountPaid == 0 && state.Status != "PAID", 409, source + "_PAYMENT_ALREADY_COLLECTED");
+        BillingActor.Require(state.Status is "PENDING" or "PROCESSING" or "CANCELLED" or "EXPIRED", 409, source + "_PAYMENT_CANCELLATION_PENDING");
     }
 
     public async Task<PaymentStatusView> GetAsync(Guid id, CancellationToken ct)
@@ -253,14 +356,30 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IPa
             // Shared transaction locks read a consistent committed intent/invoice settlement snapshot.
             return new PaymentStatusView(PaymentRules.View(intent), new InvoicePaymentView(invoice.InvoiceId,
                 invoice.Status, invoice.TotalAmount, invoice.PaidAmount,
-                invoice.TotalAmount - invoice.PaidAmount, invoice.PaidAt, invoice.Version));
+                invoice.Status == InvoiceStatus.VOID ? 0 : invoice.TotalAmount - invoice.PaidAmount, invoice.PaidAt, invoice.Version));
         }, ct);
     }
     public async Task<PaymentIntentView> RefreshAsync(Guid id, CancellationToken ct)
     {
         var intent = await store.IntentAsync(id, ct) ?? throw new BillingException(404, "PAYMENT_INTENT_NOT_FOUND");
         PaymentRules.Access(actor.Identity, await Invoice(intent.InvoiceId, ct), true);
-        if (intent.Status is PaymentIntentStatus.SUCCEEDED or PaymentIntentStatus.FAILED) return PaymentRules.View(intent);
+        return await RefreshCoreAsync(intent, ct);
+    }
+    public async Task<PaymentIntentView> RefreshPlatformAsync(Guid tenant, Guid subscription, Guid invoiceId, Guid id,
+        BillingServiceActor caller, CancellationToken ct)
+    {
+        caller.PlatformCaller(tenant, "billing.platform-subscription.pay");
+        var intent = await store.IntentAsync(id, ct) ?? throw new BillingException(404, "PAYMENT_INTENT_NOT_FOUND");
+        var invoice = await Invoice(invoiceId, ct);
+        BillingActor.Require(intent.InvoiceId == invoiceId && invoice.SourceType == InvoiceSourceType.PLATFORM_SUBSCRIPTION &&
+            invoice.SourceId == subscription && invoice.TenantId == tenant && invoice.PayerType == PayerType.TENANT &&
+            invoice.PayerId == tenant && invoice.PayeeType == PayeeType.PLATFORM && invoice.PayeeId is null,
+            403, "PLATFORM_PAYMENT_SOURCE_MISMATCH");
+        return await RefreshCoreAsync(intent, ct);
+    }
+    private async Task<PaymentIntentView> RefreshCoreAsync(PaymentIntent intent, CancellationToken ct)
+    {
+        if (intent.Status == PaymentIntentStatus.SUCCEEDED) return PaymentRules.View(intent);
         BillingActor.Require(await ProviderOf(intent, ct) == PaymentProvider.PAYOS, 422, "PAYMENT_CHANNEL_UNAVAILABLE");
         var destination = await PayOsDestination(intent, ct);
         var state = await payOs.QueryAsync(destination, OrderCode(intent), ct);
@@ -293,10 +412,14 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IPa
             BillingActor.Require(result.Merchant == intent.DestinationReferenceSnapshot && result.OrderId == intent.ProviderReference &&
                 result.RequestVerified && result.Amount == intent.RequestedAmount, 409, result.Provider + "_RESULT_MISMATCH");
             if (notification && await store.WebhookAsync(result.Provider, result.EventId, ct) is not null) return PaymentRules.View(intent);
+            intent.ProviderStatus = result.ProviderStatus;
+            intent.ProviderAmountPaid = result.ProviderAmountPaid;
+            intent.UpdatedAt = Now;
             if (result.Outcome == PaymentOutcome.Succeeded)
                 await AcceptPayment(intent, invoice, result, ct);
-            else if (result.Outcome == PaymentOutcome.Failed && intent.Status is PaymentIntentStatus.CREATED or PaymentIntentStatus.PENDING)
-            { intent.Status = PaymentIntentStatus.FAILED; intent.UpdatedAt = Now; }
+            else if (result.Outcome == PaymentOutcome.Failed && intent.Status is PaymentIntentStatus.CREATED or PaymentIntentStatus.PENDING or PaymentIntentStatus.FAILED)
+            { intent.Status = result.ProviderStatus switch { "CANCELLED" => PaymentIntentStatus.CANCELLED,
+                "EXPIRED" => PaymentIntentStatus.EXPIRED, _ => PaymentIntentStatus.FAILED }; intent.UpdatedAt = Now; }
             if (result.Outcome == PaymentOutcome.Pending && intent.Status == PaymentIntentStatus.CREATED)
             { intent.Status = PaymentIntentStatus.PENDING; intent.UpdatedAt = Now; }
             if (notification)

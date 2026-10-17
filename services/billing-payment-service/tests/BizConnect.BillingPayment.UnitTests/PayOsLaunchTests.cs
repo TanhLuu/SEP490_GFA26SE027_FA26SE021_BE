@@ -9,6 +9,102 @@ namespace BizConnect.BillingPayment.UnitTests;
 public sealed class PayOsLaunchTests
 {
     [Fact]
+    public async Task MembershipCancellationClosesCheckoutEvenForALegacyVoidedInvoice()
+    {
+        var store = new Store(); store.Invoice.SourceType = InvoiceSourceType.MEMBERSHIP_FEE; store.Invoice.PayeeId = store.Invoice.TenantId;
+        var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(), "BUSINESS_OWNER", "SYSTEM", "COMPANY", store.Invoice.PayerId));
+        var payos = new PayOs(); var service = new PaymentService(store, actor, payos, payos, TimeProvider.System, activity: store);
+        await service.CreateAsync(store.Invoice.InvoiceId, new(Guid.NewGuid()), default);
+        store.Invoice.Status = InvoiceStatus.VOID; payos.QueryStatus = "PENDING";
+        var caller = new BizConnect.BillingPayment.Application.Invoices.BillingServiceActor();
+        caller.SetVerifiedIdentity(new("company-membership-service", store.Invoice.TenantId, ["billing.membership-fee.cancel"]));
+        var result = await service.CancelMembershipAsync(store.Invoice.TenantId, store.Invoice.SourceId, store.Invoice.PayerId, store.Invoice.InvoiceId,
+            new(Guid.NewGuid(), "Already voided purchase reconciliation"), caller, default);
+        Assert.Equal(InvoiceStatus.VOID, result.Status); Assert.Equal(0, store.Invoice.PaidAmount);
+        Assert.Equal(PaymentIntentStatus.CANCELLED, store.Intent!.Status); Assert.Equal(1, payos.Cancels);
+        var status = await service.GetAsync(store.Intent.PaymentIntentId, default);
+        Assert.Equal(0, status.Invoice.RemainingAmount);
+    }
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancellingUnpaidSubscriptionVoidsInvoiceAndClosesExistingCheckout(bool withCheckout)
+    {
+        var store = PlatformStore();
+        var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(), "ASSOCIATION_ADMIN", "SYSTEM", "TENANT", store.Invoice.TenantId));
+        var payos = new PayOs(); var service = new PaymentService(store, actor, payos, payos, TimeProvider.System, activity: store);
+        if (withCheckout) await service.CreateAsync(store.Invoice.InvoiceId, new(Guid.NewGuid()), default);
+        payos.QueryStatus = "PENDING";
+        var caller = PlatformCancellationCaller(store.Invoice.TenantId);
+        var request = new CancelPlatformPayment(Guid.NewGuid(), "No longer needed");
+        var result = await service.CancelPlatformAsync(store.Invoice.TenantId, store.Invoice.SourceId, store.Invoice.InvoiceId, request, caller, default);
+        Assert.Equal(InvoiceStatus.VOID, result.Status); Assert.Equal(withCheckout ? 1 : 0, payos.Cancels);
+        if (withCheckout) Assert.Equal(PaymentIntentStatus.CANCELLED, store.Intent!.Status);
+        var replay = await service.CancelPlatformAsync(store.Invoice.TenantId, store.Invoice.SourceId, store.Invoice.InvoiceId, request, caller, default);
+        Assert.Equal(InvoiceStatus.VOID, replay.Status); Assert.Equal(withCheckout ? 1 : 0, payos.Cancels);
+    }
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(0, true)]
+    public async Task UnconfirmedOrCollectedSubscriptionPaymentCannotBeVoided(long providerPaid, bool arrivesDuringCancellation)
+    {
+        var store = PlatformStore();
+        var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(), "ASSOCIATION_ADMIN", "SYSTEM", "TENANT", store.Invoice.TenantId));
+        var payos = new PayOs(); var service = new PaymentService(store, actor, payos, payos, TimeProvider.System, activity: store);
+        await service.CreateAsync(store.Invoice.InvoiceId, new(Guid.NewGuid()), default);
+        payos.QueryStatus = providerPaid > 0 || arrivesDuringCancellation ? "PENDING" : null;
+        payos.AmountPaid = providerPaid; payos.PaidOnCancellation = arrivesDuringCancellation ? 1 : 0;
+        await Assert.ThrowsAsync<BillingException>(() => service.CancelPlatformAsync(store.Invoice.TenantId, store.Invoice.SourceId,
+            store.Invoice.InvoiceId, new(Guid.NewGuid(), "Stop purchase"), PlatformCancellationCaller(store.Invoice.TenantId), default));
+        Assert.Equal(InvoiceStatus.ISSUED, store.Invoice.Status);
+    }
+    [Fact]
+    public async Task SubscriptionCancellationRejectsPaidInvoiceAndForeignSource()
+    {
+        var store = PlatformStore(); var payos = new PayOs();
+        var service = new PaymentService(store, new BillingActor(), payos, payos, TimeProvider.System, activity: store);
+        var caller = PlatformCancellationCaller(store.Invoice.TenantId);
+        var request = new CancelPlatformPayment(Guid.NewGuid(), "Stop purchase");
+        var mismatch = await Assert.ThrowsAsync<BillingException>(() => service.CancelPlatformAsync(store.Invoice.TenantId, Guid.NewGuid(), store.Invoice.InvoiceId, request, caller, default));
+        Assert.Equal("PLATFORM_PAYMENT_SOURCE_MISMATCH", mismatch.Code);
+        store.Invoice.PaidAmount = 1; store.Invoice.Status = InvoiceStatus.PARTIALLY_PAID;
+        var collected = await Assert.ThrowsAsync<BillingException>(() => service.CancelPlatformAsync(store.Invoice.TenantId, store.Invoice.SourceId, store.Invoice.InvoiceId, request, caller, default));
+        Assert.Equal("SUBSCRIPTION_PAYMENT_ALREADY_COLLECTED", collected.Code); Assert.Equal(0, payos.Cancels);
+    }
+    private static Store PlatformStore()
+    {
+        var store = new Store(); store.Invoice.SourceType = InvoiceSourceType.PLATFORM_SUBSCRIPTION;
+        store.Invoice.PayerType = PayerType.TENANT; store.Invoice.PayerId = store.Invoice.TenantId;
+        store.Invoice.PayeeType = PayeeType.PLATFORM; store.Invoice.PayeeId = null;
+        return store;
+    }
+    private static BizConnect.BillingPayment.Application.Invoices.BillingServiceActor PlatformCancellationCaller(Guid tenant)
+    {
+        var caller = new BizConnect.BillingPayment.Application.Invoices.BillingServiceActor();
+        caller.SetVerifiedIdentity(new("platform-tenant-service", tenant, ["billing.platform-subscription.cancel"]));
+        return caller;
+    }
+    [Fact]
+    public async Task InitialRefreshCannotSelectAnIntentOutsideTheResolvedSource()
+    {
+        var store = new Store(); store.Invoice.SourceType = InvoiceSourceType.PLATFORM_SUBSCRIPTION;
+        store.Invoice.PayerType = PayerType.TENANT; store.Invoice.PayerId = store.Invoice.TenantId;
+        store.Invoice.PayeeType = PayeeType.PLATFORM; store.Invoice.PayeeId = null;
+        var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(), "ASSOCIATION_ADMIN", "SYSTEM", "TENANT", store.Invoice.TenantId));
+        var payos = new PayOs(); var service = new PaymentService(store, actor, payos, payos, TimeProvider.System, activity: store);
+        var launch = await service.CreateAsync(store.Invoice.InvoiceId, new(Guid.NewGuid()), default);
+        var caller = new BizConnect.BillingPayment.Application.Invoices.BillingServiceActor();
+        caller.SetVerifiedIdentity(new("platform-tenant-service", store.Invoice.TenantId, ["billing.platform-subscription.pay"]));
+        var error = await Assert.ThrowsAsync<BillingException>(() => service.RefreshPlatformAsync(store.Invoice.TenantId,
+            Guid.NewGuid(), store.Invoice.InvoiceId, launch.Intent.PaymentIntentId, caller, default));
+        Assert.Equal("PLATFORM_PAYMENT_SOURCE_MISMATCH", error.Code);
+        payos.QueryStatus = "CANCELLED";
+        var refreshed = await service.RefreshPlatformAsync(store.Invoice.TenantId, store.Invoice.SourceId,
+            store.Invoice.InvoiceId, launch.Intent.PaymentIntentId, caller, default);
+        Assert.Equal(PaymentIntentStatus.CANCELLED, refreshed.Status);
+    }
+    [Fact]
     public async Task NineCharacterDescriptionAndReturnReferencesDoNotChangeRetryIdentity()
     {
         var store = new Store { ForbidPlatformLookup = true }; store.Invoice.PayeeId = store.Invoice.TenantId;
@@ -29,6 +125,54 @@ public sealed class PayOsLaunchTests
         Assert.Equal(first.Intent.PaymentIntentId, retry.Intent.PaymentIntentId);
         Assert.Equal(originalChannel,store.Intent.PaymentChannelId);
         Assert.Equal(1, payos.Creates);
+        Assert.Equal(first.PayUrl, retry.PayUrl);
+    }
+    [Fact]
+    public async Task DifferentRequestForSameInvoiceReusesOpenCheckoutAndItsIdentity()
+    {
+        var store = new Store(); store.Invoice.PayeeId = store.Invoice.TenantId;
+        var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(), "BUSINESS_OWNER", "SYSTEM", "COMPANY", store.Invoice.PayerId));
+        var payos = new PayOs(); var service = new PaymentService(store, actor, payos, payos, TimeProvider.System, activity: store);
+        var first = await service.CreateAsync(store.Invoice.InvoiceId, new(Guid.NewGuid()), default);
+        var retry = await service.CreateAsync(store.Invoice.InvoiceId, new(Guid.NewGuid()), default);
+        Assert.Equal(first.Intent.PaymentIntentId, retry.Intent.PaymentIntentId);
+        Assert.Equal(first.Intent.ClientRequestId, retry.Intent.ClientRequestId);
+        Assert.Equal(first.PayUrl, retry.PayUrl); Assert.Equal(1, payos.Creates);
+    }
+    [Fact]
+    public async Task LostCheckoutResponseRecoversFromProviderWithoutCreatingAnotherOrder()
+    {
+        var store = new Store(); store.Invoice.PayeeId = store.Invoice.TenantId;
+        var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(), "BUSINESS_OWNER", "SYSTEM", "COMPANY", store.Invoice.PayerId));
+        var payos = new PayOs(); var service = new PaymentService(store, actor, payos, payos, TimeProvider.System, activity: store);
+        var request = new CreatePaymentIntent(Guid.NewGuid());
+        var first = await service.CreateAsync(store.Invoice.InvoiceId, request, default);
+        store.Intent!.CheckoutUrl = null; store.Intent.Status = PaymentIntentStatus.CREATED;
+        payos.QueryStatus = "PENDING";
+        var recovered = await service.CreateAsync(store.Invoice.InvoiceId, request, default);
+        Assert.Equal(first.Intent.PaymentIntentId, recovered.Intent.PaymentIntentId);
+        Assert.Equal("https://pay.payos.vn/web/recovered", recovered.PayUrl);
+        Assert.Equal(1, payos.Creates);
+    }
+    [Theory]
+    [InlineData("CANCELLED", PaymentIntentStatus.CANCELLED, 0)]
+    [InlineData("EXPIRED", PaymentIntentStatus.EXPIRED, 0)]
+    [InlineData("UNDERPAID", PaymentIntentStatus.PENDING, 100)]
+    public async Task ProviderStatePreservesCancellationExpiryAndCollectedAmount(string providerStatus, PaymentIntentStatus status, long paid)
+    {
+        var store = new Store(); store.Invoice.PayeeId = store.Invoice.TenantId;
+        var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(), "BUSINESS_OWNER", "SYSTEM", "COMPANY", store.Invoice.PayerId));
+        var payos = new PayOs(); var service = new PaymentService(store, actor, payos, payos, TimeProvider.System, activity: store);
+        var first = await service.CreateAsync(store.Invoice.InvoiceId, new(Guid.NewGuid()), default);
+        payos.QueryStatus = providerStatus; payos.AmountPaid = paid;
+        var refreshed = await service.RefreshAsync(first.Intent.PaymentIntentId, default);
+        Assert.Equal(status, refreshed.Status); Assert.Equal(providerStatus, refreshed.ProviderStatus);
+        Assert.Equal((decimal)paid, refreshed.ProviderAmountPaid); Assert.Equal(InvoiceStatus.ISSUED, store.Invoice.Status);
+        if (paid > 0)
+        {
+            var error = await Assert.ThrowsAsync<BillingException>(() => service.CreateAsync(store.Invoice.InvoiceId, new(Guid.NewGuid()), default));
+            Assert.Equal("PAYMENT_REQUIRES_RECONCILIATION", error.Code); Assert.Equal(1, payos.Creates);
+        }
     }
     [Fact]
     public async Task TenantWithoutSelectedMerchantDoesNotUsePlatformCredentials()
@@ -136,7 +280,7 @@ public sealed class PayOsLaunchTests
         caller.SetVerifiedIdentity(new("community-event-service", store.Invoice.TenantId, ["billing.event-fee.create"]));
         await service.CancelEventFeesAsync(store.Invoice.TenantId, Guid.NewGuid(), [store.Invoice.SourceId], caller, default);
         Assert.Equal(1, payos.Cancels); Assert.Equal(InvoiceStatus.VOID, store.Invoice.Status);
-        Assert.Equal(PaymentIntentStatus.FAILED, store.Intent!.Status);
+        Assert.Equal(PaymentIntentStatus.CANCELLED, store.Intent!.Status);
         await Assert.ThrowsAsync<BillingException>(() => service.CreateAsync(store.Invoice.InvoiceId, new(Guid.NewGuid()), default));
         Assert.Equal(1, payos.Creates);
     }
@@ -200,7 +344,7 @@ public sealed class PayOsLaunchTests
         public Task<PayOsCreateResult> CreateAsync(PayOsDestination destination, PayOsOrder order, CancellationToken ct) { Creates++; Order = order; Destination = destination; return Task.FromResult(new PayOsCreateResult(true,"https://pay.payos.vn/web/test")); }
         public Task<PayOsPaymentState> QueryAsync(PayOsDestination destination, long orderCode, CancellationToken ct) { Destination = destination;
             if (QueryStatus is null) throw new BillingException(503,"CONTROLLED_QUERY");
-            return Task.FromResult(new PayOsPaymentState(orderCode, Order!.Amount, AmountPaid, QueryStatus, "ref", null)); }
+            return Task.FromResult(new PayOsPaymentState(orderCode, Order!.Amount, AmountPaid, QueryStatus, "ref", null, "https://pay.payos.vn/web/recovered")); }
         public Task<PayOsPaymentState> CancelAsync(PayOsDestination destination, long orderCode, CancellationToken ct)
         { Cancels++; QueryStatus = "CANCELLED"; AmountPaid = PaidOnCancellation; return QueryAsync(destination, orderCode, ct); }
         public Task<bool> VerifyWebhookAsync(PayOsDestination destination, JsonElement data, string signature, CancellationToken ct) => throw new NotImplementedException();

@@ -28,5 +28,6 @@ public static class PaymentRules
         BillingActor.Require(payer || reader, 403, "PAYMENT_SCOPE_FORBIDDEN");
     }
     public static PaymentIntentView View(PaymentIntent intent) => new(intent.PaymentIntentId, intent.InvoiceId, intent.ClientRequestId,
-        intent.RequestedAmount, intent.Status, intent.ProviderReference, intent.CreatedAt, intent.UpdatedAt);
+        intent.RequestedAmount, intent.Status, intent.ProviderReference, intent.CreatedAt, intent.UpdatedAt,
+        intent.ProviderStatus, intent.ProviderAmountPaid);
 }

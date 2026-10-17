@@ -25,6 +25,9 @@ public sealed class PaymentIntentConfiguration : IEntityTypeConfiguration<Paymen
         builder.Property(entity => entity.Status).HasColumnName("status").HasColumnType("character varying(20)").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(entity => entity.ProviderReference).HasColumnName("provider_reference").HasColumnType("character varying(150)").HasMaxLength(150);
         builder.Property(entity => entity.ExpiresAt).HasColumnName("expires_at").HasColumnType("timestamp with time zone");
+        builder.Property(entity => entity.CheckoutUrl).HasColumnName("checkout_url").HasMaxLength(2000);
+        builder.Property(entity => entity.ProviderStatus).HasColumnName("provider_status").HasMaxLength(30);
+        builder.Property(entity => entity.ProviderAmountPaid).HasColumnName("provider_amount_paid").HasColumnType("numeric(18,2)");
         builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(entity => entity.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamp with time zone").IsRequired();
         builder.HasOne<Invoice>().WithMany().HasForeignKey(entity => entity.InvoiceId).OnDelete(DeleteBehavior.Restrict);

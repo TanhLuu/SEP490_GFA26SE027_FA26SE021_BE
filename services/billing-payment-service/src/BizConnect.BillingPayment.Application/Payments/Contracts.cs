@@ -4,13 +4,16 @@ using BizConnect.BillingPayment.Domain.Enums;
 
 namespace BizConnect.BillingPayment.Application.Payments;
 
-public sealed record CreatePaymentIntent(Guid ClientRequestId);
+public sealed record CreatePaymentIntent(Guid ClientRequestId, string? ReturnOrigin = null, Guid? RegistrationId = null);
 public sealed record PaymentIntentView(Guid PaymentIntentId, Guid InvoiceId, Guid ClientRequestId, decimal RequestedAmount,
-    PaymentIntentStatus Status, string? ProviderReference, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+    PaymentIntentStatus Status, string? ProviderReference, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
+    string? ProviderStatus = null, decimal? ProviderAmountPaid = null);
 public sealed record InvoicePaymentView(Guid InvoiceId, InvoiceStatus Status, decimal TotalAmount,
     decimal PaidAmount, decimal RemainingAmount, DateTimeOffset? PaidAt, long Version);
 public sealed record PaymentStatusView(PaymentIntentView Intent, InvoicePaymentView Invoice);
 public sealed record PaymentLaunch(PaymentIntentView Intent, string? PayUrl = null);
+public sealed record CancelPlatformPayment(Guid ClientRequestId, string Reason);
+public sealed record PaymentCancellationView(Guid InvoiceId, InvoiceStatus Status);
 public interface IPaymentStore
 {
     Task<T> InRequestAsync<T>(Guid key, Func<Task<T>> action, CancellationToken ct);

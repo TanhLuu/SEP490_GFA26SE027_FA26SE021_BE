@@ -10,6 +10,7 @@ public sealed class PackagePurchaseInput
 }
 public sealed record PackageSubscriptionView(MembershipPackageSubscription Subscription, MembershipPackageVersion PackageVersion);
 public sealed record PackagePurchaseResult(PackageSubscriptionView Purchase, string InvoiceProvisioningStatus);
+public sealed record PackageCancellationInput(string Reason);
 
 public static class PackageTermRules
 {
@@ -77,6 +78,9 @@ public sealed class MembershipPackageService(ICompanyStore store, IBusinessActor
             // The promotion running at this moment is frozen on the purchase; its later end or edit never reprices it.
             var promotion = await promotions.ApplicableAsync(member.TenantId, offer.PackageId, kind, now, ct);
             var discount = promotion is null ? 0m : PromotionRules.Discount(promotion, offer.Price);
+            var payable = offer.Price - discount;
+            Rules.Require(payable == decimal.Truncate(payable) && payable is >= 1000 and <= 50_000_000,
+                422, "PACKAGE_PAYMENT_AMOUNT_UNSUPPORTED");
             var created = new MembershipPackageSubscription { SubscriptionId = Guid.NewGuid(), MembershipId = memberId,
                 PackageVersionId = offer.PackageVersionId, ClientRequestId = input.ClientRequestId, DueAt = now.AddDays(7), CreatedAt = now,
                 PurchaseKind = kind, PromotionId = discount > 0 ? promotion!.PromotionId : null,
@@ -95,6 +99,49 @@ public sealed class MembershipPackageService(ICompanyStore store, IBusinessActor
         var term = await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.SubscriptionId == subscriptionId, ct)
             ?? throw new BusinessException(404, "PACKAGE_SUBSCRIPTION_NOT_FOUND");
         return await ProvisionAsync(member, term, ct);
+    }
+    public async Task<PackageSubscriptionView> CancelAsync(Guid company, Guid memberId, Guid subscriptionId, string reason, CancellationToken ct)
+    {
+        var original = await OwnerAsync(company, memberId, ct);
+        Rules.Require(!string.IsNullOrWhiteSpace(reason) && reason.Length <= 2000, 400, "CANCELLATION_REASON_REQUIRED");
+        var candidate = await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.SubscriptionId == subscriptionId, ct)
+            ?? throw new BusinessException(404, "PACKAGE_SUBSCRIPTION_NOT_FOUND");
+        Rules.Require(candidate.Status is "PENDING" or "VOID", 409, "PACKAGE_PURCHASE_NOT_PENDING");
+        // Provisioning uses this same source. Replaying a delayed provision cannot reopen a void invoice.
+        if (candidate.Status == "PENDING" && candidate.BillingInvoiceId is null) await ProvisionAsync(original, candidate, ct);
+        return await store.SerializedAsync(original.TenantId, async () =>
+        {
+            var member = await store.LockMembershipAsync(memberId, original.TenantId, ct) ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
+            var term = await store.LockPackageSubscriptionAsync(subscriptionId, ct) ?? throw new BusinessException(404, "PACKAGE_SUBSCRIPTION_NOT_FOUND");
+            Rules.Require(term.MembershipId == memberId && member.CompanyId == company, 403, "PAYMENT_SOURCE_MISMATCH");
+            Rules.Require(term.Status is "PENDING" or "VOID", 409, "PACKAGE_PURCHASE_NOT_PENDING");
+            var offer = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == term.PackageVersionId, ct)
+                ?? throw new BusinessException(409, "PACKAGE_VERSION_MISSING");
+            Rules.Require(term.BillingInvoiceId is not null, 409, "PACKAGE_INVOICE_NOT_READY");
+            var invoice = await billing.FindBySourceAsync(member.TenantId, term.SubscriptionId, ct)
+                ?? throw new BusinessException(503, "BILLING_INVOICE_NOT_FOUND");
+            MembershipBillingRules.Correlate(invoice, new(term.SubscriptionId, member.TenantId, company, offer.PackageId, term.DueAt,
+                offer.PackageVersionId, offer.Price, offer.BillingCycle, term.DiscountAmount > 0 ? term.DiscountAmount : null, term.PromotionName, term.PromotionId));
+            Rules.Require(invoice.InvoiceId == term.BillingInvoiceId, 409, "BILLING_CORRELATION_CONFLICT");
+            await billing.CancelAsync(member.TenantId, term.SubscriptionId, company, reason.Trim(), ct);
+            var wasPending = term.Status == "PENDING";
+            term.Status = "VOID";
+            if (member.Status == MembershipStatus.PENDING_FEE && member.BillingInvoiceId == term.BillingInvoiceId)
+            { member.BillingInvoiceId = null; member.UpdatedAt = clock.GetUtcNow(); store.Touch(member); }
+            if (wasPending) store.Add(MembershipBillingRules.History(member, "PACKAGE_VOID", member.Status, actor.AccountId, clock.GetUtcNow(), reason.Trim()));
+            await store.SaveAsync(ct);
+            return new PackageSubscriptionView(term, offer);
+        }, ct);
+    }
+    public async Task<PackageSubscriptionView> ReconcileAsync(Guid company, Guid memberId, Guid subscriptionId, CancellationToken ct)
+    {
+        var member = await OwnerAsync(company, memberId, ct);
+        var term = await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.SubscriptionId == subscriptionId, ct)
+            ?? throw new BusinessException(404, "PACKAGE_SUBSCRIPTION_NOT_FOUND");
+        var invoice = await billing.FindBySourceAsync(member.TenantId, term.SubscriptionId, ct);
+        Rules.Require(invoice is not null && invoice.InvoiceId == term.BillingInvoiceId && invoice.Status == "VOID" &&
+            invoice.PayerId == company && invoice.PayeeId == member.TenantId, 409, "BILLING_VOID_EVIDENCE_REQUIRED");
+        return await CancelAsync(company, memberId, subscriptionId, "Hóa đơn đã được hủy tại hệ thống thanh toán", ct);
     }
     private async Task<PackagePurchaseResult> ProvisionAsync(Membership member, MembershipPackageSubscription term, CancellationToken ct)
     {

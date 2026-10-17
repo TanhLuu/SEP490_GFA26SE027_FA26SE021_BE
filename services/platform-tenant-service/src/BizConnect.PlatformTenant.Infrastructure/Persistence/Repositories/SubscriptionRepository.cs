@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories;
 
-public sealed class SubscriptionRepository(PlatformTenantDbContext db) : ISubscriptionRepository
+public sealed class SubscriptionRepository(PlatformTenantDbContext db, ISubscriptionInvoiceCancellation? cancellation = null) : ISubscriptionRepository
 {
     public async Task<PagedResponse<SubscriptionResponse>> GetPageAsync(Guid tenantId, int page, int pageSize, DateTimeOffset now, CancellationToken ct)
     {
@@ -82,7 +82,28 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db) : ISubscr
                 ?? throw new NotFoundException("Subscription was not found in this Tenant.");
             if (term.Status == TenantSubscriptionStatus.ACTIVE && tenant.Subscriptions.Any(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT))
                 throw new ConflictException("Cancel the pending next term before scheduling cancellation of the current term.");
+            var unpaidCancellation = term.Status is TenantSubscriptionStatus.PENDING_PAYMENT or TenantSubscriptionStatus.CANCELLED
+                && term.BillingInvoiceId is null;
+            if (term.Status == TenantSubscriptionStatus.PENDING_PAYMENT && term.BillingInvoiceId is not null)
+                throw new ConflictException("A paid future term cannot be cancelled as an unpaid purchase.");
+            if (unpaidCancellation && term.Operation == SubscriptionOperation.INITIAL)
+                throw new ConflictException("Initial subscription cancellation requires association support.");
             term.CancelAtEnd(reason, now);
+            if (unpaidCancellation)
+            {
+                var message = await db.OutboxMessages.AsNoTracking().SingleOrDefaultAsync(m => m.AggregateId == subscriptionId &&
+                    m.EventType == SubscriptionInvoiceRequest.EventType, ct)
+                    ?? throw new ConflictException("The original subscription invoice request is missing.");
+                var source = System.Text.Json.JsonSerializer.Deserialize<PlatformSubscriptionInvoiceRequested>(message.Payload,
+                    new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+                if (source is null || source.SubscriptionId != subscriptionId || source.TenantId != tenantId ||
+                    source.EventId != message.EventId || source.PlanVersionId != term.PlanVersionId || message.PayloadVersion != 1)
+                    throw new ConflictException("The subscription invoice request does not match its source.");
+                if (cancellation is null) throw new ServiceUnavailableException("Subscription billing cancellation is unavailable.");
+                // Close provider links and void Billing before CANCELLED is committed in Platform.
+                // Timeouts roll back Platform; retry safely repeats the same invoice cancellation.
+                await cancellation.CancelAsync(source, term.CancellationReason ?? reason, ct);
+            }
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return Map(term, now);

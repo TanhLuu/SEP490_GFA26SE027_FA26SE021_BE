@@ -35,7 +35,7 @@ public sealed class PostgreSqlConcurrencyTests
             var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
             Assert.True(db.Database.IsNpgsql());
             var plan = PlatformPlan.Create("PG_" + Guid.NewGuid().ToString("N"), "Plan", null, CatalogStatus.ACTIVE, now);
-            var version = PlanVersion.Create(plan.PlanId, 1, 100m, BillingPeriod.MONTHLY, now.AddDays(-1), null, now, [], []);
+            var version = PlanVersion.Create(plan.PlanId, 1, 10000m, BillingPeriod.MONTHLY, now.AddDays(-1), null, now, [], []);
             var registration = AssociationRegistration.CreatePendingAssignment(owner, "Association", null, "contact@example.test", null, null, "Admin", "admin@example.test", null, now);
             registration.EstablishBySuperAdmin(tenantId, Guid.NewGuid(), now);
             db.AddRange(plan, version, registration, Tenant.CreatePending(tenantId, "TEN-" + tenantId.ToString("N"), "Association", Guid.NewGuid(), now));

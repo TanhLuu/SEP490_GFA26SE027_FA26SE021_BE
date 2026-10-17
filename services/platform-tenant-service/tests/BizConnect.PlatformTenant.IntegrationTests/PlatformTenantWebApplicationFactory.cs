@@ -81,6 +81,8 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
             services.AddSingleton<TimeProvider>(Clock);
             services.RemoveAll<IIamTenantAccessService>();
             services.AddSingleton<IIamTenantAccessService>(IamTenantAccess);
+            services.RemoveAll<BizConnect.PlatformTenant.Application.Integration.ISubscriptionInvoiceCancellation>();
+            services.AddSingleton<BizConnect.PlatformTenant.Application.Integration.ISubscriptionInvoiceCancellation>(new ConfirmedTestCancellation());
         });
 
         if (useRelationalDatabase)
@@ -144,6 +146,11 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
         }
     }
 
+    // Billing is an external boundary in these API tests; no test server calls a real merchant.
+    private sealed class ConfirmedTestCancellation : BizConnect.PlatformTenant.Application.Integration.ISubscriptionInvoiceCancellation
+    {
+        public Task CancelAsync(BizConnect.PlatformTenant.Application.Integration.PlatformSubscriptionInvoiceRequested source, string reason, CancellationToken ct) => Task.CompletedTask;
+    }
     private string CreateAccessToken(bool superAdmin, Guid? accountId, Guid? tenantId, string? role, IReadOnlyCollection<string>? permissions, IReadOnlyCollection<Claim>? extraClaims)
     {
         var account = accountId ?? Guid.NewGuid();

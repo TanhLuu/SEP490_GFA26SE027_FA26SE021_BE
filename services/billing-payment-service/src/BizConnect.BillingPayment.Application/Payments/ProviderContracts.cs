@@ -21,7 +21,8 @@ public enum PaymentOutcome { Unknown, Pending, Succeeded, Failed }
 /// <paramref name="RequestVerified"/> carries the provider-specific correlation of the original request.
 /// </summary>
 public sealed record VerifiedPayment(PaymentProvider Provider, string Merchant, string OrderId, bool RequestVerified, long Amount,
-    string? TransactionId, PaymentOutcome Outcome, DateTimeOffset? OccurredAt, string EventId)
+    string? TransactionId, PaymentOutcome Outcome, DateTimeOffset? OccurredAt, string EventId,
+    string? ProviderStatus = null, long? ProviderAmountPaid = null)
 {
     public static VerifiedPayment FromPayOs(string clientId, PayOsPaymentState s)
     {
@@ -37,7 +38,7 @@ public sealed record VerifiedPayment(PaymentProvider Provider, string Merchant, 
             "PAYOS:" + clientId + ":" + order + ":" + (s.Reference ?? "") + ":" + s.Status)));
         // Prefixed so provider references stay recognizable under the global unique index.
         var transaction = string.IsNullOrWhiteSpace(s.Reference) ? null : "PAYOS-" + s.Reference;
-        return new(PaymentProvider.PAYOS, clientId, order, true, s.Amount, transaction, outcome, s.PaidAt, eventId);
+        return new(PaymentProvider.PAYOS, clientId, order, true, s.Amount, transaction, outcome, s.PaidAt, eventId, s.Status, s.AmountPaid);
     }
 }
 
@@ -48,6 +49,8 @@ public sealed record PayOsDestination(string ClientId, string SecretReference, U
 
 public interface IPayOsRuntime
 {
+    PayOsDestination ForBrowser(PayOsDestination destination, string? origin) => string.IsNullOrWhiteSpace(origin)
+        ? destination : throw new BizConnect.BillingPayment.Application.Configuration.BillingException(422, "PAYOS_RETURN_ORIGIN_NOT_ALLOWED");
     Task<PayOsDestination> PlatformAsync(CancellationToken ct);
     Task<PayOsDestination> LegacyPlatformAsync(CancellationToken ct) => PlatformAsync(ct);
     Task<PayOsDestination> DestinationAsync(string clientId, string reference, CancellationToken ct);
@@ -68,7 +71,8 @@ public sealed record PayOsOrder(long OrderCode, long Amount, string Description,
 public sealed record PayOsCreateResult(bool Accepted, string? CheckoutUrl);
 
 /// <summary>Authoritative payment-link state from the PayOS API.</summary>
-public sealed record PayOsPaymentState(long OrderCode, long Amount, long AmountPaid, string Status, string? Reference, DateTimeOffset? PaidAt);
+public sealed record PayOsPaymentState(long OrderCode, long Amount, long AmountPaid, string Status, string? Reference, DateTimeOffset? PaidAt,
+    string? CheckoutUrl = null);
 
 public interface IPayOsClient
 {
