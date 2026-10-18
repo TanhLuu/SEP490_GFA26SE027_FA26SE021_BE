@@ -165,6 +165,20 @@ public sealed class RegistrationResubmissionTests
             BusinessRegistrationStatus.NEED_MORE_INFO, new ReviewCommand { Version = 0, Reason = " " }, true, false, default))).Code);
     }
     [Fact]
+    public async Task ApprovalDoesNotAcceptANewReasonOrEraseThePreviousSupplementHistory()
+    {
+        var s = new Scenario(BusinessRegistrationStatus.UNDER_REVIEW);
+        var result = await s.Service.TransitionAsync(s.Registration.RegistrationId,
+            BusinessRegistrationStatus.APPROVED,
+            new ReviewCommand { Version = s.Registration.Version, Reason = "Unrequested approval note" },
+            true, false, default);
+        Assert.Null(result.Registration.DecisionReason);
+        Assert.Null(Assert.Single(s.Store.Entities.OfType<BusinessRegistrationHistory>(),
+            h => h.ToStatus == BusinessRegistrationStatus.APPROVED).Reason);
+        Assert.Contains(s.Store.Entities.OfType<BusinessRegistrationHistory>(), h => h.Reason == "Missing evidence");
+    }
+
+    [Fact]
     public async Task RequestSupplement_PersistsVisibleReasonReviewerAndTime_WithoutActivatingCompany()
     {
         var s = new Scenario(BusinessRegistrationStatus.UNDER_REVIEW);
@@ -178,7 +192,7 @@ public sealed class RegistrationResubmissionTests
         Assert.Equal(CompanyStatus.PENDING_VERIFICATION, result.Company.Status);
         Assert.Contains(s.Store.Entities.OfType<BusinessRegistrationHistory>(),
             h => h.ToStatus == BusinessRegistrationStatus.NEED_MORE_INFO && h.ChangedByAccountId == s.Actor.AccountId
-                && h.Reason == "  Please add the missing page  ");
+                && h.Reason == "Please add the missing page");
         Assert.Empty(s.Store.Entities.OfType<OutboxMessage>());
     }
 

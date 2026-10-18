@@ -11,7 +11,7 @@ public sealed record BusinessIntroductionInput(Guid TenantId, Guid FromCompanyId
     Guid? BusinessNeedId = null, string? Message = null);
 public sealed record ConnectionRequestInput(Guid TargetCompanyId, Guid TenantId, [Required] string SourceType,
     Guid? SourceRefId = null, string? Reason = null);
-public sealed record ConnectionTransitionInput([Required, Range(0, long.MaxValue)] long? ExpectedVersion, string? Reason = null);
+public sealed record ConnectionTransitionInput([Required, Range(0, long.MaxValue)] long? ExpectedVersion);
 
 [ApiController, Authorize, Route("api/companies/{companyId:guid}/b2b/introductions")]
 public sealed class BusinessIntroductionsController(ISender sender) : ControllerBase
@@ -40,26 +40,23 @@ public sealed class ConnectionsController(ISender sender) : ControllerBase
     public Task<ConnectionView> CreateRequest(Guid companyId, ConnectionRequestInput input, CancellationToken ct) =>
         sender.Send(new RequestConnectionCommand(companyId, input.TargetCompanyId, input.TenantId, input.SourceType, input.SourceRefId, input.Reason), ct);
     [HttpGet]
-    public Task<PagedResult<ConnectionView>> List(Guid companyId, string? status, int page = 1, int pageSize = 20, CancellationToken ct = default, string? direction = null) =>
-        sender.Send(new GetConnectionsQuery(companyId, status, page, pageSize, direction), ct);
+    public Task<PagedResult<ConnectionView>> List(Guid companyId, string? status, int page = 1, int pageSize = 20, CancellationToken ct = default, string? direction = null, string? keyword = null, Guid? tenantId = null, bool messaging = false) =>
+        sender.Send(new GetConnectionsQuery(companyId, status, page, pageSize, direction, keyword, tenantId, messaging), ct);
     [HttpGet("{id:guid}")]
     public Task<ConnectionDetailView> Get(Guid companyId, Guid id, int contextPage = 1, int contextPageSize = 20, CancellationToken ct = default) =>
         sender.Send(new GetConnectionQuery(companyId, id, contextPage, contextPageSize), ct);
-    [HttpGet("{id:guid}/history")]
-    public Task<PagedResult<ConnectionHistoryView>> History(Guid companyId, Guid id, int page = 1, int pageSize = 20, CancellationToken ct = default) =>
-        sender.Send(new GetConnectionHistoryQuery(companyId, id, page, pageSize), ct);
     [HttpPost("{id:guid}/accept")]
     public Task<ConnectionView> Accept(Guid companyId, Guid id, ConnectionTransitionInput input, CancellationToken ct) =>
-        sender.Send(new AcceptConnectionCommand(companyId, id, input.ExpectedVersion!.Value, input.Reason), ct);
+        sender.Send(new AcceptConnectionCommand(companyId, id, input.ExpectedVersion!.Value), ct);
     [HttpPost("{id:guid}/decline")]
     public Task<ConnectionView> Decline(Guid companyId, Guid id, ConnectionTransitionInput input, CancellationToken ct) =>
-        sender.Send(new DeclineConnectionCommand(companyId, id, input.ExpectedVersion!.Value, input.Reason), ct);
+        sender.Send(new DeclineConnectionCommand(companyId, id, input.ExpectedVersion!.Value), ct);
     [HttpPost("{id:guid}/close")]
     public Task<ConnectionView> Close(Guid companyId, Guid id, ConnectionTransitionInput input, CancellationToken ct) =>
-        sender.Send(new CloseConnectionCommand(companyId, id, input.ExpectedVersion!.Value, input.Reason), ct);
+        sender.Send(new CloseConnectionCommand(companyId, id, input.ExpectedVersion!.Value), ct);
     [HttpPost("{id:guid}/block")]
     public Task<ConnectionView> Block(Guid companyId, Guid id, ConnectionTransitionInput input, CancellationToken ct) =>
-        sender.Send(new BlockConnectionCommand(companyId, id, input.ExpectedVersion!.Value, input.Reason), ct);
+        sender.Send(new BlockConnectionCommand(companyId, id, input.ExpectedVersion!.Value), ct);
     [HttpPost("{id:guid}/withdraw")]
     public Task<ConnectionView> Withdraw(Guid companyId, Guid id, ConnectionTransitionInput input, CancellationToken ct) =>
         sender.Send(new WithdrawConnectionCommand(companyId, id, input.ExpectedVersion!.Value), ct);

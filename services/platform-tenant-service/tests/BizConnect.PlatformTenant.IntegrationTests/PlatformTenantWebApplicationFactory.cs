@@ -10,7 +10,6 @@ using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,9 +28,7 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
     private readonly RSA TestRsa = RSA.Create(2048);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TestIdentity> _identities = new();
     private sealed record TestIdentity(Guid Account, string Role, Guid? Tenant, IReadOnlyCollection<string> Permissions);
-    private SqliteConnection? _sqliteConnection;
     private PostgreSqlTestDatabase? _postgreSqlDatabase;
-    private readonly bool _usePostgreSql = PostgreSqlTestScope.Enabled;
 
     public bool IamUnavailable { get; set; }
     public Action<IWebHostBuilder>? ConfigureIntegration { get; set; }
@@ -69,6 +66,8 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
         // Background AI entitlement sync would reach out to whatever AI endpoint a
         // test configures; tests drive sync explicitly instead.
         builder.UseSetting("AiEntitlement:AutoSyncEnabled", "false");
+        builder.UseSetting("SubscriptionTransition:Enabled", "false");
+        builder.UseSetting("SupportWorkflow:Enabled", "false");
         builder.UseSetting("Jwt:Issuer", Issuer);
         builder.UseSetting("Jwt:Audience", Audience);
         builder.UseSetting("Jwt:KeyId", "iam-tests");
@@ -87,13 +86,7 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
 
         if (useRelationalDatabase)
         {
-            if (_usePostgreSql)
-                _postgreSqlDatabase = new PostgreSqlTestDatabase();
-            else
-            {
-                _sqliteConnection = new SqliteConnection("Data Source=:memory:");
-                _sqliteConnection.Open();
-            }
+            _postgreSqlDatabase = new PostgreSqlTestDatabase(createFromModel: true);
 
             builder.ConfigureServices(services =>
             {
@@ -113,25 +106,13 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
 
                 services.AddDbContext<PlatformTenantDbContext>(options =>
                 {
-                    if (_postgreSqlDatabase is not null)
-                        options.UseNpgsql(_postgreSqlDatabase.ConnectionString);
-                    else
-                        options.UseSqlite(_sqliteConnection!);
+                    options.UseNpgsql(_postgreSqlDatabase.ConnectionString);
                     if (databaseInterceptor is not null)
                     {
                         options.AddInterceptors(databaseInterceptor);
                     }
                 });
 
-                if (!_usePostgreSql)
-                {
-                    using var provider = services.BuildServiceProvider();
-                    using var scope = provider.CreateScope();
-                    scope.ServiceProvider
-                        .GetRequiredService<PlatformTenantDbContext>()
-                        .Database
-                        .EnsureCreated();
-                }
             });
         }
     }
@@ -141,7 +122,6 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
         base.Dispose(disposing);
         if (disposing)
         {
-            _sqliteConnection?.Dispose();
             _postgreSqlDatabase?.Dispose();
         }
     }

@@ -45,10 +45,10 @@ public sealed class AdminBusinessRegistrationsController(IMediator mediator) : C
     [HttpGet("{registrationId:guid}")] public Task<RegistrationView> Get(Guid registrationId, CancellationToken ct) => mediator.Send(new GetRegistrationQuery(registrationId, true), ct);
     [HttpGet("{registrationId:guid}/history")] public Task<IReadOnlyList<BusinessRegistrationHistory>> History(Guid registrationId, CancellationToken ct) => mediator.Send(new GetRegistrationHistoryQuery(registrationId, true), ct);
     [HttpGet("{registrationId:guid}/documents")] public Task<IReadOnlyList<BusinessRegistrationDocument>> Documents(Guid registrationId, CancellationToken ct) => mediator.Send(new GetRegistrationDocumentsQuery(registrationId, true), ct);
-    [HttpPost("{registrationId:guid}/start-review")] public Task<RegistrationView> Review(Guid registrationId, ReviewCommand input, CancellationToken ct)
-        => mediator.Send(new TransitionRegistrationCommand(registrationId, BusinessRegistrationStatus.UNDER_REVIEW, input, true, false), ct);
+    [HttpPost("{registrationId:guid}/start-review")] public Task<RegistrationView> Review(Guid registrationId, VersionCommand input, CancellationToken ct)
+        => mediator.Send(new TransitionRegistrationCommand(registrationId, BusinessRegistrationStatus.UNDER_REVIEW, new ReviewCommand { Version = input.Version }, true, false), ct);
     [HttpPost("{registrationId:guid}/request-more-info")] public Task<RegistrationView> MoreInfo(Guid registrationId, ReviewCommand input, CancellationToken ct)
         => mediator.Send(new TransitionRegistrationCommand(registrationId, BusinessRegistrationStatus.NEED_MORE_INFO, input, true, false), ct);
-    [HttpPost("{registrationId:guid}/approve")] public Task<RegistrationView> Approve(Guid registrationId, ReviewCommand input, CancellationToken ct)
-        => mediator.Send(new TransitionRegistrationCommand(registrationId, BusinessRegistrationStatus.APPROVED, input, true, false), ct);
+    [HttpPost("{registrationId:guid}/approve")] public Task<RegistrationView> Approve(Guid registrationId, VersionCommand input, CancellationToken ct)
+        => mediator.Send(new TransitionRegistrationCommand(registrationId, BusinessRegistrationStatus.APPROVED, new ReviewCommand { Version = input.Version }, true, false), ct);
 }

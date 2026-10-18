@@ -93,7 +93,7 @@ public sealed class NetworkingTests
         string source = "DIRECT", Guid? reference = null, string? reason = null) =>
         client.PostAsJsonAsync(Conns(from), new ConnectionRequestInput(target, tenant, source, reference, reason));
     private static Task<HttpResponseMessage> Change(HttpClient client, Guid company, ConnectionView c, string action, long version) =>
-        client.PostAsJsonAsync(Conns(company) + "/" + c.ConnectionId + "/" + action, new ConnectionTransitionInput(version, " Human reason "));
+        client.PostAsJsonAsync(Conns(company) + "/" + c.ConnectionId + "/" + action, new ConnectionTransitionInput(version));
     private static async Task<T> Read<T>(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
     { Assert.Equal(expected, response.StatusCode); return (await response.Content.ReadFromJsonAsync<T>())!; }
     private sealed class Clock : IClock

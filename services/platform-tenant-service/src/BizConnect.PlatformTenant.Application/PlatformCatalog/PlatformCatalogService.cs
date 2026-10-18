@@ -128,6 +128,7 @@ public sealed class PlatformCatalogService(
         if (request.Quotas.Any(q => q.LimitValue < 0 || q.LimitValue != decimal.Truncate(q.LimitValue)))
             throw new ApplicationValidationException("Membership/event limits must be non-negative whole numbers. Zero permits no additional usage.");
 
+        ImplementedCatalog.ValidatePrice(request.PriceAmount);
         var planVersion = PlanVersion.Create(
             planId,
             request.VersionNo == 0 ? 1 : request.VersionNo,

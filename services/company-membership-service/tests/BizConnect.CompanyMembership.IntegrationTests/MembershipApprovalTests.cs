@@ -24,7 +24,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
         return (s, package, app);
     }
     private static object Input(MembershipPackage package, MembershipApplication app, DateTimeOffset? due = null) =>
-        new { version = app.Version, decisionReason = "Eligibility reviewed" };
+        new { version = app.Version };
     private static Task<MembershipApprovalResult> Approve(BusinessApi api, MembershipScenario s, MembershipPackage package, MembershipApplication app, DateTimeOffset? due = null) =>
         api.PostAsync<MembershipApprovalResult>(s.Review(app.ApplicationId) + "/approve", Input(package, app, due ?? DateTimeOffset.UtcNow.AddDays(2)), s.Admin);
     private static string PurchasePath(MembershipScenario s, MembershipApprovalResult result) => $"/api/companies/{s.Company.CompanyId}/memberships/{result.Membership.MembershipId}/package-subscriptions";
@@ -216,7 +216,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
             message with { EventId = Guid.NewGuid(), Payload = "{malformed}" }, message with { EventId = Guid.NewGuid(), Payload = "{}" },
             message with { EventId = Guid.NewGuid(), Payload = null! }, message with { EventId = Guid.NewGuid(), Payload = " " },
             message with { EventId = Guid.NewGuid(), Payload = message.Payload.TrimEnd('}') + ",\"unknown\":\"rejected\"}" } }) Assert.False((await Handle(db, billing, bad)).Processed);
-        foreach (var status in new[] { "PARTIALLY_PAID", "ISSUED", "VOID" }) Assert.True((await Handle(db, billing, Event(approved.Membership, status))).Processed);
+        foreach (var status in new[] { "ISSUED", "VOID" }) Assert.True((await Handle(db, billing, Event(approved.Membership, status))).Processed);
         await using (var verify = db.OpenContext()) { Assert.Equal(MembershipStatus.PENDING_FEE, (await verify.Memberships.SingleAsync()).Status); Assert.Equal(0, await verify.MembershipHistories.CountAsync(x => x.EventType == "PACKAGE_PAID")); Assert.Equal(16, await verify.InboxMessages.CountAsync(x => x.Status == InboxStatus.FAILED)); }
         handler.InvoiceStatus = "VOID";
         Assert.Equal("BILLING_CURRENT_PAID_EVIDENCE_REQUIRED", (await Handle(db, billing, message)).ErrorCode);
@@ -261,7 +261,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
             var service = new MembershipApprovalService(store, new ScopedActor(s.ReviewerId, s.Tenant), TimeProvider.System,
                 new MembershipQuotaGuard(store, new ControlledMembershipQuota()));
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApproveAsync(s.Tenant, app.Application.ApplicationId,
-                new MembershipApprovalInput { Version = app.Application.Version }, default));
+                new VersionCommand { Version = app.Application.Version }, default));
         }
         await using (var verify = database.OpenContext())
         { Assert.Empty(await verify.Memberships.ToArrayAsync()); Assert.Empty(await verify.MembershipHistories.ToArrayAsync()); Assert.Empty(await verify.OutboxMessages.ToArrayAsync()); Assert.Equal(MembershipApplicationStatus.SUBMITTED, (await verify.MembershipApplications.SingleAsync()).Status); }

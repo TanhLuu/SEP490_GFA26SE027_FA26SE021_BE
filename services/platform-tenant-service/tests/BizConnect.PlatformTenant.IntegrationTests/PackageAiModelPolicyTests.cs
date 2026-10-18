@@ -11,12 +11,13 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class PackageAiModelPolicyTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
         { Converters = { new JsonStringEnumConverter() } };
 
-    [Fact]
+    [PostgreSqlFact]
     public async Task OrderedModelsPersistInImmutableVersions_AndInvalidSelectionsAreRejectedAtomically()
     {
         await using var host = new PlatformTenantWebApplicationFactory(true);

@@ -1,14 +1,9 @@
-using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 
 namespace BizConnect.CompanyMembership.Application.Business;
 
-public sealed class MembershipApprovalInput : VersionCommand
-{
-    [StringLength(2000)] public string? DecisionReason { get; init; }
-}
 public sealed record MembershipApprovalResult(MembershipApplication Application, Membership Membership, string InvoiceProvisioningStatus);
 // Trusted Company-to-Billing contract. Public clients never supply the amount;
 // new purchases resolve it from the persisted immutable package version.
@@ -53,7 +48,7 @@ public static class MembershipBillingRules
         left.Offset == TimeSpan.Zero && right.Offset == TimeSpan.Zero &&
         left.UtcTicks / TimeSpan.TicksPerMicrosecond == right.UtcTicks / TimeSpan.TicksPerMicrosecond;
     public static bool ActiveCapability(MembershipStatus status) => status == MembershipStatus.ACTIVE;
-    public static bool InvoiceStatus(string status) => status is "DRAFT" or "ISSUED" or "PARTIALLY_PAID" or "PAID" or "VOID";
+    public static bool InvoiceStatus(string status) => status is "DRAFT" or "ISSUED" or "PAID" or "VOID";
     public static void Correlate(BillingInvoiceReference invoice, MembershipFeeInvoiceRequestV1 request)
     {
         Rules.Require(invoice.InvoiceId != Guid.Empty && invoice.TenantId == request.TenantId &&

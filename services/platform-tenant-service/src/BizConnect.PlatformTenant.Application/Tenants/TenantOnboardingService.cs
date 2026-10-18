@@ -104,7 +104,7 @@ public sealed class TenantOnboardingService(
         var subscription = CurrentSubscriptionResolver.Resolve(tenant.Subscriptions, timeProvider.GetUtcNow());
         // Preserve the onboarding DTO's initial pending subscription until the first activation.
         if (subscription is null && tenant.Status is TenantStatus.PENDING or TenantStatus.PROVISIONING)
-            subscription = tenant.Subscriptions.SingleOrDefault(item => item.Operation == SubscriptionOperation.INITIAL);
+            subscription = tenant.Subscriptions.SingleOrDefault(item => item.Operation == SubscriptionOperation.INITIAL && item.Status != TenantSubscriptionStatus.CANCELLED);
         return subscription is null ? null : MapSubscription(subscription);
     }
 

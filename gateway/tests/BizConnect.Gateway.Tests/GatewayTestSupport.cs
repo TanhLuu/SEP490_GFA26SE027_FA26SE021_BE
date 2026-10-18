@@ -51,6 +51,7 @@ internal sealed class ControlledDownstream : IAsyncDisposable
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         var app = builder.Build();
         var server = new ControlledDownstream(app);
+        app.UseWebSockets();
         app.Run(async context =>
         {
             using var reader = new StreamReader(context.Request.Body);

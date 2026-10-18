@@ -145,10 +145,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("from_status");
 
-                    b.Property<string>("Reason")
-                        .HasColumnType("text")
-                        .HasColumnName("reason");
-
                     b.Property<string>("ToStatus")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -674,7 +670,7 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_support_message_body", "char_length(body) BETWEEN 1 AND 8000");
 
-                            t.HasCheckConstraint("ck_support_message_role", "author_role IN ('AA','SA','SYSTEM')");
+                            t.HasCheckConstraint("ck_support_message_role", "author_role IN ('AA','SA','BUSINESS','SYSTEM')");
                         });
                 });
 
@@ -715,6 +711,10 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("description");
+
+                    b.Property<Guid?>("RecipientTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recipient_tenant_id");
 
                     b.Property<DateTimeOffset?>("ReminderSentAt")
                         .HasColumnType("timestamp with time zone")
@@ -762,6 +762,8 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
 
                     b.HasKey("SupportRequestId");
 
+                    b.HasIndex("RecipientTenantId", "CreatedAt");
+
                     b.HasIndex("RequesterCompanyId", "CreatedAt")
                         .HasDatabaseName("ix_support_requests_company_created_at");
 
@@ -775,7 +777,7 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
 
                     b.ToTable("support_requests", null, t =>
                         {
-                            t.HasCheckConstraint("ck_support_requests_requester", "(tenant_id IS NULL) <> (requester_company_id IS NULL)");
+                            t.HasCheckConstraint("ck_support_requests_requester", "((tenant_id IS NULL) <> (requester_company_id IS NULL)) AND (recipient_tenant_id IS NULL OR requester_company_id IS NOT NULL)");
                         });
                 });
 
@@ -1079,11 +1081,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("cancel_at_period_end");
 
-                    b.Property<string>("CancellationReason")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
-                        .HasColumnName("cancellation_reason");
-
                     b.Property<DateTimeOffset?>("CancelledAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cancelled_at");
@@ -1306,10 +1303,17 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.SupportRequest", b =>
                 {
+                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.Tenant", "RecipientTenant")
+                        .WithMany()
+                        .HasForeignKey("RecipientTenantId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("BizConnect.PlatformTenant.Domain.Entities.Tenant", "Tenant")
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("RecipientTenant");
 
                     b.Navigation("Tenant");
                 });

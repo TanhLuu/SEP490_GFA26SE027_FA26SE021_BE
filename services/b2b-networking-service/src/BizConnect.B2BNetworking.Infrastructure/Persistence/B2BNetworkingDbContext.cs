@@ -24,8 +24,6 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
     public DbSet<Meeting> Meetings => Set<Meeting>();
     public DbSet<MeetingParticipant> MeetingParticipants => Set<MeetingParticipant>();
     public DbSet<MeetingHistory> MeetingHistories => Set<MeetingHistory>();
-    public DbSet<ConnectionOutcome> ConnectionOutcomes => Set<ConnectionOutcome>();
-    public DbSet<OutcomeConfirmation> OutcomeConfirmations => Set<OutcomeConfirmation>();
     public DbSet<BusinessCard> BusinessCards => Set<BusinessCard>();
     public DbSet<NeedRecommendationSet> NeedRecommendationSets => Set<NeedRecommendationSet>();
     public DbSet<NeedRecommendationItem> NeedRecommendationItems => Set<NeedRecommendationItem>();
@@ -39,7 +37,7 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
         NetworkingModel.Configure(modelBuilder);
         MessagingModel.Configure(modelBuilder);
         MeetingModel.Configure(modelBuilder);
-        OutcomeAndCardModel.Configure(modelBuilder);
+        BusinessCardModel.Configure(modelBuilder);
         RecommendationModel.Configure(modelBuilder);
     }
 }

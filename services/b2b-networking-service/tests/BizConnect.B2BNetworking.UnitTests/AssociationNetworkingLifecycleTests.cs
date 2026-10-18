@@ -26,15 +26,15 @@ public sealed class AssociationNetworkingLifecycleTests
         connection.Transition(a, "CONNECTED", 2, Now.AddDays(1));
     }
     [Fact]
-    public void OnlyBlockerCanUnblockAndItNeverAutoConnects()
+    public void OnlyBlockerCanUnblockAndPendingInvitationIsClosed()
     {
         var a = Guid.NewGuid(); var b = Guid.NewGuid(); var connection = Connection.Request(a, b, Now);
         connection.Transition(b, "BLOCKED", 0, Now);
         Assert.Equal(b, connection.BlockedByCompanyId);
         Assert.Throws<NetworkingRuleViolation>(() => connection.RequestAgain(a, Now.AddDays(3), TimeSpan.FromDays(1)));
-        Assert.Throws<NetworkingRuleViolation>(() => connection.Transition(a, "CLOSED", 1, Now));
+        Assert.Throws<NetworkingRuleViolation>(() => connection.Unblock(a, 1, Now));
         Assert.Equal("BLOCKED", connection.Status);
-        connection.Transition(b, "CLOSED", 1, Now);
+        connection.Unblock(b, 1, Now);
         Assert.Equal("CLOSED", connection.Status);
         Assert.Null(connection.BlockedByCompanyId);
     }
@@ -52,6 +52,21 @@ public sealed class AssociationNetworkingLifecycleTests
         Assert.Equal(id, conversation.ConversationId);
         Assert.Equal("ACTIVE", conversation.Status);
         Assert.Equal(Now, connection.ConnectedAt);
+    }
+    [Fact]
+    public void UnblockEndsConnectedChatAndChecksVersion()
+    {
+        var a = Guid.NewGuid(); var b = Guid.NewGuid(); var connection = Connection.Request(a, b, Now);
+        connection.Transition(b, "CONNECTED", 0, Now);
+        var chat = Conversation.Open(connection, a, Now); var id = chat.ConversationId;
+        connection.Transition(a, "BLOCKED", 1, Now); chat.Close();
+        Assert.Throws<NetworkingRuleViolation>(() => connection.Unblock(b, 2, Now));
+        Assert.Throws<NetworkingRuleViolation>(() => connection.Unblock(a, 1, Now));
+        connection.Unblock(a, 2, Now);
+        Assert.Throws<MessagingRuleViolation>(() => chat.Reopen(connection));
+        Assert.Equal("CLOSED", connection.Status); Assert.Equal("CLOSED", chat.Status);
+        Assert.Equal(id, chat.ConversationId); Assert.Equal(3, connection.Version);
+        Assert.Equal(Now, connection.ClosedAt); Assert.Null(connection.BlockedByCompanyId);
     }
     [Fact]
     public void BuyNeedsPreferActiveSellerPostsInsteadOfOtherBuyers()

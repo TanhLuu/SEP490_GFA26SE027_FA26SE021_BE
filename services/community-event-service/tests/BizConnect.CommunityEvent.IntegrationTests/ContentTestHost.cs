@@ -76,6 +76,7 @@ internal sealed class ContentTestHost : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:DefaultConnection", "Host=127.0.0.1;Port=1;Database=unused;Username=test;Password=test");
+        builder.UseSetting("CheckIn:VenueCodeKey", Convert.ToBase64String(new byte[32]));
         Iam.Configure(builder);
         builder.ConfigureLogging(logging => logging.ClearProviders());
         builder.ConfigureServices(services =>

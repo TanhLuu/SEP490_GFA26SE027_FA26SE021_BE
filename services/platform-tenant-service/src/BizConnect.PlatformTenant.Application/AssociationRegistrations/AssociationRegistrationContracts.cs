@@ -23,7 +23,6 @@ public sealed record AssociationRegistrationHistoryResponse(
     Guid AssociationRegistrationHistoryId,
     string? FromStatus,
     string ToStatus,
-    string? Reason,
     Guid? ChangedByAccountId,
     DateTimeOffset ChangedAt);
 

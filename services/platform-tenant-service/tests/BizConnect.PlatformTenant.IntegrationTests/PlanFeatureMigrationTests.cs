@@ -1,16 +1,18 @@
 using BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations;
-using Microsoft.Data.Sqlite;
+using Npgsql;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class PlanFeatureMigrationTests
 {
-    [Fact]
+    [PostgreSqlFact]
     public async Task GroupedBenefits_BackfillIsIdempotent_AndPreservesExistingTermsAndMappings()
     {
-        await using var connection = new SqliteConnection("Data Source=:memory:");
+        using var database = new PostgreSqlTestDatabase("0");
+        await using var connection = new NpgsqlConnection(database.ConnectionString);
         await connection.OpenAsync(); await using var command = connection.CreateCommand();
         command.CommandText = """
             CREATE TABLE feature_definitions (feature_id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, name TEXT NOT NULL, description TEXT, status TEXT NOT NULL);
@@ -33,11 +35,12 @@ public sealed class PlanFeatureMigrationTests
         Assert.Equal(1L, await command.ExecuteScalarAsync());
     }
 
-    [Fact]
+    [PostgreSqlFact]
     public async Task RemovingIncludedFlag_PreservesGrantedMappingsAndNeverGrantsExcludedMappings()
     {
-        // Exercise legacy-data conversion in memory; never write the user's PostgreSQL.
-        await using var connection = new SqliteConnection("Data Source=:memory:");
+        // Exercise legacy-data conversion only inside the fixture's isolated test schema.
+        using var database = new PostgreSqlTestDatabase("0");
+        await using var connection = new NpgsqlConnection(database.ConnectionString);
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
         command.CommandText = """

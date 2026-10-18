@@ -29,9 +29,11 @@ public sealed class SupportService(
         return conversation.CancelAsync(tenantId, requestId, GetAccountId(), "AA", timeProvider.GetUtcNow(), cancellationToken);
     }
 
-    public async Task<SupportRequestResponse> GetByIdAsync(Guid requestId, CancellationToken cancellationToken) =>
-        await repository.GetByIdAsync(requestId, cancellationToken)
-        ?? throw new NotFoundException($"SupportRequest '{requestId}' was not found.");
+    public async Task<SupportRequestResponse> GetByIdAsync(Guid requestId, CancellationToken cancellationToken)
+    {
+        var item = await repository.GetByIdAsync(requestId, cancellationToken);
+        return item is null || item.RecipientTenantId is not null ? throw new NotFoundException("Support request was not found.") : item;
+    }
 
     public Task<SupportRequestResponse> StartAsync(Guid requestId, CancellationToken cancellationToken)
     {

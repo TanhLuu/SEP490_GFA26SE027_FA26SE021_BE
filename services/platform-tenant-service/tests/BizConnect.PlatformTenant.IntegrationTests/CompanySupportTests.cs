@@ -52,6 +52,26 @@ public sealed class CompanySupportTests
             service.ApplyAsync(Company, Guid.NewGuid(), "RESOLVE", new(Guid.NewGuid(), 1, "Tự giải quyết"), default));
     }
 
+    [Fact]
+    public async Task Recipient_must_be_returned_by_the_server_relation_lookup()
+    {
+        var (service, calls) = Service(new Account(Company, "BUSINESS_OWNER", false));
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.CreateAsync(Company,
+            new("MEMBERSHIP", "Question", "Details", Guid.NewGuid()), default));
+        Assert.DoesNotContain(calls, c => c.Method == "CreateForCompanyAsync");
+        calls.Clear();
+        await service.CreateAsync(Company, new("MEMBERSHIP", "Question", "Details", Recipient), default);
+        Assert.Equal(Recipient, ((CreateSupportRequest)Assert.Single(calls, x => x.Method == "CreateForCompanyAsync").Args[2]!).RecipientTenantId);
+    }
+    [Fact]
+    public async Task Platform_request_does_not_depend_on_company_relation_lookup()
+    {
+        var (service, calls) = Service(new Account(Company, "BUSINESS_OWNER", false));
+        await service.CreateAsync(Company, new("ACCOUNT", "Question", "Details"), default);
+        Assert.DoesNotContain(calls, x => x.Method is "TenantIdsAsync" or "RecipientsAsync");
+    }
+    private static readonly Guid Recipient = Guid.NewGuid();
+
     private static (CompanySupportService, List<Call>) Service(ICurrentAccount account)
     {
         var calls = new List<Call>();
@@ -62,7 +82,7 @@ public sealed class CompanySupportTests
             return proxy;
         }
         return (new CompanySupportService(Proxy<ISupportRepository>(), Proxy<ISupportConversationRepository>(),
-            Proxy<IPlatformListQueries>(), account, new FixedClock()), calls);
+            Proxy<IPlatformListQueries>(), account, new FixedClock(), Proxy<ICompanySupportRelations>(), Proxy<IAssociationSupportInbox>()), calls);
     }
 
     public sealed record Call(string Method, object?[] Args);
@@ -75,6 +95,8 @@ public sealed class CompanySupportTests
             Calls.Add(new(method!.Name, args ?? []));
             var response = new SupportRequestResponse(Guid.NewGuid(), null, Owner, "ACCOUNT", "Hỏi", "Nội dung",
                 SupportRequestStatus.OPEN, Now, null, [], 1, RequesterCompanyId: Company);
+            if (method.ReturnType == typeof(Task<IReadOnlySet<Guid>>)) return Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>{Recipient});
+            if (method.ReturnType == typeof(Task<IReadOnlyList<SupportRecipient>>)) return Task.FromResult<IReadOnlyList<SupportRecipient>>([new(Recipient,"Association")]);
             return method.ReturnType == typeof(Task<SupportRequestResponse>) ? Task.FromResult(response)
 
                 : throw new NotSupportedException(method.Name);

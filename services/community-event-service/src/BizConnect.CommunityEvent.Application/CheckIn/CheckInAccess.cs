@@ -8,10 +8,6 @@ public sealed class CheckInAccess(ICurrentActor actor, ICommunityAccessAuthorize
 {
     public void Staff(Guid tenant, bool read = false) => authorizer.EnsureTenantPermission(tenant,
         read ? CommunityPermissions.EVENT_ATTENDANCE_READ : CommunityPermissions.EVENT_CHECKIN);
-    public bool IsStaff(Guid tenant)
-    {
-        try { Staff(tenant); return true; } catch (ForbiddenException) { return false; }
-    }
     public void Participant(Guid tenant)
     {
         if (!actor.IsAuthenticated || actor.AccountId is null) throw new UnauthenticatedException();

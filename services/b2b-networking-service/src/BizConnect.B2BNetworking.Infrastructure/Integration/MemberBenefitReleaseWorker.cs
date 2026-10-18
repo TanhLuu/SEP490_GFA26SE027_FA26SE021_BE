@@ -32,25 +32,28 @@ public sealed class MemberBenefitReleaseWorker(IServiceScopeFactory scopes, ICon
         var batch = config.GetValue<int>("MembershipBenefits:ReleaseBatchSize");
         if (seconds <= 0 || batch <= 0) throw new InvalidOperationException("MembershipBenefits release worker limits are required.");
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(seconds));
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        try
         {
-            try
+            while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                using var scope = scopes.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<B2BNetworkingDbContext>();
-                var client = scope.ServiceProvider.GetRequiredService<IMemberBenefitBoundary>();
-                var rows = await db.Outbox.Where(x => x.EventType == MemberBenefitReleaseQueue.EventType && x.Status == "PENDING")
-                    .OrderBy(x => x.OccurredAt).Take(batch).ToArrayAsync(stoppingToken);
-                foreach (var row in rows)
+                try
                 {
-                    var request = JsonSerializer.Deserialize<MemberBenefitRequest>(row.Payload)
-                        ?? throw new InvalidOperationException("Invalid benefit release envelope.");
-                    await client.ReleaseAsync(request, stoppingToken); row.Status = "PUBLISHED"; row.PublishedAt = DateTimeOffset.UtcNow;
-                    await db.SaveChangesAsync(stoppingToken);
+                    using var scope = scopes.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<B2BNetworkingDbContext>();
+                    var client = scope.ServiceProvider.GetRequiredService<IMemberBenefitBoundary>();
+                    var rows = await db.Outbox.Where(x => x.EventType == MemberBenefitReleaseQueue.EventType && x.Status == "PENDING")
+                        .OrderBy(x => x.OccurredAt).Take(batch).ToArrayAsync(stoppingToken);
+                    foreach (var row in rows)
+                    {
+                        var request = JsonSerializer.Deserialize<MemberBenefitRequest>(row.Payload)
+                            ?? throw new InvalidOperationException("Invalid benefit release envelope.");
+                        await client.ReleaseAsync(request, stoppingToken); row.Status = "PUBLISHED"; row.PublishedAt = DateTimeOffset.UtcNow;
+                        await db.SaveChangesAsync(stoppingToken);
+                    }
                 }
+                catch (Exception error) when (error is not OperationCanceledException)
+                { logger.LogWarning("Membership benefit background synchronization deferred: {Message}", error.Message); }
             }
-            catch (Exception error) when (error is not OperationCanceledException)
-            { logger.LogWarning("Membership benefit background synchronization deferred: {Message}", error.Message); }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
         }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
     }
 }

@@ -199,7 +199,7 @@ public sealed class TenantActivationRepository(PlatformTenantDbContext dbContext
             var tenant = await LoadTenantWithLockAsync(tenantId, cancellationToken)
                 ?? throw new NotFoundException($"Tenant '{tenantId}' was not found.");
             var subscription = tenant.Subscriptions
-                .SingleOrDefault(item => item.Operation == SubscriptionOperation.INITIAL)
+                .SingleOrDefault(item => item.Operation == SubscriptionOperation.INITIAL && item.Status != TenantSubscriptionStatus.CANCELLED)
                 ?? throw new ConflictException("Tenant has no subscription to activate.");
 
             if (tenant.Status == TenantStatus.ACTIVE)

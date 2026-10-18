@@ -17,5 +17,4 @@ public sealed class Session
     public DateTimeOffset? MfaVerifiedAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
     public Guid? RevokedByAccountId { get; set; }
-    public string? RevokeReason { get; set; }
 }

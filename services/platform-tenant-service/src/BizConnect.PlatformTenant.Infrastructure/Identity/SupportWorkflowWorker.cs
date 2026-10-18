@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using BizConnect.PlatformTenant.Application.Support;
+using BizConnect.PlatformTenant.Application.Integration;
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Infrastructure.Persistence;
@@ -30,7 +31,7 @@ public sealed class SupportNoticeDispatcher(PlatformTenantDbContext db, Platform
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             notice = await db.OutboxMessages.FromSqlInterpolated($"""
-                SELECT * FROM outbox_messages WHERE event_type IN ({SupportConversationRepository.NoticeEvent}, {"platform.tenant.status_changed.v1"})
+                SELECT * FROM outbox_messages WHERE event_type IN ({SupportConversationRepository.NoticeEvent}, {"platform.tenant.status_changed.v1"}, {SubscriptionRenewalNotice.EventType})
                 AND (status='PENDING' OR (status='FAILED' AND next_attempt_at <= {now}))
                 AND (lease_until IS NULL OR lease_until <= {now}) ORDER BY occurred_at,event_id
                 LIMIT 1 FOR UPDATE SKIP LOCKED
@@ -44,7 +45,29 @@ public sealed class SupportNoticeDispatcher(PlatformTenantDbContext db, Platform
         try
         {
             object payload;
-            if (notice.EventType == "platform.tenant.status_changed.v1")
+            if (notice.EventType == SubscriptionRenewalNotice.EventType)
+            {
+                var fact = JsonSerializer.Deserialize<RenewalFact>(notice.Payload) ?? throw new InvalidOperationException();
+                var current = await db.TenantSubscriptions.AsNoTracking().SingleAsync(s => s.SubscriptionId == fact.SubscriptionId && s.TenantId == fact.TenantId, ct);
+                var terms = await db.TenantSubscriptions.AsNoTracking().Where(s => s.TenantId == fact.TenantId).ToArrayAsync(ct);
+                var active = await db.Tenants.AsNoTracking().AnyAsync(t => t.TenantId == fact.TenantId && t.Status == TenantStatus.ACTIVE, ct);
+                // Payment can complete between scheduling and delivery; obsolete reminders are acknowledged silently.
+                if (!active || SubscriptionRenewalNotice.Days(current, terms, clock.GetUtcNow()) != fact.Days)
+                    payload = null!;
+                else
+                {
+                    var recipients = await machine.SendAsync("Iam", HttpMethod.Get,
+                        $"api/internal/platform-tenant/support-recipients?tenantId={fact.TenantId:D}&side=AA",
+                        fact.TenantId, "iam.tenant-access.manage", null, ct);
+                    var ids = recipients.GetProperty("accountIds").EnumerateArray().Select(x => x.GetGuid()).Distinct().ToArray();
+                    if (ids.Length is < 1 or > 1000) throw new InvalidOperationException();
+                    payload = new { EventId = notice.EventId, TopicCode = SubscriptionRenewalNotice.Topic, TenantId = fact.TenantId,
+                        Title = fact.Days == 1 ? "Gói nền tảng sẽ hết hạn trong 24 giờ" : "Gói nền tảng sắp hết hạn",
+                        Body = $"Kỳ gói kết thúc vào {fact.EndsAt:dd/MM/yyyy HH:mm} UTC. Hãy gia hạn để tiếp tục sử dụng.",
+                        ObjectType = "PLATFORM_SUBSCRIPTION", ObjectId = fact.SubscriptionId, RecipientAccountIds = ids };
+                }
+            }
+            else if (notice.EventType == "platform.tenant.status_changed.v1")
             {
                 var fact = JsonSerializer.Deserialize<TenantFact>(notice.Payload, new JsonSerializerOptions(JsonSerializerDefaults.Web))
                     ?? throw new InvalidOperationException();
@@ -64,30 +87,33 @@ public sealed class SupportNoticeDispatcher(PlatformTenantDbContext db, Platform
             {
                 var fact = JsonSerializer.Deserialize<Fact>(notice.Payload) ?? throw new InvalidOperationException();
                 Guid[] ids;
-                if (fact.CompanyId is { } company && fact.Side == "AA")
+                if (fact.CompanyId is { } company && fact.Side is "AA" or "BUSINESS")
                     ids = [fact.RequesterAccountId ?? throw new InvalidOperationException()]; // The business owner who asked.
                 else
                 {
                     // The service token is bound to the subject: the association, or the requesting company for platform recipients.
-                    var subject = fact.TenantId ?? fact.CompanyId ?? throw new InvalidOperationException();
-                    var query = fact.TenantId is { } tenant ? $"tenantId={tenant:D}" : $"companyId={subject:D}";
+                    var subject = fact.RecipientTenantId ?? fact.TenantId ?? fact.CompanyId ?? throw new InvalidOperationException();
+                    var query = (fact.RecipientTenantId ?? fact.TenantId) is { } tenant ? $"tenantId={tenant:D}" : $"companyId={subject:D}";
                     var recipients = await machine.SendAsync("Iam",HttpMethod.Get,
-                        $"api/internal/platform-tenant/support-recipients?{query}&side={fact.Side}",subject,"iam.tenant-access.manage",null,ct);
+                        $"api/internal/platform-tenant/support-recipients?{query}&side={(fact.Side == "AA_RECEIVER" ? "AA" : fact.Side)}",subject,"iam.tenant-access.manage",null,ct);
                     ids = recipients.GetProperty("accountIds").EnumerateArray().Select(x => x.GetGuid()).Distinct().ToArray();
                 }
                 if (ids.Length is < 1 or > 1000) throw new InvalidOperationException();
                 var activity = await db.SupportMessages.AsNoTracking().SingleAsync(x => x.MessageId == fact.MessageId && x.SupportRequestId == fact.RequestId,ct);
-                payload = new { EventId=notice.EventId,TopicCode="SUPPORT_UPDATED",TenantId=fact.TenantId,
+                payload = new { EventId=notice.EventId,TopicCode="SUPPORT_UPDATED",TenantId=fact.RecipientTenantId ?? fact.TenantId,
                     Title=activity.Kind switch { "CREATED"=>"Có yêu cầu hỗ trợ mới", "REMINDER"=>"Nhắc xác nhận kết quả hỗ trợ",
                         "AUTO_CLOSED"=>"Yêu cầu hỗ trợ đã tự đóng", "RESOLVE"=>"Yêu cầu hỗ trợ đã được giải quyết", _=>"Yêu cầu hỗ trợ có cập nhật" },
-                    Body="Mở yêu cầu hỗ trợ để xem nội dung và phản hồi.",ObjectType="SUPPORT_REQUEST",ObjectId=fact.RequestId,RecipientAccountIds=ids };
+                    Body="Mở yêu cầu hỗ trợ để xem nội dung và phản hồi.",ObjectType=fact.Side == "AA_RECEIVER" ? "ASSOCIATION_SUPPORT_REQUEST" : "SUPPORT_REQUEST",ObjectId=fact.RequestId,RecipientAccountIds=ids };
             }
-            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(address, "api/internal/notifications/in-app"));
-            request.Headers.Add("X-Platform-Delivery-KeyId", config["NotificationSupport:KeyId"]);
-            request.Headers.Add("X-Platform-Delivery-Credential", config["NotificationSupport:Credential"]);
-            request.Content = JsonContent.Create(payload);
-            using var response = await clients.CreateClient("SupportNotifications").SendAsync(request,ct);
-            if (!response.IsSuccessStatusCode) throw new HttpRequestException();
+            if (payload is not null)
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(address, "api/internal/notifications/in-app"));
+                request.Headers.Add("X-Platform-Delivery-KeyId", config["NotificationSupport:KeyId"]);
+                request.Headers.Add("X-Platform-Delivery-Credential", config["NotificationSupport:Credential"]);
+                request.Content = JsonContent.Create(payload);
+                using var response = await clients.CreateClient("SupportNotifications").SendAsync(request,ct);
+                if (!response.IsSuccessStatusCode) throw new HttpRequestException();
+            }
         }
         catch (OperationCanceledException) when(ct.IsCancellationRequested) { throw; }
         catch { error = "SUPPORT_NOTIFICATION_UNAVAILABLE"; }
@@ -102,8 +128,9 @@ public sealed class SupportNoticeDispatcher(PlatformTenantDbContext db, Platform
             .SetProperty(x=>x.ClaimToken,(Guid?)null).SetProperty(x=>x.LeaseUntil,(DateTimeOffset?)null),ct);
         db.ChangeTracker.Clear(); return true;
     }
+    private sealed record RenewalFact(Guid TenantId, Guid SubscriptionId, DateTimeOffset EndsAt, int Days);
     private sealed record TenantFact(Guid TenantId, string Status, string Reason);
-    private sealed record Fact(Guid? TenantId,Guid RequestId,Guid MessageId,string Side,Guid? CompanyId = null,Guid? RequesterAccountId = null);
+    private sealed record Fact(Guid? TenantId,Guid RequestId,Guid MessageId,string Side,Guid? CompanyId = null,Guid? RequesterAccountId = null, Guid? RecipientTenantId = null);
 }
 
 public sealed class SupportWorkflowWorker(IServiceScopeFactory scopes, IConfiguration config, TimeProvider clock, ILogger<SupportWorkflowWorker> log) : BackgroundService

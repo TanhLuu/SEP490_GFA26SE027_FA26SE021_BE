@@ -56,6 +56,8 @@ public sealed class MessagingRepository(B2BNetworkingDbContext db) : IMessagingR
         db.Messages.AsNoTracking().Where(m => m.SenderCompanyId != company && m.DeletedAt == null &&
             Own(company).Any(c => c.ConversationId == m.ConversationId) &&
             !db.MessageReceipts.Any(r => r.MessageId == m.MessageId && r.RecipientAccountId == account && r.ReadAt != null)).CountAsync(ct);
+    public Task<bool> IsAttachmentStoredAsync(string objectKey, CancellationToken ct) =>
+        db.MessageAttachments.AsNoTracking().AnyAsync(x => x.ObjectKey == objectKey, ct);
     public Task<MessageAttachment?> GetAccessibleAttachmentAsync(Guid company, Guid id, CancellationToken ct) =>
         db.MessageAttachments.AsNoTracking().SingleOrDefaultAsync(a => a.MessageAttachmentId == id &&
             db.Messages.Any(m => m.MessageId == a.MessageId && m.DeletedAt == null &&

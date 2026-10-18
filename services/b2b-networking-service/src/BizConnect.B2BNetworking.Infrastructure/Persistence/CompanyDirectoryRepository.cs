@@ -1,4 +1,5 @@
 using BizConnect.B2BNetworking.Application;
+using BizConnect.B2BNetworking.Application.Networking;
 using BizConnect.B2BNetworking.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,7 +16,7 @@ public sealed class CompanyDirectoryRepository(B2BNetworkingDbContext db) : ICom
     public async Task<PagedResult<CompanyView>> SearchAsync(SearchCompaniesQuery query, DirectoryAccess access,
         CancellationToken cancellationToken)
     {
-        var companies = Visible(access);
+        var companies = Visible(access).Where(x => x.CompanyId != access.CompanyId);
         if (!string.IsNullOrWhiteSpace(query.Keyword))
         {
             var keyword = query.Keyword.Trim().ToLowerInvariant();
@@ -42,7 +43,13 @@ public sealed class CompanyDirectoryRepository(B2BNetworkingDbContext db) : ICom
         var ids = companies.Select(x => x.CompanyId).ToArray();
         var industries = await db.Industries.AsNoTracking().Where(x => ids.Contains(x.CompanyId))
             .OrderBy(x => x.IndustryName).ThenBy(x => x.IndustryId).ToListAsync(cancellationToken);
+        var connections = access.CompanyId is { } own
+            ? await db.Connections.AsNoTracking().Where(c =>
+                c.CompanyAId == own && ids.Contains(c.CompanyBId) || c.CompanyBId == own && ids.Contains(c.CompanyAId)).ToListAsync(cancellationToken)
+            : [];
         return companies.Select(x => new CompanyView(x.CompanyId, x.DisplayName, x.Description, x.LogoObjectKey,
-            industries.Where(i => i.CompanyId == x.CompanyId).Select(i => new IndustryView(i.IndustryId, i.IndustryName)).ToArray())).ToArray();
+            industries.Where(i => i.CompanyId == x.CompanyId).Select(i => new IndustryView(i.IndustryId, i.IndustryName)).ToArray(),
+            connections.Where(c => c.CompanyAId == x.CompanyId || c.CompanyBId == x.CompanyId)
+                .Select(c => new CompanyConnectionView(c.ConnectionId, ConnectionPrivacy.Status(c.Status, c.BlockedByCompanyId, access.CompanyId!.Value), c.RequestedByCompanyId != access.CompanyId)).SingleOrDefault())).ToArray();
     }
 }

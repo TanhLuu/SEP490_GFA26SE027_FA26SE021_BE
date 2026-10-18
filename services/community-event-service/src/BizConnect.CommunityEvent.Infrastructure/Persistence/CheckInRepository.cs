@@ -18,13 +18,6 @@ public static class CheckInConstraints
 }
 public sealed class CheckInRepository(CommunityEventDbContext db) : ICheckInRepository
 {
-    public Task<CheckInToken?> TokenAsync(byte[] hash, CancellationToken ct) => db.CheckInTokens.AsNoTracking().SingleOrDefaultAsync(t => t.TokenHash == hash, ct);
-    public Task<CheckInToken?> TokenByIdAsync(Guid registration, Guid tokenId, CancellationToken ct) =>
-        db.CheckInTokens.SingleOrDefaultAsync(t => t.RegistrationId == registration && t.CheckInTokenId == tokenId, ct);
-    public async Task RevokeAsync(Guid registration, DateTimeOffset now, CancellationToken ct) =>
-        await db.CheckInTokens.Where(t => t.RegistrationId == registration && t.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, (DateTimeOffset?)now), ct);
-    public void AddToken(CheckInToken token) => db.CheckInTokens.Add(token);
     public Task<Attendance?> AttendanceAsync(Guid eventId, Guid registration, CancellationToken ct) =>
         db.Attendances.AsNoTracking().SingleOrDefaultAsync(a => a.EventId == eventId && a.RegistrationId == registration, ct);
     public async Task<(Attendance Attendance, bool Duplicate)> InsertAttendanceAsync(Attendance attendance, CancellationToken ct)

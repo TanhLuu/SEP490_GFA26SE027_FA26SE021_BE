@@ -12,6 +12,7 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class TenantReactivationTests
 {
     private static readonly DateTimeOffset Now = new(2027, 11, 1, 8, 0, 0, TimeSpan.Zero);
@@ -20,7 +21,7 @@ public sealed class TenantReactivationTests
         Converters = { new JsonStringEnumConverter() }
     };
 
-    [Theory]
+    [PostgreSqlTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task ClosedTenant_ReopensWithoutCurrentTerm_ButWorkspaceRequiresPaidRenewal(bool expired)
@@ -29,8 +30,8 @@ public sealed class TenantReactivationTests
         host.Clock.SetUtcNow(Now);
         using var admin = host.CreateAuthenticatedClient(superAdmin: true);
         var setup = await TenantOperationsApiTests.CreateActiveTenantAsync(host, admin, admin);
-        using var removedRoute = await admin.PostAsync($"/api/admin/tenants/{setup.TenantId}/suspend", content: null);
-        Assert.Equal(HttpStatusCode.NotFound, removedRoute.StatusCode);
+        using var invalidSuspension = await admin.PostAsJsonAsync($"/api/admin/tenants/{setup.TenantId}/suspend", new { });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidSuspension.StatusCode);
         var route = $"/api/admin/tenants/{setup.TenantId}";
         foreach (var operation in new[] { "start-closing", "close" })
         {
@@ -90,7 +91,7 @@ public sealed class TenantReactivationTests
             Assert.False(body.RootElement.TryGetProperty("timezone", out _));
             Assert.False(body.RootElement.TryGetProperty("locale", out _));
             foreach (var entry in body.RootElement.GetProperty("statusHistory").EnumerateArray())
-                Assert.False(entry.TryGetProperty("reason", out _));
+                Assert.Equal(JsonValueKind.Null, entry.GetProperty("reason").ValueKind);
         }
         using var tenantAdmin = host.CreateAuthenticatedClient(tenantId: setup.TenantId, role: "ASSOCIATION_ADMIN");
         var tenantRoute = $"/api/tenants/{setup.TenantId}";
@@ -116,6 +117,6 @@ public sealed class TenantReactivationTests
         var model = store.Model.FindEntityType(typeof(BizConnect.PlatformTenant.Domain.Entities.Tenant))!;
         Assert.Null(model.FindProperty("Timezone"));
         Assert.Null(model.FindProperty("Locale"));
-        Assert.Null(store.Model.FindEntityType(typeof(BizConnect.PlatformTenant.Domain.Entities.TenantStatusHistory))!.FindProperty("Reason"));
+        Assert.NotNull(store.Model.FindEntityType(typeof(BizConnect.PlatformTenant.Domain.Entities.TenantStatusHistory))!.FindProperty("Reason"));
     }
 }

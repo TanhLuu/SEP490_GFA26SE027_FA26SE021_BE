@@ -46,6 +46,9 @@ public sealed class ApiExceptionHandler(
         if (exception is BizConnect.PlatformTenant.Application.AiAdministration.AiAdministrationFailure aiFailure)
             problem.Extensions["code"] = aiFailure.Code;
 
+        if (exception is ApplicationValidationException { Code: { } code })
+            problem.Extensions["code"] = code;
+
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,

@@ -44,6 +44,18 @@ public sealed class BillingEventFeeClientTests
         if (retry) await Assert.ThrowsAsync<ExternalDependencyUnavailableException>(operation);
         else Assert.Null(await operation());
     }
+    [Theory]
+    [InlineData("EVENT_PAYMENT_ALREADY_COLLECTED")]
+    [InlineData("EVENT_PAYMENT_CANCELLATION_PENDING")]
+    public async Task CancellationKeepsFinancialConflictsVisible(string code)
+    {
+        var client = Client(new Handler(HttpStatusCode.Conflict) { ErrorCode = code });
+        var failure = await Assert.ThrowsAsync<BizConnect.CommunityEvent.Application.Events.EventPaymentConflictException>(
+            () => client.CancelUnpaidAsync(Tenant, Guid.NewGuid(), [Registration], default));
+        Assert.Equal(code, failure.Code);
+        if (code == "EVENT_PAYMENT_ALREADY_COLLECTED")
+            Assert.Equal("Sự kiện đã có khoản phí được thanh toán nên không thể hủy.", failure.Message);
+    }
     private static BillingEventFeeClient Client(Handler handler)
     {
         using var rsa = RSA.Create(2048);
@@ -70,9 +82,11 @@ public sealed class BillingEventFeeClientTests
     {
         public string? Authorization { get; private set; }
         public bool ForeignTenant { get; set; }
+        public string? ErrorCode { get; set; }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             Authorization = request.Headers.Authorization?.Parameter;
+            if (ErrorCode is not null) return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(JsonSerializer.Serialize(new { code = ErrorCode })) });
             return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(JsonSerializer.Serialize(new {
                 invoiceId = Guid.NewGuid(), sourceType = "EVENT_FEE", sourceId = Registration, tenantId = ForeignTenant ? Guid.NewGuid() : Tenant,
                 payerType = "COMPANY", payerId = Company, payeeType = "TENANT", payeeId = Tenant, status = "ISSUED"

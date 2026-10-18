@@ -113,6 +113,7 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
         }
         var now = clock.GetUtcNow();
         var previous = registration.Status;
+        var decisionReason = target == BusinessRegistrationStatus.NEED_MORE_INFO ? input.Reason?.Trim() : null;
         registration.Status = target; registration.UpdatedAt = now;
         if (target == BusinessRegistrationStatus.SUBMITTED) registration.SubmittedAt ??= now;
         if (resubmit)
@@ -124,9 +125,9 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
         }
         if (admin) registration.ReviewedByAccountId = actor.AccountId;
         if (target is BusinessRegistrationStatus.APPROVED or BusinessRegistrationStatus.NEED_MORE_INFO)
-        { registration.ReviewedAt = now; registration.DecisionReason = input.Reason?.Trim(); }
+        { registration.ReviewedAt = now; registration.DecisionReason = decisionReason; }
         store.Add(new BusinessRegistrationHistory { HistoryId = Guid.NewGuid(), RegistrationId = id,
-            FromStatus = previous, ToStatus = target, Reason = admin ? input.Reason : null,
+            FromStatus = previous, ToStatus = target, Reason = admin ? decisionReason : null,
             ChangedByAccountId = actor.AccountId, ChangedAt = now });
         if (target == BusinessRegistrationStatus.APPROVED)
         {

@@ -21,3 +21,7 @@ Company tra AA qua IAM nội bộ `POST /api/internal/company/association-admins
 - Danh sách lời mời Business phải lọc đúng CompanyId; không trả lời mời của doanh nghiệp khác.
 - Web và Mobile hiển thị “Hiệp hội & gói”: hiệp hội đã tham gia, yêu cầu đã gửi, lời mời nhận được. Danh sách bao gồm mọi hiệp hội của doanh nghiệp; bộ chuyển hiệp hội chỉ đổi ngữ cảnh cộng đồng/B2B.
 - Không thay schema; không yêu cầu migration cho thay đổi này.
+
+## Lý do thao tác
+
+Xem [action-reasons.md](action-reasons.md). Rời hiệp hội có thể gửi `{version,cancelPendingPurchase:true}` để hủy khoản chưa thanh toán trước; không yêu cầu lý do người dùng. Hủy khoản mua của Business/AA không nhận lý do thủ công. Lý do tự ghi vẫn được lưu trong lịch sử.

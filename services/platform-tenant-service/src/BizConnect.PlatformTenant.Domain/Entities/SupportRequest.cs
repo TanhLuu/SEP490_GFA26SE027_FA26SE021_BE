@@ -13,10 +13,12 @@ public sealed class SupportRequest
     }
 
     public Guid SupportRequestId { get; private set; }
-    /// <summary>Requesting association; null when a business owner asked the platform directly.</summary>
+    /// <summary>Requesting association; null for a business owner request. The recipient is stored separately.</summary>
     public Guid? TenantId { get; private set; }
     /// <summary>Requesting company (business owner channel); exactly one of TenantId and this is set.</summary>
     public Guid? RequesterCompanyId { get; private set; }
+    public Guid? RecipientTenantId { get; private set; }
+    public Tenant? RecipientTenant { get; private set; }
     public Guid RequesterAccountId { get; private set; }
     public string Category { get; private set; } = string.Empty;
     public string Subject { get; private set; } = string.Empty;
@@ -63,14 +65,16 @@ public sealed class SupportRequest
         string? category,
         string? subject,
         string? description,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt, Guid? recipientTenantId = null)
     {
         Guard.NotEmpty(companyId, nameof(RequesterCompanyId));
+        if (recipientTenantId == Guid.Empty) throw new ArgumentException("Invalid support recipient.");
         Guard.NotEmpty(requesterAccountId, nameof(RequesterAccountId));
         return new SupportRequest
         {
             SupportRequestId = Guid.NewGuid(),
             RequesterCompanyId = companyId,
+            RecipientTenantId = recipientTenantId,
             RequesterAccountId = requesterAccountId,
             Category = Guard.Required(category, 80, nameof(Category)),
             Subject = Guard.Required(subject, 200, nameof(Subject)),

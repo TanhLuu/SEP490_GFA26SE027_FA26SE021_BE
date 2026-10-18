@@ -40,18 +40,27 @@ app.Use(async (context, next) =>
         context.Response.StatusCode = StatusCodes.Status404NotFound;
         return;
     }
+    if (PrivateMessageUploadPolicy.IsUpload(context.Request.Path, context.Request.Method))
+    {
+        var limit = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+        if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = PrivateMessageUploadPolicy.MaxBytes;
+    }
     await next(context);
 });
 // Block internal routes before CORS can short-circuit OPTIONS. Normal preflight
 // is answered locally; sanitation applies to requests that actually proxy.
 app.UseCors(GatewayCorsPolicy.Name);
+// Validate WebSocket upgrades before header sanitation and Ocelot inspect the request.
+app.UseWebSockets();
 app.Use(async (context, next) =>
 {
-    PublicProxyHeaderPolicy.Sanitize(context.Request.Headers);
+    var isWebSocketRequest = context.WebSockets.IsWebSocketRequest;
+    PublicProxyHeaderPolicy.Sanitize(context.Request.Headers, isWebSocketRequest);
     PublicProxyHeaderPolicy.ForwardClientIp(context);
     context.Response.OnStarting(() =>
     {
-        PublicProxyHeaderPolicy.SanitizeResponse(context.Response.Headers);
+        PublicProxyHeaderPolicy.SanitizeResponse(context.Response.Headers,
+            isWebSocketRequest && context.Response.StatusCode == StatusCodes.Status101SwitchingProtocols);
         return Task.CompletedTask;
     });
     await next(context);
@@ -63,8 +72,6 @@ app.UseHealthChecks("/health/ready");
 // semantics even when the shared public-proxy quota is exhausted.
 if (trafficPolicy.RateLimitingEnabled)
     app.UseWhen(context => trafficPolicy.IsProxyRequest(context.Request.Path), branch => branch.UseRateLimiter());
-// Realtime hubs (B2B chat, notifications) are proxied as WebSockets by the dedicated "/hubs" routes.
-app.UseWebSockets();
 await app.UseOcelot();
 await app.RunAsync();
 

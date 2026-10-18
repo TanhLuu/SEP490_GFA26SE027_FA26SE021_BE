@@ -8,5 +8,5 @@ public sealed class PayCommandHandler(IInitialSubscriptionPayment service)
     : IRequestHandler<PayCommand, JsonElement>
 {
     public Task<JsonElement> Handle(PayCommand request, CancellationToken cancellationToken) =>
-        service.CreateIntentAsync(request.RegistrationId, request.ClientRequestId, cancellationToken, request.ReturnOrigin);
+        service.CreateIntentAsync(request.RegistrationId, request.ClientRequestId, cancellationToken, request.ReturnOrigin, request.ReturnPath);
 }

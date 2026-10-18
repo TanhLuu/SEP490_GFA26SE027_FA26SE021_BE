@@ -18,12 +18,13 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class SubscriptionApiTests
 {
     private static readonly DateTimeOffset Now = new(2027, 8, 1, 9, 0, 0, TimeSpan.Zero);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
-    [Theory]
+    [PostgreSqlTheory]
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(true, true)]
@@ -112,8 +113,8 @@ public sealed class SubscriptionApiTests
         Assert.NotEqual(current.SubscriptionId, next.SubscriptionId);
         using var duplicateChange = await tenant.PostAsJsonAsync(route, new RenewSubscriptionRequest(targetVersion), Json);
         Assert.Equal(HttpStatusCode.Conflict, duplicateChange.StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await tenant.PostAsJsonAsync($"/api/tenants/{id}/subscriptions/{current.SubscriptionId}/cancel", new CancelSubscriptionRequest("Stop"), Json)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await tenant.PostAsJsonAsync($"/api/tenants/{id}/subscriptions/{next.SubscriptionId}/cancel", new CancelSubscriptionRequest("Stop", "IMMEDIATE"), Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await tenant.PostAsJsonAsync($"/api/tenants/{id}/subscriptions/{current.SubscriptionId}/cancel", new CancelSubscriptionRequest(), Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await tenant.PostAsJsonAsync($"/api/tenants/{id}/subscriptions/{next.SubscriptionId}/cancel", new CancelSubscriptionRequest("IMMEDIATE"), Json)).StatusCode);
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
@@ -170,7 +171,7 @@ public sealed class SubscriptionApiTests
         using var unassigned = factory.CreateAuthenticatedClient();
         Assert.Equal(HttpStatusCode.Forbidden, (await unassigned.GetAsync($"/api/tenants/{id}/subscriptions")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/admin/tenants/{id}/subscriptions")).StatusCode);
-        var cancelled = await Post<SubscriptionResponse>(tenant, $"/api/tenants/{id}/subscriptions/{next.SubscriptionId}/cancel", new CancelSubscriptionRequest("End service"), HttpStatusCode.OK);
+        var cancelled = await Post<SubscriptionResponse>(tenant, $"/api/tenants/{id}/subscriptions/{next.SubscriptionId}/cancel", new CancelSubscriptionRequest(), HttpStatusCode.OK);
         Assert.True(cancelled.CancelAtPeriodEnd);
         Assert.Equal(TenantSubscriptionStatus.ACTIVE, cancelled.Status);
         Assert.True(cancelled.TenantOperational);
@@ -205,7 +206,7 @@ public sealed class SubscriptionApiTests
     }
 
     private static PlatformSubscriptionPaymentVerified Payment(Guid tenantId, Guid subscriptionId) => new(Guid.NewGuid(), Guid.NewGuid(), tenantId, subscriptionId, Now, Now, null);
-    [Fact]
+    [PostgreSqlFact]
     [Trait("Category", "Critical")]
     public async Task PendingCancellation_AllowsReplacementAndClosingBlocksNewChanges()
     {
@@ -224,14 +225,14 @@ public sealed class SubscriptionApiTests
         var request = new RenewSubscriptionRequest(approved.Subscription.PlanVersionId);
         var route = $"/api/tenants/{id}/subscriptions/renew";
         var pending = await Post<SubscriptionChangeResponse>(tenant, route, request, HttpStatusCode.Created);
-        var cancelled = await Post<SubscriptionResponse>(tenant, $"/api/tenants/{id}/subscriptions/{pending.Subscription.SubscriptionId}/cancel", new CancelSubscriptionRequest("Wrong selection"), HttpStatusCode.OK);
+        var cancelled = await Post<SubscriptionResponse>(tenant, $"/api/tenants/{id}/subscriptions/{pending.Subscription.SubscriptionId}/cancel", new CancelSubscriptionRequest(), HttpStatusCode.OK);
         Assert.Equal(TenantSubscriptionStatus.CANCELLED, cancelled.Status);
         Assert.NotNull(cancelled.CancelledAt);
         Assert.Equal(pending.Subscription.StartsAt, cancelled.StartsAt);
         await Assert.ThrowsAsync<ConflictException>(() => Pay(factory, Payment(id, cancelled.SubscriptionId)));
         var replacement = await Post<SubscriptionChangeResponse>(tenant, route, request, HttpStatusCode.Created);
         Assert.NotEqual(cancelled.SubscriptionId, replacement.Subscription.SubscriptionId);
-        await Post<SubscriptionResponse>(tenant, $"/api/tenants/{id}/subscriptions/{replacement.Subscription.SubscriptionId}/cancel", new CancelSubscriptionRequest("Stop pending order"), HttpStatusCode.OK);
+        await Post<SubscriptionResponse>(tenant, $"/api/tenants/{id}/subscriptions/{replacement.Subscription.SubscriptionId}/cancel", new CancelSubscriptionRequest(), HttpStatusCode.OK);
         await Post<TenantLifecycleResponse>(admin, $"/api/admin/tenants/{id}/start-closing", new { }, HttpStatusCode.OK);
         Assert.Equal(HttpStatusCode.Conflict, (await tenant.PostAsJsonAsync(route, request, Json)).StatusCode);
         var current = await tenant.GetFromJsonAsync<SubscriptionResponse>($"/api/tenants/{id}/subscriptions/current", Json);

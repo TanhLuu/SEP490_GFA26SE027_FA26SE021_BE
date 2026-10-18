@@ -37,20 +37,22 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
     private readonly IClock? clock;
     private readonly bool memberReferralEnabled;
     private readonly bool eventVerificationEnabled;
-    private readonly bool verifiedStorage;
+    public string AttachmentStoragePath { get; } = Path.Combine(Path.GetTempPath(), "BizConnect.MessageTests", Guid.NewGuid().ToString("N"));
     private readonly string? postgresConnectionString;
     private readonly IInterceptor[] postgresInterceptors;
+    private readonly Application.MembershipBenefits.IMemberBenefitBoundary? memberBenefits;
     public FoundationFactory(IClock? clock = null,
-        bool memberReferralEnabled = false, bool eventVerificationEnabled = false, bool verifiedStorage = false, bool verifiedMeetingAccounts = false,
-        bool verifiedMatching = false, string? postgresConnectionString = null, IInterceptor[]? postgresInterceptors = null)
+        bool memberReferralEnabled = false, bool eventVerificationEnabled = false, bool verifiedMeetingAccounts = false,
+        bool verifiedMatching = false, string? postgresConnectionString = null, IInterceptor[]? postgresInterceptors = null,
+        Application.MembershipBenefits.IMemberBenefitBoundary? memberBenefits = null)
     {
         this.clock = clock;
         this.memberReferralEnabled = memberReferralEnabled; this.eventVerificationEnabled = eventVerificationEnabled;
-        this.verifiedStorage = verifiedStorage;
         this.verifiedMeetingAccounts = verifiedMeetingAccounts;
         this.verifiedMatching = verifiedMatching;
         this.postgresConnectionString = postgresConnectionString;
         this.postgresInterceptors = postgresInterceptors ?? [];
+        this.memberBenefits = memberBenefits;
         if (postgresConnectionString is null) connection.Open();
     }
 
@@ -69,7 +71,8 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
             ["B2BUserAuthentication:AllowedAuthority"] = "localhost:5100",
             ["Logging:LogLevel:Default"] = "Warning",
             // Tests drive recommendation refresh explicitly (RecommendationMaintenance/RecommendationRefresher).
-            ["PartnerRecommendations:Enabled"] = "false"
+            ["PartnerRecommendations:Enabled"] = "false",
+            ["Messaging:AttachmentStoragePath"] = AttachmentStoragePath
         }) builder.UseSetting(pair.Key, pair.Value);
         if (verifiedMatching) builder.UseSetting("Matching:TimeoutSeconds", "1");
         builder.ConfigureServices(services =>
@@ -81,6 +84,11 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
             services.RemoveAll<ICompanyAuthority>();
             services.AddScoped<ICompanyAuthority, TestCompanyAuthority>();
             services.AddSingleton(Authority);
+            if (memberBenefits is not null)
+            {
+                services.RemoveAll<Application.MembershipBenefits.IMemberBenefitBoundary>();
+                services.AddSingleton(memberBenefits);
+            }
             services.RemoveAll<DbContextOptions<B2BNetworkingDbContext>>();
             services.RemoveAll<B2BNetworkingDbContext>();
             if (postgresConnectionString is null)
@@ -116,11 +124,7 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
             }
             services.RemoveAll<Application.Messaging.IRealtimeMessagePublisher>();
             services.AddScoped<Application.Messaging.IRealtimeMessagePublisher, TestRealtimePublisher>();
-            if (verifiedStorage)
-            {
-                services.RemoveAll<Application.Messaging.IPrivateMessageAttachmentStore>();
-                services.AddScoped<Application.Messaging.IPrivateMessageAttachmentStore, TestPrivateAttachmentStore>();
-            }
+
         });
     }
 
@@ -161,15 +165,25 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
         long version = 1, string status = "ACTIVE") =>
         new(Event(), membershipId ?? Guid.NewGuid(), tenant, company, null, status, version, DateTimeOffset.UtcNow);
 
+    private void CleanPrivateFiles()
+    {
+        var expected = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "BizConnect.MessageTests")) + Path.DirectorySeparatorChar;
+        var path = Path.GetFullPath(AttachmentStoragePath);
+        if (!path.StartsWith(expected, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Unexpected test storage path");
+        if (!Directory.Exists(path)) return;
+        foreach (var file in Directory.EnumerateFiles(path, "*.bin", SearchOption.TopDirectoryOnly)) File.Delete(file);
+        Directory.Delete(path, recursive: false);
+    }
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing) connection.Dispose();
+        if (disposing) { connection.Dispose(); CleanPrivateFiles(); }
     }
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
         await connection.DisposeAsync();
+        CleanPrivateFiles();
     }
 }
 
@@ -233,8 +247,8 @@ public sealed class SqliteNeedModelCustomizer(ModelCustomizerDependencies depend
             x.ClrType == typeof(Domain.ConnectionHistory) || x.ClrType == typeof(Domain.Conversation) ||
             x.ClrType == typeof(Domain.Message) || x.ClrType == typeof(Domain.MessageReceipt) ||
             x.ClrType == typeof(Domain.Meeting) || x.ClrType == typeof(Domain.MeetingParticipant) ||
-            x.ClrType == typeof(Domain.MeetingHistory) || x.ClrType == typeof(Domain.ConnectionOutcome) ||
-            x.ClrType == typeof(Domain.OutcomeConfirmation) || x.ClrType == typeof(Domain.BusinessCard) ||
+            x.ClrType == typeof(Domain.MeetingHistory) ||
+             x.ClrType == typeof(Domain.BusinessCard) ||
             x.ClrType == typeof(Domain.NeedRecommendationSet) ||
             x.ClrType == typeof(Domain.NeedRecommendationFeedback) || x.ClrType == typeof(Infrastructure.Persistence.AiCandidateSync)))
             foreach (var property in entity.GetProperties().Where(x =>

@@ -100,7 +100,7 @@ public sealed class StaffAccountService(IAuthorizationStore transactions, IAccou
             credential.PasswordHash = hash; credential.Algorithm = passwords.Algorithm; credential.PasswordChangedAt = now;
             credential.CredentialVersion = checked(credential.CredentialVersion + 1);
             state.SecurityStamp = Guid.NewGuid(); state.UpdatedAt = account.UpdatedAt = now;
-            await accounts.RevokeSessionsAsync(accountId, "TEMPORARY_PASSWORD_REISSUED", now, cancel);
+            await accounts.RevokeSessionsAsync(accountId, now, cancel);
             Event("StaffTemporaryPasswordReissued", "Account", accountId, accountId, role.RoleId, target, assignment.AssignmentId, now);
             return new Issued(account, assignment.AssignmentId, role.Name, creator.DisplayName);
         }, ct);

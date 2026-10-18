@@ -29,6 +29,7 @@ public static class DependencyInjection
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .RedactLoggedHeaders(["x-api-key", "x-client-id"]);
         services.AddScoped<IInvoiceStore,InvoiceStore>();
+        services.AddScoped<IAssociationRevenueStore,AssociationRevenueStore>();
         services.AddSingleton<IBillingServiceIdentityVerifier,JwtBillingServiceIdentityVerifier>();
         services.AddScoped<BizConnect.BillingPayment.Application.Payments.IPaymentStore,BizConnect.BillingPayment.Infrastructure.Payments.PaymentStore>();
         // SA selects the active channel; `Payments:Provider` is the compatibility fallback.
@@ -60,6 +61,9 @@ public static class DependencyInjection
         services.AddSingleton<BizConnect.BillingPayment.Application.Delivery.IEventTransport, Delivery.RabbitMqEventTransport>();
         services.AddSingleton<Delivery.RabbitMqInboxAdapter>();
         services.AddHostedService<Delivery.RabbitMqInboxWorker>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Payments.IPaymentSynchronizationQueue, Payments.PaymentSynchronizationQueue>();
+        services.AddHostedService<Payments.PaymentSynchronizationWorker>();
+        services.AddHostedService<Finance.AutomaticReceiptWorker>();
         services.AddScoped<BizConnect.BillingPayment.Application.Delivery.IOutboxStore, Delivery.OutboxStore>();
         services.AddScoped<BizConnect.BillingPayment.Application.Delivery.OutboxPublisher>();
         services.AddScoped<BizConnect.BillingPayment.Application.Delivery.IInboxProcessor, Delivery.InboxProcessor>();

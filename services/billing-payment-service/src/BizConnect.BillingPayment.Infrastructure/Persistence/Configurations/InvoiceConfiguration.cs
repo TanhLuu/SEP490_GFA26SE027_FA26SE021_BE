@@ -13,8 +13,9 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
             table.HasCheckConstraint("CK_Invoice_payer_type", "\"payer_type\" IN ('TENANT', 'COMPANY')");
             table.HasCheckConstraint("CK_Invoice_payee_type", "\"payee_type\" IN ('PLATFORM', 'TENANT')");
             table.HasCheckConstraint("CK_Invoice_source_type", "\"source_type\" IN ('PLATFORM_SUBSCRIPTION', 'MEMBERSHIP_FEE', 'EVENT_FEE')");
-            table.HasCheckConstraint("CK_Invoice_status", "\"status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOID')");
+            table.HasCheckConstraint("CK_Invoice_status", "\"status\" IN ('DRAFT', 'ISSUED', 'PAID', 'VOID')");
             table.HasCheckConstraint("CK_Invoice_amounts", "\"subtotal\" >= 0 AND \"total_amount\" >= 0 AND \"paid_amount\" >= 0");
+            table.HasCheckConstraint("CK_Invoice_full_settlement", "(\"status\" = 'PAID' AND \"paid_amount\" = \"total_amount\") OR (\"status\" <> 'PAID' AND \"paid_amount\" = 0)");
             table.HasCheckConstraint("CK_Invoice_discount", "\"discount_amount\" >= 0 AND \"total_amount\" = \"subtotal\" - \"discount_amount\" AND " +
                 "((\"discount_amount\" = 0 AND \"discount_description\" IS NULL AND \"discount_source_id\" IS NULL) OR " +
                 "(\"discount_amount\" > 0 AND \"discount_description\" IS NOT NULL AND \"discount_source_id\" IS NOT NULL))");

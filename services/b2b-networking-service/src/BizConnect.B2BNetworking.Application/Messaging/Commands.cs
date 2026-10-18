@@ -7,7 +7,7 @@ namespace BizConnect.B2BNetworking.Application.Messaging;
 
 public sealed record OpenConversationCommand(Guid CompanyId, Guid ConnectionId) : IRequest<ConversationView>;
 public sealed record SendMessageCommand(Guid CompanyId, Guid ConversationId, string MessageType, string? Content,
-    Guid? ReplyToMessageId = null, IReadOnlyList<Guid>? UploadIds = null) : IRequest<MessageView>;
+    Guid? ReplyToMessageId = null, IReadOnlyList<MessageFileUpload>? Files = null) : IRequest<MessageView>;
 public sealed record MarkMessageDeliveredCommand(Guid CompanyId, Guid ConversationId, Guid MessageId) : IRequest<ReceiptView>;
 public sealed record MarkMessageReadCommand(Guid CompanyId, Guid ConversationId, Guid MessageId) : IRequest<ReceiptView>;
 
@@ -32,51 +32,66 @@ public sealed class MessagingMutations(ICurrentActor actor, IMessagingRepository
     public Task<MessageView> SendAsync(SendMessageCommand r, CancellationToken ct) => MessagingExecution.RunAsync(async () =>
     {
         var account = MessagingAuthorization.Owner(actor, r.CompanyId);
-        var uploads = r.UploadIds ?? [];
-        if (uploads.Count > limits.MaxAttachments || uploads.Any(x => x == Guid.Empty) || uploads.Distinct().Count() != uploads.Count)
+        var uploads = r.Files ?? [];
+        if (uploads.Count > limits.MaxAttachments)
             throw new RequestFailure(400, "INVALID_MESSAGE_ATTACHMENTS");
-        // Validate shape before storage; no object ownership inferred from client metadata.
         _ = Message.Send(r.ConversationId, account, r.CompanyId, r.MessageType, r.Content, r.ReplyToMessageId,
             uploads.Count, limits.MaxContentCharacters, clock.UtcNow);
         await LiveAsync(r.CompanyId, r.ConversationId, ct);
-        IReadOnlyList<VerifiedUpload> verified = [];
-        if (uploads.Count > 0)
+        var verified = new List<VerifiedAttachment>();
+        MessageView result;
+        try
         {
-            verified = await store.VerifyAsync(account, r.CompanyId, uploads, ct); // No transaction around upload/storage I/O.
-            if (verified.Count != uploads.Count || !verified.Select(x => x.UploadId).Order().SequenceEqual(uploads.Order()) ||
-                verified.Any(x => x.OwnerAccountId != account || x.OwnerCompanyId != r.CompanyId ||
-                    x.Metadata.FileSizeBytes > limits.MaxAttachmentBytes))
-                throw new RequestFailure(400, "UNVERIFIED_MESSAGE_ATTACHMENTS");
-            foreach (var file in verified) _ = MessageAttachment.Create(Guid.NewGuid(), file.Metadata);
-        }
-        var result = await unitOfWork.ExecuteAsync(async token =>
-        {
-            var conversation = await LiveAsync(r.CompanyId, r.ConversationId, token); // Recheck local state after external verifier.
-            if (r.ReplyToMessageId.HasValue)
+            foreach (var upload in uploads)
             {
-                var reply = await repository.GetMessageAsync(r.ConversationId, r.ReplyToMessageId.Value, token);
-                MessagingPolicy.Reply(r.ConversationId, reply?.ConversationId);
+                var file = await store.SaveAsync(upload, ct);
+                verified.Add(file);
+                if (file.FileSizeBytes > limits.MaxAttachmentBytes)
+                    throw new RequestFailure(413, "MESSAGE_ATTACHMENT_TOO_LARGE");
+                _ = MessageAttachment.Create(Guid.NewGuid(), file);
             }
-            var message = Message.Send(r.ConversationId, account, r.CompanyId, r.MessageType, r.Content,
-                r.ReplyToMessageId, verified.Count, limits.MaxContentCharacters, clock.UtcNow);
-            repository.Add(message);
-            var files = verified.Select(x => MessageAttachment.Create(message.MessageId, x.Metadata)).ToArray();
-            foreach (var file in files) repository.Add(file);
-            await outbox.AddAsync(new OutboxMessage
+            result = await unitOfWork.ExecuteAsync(async token =>
             {
-                EventId = Guid.NewGuid(),
-                EventType = "BizConnect.B2BNetworking.B2BMessageSent.v1",
-                AggregateType = "Message",
-                AggregateId = message.MessageId,
-                PayloadVersion = 1,
-                Status = "PENDING",
-                OccurredAt = message.SentAt,
-                Payload = JsonSerializer.Serialize(new MessageSentV1(message.MessageId,
-                    message.ConversationId, message.SenderCompanyId,
-                    conversation.CompanyAId == r.CompanyId ? conversation.CompanyBId : conversation.CompanyAId, message.SentAt))
-            }, token);
-            return MessageView.From(message, files.Select(AttachmentView.From).ToArray());
-        }, ct);
+                var conversation = await LiveAsync(r.CompanyId, r.ConversationId, token); // Recheck local state after external verifier.
+                if (r.ReplyToMessageId.HasValue)
+                {
+                    var reply = await repository.GetMessageAsync(r.ConversationId, r.ReplyToMessageId.Value, token);
+                    MessagingPolicy.Reply(r.ConversationId, reply?.ConversationId);
+                }
+                var message = Message.Send(r.ConversationId, account, r.CompanyId, r.MessageType, r.Content,
+                    r.ReplyToMessageId, verified.Count, limits.MaxContentCharacters, clock.UtcNow);
+                repository.Add(message);
+                var files = verified.Select(x => MessageAttachment.Create(message.MessageId, x)).ToArray();
+                foreach (var file in files) repository.Add(file);
+                await outbox.AddAsync(new OutboxMessage
+                {
+                    EventId = Guid.NewGuid(),
+                    EventType = "BizConnect.B2BNetworking.B2BMessageSent.v1",
+                    AggregateType = "Message",
+                    AggregateId = message.MessageId,
+                    PayloadVersion = 1,
+                    Status = "PENDING",
+                    OccurredAt = message.SentAt,
+                    Payload = JsonSerializer.Serialize(new MessageSentV1(message.MessageId,
+                        message.ConversationId, message.SenderCompanyId,
+                        conversation.CompanyAId == r.CompanyId ? conversation.CompanyBId : conversation.CompanyAId, message.SentAt))
+                }, token);
+                return MessageView.From(message, files.Select(AttachmentView.From).ToArray());
+            }, ct);
+        }
+        catch
+        {
+            // No upload remains after a failed message/transaction, including a block during storage I/O.
+            foreach (var file in verified)
+            {
+                // A lost commit acknowledgement must not delete a successfully persisted message's file.
+                bool referenced;
+                try { referenced = await repository.IsAttachmentStoredAsync(file.ObjectKey, CancellationToken.None); }
+                catch { continue; } // Keep content when the commit outcome cannot be verified.
+                if (!referenced) await store.DeleteAsync(file);
+            }
+            throw;
+        }
         // Commit is authoritative; a push error, including disconnect/cancellation, never changes successful persistence.
         try { await realtime.PublishAsync(result, ct); }
         catch (Exception) { diagnostics.Failed(result.MessageId, result.ConversationId); }

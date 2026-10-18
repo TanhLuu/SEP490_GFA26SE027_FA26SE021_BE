@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<Business.MembershipPackageService>();
         services.AddScoped<Business.BillingInvoiceStatusHandler>();
         services.AddScoped<Business.MembershipLifecycleService>();
+        services.AddScoped<Business.MembershipLeaveService>();
         services.AddScoped<Business.IndustryCatalogService>();
         services.AddScoped<Business.MemberProfileService>();
         services.AddScoped<Business.MembershipPromotionService>();

@@ -1,7 +1,4 @@
 using MediatR;
-using BizConnect.CommunityEvent.Application.CheckIn.Commands.IssueCheckInToken;
-using BizConnect.CommunityEvent.Application.CheckIn.Commands.RevokeCheckInToken;
-using BizConnect.CommunityEvent.Application.CheckIn.Commands.QrCheckIn;
 using BizConnect.CommunityEvent.Application.CheckIn.Commands.ManualCheckIn;
 using BizConnect.CommunityEvent.Application.CheckIn.Commands.SyncOfflineCheckIn;
 using BizConnect.CommunityEvent.Application.CheckIn.Commands.VenueCheckIn;
@@ -19,16 +16,6 @@ namespace BizConnect.CommunityEvent.API.Controllers;
 [Route("api/tenants/{tenantId:guid}/events/{eventId:guid}")]
 public sealed class CheckInController(ISender sender, BizConnect.CommunityEvent.API.Integration.CommunityParticipantNames names) : ControllerBase
 {
-    [HttpPost("registrations/me/checkin-token")]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public Task<TokenReceipt> IssueMine(Guid tenantId, Guid eventId, CancellationToken ct) => sender.Send(new IssueCheckInTokenCommand(tenantId, eventId, null), ct);
-    [HttpPost("registrations/{registrationId:guid}/checkin-token")]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public Task<TokenReceipt> Issue(Guid tenantId, Guid eventId, Guid registrationId, CancellationToken ct) => sender.Send(new IssueCheckInTokenCommand(tenantId, eventId, registrationId), ct);
-    [HttpPost("registrations/{registrationId:guid}/checkin-tokens/{tokenId:guid}/revoke")]
-    public Task<bool> Revoke(Guid tenantId, Guid eventId, Guid registrationId, Guid tokenId, CancellationToken ct) => sender.Send(new RevokeCheckInTokenCommand(tenantId, eventId, registrationId, tokenId), ct);
-    [HttpPost("check-in/qr")]
-    public Task<CheckInReceipt> Qr(Guid tenantId, Guid eventId, QrRequest request, CancellationToken ct) => sender.Send(new QrCheckInCommand(tenantId, eventId, request), ct);
     /// <summary>Staff display: the rotating venue QR of the event (re-read every window).</summary>
     [HttpGet("check-in/venue-code")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]

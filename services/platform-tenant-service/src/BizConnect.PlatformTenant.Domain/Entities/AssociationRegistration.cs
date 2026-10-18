@@ -92,7 +92,6 @@ public sealed class AssociationRegistration
             registration.AssociationRegistrationId,
             null,
             AssociationRegistrationStatus.PENDING_CREATION,
-            "Association administrator assignment prepared.",
             submittedByAccountId,
             timestamp));
         return registration;
@@ -108,7 +107,7 @@ public sealed class AssociationRegistration
         ApprovedTenantId = tenantId;
         EstablishedByAccountId = actorId;
         EstablishedAt = now.ToUniversalTime();
-        TransitionTo(AssociationRegistrationStatus.ESTABLISHED, "Association created by Super Admin; awaiting plan selection.", actorId, now);
+        TransitionTo(AssociationRegistrationStatus.ESTABLISHED, actorId, now);
     }
 
     public void SelectInitialPlan(Guid planVersionId, Guid actorId, DateTimeOffset now)
@@ -121,12 +120,21 @@ public sealed class AssociationRegistration
         RequestedPlanVersionId = planVersionId;
         Touch(now);
         _history.Add(new AssociationRegistrationHistory(AssociationRegistrationId, Status, Status,
-            "Administrator selected initial subscription plan.", actorId, now.ToUniversalTime()));
+            actorId, now.ToUniversalTime()));
+    }
+
+    public void ClearInitialPlan(Guid planVersionId, DateTimeOffset now)
+    {
+        EnsureStatus("cancel initial plan", AssociationRegistrationStatus.ESTABLISHED);
+        if (RequestedPlanVersionId is null) return;
+        if (RequestedPlanVersionId != planVersionId) throw new DomainValidationException("Initial plan does not match the cancelled subscription.");
+        RequestedPlanVersionId = null;
+        Touch(now);
+        _history.Add(new AssociationRegistrationHistory(AssociationRegistrationId, Status, Status, null, now.ToUniversalTime()));
     }
 
     private void TransitionTo(
         AssociationRegistrationStatus toStatus,
-        string? reason,
         Guid? changedByAccountId,
         DateTimeOffset changedAt)
     {
@@ -136,7 +144,6 @@ public sealed class AssociationRegistration
             AssociationRegistrationId,
             fromStatus,
             toStatus,
-            reason,
             changedByAccountId,
             changedAt));
         Touch(changedAt);

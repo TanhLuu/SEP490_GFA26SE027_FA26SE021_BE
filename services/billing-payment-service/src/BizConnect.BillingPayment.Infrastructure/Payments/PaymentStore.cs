@@ -19,6 +19,9 @@ public sealed class PaymentStore(BillingPaymentDbContext db, IPaymentProviderSel
         await db.Invoices.AsNoTracking().Where(i => i.TenantId == tenant && i.SourceType == InvoiceSourceType.EVENT_FEE && registrations.Contains(i.SourceId)).ToArrayAsync(ct);
     public async Task<IReadOnlyList<PaymentIntent>> InvoiceIntentsAsync(Guid invoice, CancellationToken ct) =>
         await db.PaymentIntents.Where(i => i.InvoiceId == invoice).OrderBy(i => i.PaymentIntentId).ToArrayAsync(ct);
+    public Task<Receipt?> ReceiptByTransactionAsync(Guid id, CancellationToken ct) =>
+        db.Receipts.SingleOrDefaultAsync(x => x.PaymentTransactionId == id, ct);
+    public void AddReceipt(Receipt receipt) => db.Receipts.Add(receipt);
     public Task LockInvoiceAsync(Guid id, CancellationToken ct) => BillingTransactions.LockAsync(db, "billing-invoice:" + id.ToString("D"), ct);
     public Task LockProviderTransactionAsync(string id, CancellationToken ct) => BillingTransactions.LockAsync(db, "billing-provider-transaction:" + id, ct);
     public Task<Invoice?> InvoiceAsync(Guid id, CancellationToken ct) => db.Invoices.SingleOrDefaultAsync(x => x.InvoiceId == id, ct);

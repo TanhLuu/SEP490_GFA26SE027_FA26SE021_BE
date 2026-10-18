@@ -22,13 +22,15 @@ public enum PaymentOutcome { Unknown, Pending, Succeeded, Failed }
 /// </summary>
 public sealed record VerifiedPayment(PaymentProvider Provider, string Merchant, string OrderId, bool RequestVerified, long Amount,
     string? TransactionId, PaymentOutcome Outcome, DateTimeOffset? OccurredAt, string EventId,
-    string? ProviderStatus = null, long? ProviderAmountPaid = null)
+    string? ProviderStatus = null, long? ProviderAmountPaid = null, PayOsPaymentDetails? Details = null)
 {
     public static VerifiedPayment FromPayOs(string clientId, PayOsPaymentState s)
     {
         var outcome = s.Status switch
         {
-            "PAID" when s.AmountPaid == s.Amount => PaymentOutcome.Succeeded,
+            "PAID" when s.AmountPaid == s.Amount && s.PaidAt is not null && !string.IsNullOrWhiteSpace(s.Reference)
+                && (s.Details is null || s.Details.Transactions.Sum(t => (decimal)t.Amount) == s.AmountPaid
+                    && s.Details.Transactions.All(t => t.OccurredAt is not null)) => PaymentOutcome.Succeeded,
             "CANCELLED" or "EXPIRED" => PaymentOutcome.Failed,
             "PENDING" or "PROCESSING" or "UNDERPAID" or "PAID" => PaymentOutcome.Pending,
             _ => PaymentOutcome.Unknown
@@ -38,7 +40,7 @@ public sealed record VerifiedPayment(PaymentProvider Provider, string Merchant, 
             "PAYOS:" + clientId + ":" + order + ":" + (s.Reference ?? "") + ":" + s.Status)));
         // Prefixed so provider references stay recognizable under the global unique index.
         var transaction = string.IsNullOrWhiteSpace(s.Reference) ? null : "PAYOS-" + s.Reference;
-        return new(PaymentProvider.PAYOS, clientId, order, true, s.Amount, transaction, outcome, s.PaidAt, eventId, s.Status, s.AmountPaid);
+        return new(PaymentProvider.PAYOS, clientId, order, true, s.Amount, transaction, outcome, s.PaidAt, eventId, s.Status, s.AmountPaid, s.Details);
     }
 }
 
@@ -67,12 +69,12 @@ public sealed class PayOsCredentials(string clientId, string apiKey, string chec
 public interface IPayOsSecretResolver { Task<PayOsCredentials> ResolveAsync(string reference, CancellationToken ct); }
 
 /// <summary>PayOS order: numeric order code (≤ 2^53-1), VND amount and a short transfer description (≤ 25 chars).</summary>
-public sealed record PayOsOrder(long OrderCode, long Amount, string Description, DateTimeOffset? ExpiresAt = null);
-public sealed record PayOsCreateResult(bool Accepted, string? CheckoutUrl);
+public sealed record PayOsOrder(long OrderCode, long Amount, string Description, DateTimeOffset? ExpiresAt = null, string? InvoiceNumber = null);
+public sealed record PayOsCreateResult(bool Accepted, string? CheckoutUrl, PayOsPaymentDetails? Details = null);
 
 /// <summary>Authoritative payment-link state from the PayOS API.</summary>
 public sealed record PayOsPaymentState(long OrderCode, long Amount, long AmountPaid, string Status, string? Reference, DateTimeOffset? PaidAt,
-    string? CheckoutUrl = null);
+    string? CheckoutUrl = null, PayOsPaymentDetails? Details = null);
 
 public interface IPayOsClient
 {

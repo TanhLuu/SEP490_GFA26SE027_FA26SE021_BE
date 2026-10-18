@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BizConnect.PlatformTenant.API.Controllers;
 
-/// <summary>Business owners' support channel to the platform; IAM confirms the company owner for every request.</summary>
+/// <summary>Business owners' support channel to the platform or a related association; IAM confirms the company owner for every request.</summary>
 [ApiController]
 [Route("api/companies/{companyId:guid}/support-requests")]
 [Authorize(Policy = AuthorizationPolicies.Authenticated)]
@@ -17,6 +17,9 @@ public sealed class CompanySupportRequestsController(CompanySupportService suppo
     [HttpGet]
     public Task<PagedResponse<SupportRequestListItemResponse>> List(Guid companyId, CancellationToken ct, int page = 1, int pageSize = 20) =>
         support.ListAsync(companyId, page, pageSize, ct);
+
+    [HttpGet("recipients")]
+    public Task<IReadOnlyList<SupportRecipient>> Recipients(Guid companyId, CancellationToken ct) => support.RecipientsAsync(companyId, ct);
 
     [HttpPost]
     [ProducesResponseType(typeof(SupportRequestResponse), StatusCodes.Status201Created)]

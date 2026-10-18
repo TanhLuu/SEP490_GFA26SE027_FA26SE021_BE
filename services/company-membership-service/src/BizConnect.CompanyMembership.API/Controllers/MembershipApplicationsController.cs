@@ -45,7 +45,7 @@ public sealed class MembershipApplicationsController(IMediator mediator) : Contr
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AssociationMembershipApplicationsController(IMediator mediator, MembershipDisplayReader names) : ControllerBase
 {
-    [HttpPost("{applicationId:guid}/approve")] public Task<MembershipApprovalResult> Approve(Guid tenantId, Guid applicationId, MembershipApprovalInput input, CancellationToken ct)
+    [HttpPost("{applicationId:guid}/approve")] public Task<MembershipApprovalResult> Approve(Guid tenantId, Guid applicationId, VersionCommand input, CancellationToken ct)
         => mediator.Send(new ApproveApplicationCommand(tenantId, applicationId, input), ct);
     [HttpGet] public async Task<MembershipPage<MembershipApplicationSummary>> List(Guid tenantId, CancellationToken ct,
         [FromQuery] MembershipApplicationStatus? status = null, [FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)

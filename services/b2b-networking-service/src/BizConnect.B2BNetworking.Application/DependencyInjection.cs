@@ -24,7 +24,6 @@ public static class DependencyInjection
         services.AddScoped<Recommendations.RecommendationMaintenance>();
         services.AddScoped<Meetings.IMeetingParticipantVerifier, Meetings.DeferredMeetingParticipantVerifier>();
         services.AddScoped<Messaging.RealtimeConversationAccess>();
-        services.AddScoped<Messaging.IPrivateMessageAttachmentStore, Messaging.DeferredPrivateMessageAttachmentStore>();
         return services;
     }
 }

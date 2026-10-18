@@ -24,7 +24,7 @@
 - Có thể đăng ký lại sau hủy khi còn thời gian. Dùng registration ID mới; giữ bản ghi và chứng từ cũ. Chỉ mục unique chỉ áp dụng các đăng ký khác CANCELLED.
 - Worker tự đóng đăng ký ở hạn chót/thời điểm bắt đầu; CLOSED khác COMPLETED. Chỉ hoàn tất sau giờ kết thúc và sau khi xử lý hết đăng ký còn chờ thanh toán.
 - AA xem tên người đăng ký, doanh nghiệp, trạng thái đăng ký và điểm danh. API danh sách đăng ký/điểm danh bổ sung `companyName`, `accountName`; thiếu tên hiển thị thông báo phù hợp, không dùng ID làm tên.
-- Giữ QR tự quét, QR cá nhân, điểm danh thủ công/ngoại tuyến. Người tham dự phải có đăng ký CONFIRMED; kiểm tra thời gian, đúng sự kiện và chống trùng.
+- Hội viên dùng camera Mobile quét QR của sự kiện; Web hiển thị hướng dẫn và kết quả. Không phát QR cá nhân cho người tham dự. Giữ điểm danh thủ công/ngoại tuyến cho nhân sự có quyền. Người tham dự phải có đăng ký CONFIRMED; kiểm tra thời gian, đúng sự kiện và chống trùng.
 - Phạm vi chỉ còn `MEMBERS_ONLY`, `PUBLIC`. Trạng thái đăng ký chỉ còn `PENDING_PAYMENT`, `CONFIRMED`, `WAITLISTED`, `CANCELLED`. `REJECTED` của thao tác đồng bộ điểm danh ngoại tuyến vẫn là một kết quả hợp lệ riêng, không phải trạng thái đăng ký.
 
 ## API nội bộ mới

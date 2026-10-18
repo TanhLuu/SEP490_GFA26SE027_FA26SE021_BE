@@ -21,7 +21,7 @@ public sealed class PostgreSqlConcurrencyTests
     [Trait("Category", "Critical")]
     public async Task Initial_plan_selection_concurrent_requests_create_one_subscription_and_invoice_request()
     {
-        using var provider = new PostgreSqlTestScope();
+
         var gate = new LockGate();
         await using var factory = new PlatformTenantWebApplicationFactory(true, gate);
         var now = new DateTimeOffset(2027, 8, 1, 9, 0, 0, TimeSpan.Zero);
@@ -74,7 +74,7 @@ public sealed class PostgreSqlConcurrencyTests
         private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly ConcurrentBag<string> _executed = [];
         public void Arm() => _armed = true;
-        private bool Matches(DbCommand command) => _armed && command.CommandText.Contains("FROM association_registrations", StringComparison.OrdinalIgnoreCase) && command.CommandText.Contains("FOR UPDATE", StringComparison.OrdinalIgnoreCase);
+        private bool Matches(DbCommand command) => _armed && command.CommandText.Contains("FROM tenants", StringComparison.OrdinalIgnoreCase) && command.CommandText.Contains("FOR UPDATE", StringComparison.OrdinalIgnoreCase);
         public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
         {
             if (Matches(command) && Interlocked.Increment(ref _arrivals) <= 2)

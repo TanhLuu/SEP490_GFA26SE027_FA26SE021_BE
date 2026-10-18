@@ -43,10 +43,8 @@ public static class DependencyInjection
         services.AddScoped<Application.Messaging.IMessagingUnitOfWork, MessagingUnitOfWork>();
         services.AddScoped<Application.Meetings.IMeetingRepository, MeetingRepository>();
         services.AddScoped<Application.Meetings.IMeetingUnitOfWork, MeetingUnitOfWork>();
-        services.AddScoped<Application.Outcomes.IOutcomeRepository, OutcomeRepository>();
-        services.AddScoped<Application.Outcomes.IOutcomeUnitOfWork, OutcomeAndCardUnitOfWork>();
         services.AddScoped<Application.BusinessCards.IBusinessCardRepository, BusinessCardRepository>();
-        services.AddScoped<Application.BusinessCards.IBusinessCardUnitOfWork, OutcomeAndCardUnitOfWork>();
+        services.AddScoped<Application.BusinessCards.IBusinessCardUnitOfWork, BusinessCardUnitOfWork>();
         services.AddScoped<Application.Matching.IMatchingContextRepository, MatchingContextRepository>();
         services.AddSingleton<Matching.IAiCandidateSyncStore, Matching.DbAiCandidateSyncStore>();
         services.AddHttpClient<Application.Matching.IB2BMatchingAiClient, Matching.AiB2BMatchingClient>(client => client.Timeout = TimeSpan.FromSeconds(15))
@@ -63,6 +61,7 @@ public static class DependencyInjection
         var messagingLimits = configuration.GetSection("Messaging").Get<Application.Messaging.MessagingLimits>() ?? new();
         messagingLimits.Validate();
         services.AddSingleton(messagingLimits);
+        services.AddScoped<Application.Messaging.IPrivateMessageAttachmentStore, Messaging.PrivateMessageAttachmentStore>();
         services.AddSignalR(options => { options.EnableDetailedErrors = false; options.MaximumReceiveMessageSize = 4096; });
         services.AddScoped<Application.Messaging.IRealtimeMessagePublisher, Realtime.SignalRMessagePublisher>();
         services.AddScoped<Application.Messaging.IRealtimeDeliveryDiagnostics, Realtime.RealtimeDeliveryDiagnostics>();

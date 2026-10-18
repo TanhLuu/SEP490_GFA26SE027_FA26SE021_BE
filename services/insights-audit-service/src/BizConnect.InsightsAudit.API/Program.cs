@@ -16,6 +16,7 @@ builder.Services.AddControllers().AddJsonOptions(o=>o.JsonSerializerOptions.Unma
 builder.Services.AddApplication();builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddTrustedAuthentication();builder.Services.AddHostedService<ExportWorker>();builder.Services.AddHostedService<OwnerSyncWorker>();builder.Services.AddHostedService<EngagementAutomationWorker>();builder.Services.AddHostedService<EngagementNarrativeWorker>();
 builder.Services.AddHealthChecks().AddCheck<DatabaseReadiness>("owned_database",tags:["ready"]);
+builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 var app=builder.Build();
 app.UseForwardedHeaders();
 if(args.Contains("database-migrate",StringComparer.Ordinal)) {

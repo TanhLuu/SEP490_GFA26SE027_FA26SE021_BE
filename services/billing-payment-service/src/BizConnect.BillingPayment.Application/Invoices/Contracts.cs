@@ -23,7 +23,7 @@ public sealed class MembershipFeeInvoiceRequestV1
 public sealed record InvoiceResultV1(Guid InvoiceId, string InvoiceNumber, Guid TenantId, InvoiceSourceType SourceType, Guid SourceId,
     PayerType PayerType, Guid PayerId, PayeeType PayeeType, Guid? PayeeId, decimal Subtotal, decimal TotalAmount,
     decimal PaidAmount, InvoiceStatus Status, DateTimeOffset? IssuedAt, DateTimeOffset? DueAt, long Version,
-    decimal DiscountAmount = 0, string? DiscountDescription = null);
+    decimal DiscountAmount = 0, string? DiscountDescription = null, DateTimeOffset? PaidAt = null);
 public sealed record MembershipFeeInvoiceOutcome(bool Created, InvoiceResultV1 Invoice);
 // Immutable Platform price snapshot, accepted only from its independently authenticated service.
 public sealed record PlatformSubscriptionInvoiceRequestV1(Guid SubscriptionId, Guid TenantId, Guid PlanVersionId,
@@ -40,13 +40,14 @@ public sealed class InvoiceQuery
     public PayerType? PayerType { get; init; }
     public Guid? PayerId { get; init; }
     public InvoiceStatus? Status { get; init; }
+    public DateOnly? PaidFromDate { get; init; }
+    public DateOnly? PaidToDate { get; init; }
     public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 20;
 }
 public sealed class InvoiceAction
 {
     public long? Version { get; init; }
-    public string? Reason { get; init; }
 }
 // An adapter must VERIFY the trusted service and any tenant restriction before constructing this value.
 // This is an internal port, not a new token format or a caller-controlled HTTP DTO.

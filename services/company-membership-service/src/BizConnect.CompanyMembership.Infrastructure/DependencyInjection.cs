@@ -17,6 +17,8 @@ public static class DependencyInjection
         services.AddSingleton(new Application.Business.MembershipBenefitClock(TimeZoneInfo.FindSystemTimeZoneById(
             configuration["MembershipBenefits:TimeZone"] ?? throw new InvalidOperationException("MembershipBenefits:TimeZone must be configured."))));
         services.AddHostedService<Business.MembershipTermExpiryWorker>();
+        services.AddHostedService<Business.PackagePurchaseOverdueWorker>();
+        services.AddHostedService<Business.PackagePaymentSynchronizationWorker>();
         services.AddScoped<Application.Business.MembershipQuotaGuard>();
         services.AddScoped<Application.Business.IPlatformMembershipQuota>(provider =>
             new Business.PlatformMembershipQuotaClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })

@@ -15,7 +15,7 @@ builder.Services.AddSwaggerGen(options =>
     options.SchemaFilter<BizConnect.B2BNetworking.API.NetworkingSchemaFilter>();
     options.SchemaFilter<BizConnect.B2BNetworking.API.MessagingSchemaFilter>();
     options.SchemaFilter<BizConnect.B2BNetworking.API.MeetingSchemaFilter>();
-    options.SchemaFilter<BizConnect.B2BNetworking.API.OutcomeAndCardSchemaFilter>();
+    options.SchemaFilter<BizConnect.B2BNetworking.API.BusinessCardSchemaFilter>();
     options.SchemaFilter<BizConnect.B2BNetworking.API.MatchingSchemaFilter>();
     options.OperationFilter<BizConnect.B2BNetworking.API.MatchingOperationFilter>();
     options.OperationFilter<BizConnect.B2BNetworking.API.PaginationOperationFilter>();
@@ -41,6 +41,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.B2BNetworking.API.GrpcServices.GrpcFaultInterceptor>());
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,BizConnect.B2BNetworking.API.Security.InsightsReadAuthentication>("InsightsRead",_=>{});
+builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 var app = builder.Build();
 
 app.Use(async (context, next) =>

@@ -10,7 +10,7 @@ public sealed class MembershipLifecycleTests
     private readonly Store store = new();
     private readonly Actor actor = new();
     private readonly Policy policy = new();
-    private MembershipLifecycleService Service => new(store, actor, TimeProvider.System, new(store, policy));
+    private MembershipLifecycleService Service => new(store, actor, TimeProvider.System, new(store, policy), new(store, TimeProvider.System, new NoBilling()));
     private Membership Member(MembershipStatus status)
     {
         var row = new Membership { MembershipId = Guid.NewGuid(), TenantId = actor.Tenant, CompanyId = actor.Company, Status = status,
@@ -111,6 +111,11 @@ public sealed class MembershipLifecycleTests
         Assert.Null(m.PackageId); Assert.Null(m.BillingInvoiceId); Assert.Null(m.StartsAt); Assert.Null(m.EndsAt);
         Assert.Equal(application.ApplicationId, m.SourceId); Assert.Single(store.Rows.OfType<Membership>());
         Assert.Contains(history, store.Rows); Assert.Contains(store.Rows.OfType<MembershipHistory>(), x => x.EventType == "REJOINED_PENDING_FEE");
+    }
+    private sealed class NoBilling : IBillingMembershipFeeClient
+    {
+        public Task<BillingInvoiceReference> CreateAsync(MembershipFeeInvoiceRequestV1 request, CancellationToken ct) => throw new NotSupportedException();
+        public Task<BillingInvoiceReference?> FindBySourceAsync(Guid tenantId, Guid obligationId, CancellationToken ct) => Task.FromResult<BillingInvoiceReference?>(null);
     }
     private sealed class Policy : IPlatformMembershipQuota
     { public decimal? Limit; public Task<decimal?> LimitAsync(Guid t, CancellationToken ct) => Task.FromResult(Limit); }

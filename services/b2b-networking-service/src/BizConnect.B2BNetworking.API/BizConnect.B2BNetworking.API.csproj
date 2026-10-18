@@ -15,5 +15,10 @@
   <ItemGroup>
     <Protobuf Include="..\..\..\..\contracts\grpc\insights\v1\audit_sync.proto" GrpcServices="Server" Link="Protos\audit_sync.proto" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Private user files belong only in their persistent store. -->
+    <Content Remove="App_Data/**" />
+    <None Remove="App_Data/**" />
+  </ItemGroup>
 </Project>
 

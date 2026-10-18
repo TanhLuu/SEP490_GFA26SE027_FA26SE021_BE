@@ -45,7 +45,7 @@ public sealed class AccountOnboardingTests
         public Task<bool> ConsumeAsync(byte[] hash, AccountActionTokenPurpose purpose, DateTimeOffset now, CancellationToken ct) => throw Unexpected();
         public Task InvalidateAsync(Guid id, AccountActionTokenPurpose purpose, DateTimeOffset now, CancellationToken ct) => throw Unexpected();
         public Task<bool> RecentlyIssuedAsync(Guid id, AccountActionTokenPurpose purpose, DateTimeOffset since, CancellationToken ct) => throw Unexpected();
-        public Task RevokeSessionsAsync(Guid id, string reason, DateTimeOffset now, CancellationToken ct) => throw Unexpected();
+        public Task RevokeSessionsAsync(Guid id, DateTimeOffset now, CancellationToken ct) => throw Unexpected();
         public void AddRegistration(Account value, AccountSecurityState state, PasswordCredential credential) => throw Unexpected();
         public void AddToken(AccountActionToken token) => throw Unexpected();
         public void AddEvent(OutboxMessage message) => throw Unexpected();

@@ -5,7 +5,7 @@ namespace BizConnect.PlatformTenant.Application.Abstractions;
 
 public sealed record SupportRequestListItemResponse(Guid SupportRequestId, Guid? TenantId,
     string Category, string Subject, SupportRequestStatus Status, DateTimeOffset CreatedAt, DateTimeOffset? ResolvedAt,
-    Guid? RequesterCompanyId = null);
+    Guid? RequesterCompanyId = null, Guid? RecipientTenantId = null, string? RecipientName = null);
 
 /// <summary>Directory entry for an association open to membership discovery: identity and public display name only.</summary>
 public sealed record AssociationDirectoryItemResponse(Guid TenantId, string DisplayName, string? ShortName);

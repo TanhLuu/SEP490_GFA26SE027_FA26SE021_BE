@@ -5,7 +5,7 @@ public sealed record GetConversationQuery(Guid CompanyId, Guid ConversationId) :
 public sealed record GetConversationByConnectionQuery(Guid CompanyId, Guid ConnectionId) : IRequest<ConversationView>;
 public sealed record GetMessagesQuery(Guid CompanyId, Guid ConversationId, int Page = 1, int PageSize = 20) : IRequest<PagedResult<MessageView>>;
 public sealed record GetUnreadMessageCountQuery(Guid CompanyId) : IRequest<UnreadCountView>;
-public sealed record GetAttachmentAccessQuery(Guid CompanyId, Guid AttachmentId) : IRequest<AttachmentAccess>;
+public sealed record GetAttachmentFileQuery(Guid CompanyId, Guid AttachmentId) : IRequest<AttachmentFile>;
 
 public sealed class GetConversationHandler(ICurrentActor actor, IMessagingRepository repository) : IRequestHandler<GetConversationQuery, ConversationView>
 {
@@ -43,21 +43,16 @@ public sealed class GetUnreadMessageCountHandler(ICurrentActor actor, IMessaging
         return new(await repository.UnreadAsync(r.CompanyId, account, ct));
     }
 }
-public sealed class GetAttachmentAccessHandler(ICurrentActor actor, IMessagingRepository repository,
-    IPrivateMessageAttachmentStore store, MessagingLimits limits, IClock clock) : IRequestHandler<GetAttachmentAccessQuery, AttachmentAccess>
+public sealed class GetAttachmentFileHandler(ICurrentActor actor, IMessagingRepository repository,
+    IPrivateMessageAttachmentStore store) : IRequestHandler<GetAttachmentFileQuery, AttachmentFile>
 {
-    public async Task<AttachmentAccess> Handle(GetAttachmentAccessQuery r, CancellationToken ct)
+    public async Task<AttachmentFile> Handle(GetAttachmentFileQuery r, CancellationToken ct)
     {
         MessagingAuthorization.Owner(actor, r.CompanyId);
         var file = await repository.GetAccessibleAttachmentAsync(r.CompanyId, r.AttachmentId, ct)
             ?? throw new RequestFailure(404, "ATTACHMENT_NOT_FOUND");
-        var maximum = clock.UtcNow.AddSeconds(limits.AccessLifetimeSeconds);
-        var access = await store.GetAccessAsync(new Domain.VerifiedAttachment(file.FileName, file.ObjectKey, file.ContentType,
-            file.FileSizeBytes, file.ChecksumSha256), maximum, ct);
-        if (!access.Url.IsAbsoluteUri || access.Url.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(access.Url.UserInfo) ||
-            access.ExpiresAt <= clock.UtcNow || access.ExpiresAt > maximum)
-            throw new RequestFailure(503, "PRIVATE_ATTACHMENT_ACCESS_UNAVAILABLE");
-        return access;
+        var stream = await store.OpenAsync(new Domain.VerifiedAttachment(file.FileName, file.ObjectKey, file.ContentType,
+            file.FileSizeBytes, file.ChecksumSha256), ct);
+        return new(stream, file.FileName, file.ContentType);
     }
 }
-

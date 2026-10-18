@@ -265,7 +265,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Postgres_MeetingAndOutcomeConcurrency_AreSafe()
+    public async Task Postgres_MeetingConcurrency_AreSafe()
     {
         // Meeting: Participant Confirmation And Version Races Preserve Committed History
         {
@@ -298,22 +298,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
             }
             await using (var db = database.Context()) { Assert.Equal(2, (await db.Meetings.SingleAsync()).Version); Assert.Equal(2, await db.MeetingHistories.CountAsync()); Assert.Equal(2, await db.Outbox.CountAsync()); }
         }
-        // Outcome Confirmation: Duplicate And Different Company Responses And Multiple Outcomes
-        {
-            await using var database = await fixture.DatabaseAsync(); var w = await Seed(database, true);
-            var outcome = ConnectionOutcome.Report(w.Connection.ConnectionId, w.A, "FOLLOW_UP", null, Now);
-            await using (var db = database.Context())
-            {
-                db.ConnectionOutcomes.Add(outcome); db.ConnectionOutcomes.Add(ConnectionOutcome.Report(w.Connection.ConnectionId, w.B, "OTHER", null, Now)); await db.SaveChangesAsync();
-            }
-            var gate = new SaveRaceGate(); await using var f = Factory(database, w, gate); using var b = Client(f, w.B, w.AccountB); using var a = Client(f, w.A, w.AccountA);
-            var path = $"/outcomes/{outcome.ConnectionOutcomeId}/responses";
-            await Race(gate, b.PostAsJsonAsync(Root(w.B) + path, new { status = "CONFIRMED" }), b.PostAsJsonAsync(Root(w.B) + path, new { status = "ACKNOWLEDGED" }), HttpStatusCode.Created);
-            using (var other = await a.PostAsJsonAsync(Root(w.A) + path, new { status = "ACKNOWLEDGED" })) Assert.Equal(HttpStatusCode.Created, other.StatusCode);
-            await using var read = database.Context(); Assert.Equal(2, await read.ConnectionOutcomes.CountAsync());
-            var confirmations = await read.OutcomeConfirmations.ToListAsync(); Assert.Equal(2, confirmations.Count); Assert.Equal(2, confirmations.Select(x => x.CompanyId).Distinct().Count());
-            Assert.Equal(2, await read.Outbox.CountAsync());
-        }
+
     }
 
     [Fact]
@@ -335,7 +320,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
             // Actual hash bytes, duplicate write and sanitized Application mapping, followed by a fresh verification read.
             await using (var duplicate = database.Context())
             {
-                var uow = new OutcomeAndCardUnitOfWork(duplicate);
+                var uow = new BusinessCardUnitOfWork(duplicate);
                 var error = await Assert.ThrowsAsync<RequestFailure>(() => uow.ExecuteAsync(ct =>
                 {
                     duplicate.BusinessCards.Add(BusinessCard.Issue(w.A, w.AccountA, "Duplicate", null, BusinessCardTokens.Hash(card.QrToken), Now, null)); return Task.FromResult(true);
@@ -351,7 +336,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
             Assert.DoesNotContain(columns, x => x[0] is "QrToken" or "PlaintextToken");
             await using (var db = database.Context()) { Assert.Equal(1, await db.BusinessCards.CountAsync()); }
         }
-        // Jsonb Timestamptz: Real Roundtrip And Meeting Outcome Card Outbox Atomicity
+        // Jsonb Timestamptz: Real Roundtrip And Meeting Card Outbox Atomicity
         {
             await using var database = await fixture.DatabaseAsync(); var w = await Seed(database, true);
             const string payload = """{"object":{"enabled":true},"values":[1,2],"number":7.5,"name":"verification"}""";
@@ -385,15 +370,13 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
                     invitedParticipants = new[] { new { companyId = w.B, accountId = w.AccountB } }
                 });
                 Assert.Equal(HttpStatusCode.InternalServerError, meeting.StatusCode);
-                using var outcome = await a.PostAsJsonAsync($"{Root(w.A)}/connections/{w.Connection.ConnectionId}/outcomes", new { outcomeType = "OTHER" });
-                Assert.Equal(HttpStatusCode.InternalServerError, outcome.StatusCode);
                 using var card = await a.PostAsJsonAsync(Root(w.A) + "/business-cards", new { displayName = "Verification owner" });
                 Assert.Equal(HttpStatusCode.InternalServerError, card.StatusCode);
             }
             await using (var db = database.Context())
             {
                 Assert.Empty(await db.Meetings.ToListAsync()); Assert.Empty(await db.MeetingParticipants.ToListAsync()); Assert.Empty(await db.MeetingHistories.ToListAsync());
-                Assert.Empty(await db.ConnectionOutcomes.ToListAsync()); Assert.Empty(await db.BusinessCards.ToListAsync());
+                Assert.Empty(await db.BusinessCards.ToListAsync());
                 Assert.Equal(1, await db.Outbox.CountAsync()); Assert.Equal(1, await db.Inbox.CountAsync()); Assert.Equal("PENDING", (await db.Outbox.SingleAsync()).Status);
             }
         }

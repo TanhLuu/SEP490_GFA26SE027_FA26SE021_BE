@@ -111,11 +111,6 @@ public sealed class Connection
             if (Status != "PENDING" || company != RequestedByCompanyId)
                 throw new NetworkingRuleViolation("CONNECTION_REQUESTER_REQUIRED");
         }
-        else if (next == "CLOSED" && Status == "BLOCKED")
-        {
-            if (BlockedByCompanyId != company) throw new NetworkingRuleViolation("CONNECTION_BLOCKER_REQUIRED");
-            BlockedByCompanyId = null;
-        }
         else if (next == "CLOSED")
         {
             if (Status != "CONNECTED") throw new NetworkingRuleViolation("CONNECTION_STATE_CONFLICT", true);
@@ -129,6 +124,17 @@ public sealed class Connection
         if (next == "CONNECTED") ConnectedAt ??= now.ToUniversalTime();
         if (next is "CLOSED" or "CANCELLED" or "DECLINED" or "BLOCKED") ClosedAt = now.ToUniversalTime();
         if (next == "BLOCKED") BlockedByCompanyId = company;
+        Version = checked(Version + 1);
+    }
+    public void Unblock(Guid company, long expectedVersion, DateTimeOffset now)
+    {
+        if (!Pair.Contains(company)) throw new NetworkingRuleViolation("CONNECTION_PARTICIPANT_REQUIRED");
+        if (Status != "BLOCKED") throw new NetworkingRuleViolation("CONNECTION_STATE_CONFLICT", true);
+        if (BlockedByCompanyId != company) throw new NetworkingRuleViolation("CONNECTION_BLOCKER_REQUIRED");
+        if (expectedVersion < 0 || expectedVersion != Version) throw new NetworkingRuleViolation("CONNECTION_VERSION_CONFLICT", true);
+        Status = "CLOSED";
+        BlockedByCompanyId = null;
+        ClosedAt = now.ToUniversalTime();
         Version = checked(Version + 1);
     }
     public void RequestAgain(Guid requester, DateTimeOffset now, TimeSpan cooldown)

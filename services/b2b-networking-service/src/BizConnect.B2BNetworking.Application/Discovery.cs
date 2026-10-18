@@ -19,7 +19,8 @@ public sealed record Pagination(int Page = 1, int PageSize = 20)
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
 public sealed record IndustryView(Guid IndustryId, string IndustryName);
 public sealed record CompanyView(Guid CompanyId, string DisplayName, string? Description,
-    string? LogoObjectKey, IReadOnlyList<IndustryView> Industries);
+    string? LogoObjectKey, IReadOnlyList<IndustryView> Industries, CompanyConnectionView? Connection = null);
+public sealed record CompanyConnectionView(Guid ConnectionId, string Status, bool IsIncoming);
 public sealed record DirectoryAccess(Guid TenantId, Guid? CompanyId);
 
 public interface ICompanyDirectoryRepository

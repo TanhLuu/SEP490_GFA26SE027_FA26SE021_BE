@@ -6,7 +6,6 @@ using BizConnect.PlatformTenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +15,7 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class AuditIpTests
 {
     private sealed class Actor(Guid id, string? ip) : ICurrentAccount
@@ -30,19 +30,17 @@ public sealed class AuditIpTests
         public bool HasPermission(string permission) => false;
     }
 
-    [Theory]
+    [PostgreSqlTheory]
     [InlineData(true, "::ffff:203.0.113.5", "203.0.113.5")]
     [InlineData(true, "2001:db8::42", "2001:db8::42")]
     [InlineData(false, "203.0.113.5", null)]
     [InlineData(true, null, null)]
     public async Task HistoryPersistsOnlyOriginatingActorsIpAndExposesItInEvidence(bool matchingActor, string? ip, string? expected)
     {
-        await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        using var database = new PostgreSqlTestDatabase();
         var actorId = Guid.NewGuid();
         await using var db = new PlatformTenantDbContext(new DbContextOptionsBuilder<PlatformTenantDbContext>()
-            .UseSqlite(connection).Options, new Actor(actorId, ip));
-        await db.Database.EnsureCreatedAsync();
+            .UseNpgsql(database.ConnectionString).Options, new Actor(actorId, ip));
         var tenant = Tenant.CreatePending(Guid.NewGuid(), "AUDIT-IP", "Audit IP", matchingActor ? actorId : Guid.NewGuid(), DateTimeOffset.UtcNow);
         db.Tenants.Add(tenant);
         await db.SaveChangesAsync();

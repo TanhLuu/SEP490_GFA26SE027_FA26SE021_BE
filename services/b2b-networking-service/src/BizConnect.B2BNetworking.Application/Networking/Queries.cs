@@ -5,8 +5,7 @@ namespace BizConnect.B2BNetworking.Application.Networking;
 public sealed record GetIntroductionQuery(Guid CompanyId, Guid IntroductionId) : IRequest<IntroductionView>;
 public sealed record GetIntroductionsQuery(Guid CompanyId, string? Status = null, int Page = 1, int PageSize = 20) : IRequest<PagedResult<IntroductionView>>;
 public sealed record GetConnectionQuery(Guid CompanyId, Guid ConnectionId, int ContextPage = 1, int ContextPageSize = 20) : IRequest<ConnectionDetailView>;
-public sealed record GetConnectionsQuery(Guid CompanyId, string? Status = null, int Page = 1, int PageSize = 20, string? Direction = null) : IRequest<PagedResult<ConnectionView>>;
-public sealed record GetConnectionHistoryQuery(Guid CompanyId, Guid ConnectionId, int Page = 1, int PageSize = 20) : IRequest<PagedResult<ConnectionHistoryView>>;
+public sealed record GetConnectionsQuery(Guid CompanyId, string? Status = null, int Page = 1, int PageSize = 20, string? Direction = null, string? Keyword = null, Guid? TenantId = null, bool Messaging = false) : IRequest<PagedResult<ConnectionView>>;
 public sealed record GetB2BInteractionHistoryQuery(Guid CompanyId, int Page = 1, int PageSize = 20) : IRequest<PagedResult<InteractionView>>;
 
 public static class NetworkingQueryPolicy
@@ -15,7 +14,7 @@ public static class NetworkingQueryPolicy
     {
         NetworkingExecution.Owner(actor, company);
         _ = new Pagination(page, size).Offset;
-        if (status is not null && !(introductions ? NetworkingPolicy.IntroductionStatuses : NetworkingPolicy.ConnectionStatuses).Contains(status))
+        if (status is not null && !(introductions ? NetworkingPolicy.IntroductionStatuses : ConnectionPrivacy.ReadStatuses).Contains(status))
             throw new RequestFailure(400, "INVALID_NETWORKING_FILTER");
     }
 }
@@ -49,15 +48,9 @@ public sealed class GetConnectionsHandler(ICurrentActor actor, INetworkingReposi
     {
         NetworkingQueryPolicy.Validate(actor, r.CompanyId, r.Page, r.PageSize, r.Status);
         if (r.Direction is not (null or "INCOMING" or "OUTGOING")) throw new RequestFailure(400, "INVALID_CONNECTION_DIRECTION");
-        return repository.ListConnectionsAsync(r.CompanyId, r.Status, r.Page, r.PageSize, ct, r.Direction);
-    }
-}
-public sealed class GetConnectionHistoryHandler(ICurrentActor actor, INetworkingRepository repository) : IRequestHandler<GetConnectionHistoryQuery, PagedResult<ConnectionHistoryView>>
-{
-    public async Task<PagedResult<ConnectionHistoryView>> Handle(GetConnectionHistoryQuery r, CancellationToken ct)
-    {
-        NetworkingQueryPolicy.Validate(actor, r.CompanyId, r.Page, r.PageSize);
-        return await repository.HistoryAsync(r.CompanyId, r.ConnectionId, r.Page, r.PageSize, ct) ?? throw new RequestFailure(404, "CONNECTION_NOT_FOUND");
+        if (r.TenantId == Guid.Empty || r.Keyword?.Trim().Length > 200 || r.Messaging && (r.Status is not null || r.Direction is not null))
+            throw new RequestFailure(400, "INVALID_NETWORKING_FILTER");
+        return repository.ListConnectionsAsync(r.CompanyId, r.Status, r.Page, r.PageSize, ct, r.Direction, r.Keyword, r.TenantId, r.Messaging);
     }
 }
 public sealed class GetB2BInteractionHistoryHandler(ICurrentActor actor, INetworkingRepository repository) : IRequestHandler<GetB2BInteractionHistoryQuery, PagedResult<InteractionView>>

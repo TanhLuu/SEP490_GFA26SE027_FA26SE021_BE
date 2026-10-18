@@ -8,7 +8,7 @@ public sealed class RiskWorkflows
         new InvoiceRulesTests().PartyAndSnapshotRules_EnforceAllThreeProductFlowsAndServerTotals();
         new InvoiceRulesTests().Lifecycle_AllowsOnlyApprovedTransitionsAndProtectsIssuedSnapshots();
         new InvoiceRulesTests().TimestampAndServiceScope_AreExplicitAndDoNotDependOnCallerHeaders();
-        new PaymentPolicyTests().Collection_UsesRemainingAmountAndRejectsClosedFractionalAndUnsupportedAmounts();
+        new PaymentPolicyTests().Collection_RequiresFullUnpaidInvoiceAndRejectsClosedFractionalAndUnsupportedAmounts();
         new PaymentPolicyTests().PaymentAuthority_IsVerifiedPayerOrScopedReaderNeverCustomOrSpoofedTenant();
     }
     [Fact] public async System.Threading.Tasks.Task U2_ChargeRulePolicy()

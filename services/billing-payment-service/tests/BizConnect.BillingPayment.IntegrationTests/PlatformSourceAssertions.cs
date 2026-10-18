@@ -26,7 +26,7 @@ public sealed class PlatformSourceAssertions(PostgreSqlFixture fixture)
         using var tenantAdmin = api.Client("aa-a");
         Assert.Equal(HttpStatusCode.Forbidden, (await tenantAdmin.PostAsJsonAsync(
             $"/api/billing/invoices/{createdInvoice.GetProperty("invoiceId").GetGuid()}/void?tenantId={request.tenantId}",
-            new { version = createdInvoice.GetProperty("version").GetInt64(), reason = "Attempted Platform source edit" })).StatusCode);
+            new { version = createdInvoice.GetProperty("version").GetInt64() })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await permitted.PostAsJsonAsync(route, request)).StatusCode);
         var changed = new { request.subscriptionId, request.tenantId, request.planVersionId, amount = 1, request.billingPeriod, request.operation, request.dueAt };
         Assert.Equal(HttpStatusCode.Conflict, (await permitted.PostAsJsonAsync(route, changed)).StatusCode);

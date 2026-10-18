@@ -40,6 +40,10 @@ public sealed class TenantSubscriptionsController(IMediator mediator) : Controll
         return CreatedAtAction(nameof(GetById), new { tenantId, subscriptionId = result.Subscription.SubscriptionId }, result);
     }
 
+    [HttpPost("{subscriptionId:guid}/reconcile")]
+    public async Task<ActionResult<SubscriptionResponse>> Reconcile(Guid tenantId, Guid subscriptionId, CancellationToken ct) =>
+        Ok(await mediator.Send(new CQRS.TenantSubscriptions.Commands.Reconcile.ReconcileCommand(tenantId, subscriptionId), ct));
+
     [HttpPost("{subscriptionId:guid}/cancel")]
     public async Task<ActionResult<SubscriptionResponse>> Cancel(Guid tenantId, Guid subscriptionId, CancelSubscriptionRequest request, CancellationToken ct) =>
         Ok(await mediator.Send(new CQRS.TenantSubscriptions.Commands.Cancel.CancelCommand(tenantId, subscriptionId, request), ct));

@@ -76,7 +76,7 @@ public sealed class AiAssistantQuotaTests
         var actor = new MembershipBenefitTests.Actor();
         var catalog = new MembershipCatalogService(f.Store, actor, TimeProvider.System, new Tenant(),
             new MembershipPromotionService(f.Store, actor, TimeProvider.System));
-        await catalog.WritePackageAsync(f.Tenant, package.PackageId, new() { Code = "PLAN", Name = "After", Price = 100,
+        await catalog.WritePackageAsync(f.Tenant, package.PackageId, new() { Code = "PLAN", Name = "After", Price = 100000,
             BillingCycle = "MONTHLY", BenefitLimits = [new("AI_ASSISTANT_QUESTION", true, 5)] }, default);
         Assert.Equal(1, old.LimitValue); Assert.Equal(5, f.Store.Rows.OfType<MembershipPackageVersionBenefit>().Single(x => x.PackageVersionId == package.CurrentVersionId).LimitValue);
         Assert.Equal(old.PackageVersionId, term.PackageVersionId);

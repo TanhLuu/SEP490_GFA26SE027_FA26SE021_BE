@@ -63,14 +63,17 @@ public sealed class AdminTenantSetup(PlatformTenantDbContext db, ICurrentAccount
         if (!actor.IsAuthenticated || actor.AccountId is null) throw new ForbiddenException("Authentication required.");
         if (planVersionId == Guid.Empty) throw new ApplicationValidationException("PlanVersionId is required.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var registration = await db.AssociationRegistrations.FromSqlInterpolated(
-            $"SELECT * FROM association_registrations WHERE association_registration_id = {registrationId} FOR UPDATE").SingleOrDefaultAsync(ct);
+        var registration = await db.AssociationRegistrations.AsNoTracking().SingleOrDefaultAsync(r => r.AssociationRegistrationId == registrationId, ct);
         if (registration is null || registration.SubmittedByAccountId != actor.AccountId) throw new NotFoundException("Association was not found.");
         if (registration.Status != AssociationRegistrationStatus.ESTABLISHED || registration.ApprovedTenantId is not { } tenantId)
             throw new ConflictException("Association must have been created by Super Admin.");
         var tenant = await db.Tenants.FromSqlInterpolated($"SELECT * FROM tenants WHERE tenant_id = {tenantId} FOR UPDATE").SingleAsync(ct);
         if (tenant.Status != TenantStatus.PENDING) throw new ConflictException("Initial plan selection requires a pending tenant.");
-        var prior = await db.TenantSubscriptions.SingleOrDefaultAsync(s => s.TenantId == tenantId && s.Operation == SubscriptionOperation.INITIAL, ct);
+        registration = await db.AssociationRegistrations.FromSqlInterpolated(
+            $"SELECT * FROM association_registrations WHERE association_registration_id = {registrationId} FOR UPDATE").SingleAsync(ct);
+        if (registration.SubmittedByAccountId != actor.AccountId || registration.ApprovedTenantId != tenantId || registration.Status != AssociationRegistrationStatus.ESTABLISHED)
+            throw new ConflictException("Association assignment changed.");
+        var prior = await db.TenantSubscriptions.SingleOrDefaultAsync(s => s.TenantId == tenantId && s.Operation == SubscriptionOperation.INITIAL && s.Status != TenantSubscriptionStatus.CANCELLED, ct);
         if (prior is not null)
         {
             if (prior.PlanVersionId != planVersionId) throw new ConflictException("An initial plan has already been selected.");

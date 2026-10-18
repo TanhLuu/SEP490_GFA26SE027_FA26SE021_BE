@@ -122,7 +122,7 @@ public sealed class AccountLifecycleService(
                 throw new IamException("INVALID_ACTION_TOKEN");
             if (!await store.ConsumeAsync(hash, AccountActionTokenPurpose.PASSWORD_RESET, now, cancel))
                 throw new IamException("INVALID_ACTION_TOKEN");
-            await ReplacePasswordAsync(account, request.NewPassword, "PASSWORD_RESET", "PasswordResetCompleted", now, cancel);
+            await ReplacePasswordAsync(account, request.NewPassword, "PasswordResetCompleted", now, cancel);
             return true;
         }, ct);
     }
@@ -143,15 +143,15 @@ public sealed class AccountLifecycleService(
                 throw new IamException("CURRENT_PASSWORD_INVALID");
             if (passwords.Verify(credential.PasswordHash, request.NewPassword) != PasswordVerification.Failed)
                 throw new IamException("PASSWORD_UNCHANGED");
-            await ReplacePasswordAsync(account, request.NewPassword, "PASSWORD_CHANGED", "PasswordChanged", time.GetUtcNow(), cancel);
+            await ReplacePasswordAsync(account, request.NewPassword, "PasswordChanged", time.GetUtcNow(), cancel);
             return true;
         }, ct);
     }
 
     internal Task CompleteInitialPasswordAsync(Account account, string password, DateTimeOffset now, CancellationToken ct)
-        => ReplacePasswordAsync(account, password, "INITIAL_PASSWORD_CHANGED", "PasswordChanged", now, ct);
+        => ReplacePasswordAsync(account, password, "PasswordChanged", now, ct);
 
-    private async Task ReplacePasswordAsync(Account account, string password, string reason, string eventType,
+    private async Task ReplacePasswordAsync(Account account, string password, string eventType,
         DateTimeOffset now, CancellationToken ct)
     {
         var credential = await store.CredentialAsync(account.AccountId, ct)
@@ -166,7 +166,7 @@ public sealed class AccountLifecycleService(
         state.SecurityStamp = Guid.NewGuid();
         state.UpdatedAt = account.UpdatedAt = now;
         await store.InvalidateAsync(account.AccountId, AccountActionTokenPurpose.PASSWORD_RESET, now, ct);
-        await store.RevokeSessionsAsync(account.AccountId, reason, now, ct);
+        await store.RevokeSessionsAsync(account.AccountId, now, ct);
         Event(eventType, account.AccountId, now);
     }
 

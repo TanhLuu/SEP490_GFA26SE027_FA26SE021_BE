@@ -17,7 +17,7 @@ public sealed class MerchantConfigurationInput
 }
 public sealed record MerchantConfigurationView(Guid PaymentChannelId, string? MerchantId, bool CredentialConfigured,
     Guid? Version, Guid? TenantPaymentConfigurationId, DateTimeOffset? UpdatedAt, string? WebhookStatus = null,
-    MerchantReceivingConfiguration? TenantConfiguration = null, MerchantReceivingConfiguration? ReceivingConfiguration = null);
+    MerchantReceivingConfiguration? TenantConfiguration = null, MerchantReceivingConfiguration? ReceivingConfiguration = null, bool SharedWithOtherUnits = false);
 public sealed record MerchantReceivingConfiguration(Guid TenantPaymentConfigurationId, string MerchantId, ActiveStatus Status, bool IsDefault);
 public sealed record GetMerchantConfigurationQuery(Guid ChannelId, Guid? TenantId) : IRequest<MerchantConfigurationView>;
 public sealed record SaveMerchantConfigurationCommand(Guid ChannelId, Guid? TenantId, MerchantConfigurationInput Input)
@@ -57,6 +57,7 @@ public interface IMerchantStore
     Task<PaymentChannel?> ChannelAsync(Guid id, CancellationToken ct);
     Task<MerchantCredential?> CurrentAsync(string scopeType, Guid scopeId, Guid channelId, CancellationToken ct);
     Task<MerchantCredential?> CurrentPlatformAsync(PaymentProvider provider, CancellationToken ct);
+    Task<bool> SharedAsync(PaymentProvider provider, string merchant, string scopeType, Guid scopeId, CancellationToken ct);
     Task<MerchantCredential?> FindAsync(Guid id, CancellationToken ct);
     Task<TenantPaymentConfiguration?> ConfigurationAsync(Guid id, Guid tenant, CancellationToken ct);
     Task<TenantPaymentConfiguration?> DefaultForTenantAsync(Guid tenant, CancellationToken ct);
@@ -121,7 +122,9 @@ public sealed class MerchantConfigurationService(IBillingActor actor, IMerchantS
         var receiving = tenant is { } scope ? await store.DefaultForTenantAsync(scope, ct) : null;
         return new(channel, credential?.MerchantId, credential is not null, credential?.MerchantCredentialId,
             credential?.TenantPaymentConfigurationId, credential?.CreatedAt,
-            TenantConfiguration: ReceivingView(current), ReceivingConfiguration: ReceivingView(receiving));
+            TenantConfiguration: ReceivingView(current), ReceivingConfiguration: ReceivingView(receiving),
+            SharedWithOtherUnits: credential is not null && await store.SharedAsync(credential.ProviderCode, credential.MerchantId,
+                credential.ScopeType, credential.ScopeId, ct));
     }
     public async Task<MerchantConfigurationView> Handle(GetMerchantConfigurationQuery request, CancellationToken ct)
     {

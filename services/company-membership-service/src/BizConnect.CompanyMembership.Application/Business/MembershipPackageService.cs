@@ -10,7 +10,16 @@ public sealed class PackagePurchaseInput
 }
 public sealed record PackageSubscriptionView(MembershipPackageSubscription Subscription, MembershipPackageVersion PackageVersion);
 public sealed record PackagePurchaseResult(PackageSubscriptionView Purchase, string InvoiceProvisioningStatus);
-public sealed record PackageCancellationInput(string Reason);
+
+/// <summary>Reasons recorded by the system itself when a pending purchase ends without the business asking.</summary>
+public static class PackageVoidReasons
+{
+    public const string BuyerCancelled = "Doanh nghiệp hủy khoản mua chưa thanh toán";
+    public const string AssociationCancelled = "Hiệp hội hủy khoản mua chưa thanh toán";
+    public const string Overdue = "Quá hạn thanh toán";
+    public const string BillingVoid = "Hóa đơn bị hủy tại hệ thống thanh toán";
+    public const string PurchaseVoidAction = "PACKAGE_PURCHASE_VOID";
+}
 
 public static class PackageTermRules
 {
@@ -100,9 +109,51 @@ public sealed class MembershipPackageService(ICompanyStore store, IBusinessActor
             ?? throw new BusinessException(404, "PACKAGE_SUBSCRIPTION_NOT_FOUND");
         return await ProvisionAsync(member, term, ct);
     }
-    public async Task<PackageSubscriptionView> CancelAsync(Guid company, Guid memberId, Guid subscriptionId, string reason, CancellationToken ct)
+    public async Task<PackageSubscriptionView> CancelAsync(Guid company, Guid memberId, Guid subscriptionId, CancellationToken ct)
     {
         var original = await OwnerAsync(company, memberId, ct);
+        return await CancelCoreAsync(original, subscriptionId, PackageVoidReasons.BuyerCancelled, actor.AccountId, false, ct);
+    }
+    /// <summary>The association cancels a pending purchase of one of its own members (H4); the business is told why.</summary>
+    public async Task<PackageSubscriptionView> AssociationCancelAsync(Guid tenant, Guid memberId, Guid subscriptionId, CancellationToken ct)
+    {
+        await actor.AssociationAsync(tenant, ct);
+        var original = await store.FindAsync<Membership>(x => x.MembershipId == memberId && x.TenantId == tenant, ct)
+            ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
+        return await CancelCoreAsync(original, subscriptionId, PackageVoidReasons.AssociationCancelled, actor.AccountId, true, ct);
+    }
+    /// <summary>
+    /// Ends a purchase left unpaid past its due date, exactly like the business cancelling it. Returns false when it is no
+    /// longer due or PayOS already holds money for it: then the payment flow decides, never this cancellation.
+    /// </summary>
+    public async Task<bool> ExpireOverdueAsync(Guid subscriptionId, CancellationToken ct)
+    {
+        var term = await store.FindAsync<MembershipPackageSubscription>(x => x.SubscriptionId == subscriptionId, ct);
+        if (term is null || term.Status != "PENDING" || term.DueAt > clock.GetUtcNow()) return false;
+        var member = await store.FindAsync<Membership>(x => x.MembershipId == term.MembershipId, ct);
+        if (member is null) return false;
+        if (term.BillingInvoiceId is null && (await ProvisionAsync(member, term, ct)).InvoiceProvisioningStatus != "PROVISIONED")
+        {
+            // Billing never accepted this purchase: nothing can be paid, so it ends here.
+            if (await billing.FindBySourceAsync(member.TenantId, term.SubscriptionId, ct) is not null) return false;
+            return await store.SerializedAsync(member.TenantId, async () =>
+            {
+                var locked = await store.LockMembershipAsync(member.MembershipId, member.TenantId, ct);
+                var current = await store.LockPackageSubscriptionAsync(subscriptionId, ct);
+                if (locked is null || current is null || current.Status != "PENDING" || current.BillingInvoiceId is not null) return false;
+                current.Status = "VOID";
+                Voided(locked, null, PackageVoidReasons.Overdue, true);
+                await store.SaveAsync(ct);
+                return true;
+            }, ct);
+        }
+        try { await CancelCoreAsync(member, subscriptionId, PackageVoidReasons.Overdue, null, true, ct); return true; }
+        catch (BusinessException collected) when (collected.Code is "PACKAGE_PAYMENT_ALREADY_COLLECTED" or "PACKAGE_PURCHASE_NOT_PENDING")
+        { return false; }
+    }
+    private async Task<PackageSubscriptionView> CancelCoreAsync(Membership original, Guid subscriptionId, string reason, Guid? by, bool notify, CancellationToken ct)
+    {
+        var memberId = original.MembershipId; var company = original.CompanyId;
         Rules.Require(!string.IsNullOrWhiteSpace(reason) && reason.Length <= 2000, 400, "CANCELLATION_REASON_REQUIRED");
         var candidate = await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.SubscriptionId == subscriptionId, ct)
             ?? throw new BusinessException(404, "PACKAGE_SUBSCRIPTION_NOT_FOUND");
@@ -128,20 +179,29 @@ public sealed class MembershipPackageService(ICompanyStore store, IBusinessActor
             term.Status = "VOID";
             if (member.Status == MembershipStatus.PENDING_FEE && member.BillingInvoiceId == term.BillingInvoiceId)
             { member.BillingInvoiceId = null; member.UpdatedAt = clock.GetUtcNow(); store.Touch(member); }
-            if (wasPending) store.Add(MembershipBillingRules.History(member, "PACKAGE_VOID", member.Status, actor.AccountId, clock.GetUtcNow(), reason.Trim()));
+            if (wasPending) Voided(member, by, reason.Trim(), notify);
             await store.SaveAsync(ct);
             return new PackageSubscriptionView(term, offer);
         }, ct);
+    }
+    /// <summary>History of a purchase that ended unpaid; the business is told when someone else ended it.</summary>
+    private void Voided(Membership member, Guid? by, string reason, bool notify)
+    {
+        var now = clock.GetUtcNow();
+        store.Add(MembershipBillingRules.History(member, "PACKAGE_VOID", member.Status, by, now, reason));
+        if (notify)
+            store.Add(MembershipBillingRules.Fact(member, MembershipNotifications.StatusChanged, new { member.MembershipId, member.TenantId,
+                member.CompanyId, action = PackageVoidReasons.PurchaseVoidAction, reason, status = member.Status.ToString() }, now));
     }
     public async Task<PackageSubscriptionView> ReconcileAsync(Guid company, Guid memberId, Guid subscriptionId, CancellationToken ct)
     {
         var member = await OwnerAsync(company, memberId, ct);
         var term = await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.SubscriptionId == subscriptionId, ct)
             ?? throw new BusinessException(404, "PACKAGE_SUBSCRIPTION_NOT_FOUND");
-        var invoice = await billing.FindBySourceAsync(member.TenantId, term.SubscriptionId, ct);
-        Rules.Require(invoice is not null && invoice.InvoiceId == term.BillingInvoiceId && invoice.Status == "VOID" &&
-            invoice.PayerId == company && invoice.PayeeId == member.TenantId, 409, "BILLING_VOID_EVIDENCE_REQUIRED");
-        return await CancelAsync(company, memberId, subscriptionId, "Hóa đơn đã được hủy tại hệ thống thanh toán", ct);
+        await new BillingInvoiceStatusHandler(store, clock, billing).ReconcilePurchaseAsync(term.SubscriptionId, ct);
+        var offer = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == term.PackageVersionId, ct)
+            ?? throw new BusinessException(409, "PACKAGE_VERSION_MISSING");
+        return new(term, offer);
     }
     private async Task<PackagePurchaseResult> ProvisionAsync(Membership member, MembershipPackageSubscription term, CancellationToken ct)
     {

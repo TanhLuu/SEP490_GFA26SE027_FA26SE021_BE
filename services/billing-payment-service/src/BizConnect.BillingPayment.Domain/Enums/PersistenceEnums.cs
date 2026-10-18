@@ -7,7 +7,7 @@ public enum ActiveStatus { ACTIVE, INACTIVE }
 public enum PayerType { TENANT, COMPANY }
 public enum PayeeType { PLATFORM, TENANT }
 public enum InvoiceSourceType { PLATFORM_SUBSCRIPTION, MEMBERSHIP_FEE, EVENT_FEE }
-public enum InvoiceStatus { DRAFT, ISSUED, PARTIALLY_PAID, PAID, VOID }
+public enum InvoiceStatus { DRAFT = 0, ISSUED = 1, PAID = 3, VOID = 4 }
 public enum ActorType { SYSTEM, ACCOUNT, PROVIDER }
 public enum PaymentProvider { PAYOS }
 public enum PaymentChannelType { ONLINE_GATEWAY }

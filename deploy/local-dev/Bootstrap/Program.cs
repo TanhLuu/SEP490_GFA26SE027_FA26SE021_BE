@@ -141,6 +141,7 @@ try
     insights.Set("OwnerSync:AllowLocalHttp", "true");
     platform.Set("PlatformIntegration:IamBaseUrl", "https://localhost:5100/");
     platform.Set("PlatformIntegration:BillingBaseUrl", "https://localhost:5600/");
+    platform.Set("PlatformIntegration:CompanyBaseUrl", "https://localhost:5300/");
     platform.Set("PlatformIntegration:Enabled", "true");
     platform.Set("OutboxProcessor:Enabled", "true");
 

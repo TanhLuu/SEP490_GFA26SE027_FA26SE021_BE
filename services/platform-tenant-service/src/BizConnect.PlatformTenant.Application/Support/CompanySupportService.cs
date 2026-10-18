@@ -9,7 +9,7 @@ namespace BizConnect.PlatformTenant.Application.Support;
 /// images as association requests, scoped to the company IAM confirmed for this request instead of a tenant.
 /// </summary>
 public sealed class CompanySupportService(ISupportRepository requests, ISupportConversationRepository conversation,
-    IPlatformListQueries lists, ICurrentAccount account, TimeProvider clock)
+    IPlatformListQueries lists, ICurrentAccount account, TimeProvider clock, ICompanySupportRelations relations, IAssociationSupportInbox inbox)
 {
     private Guid Owner(Guid companyId)
     {
@@ -26,8 +26,18 @@ public sealed class CompanySupportService(ISupportRepository requests, ISupportC
             ?? throw new NotFoundException($"SupportRequest '{requestId}' was not found.");
     }
 
-    public Task<SupportRequestResponse> CreateAsync(Guid companyId, CreateSupportRequest request, CancellationToken ct) =>
-        requests.CreateForCompanyAsync(companyId, Owner(companyId), request, clock.GetUtcNow(), ct);
+    public async Task<IReadOnlyList<SupportRecipient>> RecipientsAsync(Guid companyId, CancellationToken ct)
+    {
+        Owner(companyId);
+        return await inbox.RecipientsAsync(await relations.TenantIdsAsync(companyId, ct), ct);
+    }
+    public async Task<SupportRequestResponse> CreateAsync(Guid companyId, CreateSupportRequest request, CancellationToken ct)
+    {
+        var owner = Owner(companyId);
+        if (request.RecipientTenantId is { } tenant && !(await RecipientsAsync(companyId, ct)).Any(x => x.TenantId == tenant))
+            throw new ForbiddenException("The company has no support relationship with this association.");
+        return await requests.CreateForCompanyAsync(companyId, owner, request, clock.GetUtcNow(), ct);
+    }
 
     public Task<SupportRequestResponse> GetAsync(Guid companyId, Guid requestId, CancellationToken ct) => OwnedAsync(companyId, requestId, ct);
 

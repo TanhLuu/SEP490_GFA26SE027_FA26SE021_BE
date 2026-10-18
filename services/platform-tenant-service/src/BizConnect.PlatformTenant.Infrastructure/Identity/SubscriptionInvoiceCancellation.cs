@@ -14,7 +14,7 @@ public sealed class SubscriptionInvoiceCancellation(PlatformMachineClient billin
             // replay this same invoice; it cannot issue a fresh invoice after cancellation.
             await billing.SendAsync("Billing", HttpMethod.Post, "api/internal/billing/platform-subscription-invoices", source.TenantId,
                 "billing.platform-subscription.create", new { source.SubscriptionId, source.TenantId, source.PlanVersionId,
-                    source.Amount, source.BillingPeriod, source.Operation, DueAt = source.OccurredAt.AddDays(14) }, ct);
+                    source.Amount, source.BillingPeriod, source.Operation, DueAt = SubscriptionPaymentDeadline.DueAt(source.OccurredAt) }, ct);
             var result = await billing.SendAsync("Billing", HttpMethod.Post,
                 $"api/internal/billing/platform-subscription-invoices/by-source/{source.SubscriptionId:D}/cancel?tenantId={source.TenantId:D}",
                 source.TenantId, "billing.platform-subscription.read billing.platform-subscription.cancel",

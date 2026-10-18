@@ -1,4 +1,5 @@
 using BizConnect.B2BNetworking.Domain;
+using System.Text.Json.Serialization;
 using BizConnect.B2BNetworking.Application.BusinessNeeds;
 
 namespace BizConnect.B2BNetworking.Application.Networking;
@@ -29,17 +30,16 @@ public sealed record IntroductionView(Guid IntroductionId, string IntroducerType
 }
 public sealed record ConnectionView(Guid ConnectionId, Guid CompanyAId, Guid CompanyBId,
     Guid RequestedByCompanyId, string Status, DateTimeOffset RequestedAt,
-    DateTimeOffset? ConnectedAt, DateTimeOffset? ClosedAt, long Version, Guid? BlockedByCompanyId = null,
-    string? CompanyAName = null, string? CompanyBName = null)
+    DateTimeOffset? ConnectedAt, DateTimeOffset? ClosedAt, long Version, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? BlockedByCompanyId = null,
+    string? CompanyAName = null, string? CompanyBName = null,
+    IReadOnlyList<IndustryView>? PartnerIndustries = null, IReadOnlyList<Guid>? TenantIds = null, string? RequestMessage = null, DateTimeOffset? LastMessageAt = null)
 {
-    public static ConnectionView From(Connection x) => new(x.ConnectionId, x.CompanyAId, x.CompanyBId,
-        x.RequestedByCompanyId, x.Status, x.RequestedAt, x.ConnectedAt, x.ClosedAt, x.Version, x.BlockedByCompanyId);
+    public static ConnectionView From(Connection x, Guid viewer) => ConnectionPrivacy.ForViewer(new(x.ConnectionId, x.CompanyAId, x.CompanyBId,
+        x.RequestedByCompanyId, x.Status, x.RequestedAt, x.ConnectedAt, x.ClosedAt, x.Version, x.BlockedByCompanyId), viewer);
 }
 public sealed record ConnectionContextView(Guid ConnectionContextId, Guid ConnectionId, Guid? TenantId,
     string SourceType, Guid? SourceRefId, DateTimeOffset CreatedAt);
 public sealed record ConnectionDetailView(ConnectionView Connection, PagedResult<ConnectionContextView> Contexts);
-public sealed record ConnectionHistoryView(Guid ConnectionHistoryId, Guid ConnectionId, string? FromStatus,
-    string ToStatus, Guid? ChangedByAccountId, string? Reason, DateTimeOffset OccurredAt, string? ChangedByAccountName = null);
 public sealed record InteractionView(Guid EntryId, string Kind, Guid ResourceId, DateTimeOffset OccurredAt,
     string? Status, Guid? TenantId, string? SourceType, Guid? SourceRefId);
 public interface INetworkingRepository
@@ -48,6 +48,7 @@ public interface INetworkingRepository
     void Add(BusinessIntroduction introduction);
     Task<Connection?> FindPairAsync(CompanyPair pair, CancellationToken ct);
     Task<Connection?> GetConnectionAsync(Guid company, Guid id, CancellationToken ct);
+    Task<bool> IsCurrentUnblockByAsync(Connection connection, Guid account, CancellationToken ct);
     void Add(Connection connection);
     Task<bool> HasContextAsync(Guid connection, Guid tenant, string source, Guid? reference, CancellationToken ct);
     void Add(ConnectionContext context);
@@ -55,8 +56,7 @@ public interface INetworkingRepository
     Task<IntroductionView?> GetIntroductionViewAsync(Guid company, Guid id, CancellationToken ct);
     Task<PagedResult<IntroductionView>> ListIntroductionsAsync(Guid company, string? status, int page, int size, CancellationToken ct);
     Task<ConnectionDetailView?> GetConnectionViewAsync(Guid company, Guid id, int page, int size, CancellationToken ct);
-    Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct, string? direction = null);
-    Task<PagedResult<ConnectionHistoryView>?> HistoryAsync(Guid company, Guid id, int page, int size, CancellationToken ct);
+    Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct, string? direction = null, string? keyword = null, Guid? tenantId = null, bool messaging = false);
     Task<PagedResult<InteractionView>> InteractionsAsync(Guid company, int page, int size, CancellationToken ct);
 }
 public static class NetworkingExecution

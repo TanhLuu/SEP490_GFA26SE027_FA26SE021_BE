@@ -381,36 +381,6 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("ConnectionHistory", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.ConnectionOutcome", b =>
-                {
-                    b.Property<Guid>("ConnectionOutcomeId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("ConnectionId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("OutcomeType")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)");
-
-                    b.Property<DateTimeOffset>("ReportedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("ReportedByCompanyId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Summary")
-                        .HasColumnType("text");
-
-                    b.HasKey("ConnectionOutcomeId");
-
-                    b.HasIndex("ConnectionId");
-
-                    b.ToTable("ConnectionOutcome", (string)null);
-                });
-
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Conversation", b =>
                 {
                     b.Property<Guid>("ConversationId")
@@ -894,37 +864,6 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("OutboxMessage", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.OutcomeConfirmation", b =>
-                {
-                    b.Property<Guid>("OutcomeConfirmationId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Comment")
-                        .HasColumnType("text");
-
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("ConfirmedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("ConnectionOutcomeId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.HasKey("OutcomeConfirmationId");
-
-                    b.HasIndex("ConnectionOutcomeId", "CompanyId")
-                        .IsUnique();
-
-                    b.ToTable("OutcomeConfirmation", (string)null);
-                });
-
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.SavedPost", b =>
                 {
                     b.Property<Guid>("SavedPostId")
@@ -1001,15 +940,6 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.ConnectionHistory", b =>
-                {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.Connection", null)
-                        .WithMany()
-                        .HasForeignKey("ConnectionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.ConnectionOutcome", b =>
                 {
                     b.HasOne("BizConnect.B2BNetworking.Domain.Connection", null)
                         .WithMany()
@@ -1122,15 +1052,6 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("BusinessNeedId", "TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.OutcomeConfirmation", b =>
-                {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.ConnectionOutcome", null)
-                        .WithMany()
-                        .HasForeignKey("ConnectionOutcomeId")
-                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

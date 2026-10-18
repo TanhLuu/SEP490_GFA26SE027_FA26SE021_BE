@@ -50,11 +50,11 @@ public sealed class RiskWorkflows(PostgreSqlFixture fixture)
         await new PaymentWorkflowTests(fixture).VerifiedTerminalFailure_CannotBeRewrittenAsSuccessAndQueryMismatchDoesNotPay();
         await new PaymentWorkflowTests(fixture).PlatformAndEventDestinations_UseAuthoritativePayeeAndPlatformNeverUsesTenantConfiguration();
     }
-    [Fact] public async System.Threading.Tasks.Task I6_VerifiedPartialFullSettlement()
+    [Fact] public async System.Threading.Tasks.Task I6_VerifiedFullSettlement()
     {
         await new PaymentWorkflowTests(fixture).SignedWebhook_SettlesAtomicallyAndDuplicateReplayLeavesOneFinancialTransitionAndSafeEvent();
         await new PaymentWorkflowTests(fixture).InvalidWebhook_SignatureMalformedForeignOrderAndAmountMismatchCannotMutateMoney();
-        await new PaymentWorkflowTests(fixture).PartialPayment_UsesExactVerifiedOutstandingAttemptThenNewIntentCollectsOnlyRemaining();
+        await new PaymentWorkflowTests(fixture).SmallerPersistedOrderCannotAllocatePartOfInvoice();
     }
     [Fact] public async System.Threading.Tasks.Task I7_PaymentRacesReplayRollback()
     {
@@ -65,8 +65,8 @@ public sealed class RiskWorkflows(PostgreSqlFixture fixture)
     }
     [Fact] public async System.Threading.Tasks.Task I8_ReceiptReadAndUserBoundary()
     {
-        await new FinancialLifecycleTests(fixture).Receipt_IssuesOnceAcrossHostsValidatesPaymentAndPreservesHistory();
-        await new FinancialLifecycleTests(fixture).Receipt_RejectPendingAndForeignInvoiceCorrelation();
+        await new FinancialLifecycleTests(fixture).Receipt_AutomaticallyIssuedOnceAndReadableAcrossHosts();
+        await new FinancialLifecycleTests(fixture).Receipt_PendingPaymentsHaveNoReceiptAndManualIssuanceIsUnavailable();
         await new FinancialLifecycleTests(fixture).Phase5SwaggerAndRuntimeAuth_AreProtectedWithoutBypass();
         await new UserBoundaryAssertions(fixture).ProductionUserAdapterUsesLiveIamAndNeverIdentityHeaders();
     }

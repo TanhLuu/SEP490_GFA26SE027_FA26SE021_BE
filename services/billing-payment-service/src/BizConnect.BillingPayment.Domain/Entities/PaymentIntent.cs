@@ -15,6 +15,8 @@ public sealed class PaymentIntent
     public PaymentIntentStatus Status { get; set; }
     public string? ProviderReference { get; set; }
     public string? CheckoutUrl { get; set; }
+    public string? ProviderDetails { get; set; }
+    public DateTimeOffset? ProviderSyncedAt { get; set; }
     public string? ProviderStatus { get; set; }
     public decimal? ProviderAmountPaid { get; set; }
     public DateTimeOffset? ExpiresAt { get; set; }

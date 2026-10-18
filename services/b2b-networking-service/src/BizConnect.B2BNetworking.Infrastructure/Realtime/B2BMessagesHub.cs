@@ -16,7 +16,7 @@ public sealed class B2BMessagesHub(RealtimeConversationAccess access, IRealtimeA
     {
         var actor = actors.Map(Context.User);
         if (actor.AccountId is null || actor.CompanyId != companyId || actor.Role != "BUSINESS_OWNER")
-            throw new HubException("COMPANY_CONTEXT_MISMATCH");
+            return;
         await Groups.AddToGroupAsync(Context.ConnectionId, RecommendationGroup(companyId), Context.ConnectionAborted);
     }
     public Task UnsubscribeRecommendations(Guid companyId) =>
@@ -24,7 +24,7 @@ public sealed class B2BMessagesHub(RealtimeConversationAccess access, IRealtimeA
     public async Task Subscribe(Guid conversationId)
     {
         try { await access.RequireAsync(actors.Map(Context.User), conversationId, Context.ConnectionAborted); }
-        catch (RequestFailure e) { throw new HubException(e.Code); }
+        catch (RequestFailure) { return; }
         await Groups.AddToGroupAsync(Context.ConnectionId, Group(conversationId), Context.ConnectionAborted);
     }
     public Task Unsubscribe(Guid conversationId) =>

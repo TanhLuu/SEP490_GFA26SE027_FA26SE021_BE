@@ -19,7 +19,7 @@ public interface IAccountLifecycleStore
     Task<bool> ConsumeAsync(byte[] hash, AccountActionTokenPurpose purpose, DateTimeOffset now, CancellationToken ct);
     Task InvalidateAsync(Guid accountId, AccountActionTokenPurpose purpose, DateTimeOffset now, CancellationToken ct);
     Task<bool> RecentlyIssuedAsync(Guid accountId, AccountActionTokenPurpose purpose, DateTimeOffset since, CancellationToken ct);
-    Task RevokeSessionsAsync(Guid accountId, string reason, DateTimeOffset now, CancellationToken ct);
+    Task RevokeSessionsAsync(Guid accountId, DateTimeOffset now, CancellationToken ct);
     void AddRegistration(Account account, AccountSecurityState state, PasswordCredential credential);
     void AddToken(AccountActionToken token);
     void AddEvent(OutboxMessage message);

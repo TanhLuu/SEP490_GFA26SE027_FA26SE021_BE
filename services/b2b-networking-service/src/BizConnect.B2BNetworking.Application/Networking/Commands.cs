@@ -11,10 +11,10 @@ public sealed record AcceptBusinessIntroductionCommand(Guid CompanyId, Guid Intr
 public sealed record DeclineBusinessIntroductionCommand(Guid CompanyId, Guid IntroductionId) : IRequest<IntroductionView>;
 public sealed record RequestConnectionCommand(Guid CompanyId, Guid TargetCompanyId, Guid TenantId,
     string SourceType, Guid? SourceRefId = null, string? Reason = null) : IRequest<ConnectionView>;
-public sealed record AcceptConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion, string? Reason = null) : IRequest<ConnectionView>;
-public sealed record DeclineConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion, string? Reason = null) : IRequest<ConnectionView>;
-public sealed record CloseConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion, string? Reason = null) : IRequest<ConnectionView>;
-public sealed record BlockConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion, string? Reason = null) : IRequest<ConnectionView>;
+public sealed record AcceptConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion) : IRequest<ConnectionView>;
+public sealed record DeclineConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion) : IRequest<ConnectionView>;
+public sealed record CloseConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion) : IRequest<ConnectionView>;
+public sealed record BlockConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion) : IRequest<ConnectionView>;
 public sealed record WithdrawConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion) : IRequest<ConnectionView>;
 public sealed record UnblockConnectionCommand(Guid CompanyId, Guid ConnectionId, long ExpectedVersion) : IRequest<ConnectionView>;
 public sealed record NetworkingOptions(int RetryCooldownSeconds = 86400);
@@ -87,47 +87,61 @@ public sealed class NetworkingMutations(ICurrentActor actor,
                 var connection = await repository.FindPairAsync(pair, token);
                 if (connection is not null)
                 {
+                    ConnectionPrivacy.RequireAvailableTo(connection, r.CompanyId);
                     if (retry)
                     {
                         if (connection.Version != previousVersion) throw new RequestFailure(409, "CONNECTION_VERSION_CONFLICT");
                         var before = connection.Status;
-                        connection.RequestAgain(r.CompanyId, clock.UtcNow, TimeSpan.FromSeconds((options ?? new()).RetryCooldownSeconds));
-                        repository.Add(ConnectionHistory.Create(connection.ConnectionId, before, "PENDING", account, reason, clock.UtcNow));
+                        var cooldown = await repository.IsCurrentUnblockByAsync(connection, account, token)
+                            ? TimeSpan.Zero : TimeSpan.FromSeconds((options ?? new()).RetryCooldownSeconds);
+                        var requestedAt = clock.UtcNow;
+                        connection.RequestAgain(r.CompanyId, requestedAt, cooldown);
+                        repository.Add(ConnectionHistory.Create(connection.ConnectionId, before, "PENDING", account, reason, requestedAt));
                         await ConnectionEventAsync(connection, "Requested", token);
                     }
                     else connection.RequireReusable();
                     if (!retry && connection.Status == "PENDING") throw new RequestFailure(409, "CONNECTION_PAIR_ALREADY_PENDING");
                     if (!await repository.HasContextAsync(connection.ConnectionId, r.TenantId, r.SourceType, r.SourceRefId, token))
                         repository.Add(ConnectionContext.Create(connection.ConnectionId, r.TenantId, r.SourceType, r.SourceRefId, clock.UtcNow));
-                    return ConnectionView.From(connection); // No lifecycle/version/history reset for provenance.
+                    return ConnectionView.From(connection, r.CompanyId); // No lifecycle/version/history reset for provenance.
                 }
                 connection = candidate;
                 repository.Add(connection);
                 repository.Add(ConnectionContext.Create(connection.ConnectionId, r.TenantId, r.SourceType, r.SourceRefId, clock.UtcNow));
                 repository.Add(ConnectionHistory.Create(connection.ConnectionId, null, "PENDING", account, reason, clock.UtcNow));
                 await ConnectionEventAsync(connection, "Requested", token);
-                return ConnectionView.From(connection);
+                return ConnectionView.From(connection, r.CompanyId);
             }, ct), ct, result => result.ConnectionId == candidate.ConnectionId || retry && result.Status == "PENDING" && result.Version == previousVersion + 1);
         });
-    public Task<ConnectionView> TransitionAsync(Guid company, Guid id, string next, long expected, string? reason, CancellationToken ct, string? requiredStatus = null)
+    public Task<ConnectionView> TransitionAsync(Guid company, Guid id, string next, long expected, CancellationToken ct, string? requiredStatus = null)
     {
         var account = NetworkingExecution.Owner(actor, company);
         return NetworkingExecution.RunAsync(() => unitOfWork.ExecuteAsync(async token =>
         {
             var connection = await repository.GetConnectionAsync(company, id, token) ?? throw new RequestFailure(404, "CONNECTION_NOT_FOUND");
+            ConnectionPrivacy.RequireAvailableTo(connection, company);
             if (requiredStatus is not null && connection.Status != requiredStatus) throw new RequestFailure(409, "CONNECTION_STATE_CONFLICT");
             if (!await needs.IsCompanyActiveAsync(company, token)) throw new RequestFailure(403, "ACTIVE_COMPANY_REQUIRED");
-            if (next is "CONNECTED" or "DECLINED" && company == connection.RequestedByCompanyId)
-                throw new RequestFailure(403, "CONNECTION_RECIPIENT_REQUIRED");
-            var cleaned = NetworkingPolicy.OptionalText(reason);
             var before = connection.Status;
-            connection.Transition(company, next, expected, clock.UtcNow);
-            if (next == "CONNECTED")
+            var target = next;
+            var changedAt = clock.UtcNow;
+            if (requiredStatus == "BLOCKED")
+            {
+                target = "CLOSED";
+                connection.Unblock(company, expected, changedAt);
+            }
+            else
+            {
+                if (next is "CONNECTED" or "DECLINED" && company == connection.RequestedByCompanyId)
+                    throw new RequestFailure(403, "CONNECTION_RECIPIENT_REQUIRED");
+                connection.Transition(company, next, expected, changedAt);
+            }
+            if (target == "CONNECTED")
                 (await messaging.FindByConnectionAsync(company, id, token))?.Reopen(connection);
-            if (next is "CLOSED" or "BLOCKED") await messaging.CloseByConnectionAsync(id, token);
-            repository.Add(ConnectionHistory.Create(id, before, next, account, cleaned, clock.UtcNow));
-            await ConnectionEventAsync(connection, next switch { "CONNECTED" => "Connected", "DECLINED" => "Declined", "BLOCKED" => "Blocked", _ => "Closed" }, token);
-            return ConnectionView.From(connection);
+            if (target is "CLOSED" or "BLOCKED") await messaging.CloseByConnectionAsync(id, token);
+            repository.Add(ConnectionHistory.Create(id, before, target, account, null, changedAt));
+            await ConnectionEventAsync(connection, before == "BLOCKED" ? "Unblocked" : next switch { "CONNECTED" => "Connected", "DECLINED" => "Declined", "BLOCKED" => "Blocked", _ => "Closed" }, token);
+            return ConnectionView.From(connection, company);
         }, ct));
     }
     private Task IntroductionEventAsync(BusinessIntroduction x, string action, CancellationToken ct) =>

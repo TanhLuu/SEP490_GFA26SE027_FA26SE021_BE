@@ -28,13 +28,18 @@ public sealed class MembershipCatalogService(ICompanyStore store, IBusinessActor
             : await PackageAsync(tenantId, id.Value, ct);
         Rules.Require(input.Price > 0 && input.Price <= 9999999999999999m && decimal.Round(input.Price, 2) == input.Price, 400, "INVALID_PACKAGE_PRICE");
         Rules.Require(input.BillingCycle is "MONTHLY" or "YEARLY", 400, "INVALID_PACKAGE_CYCLE");
+        Rules.Require(PromotionRules.Payable(input.Price), 400, "PACKAGE_PRICE_OUT_OF_RANGE");
         Rules.Require(package.BillingCycle is null || package.BillingCycle == input.BillingCycle, 409, "PACKAGE_CYCLE_IMMUTABLE");
         if (id is not null)
         {
             // A fixed-amount promotion that is running or scheduled must still leave something to pay.
-            var amounts = await store.ListAsync<MembershipPackagePromotion>(x => x.PackageId == package.PackageId &&
-                x.DiscountType == PromotionDiscountType.AMOUNT && x.EndedAt == null && x.EndsAt > now, ct);
-            Rules.Require(amounts.All(x => x.DiscountValue < input.Price), 409, "PROMOTION_DISCOUNT_EXCEEDS_PRICE");
+            var open = await store.ListAsync<MembershipPackagePromotion>(x => x.PackageId == package.PackageId &&
+                x.EndedAt == null && x.EndsAt > now, ct);
+            Rules.Require(open.Where(x => x.DiscountType == PromotionDiscountType.AMOUNT).All(x => x.DiscountValue < input.Price),
+                409, "PROMOTION_DISCOUNT_EXCEEDS_PRICE");
+            // A running or scheduled promotion must still leave a payable amount PayOS accepts at the new price.
+            Rules.Require(open.All(x => PromotionRules.Payable(input.Price - PromotionRules.Discount(x, input.Price))),
+                400, "PROMOTION_PRICE_OUT_OF_RANGE");
         }
         package.Price = input.Price; package.BillingCycle = input.BillingCycle;
         package.CurrentVersion++;

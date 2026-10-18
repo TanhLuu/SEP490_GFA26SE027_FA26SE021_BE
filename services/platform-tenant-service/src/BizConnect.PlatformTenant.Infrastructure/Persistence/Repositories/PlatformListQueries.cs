@@ -30,11 +30,11 @@ public sealed class PlatformListQueries(PlatformTenantDbContext db) : IPlatformL
     {
         Validate(page, pageSize);
         if (tenantId.HasValue && !await db.Tenants.AnyAsync(t => t.TenantId == tenantId, ct)) throw new NotFoundException("Tenant was not found.");
-        var query = db.SupportRequests.AsNoTracking().AsQueryable();
+        var query = db.SupportRequests.AsNoTracking().Where(r => r.RecipientTenantId == null);
         if (tenantId.HasValue) query = query.Where(r => r.TenantId == tenantId);
         var total = await query.CountAsync(ct);
         var items = await query.OrderBy(r => r.SupportRequestId).Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(r => new SupportRequestListItemResponse(r.SupportRequestId, r.TenantId, r.Category, r.Subject, r.Status, r.CreatedAt, r.ResolvedAt, r.RequesterCompanyId)).ToArrayAsync(ct);
+            .Select(r => new SupportRequestListItemResponse(r.SupportRequestId, r.TenantId, r.Category, r.Subject, r.Status, r.CreatedAt, r.ResolvedAt, r.RequesterCompanyId, r.RecipientTenantId, db.TenantProfiles.Where(p => p.TenantId == r.RecipientTenantId).Select(p => p.DisplayName).FirstOrDefault())).ToArrayAsync(ct);
         return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 
@@ -44,7 +44,7 @@ public sealed class PlatformListQueries(PlatformTenantDbContext db) : IPlatformL
         var query = db.SupportRequests.AsNoTracking().Where(r => r.RequesterCompanyId == companyId);
         var total = await query.CountAsync(ct);
         var items = await query.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.SupportRequestId).Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(r => new SupportRequestListItemResponse(r.SupportRequestId, r.TenantId, r.Category, r.Subject, r.Status, r.CreatedAt, r.ResolvedAt, r.RequesterCompanyId)).ToArrayAsync(ct);
+            .Select(r => new SupportRequestListItemResponse(r.SupportRequestId, r.TenantId, r.Category, r.Subject, r.Status, r.CreatedAt, r.ResolvedAt, r.RequesterCompanyId, r.RecipientTenantId, db.TenantProfiles.Where(p => p.TenantId == r.RecipientTenantId).Select(p => p.DisplayName).FirstOrDefault())).ToArrayAsync(ct);
         return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 

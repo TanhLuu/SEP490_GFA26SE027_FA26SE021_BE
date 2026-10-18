@@ -9,9 +9,10 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class AssociationRegistrationApiTests
 {
-    [Fact]
+    [PostgreSqlFact]
     public async Task Assigned_administrator_discovery_remains_owned_and_admin_list_filters_tenant_state()
     {
         await using var factory = new PlatformTenantWebApplicationFactory(true);

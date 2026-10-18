@@ -20,7 +20,6 @@ public sealed class InsightsReader(B2BNetworkingDbContext db):IInsightsReader {
   void Add(string code,decimal value,string dimension="NONE",Guid? id=null,string? label=null)=>rows.Add(new(Producer,code,tenant,dimension,id,label,value,start,end,captured));
   if(tenant is null)throw new ArgumentException("Tenant scope required.");
   var contexts=db.ConnectionContexts.Where(x=>x.TenantId==tenant).Select(x=>x.ConnectionId).Distinct();
-  Add("OUTCOMES",await db.ConnectionOutcomes.CountAsync(x=>contexts.Contains(x.ConnectionId)&&x.ReportedAt>=start&&x.ReportedAt<end,ct));
   if(current){
    Add("BUSINESS_NEEDS",await db.BusinessNeeds.CountAsync(x=>db.BusinessNeedScopes.Any(s=>s.BusinessNeedId==x.BusinessNeedId&&s.TenantId==tenant),ct));
    Add("CONNECTIONS",await db.Connections.CountAsync(x=>contexts.Contains(x.ConnectionId)&&x.Status=="CONNECTED",ct));
@@ -32,7 +31,7 @@ public sealed class InsightsReader(B2BNetworkingDbContext db):IInsightsReader {
   if(size is <1 or >100||tenant==Guid.Empty||after==Guid.Empty)throw new ArgumentException("Invalid evidence page.");
   if(tenant is null)throw new ArgumentException("Tenant scope required.");
   if(channel=="connection-history"){
-   var source=await db.ConnectionHistories.AsNoTracking().Where(h=>db.ConnectionContexts.Any(c=>c.ConnectionId==h.ConnectionId&&c.TenantId==tenant&&c.CreatedAt<=h.OccurredAt)&&(after==null||h.ConnectionHistoryId.CompareTo(after.Value)>0)).OrderBy(h=>h.ConnectionHistoryId).Select(h=>new{h.ConnectionHistoryId,h.ConnectionId,h.ToStatus,h.ChangedByAccountId,h.OccurredAt}).Take(size+1).ToArrayAsync(ct);
+   var source=await db.ConnectionHistories.AsNoTracking().Where(h=>h.FromStatus!="BLOCKED"&&h.ToStatus!="BLOCKED"&&db.ConnectionContexts.Any(c=>c.ConnectionId==h.ConnectionId&&c.TenantId==tenant&&c.CreatedAt<=h.OccurredAt)&&(after==null||h.ConnectionHistoryId.CompareTo(after.Value)>0)).OrderBy(h=>h.ConnectionHistoryId).Select(h=>new{h.ConnectionHistoryId,h.ConnectionId,h.ToStatus,h.ChangedByAccountId,h.OccurredAt}).Take(size+1).ToArrayAsync(ct);
    return Page(source.Select(h=>(h.ConnectionHistoryId,Evidence(channel,h.ConnectionHistoryId,tenant,"BUSINESS","Connection_"+h.ToStatus,"Connection",h.ConnectionId,h.OccurredAt,h.ChangedByAccountId))).ToArray(),size);
   }
   if(channel=="meeting-history"){

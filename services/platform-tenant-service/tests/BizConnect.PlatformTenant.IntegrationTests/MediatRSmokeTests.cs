@@ -5,9 +5,10 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class MediatRSmokeTests
 {
-    [Fact]
+    [PostgreSqlFact]
     [Trait("Category", "Smoke")]
     public async Task MediatR_ResolvesAndDispatchesCatalogQuery()
     {

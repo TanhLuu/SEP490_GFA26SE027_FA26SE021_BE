@@ -189,6 +189,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=b2b_networking_db;Username=b2b_networking_user;Password=${B2B_NETWORKING_DB_PASSWORD:-b2b_networking_dev_password}"
+    volumes:
+      - b2b-message-files:/app/App_Data/PrivateMessageFiles
     ports:
       - "5501:8080"
     depends_on:
@@ -246,5 +248,6 @@ services:
         condition: service_healthy
 
 volumes:
+  b2b-message-files:
   postgres18-data:
   rabbitmq-data:

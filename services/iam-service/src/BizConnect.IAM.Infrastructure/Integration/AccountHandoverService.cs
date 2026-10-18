@@ -67,7 +67,7 @@ public sealed class AccountHandoverService(IAMDbContext db, IPasswordHasher hash
                 .ExecuteUpdateAsync(set => set.SetProperty(f => f.Status, MfaFactorStatus.REVOKED).SetProperty(f => f.RevokedAt, now), ct);
             await accounts.InvalidateAsync(id, AccountActionTokenPurpose.PASSWORD_RESET, now, ct);
             await accounts.InvalidateAsync(id, AccountActionTokenPurpose.EMAIL_VERIFICATION, now, ct);
-            await accounts.RevokeSessionsAsync(id, "ADMIN_HANDOVER", now, ct);
+            await accounts.RevokeSessionsAsync(id, now, ct);
             accounts.AddEvent(new OutboxMessage
             {
                 EventId = requestId, EventType = "AccountHandedOver", AggregateType = "Account", AggregateId = id, PayloadVersion = 1,

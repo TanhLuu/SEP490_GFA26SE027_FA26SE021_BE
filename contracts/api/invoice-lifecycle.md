@@ -39,7 +39,7 @@ Apply `PersistPaymentCheckoutAndProviderState` before starting updated Billing. 
 `checkout_url`, `provider_status`, `provider_amount_paid` on PaymentIntent; no invoice money changes.
 Read-only intent and payment-attempt views expose `providerStatus` and `providerAmountPaid`.
 These observations are not ledger allocations; collected funds block an additional new checkout
-until reconciliation. CANCELLED/EXPIRED preserve their distinct states without voiding invoices.
+until reconciliation. CANCELLED/EXPIRED preserve their distinct payment states. Verified closure of all attempts with zero received money voids the unpaid invoice and synchronizes its source.
 
 Initial onboarding refresh: owned Platform endpoint
 `POST /api/association-registrations/{registrationId}/initial-billing/payment-intents/{intentId}/refresh`
@@ -51,14 +51,31 @@ Initial launch adds server-owned `registrationId` to browser callback hints; it 
 
 - `DRAFT`: bản nháp, chưa nhận thanh toán.
 - `ISSUED`: đã phát hành, chờ thanh toán.
-- `PARTIALLY_PAID`: Billing đã xác minh một phần số tiền; chưa kích hoạt quyền lợi.
 - `PAID`: Billing đã xác minh đủ tiền; service nghiệp vụ xử lý kích hoạt.
 - `VOID`: đã hủy khi chưa thu tiền, không nhận thanh toán mới.
 
-Không còn trạng thái hóa đơn quá hạn, API đánh dấu quá hạn hoặc worker nhắc công nợ. `dueAt` vẫn là mốc snapshot của yêu cầu nguồn và dùng để đối chiếu idempotency; không tự chuyển trạng thái hóa đơn theo thời gian này.
+Không còn trạng thái hóa đơn quá hạn, API đánh dấu quá hạn hoặc worker nhắc công nợ. `dueAt` là hạn thanh toán, được gửi sang PayOS. Worker kiểm tra PayOS và chỉ hủy hóa đơn hết hạn khi xác nhận chưa nhận tiền.
 
 Phiên thanh toán có trạng thái riêng: `CREATED`, `PENDING`, `SUCCEEDED`, `FAILED`, `CANCELLED`, `EXPIRED`. Phiên hết hạn/thất bại không đồng nghĩa hóa đơn đã hủy hoặc đã thanh toán. Web không tự suy diễn thanh toán thành công từ redirect hoặc ngày giờ.
 
 AA chỉ đọc hóa đơn trong tenant của mình. AA được phát hành bản nháp và hủy hóa đơn chưa thu tiền thuộc khoản thu của hiệp hội; không tự sửa trạng thái đã thanh toán hay quản trị hóa đơn phí nền tảng. Các thao tác tiếp tục kiểm tra phiên bản và khóa giao dịch trên BE.
 
 Migration `20261015233018_RetireInvoiceOverdueAndReminders` xóa bảng `PaymentReminder` và cập nhật ba CHECK constraint. Migration dừng nếu có lịch sử quá hạn hoặc nhắc việc chưa hủy, để dữ liệu cũ được xem xét trước. Giữ nguyên migration lịch sử; rollback schema không phục hồi các nhắc việc đã xóa.
+
+Thanh toán toàn bộ: không chia khoản thu thành nhiều lần. Mỗi phiên mới yêu cầu đúng tổng hóa đơn chưa thu tiền. Tiền PayOS thực nhận chưa đủ được giữ ở providerAmountPaid để đối soát; hóa đơn vẫn ISSUED, không ghi nhận giao dịch thành công hoặc kích hoạt quyền lợi. DRAFT chỉ là bước lập hóa đơn nội bộ; ba luồng mua gói/sự kiện tự phát hành ngay trong cùng transaction.
+
+## Quyền xem chi tiết và hủy khoản thu của bên nhận (18/10/2026)
+
+SA được xem tổng thu và chi tiết hóa đơn/giao dịch/biên nhận của hiệp hội. Quyền hủy độc lập với quyền đọc: SA chỉ hủy khoản nền tảng nhận; AA chỉ hủy khoản hiệp hội mình nhận (phí hội viên hoặc sự kiện). Giữ kiểm tra version, đóng mọi đơn PayOS chưa nhận tiền, history/outbox; từ chối nếu đã nhận tiền, có kết quả chưa rõ hoặc provider lỗi. Người dùng không phải nhập lý do khi hủy.
+
+Báo cáo tổng thu: `GET /billing-payment/api/admin/billing/association-revenue`; chi tiết hợp đồng ở [association-revenue-and-receiver-cancellation.md](association-revenue-and-receiver-cancellation.md). Chỉ cộng hóa đơn PAID đã xác minh đủ tiền theo paidAt và ngày Việt Nam; không cộng phí nền tảng, đơn chờ/đã hủy hay tiền PayOS chưa phân bổ. Từ báo cáo mở danh sách và từng hóa đơn.
+
+Cấu hình merchant cho phép dùng chung Client ID, trả thêm sharedWithOtherUnits để cảnh báo; không cấp quyền truy cập chéo tenant, không đổi khóa/nơi nhận tiền. Giữ webhook chung. Không đổi schema hoặc dữ liệu hiện có.
+
+## Lịch sử giao dịch của Business
+
+`GET /billing-payment/api/billing/invoices` nhận IAM scope `COMPANY`. Chỉ SYSTEM BUSINESS_OWNER có scope doanh nghiệp hợp lệ được dùng: Billing tự buộc `payerType=COMPANY`, `payerId` bằng doanh nghiệp trong danh tính IAM. Không nhận mã doanh nghiệp khác từ client; bộ lọc payer khác trả 403 `INVOICE_READ_FORBIDDEN`.
+
+Trả `Page<InvoiceResultV1>`: `{items,pageNumber,pageSize,total}`, giữ các bộ lọc `sourceType`, `status`, `tenantId`, `paidFromDate`/`paidToDate`, `page`/`pageSize`. Mặc định lấy mọi trạng thái và mọi hiệp hội của doanh nghiệp đó, bao gồm phí hội viên và phí sự kiện. Không kiểm tra tư cách hội viên hiện tại, nên rời hiệp hội vẫn xem được hóa đơn lịch sử. Quyền xem chi tiết dùng các API payer có sẵn: `checkout-summary`, `payment-attempts`, `transactions`, `receipts`; không mở quyền quản trị hóa đơn cho Business.
+
+Biên nhận được Backend tự phát hành sau khi xác minh thanh toán đủ; không còn API/nút phát hành thủ công. Xem [hợp đồng biên nhận tự động](automatic-receipts.md).

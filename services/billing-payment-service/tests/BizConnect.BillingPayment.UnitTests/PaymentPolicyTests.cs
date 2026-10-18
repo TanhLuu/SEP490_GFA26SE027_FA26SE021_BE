@@ -9,10 +9,13 @@ namespace BizConnect.BillingPayment.UnitTests;
 public sealed class PaymentPolicyTests
 {
     /* Named assertion step retained by RiskWorkflows.cs. */
-    public void Collection_UsesRemainingAmountAndRejectsClosedFractionalAndUnsupportedAmounts()
+    internal void Collection_RequiresFullUnpaidInvoiceAndRejectsClosedFractionalAndUnsupportedAmounts()
     {
-        var invoice = new Invoice { Status = InvoiceStatus.PARTIALLY_PAID, TotalAmount = 100000, PaidAmount = 20000 };
-        Assert.Equal(80000, PaymentRules.Payable(invoice));
+        var invoice = new Invoice { Status = InvoiceStatus.ISSUED, TotalAmount = 100000, PaidAmount = 0 };
+        Assert.Equal(100000, PaymentRules.Payable(invoice));
+        invoice.PaidAmount = 20000;
+        Assert.Equal("INVOICE_NOT_PAYABLE", Assert.Throws<BillingException>(() => PaymentRules.Payable(invoice)).Code);
+        invoice.PaidAmount = 0;
         foreach (var status in new[] { InvoiceStatus.DRAFT, InvoiceStatus.VOID, InvoiceStatus.PAID })
         { invoice.Status = status; Assert.Equal(409, Assert.Throws<BillingException>(() => PaymentRules.Payable(invoice)).Status); }
         invoice.Status = InvoiceStatus.ISSUED;
@@ -20,7 +23,7 @@ public sealed class PaymentPolicyTests
         { invoice.TotalAmount = amount; invoice.PaidAmount = 0; Assert.Equal(422, Assert.Throws<BillingException>(() => PaymentRules.Payable(invoice)).Status); }
     }
     /* Named assertion step retained by RiskWorkflows.cs. */
-    public void PaymentAuthority_IsVerifiedPayerOrScopedReaderNeverCustomOrSpoofedTenant()
+    internal void PaymentAuthority_IsVerifiedPayerOrScopedReaderNeverCustomOrSpoofedTenant()
     {
         var company = Guid.NewGuid(); var tenant = Guid.NewGuid();
         var invoice = new Invoice { PayerType = PayerType.COMPANY, PayerId = company, TenantId = tenant };

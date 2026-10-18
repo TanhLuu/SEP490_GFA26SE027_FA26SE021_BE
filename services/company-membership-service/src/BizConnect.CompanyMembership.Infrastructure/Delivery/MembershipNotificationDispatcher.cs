@@ -109,9 +109,11 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
         switch (message.EventType)
         {
             case MembershipNotifications.StatusChanged when membership is not null:
-                (topic, title, objectType, objectId) = ("MEMBERSHIP_STATUS_CHANGED", "Cập nhật tư cách hội viên", "MEMBERSHIP", membership.MembershipId);
+                (topic, title, objectType, objectId) = ("MEMBERSHIP_STATUS_CHANGED", fact.Action == PackageVoidReasons.PurchaseVoidAction
+                    ? "Đơn mua gói hội viên đã bị hủy" : "Cập nhật tư cách hội viên", "MEMBERSHIP", membership.MembershipId);
                 body = fact.Action switch
                 {
+                    PackageVoidReasons.PurchaseVoidAction => $"Đơn mua gói hội viên của {company.DisplayName} chưa thanh toán đã bị hủy. Bạn có thể chọn gói và thanh toán lại.",
                     "LEFT" => $"{company.DisplayName} đã rời hiệp hội.",
                     "SUSPENDED" => $"Tư cách hội viên của {company.DisplayName} đã tạm ngưng.",
                     "TERMINATED" => $"Tư cách hội viên của {company.DisplayName} đã chấm dứt.",

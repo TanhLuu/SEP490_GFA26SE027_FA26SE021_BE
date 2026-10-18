@@ -34,14 +34,11 @@ public sealed class MatchingTests
             var connection = Connection.Request(s.Owner, s.Candidate, Now); connection.Transition(s.Candidate, "CONNECTED", 0, Now);
             var conversation = Conversation.Open(connection, s.Owner, Now);
             var message = Message.Send(conversation.ConversationId, Guid.NewGuid(), s.Owner, "FILE", "private-message-marker", null, 1, 10000, Now);
-            var outcome = ConnectionOutcome.Report(connection.ConnectionId, s.Owner, "OTHER", "private-outcome-marker", Now);
             db.Connections.Add(connection); db.Conversations.Add(conversation); db.Messages.Add(message);
             db.MessageAttachments.Add(MessageAttachment.Create(message.MessageId, new("secret.txt", "private-attachment-key-marker", "text/plain", 1, new string('a', 64))));
             db.MessageReceipts.Add(MessageReceipt.Create(message.MessageId, Guid.NewGuid()));
             db.Meetings.Add(Meeting.Create(connection.ConnectionId, Guid.NewGuid(), "private-meeting-title-marker", "private-meeting-description-marker",
                 "ONLINE", null, "https://example.com/private-meeting-url-marker", Now.AddDays(1), Now.AddDays(1).AddHours(1), Now));
-            db.ConnectionOutcomes.Add(outcome);
-            db.OutcomeConfirmations.Add(OutcomeConfirmation.Respond(outcome.ConnectionOutcomeId, s.Candidate, "ACKNOWLEDGED", "private-confirmation-marker", Now));
             db.BusinessCards.Add(BusinessCard.Issue(s.Owner, Guid.NewGuid(), "private-card-name-marker", null, hash, Now, null));
             (await db.Companies.SingleAsync(x => x.CompanyId == s.Candidate)).LogoObjectKey = "private-logo-key-marker";
             await db.SaveChangesAsync();
@@ -65,7 +62,7 @@ public sealed class MatchingTests
         var serialized = JsonSerializer.Serialize(f.Matching.Captured) + JsonSerializer.Serialize(response);
         foreach (var marker in new[] { "private-", token, Convert.ToBase64String(hash), "AccountId", "ObjectKey", "QrToken", "MeetingUrl" })
             Assert.DoesNotContain(marker, serialized);
-        foreach (var table in new[] { "Message", "Meeting", "ConnectionOutcome", "OutcomeConfirmation", "BusinessCard", "Outbox" })
+        foreach (var table in new[] { "Message", "Meeting", "BusinessCard", "Outbox" })
             Assert.DoesNotContain(f.Sql.Commands, sql => sql.Contains("FROM \"" + table, StringComparison.Ordinal));
         Assert.Equal(before, await Snapshot(f));
         await using var production = Factory(fake: false); await production.InitializeAsync(); var prod = await Seed(production);
@@ -122,7 +119,7 @@ public sealed class MatchingTests
             int[] counts = [await db.Connections.CountAsync(), await db.ConnectionContexts.CountAsync(), await db.ConnectionHistories.CountAsync(),
                 await db.BusinessIntroductions.CountAsync(), await db.SavedPosts.CountAsync(),
                 await db.Meetings.CountAsync(), await db.MeetingParticipants.CountAsync(), await db.MeetingHistories.CountAsync(),
-                await db.ConnectionOutcomes.CountAsync(), await db.OutcomeConfirmations.CountAsync(), await db.BusinessCards.CountAsync(),
+                await db.BusinessCards.CountAsync(),
                 await db.BusinessNeeds.CountAsync(), await db.Outbox.CountAsync(), await db.Inbox.CountAsync()];
             result = JsonSerializer.Serialize(new
             {

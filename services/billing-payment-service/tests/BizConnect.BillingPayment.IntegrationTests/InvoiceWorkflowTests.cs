@@ -165,7 +165,7 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
             db.Invoices.Add(draft.Invoice); db.InvoiceLines.AddRange(draft.Lines); db.InvoiceStatusHistories.Add(draft.InitialHistory); await db.SaveChangesAsync();
         }
         await using var api = new BillingApi(database); using var aa = api.Client(); var id = draft.Invoice.InvoiceId;
-        var issue = await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/issue"), new { version = 0, reason = "Issue event snapshot" }), HttpStatusCode.OK);
+        var issue = await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/issue"), new { version = 0 }), HttpStatusCode.OK);
         Assert.Equal(1L, issue.GetProperty("version").GetInt64()); Assert.Equal("ISSUED", issue.GetProperty("status").GetString());
         await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/void"), new { version = 0 }), HttpStatusCode.Conflict);
         await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/issue"), new { version = 1 }), HttpStatusCode.Conflict);
@@ -180,8 +180,8 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
             Assert.Equal(300000m, (await db.InvoiceLines.SingleAsync()).Amount);
         }
         var cancellations = await Task.WhenAll(
-            aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/void"), new { version = 1, reason = "Unpaid cancellation" }),
-            aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/void"), new { version = 1, reason = "Unpaid cancellation" }));
+            aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/void"), new { version = 1 }),
+            aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/void"), new { version = 1 }));
         Assert.Single(cancellations, response => response.StatusCode == HttpStatusCode.OK);
         Assert.Single(cancellations, response => response.StatusCode == HttpStatusCode.Conflict);
         var voided = await Body(cancellations.Single(response => response.StatusCode == HttpStatusCode.OK), HttpStatusCode.OK);

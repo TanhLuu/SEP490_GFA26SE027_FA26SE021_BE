@@ -13,9 +13,10 @@ using Microsoft.IdentityModel.Tokens;
 using Xunit;
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class QuotaPolicyTests
 {
-    [Fact]
+    [PostgreSqlFact]
     public async Task PrivatePolicyUsesPurchasedQuota_IgnoresLegacyOverrides_AndPinsServiceScopeAndTenant()
     {
         using var rsa = RSA.Create(2048);

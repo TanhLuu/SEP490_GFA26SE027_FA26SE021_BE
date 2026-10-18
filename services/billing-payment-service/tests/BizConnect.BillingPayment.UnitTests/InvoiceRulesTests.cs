@@ -14,7 +14,7 @@ public sealed class InvoiceRulesTests
         InvoiceRules.Transition(draft.Invoice, InvoiceStatus.ISSUED, 0, Now, ActorType.SYSTEM, null, null);
         Assert.Equal(InvoiceStatus.ISSUED, draft.Invoice.Status);
         Assert.True(BizConnect.BillingPayment.Application.Payments.PaymentRules.Collectible(draft.Invoice.Status));
-        foreach (var target in new[] { InvoiceStatus.PAID, InvoiceStatus.PARTIALLY_PAID, (InvoiceStatus)99 })
+        foreach (var target in new[] { InvoiceStatus.PAID, (InvoiceStatus)99 })
             Assert.Throws<InvoicePolicyException>(() => InvoiceRules.Transition(draft.Invoice, target, 0,
                 Now.AddDays(10), ActorType.ACCOUNT, Guid.NewGuid(), null));
         Assert.Equal(InvoiceStatus.ISSUED, draft.Invoice.Status);
@@ -73,7 +73,7 @@ public sealed class InvoiceRulesTests
         paid.Invoice.PaidAmount = paid.Invoice.TotalAmount;
         Assert.Throws<InvoicePolicyException>(() => InvoiceRules.Transition(paid.Invoice, (InvoiceStatus)99, 0, Now, ActorType.SYSTEM, null, null));
         var future = Draft(Now.AddDays(1)); InvoiceRules.Transition(future.Invoice, InvoiceStatus.ISSUED, 0, Now, ActorType.SYSTEM, null, null);
-        foreach (var target in new[] { InvoiceStatus.DRAFT, InvoiceStatus.PAID, InvoiceStatus.PARTIALLY_PAID })
+        foreach (var target in new[] { InvoiceStatus.DRAFT, InvoiceStatus.PAID })
             Assert.Throws<InvoicePolicyException>(() => InvoiceRules.Transition(future.Invoice, target, 0, Now, ActorType.SYSTEM, null, null));
         Assert.Equal("INVOICE_VERSION_CONFLICT", Assert.Throws<InvoicePolicyException>(() =>
             InvoiceRules.Transition(future.Invoice, InvoiceStatus.VOID, 1, Now, ActorType.SYSTEM, null, null)).Code);

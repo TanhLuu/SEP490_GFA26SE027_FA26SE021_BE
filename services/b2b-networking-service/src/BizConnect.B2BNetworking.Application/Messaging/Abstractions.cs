@@ -9,27 +9,20 @@ public sealed class MessagingLimits
     public int MaxContentCharacters { get; set; } = 10_000;
     public int MaxAttachments { get; set; } = 5;
     public long MaxAttachmentBytes { get; set; } = 10 * 1024 * 1024;
-    public int AccessLifetimeSeconds { get; set; } = 300;
     public void Validate()
     {
-        if (MaxContentCharacters is < 1 or > 1_000_000 || MaxAttachments is < 1 or > 100 ||
-            MaxAttachmentBytes < 1 || AccessLifetimeSeconds is < 1 or > 900)
+        if (MaxContentCharacters is < 1 or > 1_000_000 || MaxAttachments is < 1 or > 5 ||
+            MaxAttachmentBytes is < 1 or > 10 * 1024 * 1024)
             throw new InvalidOperationException("Invalid messaging implementation guardrails.");
     }
 }
-public sealed record VerifiedUpload(Guid UploadId, Guid OwnerAccountId, Guid OwnerCompanyId, VerifiedAttachment Metadata);
-public sealed record AttachmentAccess(Uri Url, DateTimeOffset ExpiresAt);
+public sealed record MessageFileUpload(string FileName, Stream Content);
+public sealed record AttachmentFile(Stream Content, string FileName, string ContentType);
 public interface IPrivateMessageAttachmentStore
 {
-    Task<IReadOnlyList<VerifiedUpload>> VerifyAsync(Guid account, Guid company, IReadOnlyList<Guid> uploads, CancellationToken ct);
-    Task<AttachmentAccess> GetAccessAsync(VerifiedAttachment file, DateTimeOffset expiresAt, CancellationToken ct);
-}
-public sealed class DeferredPrivateMessageAttachmentStore : IPrivateMessageAttachmentStore
-{
-    public Task<IReadOnlyList<VerifiedUpload>> VerifyAsync(Guid account, Guid company, IReadOnlyList<Guid> uploads, CancellationToken ct) =>
-        throw new RequestFailure(503, "MESSAGE_ATTACHMENT_STORAGE_DEFERRED");
-    public Task<AttachmentAccess> GetAccessAsync(VerifiedAttachment file, DateTimeOffset expiresAt, CancellationToken ct) =>
-        throw new RequestFailure(503, "MESSAGE_ATTACHMENT_STORAGE_DEFERRED");
+    Task<VerifiedAttachment> SaveAsync(MessageFileUpload upload, CancellationToken ct);
+    Task<Stream> OpenAsync(VerifiedAttachment file, CancellationToken ct);
+    Task DeleteAsync(VerifiedAttachment file);
 }
 public interface IRealtimeMessagePublisher { Task PublishAsync(MessageView message, CancellationToken ct); }
 public interface IRealtimeDeliveryDiagnostics { void Failed(Guid messageId, Guid conversationId); }
@@ -69,6 +62,7 @@ public interface IMessagingRepository
     void Add(MessageReceipt receipt);
     Task<PagedResult<MessageView>> ListAsync(Guid conversation, Guid account, int page, int size, CancellationToken ct);
     Task<int> UnreadAsync(Guid company, Guid account, CancellationToken ct);
+    Task<bool> IsAttachmentStoredAsync(string objectKey, CancellationToken ct);
     Task<MessageAttachment?> GetAccessibleAttachmentAsync(Guid company, Guid id, CancellationToken ct);
     Task CloseByConnectionAsync(Guid connection, CancellationToken ct);
 }

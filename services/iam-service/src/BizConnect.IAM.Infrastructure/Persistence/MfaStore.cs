@@ -46,7 +46,7 @@ public sealed class MfaStore(IAMDbContext db) : IMfaStore, IMfaRequirementEvalua
     public async Task RevokeOtherSessionsAsync(Guid accountId, Guid keepSessionId, DateTimeOffset now, CancellationToken ct)
     {
         var scope = db.Sessions.Where(x => x.AccountId == accountId && x.SessionId != keepSessionId);
-        await scope.Where(x => x.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now).SetProperty(x => x.RevokeReason, "MFA_ENABLED"), ct);
+        await scope.Where(x => x.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
         await db.RefreshTokens.Where(x => x.RevokedAt == null && scope.Any(s => s.SessionId == x.SessionId)).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
     }
     public async Task<MfaDecision> EvaluateAsync(Guid accountId, DateTimeOffset now, CancellationToken ct)

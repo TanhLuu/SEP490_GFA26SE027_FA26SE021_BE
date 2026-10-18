@@ -10,9 +10,10 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 namespace BizConnect.PlatformTenant.IntegrationTests;
+[Collection("PostgreSql verification")]
 public sealed class CommunityCapabilityTests
 {
-    [Fact]
+    [PostgreSqlFact]
     public async Task PrivateRead_UsesPurchasedPlanPreferenceTenantAndCurrentTerm_IgnoresLegacyOverrides()
     {
         using var signer=new CommunityTestSigner();
@@ -50,7 +51,7 @@ public sealed class CommunityCapabilityTests
         original.Clock.SetUtcNow(at);t.StartClosing(Guid.NewGuid(),at);await db.SaveChangesAsync();Assert.False(await Read(t.TenantId));
         Assert.Equal(tv+1,t.Version);Assert.Equal(sv,s.Version);
     }
-    [Fact]
+    [PostgreSqlFact]
     public async Task PrivateRead_RejectsUserForeignServiceWrongAudienceScopeAndTenantHeaders()
     {
         using var signer=new CommunityTestSigner();using var original=new PlatformTenantWebApplicationFactory(true);

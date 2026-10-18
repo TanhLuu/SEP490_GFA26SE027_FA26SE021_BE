@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using System.Runtime.CompilerServices;
 using BizConnect.B2BNetworking.API.Controllers;
 using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Application.Messaging;
@@ -23,17 +24,20 @@ public sealed class MessagingTests
     [Fact]
     public async Task Messaging_FullFlow_PrivateChatReplyReceiptUnreadAndRealtime()
     {
-        await using var f = Factory(storage: true); await f.InitializeAsync(); var pair = await Connected(f);
+        await using var f = Factory(); await f.InitializeAsync(); var pair = await Connected(f);
         var account = Guid.NewGuid(); using var a = Client(f, pair.A, account); using var b = Client(f, pair.B);
         var c = await Open(a, pair.A, pair.Connection.ConnectionId);
         Assert.Equal(c, await Open(b, pair.B, pair.Connection.ConnectionId));
         await f.InspectAsync(async db => Assert.Single(await db.Conversations.ToListAsync()));
         using var recipient = await Socket(f, pair.B); using var stranger = await Socket(f, Guid.NewGuid());
-        Assert.True((await Subscribe(stranger, c.ConversationId)).TryGetProperty("error", out _));
+        using var associationAdmin = await Socket(f, pair.A, "ASSOCIATION_ADMIN");
+        using var superAdmin = await Socket(f, pair.A, "SUPER_ADMIN");
+        var excludedSockets = new[] { stranger, associationAdmin, superAdmin };
+        // The hub silently ignores unauthorized subscriptions. Verify delivery isolation below.
+        foreach (var socket in excludedSockets)
+            Assert.Equal(3, (await Subscribe(socket, c.ConversationId)).GetProperty("type").GetInt32());
         foreach (var role in new[] { "ASSOCIATION_ADMIN", "SUPER_ADMIN" })
         {
-            using var adminSocket = await Socket(f, pair.A, role);
-            Assert.True((await Subscribe(adminSocket, c.ConversationId)).TryGetProperty("error", out _));
             using var admin = Client(f, pair.A, role: role);
             Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync(Messages(pair.A, c.ConversationId))).StatusCode);
         }
@@ -56,16 +60,30 @@ public sealed class MessagingTests
         Assert.Equal(text.ConversationId, payload.GetProperty("conversationId").GetGuid());
         Assert.False(payload.TryGetProperty("content", out _));
         Assert.False(payload.TryGetProperty("attachment", out _));
+        await Task.WhenAll(excludedSockets.Select(async socket =>
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Receive(socket, TimeSpan.FromMilliseconds(400)))));
         await f.InspectAsync(async db =>
         {
             Assert.Equal(text.MessageId, (await db.Messages.SingleAsync()).MessageId);
             Assert.Empty(await db.MessageReceipts.ToListAsync());
             Assert.DoesNotContain("Realtime private", (await db.Outbox.SingleAsync(x => x.AggregateId == text.MessageId)).Payload);
         });
-        var upload = Guid.NewGuid(); f.Messaging.Upload(upload, account, pair.A);
-        Assert.Equal(HttpStatusCode.BadRequest, (await a.PostAsJsonAsync(Messages(pair.A, c.ConversationId), new SendMessageInput("FILE", UploadIds: [Guid.NewGuid()]))).StatusCode);
-        var file = await Read<MessageView>(await a.PostAsJsonAsync(Messages(pair.A, c.ConversationId),
-            new SendMessageInput("FILE", "Caption", UploadIds: [upload])), HttpStatusCode.Created);
+        Assert.Equal(HttpStatusCode.BadRequest, (await a.PostAsJsonAsync(Messages(pair.A, c.ConversationId), new SendMessageInput("FILE"))).StatusCode);
+        using var body = FileBody("document.pdf", Pdf, "Caption");
+        var file = await Read<MessageView>(await a.PostAsync(Messages(pair.A, c.ConversationId) + "/files", body), HttpStatusCode.Created);
+        var attachment = file.Attachments.Single();
+        var download = await b.GetAsync(Access(pair.B, attachment.MessageAttachmentId));
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal(Pdf, await download.Content.ReadAsByteArrayAsync());
+        Assert.True(download.Headers.CacheControl!.NoStore);
+        Assert.Equal("application/pdf", download.Content.Headers.ContentType!.MediaType);
+        var strangerCompany = Guid.NewGuid(); using var outsider = Client(f, strangerCompany);
+        Assert.Equal(HttpStatusCode.NotFound, (await outsider.GetAsync(Access(strangerCompany, attachment.MessageAttachmentId))).StatusCode);
+        foreach (var role in new[] { "ASSOCIATION_ADMIN", "SUPER_ADMIN" })
+        {
+            using var admin = Client(f, pair.A, role: role);
+            Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync(Access(pair.A, attachment.MessageAttachmentId))).StatusCode);
+        }
         Assert.Single(file.Attachments); Assert.DoesNotContain("ObjectKey", JsonSerializer.Serialize(file));
         var reply = await Read<MessageView>(await b.PostAsJsonAsync(Messages(pair.B, c.ConversationId), new SendMessageInput("TEXT", "Reply", text.MessageId)), HttpStatusCode.Created);
         Assert.Equal(text.MessageId, reply.ReplyToMessageId);
@@ -102,13 +120,52 @@ public sealed class MessagingTests
         await Read<ConnectionView>(await a.PostAsJsonAsync(ConnectionRoute(pair.A, pair.Connection.ConnectionId) + "/close", new ConnectionTransitionInput(1)));
         Assert.Equal(HttpStatusCode.Conflict, (await a.PostAsJsonAsync(Messages(pair.A, c.ConversationId), new SendMessageInput("TEXT", "Denied"))).StatusCode);
         Assert.Equal(3, (await b.GetFromJsonAsync<PagedResult<MessageView>>(Messages(pair.B, c.ConversationId)))!.TotalCount);
-        var unavailable = new DeferredPrivateMessageAttachmentStore();
-        Assert.Equal(503, (await Assert.ThrowsAsync<RequestFailure>(() => unavailable.GetAccessAsync(f.Messaging.Uploads[upload].Metadata, Now.AddMinutes(1), default))).Status);
+
     }
 
 
+    private static readonly byte[] Pdf = Encoding.ASCII.GetBytes("%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF");
+    private static MultipartFormDataContent FileBody(string name, byte[] content, string? caption = null)
+    {
+        var form = new MultipartFormDataContent();
+        if (caption is not null) form.Add(new StringContent(caption), "content");
+        form.Add(new ByteArrayContent(content), "files", name);
+        return form;
+    }
+
+    [Fact]
+    public async Task Files_RejectInvalidTypesAndRollbackStorageWithMessage()
+    {
+        await using var f = Factory(); await f.InitializeAsync(); var pair = await Connected(f);
+        using var a = Client(f, pair.A); var chat = await Open(a, pair.A, pair.Connection.ConnectionId);
+        foreach (var item in new[] { ("file.exe", Pdf), ("fake.pdf", Encoding.ASCII.GetBytes("not a PDF")), ("sheet.xlsx", Pdf) })
+        {
+            using var body = FileBody(item.Item1, item.Item2);
+            Assert.Equal(HttpStatusCode.BadRequest, (await a.PostAsync(Messages(pair.A, chat.ConversationId) + "/files", body)).StatusCode);
+        }
+        using var overCount = new MultipartFormDataContent();
+        for (var i = 0; i < 6; i++) overCount.Add(new ByteArrayContent(Pdf), "files", $"file{i}.pdf");
+        Assert.Equal(HttpStatusCode.BadRequest, (await a.PostAsync(Messages(pair.A, chat.ConversationId) + "/files", overCount)).StatusCode);
+        f.Sql.FailOutboxWrites = true;
+        using var failed = FileBody("rollback.pdf", Pdf);
+        Assert.Equal(HttpStatusCode.InternalServerError, (await a.PostAsync(Messages(pair.A, chat.ConversationId) + "/files", failed)).StatusCode);
+        f.Sql.FailOutboxWrites = false;
+        Assert.Empty(Directory.GetFiles(f.AttachmentStoragePath));
+        await f.InspectAsync(async db => { Assert.Empty(await db.MessageAttachments.ToListAsync()); Assert.Empty(await db.Messages.ToListAsync()); });
+        await Read<ConnectionView>(await a.PostAsJsonAsync(ConnectionRoute(pair.A, pair.Connection.ConnectionId) + "/block", new ConnectionTransitionInput(1)));
+        using var blocked = FileBody("blocked.pdf", Pdf);
+        Assert.Equal(HttpStatusCode.Conflict, (await a.PostAsync(Messages(pair.A, chat.ConversationId) + "/files", blocked)).StatusCode);
+        Assert.Empty(Directory.GetFiles(f.AttachmentStoragePath));
+    }
+
     private static readonly DateTimeOffset Now = new(2026, 10, 7, 13, 0, 0, TimeSpan.Zero);
-    private static FoundationFactory Factory(bool storage = false) => new(new Clock(), verifiedStorage: storage);
+    private static FoundationFactory Factory() => new(new Clock(), memberBenefits: new TestMemberBenefits());
+    private sealed class TestMemberBenefits : Application.MembershipBenefits.IMemberBenefitBoundary
+    {
+        public Task<Application.MembershipBenefits.MemberBenefitResult> ConsumeAsync(Application.MembershipBenefits.MemberBenefitRequest request, CancellationToken ct) => Task.FromResult(new Application.MembershipBenefits.MemberBenefitResult(true, null, 0, null, null));
+        public Task ReleaseAsync(Application.MembershipBenefits.MemberBenefitRequest request, CancellationToken ct) => Task.CompletedTask;
+        public Task RegisterExistingAsync(Guid tenant, Guid company, string code, IReadOnlyList<string> references, CancellationToken ct) => Task.CompletedTask;
+    }
     private sealed class Clock : IClock { public DateTimeOffset UtcNow => Now; }
     private static HttpClient Client(FoundationFactory f, Guid company, Guid? account = null, string role = "BUSINESS_OWNER")
     { var c = f.CreateClient(); c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FoundationFactory.Token(company, role: role, accountId: account)); return c; }
@@ -127,7 +184,7 @@ public sealed class MessagingTests
     private static string Chat(Guid company, Guid conversation) => Base(company) + "/conversations/" + conversation;
     private static string Messages(Guid company, Guid conversation) => Chat(company, conversation) + "/messages";
     private static string Unread(Guid company) => Base(company) + "/messages/unread-count";
-    private static string Access(Guid company, Guid attachment) => Base(company) + "/attachments/" + attachment + "/access";
+    private static string Access(Guid company, Guid attachment) => Base(company) + "/attachments/" + attachment + "/content";
     private static string AckRoute(Guid company, Guid conversation, Guid message, string action) => Messages(company, conversation) + "/" + message + "/" + action;
     private static async Task<ConversationView> Open(HttpClient client, Guid company, Guid connection) => await Read<ConversationView>(await client.PostAsync(ByConnection(company, connection), null));
     private static async Task<MessageView> Send(HttpClient client, Guid company, Guid conversation, string content) =>
@@ -135,7 +192,7 @@ public sealed class MessagingTests
     private static async Task<ReceiptView> Ack(HttpClient client, Guid company, Guid conversation, Guid message, string action) =>
         await Read<ReceiptView>(await client.PostAsync(AckRoute(company, conversation, message, action), null));
     private static async Task<T> Read<T>(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
-    { Assert.Equal(expected, response.StatusCode); return (await response.Content.ReadFromJsonAsync<T>())!; }
+    { Assert.True(expected == response.StatusCode, $"Expected {expected}, got {response.StatusCode}: {await response.Content.ReadAsStringAsync()}"); return (await response.Content.ReadFromJsonAsync<T>())!; }
     private static async Task<WebSocket> Socket(FoundationFactory f, Guid company, string role = "BUSINESS_OWNER")
     {
         var client = f.Server.CreateWebSocketClient();
@@ -151,12 +208,26 @@ public sealed class MessagingTests
     }
     private static Task Write(WebSocket socket, object value) => socket.SendAsync(
         new ArraySegment<byte>(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value) + "\u001e")), WebSocketMessageType.Text, true, CancellationToken.None);
-    private static async Task<JsonElement> Receive(WebSocket socket)
+    private static readonly ConditionalWeakTable<WebSocket, Queue<JsonElement>> SocketFrames = new();
+    private static async Task<JsonElement> Receive(WebSocket socket, TimeSpan? timeout = null)
     {
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        var buffer = new byte[16384]; using var stream = new MemoryStream(); WebSocketReceiveResult result;
-        do { result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), deadline.Token); stream.Write(buffer, 0, result.Count); } while (!result.EndOfMessage);
-        var json = Encoding.UTF8.GetString(stream.ToArray()).Split('\u001e', StringSplitOptions.RemoveEmptyEntries)[0];
-        return JsonDocument.Parse(json).RootElement.Clone();
+        using var deadline = new CancellationTokenSource(timeout ?? TimeSpan.FromSeconds(15));
+        var pending = SocketFrames.GetOrCreateValue(socket);
+        while (true)
+        {
+            while (pending.TryDequeue(out var frame))
+            {
+                if (frame.TryGetProperty("type", out var type) && type.GetInt32() == 6) continue; // Heartbeat, not an invocation reply.
+                return frame;
+            }
+            var buffer = new byte[16384]; using var stream = new MemoryStream(); WebSocketReceiveResult result;
+            do { result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), deadline.Token); stream.Write(buffer, 0, result.Count); } while (!result.EndOfMessage);
+            foreach (var record in Encoding.UTF8.GetString(stream.ToArray()).Split('\u001e', StringSplitOptions.RemoveEmptyEntries))
+            {
+                using var document = JsonDocument.Parse(record);
+                pending.Enqueue(document.RootElement.Clone());
+            }
+        }
     }
+
 }

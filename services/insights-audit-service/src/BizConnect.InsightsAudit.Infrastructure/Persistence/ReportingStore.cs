@@ -125,6 +125,10 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
         // A null scope is authorized platform oversight, including tenant-owned evidence.
         // Tenant callers always pass their explicit tenant after ReportingService authorization.
         var query=db.AuditEvents.AsNoTracking().Where(x=>(tenant==null || x.TenantId==tenant) && x.OccurredAt>=f.Start && x.OccurredAt<f.End);
+        // Older collector runs may have copied private B2B blocks. Keep the immutable
+        // evidence internally, but exclude it from both audit pages and CSV exports.
+        query=query.Where(x=>!(x.ResourceType=="Connection" && x.Action=="Connection_BLOCKED" &&
+            db.Inbox.Any(i=>i.EventId==x.AuditEventId && i.ProducerService=="b2b-networking-service")));
         if(f.Category is not null)query=query.Where(x=>x.Category==f.Category);
         if(f.Action is not null)query=query.Where(x=>x.Action==f.Action);
         if(f.ResourceType is not null)query=query.Where(x=>x.ResourceType==f.ResourceType);

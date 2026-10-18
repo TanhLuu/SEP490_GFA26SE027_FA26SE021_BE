@@ -63,7 +63,8 @@ public sealed class B2BLifecycleWorker(IServiceScopeFactory scopes, ILogger<B2BL
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch { logger.LogWarning("B2B lifecycle maintenance will retry."); }
-            await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+            try { await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken); }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
         }
     }
 }

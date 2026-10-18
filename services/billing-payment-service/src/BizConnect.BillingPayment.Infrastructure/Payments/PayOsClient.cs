@@ -23,6 +23,8 @@ public sealed class PayOsClient(HttpClient http, IPayOsSecretResolver resolver) 
             {
                 orderCode = order.OrderCode, amount = order.Amount, description = order.Description,
                 expiredAt = order.ExpiresAt?.ToUnixTimeSeconds(),
+                items = order.InvoiceNumber is null ? null : new[] {
+                    new { name = "Hóa đơn " + order.InvoiceNumber, quantity = 1, price = order.Amount } },
                 cancelUrl = destination.CancelUrl.AbsoluteUri, returnUrl = destination.ReturnUrl.AbsoluteUri,
                 signature = PayOsProtocol.Sign(PayOsProtocol.CreateInput(destination, order), credential.ChecksumKey)
             }, options: new JsonSerializerOptions(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull })
@@ -40,7 +42,7 @@ public sealed class PayOsClient(HttpClient http, IPayOsSecretResolver resolver) 
         if (!Uri.TryCreate(checkout, UriKind.Absolute, out var url) || url.Scheme != "https" || url.UserInfo.Length != 0 ||
             !(url.Host == "payos.vn" || url.Host.EndsWith(".payos.vn", StringComparison.Ordinal)))
             throw new BillingException(502, "PAYOS_PAYMENT_URL_INVALID");
-        return new(true, checkout);
+        return new(true, checkout, Details(data));
     }
 
     public async Task<PayOsPaymentState> QueryAsync(PayOsDestination destination, long orderCode, CancellationToken ct)
@@ -52,26 +54,23 @@ public sealed class PayOsClient(HttpClient http, IPayOsSecretResolver resolver) 
         if (Text(response.RootElement, "code", 10) != "00") throw new BillingException(502, "PAYOS_QUERY_FAILED");
         var data = Data(response.RootElement, credential);
         if (Long(data, "orderCode") != orderCode) throw new BillingException(502, "PAYOS_RESULT_MISMATCH");
-        string? reference = null; DateTimeOffset? paidAt = null;
-        if (data.TryGetProperty("transactions", out var transactions) && transactions.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var transaction in transactions.EnumerateArray())
-            {
-                if (transaction.ValueKind != JsonValueKind.Object || !transaction.TryGetProperty("reference", out var r) ||
-                    r.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(r.GetString())) continue;
-                reference = r.GetString()!;
-                if (reference.Length > 140 || reference.Any(char.IsControl)) throw new BillingException(502, "PAYOS_RESPONSE_INVALID");
-                paidAt = transaction.TryGetProperty("transactionDateTime", out var t) && t.ValueKind == JsonValueKind.String ? Time(t.GetString()!) : null;
-                break;
-            }
-        }
+        var details = Details(data);
+        var amountPaid = Long(data, "amountPaid");
+        var amount = Long(data, "amount");
+        if (details.AmountRemaining is { } remaining && remaining != Math.Max(0, amount - amountPaid)
+            && Text(data, "status", 30) is not ("CANCELLED" or "EXPIRED")
+            || details.Transactions.Sum(t => (decimal)t.Amount) > amountPaid)
+            throw new BillingException(502, "PAYOS_RESULT_MISMATCH");
+        var last = details.Transactions.OrderBy(t => t.OccurredAt).ThenBy(t => t.Reference, StringComparer.Ordinal).LastOrDefault();
+        var reference = last?.Reference;
+        var paidAt = last?.OccurredAt;
         // The signed provider response supplies the link ID; never accept a checkout
         // destination from callback query parameters or another caller-controlled URL.
         string? checkout = null;
         if (data.TryGetProperty("id", out var link) && link.ValueKind == JsonValueKind.String &&
             link.GetString() is { } id && System.Text.RegularExpressions.Regex.IsMatch(id, "\\A[a-fA-F0-9]{32}\\z"))
             checkout = "https://pay.payos.vn/web/" + id;
-        return new(orderCode, Long(data, "amount"), Long(data, "amountPaid"), Text(data, "status", 30), reference, paidAt, checkout);
+        return new(orderCode, Long(data, "amount"), Long(data, "amountPaid"), Text(data, "status", 30), reference, paidAt, checkout, details);
     }
 
     public async Task<PayOsPaymentState> CancelAsync(PayOsDestination destination, long orderCode, CancellationToken ct)
@@ -130,12 +129,43 @@ public sealed class PayOsClient(HttpClient http, IPayOsSecretResolver resolver) 
         return data;
     }
 
-    /// <summary>ISO-8601 with offset, or PayOS's "yyyy-MM-dd HH:mm:ss" in Vietnam time.</summary>
+    private static PayOsPaymentDetails Details(JsonElement data)
+    {
+        var transfers = new List<PayOsTransfer>();
+        if (data.TryGetProperty("transactions", out var transactions) && transactions.ValueKind != JsonValueKind.Null)
+        {
+            if (transactions.ValueKind != JsonValueKind.Array) throw new BillingException(502, "PAYOS_RESPONSE_INVALID");
+            foreach (var transaction in transactions.EnumerateArray())
+            {
+                var reference = Text(transaction, "reference", 140);
+                var amount = Long(transaction, "amount");
+                var occurred = OptionalTime(transaction, "transactionDateTime");
+                transfers.Add(new(reference, amount, occurred));
+            }
+            if (transfers.GroupBy(t => t.Reference).Any(g => g.Count() != 1)) throw new BillingException(502, "PAYOS_RESPONSE_INVALID");
+        }
+        long? remaining = data.TryGetProperty("amountRemaining", out var value) && value.ValueKind != JsonValueKind.Null
+            ? Long(data, "amountRemaining") : null;
+        return new(OptionalText(data, "id", 100) ?? OptionalText(data, "paymentLinkId", 100),
+            OptionalText(data, "description", 500), OptionalTime(data, "createdAt"), OptionalTime(data, "canceledAt"),
+            OptionalText(data, "cancellationReason", 2000), remaining, transfers);
+    }
+    private static string? OptionalText(JsonElement data, string key, int max) =>
+        !data.TryGetProperty(key, out var value) || value.ValueKind == JsonValueKind.Null || value.ValueKind == JsonValueKind.String && value.GetString() == ""
+            ? null : Text(data, key, max);
+    private static DateTimeOffset? OptionalTime(JsonElement data, string key)
+    {
+        var value = OptionalText(data, key, 50);
+        return value is null ? null : Time(value) ?? throw new BillingException(502, "PAYOS_RESPONSE_INVALID");
+    }
+    /// <summary>Provider timestamps with an offset, or offset-less timestamps in Vietnam time. Persist UTC.</summary>
     internal static DateTimeOffset? Time(string value)
     {
-        if (value.Contains('T') && DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var exact)) return exact;
-        return DateTime.TryParseExact(value, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var local)
-            ? new DateTimeOffset(local, Vietnam) : null;
+        if (System.Text.RegularExpressions.Regex.IsMatch(value, @"(?:Z|[+-]\d{2}:\d{2})$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+            && DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var exact)) return exact.ToUniversalTime();
+        return DateTime.TryParseExact(value, ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF", "yyyy-MM-dd'T'HH:mm:ss"],
+            CultureInfo.InvariantCulture, DateTimeStyles.None, out var local)
+            ? new DateTimeOffset(local, Vietnam).ToUniversalTime() : null;
     }
 
     private static string Text(JsonElement root, string key, int max)

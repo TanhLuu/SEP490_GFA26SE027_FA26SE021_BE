@@ -35,8 +35,6 @@ public sealed class TenantSubscription
 
     public bool CancelAtPeriodEnd { get; private set; }
 
-    public string? CancellationReason { get; private set; }
-
     public DateTimeOffset? CancelledAt { get; private set; }
 
     public Tenant Tenant { get; private set; } = null!;
@@ -185,16 +183,14 @@ public sealed class TenantSubscription
         return true;
     }
 
-    public bool CancelAtEnd(string reason, DateTimeOffset now)
+    public bool CancelAtEnd(DateTimeOffset now)
     {
-        var normalizedReason = Guard.Required(reason, 2000, nameof(CancellationReason));
         if (Status == TenantSubscriptionStatus.CANCELLED || CancelAtPeriodEnd) return false;
         if (Status is not (TenantSubscriptionStatus.ACTIVE or TenantSubscriptionStatus.PENDING_PAYMENT))
             throw new DomainValidationException("Only active or pending subscriptions can be cancelled.");
         if (Status == TenantSubscriptionStatus.ACTIVE && now >= EndsAt)
             throw new DomainValidationException("The subscription period has already ended.");
 
-        CancellationReason = normalizedReason;
         if (Status == TenantSubscriptionStatus.PENDING_PAYMENT)
         {
             Status = TenantSubscriptionStatus.CANCELLED;

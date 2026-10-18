@@ -1,13 +1,14 @@
 using BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations;
-using Microsoft.Data.Sqlite;
+using Npgsql;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class AssociationReviewCleanupMigrationTests
 {
-    [Fact]
+    [PostgreSqlFact]
     public async Task Cleanup_preserves_establishment_metadata_and_history_while_removing_only_retired_review_storage()
     {
         var migration = new RetireAssociationReviewArtifacts();
@@ -22,7 +23,8 @@ public sealed class AssociationReviewCleanupMigrationTests
             operation => operation.NewName == "established_by_account_id");
         Assert.Equal("reviewed_by_account_id", actorRename.Name);
 
-        await using var connection = new SqliteConnection("Data Source=:memory:");
+        using var database = new PostgreSqlTestDatabase("0");
+        await using var connection = new NpgsqlConnection(database.ConnectionString);
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
         command.CommandText = """

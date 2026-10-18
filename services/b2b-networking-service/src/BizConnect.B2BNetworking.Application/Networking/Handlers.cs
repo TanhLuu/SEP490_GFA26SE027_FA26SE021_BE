@@ -19,26 +19,26 @@ public sealed class RequestConnectionHandler(NetworkingMutations m) : IRequestHa
 }
 public sealed class AcceptConnectionHandler(NetworkingMutations m) : IRequestHandler<AcceptConnectionCommand, ConnectionView>
 {
-    public Task<ConnectionView> Handle(AcceptConnectionCommand r, CancellationToken ct) => m.TransitionAsync(r.CompanyId, r.ConnectionId, "CONNECTED", r.ExpectedVersion, r.Reason, ct);
+    public Task<ConnectionView> Handle(AcceptConnectionCommand r, CancellationToken ct) => m.TransitionAsync(r.CompanyId, r.ConnectionId, "CONNECTED", r.ExpectedVersion, ct);
 }
 public sealed class DeclineConnectionHandler(NetworkingMutations m) : IRequestHandler<DeclineConnectionCommand, ConnectionView>
 {
-    public Task<ConnectionView> Handle(DeclineConnectionCommand r, CancellationToken ct) => m.TransitionAsync(r.CompanyId, r.ConnectionId, "DECLINED", r.ExpectedVersion, r.Reason, ct);
+    public Task<ConnectionView> Handle(DeclineConnectionCommand r, CancellationToken ct) => m.TransitionAsync(r.CompanyId, r.ConnectionId, "DECLINED", r.ExpectedVersion, ct);
 }
 public sealed class CloseConnectionHandler(NetworkingMutations m) : IRequestHandler<CloseConnectionCommand, ConnectionView>
 {
-    public Task<ConnectionView> Handle(CloseConnectionCommand r, CancellationToken ct) => m.TransitionAsync(r.CompanyId, r.ConnectionId, "CLOSED", r.ExpectedVersion, r.Reason, ct);
+    public Task<ConnectionView> Handle(CloseConnectionCommand r, CancellationToken ct) => m.TransitionAsync(r.CompanyId, r.ConnectionId, "CLOSED", r.ExpectedVersion, ct);
 }
 public sealed class BlockConnectionHandler(NetworkingMutations m) : IRequestHandler<BlockConnectionCommand, ConnectionView>
 {
-    public Task<ConnectionView> Handle(BlockConnectionCommand r, CancellationToken ct) => m.TransitionAsync(r.CompanyId, r.ConnectionId, "BLOCKED", r.ExpectedVersion, r.Reason, ct);
+    public Task<ConnectionView> Handle(BlockConnectionCommand r, CancellationToken ct) => m.TransitionAsync(r.CompanyId, r.ConnectionId, "BLOCKED", r.ExpectedVersion, ct);
 }
 public sealed class WithdrawConnectionHandler(NetworkingMutations m) : IRequestHandler<WithdrawConnectionCommand, ConnectionView>
 {
-    public Task<ConnectionView> Handle(WithdrawConnectionCommand r, CancellationToken ct) => m.TransitionAsync(r.CompanyId, r.ConnectionId, "CANCELLED", r.ExpectedVersion, null, ct);
+    public Task<ConnectionView> Handle(WithdrawConnectionCommand r, CancellationToken ct) => m.TransitionAsync(r.CompanyId, r.ConnectionId, "CANCELLED", r.ExpectedVersion, ct);
 }
 public sealed class UnblockConnectionHandler(NetworkingMutations m) : IRequestHandler<UnblockConnectionCommand, ConnectionView>
 {
-    public Task<ConnectionView> Handle(UnblockConnectionCommand r, CancellationToken ct) => m.TransitionAsync(r.CompanyId, r.ConnectionId, "CLOSED", r.ExpectedVersion, null, ct, "BLOCKED");
+    public Task<ConnectionView> Handle(UnblockConnectionCommand r, CancellationToken ct) => m.TransitionAsync(r.CompanyId, r.ConnectionId, "CLOSED", r.ExpectedVersion, ct, "BLOCKED");
 }
 

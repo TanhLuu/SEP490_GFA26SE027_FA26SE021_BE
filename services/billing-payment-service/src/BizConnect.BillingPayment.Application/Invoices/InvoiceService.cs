@@ -11,7 +11,7 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
 {
     public static InvoiceResultV1 View(Invoice invoice) => new(invoice.InvoiceId, invoice.InvoiceNumber, invoice.TenantId, invoice.SourceType, invoice.SourceId,
         invoice.PayerType, invoice.PayerId, invoice.PayeeType, invoice.PayeeId, invoice.Subtotal, invoice.TotalAmount,
-        invoice.PaidAmount, invoice.Status, invoice.IssuedAt, invoice.DueAt, invoice.Version, invoice.DiscountAmount, invoice.DiscountDescription);
+        invoice.PaidAmount, invoice.Status, invoice.IssuedAt, invoice.DueAt, invoice.Version, invoice.DiscountAmount, invoice.DiscountDescription, invoice.PaidAt);
     private static string MembershipDescription(Guid package) => $"Membership Fee for package {package:D}";
     private static T Policy<T>(Func<T> action)
     {
@@ -168,7 +168,23 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
     }
     public async Task<Page<InvoiceResultV1>> ListAsync(InvoiceQuery query, CancellationToken ct)
     {
-        var scope = ReadScope(query.TenantId);
+        Guid? scope;
+        var identity = actor.Identity;
+        if (identity is { RoleKind: "SYSTEM", RoleCode: "BUSINESS_OWNER", ScopeType: "COMPANY", ScopeId: { } company }
+            && company != Guid.Empty)
+        {
+            // Historical payer access does not depend on current membership of the receiving association.
+            Require(query.TenantId != Guid.Empty, 400, "INVALID_TENANT_ID");
+            Require((query.PayerType is null || query.PayerType == PayerType.COMPANY) &&
+                (query.PayerId is null || query.PayerId == company), 403, "INVOICE_READ_FORBIDDEN");
+            scope = query.TenantId;
+            query = new InvoiceQuery { TenantId = query.TenantId, SourceType = query.SourceType, SourceId = query.SourceId,
+                PayerType = PayerType.COMPANY, PayerId = company, Status = query.Status, PaidFromDate = query.PaidFromDate,
+                PaidToDate = query.PaidToDate, Page = query.Page, PageSize = query.PageSize };
+        }
+        else scope = ReadScope(query.TenantId);
+        Require(query.PaidFromDate.HasValue == query.PaidToDate.HasValue, 400, "INVALID_REVENUE_PERIOD");
+        if (query.PaidFromDate is { } from && query.PaidToDate is { } to) RevenuePeriod.Range(from, to);
         Require(query.Page is > 0 and <= 100000 && query.PageSize is > 0 and <= 100, 400, "INVALID_PAGINATION");
         Require((query.SourceType is null || Enum.IsDefined(query.SourceType.Value)) && (query.PayerType is null || Enum.IsDefined(query.PayerType.Value)) &&
             (query.Status is null || Enum.IsDefined(query.Status.Value)) && query.SourceId != Guid.Empty && query.PayerId != Guid.Empty, 400, "INVALID_INVOICE_FILTER");
@@ -176,22 +192,29 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
     }
     public Task<InvoiceResultV1> ActAsync(Guid tenant, Guid id, InvoiceStatus target, InvoiceAction request, CancellationToken ct)
     {
-        actor.Association(tenant); Require(request.Version is >= 0, 400, "INVOICE_VERSION_REQUIRED");
+        Require(request.Version is >= 0, 400, "INVOICE_VERSION_REQUIRED");
         return store.InInvoiceTransactionAsync(id, async () =>
         {
             var invoice = await store.ByIdAsync(id, tenant, ct) ?? throw new BillingException(404, "INVOICE_NOT_FOUND");
-            Require(invoice.SourceType != InvoiceSourceType.PLATFORM_SUBSCRIPTION, 403, "PLATFORM_INVOICE_ADMINISTRATION_FORBIDDEN");
-            Require(target != InvoiceStatus.VOID || invoice.SourceType != InvoiceSourceType.EVENT_FEE, 409, "USE_EVENT_REGISTRATION_CANCELLATION");
+            if (target == InvoiceStatus.VOID) Payments.PaymentRules.Receiver(actor.Identity, invoice);
+            else
+            {
+                actor.Association(tenant);
+                Require(invoice.SourceType != InvoiceSourceType.PLATFORM_SUBSCRIPTION, 403, "PLATFORM_INVOICE_ADMINISTRATION_FORBIDDEN");
+            }
             if (target == InvoiceStatus.ISSUED)
             {
                 var lines = await store.LinesAsync(id, ct);
                 Policy(() => { InvoiceRules.ValidateDraftForIssue(invoice, lines); return true; });
             }
-            var changed = Policy(() => InvoiceRules.Transition(invoice, target, request.Version!.Value, clock.GetUtcNow(), ActorType.ACCOUNT, actor.Identity!.AccountId, request.Reason));
-            if (target == InvoiceStatus.VOID && invoice.SourceType == InvoiceSourceType.MEMBERSHIP_FEE)
+            var changed = Policy(() => InvoiceRules.Transition(invoice, target, request.Version!.Value, clock.GetUtcNow(), ActorType.ACCOUNT, actor.Identity!.AccountId,
+                target == InvoiceStatus.VOID
+                    ? invoice.PayeeType == PayeeType.PLATFORM ? "Nền tảng hủy hóa đơn chưa thanh toán." : "Hiệp hội hủy hóa đơn chưa thanh toán."
+                    : "Hiệp hội phát hành hóa đơn."));
+            if (target == InvoiceStatus.VOID)
             {
                 if (payments is null) throw new BillingException(503, "PAYMENT_CANCELLATION_UNAVAILABLE");
-                await payments.CloseMembershipInvoiceAsync(invoice, ct);
+                await payments.CloseReceivableInvoiceAsync(invoice, ct);
             }
             store.AddHistory(changed); store.AddEvent(InvoiceEvents.Changed(invoice, changed));
             if (target == InvoiceStatus.ISSUED && invoice.SourceType == InvoiceSourceType.MEMBERSHIP_FEE) store.AddEvent(InvoiceEvents.Issued(invoice));

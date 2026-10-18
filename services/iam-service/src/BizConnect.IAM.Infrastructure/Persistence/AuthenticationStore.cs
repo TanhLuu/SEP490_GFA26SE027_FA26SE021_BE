@@ -23,12 +23,12 @@ public sealed class AuthenticationStore(IAMDbContext db) : IAuthenticationStore
         => await db.RefreshTokens.Where(x => x.RefreshTokenId == tokenId && x.ConsumedAt == null &&
                 x.RevokedAt == null && x.ExpiresAt > now)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.ConsumedAt, now), ct) == 1;
-    public async Task RevokeAsync(Guid accountId, Guid? sessionId, Guid? deviceId, string reason, DateTimeOffset now, CancellationToken ct)
+    public async Task RevokeAsync(Guid accountId, Guid? sessionId, Guid? deviceId, DateTimeOffset now, CancellationToken ct)
     {
         var scope = db.Sessions.Where(x => x.AccountId == accountId &&
             (sessionId == null || x.SessionId == sessionId) && (deviceId == null || x.DeviceId == deviceId));
         await scope.Where(x => x.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now)
-            .SetProperty(x => x.RevokedByAccountId, accountId).SetProperty(x => x.RevokeReason, reason), ct);
+            .SetProperty(x => x.RevokedByAccountId, accountId), ct);
         await db.RefreshTokens.Where(x => x.RevokedAt == null && scope.Any(s => s.SessionId == x.SessionId))
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
     }

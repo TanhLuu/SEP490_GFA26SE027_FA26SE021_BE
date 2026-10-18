@@ -9,7 +9,7 @@ public sealed class SupportMessageConfiguration : IEntityTypeConfiguration<Suppo
     public void Configure(EntityTypeBuilder<SupportMessage> b)
     {
         b.ToTable("support_messages", t => {
-            t.HasCheckConstraint("ck_support_message_role", "author_role IN ('AA','SA','SYSTEM')");
+            t.HasCheckConstraint("ck_support_message_role", "author_role IN ('AA','SA','BUSINESS','SYSTEM')");
             t.HasCheckConstraint("ck_support_message_body", "char_length(body) BETWEEN 1 AND 8000");
         });
         b.HasKey(x => x.MessageId);

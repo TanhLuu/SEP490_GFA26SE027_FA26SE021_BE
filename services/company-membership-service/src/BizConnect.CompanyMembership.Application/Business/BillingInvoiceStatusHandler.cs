@@ -93,25 +93,61 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
             current.TenantId != member.TenantId || current.PayerId != member.CompanyId || current.PayeeId != member.TenantId ||
             current.SourceType != "MEMBERSHIP_FEE" || current.PayerType != "COMPANY" || current.PayeeType != "TENANT")
             return "BILLING_CURRENT_PAID_EVIDENCE_REQUIRED";
-        if (payload.ToStatus == "VOID" && current.Status == "VOID")
+        if (payload.ToStatus != current.Status) return payload.ToStatus == "PAID" ? "BILLING_CURRENT_PAID_EVIDENCE_REQUIRED" : null;
+        return await ApplyCurrentAsync(member, term, current, "VERIFIED_BILLING_PAID", ct);
+    }
+
+    // Recovery uses the authenticated Billing service contract, never browser redirect parameters or fabricated broker events.
+    public async Task ReconcilePurchaseAsync(Guid subscriptionId, CancellationToken ct)
+    {
+        var candidate = await store.FindAsync<MembershipPackageSubscription>(x => x.SubscriptionId == subscriptionId, ct)
+            ?? throw new BusinessException(404, "PACKAGE_SUBSCRIPTION_NOT_FOUND");
+        var membership = await store.FindAsync<Membership>(x => x.MembershipId == candidate.MembershipId, ct)
+            ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
+        await store.SerializedAsync(subscriptionId, async () =>
         {
-            term.Status = "VOID";
-            if (member.Status == MembershipStatus.PENDING_FEE && member.BillingInvoiceId == current.InvoiceId)
-            { member.BillingInvoiceId = null; member.UpdatedAt = clock.GetUtcNow(); store.Touch(member); }
+            var member = await store.LockMembershipAsync(membership.MembershipId, membership.TenantId, ct)
+                ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
+            var term = await store.LockPackageSubscriptionAsync(subscriptionId, ct)
+                ?? throw new BusinessException(404, "PACKAGE_SUBSCRIPTION_NOT_FOUND");
+            if (term.Status != "PENDING" || term.BillingInvoiceId is null) return false;
+            var current = await billing.FindBySourceAsync(member.TenantId, term.SubscriptionId, ct)
+                ?? throw new BusinessException(503, "BILLING_INVOICE_NOT_FOUND");
+            Rules.Require(current.InvoiceId == term.BillingInvoiceId && current.TenantId == member.TenantId &&
+                current.SourceType == "MEMBERSHIP_FEE" && current.SourceId == term.SubscriptionId &&
+                current.PayerType == "COMPANY" && current.PayerId == member.CompanyId &&
+                current.PayeeType == "TENANT" && current.PayeeId == member.TenantId && current.DueAt == term.DueAt,
+                409, "BILLING_CORRELATION_CONFLICT");
+            var error = await ApplyCurrentAsync(member, term, current, "RECONCILED_BILLING_PAID", ct);
+            if (error is not null) throw new BusinessException(409, error);
+            await store.SaveAsync(ct);
+            return true;
+        }, ct);
+    }
+
+    private async Task<string?> ApplyCurrentAsync(Membership member, MembershipPackageSubscription term,
+        BillingInvoiceReference current, string source, CancellationToken ct)
+    {
+        if (current.Status == "VOID")
+        {
+            Void(member, term, current.InvoiceId);
             return null;
         }
-        if (payload.ToStatus != "PAID") return null;
-        if (current.Status != "PAID") return "BILLING_CURRENT_PAID_EVIDENCE_REQUIRED";
-        if (member.Status is MembershipStatus.CANCELLED or MembershipStatus.SUSPENDED) return "MEMBERSHIP_PAYMENT_ACTIVATION_NOT_ALLOWED";
-        if (await store.FindAsync<Company>(x => x.CompanyId == member.CompanyId && x.Status == CompanyStatus.SUSPENDED, ct) is not null)
+        if (current.Status != "PAID") return null;
+        if (member.Status == MembershipStatus.CANCELLED) return "MEMBERSHIP_PAYMENT_ACTIVATION_NOT_ALLOWED";
+        var deferredBy = member.Status == MembershipStatus.SUSPENDED ? "MEMBERSHIP_SUSPENDED"
+            : await store.FindAsync<Company>(x => x.CompanyId == member.CompanyId && x.Status == CompanyStatus.SUSPENDED, ct) is not null
+                ? "COMPANY_SUSPENDED" : null;
+        if (deferredBy is not null)
         {
-            // The money is kept by Billing; the term stays PENDING and starts when the platform restores the company.
+            // The money is kept by Billing; the term stays PENDING and starts when the association restores the
+            // member or the platform restores the company, whichever suspension holds it.
             if (await store.FindAsync<MembershipHistory>(x => x.MembershipId == member.MembershipId && x.EventType == DeferredEvent
                     && x.OccurredAt >= term.CreatedAt, ct) is null)
-                store.Add(MembershipBillingRules.History(member, DeferredEvent, member.Status, null, clock.GetUtcNow(), "COMPANY_SUSPENDED"));
+                store.Add(MembershipBillingRules.History(member, DeferredEvent, member.Status, null, clock.GetUtcNow(), deferredBy));
             return null;
         }
-        return await ActivateAsync(member, term, payload.InvoiceId, "VERIFIED_BILLING_PAID", ct);
+        return await ActivateAsync(member, term, current.InvoiceId, source, ct);
     }
 
     private const string DeferredEvent = "PACKAGE_PAID_ACTIVATION_DEFERRED";
@@ -132,11 +168,52 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
             var current = await billing.FindBySourceAsync(member.TenantId, term.SubscriptionId, ct);
             if (current is null || current.InvoiceId != term.BillingInvoiceId || current.SourceType != "MEMBERSHIP_FEE"
                 || current.PayerType != "COMPANY" || current.PayerId != member.CompanyId || current.PayeeId != member.TenantId) continue;
-            if (current.Status == "VOID") { term.Status = "VOID"; continue; }
+            if (current.Status == "VOID") { Void(member, term, current.InvoiceId); continue; }
             if (current.Status != "PAID") continue;
             if (await ActivateAsync(member, term, current.InvoiceId, "DEFERRED_BILLING_PAID", ct) is null) activated++;
         }
         return activated;
+    }
+
+    /// <summary>Pending terms of one membership that Billing reports as paid: money received while activation was deferred.</summary>
+    public async Task<IReadOnlyList<MembershipPackageSubscription>> PaidPendingAsync(Membership member, CancellationToken ct)
+    {
+        var pending = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == member.MembershipId
+            && x.Status == "PENDING" && x.BillingInvoiceId != null, ct);
+        var paid = new List<MembershipPackageSubscription>();
+        foreach (var term in pending.OrderBy(x => x.CreatedAt).ThenBy(x => x.SubscriptionId))
+        {
+            var current = await billing.FindBySourceAsync(member.TenantId, term.SubscriptionId, ct);
+            if (current is { Status: "PAID", SourceType: "MEMBERSHIP_FEE", PayerType: "COMPANY" } && current.InvoiceId == term.BillingInvoiceId
+                && current.PayerId == member.CompanyId && current.PayeeId == member.TenantId) paid.Add(term);
+        }
+        return paid;
+    }
+
+    /// <summary>Starts the paid terms of a membership the association has just restored. The caller holds the membership
+    /// lock; a company the platform still suspends keeps them waiting for its own restore.</summary>
+    public async Task<int> ActivateDeferredAsync(Membership member, IReadOnlyList<MembershipPackageSubscription> paid, CancellationToken ct)
+    {
+        if (paid.Count == 0 || member.Status is MembershipStatus.CANCELLED or MembershipStatus.SUSPENDED) return 0;
+        if (await store.FindAsync<Company>(x => x.CompanyId == member.CompanyId && x.Status == CompanyStatus.SUSPENDED, ct) is not null) return 0;
+        var activated = 0;
+        foreach (var candidate in paid)
+        {
+            var term = await store.LockPackageSubscriptionAsync(candidate.SubscriptionId, ct) ?? candidate;
+            if (term.Status != "PENDING" || term.BillingInvoiceId is not { } invoice) continue;
+            if (await ActivateAsync(member, term, invoice, "DEFERRED_BILLING_PAID", ct) is null) activated++;
+        }
+        return activated;
+    }
+
+    private void Void(Membership member, MembershipPackageSubscription term, Guid invoiceId)
+    {
+        var wasPending = term.Status == "PENDING";
+        term.Status = "VOID";
+        if (member.Status == MembershipStatus.PENDING_FEE && member.BillingInvoiceId == invoiceId)
+        { member.BillingInvoiceId = null; member.UpdatedAt = clock.GetUtcNow(); store.Touch(member); }
+        if (wasPending)
+            store.Add(MembershipBillingRules.History(member, "PACKAGE_VOID", member.Status, null, clock.GetUtcNow(), PackageVoidReasons.BillingVoid));
     }
 
     private async Task<string?> ActivateAsync(Membership member, MembershipPackageSubscription term, Guid invoiceId, string source, CancellationToken ct)

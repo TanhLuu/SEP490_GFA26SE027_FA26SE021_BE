@@ -1,6 +1,9 @@
 namespace BizConnect.PlatformTenant.Application.Common;
 
-public sealed class ApplicationValidationException(string message) : Exception(message);
+public sealed class ApplicationValidationException(string message, string? code = null) : Exception(message)
+{
+    public string? Code { get; } = code;
+}
 
 public sealed class NotFoundException(string message) : Exception(message);
 

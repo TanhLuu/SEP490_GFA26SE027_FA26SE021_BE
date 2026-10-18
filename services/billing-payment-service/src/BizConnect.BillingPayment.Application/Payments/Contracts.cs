@@ -4,12 +4,16 @@ using BizConnect.BillingPayment.Domain.Enums;
 
 namespace BizConnect.BillingPayment.Application.Payments;
 
-public sealed record CreatePaymentIntent(Guid ClientRequestId, string? ReturnOrigin = null, Guid? RegistrationId = null);
+/// <param name="ReturnPath">Page of the web app the payer returns to after PayOS (relative, /business/ or /association/).</param>
+public sealed record CreatePaymentIntent(Guid ClientRequestId, string? ReturnOrigin = null, Guid? RegistrationId = null,
+    string? ReturnPath = null);
 public sealed record PaymentIntentView(Guid PaymentIntentId, Guid InvoiceId, Guid ClientRequestId, decimal RequestedAmount,
     PaymentIntentStatus Status, string? ProviderReference, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
-    string? ProviderStatus = null, decimal? ProviderAmountPaid = null);
+    string? ProviderStatus = null, decimal? ProviderAmountPaid = null, DateTimeOffset? ExpiresAt = null,
+    DateTimeOffset? ProviderSyncedAt = null, PayOsPaymentDetails? ProviderDetails = null);
 public sealed record InvoicePaymentView(Guid InvoiceId, InvoiceStatus Status, decimal TotalAmount,
-    decimal PaidAmount, decimal RemainingAmount, DateTimeOffset? PaidAt, long Version);
+    decimal PaidAmount, decimal RemainingAmount, DateTimeOffset? PaidAt, long Version,
+    InvoiceSourceType? SourceType = null, Guid? SourceId = null, Guid? TenantId = null, string? InvoiceNumber = null, DateTimeOffset? IssuedAt = null, DateTimeOffset? DueAt = null);
 public sealed record PaymentStatusView(PaymentIntentView Intent, InvoicePaymentView Invoice);
 public sealed record PaymentLaunch(PaymentIntentView Intent, string? PayUrl = null);
 public sealed record CancelPlatformPayment(Guid ClientRequestId, string Reason);
@@ -33,6 +37,8 @@ public interface IPaymentStore
     Task<PaymentTransaction?> TransactionAsync(string providerId, CancellationToken ct);
     Task<PaymentWebhookEvent?> WebhookAsync(PaymentProvider provider, string eventId, CancellationToken ct);
     Task<decimal> AllocatedAsync(Guid invoice, CancellationToken ct);
+    Task<Receipt?> ReceiptByTransactionAsync(Guid transactionId, CancellationToken ct);
+    void AddReceipt(Receipt receipt);
     void AddIntent(PaymentIntent intent);
     void AddTransaction(PaymentTransaction transaction, PaymentAllocation allocation);
     void AddWebhook(PaymentWebhookEvent webhook);

@@ -12,6 +12,9 @@ namespace BizConnect.BillingPayment.API.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class PaymentsController(IMediator mediator) : ControllerBase
 {
+    [HttpGet("invoices/{invoiceId:guid}/checkout-summary")]
+    public Task<InvoiceCheckoutSummary> Summary(Guid invoiceId, CancellationToken ct) =>
+        mediator.Send(new CQRS.Payments.Queries.CheckoutSummary.CheckoutSummaryQuery(invoiceId), ct);
     [HttpPost("invoices/{invoiceId:guid}/payment-intents")]
     public Task<PaymentLaunch> Create(Guid invoiceId, CreatePaymentIntent request, CancellationToken ct) => mediator.Send(new CQRS.Payments.Commands.Create.CreateCommand(invoiceId, request), ct);
     [HttpGet("payment-intents/{id:guid}")]

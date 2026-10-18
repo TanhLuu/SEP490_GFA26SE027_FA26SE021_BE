@@ -42,7 +42,7 @@ public sealed class B2BNotificationDispatcher(B2BNetworkingDbContext db, ICompan
     public static readonly string[] EventTypes = [
         "BizConnect.B2BNetworking.ConnectionRequested.v1", "BizConnect.B2BNetworking.ConnectionConnected.v1",
         "BizConnect.B2BNetworking.ConnectionDeclined.v1", "BizConnect.B2BNetworking.ConnectionClosed.v1",
-        "BizConnect.B2BNetworking.ConnectionBlocked.v1", "BizConnect.B2BNetworking.BusinessIntroductionSent.v1",
+        "BizConnect.B2BNetworking.ConnectionBlocked.v1", "BizConnect.B2BNetworking.ConnectionUnblocked.v1", "BizConnect.B2BNetworking.BusinessIntroductionSent.v1",
         "BizConnect.B2BNetworking.BusinessIntroductionResponded.v1", "BizConnect.B2BNetworking.B2BMessageSent.v1",
         "BizConnect.B2BNetworking.MeetingProposed.v1", "BizConnect.B2BNetworking.MeetingConfirmed.v1",
         "BizConnect.B2BNetworking.MeetingRescheduled.v1", "BizConnect.B2BNetworking.MeetingCancelled.v1",
@@ -87,8 +87,10 @@ public sealed class B2BNotificationDispatcher(B2BNetworkingDbContext db, ICompan
         return true;
     }
 
-    private async Task DeliverAsync(OutboxMessage message, CancellationToken ct)
+    public async Task DeliverAsync(OutboxMessage message, CancellationToken ct)
     {
+        // Consume private lifecycle events without producing inbox, email or push notifications.
+        if (message.EventType is "BizConnect.B2BNetworking.ConnectionBlocked.v1" or "BizConnect.B2BNetworking.ConnectionUnblocked.v1") return;
         if (message.PayloadVersion != 1 || message.AggregateId is not { } id) throw new InvalidOperationException("Invalid B2B fact.");
         var objectType = "B2B_CONNECTION"; Guid objectId = id;
         Guid[] companies; string topic, title;
@@ -118,6 +120,17 @@ public sealed class B2BNotificationDispatcher(B2BNetworkingDbContext db, ICompan
         else
         {
             var connection = await db.Connections.AsNoTracking().SingleAsync(x => x.ConnectionId == id, ct);
+            // An older invitation/connection notification must not announce a now-unavailable pair.
+            if (connection.Status == "BLOCKED") return;
+            if (message.EventType == "BizConnect.B2BNetworking.ConnectionClosed.v1")
+            {
+                // Compatibility for queued events written before Unblocked had its own event type.
+                var previous = await db.ConnectionHistories.AsNoTracking()
+                    .Where(h => h.ConnectionId == id && h.ToStatus == "CLOSED" && h.OccurredAt <= message.OccurredAt)
+                    .OrderByDescending(h => h.OccurredAt).ThenByDescending(h => h.ConnectionHistoryId)
+                    .Select(h => h.FromStatus).FirstOrDefaultAsync(ct);
+                if (previous == "BLOCKED") return;
+            }
             using var payload = JsonDocument.Parse(message.Payload);
             var requester = payload.RootElement.TryGetProperty("RequestedByCompanyId", out var property) ? property.GetGuid() : connection.RequestedByCompanyId;
             companies = message.EventType.EndsWith("Requested.v1", StringComparison.Ordinal)
@@ -150,7 +163,8 @@ public sealed class B2BNotificationWorker(IServiceScopeFactory scopes, ILogger<B
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch { logger.LogWarning("B2B notification delivery will retry."); }
-            await Task.Delay(TimeSpan.FromSeconds(15), stoppingToken);
+            try { await Task.Delay(TimeSpan.FromSeconds(15), stoppingToken); }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
         }
     }
 }

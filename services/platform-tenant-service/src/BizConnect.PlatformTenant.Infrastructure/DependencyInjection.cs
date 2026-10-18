@@ -88,6 +88,7 @@ public static class DependencyInjection
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Integration.ISubscriptionInvoiceCancellation, SubscriptionInvoiceCancellation>();
         services.AddScoped<IPlatformListQueries, PlatformListQueries>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.Support.IAssociationSupportInbox, AssociationSupportInbox>();
         services.AddScoped<ITenantActivationRepository, TenantActivationRepository>();
         services.AddScoped<ITenantWorkspaceRepository, TenantWorkspaceRepository>();
         services.AddScoped<BizConnect.PlatformTenant.Application.TenantSites.ITenantSiteStore, TenantSiteStore>();
@@ -125,6 +126,7 @@ public static class DependencyInjection
         services.AddHostedService<AiEntitlementSyncWorker>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.B2B.IReferralCapabilityReader, BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories.ReferralCapabilityReader>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Insights.IInsightsReader,Persistence.InsightsReader>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.Integration.ISubscriptionInvoiceSynchronization, Identity.SubscriptionInvoiceSynchronization>();
         return services;
     }
 

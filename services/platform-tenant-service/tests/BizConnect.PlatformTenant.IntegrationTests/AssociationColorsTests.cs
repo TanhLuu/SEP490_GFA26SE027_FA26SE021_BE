@@ -16,7 +16,7 @@ public sealed class AssociationColorsTests
     [PostgreSqlFact]
     public async Task Business_can_read_only_active_association_colors_without_private_branding_access()
     {
-        using var provider = new PostgreSqlTestScope();
+
         await using var factory = new PlatformTenantWebApplicationFactory(useRelationalDatabase: true);
         using var business = factory.CreateAuthenticatedClient(role: "BUSINESS_OWNER");
         var active = Guid.NewGuid();
@@ -57,7 +57,7 @@ public sealed class AssociationColorsTests
     [PostgreSqlFact]
     public async Task Branding_validates_colors_preserves_authorization_and_can_restore_default_colors()
     {
-        using var provider = new PostgreSqlTestScope();
+
         await using var factory = new PlatformTenantWebApplicationFactory(useRelationalDatabase: true);
         factory.Clock.SetUtcNow(Now);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
@@ -83,7 +83,7 @@ public sealed class AssociationColorsTests
     [PostgreSqlFact]
     public async Task Removed_export_routes_and_storage_are_unavailable_and_closed_colors_are_not_exposed()
     {
-        using var provider = new PostgreSqlTestScope();
+
         await using var factory = new PlatformTenantWebApplicationFactory(useRelationalDatabase: true);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
         var id = Guid.NewGuid();

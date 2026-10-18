@@ -9,31 +9,6 @@ public static class CheckInPolicy
     public static bool Accepts(Event e, EventRegistration r, DateTimeOffset time) => Eligible(e, r) && InWindow(e, time);
 }
 
-public sealed class CheckInToken
-{
-    private CheckInToken() { }
-    public Guid CheckInTokenId { get; private set; }
-    public Guid RegistrationId { get; private set; }
-    public byte[] TokenHash { get; private set; } = null!;
-    public DateTimeOffset IssuedAt { get; private set; }
-    public DateTimeOffset? ExpiresAt { get; private set; }
-    public DateTimeOffset? RevokedAt { get; private set; }
-    public static CheckInToken Issue(Guid registration, byte[] hash, DateTimeOffset now, DateTimeOffset? expires)
-    {
-        if (registration == Guid.Empty || hash.Length != 32 || expires < now) throw new ArgumentException("Invalid issuance.");
-        return new()
-        {
-            CheckInTokenId = Guid.NewGuid(),
-            RegistrationId = registration,
-            TokenHash = hash.ToArray(),
-            IssuedAt = now.ToUniversalTime(),
-            ExpiresAt = expires?.ToUniversalTime()
-        };
-    }
-    public bool IsValid(DateTimeOffset now) => RevokedAt is null && now >= IssuedAt && (ExpiresAt is null || now <= ExpiresAt);
-    public void Revoke(DateTimeOffset now) { RevokedAt ??= now.ToUniversalTime(); }
-}
-
 public sealed class Attendance
 {
     private Attendance() { }

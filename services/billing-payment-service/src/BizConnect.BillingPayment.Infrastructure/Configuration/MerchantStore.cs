@@ -15,6 +15,9 @@ public sealed class MerchantStore(BillingPaymentDbContext db) : IMerchantStore
         db.MerchantCredentials.SingleOrDefaultAsync(x => x.ScopeType == scopeType && x.ScopeId == scopeId && x.PaymentChannelId == channelId && x.IsCurrent, ct);
     public Task<MerchantCredential?> CurrentPlatformAsync(PaymentProvider provider, CancellationToken ct) =>
         db.MerchantCredentials.AsNoTracking().SingleOrDefaultAsync(x => x.ScopeType == "PLATFORM" && x.ScopeId == Guid.Empty && x.ProviderCode == provider && x.IsCurrent, ct);
+    public Task<bool> SharedAsync(PaymentProvider provider, string merchant, string scopeType, Guid scopeId, CancellationToken ct) =>
+        db.MerchantCredentials.AsNoTracking().AnyAsync(c => c.ProviderCode == provider && c.MerchantId == merchant && c.IsCurrent
+            && (c.ScopeType != scopeType || c.ScopeId != scopeId), ct);
     public Task<MerchantCredential?> FindAsync(Guid id, CancellationToken ct) => db.MerchantCredentials.AsNoTracking().SingleOrDefaultAsync(x => x.MerchantCredentialId == id, ct);
     public Task<TenantPaymentConfiguration?> ConfigurationAsync(Guid id, Guid tenant, CancellationToken ct) =>
         db.TenantPaymentConfigurations.SingleOrDefaultAsync(x => x.TenantPaymentConfigurationId == id && x.TenantId == tenant, ct);

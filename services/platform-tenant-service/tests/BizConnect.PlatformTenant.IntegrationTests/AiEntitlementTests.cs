@@ -42,7 +42,7 @@ public sealed class AiEntitlementTests
     [PostgreSqlFact]
     public async Task SuperAdminSyncNow_PushesCurrentSnapshotForOneOrAllTenants()
     {
-        using var scope = new PostgreSqlTestScope();
+
         var recorder = new AiAdministrationTests.RecordingEntitlementClient();
         await using var host = new PlatformTenantWebApplicationFactory(true);
         host.ConfigureIntegration = builder => builder.ConfigureServices(services =>

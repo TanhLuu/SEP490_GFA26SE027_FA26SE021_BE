@@ -289,13 +289,15 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_Invoice_discount", "\"discount_amount\" >= 0 AND \"total_amount\" = \"subtotal\" - \"discount_amount\" AND ((\"discount_amount\" = 0 AND \"discount_description\" IS NULL AND \"discount_source_id\" IS NULL) OR (\"discount_amount\" > 0 AND \"discount_description\" IS NOT NULL AND \"discount_source_id\" IS NOT NULL))");
 
+                            t.HasCheckConstraint("CK_Invoice_full_settlement", "(\"status\" = 'PAID' AND \"paid_amount\" = \"total_amount\") OR (\"status\" <> 'PAID' AND \"paid_amount\" = 0)");
+
                             t.HasCheckConstraint("CK_Invoice_payee_type", "\"payee_type\" IN ('PLATFORM', 'TENANT')");
 
                             t.HasCheckConstraint("CK_Invoice_payer_type", "\"payer_type\" IN ('TENANT', 'COMPANY')");
 
                             t.HasCheckConstraint("CK_Invoice_source_type", "\"source_type\" IN ('PLATFORM_SUBSCRIPTION', 'MEMBERSHIP_FEE', 'EVENT_FEE')");
 
-                            t.HasCheckConstraint("CK_Invoice_status", "\"status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOID')");
+                            t.HasCheckConstraint("CK_Invoice_status", "\"status\" IN ('DRAFT', 'ISSUED', 'PAID', 'VOID')");
                         });
                 });
 
@@ -394,9 +396,9 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_InvoiceStatusHistory_changed_by_type", "\"changed_by_type\" IN ('SYSTEM', 'ACCOUNT', 'PROVIDER')");
 
-                            t.HasCheckConstraint("CK_InvoiceStatusHistory_from_status", "\"from_status\" IS NULL OR \"from_status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOID')");
+                            t.HasCheckConstraint("CK_InvoiceStatusHistory_from_status", "\"from_status\" IS NULL OR \"from_status\" IN ('DRAFT', 'ISSUED', 'PAID', 'VOID')");
 
-                            t.HasCheckConstraint("CK_InvoiceStatusHistory_to_status", "\"to_status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOID')");
+                            t.HasCheckConstraint("CK_InvoiceStatusHistory_to_status", "\"to_status\" IN ('DRAFT', 'ISSUED', 'PAID', 'VOID')");
                         });
                 });
 
@@ -669,6 +671,10 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("provider_amount_paid");
 
+                    b.Property<string>("ProviderDetails")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("provider_details");
+
                     b.Property<string>("ProviderReference")
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
@@ -678,6 +684,10 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("provider_status");
+
+                    b.Property<DateTimeOffset?>("ProviderSyncedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("provider_synced_at");
 
                     b.Property<decimal>("RequestedAmount")
                         .HasColumnType("numeric(18,2)")

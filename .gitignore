@@ -50,3 +50,6 @@ coverage/
 !.env.*.example
 !*.env.example
 !*.env.*.example
+
+# Private B2B message attachments (never served as static files)
+services/b2b-networking-service/**/App_Data/

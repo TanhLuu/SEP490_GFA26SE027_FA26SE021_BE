@@ -19,7 +19,7 @@
 - Chặn tự hủy nếu đã nhận bất kỳ khoản tiền nào, kể cả một phần. Ngoại lệ xử lý qua hỗ trợ; không thêm lại chức năng hoàn tiền.
 - Hủy sự kiện kiểm tra cả hóa đơn của đăng ký cũ. Sau khi hủy thành công, hủy các đăng ký còn hiệu lực và gửi thông báo. Không hủy riêng hóa đơn sự kiện từ màn hóa đơn.
 - Worker đóng đăng ký khi hết hạn/bắt đầu sự kiện. Đóng đăng ký khác kết thúc sự kiện; không hoàn tất sự kiện khi vẫn còn đăng ký chờ thanh toán chưa xử lý.
-- AA xem tên doanh nghiệp, người đăng ký, trạng thái và điểm danh. Giữ QR tự quét, QR cá nhân, thủ công và đồng bộ ngoại tuyến.
+- AA xem tên doanh nghiệp, người đăng ký, trạng thái và điểm danh. Hội viên quét QR sự kiện bằng camera Mobile. Web Business hướng dẫn quét và hiển thị kết quả; không phát QR cá nhân. Nhân sự có quyền vẫn có thể hỗ trợ điểm danh thủ công và đồng bộ ngoại tuyến.
 - Bỏ phạm vi sự kiện TARGETED và trạng thái đăng ký REJECTED. Kết quả REJECTED của thao tác đồng bộ điểm danh ngoại tuyến là khái niệm khác và được giữ.
 
 ## BE, Web/Mobile và seed

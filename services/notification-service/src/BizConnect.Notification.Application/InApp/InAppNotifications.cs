@@ -31,6 +31,7 @@ public static class InAppTopics
             ["SURVEY_OPENED"] = ("Khảo sát mới của hiệp hội", "community-event-service"),
             ["ARTICLE_PUBLISHED"] = ("Tin tức mới của hiệp hội", "community-event-service"),
             [MemberEngagementHighRisk] = ("Hội viên có mức hoạt động thấp", "insights-audit-service"),
+            ["PLATFORM_SUBSCRIPTION_RENEWAL_DUE"] = ("Nhắc gia hạn gói nền tảng", "platform-tenant-service"),
             ["TENANT_STATUS_CHANGED"] = ("Trạng thái hoạt động của hiệp hội", "platform-tenant-service"),
             ["SUPPORT_UPDATED"] = ("Yêu cầu hỗ trợ được cập nhật", "platform-tenant-service"),
             ["B2B_CONNECTION_UPDATED"] = ("Lời mời và kết nối doanh nghiệp", "b2b-networking-service"),

@@ -15,6 +15,30 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
     public Task<Connection?> GetConnectionAsync(Guid company, Guid id, CancellationToken ct) =>
         db.Connections.SingleOrDefaultAsync(x => x.ConnectionId == id && (x.CompanyAId == company || x.CompanyBId == company), ct);
     public void Add(Connection connection) => db.Connections.Add(connection);
+    public async Task<bool> IsCurrentUnblockByAsync(Connection connection, Guid account, CancellationToken ct)
+    {
+        if (connection.Status != "CLOSED" || connection.ClosedAt is null) return false;
+        // Use the persisted private transition and IAM-confirmed actor. A prior unblock must
+        // never waive the waiting period for a later normal close, decline or withdrawal.
+        var currentClose = db.ConnectionHistories.AsNoTracking().Where(h =>
+            h.ConnectionId == connection.ConnectionId && h.ToStatus == "CLOSED" && h.OccurredAt >= connection.ClosedAt);
+        var closes = await currentClose.Take(2).ToArrayAsync(ct);
+        if (closes.Length != 1) return false;
+        var close = closes[0];
+        if (close.FromStatus == "BLOCKED") return close.ChangedByAccountId == account;
+        if (close.FromStatus != "CONNECTED") return false;
+        // Compatibility only: the retired implementation restored CONNECTED on unblock.
+        // Its immediate successor close can still permit the actual unblocker to invite,
+        // provided no new chat/meeting activity occurred in that obsolete restored state.
+        var previous = await db.ConnectionHistories.AsNoTracking()
+            .Where(h => h.ConnectionId == connection.ConnectionId && h.OccurredAt < close.OccurredAt)
+            .OrderByDescending(h => h.OccurredAt).ThenByDescending(h => h.ConnectionHistoryId).FirstOrDefaultAsync(ct);
+        if (previous is null || previous.FromStatus != "BLOCKED" || previous.ToStatus != "CONNECTED"
+            || previous.ChangedByAccountId != account) return false;
+        return !await db.Messages.AnyAsync(m => m.SentAt >= previous.OccurredAt &&
+                db.Conversations.Any(c => c.ConnectionId == connection.ConnectionId && c.ConversationId == m.ConversationId), ct)
+            && !await db.Meetings.AnyAsync(m => m.ConnectionId == connection.ConnectionId && m.CreatedAt >= previous.OccurredAt, ct);
+    }
     public Task<bool> HasContextAsync(Guid connection, Guid tenant, string source, Guid? reference, CancellationToken ct) =>
         db.ConnectionContexts.AnyAsync(x => x.ConnectionId == connection && x.TenantId == tenant &&
             x.SourceType == source && x.SourceRefId == reference, ct);
@@ -31,9 +55,16 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
             db.Companies.Where(c => c.CompanyId == x.FromCompanyId).Select(c => c.DisplayName).FirstOrDefault(),
             db.Companies.Where(c => c.CompanyId == x.ToCompanyId).Select(c => c.DisplayName).FirstOrDefault());
     private Expression<Func<Connection, ConnectionView>> ConnectionProjection =>
-        x => new(x.ConnectionId, x.CompanyAId, x.CompanyBId, x.RequestedByCompanyId, x.Status, x.RequestedAt, x.ConnectedAt, x.ClosedAt, x.Version, x.BlockedByCompanyId,
+        x => new(x.ConnectionId, x.CompanyAId, x.CompanyBId, x.RequestedByCompanyId, x.Status, x.RequestedAt, x.ConnectedAt,
+            x.Status == "CLOSED" && db.ConnectionHistories.Any(h => h.ConnectionId == x.ConnectionId &&
+                h.FromStatus == "BLOCKED" && h.ToStatus == "CLOSED" && h.OccurredAt >= x.ClosedAt)
+                && !db.ConnectionHistories.Any(h => h.ConnectionId == x.ConnectionId && h.ToStatus == "CLOSED" &&
+                    h.FromStatus != "BLOCKED" && h.OccurredAt >= x.ClosedAt) ? null : x.ClosedAt,
+            x.Version, x.BlockedByCompanyId,
             db.Companies.Where(c => c.CompanyId == x.CompanyAId).Select(c => c.DisplayName).FirstOrDefault(),
-            db.Companies.Where(c => c.CompanyId == x.CompanyBId).Select(c => c.DisplayName).FirstOrDefault());
+            db.Companies.Where(c => c.CompanyId == x.CompanyBId).Select(c => c.DisplayName).FirstOrDefault(), null, null, null,
+            db.Messages.Where(m => m.DeletedAt == null && db.Conversations.Any(c => c.ConnectionId == x.ConnectionId && c.ConversationId == m.ConversationId))
+                .Select(m => (DateTimeOffset?)m.SentAt).Max());
     public Task<IntroductionView?> GetIntroductionViewAsync(Guid company, Guid id, CancellationToken ct) =>
         OwnIntroductions(company).Where(x => x.IntroductionId == id).Select(IntroductionProjection).SingleOrDefaultAsync(ct);
     public Task<PagedResult<IntroductionView>> ListIntroductionsAsync(Guid company, string? status, int page, int size, CancellationToken ct)
@@ -42,13 +73,43 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
         if (status is not null) query = query.Where(x => x.Status == status);
         return PageAsync(query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.IntroductionId).Select(IntroductionProjection), page, size, ct);
     }
-    public Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct, string? direction = null)
+    public async Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct, string? direction = null, string? keyword = null, Guid? tenantId = null, bool messaging = false)
     {
         var query = OwnConnections(company);
         if (direction == "INCOMING") query = query.Where(x => x.RequestedByCompanyId != company);
         if (direction == "OUTGOING") query = query.Where(x => x.RequestedByCompanyId == company);
-        if (status is not null) query = query.Where(x => x.Status == status);
-        return PageAsync(query.OrderByDescending(x => x.RequestedAt).ThenBy(x => x.ConnectionId).Select(ConnectionProjection), page, size, ct);
+        if (status == ConnectionPrivacy.Unavailable) query = query.Where(x => x.Status == "BLOCKED" && x.BlockedByCompanyId != company);
+        else if (status == "BLOCKED") query = query.Where(x => x.Status == "BLOCKED" && x.BlockedByCompanyId == company);
+        else if (status is not null) query = query.Where(x => x.Status == status);
+        if (messaging) query = query.Where(x => x.Status == "CONNECTED" || x.Status == "BLOCKED" || db.Conversations.Any(c => c.ConnectionId == x.ConnectionId));
+        if (tenantId is { } tenant) query = query.Where(x => db.ConnectionContexts.Any(c => c.ConnectionId == x.ConnectionId && c.TenantId == tenant));
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var term = keyword.Trim().ToLowerInvariant();
+            query = query.Where(x => db.Companies.Any(c => c.CompanyId == (x.CompanyAId == company ? x.CompanyBId : x.CompanyAId) &&
+                (c.DisplayName.ToLower().Contains(term) || db.Industries.Any(i => i.CompanyId == c.CompanyId && i.IndustryName.ToLower().Contains(term)))));
+        }
+        var ordered = messaging
+            ? query.OrderByDescending(x => db.Messages.Where(m => m.DeletedAt == null && db.Conversations.Any(c => c.ConnectionId == x.ConnectionId && c.ConversationId == m.ConversationId))
+                .Select(m => (DateTimeOffset?)m.SentAt).Max() ?? x.ConnectedAt ?? x.RequestedAt).ThenBy(x => x.ConnectionId)
+            : query.OrderByDescending(x => x.RequestedAt).ThenBy(x => x.ConnectionId);
+        var result = await PageAsync(ordered.Select(ConnectionProjection), page, size, ct);
+        return result with { Items = await EnrichConnectionsAsync(result.Items, company, ct) };
+    }
+    private async Task<IReadOnlyList<ConnectionView>> EnrichConnectionsAsync(IReadOnlyList<ConnectionView> rows, Guid own, CancellationToken ct)
+    {
+        var ids = rows.Select(x => x.ConnectionId).ToArray();
+        var partners = rows.Select(x => x.CompanyAId == own ? x.CompanyBId : x.CompanyAId).ToArray();
+        var industries = await db.Industries.AsNoTracking().Where(i => partners.Contains(i.CompanyId)).OrderBy(i => i.IndustryName).ToListAsync(ct);
+        var contexts = await db.ConnectionContexts.AsNoTracking().Where(c => ids.Contains(c.ConnectionId) && c.TenantId != null).ToListAsync(ct);
+        var invitations = await db.ConnectionHistories.AsNoTracking().Where(h => ids.Contains(h.ConnectionId) && h.ToStatus == "PENDING")
+            .OrderByDescending(h => h.OccurredAt).ThenByDescending(h => h.ConnectionHistoryId).ToListAsync(ct);
+        return rows.Select(x => ConnectionPrivacy.ForViewer(x with
+        {
+            PartnerIndustries = industries.Where(i => i.CompanyId == (x.CompanyAId == own ? x.CompanyBId : x.CompanyAId)).Select(i => new IndustryView(i.IndustryId, i.IndustryName)).ToArray(),
+            TenantIds = contexts.Where(c => c.ConnectionId == x.ConnectionId).Select(c => c.TenantId!.Value).Distinct().Order().ToArray(),
+            RequestMessage = invitations.FirstOrDefault(h => h.ConnectionId == x.ConnectionId)?.Reason
+        }, own)).ToArray();
     }
     public async Task<ConnectionDetailView?> GetConnectionViewAsync(Guid company, Guid id, int page, int size, CancellationToken ct)
     {
@@ -58,19 +119,7 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
             .OrderByDescending(x => x.CreatedAt).ThenBy(x => x.ConnectionContextId)
             .Select(x => new ConnectionContextView(x.ConnectionContextId, x.ConnectionId, x.TenantId, x.SourceType, x.SourceRefId, x.CreatedAt));
         // Provenance metadata only, never the body of a currently hidden referenced object.
-        return new(connection, await PageAsync(contexts, page, size, ct));
-    }
-    public async Task<PagedResult<ConnectionHistoryView>?> HistoryAsync(Guid company, Guid id, int page, int size, CancellationToken ct)
-    {
-        if (!await OwnConnections(company).AnyAsync(x => x.ConnectionId == id, ct)) return null;
-        var query = db.ConnectionHistories.AsNoTracking().Where(x => x.ConnectionId == id)
-            .OrderByDescending(x => x.OccurredAt).ThenBy(x => x.ConnectionHistoryId)
-            .Select(x => new ConnectionHistoryView(x.ConnectionHistoryId, x.ConnectionId, x.FromStatus, x.ToStatus,
-                x.ChangedByAccountId, x.Reason, x.OccurredAt,
-                db.BusinessCards.Where(c => c.OwnerAccountId == x.ChangedByAccountId && c.Status == "ACTIVE" &&
-                    OwnConnections(company).Any(connection => connection.ConnectionId == id && (connection.CompanyAId == c.CompanyId || connection.CompanyBId == c.CompanyId)))
-                    .OrderByDescending(c => c.IssuedAt).Select(c => c.DisplayName).FirstOrDefault()));
-        return await PageAsync(query, page, size, ct);
+        return new((await EnrichConnectionsAsync([connection], company, ct))[0], await PageAsync(contexts, page, size, ct));
     }
     public Task<PagedResult<InteractionView>> InteractionsAsync(Guid company, int page, int size, CancellationToken ct)
     {
@@ -109,7 +158,7 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
                 SourceType = (string?)x.SourceType,
                 x.SourceRefId
             });
-        var history = db.ConnectionHistories.AsNoTracking().Where(x => x.FromStatus != null && own.Any(c => c.ConnectionId == x.ConnectionId))
+        var history = db.ConnectionHistories.AsNoTracking().Where(x => x.FromStatus != null && x.FromStatus != "BLOCKED" && x.ToStatus != "BLOCKED" && own.Any(c => c.ConnectionId == x.ConnectionId))
             .Select(x => new
             {
                 EntryId = x.ConnectionHistoryId,
@@ -135,31 +184,7 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
                 SourceType = (string?)null,
                 SourceRefId = (Guid?)null
             });
-        var outcomes = db.ConnectionOutcomes.AsNoTracking().Where(x => own.Any(c => c.ConnectionId == x.ConnectionId));
-        var reports = outcomes.Select(x => new
-        {
-            EntryId = x.ConnectionOutcomeId,
-            Kind = "CONNECTION_OUTCOME",
-            ResourceId = x.ConnectionOutcomeId,
-            OccurredAt = x.ReportedAt,
-            Status = (string?)x.OutcomeType,
-            TenantId = (Guid?)null,
-            SourceType = (string?)null,
-            SourceRefId = (Guid?)null
-        });
-        var confirmations = db.OutcomeConfirmations.AsNoTracking().Where(x => outcomes.Any(o => o.ConnectionOutcomeId == x.ConnectionOutcomeId))
-            .Select(x => new
-            {
-                EntryId = x.OutcomeConfirmationId,
-                Kind = "OUTCOME_CONFIRMATION",
-                ResourceId = x.ConnectionOutcomeId,
-                OccurredAt = x.ConfirmedAt,
-                Status = (string?)x.Status,
-                TenantId = (Guid?)null,
-                SourceType = (string?)null,
-                SourceRefId = (Guid?)null
-            });
-        var query = introductions.Concat(requests).Concat(contexts).Concat(history).Concat(milestones).Concat(reports).Concat(confirmations)
+        var query = introductions.Concat(requests).Concat(contexts).Concat(history).Concat(milestones)
             .OrderByDescending(x => x.OccurredAt).ThenBy(x => x.Kind).ThenBy(x => x.EntryId);
         return PageAsync(query.Select(x => new InteractionView(x.EntryId, x.Kind, x.ResourceId, x.OccurredAt,
             x.Status, x.TenantId, x.SourceType, x.SourceRefId)), page, size, ct);

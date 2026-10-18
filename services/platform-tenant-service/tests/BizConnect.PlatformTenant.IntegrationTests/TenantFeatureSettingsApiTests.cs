@@ -11,6 +11,7 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class TenantFeatureSettingsApiTests
 {
     private static readonly DateTimeOffset Now = new(2027, 11, 1, 8, 0, 0, TimeSpan.Zero);
@@ -20,7 +21,7 @@ public sealed class TenantFeatureSettingsApiTests
     };
     private const string Code = "VOTING";
 
-    [Fact]
+    [PostgreSqlFact]
     [Trait("Category", "Critical")]
     public async Task PreferenceToggle_IsLazyAndDoesNotChangePlatformEntitlement()
     {
@@ -67,7 +68,7 @@ public sealed class TenantFeatureSettingsApiTests
         Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
     }
 
-    [Theory]
+    [PostgreSqlTheory]
     [InlineData(true, true, HttpStatusCode.OK)]
     [InlineData(false, true, HttpStatusCode.Forbidden)]
     [InlineData(true, false, HttpStatusCode.Forbidden)]
@@ -91,7 +92,7 @@ public sealed class TenantFeatureSettingsApiTests
         Assert.Equal(HttpStatusCode.NotFound, platformOverride.StatusCode);
     }
 
-    [Fact]
+    [PostgreSqlFact]
     [Trait("Category", "Critical")]
     public async Task ExistingMutations_RequireTheirOwnPermission_NotReadPermission()
     {

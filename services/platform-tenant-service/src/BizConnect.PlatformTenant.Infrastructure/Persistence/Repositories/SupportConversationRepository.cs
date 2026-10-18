@@ -22,7 +22,8 @@ public sealed class SupportConversationRepository(PlatformTenantDbContext db) : 
         db.OutboxMessages.Add(OutboxMessage.Create(message.MessageId, NoticeEvent, "SupportRequest", request.SupportRequestId, 1,
             JsonSerializer.Serialize(new { request.TenantId, RequestId = request.SupportRequestId, MessageId = message.MessageId,
                 // Side to notify: the platform for requester activity, otherwise the requester side.
-                Side = role is "AA" or "BUSINESS" ? "SA" : "AA", CompanyId = request.RequesterCompanyId, request.RequesterAccountId }), now));
+                Side = request.RecipientTenantId is not null ? (role == "BUSINESS" ? "AA_RECEIVER" : "BUSINESS") : (role is "AA" or "BUSINESS" ? "SA" : "AA"),
+                request.RecipientTenantId, CompanyId = request.RequesterCompanyId, request.RequesterAccountId }), now));
     }
     private async Task<SupportRequest> LockedAsync(Guid? tenant, Guid id, CancellationToken ct)
     {
@@ -37,6 +38,7 @@ public sealed class SupportConversationRepository(PlatformTenantDbContext db) : 
     {
         await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         var request = await LockedAsync(null, requestId, ct);
+        if (request.RecipientTenantId is not null) throw new NotFoundException("Support request was not found.");
         try
         {
             if (request.Start()) { request.AdvanceVersion(); AddActivity(db, request, actorId, "SA", "STARTED", "Quản trị nền tảng đã tiếp nhận yêu cầu.", now); }
@@ -75,13 +77,15 @@ public sealed class SupportConversationRepository(PlatformTenantDbContext db) : 
         if (attachments.Length != ids.Length) throw new ApplicationValidationException("Attachments must belong to this request and account.");
         try
         {
+            var receiver = role == "SA" && request.RecipientTenantId is null || role == "AA" && request.RecipientTenantId is not null;
             switch (action)
             {
-                case "REPLY": request.Reply(role == "SA"); break;
-                case "REQUEST_INFO" when role == "SA": request.WaitForReply(); break;
-                case "RESOLVE" when role == "SA": request.Resolve(now, body); break;
-                case "REOPEN" when role is "AA" or "BUSINESS": request.Reopen(now); break;
-                case "CONFIRM" when role is "AA" or "BUSINESS": request.Close(now, actor); break;
+                case "START" when receiver: request.Start(); break;
+                case "REPLY": request.Reply(receiver); break;
+                case "REQUEST_INFO" when receiver: request.WaitForReply(); break;
+                case "RESOLVE" when receiver: request.Resolve(now, body); break;
+                case "REOPEN" when !receiver && role is "AA" or "BUSINESS": request.Reopen(now); break;
+                case "CONFIRM" when !receiver && role is "AA" or "BUSINESS": request.Close(now, actor); break;
                 default: throw new ApplicationValidationException("Unsupported support action.");
             }
             request.AdvanceVersion();

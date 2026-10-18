@@ -32,6 +32,8 @@ public sealed class DependencyInjectionTests
         public Task<PaymentWebhookEvent?> WebhookAsync(PaymentProvider provider, string eventId, CancellationToken ct) => throw new NotImplementedException();
         public Task<decimal> AllocatedAsync(Guid invoice, CancellationToken ct) => throw new NotImplementedException();
         public Task<bool> PayerHeldAsync(Guid tenant, Guid company, CancellationToken ct) => throw new NotImplementedException();
+        public Task<Receipt?> ReceiptByTransactionAsync(Guid id, CancellationToken ct) => throw new NotImplementedException();
+        public void AddReceipt(Receipt receipt) { }
         public void AddIntent(PaymentIntent intent) { }
         public void AddTransaction(PaymentTransaction transaction, PaymentAllocation allocation) { }
         public void AddWebhook(PaymentWebhookEvent webhook) { }

@@ -28,7 +28,7 @@ public sealed class PostgreSqlOutboxClaimTests
 
     private static async Task ConcurrentClaims(int count, int batchSize)
     {
-        using var provider = new PostgreSqlTestScope();
+
         var barrier = new ClaimBarrier();
         await using var factory = new PlatformTenantWebApplicationFactory(true, barrier);
         var messages = Enumerable.Range(0, count).Select(index => Message(activate: index % 2 == 1)).ToArray();
@@ -54,7 +54,7 @@ public sealed class PostgreSqlOutboxClaimTests
     [Trait("Category", "Critical")]
     public async Task TwoActualDispatchers_OneRemoteCall_NoTransactionOrRowLockAcrossIam()
     {
-        using var provider = new PostgreSqlTestScope();
+
         await using var factory = new PlatformTenantWebApplicationFactory(true);
         factory.Clock.SetUtcNow(Now);
         var message = Message();

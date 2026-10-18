@@ -99,7 +99,7 @@ public sealed class MfaService(IAccountLifecycleStore accounts, IAuthenticationS
             if (active is not null) await store.RevokeFactorAsync(active.FactorId, context.Now, cancel);
             var codes = GenerateCodes(factor.FactorId, context.Now);
             context.State.SecurityStamp = Guid.NewGuid(); context.State.UpdatedAt = context.Now;
-            await accounts.RevokeSessionsAsync(account, reset ? "MFA_RESET" : "MFA_ENABLED", context.Now, cancel);
+            await accounts.RevokeSessionsAsync(account, context.Now, cancel);
             Event(reset ? "MfaResetCompleted" : "MfaEnabled", context, factorId, "otp");
             return new MfaRecoveryResult { RecoveryCodes = codes, RequiresReauthentication = true };
         }, ct);
@@ -192,7 +192,7 @@ public sealed class MfaService(IAccountLifecycleStore accounts, IAuthenticationS
             await store.RevokeFactorAsync(factor.FactorId, context.Now, cancel);
             await store.RevokePendingAsync(account, context.Now, cancel);
             context.State.SecurityStamp = Guid.NewGuid(); context.State.UpdatedAt = context.Now;
-            await accounts.RevokeSessionsAsync(account, "MFA_DISABLED", context.Now, cancel);
+            await accounts.RevokeSessionsAsync(account, context.Now, cancel);
             Event("MfaDisabled", context, factor.FactorId, "recent_mfa");
             return true;
         }, ct);

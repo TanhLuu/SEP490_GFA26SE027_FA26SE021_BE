@@ -14,7 +14,7 @@ public interface IEventFeeConfigurationBoundary
 {
     Task<bool> HasValidConfigurationAsync(Guid tenantId, Guid eventId, CancellationToken ct);
 }
-public sealed class EventPaymentConflictException(string code) : Exception(code)
+public sealed class EventPaymentConflictException(string code) : Exception(code == "EVENT_PAYMENT_ALREADY_COLLECTED" ? "Sự kiện đã có khoản phí được thanh toán nên không thể hủy." : code)
 {
     public string Code { get; } = code;
 }

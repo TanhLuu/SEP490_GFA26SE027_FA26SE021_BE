@@ -181,9 +181,9 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         await using var host = fixture.Host(new Clock(), gate);
         using var owner = host.Client("BUSINESS_OWNER");
         var seed = await SeedCheckIn(host);
-        var token = await Token(host, owner, seed.Event);
+        var code = await VenueCode(host, seed.Event);
         gate.Arm();
-        var results = await Task.WhenAll(Qr(host, owner, seed.Event, token), Qr(host, owner, seed.Event, token));
+        var results = await Task.WhenAll(Qr(host, owner, seed.Event, code), Qr(host, owner, seed.Event, code));
         var receipts = await Task.WhenAll(results.Select(Read<CheckInReceipt>));
         Assert.Single(receipts, r => !r.Duplicate); Assert.Single(receipts, r => r.Duplicate); Raced(gate);
         Assert.Equal(receipts[0].CheckedInAt, receipts[1].CheckedInAt);
@@ -196,9 +196,9 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         await using var host = fixture.Host(new Clock(), gate);
         using var owner = host.Client("BUSINESS_OWNER"); using var staff = host.Client();
         var seed = await SeedCheckIn(host);
-        var token = await Token(host, owner, seed.Event);
+        var code = await VenueCode(host, seed.Event);
         gate.Arm();
-        var results = await Task.WhenAll(Qr(host, owner, seed.Event, token), Manual(host, staff, seed));
+        var results = await Task.WhenAll(Qr(host, owner, seed.Event, code), Manual(host, staff, seed));
         var receipts = await Task.WhenAll(results.Select(Read<CheckInReceipt>));
         Assert.Single(receipts, r => !r.Duplicate); Assert.Single(receipts, r => r.Duplicate); Raced(gate);
         Assert.Equal(receipts[0].Duplicate ? "MANUAL" : "QR", (await AttendanceFor(seed.Event)).Method);
@@ -370,10 +370,10 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         IRequest command = notice.Kind == "EventFeeInvoiceCreated" ? new HandleEventFeeInvoiceCreatedCommand(notice) : new HandleEventFeePaymentVerifiedCommand(notice);
         await scope.ServiceProvider.GetRequiredService<ISender>().Send(command);
     }
-    private static async Task<TokenReceipt> Token(ContentTestHost h, HttpClient c, Event e) =>
-        await Read<TokenReceipt>(await c.PostAsync(EventPath(h, e) + "/registrations/me/checkin-token", null));
-    private static Task<HttpResponseMessage> Qr(ContentTestHost h, HttpClient c, Event e, TokenReceipt token) =>
-        c.PostAsJsonAsync(EventPath(h, e) + "/check-in/qr", new QrRequest(token.Token));
+    private static Task<VenueCodeDto> VenueCode(ContentTestHost h, Event e) =>
+        Task.FromResult(VenueCodes.Issue(new byte[32], h.Tenant, e.EventId, Now));
+    private static Task<HttpResponseMessage> Qr(ContentTestHost h, HttpClient c, Event e, VenueCodeDto code) =>
+        c.PostAsJsonAsync(EventPath(h, e) + "/check-in/venue", new VenueCheckInRequest(code.Code));
     private static Task<HttpResponseMessage> Manual(ContentTestHost h, HttpClient c, (Event Event, EventRegistration Registration) seed) =>
         c.PostAsync(EventPath(h, seed.Event) + $"/registrations/{seed.Registration.RegistrationId}/check-in/manual", null);
     private static OfflineRequest Operation(EventRegistration r) => new(Guid.NewGuid(), r.RegistrationId, "pg-device", Now);

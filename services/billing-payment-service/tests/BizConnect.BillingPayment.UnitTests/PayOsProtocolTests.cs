@@ -51,7 +51,7 @@ public sealed class PayOsProtocolTests
     [InlineData("SOMETHING_NEW", 0, PaymentOutcome.Unknown)]
     public void PaymentStatesMapToOutcomes(string status, long paid, PaymentOutcome outcome)
     {
-        var result = VerifiedPayment.FromPayOs("client-1", new PayOsPaymentState(123456, 2000, paid, status, "FT123", null));
+        var result = VerifiedPayment.FromPayOs("client-1", new PayOsPaymentState(123456, 2000, paid, status, "FT123", DateTimeOffset.UtcNow));
         Assert.Equal(outcome, result.Outcome);
         Assert.Equal(PaymentProvider.PAYOS, result.Provider);
         Assert.Equal("123456", result.OrderId);
@@ -150,6 +150,42 @@ public sealed class PayOsProtocolTests
         Assert.Equal("/payment/return", browser.ReturnUrl.AbsolutePath);
         Assert.Equal("/payment/cancel", browser.CancelUrl.AbsolutePath);
     }
+    [Fact]
+    public async Task InvoiceNumberAndDeadlineAreSentUnchangedToPayOs()
+    {
+        var handler = new Handler(); var client = new PayOsClient(new HttpClient(handler), new Credentials());
+        var deadline = DateTimeOffset.UtcNow.AddDays(1);
+        await client.CreateAsync(Destination, Order with { InvoiceNumber = "INV-20261018-full-invoice-number", ExpiresAt = deadline }, default);
+        using var request = JsonDocument.Parse(handler.Bodies[0]);
+        Assert.Equal(deadline.ToUnixTimeSeconds(), request.RootElement.GetProperty("expiredAt").GetInt64());
+        var item = request.RootElement.GetProperty("items")[0];
+        Assert.Equal("Hóa đơn INV-20261018-full-invoice-number", item.GetProperty("name").GetString());
+        Assert.Equal(Order.Amount, item.GetProperty("price").GetInt64());
+    }
+    [Fact]
+    public async Task LastTransferTimeAndAllBankReferencesComeFromTheSignedResponse()
+    {
+        var handler = new Handler { QueryData = """{"id":"abcdefabcdefabcdefabcdefabcdefab","createdAt":"2026-10-13T08:00:00Z","orderCode":123456,"amount":2000,"amountPaid":2000,"amountRemaining":0,"status":"PAID","transactions":[{"reference":"LAST","amount":1300,"transactionDateTime":"2026-10-13 15:30:00"},{"reference":"FIRST","amount":700,"transactionDateTime":"2026-10-13T15:15:00+07:00"}]}""" };
+        var state = await new PayOsClient(new HttpClient(handler), new Credentials()).QueryAsync(Destination, 123456, default);
+        Assert.Equal("LAST", state.Reference); Assert.Equal(new DateTimeOffset(2026,10,13,8,30,0,TimeSpan.Zero), state.PaidAt);
+        Assert.Equal(new DateTimeOffset(2026,10,13,8,0,0,TimeSpan.Zero), state.Details!.CreatedAt);
+        Assert.Equal(2, state.Details.Transactions.Count);
+    }
+    [Fact]
+    public async Task ProviderMoneyCannotBeHiddenByAnInconsistentZeroBalance()
+    {
+        var handler = new Handler { QueryData = """{"orderCode":123456,"amount":2000,"amountPaid":0,"status":"CANCELLED","transactions":[{"reference":"BANK","amount":1000,"transactionDateTime":"2026-10-13 15:30:00"}]}""" };
+        var error = await Assert.ThrowsAsync<BillingException>(() => new PayOsClient(new HttpClient(handler), new Credentials()).QueryAsync(Destination, 123456, default));
+        Assert.Equal("PAYOS_RESULT_MISMATCH", error.Code);
+    }
+    [Fact]
+    public async Task PaidResponseWithoutTransferTimeCannotInventPaymentTime()
+    {
+        var handler = new Handler { QueryData = """{"orderCode":123456,"amount":2000,"amountPaid":2000,"status":"PAID","transactions":[{"reference":"BANK","amount":2000}]}""" };
+        var state = await new PayOsClient(new HttpClient(handler), new Credentials()).QueryAsync(Destination, 123456, default);
+        Assert.Equal(2000, state.AmountPaid); Assert.Null(state.PaidAt);
+        Assert.Equal(PaymentOutcome.Pending, VerifiedPayment.FromPayOs("client-1", state).Outcome);
+    }
     private sealed class Host(string name) : Microsoft.Extensions.Hosting.IHostEnvironment
     {
         public string EnvironmentName { get; set; } = name;
@@ -170,6 +206,7 @@ public sealed class PayOsProtocolTests
         public List<string> Bodies { get; } = [];
         public bool TamperSignature { get; set; }
         public string SignatureMode { get; set; } = "valid";
+        public string? QueryData { get; set; }
         private bool cancelled;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -180,7 +217,7 @@ public sealed class PayOsProtocolTests
             var data = cancelled ? """{"orderCode":123456,"amount":2000,"amountPaid":0,"status":"CANCELLED","transactions":[]}"""
                 : request.Method == HttpMethod.Post
                 ? """{"orderCode":123456,"amount":2000,"checkoutUrl":"https://pay.payos.vn/web/abc","status":"PENDING"}"""
-                : """{"orderCode":123456,"amount":2000,"amountPaid":2000,"status":"PAID","transactions":[{"reference":"FT123","amount":2000,"transactionDateTime":"2026-10-13 15:30:00"}]}""";
+                : QueryData ?? """{"orderCode":123456,"amount":2000,"amountPaid":2000,"status":"PAID","transactions":[{"reference":"FT123","amount":2000,"transactionDateTime":"2026-10-13 15:30:00"}]}""";
             using var parsed = JsonDocument.Parse(data);
             var signature = PayOsProtocol.Sign(PayOsProtocol.DataInput(parsed.RootElement), Key);
             if (TamperSignature) signature = new string('0', 64);

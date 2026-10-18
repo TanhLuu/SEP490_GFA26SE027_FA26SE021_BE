@@ -1,4 +1,5 @@
 using BizConnect.B2BNetworking.Application;
+using BizConnect.B2BNetworking.Application.Networking;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -76,6 +77,9 @@ public sealed class B2BPackageAccess(B2BNetworkingDbContext db, PrivateAuthority
             // Search filters may name a target company; their existing handler checks visibility.
             if (request.GetType().Name is not ("SearchBusinessNeedsQuery" or "GetCompanyDirectoryProfileQuery") && requested is { } id && id != own)
                 throw new RequestFailure(403, "COMPANY_CONTEXT_MISMATCH");
+            // Own relationship metadata survives leaving an association. Handlers still enforce
+            // the Company owner and participant boundary. Writes, chat and discovery retain the live package gate.
+            if (request is GetConnectionsQuery or GetConnectionQuery) return;
             var memberships = await MembershipsAsync(own, ct);
             if (tenant is { } explicitTenant)
             {
@@ -113,9 +117,6 @@ public sealed class B2BPackageAccess(B2BNetworkingDbContext db, PrivateAuthority
             if (Id(request, "MeetingId") is { } meeting)
                 connection = await db.Meetings.AsNoTracking().Where(m => m.MeetingId == meeting).Select(m => (Guid?)m.ConnectionId).SingleOrDefaultAsync(ct)
                     ?? throw new RequestFailure(404, "MEETING_NOT_FOUND");
-            if (Id(request, "OutcomeId") is { } outcome)
-                connection = await db.ConnectionOutcomes.AsNoTracking().Where(o => o.ConnectionOutcomeId == outcome).Select(o => (Guid?)o.ConnectionId).SingleOrDefaultAsync(ct)
-                    ?? throw new RequestFailure(404, "OUTCOME_NOT_FOUND");
             if (Id(request, "AttachmentId") is { } attachment)
                 connection = await (from a in db.MessageAttachments.AsNoTracking() join m in db.Messages.AsNoTracking() on a.MessageId equals m.MessageId
                     join c in db.Conversations.AsNoTracking() on m.ConversationId equals c.ConversationId

@@ -59,7 +59,7 @@ public sealed class MeetingTests
         Assert.All(history, x => Assert.DoesNotContain("private-description-marker", x.Details!));
         await f.InspectAsync(async db =>
         {
-            Assert.Equal("CONNECTED", (await db.Connections.SingleAsync()).Status); Assert.Empty(await db.ConnectionOutcomes.ToListAsync());
+            Assert.Equal("CONNECTED", (await db.Connections.SingleAsync()).Status);
             Assert.Equal(5, await db.Outbox.CountAsync());
         });
     }

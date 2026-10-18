@@ -26,7 +26,7 @@ public sealed record BillingInvoiceEnvelope(Guid EventId, string EventType, int 
 
 // Only the authenticated broker adapter and its durable retry invoke this boundary.
 public sealed class BillingInvoiceEvents(PlatformTenantDbContext db, PlatformMachineClient billing,
-    ITenantActivationRepository activation, TimeProvider clock)
+    ITenantActivationRepository activation, TimeProvider clock, ISubscriptionInvoiceSynchronization? synchronization = null)
 {
     public async Task ProcessAsync(BillingInvoiceEnvelope envelope, CancellationToken ct)
     {
@@ -46,6 +46,12 @@ public sealed class BillingInvoiceEvents(PlatformTenantDbContext db, PlatformMac
                 || !JsonNode.DeepEquals(JsonNode.Parse(seen.Payload), JsonNode.Parse(raw))) throw new ConflictException("Event integrity violation.");
             if (seen.Status == InboxMessageStatus.PROCESSED) return;
             if (seen.RetryCount >= 8) throw new ConflictException("Event requires operator recovery.");
+        }
+        if (payload.GetProperty("toStatus").GetString() == "VOID")
+        {
+            if (synchronization is null) throw new ServiceUnavailableException("Subscription synchronization is unavailable.");
+            await synchronization.SynchronizeAsync(tenantId, subscriptionId, invoiceId, ct);
+            await IgnoreAsync(envelope, raw, ct); return;
         }
         if (payload.GetProperty("toStatus").GetString() != "PAID") { await IgnoreAsync(envelope, raw, ct); return; }
         var subscription = await db.TenantSubscriptions.AsNoTracking().Include(x => x.PlanVersion)

@@ -25,8 +25,6 @@ public sealed class AssociationRegistrationHistoryConfiguration
             .HasColumnName("to_status")
             .HasMaxLength(30)
             .IsRequired();
-        builder.Property(history => history.Reason)
-            .HasColumnName("reason");
         builder.Property(history => history.ChangedByAccountId)
             .HasColumnName("changed_by_account_id");
         builder.Property(history => history.ChangedAt)

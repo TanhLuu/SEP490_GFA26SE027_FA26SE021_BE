@@ -31,7 +31,7 @@ public interface IAuthenticationStore
     Task<Guid?> RefreshOwnerAsync(byte[] hash, CancellationToken ct);
     Task<RefreshToken?> RefreshAsync(byte[] hash, CancellationToken ct);
     Task<bool> ConsumeAsync(Guid tokenId, DateTimeOffset now, CancellationToken ct);
-    Task RevokeAsync(Guid accountId, Guid? sessionId, Guid? deviceId, string reason, DateTimeOffset now, CancellationToken ct);
+    Task RevokeAsync(Guid accountId, Guid? sessionId, Guid? deviceId, DateTimeOffset now, CancellationToken ct);
     Task<IReadOnlyList<SessionView>> SessionsAsync(Guid accountId, Guid currentSession, CancellationToken ct, int page = 1, int pageSize = 20);
     Task<IReadOnlyList<DeviceView>> DevicesAsync(Guid accountId, CancellationToken ct, int page = 1, int pageSize = 20);
     void Add(Device device);

@@ -173,7 +173,6 @@ public sealed class AccountWorkflowTests(PostgresFixture fixture) : IClassFixtur
         Assert.NotNull((await verify.AccountActionTokens.SingleAsync(x => x.TokenId == otherTokenId)).InvalidatedAt);
         var savedSession = await verify.Sessions.SingleAsync(x => x.AccountId == account.AccountId);
         Assert.Equal(api.Clock.GetUtcNow(), savedSession.RevokedAt);
-        Assert.Equal("PASSWORD_RESET", savedSession.RevokeReason);
         Assert.Equal(api.Clock.GetUtcNow(), (await verify.RefreshTokens.SingleAsync(x => x.SessionId == savedSession.SessionId)).RevokedAt);
         var json = (await verify.OutboxMessages.SingleAsync(x => x.AggregateId == account.AccountId && x.EventType == "PasswordResetCompleted")).Payload.RootElement.GetRawText();
         AssertSafe(json, raw, Replacement, credential.PasswordHash, stamp.ToString());
@@ -195,7 +194,8 @@ public sealed class AccountWorkflowTests(PostgresFixture fixture) : IClassFixtur
         Assert.Equal(HttpStatusCode.Created, registered.StatusCode);
         var registrationBody = await registered.Content.ReadAsStringAsync();
         using var body = JsonDocument.Parse(registrationBody);
-        Assert.Equal(new[] { "accountId", "displayName", "email", "status" }, body.RootElement.EnumerateObject().Select(x => x.Name).Order());
+        Assert.Equal(new[] { "accountId", "displayName", "email", "onboardingRole", "status" }, body.RootElement.EnumerateObject().Select(x => x.Name).Order());
+        Assert.Equal("BUSINESS_OWNER", body.RootElement.GetProperty("onboardingRole").GetString());
         var token = api.Sender.LastToken(email, AccountActionTokenPurpose.EMAIL_VERIFICATION);
         AssertSafe(registrationBody, token, Original, "passwordHash", "securityStamp", "tokenHash");
         using var verified = await Post(client, "verify-email", new { token });

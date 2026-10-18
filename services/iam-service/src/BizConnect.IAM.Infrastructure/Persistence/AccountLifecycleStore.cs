@@ -81,11 +81,10 @@ public sealed class AccountLifecycleStore(IAMDbContext db, IntegrationContext? i
     public Task<bool> RecentlyIssuedAsync(Guid id, AccountActionTokenPurpose purpose, DateTimeOffset since, CancellationToken ct)
         => db.AccountActionTokens.AnyAsync(x => x.AccountId == id && x.Purpose == purpose && x.CreatedAt > since && x.InvalidatedAt == null && x.ConsumedAt == null, ct);
 
-    public async Task RevokeSessionsAsync(Guid id, string reason, DateTimeOffset now, CancellationToken ct)
+    public async Task RevokeSessionsAsync(Guid id, DateTimeOffset now, CancellationToken ct)
     {
         await db.Sessions.Where(x => x.AccountId == id && x.RevokedAt == null)
-            .ExecuteUpdateAsync(set => set.SetProperty(x => x.RevokedAt, now)
-                .SetProperty(x => x.RevokeReason, reason), ct);
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.RevokedAt, now), ct);
         // Include unrevoked descendants of already revoked sessions as defensive cleanup.
         await db.RefreshTokens.Where(x => x.RevokedAt == null &&
                 db.Sessions.Any(s => s.SessionId == x.SessionId && s.AccountId == id))

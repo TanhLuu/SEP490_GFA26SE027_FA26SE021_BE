@@ -132,7 +132,7 @@ public sealed class AuthenticationService(IAccountLifecycleStore accounts, IAuth
                     token.ReuseDetectedAt = now;
                     Event("RefreshTokenReuseDetected", owner.Value, session.SessionId, session.DeviceId, "REFRESH_TOKEN_REUSE", now);
                 }
-                await store.RevokeAsync(owner.Value, session.SessionId, null, "REFRESH_TOKEN_REUSE", now, cancel);
+                await store.RevokeAsync(owner.Value, session.SessionId, null, now, cancel);
                 return new Outcome(null, InvalidRefresh());
             }
             var credential = await accounts.CredentialAsync(owner.Value, cancel);
@@ -190,7 +190,7 @@ public sealed class AuthenticationService(IAccountLifecycleStore accounts, IAuth
                 if (device.RevokedAt is not null) return true;
                 device.RevokedAt = now;
             }
-            await store.RevokeAsync(accountId, sessionId, deviceId, reason, now, cancel);
+            await store.RevokeAsync(accountId, sessionId, deviceId, now, cancel);
             Event(deviceId is not null ? "DeviceRevoked" : sessionId is null ? "AllSessionsRevoked" : "SessionRevoked",
                 accountId, sessionId, deviceId, reason, now);
             return true;

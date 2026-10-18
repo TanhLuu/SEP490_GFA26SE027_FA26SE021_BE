@@ -22,6 +22,7 @@ public sealed class PayOsFixture : HttpMessageHandler, IPayOsSecretResolver
     public readonly ConcurrentBag<PayOsFixtureRequest> Requests = [];
     /// <summary>Amounts of links created through the fixture, plus any preset by a test for persisted legacy intents.</summary>
     public readonly ConcurrentDictionary<long, long> Amounts = new();
+    private readonly ConcurrentDictionary<long, DateTimeOffset> transferTimes = new();
     public string CreateCode { get; set; } = "00";
     /// <summary>PayOS link status returned by a query: PENDING, PAID, CANCELLED, EXPIRED…</summary>
     public string QueryStatus { get; set; } = "PAID";
@@ -61,7 +62,7 @@ public sealed class PayOsFixture : HttpMessageHandler, IPayOsSecretResolver
         var paid = QueryStatus == "PAID";
         var transactions = paid
             ? new object[] { new { reference = Reference ?? "FT" + orderCode.ToString(CultureInfo.InvariantCulture), amount = reported,
-                transactionDateTime = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) } }
+                transactionDateTime = transferTimes.GetOrAdd(orderCode, _ => DateTimeOffset.UtcNow).ToOffset(TimeSpan.FromHours(7)).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) } }
             : [];
         return Response("00", new { orderCode, amount = reported, amountPaid = paid ? reported : 0, status = QueryStatus, transactions });
     }

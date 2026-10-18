@@ -10,8 +10,8 @@ public sealed class InvoiceStatusHistoryConfiguration : IEntityTypeConfiguration
     {
         builder.ToTable("InvoiceStatusHistory", table =>
         {
-            table.HasCheckConstraint("CK_InvoiceStatusHistory_from_status", "\"from_status\" IS NULL OR \"from_status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOID')");
-            table.HasCheckConstraint("CK_InvoiceStatusHistory_to_status", "\"to_status\" IN ('DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOID')");
+            table.HasCheckConstraint("CK_InvoiceStatusHistory_from_status", "\"from_status\" IS NULL OR \"from_status\" IN ('DRAFT', 'ISSUED', 'PAID', 'VOID')");
+            table.HasCheckConstraint("CK_InvoiceStatusHistory_to_status", "\"to_status\" IN ('DRAFT', 'ISSUED', 'PAID', 'VOID')");
             table.HasCheckConstraint("CK_InvoiceStatusHistory_changed_by_type", "\"changed_by_type\" IN ('SYSTEM', 'ACCOUNT', 'PROVIDER')");
         });
         builder.HasKey(entity => entity.InvoiceStatusHistoryId);

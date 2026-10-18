@@ -3,7 +3,35 @@ using BizConnect.CompanyMembership.Domain.Enums;
 
 namespace BizConnect.CompanyMembership.Application.Business;
 
-public sealed class MembershipLifecycleService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, MembershipQuotaGuard quota)
+public sealed class MembershipLeaveInput : VersionCommand
+{
+    public bool CancelPendingPurchase { get; init; }
+}
+
+/// <summary>
+/// The business leaves an association (H3). A pending purchase blocks leaving unless the owner asks to cancel it: each
+/// one is cancelled through Billing (PayOS-verified, refused once money was collected) before the membership ends.
+/// </summary>
+public sealed class MembershipLeaveService(ICompanyStore store, MembershipLifecycleService lifecycle, MembershipPackageService packages)
+{
+    public async Task<Membership> LeaveAsync(Guid company, Guid id, MembershipLeaveInput input, CancellationToken ct)
+    {
+        var member = await lifecycle.OwnerGetAsync(company, id, ct);
+        Rules.Version(member.Version, input.Version);
+        var version = member.Version;
+        if (input.CancelPendingPurchase)
+        {
+            var pending = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == id && x.Status == "PENDING", ct);
+            foreach (var term in pending) await packages.CancelAsync(company, id, term.SubscriptionId, ct);
+            // The cancellation itself advanced the version the owner confirmed.
+            if (pending.Count > 0) version = (await lifecycle.OwnerGetAsync(company, id, ct)).Version;
+        }
+        return await lifecycle.LeaveAsync(company, id, new VersionCommand { Version = version }, ct);
+    }
+}
+
+public sealed class MembershipLifecycleService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, MembershipQuotaGuard quota,
+    BillingInvoiceStatusHandler deferred)
 {
     public async Task<MembershipPage<Membership>> ListAsync(Guid tenant, MembershipStatus? status, int page, int size, CancellationToken ct)
     {
@@ -48,16 +76,20 @@ public sealed class MembershipLifecycleService(ICompanyStore store, IBusinessAct
         {
             var member = await LockedAsync(tenant, id, input, ct);
             Rules.Require(member.Status == MembershipStatus.SUSPENDED, 409, "INVALID_MEMBERSHIP_TRANSITION");
-            await NoPendingPaymentAsync(id, ct);
+            // Money that arrived during the suspension is not an open payment: its term starts with the restore.
+            var received = await deferred.PaidPendingAsync(member, ct);
+            await NoPendingPaymentAsync(id, ct, received.Select(x => x.SubscriptionId).ToArray());
             var now = clock.GetUtcNow();
             var paid = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == id && x.Status == "PAID"
                 && x.BillingInvoiceId != null && x.StartsAt <= now && x.EndsAt > now, ct);
-            Rules.Require(member.EndsAt <= now || member.EndsAt is null || paid.Count > 0, 409, "PAID_MEMBERSHIP_TERM_REQUIRED");
+            Rules.Require(member.EndsAt <= now || member.EndsAt is null || paid.Count > 0 || received.Count > 0, 409, "PAID_MEMBERSHIP_TERM_REQUIRED");
             // Unfreezing an expired term permits buying again, never grants unpaid access.
             var target = member.EndsAt > now && paid.Count > 0 ? MembershipStatus.ACTIVE
                 : member.StartsAt is null ? MembershipStatus.PENDING_FEE : MembershipStatus.EXPIRED;
-            if (target is MembershipStatus.ACTIVE or MembershipStatus.PENDING_FEE) await quota.EnsureAvailableAsync(tenant, ct);
-            return await ApplyAsync(member, target, "RESTORED", null, ct);
+            if (target is MembershipStatus.ACTIVE or MembershipStatus.PENDING_FEE || received.Count > 0) await quota.EnsureAvailableAsync(tenant, ct);
+            var restored = await ApplyAsync(member, target, "RESTORED", null, ct);
+            if (await deferred.ActivateDeferredAsync(restored, received, ct) > 0) await store.SaveAsync(ct);
+            return restored;
         }, ct);
     }
     public async Task<Membership> LeaveAsync(Guid company, Guid id, VersionCommand input, CancellationToken ct)
@@ -77,9 +109,9 @@ public sealed class MembershipLifecycleService(ICompanyStore store, IBusinessAct
         var member = await store.LockMembershipAsync(id, tenant, ct) ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
         Rules.Version(member.Version, input.Version); return member;
     }
-    private async Task NoPendingPaymentAsync(Guid id, CancellationToken ct) => Rules.Require(
-        (await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == id && x.Status == "PENDING", ct)).Count == 0,
-        409, "MEMBERSHIP_PAYMENT_IN_PROGRESS");
+    private async Task NoPendingPaymentAsync(Guid id, CancellationToken ct, IReadOnlyCollection<Guid>? paid = null) => Rules.Require(
+        (await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == id && x.Status == "PENDING", ct))
+            .All(x => paid?.Contains(x.SubscriptionId) == true), 409, "MEMBERSHIP_PAYMENT_IN_PROGRESS");
     private async Task<Membership> ApplyAsync(Membership member, MembershipStatus target, string action, string? reason, CancellationToken ct)
     {
         var now = clock.GetUtcNow(); var from = member.Status;

@@ -5,7 +5,7 @@ namespace BizConnect.CompanyMembership.Application.Business;
 
 public sealed class MembershipApprovalService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, MembershipQuotaGuard quota)
 {
-    public async Task<MembershipApprovalResult> ApproveAsync(Guid tenantId, Guid applicationId, MembershipApprovalInput input, CancellationToken ct)
+    public async Task<MembershipApprovalResult> ApproveAsync(Guid tenantId, Guid applicationId, VersionCommand input, CancellationToken ct)
     {
         await actor.AssociationAsync(tenantId, ct);
         var local = await store.SerializedAsync(tenantId, async () =>
@@ -23,7 +23,7 @@ public sealed class MembershipApprovalService(ICompanyStore store, IBusinessActo
             var now = clock.GetUtcNow();
             await quota.EnsureAvailableAsync(tenantId, ct);
             app.Status = MembershipApplicationStatus.APPROVED;
-            app.ReviewedByAccountId = actor.AccountId; app.ReviewedAt = now; app.DecisionReason = input.DecisionReason;
+            app.ReviewedByAccountId = actor.AccountId; app.ReviewedAt = now; app.DecisionReason = null;
             app.UpdatedAt = now; store.Touch(app);
             // SourceId is always the linked application, including invitation-origin applications.
             var member = new Membership { MembershipId = Guid.NewGuid(), TenantId = tenantId, CompanyId = app.CompanyId,
@@ -39,7 +39,7 @@ public sealed class MembershipApprovalService(ICompanyStore store, IBusinessActo
                 member.SourceType = MembershipSourceType.APPLICATION; member.SourceId = app.ApplicationId;
                 member.UpdatedAt = now; store.Touch(member);
             }
-            store.Add(MembershipBillingRules.History(member, previous is null ? "APPROVED_PENDING_FEE" : "REJOINED_PENDING_FEE", previous is null ? null : MembershipStatus.CANCELLED, actor.AccountId, now, input.DecisionReason));
+            store.Add(MembershipBillingRules.History(member, previous is null ? "APPROVED_PENDING_FEE" : "REJOINED_PENDING_FEE", previous is null ? null : MembershipStatus.CANCELLED, actor.AccountId, now, null));
             store.Add(MembershipBillingRules.Fact(member, "company.membership.created.v1", new { member.MembershipId, member.TenantId, member.CompanyId, status = member.Status.ToString() }, now));
             await store.SaveAsync(ct);
             return (App: app, Member: member);

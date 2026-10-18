@@ -62,4 +62,9 @@ public sealed class BillingContractTests
         }
         Assert.Empty(handler.Calls);
     }
+    private sealed class UnconfiguredBillingCallCredentials : IBillingCallCredentials
+    {
+        public Task<BillingCallCredential> GetAsync(BillingCredentialPurpose purpose, Guid tenantId, CancellationToken ct) =>
+            throw new BusinessException(503, "BILLING_TRUSTED_AUTHENTICATION_NOT_CONFIGURED");
+    }
 }

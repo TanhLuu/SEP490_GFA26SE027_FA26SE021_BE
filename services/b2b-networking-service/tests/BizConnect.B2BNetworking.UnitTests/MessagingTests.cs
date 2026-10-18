@@ -7,7 +7,7 @@ namespace BizConnect.B2BNetworking.UnitTests;
 public sealed class MessagingTests
 {
     [Fact]
-    public async Task Messaging_Privacy_And_ReceiptPolicies_AreEnforced()
+    public void Messaging_Privacy_And_ReceiptPolicies_AreEnforced()
     {
         // Conversation: Only Connected Participant Opens And Copies Pair
         {
@@ -81,8 +81,6 @@ public sealed class MessagingTests
         }
         // Attachment: Storage Unavailable And Invalid Metadata Rejected Guardrails Configurable
         {
-            var store = new DeferredPrivateMessageAttachmentStore();
-            Assert.Equal(503, (await Assert.ThrowsAsync<RequestFailure>(() => store.VerifyAsync(Guid.NewGuid(), Guid.NewGuid(), [Guid.NewGuid()], default))).Status);
             var valid = new VerifiedAttachment("file.pdf", "private/upload/verified", "application/pdf", 1024, new string('A', 64));
             var file = MessageAttachment.Create(Guid.NewGuid(), valid);
             Assert.Equal(new string('a', 64), file.ChecksumSha256);
@@ -90,7 +88,7 @@ public sealed class MessagingTests
                 valid with { ObjectKey = "../private" }, valid with { FileSizeBytes = 0 }, valid with { ContentType = "bad\0type" },
                 valid with { ContentType = "not-a-mime-type" } })
                 Assert.Throws<MessagingRuleViolation>(() => MessageAttachment.Create(Guid.NewGuid(), invalid));
-            new MessagingLimits { MaxContentCharacters = 99, MaxAttachments = 1, MaxAttachmentBytes = 100, AccessLifetimeSeconds = 30 }.Validate();
+            new MessagingLimits { MaxContentCharacters = 99, MaxAttachments = 1, MaxAttachmentBytes = 100 }.Validate();
             Assert.Throws<InvalidOperationException>(() => new MessagingLimits { MaxContentCharacters = 0 }.Validate());
         }
     }

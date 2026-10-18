@@ -15,8 +15,6 @@ public sealed class FinancialLifecycleController(IMediator mediator):ControllerB
     [HttpGet("invoices/{invoiceId:guid}/payment-attempts")]
     public Task<IReadOnlyList<PaymentAttemptView>> PaymentAttempts(Guid invoiceId,CancellationToken ct)=>
         mediator.Send(new CQRS.FinancialLifecycle.Queries.PaymentAttempts.PaymentAttemptsQuery(invoiceId), ct);
-    [HttpPost("invoices/{invoiceId:guid}/transactions/{transactionId:guid}/receipt")]
-    public Task<ReceiptView> IssueReceipt(Guid invoiceId,Guid transactionId,CancellationToken ct)=>mediator.Send(new CQRS.FinancialLifecycle.Commands.IssueReceipt.IssueReceiptCommand(invoiceId, transactionId), ct);
     [HttpGet("receipts/{id:guid}")]public Task<ReceiptView> Receipt(Guid id,CancellationToken ct)=>mediator.Send(new CQRS.FinancialLifecycle.Queries.Receipt.ReceiptQuery(id), ct);
     [HttpGet("invoices/{invoiceId:guid}/receipts")]public Task<IReadOnlyList<ReceiptView>> Receipts(Guid invoiceId,CancellationToken ct)=>mediator.Send(new CQRS.FinancialLifecycle.Queries.Receipts.ReceiptsQuery(invoiceId), ct);
 }

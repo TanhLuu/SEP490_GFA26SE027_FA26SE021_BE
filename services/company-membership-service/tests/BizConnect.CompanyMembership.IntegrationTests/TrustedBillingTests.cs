@@ -131,7 +131,7 @@ public sealed class TrustedBillingApprovalTests(PostgreSqlFixture fixture)
             await using var api = new BusinessApi(db, billing: client); var s = new MembershipScenario(); await s.SeedAsync(db, api);
             var package = await s.PackageAsync(api); var app = await s.CreateAsync(api);
             app = await api.PostAsync<MembershipApplicationView>(MembershipScenario.Application(app.Application.ApplicationId) + "/submit", new { version = app.Application.Version }, s.Owner);
-            var approved = await api.PostAsync<MembershipApprovalResult>(s.Review(app.Application.ApplicationId) + "/approve", new { version = app.Application.Version, decisionReason = "Reviewed" }, s.Admin);
+            var approved = await api.PostAsync<MembershipApprovalResult>(s.Review(app.Application.ApplicationId) + "/approve", new { version = app.Application.Version }, s.Admin);
             Assert.Equal(MembershipStatus.PENDING_FEE, approved.Membership.Status); Assert.Null(approved.Membership.BillingInvoiceId); Assert.Null(host.Original);
             var purchase = await api.PostAsync<PackagePurchaseResult>($"/api/companies/{s.Company.CompanyId}/memberships/{approved.Membership.MembershipId}/package-subscriptions", new { packageVersionId = package.CurrentVersionId, clientRequestId = Guid.NewGuid() }, s.Owner);
             Assert.Equal(purchase.Purchase.Subscription.SubscriptionId, host.Original!.MembershipFeeObligationId);

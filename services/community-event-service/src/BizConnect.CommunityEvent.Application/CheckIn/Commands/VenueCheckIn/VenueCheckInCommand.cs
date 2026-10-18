@@ -15,6 +15,7 @@ public sealed record VenueCheckInCommand(Guid Tenant, Guid EventId, VenueCheckIn
 public sealed class VenueCheckInCommandHandler(
     IEventRepository events,
     CheckInAccess access,
+    EventAccess participantAccess,
     ICurrentActor actor,
     IVenueCodeKey key,
     TimeProvider clock,
@@ -26,8 +27,10 @@ public sealed class VenueCheckInCommandHandler(
         var secret = key.Key ?? throw new EventStateException("Venue check-in is not configured.");
         if (!VenueCodes.Verify(secret, message.Request?.Code, message.Tenant, message.EventId, clock.GetUtcNow()))
             throw new ForbiddenException();
+        var participant = await participantAccess.ResolveAsync(message.Tenant, ct);
         return await events.WithLockedAsync(message.Tenant, message.EventId, async e =>
         {
+            EventAccess.EnsureEligible(e, participant);
             var r = await events.RegistrationAsync(message.EventId, actor.AccountId!.Value, ct) ?? throw new NotFoundException();
             access.Own(r);
             return await recorder.RecordAsync(e, r, "QR", null, clock.GetUtcNow(), ct);

@@ -36,6 +36,11 @@ public sealed class InvoiceStore(BillingPaymentDbContext db) : IInvoiceStore
         if (filter.PayerType is not null) query = query.Where(x => x.PayerType == filter.PayerType);
         if (filter.PayerId is not null) query = query.Where(x => x.PayerId == filter.PayerId);
         if (filter.Status is not null) query = query.Where(x => x.Status == filter.Status);
+        if (filter.PaidFromDate is { } from && filter.PaidToDate is { } to)
+        {
+            var (start, end) = RevenuePeriod.Range(from, to);
+            query = query.Where(x => x.PaidAt >= start && x.PaidAt < end);
+        }
         var total = await query.CountAsync(ct);
         return new(await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.InvoiceId)
             .Skip((filter.Page - 1) * filter.PageSize).Take(filter.PageSize).ToArrayAsync(ct), filter.Page, filter.PageSize, total);

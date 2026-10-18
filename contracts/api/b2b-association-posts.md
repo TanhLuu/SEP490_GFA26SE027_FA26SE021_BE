@@ -30,7 +30,7 @@ Prefix company: `/api/companies/{companyId}/b2b`.
 | `POST /connections/{id}/accept`, `/decline` | Chỉ bên nhận lời mời PENDING; gửi `expectedVersion`. |
 | `POST /connections/{id}/withdraw` | Chỉ bên gửi lời mời PENDING; chuyển CANCELLED. |
 | `POST /connections/{id}/block` | Ghi `blockedByCompanyId`; hai bên không gửi lại khi còn BLOCKED. |
-| `POST /connections/{id}/unblock` | Chỉ bên chặn; chuyển CLOSED, không tự kết nối lại. |
+| `POST /connections/{id}/unblock` | Chỉ bên chặn; chuyển CLOSED và giữ cuộc trò chuyện cũ để xem lại. Muốn nhắn lại cần gửi và chấp nhận lời mời mới. |
 | `GET /connections/{connectionId}/participants` | Chỉ bên tham gia kết nối CONNECTED; trả người đại diện của đối tác đã được IAM xác minh (`companyId`, `accountId`, `displayName`). Không suy ra từ lịch sử/tin nhắn. |
 
 Các thao tác thay đổi trạng thái dùng phiên bản hiện tại; phiên bản cũ trả 409. `Networking:RetryCooldownSeconds` mặc định 86.400 giây, cấu hình từ 1 đến 604.800 giây. Mỗi lần gửi lại là một lượt yêu cầu mới theo hạn mức gói.

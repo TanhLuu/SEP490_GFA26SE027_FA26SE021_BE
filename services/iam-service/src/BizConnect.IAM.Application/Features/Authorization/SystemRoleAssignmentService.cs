@@ -55,7 +55,7 @@ public sealed class SystemRoleAssignmentService(IAuthorizationStore store, IAcco
         var state = await accounts.SecurityAsync(accountId, ct) ?? throw new IamException("ACCOUNT_NOT_ELIGIBLE");
         state.SecurityStamp = Guid.NewGuid();
         state.UpdatedAt = now;
-        await accounts.RevokeSessionsAsync(accountId, "SYSTEM_ROLE_CHANGED", now, ct);
+        await accounts.RevokeSessionsAsync(accountId, now, ct);
     }
     private void Event(string type, AccountRoleAssignment assignment, string code, RoleGrantSourceType source, string? reason) => accounts.AddEvent(new OutboxMessage
     {

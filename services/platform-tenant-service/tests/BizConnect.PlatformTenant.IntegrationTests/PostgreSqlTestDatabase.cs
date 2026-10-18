@@ -20,14 +20,13 @@ public sealed class PostgreSqlFactAttribute : FactAttribute
     }
 }
 
-// Async-local opt-in lets existing characterization flows run unchanged on the real provider.
-public sealed class PostgreSqlTestScope : IDisposable
+public sealed class PostgreSqlTheoryAttribute : TheoryAttribute
 {
-    private static readonly AsyncLocal<bool> EnabledValue = new();
-    private readonly bool _previous = EnabledValue.Value;
-    public static bool Enabled => EnabledValue.Value;
-    public PostgreSqlTestScope() => EnabledValue.Value = true;
-    public void Dispose() => EnabledValue.Value = _previous;
+    public PostgreSqlTheoryAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")))
+            Skip = "PostgreSQL test connection is not configured; this is not a PostgreSQL PASS.";
+    }
 }
 
 internal sealed class PostgreSqlTestDatabase : IDisposable
@@ -36,9 +35,11 @@ internal sealed class PostgreSqlTestDatabase : IDisposable
     private bool _created;
     internal string ConnectionString { get; }
 
-    internal static string ValidatedConnection()
+    internal static string ValidatedConnection() =>
+        ValidatedConnection(Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection"));
+
+    internal static string ValidatedConnection(string? value)
     {
-        var value = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
         if (string.IsNullOrWhiteSpace(value)) throw new InvalidOperationException("PostgreSQL connection is not configured.");
         var builder = new NpgsqlConnectionStringBuilder(value);
         if (builder.Database != "platform_tenant_db_test")
@@ -49,7 +50,7 @@ internal sealed class PostgreSqlTestDatabase : IDisposable
         return builder.ConnectionString;
     }
 
-    internal PostgreSqlTestDatabase(string? targetMigration = null)
+    internal PostgreSqlTestDatabase(string? targetMigration = null, bool createFromModel = false)
     {
         var builder = new NpgsqlConnectionStringBuilder(ValidatedConnection()) { SearchPath = _schema };
         ConnectionString = builder.ConnectionString;
@@ -63,7 +64,10 @@ internal sealed class PostgreSqlTestDatabase : IDisposable
         {
             using var db = new PlatformTenantDbContext(new DbContextOptionsBuilder<PlatformTenantDbContext>()
                 .UseNpgsql(ConnectionString, options => options.MigrationsHistoryTable("__EFMigrationsHistory", _schema)).Options);
-            if (targetMigration is null) db.Database.Migrate();
+            // API scenarios start from an empty current-model schema, as their fixtures require.
+            // Migration tests keep the default real migration chain and its reference data.
+            if (createFromModel) db.GetService<Microsoft.EntityFrameworkCore.Storage.IRelationalDatabaseCreator>().CreateTables();
+            else if (targetMigration is null) db.Database.Migrate();
             else db.GetService<IMigrator>().Migrate(targetMigration);
         }
         catch { Dispose(); throw; }

@@ -14,6 +14,7 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class OperationalAccessTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
@@ -30,7 +31,7 @@ public sealed class OperationalAccessTests
         await scope.ServiceProvider.GetRequiredService<ITenantProvisioningService>().CompleteAsync(approved.Tenant.TenantId, default);
         return (approved.Tenant.TenantId, approved.Subscription.SubscriptionId, approved.Subscription.PlanVersionId);
     }
-    [Fact]
+    [PostgreSqlFact]
     public async Task Expiry_blocks_workspace_at_boundary_but_preserves_history_support_and_paid_renewal_recovery()
     {
         await using var factory = new PlatformTenantWebApplicationFactory(true);
@@ -43,8 +44,10 @@ public sealed class OperationalAccessTests
         factory.Clock.SetUtcNow(ends.AddTicks(-1));
         Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/profile")).StatusCode);
         factory.Clock.SetUtcNow(ends);
-        foreach (var path in new[] { "profile", "branding", "settings" })
+        foreach (var path in new[] { "profile", "branding" })
             Assert.Equal(HttpStatusCode.Forbidden, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/{path}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/feature-settings")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/settings")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await tenant.PutAsJsonAsync($"/api/tenants/{active.Tenant}/profile",
             new UpdateTenantProfileRequest("Expired attempt", null, null, null, null, null), Json)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/subscriptions")).StatusCode);
@@ -63,7 +66,7 @@ public sealed class OperationalAccessTests
         Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/profile")).StatusCode);
         Assert.Equal(2, await db.TenantSubscriptions.CountAsync(s => s.TenantId == active.Tenant));
     }
-    [Fact]
+    [PostgreSqlFact]
     public async Task Closing_denies_workspace_immediately_and_lifecycle_commands_are_versioned_without_duplicate_history()
     {
         await using var factory = new PlatformTenantWebApplicationFactory(true);

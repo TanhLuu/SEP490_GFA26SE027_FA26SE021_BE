@@ -24,7 +24,6 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
         builder.Property(x => x.MfaVerifiedAt).HasColumnName("mfa_verified_at").HasColumnType("timestamp with time zone");
         builder.Property(x => x.RevokedAt).HasColumnName("revoked_at").HasColumnType("timestamp with time zone");
         builder.Property(x => x.RevokedByAccountId).HasColumnName("revoked_by_account_id").HasColumnType("uuid");
-        builder.Property(x => x.RevokeReason).HasColumnName("revoke_reason").HasColumnType("character varying(255)").HasMaxLength(255);
         builder.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_session_account_id");
         builder.HasOne<Device>().WithMany().HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_session_device_id");
         builder.HasOne<Account>().WithMany().HasForeignKey(x => x.RevokedByAccountId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_session_revoked_by_account_id");

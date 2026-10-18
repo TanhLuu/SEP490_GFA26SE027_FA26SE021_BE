@@ -54,6 +54,8 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
         {
             HttpContext = context,
             ProblemDetails = new ProblemDetails { Status = status, Title = title,
+                Detail = exception is Application.Events.EventPaymentConflictException { Code: "EVENT_PAYMENT_ALREADY_COLLECTED" }
+                    ? "Sự kiện đã có khoản phí được thanh toán nên không thể hủy." : null,
                 Extensions = exception is Application.Events.EventQuotaExceededException
                     ? new Dictionary<string, object?> { ["code"] = "EVENT_QUOTA_EXCEEDED" }
                     : exception is Application.Events.EventPaymentConflictException payment

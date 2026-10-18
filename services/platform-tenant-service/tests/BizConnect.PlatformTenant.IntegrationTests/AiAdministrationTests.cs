@@ -13,10 +13,11 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class AiAdministrationTests
 {
     private const string Prefix = "/api/admin/platform/ai";
-    [Fact]
+    [PostgreSqlFact]
     public async Task PublicBridge_UsesLiveSuperAdminAuthority_ValidatesTenantAndDtos_AndPreservesSafeErrors()
     {
         using var rsa = RSA.Create(2048);

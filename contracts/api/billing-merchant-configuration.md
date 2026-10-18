@@ -61,3 +61,5 @@ Màn AA chỉ tải merchant hiện tại, không liệt kê cấu hình lịch 
 Bật nhận thanh toán dùng endpoint `activate` nếu cần rồi `default` với cùng tenant; chỉ báo thành công khi cả bước cần thiết hoàn tất. Nếu bước sau thất bại, đọc lại trạng thái trước khi thử tiếp. Ngừng nhận thanh toán gọi `deactivate` của cấu hình đang nhận tiền. Các endpoint nằm dưới `/api/billing/tenant-payment-configurations/{id}/`, giữ query IAM và `tenantId`.
 
 Cấu hình cũ được giao dịch tham chiếu giữ nguyên. Lưu thông tin merchant vẫn không tự bật nhận tiền, và việc bật nhận tiền không phải bằng chứng đã kiểm thử giao dịch thật.
+
+GET/PUT bổ sung `sharedWithOtherUnits` boolean: cho phép trùng Client ID, cảnh báo khi merchant hiện tại đang được đơn vị khác dùng. Không trả tên/mã đơn vị khác hay khóa của đơn vị đó. Quyền xem hóa đơn vẫn theo IAM và tenant của hóa đơn.

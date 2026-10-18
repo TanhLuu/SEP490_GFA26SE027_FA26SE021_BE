@@ -29,7 +29,8 @@ public static class ImplementedCatalog
     {
         if (configuration.Features is null || configuration.Features.Any(f => f is null || f.Quotas is null || f.Quotas.Any(q => q is null)))
             throw new ApplicationValidationException("Features and nested Quotas must be arrays.");
-        if (!Enum.IsDefined(configuration.BillingPeriod) || configuration.PriceAmount < 0)
+        ValidatePrice(configuration.PriceAmount);
+        if (!Enum.IsDefined(configuration.BillingPeriod))
             throw new ApplicationValidationException("Choose a supported billing period and a non-negative price.");
         var from = configuration.EffectiveFrom ?? now;
         if (from == default || (configuration.EffectiveTo is { } to && to <= from))
@@ -51,6 +52,12 @@ public static class ImplementedCatalog
             }
         }
     }
+    public static void ValidatePrice(decimal price)
+    {
+        if (price != decimal.Truncate(price) || price is < 1000 or > 50_000_000)
+            throw new ApplicationValidationException("Giá gói phải là số nguyên từ 1.000 đến 50.000.000 đồng.", "PLAN_PRICE_OUT_OF_RANGE");
+    }
+
     public static void ValidateAiLimit(string code, decimal value)
     {
         var maximum = code == "AI_OUTPUT_TOKENS" ? int.MaxValue : 9007199254740991m;

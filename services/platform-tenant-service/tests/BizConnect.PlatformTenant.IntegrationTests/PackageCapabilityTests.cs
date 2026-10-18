@@ -14,9 +14,10 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class PackageCapabilityTests
 {
-    [Theory]
+    [PostgreSqlTheory]
     [InlineData("B2BLookupAuthentication", "b2b-networking-service", "b2b.lookup.read", "tenant_id", "B2B_NETWORKING")]
     [InlineData("InsightsReadAuthentication", "insights-audit-service", "insights.read", "tenant", "ADVANCED_ANALYTICS")]
     public async Task ExistingMachineTrust_AcceptsOnlyItsTenantAndServiceCodes(string section, string service, string scope, string tenantClaim, string code)
@@ -37,11 +38,11 @@ public sealed class PackageCapabilityTests
         var route = $"/api/internal/package-capabilities/tenants/{tenant:D}/";
         var result = (await client.GetFromJsonAsync<PackageCapability>(route + code))!;
         Assert.False(result.IsEnabled); Assert.Equal(tenant, result.TenantId); Assert.Equal(code, result.Code);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(route + "SURVEYS")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(route + "MEMBERSHIP_ACTIVATION")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/internal/package-capabilities/tenants/{Guid.NewGuid():D}/{code}")).StatusCode);
     }
 
-    [Fact]
+    [PostgreSqlFact]
     public async Task MachineRead_BindsServiceTenantAndCapability_AndUsesPaidTermNotPackageSalesStatus()
     {
         using var rsa = RSA.Create(2048);

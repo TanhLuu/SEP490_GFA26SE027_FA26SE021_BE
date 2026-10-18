@@ -34,6 +34,9 @@ public static class PromotionRules
 {
     private const decimal MaxMoney = 9999999999999999m;
     private static bool Money(decimal value) => value > 0 && value <= MaxMoney && decimal.Round(value, 2) == value;
+    /// <summary>The amount range PayOS accepts for one checkout (VND).</summary>
+    public const decimal MinPayable = 1_000m, MaxPayable = 50_000_000m;
+    public static bool Payable(decimal amount) => amount is >= MinPayable and <= MaxPayable;
 
     /// <summary>Money taken off <paramref name="price"/>; whole currency units, never the full price (a purchase always pays something).</summary>
     public static decimal Discount(MembershipPackagePromotion promotion, decimal price)
@@ -66,6 +69,9 @@ public static class PromotionRules
             Rules.Require(Money(input.DiscountValue) && input.MaxDiscountAmount is null, 400, "INVALID_PROMOTION_DISCOUNT");
             Rules.Require(input.DiscountValue < price, 400, "PROMOTION_DISCOUNT_EXCEEDS_PRICE");
         }
+        var discount = Discount(new MembershipPackagePromotion { DiscountType = input.DiscountType!.Value, DiscountValue = input.DiscountValue,
+            MaxDiscountAmount = input.MaxDiscountAmount }, price);
+        Rules.Require(Payable(price - discount), 400, "PROMOTION_PRICE_OUT_OF_RANGE");
         Rules.Require(input.AppliesToNewPurchase || input.AppliesToRenewal, 400, "PROMOTION_PURCHASE_KIND_REQUIRED");
         Rules.Require(input.RedemptionLimit is null or (>= 1 and <= 1_000_000), 400, "INVALID_PROMOTION_LIMIT");
     }

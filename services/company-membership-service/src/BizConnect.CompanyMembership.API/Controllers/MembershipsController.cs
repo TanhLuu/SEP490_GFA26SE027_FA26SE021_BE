@@ -33,4 +33,7 @@ public sealed class MembershipsController(IMediator mediator, MembershipDisplayR
     [HttpPost("{membershipId:guid}/suspend")] public Task<Membership> Suspend(Guid tenantId, Guid membershipId, MembershipActionInput input, CancellationToken ct) => mediator.Send(new TransitionMembershipCommand(tenantId, membershipId, MembershipStatus.SUSPENDED, input), ct);
     [HttpPost("{membershipId:guid}/restore")] public Task<Membership> Restore(Guid tenantId, Guid membershipId, VersionCommand input, CancellationToken ct) => lifecycle.RestoreAsync(tenantId, membershipId, input, ct);
     [HttpPost("{membershipId:guid}/cancel")] public Task<Membership> Cancel(Guid tenantId, Guid membershipId, MembershipActionInput input, CancellationToken ct) => mediator.Send(new TransitionMembershipCommand(tenantId, membershipId, MembershipStatus.CANCELLED, input), ct);
+    [HttpPost("{membershipId:guid}/package-subscriptions/{subscriptionId:guid}/cancel")]
+    public Task<PackageSubscriptionView> CancelPurchase(Guid tenantId, Guid membershipId, Guid subscriptionId,
+        [FromServices] MembershipPackageService packages, CancellationToken ct) => packages.AssociationCancelAsync(tenantId, membershipId, subscriptionId, ct);
 }

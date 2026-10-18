@@ -26,6 +26,8 @@ public sealed class PaymentIntentConfiguration : IEntityTypeConfiguration<Paymen
         builder.Property(entity => entity.ProviderReference).HasColumnName("provider_reference").HasColumnType("character varying(150)").HasMaxLength(150);
         builder.Property(entity => entity.ExpiresAt).HasColumnName("expires_at").HasColumnType("timestamp with time zone");
         builder.Property(entity => entity.CheckoutUrl).HasColumnName("checkout_url").HasMaxLength(2000);
+        builder.Property(entity => entity.ProviderDetails).HasColumnName("provider_details").HasColumnType("jsonb");
+        builder.Property(entity => entity.ProviderSyncedAt).HasColumnName("provider_synced_at").HasColumnType("timestamp with time zone");
         builder.Property(entity => entity.ProviderStatus).HasColumnName("provider_status").HasMaxLength(30);
         builder.Property(entity => entity.ProviderAmountPaid).HasColumnName("provider_amount_paid").HasColumnType("numeric(18,2)");
         builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone").IsRequired();

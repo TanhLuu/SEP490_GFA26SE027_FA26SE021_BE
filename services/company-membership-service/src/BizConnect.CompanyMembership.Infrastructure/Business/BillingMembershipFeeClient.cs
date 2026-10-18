@@ -10,12 +10,6 @@ using Grpc.Net.Client;
 
 namespace BizConnect.CompanyMembership.Infrastructure.Business;
 
-public sealed class UnconfiguredBillingCallCredentials : IBillingCallCredentials
-{
-    public Task<BillingCallCredential> GetAsync(BillingCredentialPurpose purpose, Guid tenantId, CancellationToken ct) =>
-        throw new BusinessException(503, "BILLING_TRUSTED_AUTHENTICATION_NOT_CONFIGURED");
-}
-
 public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCredentials credentials, string? baseUrl, string? allowedAuthority = null) : IBillingMembershipFeeClient, IDisposable
 {
     private Uri Destination(string path = "")
@@ -141,6 +135,8 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
             if (input is not null) request.Content = JsonContent.Create(input);
             using var response = await client.SendAsync(request, ct);
             if (missingAllowed && response.StatusCode == HttpStatusCode.NotFound) return null;
+            if (response.StatusCode == HttpStatusCode.Conflict && purpose == BillingCredentialPurpose.ServiceInvoiceCancel)
+                throw await CancelConflictAsync(response, ct);
             if (response.StatusCode is not (HttpStatusCode.OK or HttpStatusCode.Created))
                 throw response.StatusCode switch
                 {
@@ -179,6 +175,25 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
             409 => new BusinessException(409, "BILLING_OBLIGATION_CONFLICT"),
             422 => new BusinessException(422, "BILLING_RULE_UNAVAILABLE"),
             _ => new BusinessException(503, "BILLING_DEPENDENCY_UNAVAILABLE")
+        };
+    }
+
+    /// <summary>Billing refuses to cancel an invoice once PayOS reports money; that one conflict has its own code.</summary>
+    private static async Task<BusinessException> CancelConflictAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        string? code = null;
+        try
+        {
+            using var body = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct));
+            if (body.RootElement.ValueKind == JsonValueKind.Object && body.RootElement.TryGetProperty("code", out var value)
+                && value.ValueKind == JsonValueKind.String) code = value.GetString();
+        }
+        catch (JsonException) { }
+        return code switch
+        {
+            not null when code.EndsWith("_PAYMENT_ALREADY_COLLECTED", StringComparison.Ordinal) => new(409, "PACKAGE_PAYMENT_ALREADY_COLLECTED"),
+            not null when code.EndsWith("_PAYMENT_CANCELLATION_PENDING", StringComparison.Ordinal) => new(409, "PACKAGE_PAYMENT_CANCELLATION_PENDING"),
+            _ => new(409, "BILLING_OBLIGATION_CONFLICT")
         };
     }
 

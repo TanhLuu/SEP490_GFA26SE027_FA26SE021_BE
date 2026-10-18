@@ -16,12 +16,13 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class TenantOperationsApiTests
 {
     private static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();
     private static readonly DateTimeOffset Now = new(2027, 11, 1, 8, 0, 0, TimeSpan.Zero);
 
-    [Fact]
+    [PostgreSqlFact]
     [Trait("Category", "Critical")]
     public async Task PurchasedPlanUsageLifecycleSupport_PreserveTenantHistoryAndScope()
     {
@@ -136,7 +137,7 @@ public sealed class TenantOperationsApiTests
         Assert.Equal(1, await db.SupportAccessGrants.CountAsync());
     }
 
-    [Fact]
+    [PostgreSqlFact]
     public async Task UnpurchasedFeatureAndQuotaRemainUnavailable()
     {
         await using var factory = new PlatformTenantWebApplicationFactory(useRelationalDatabase: true);

@@ -29,6 +29,30 @@ public sealed class AuditSearchTests
         var exportSql = rows.Take(5001).ToQueryString();
         Assert.Contains("login", exportSql); Assert.DoesNotContain("OFFSET", exportSql);
     }
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PrivateB2BBlocksAreExcludedForTenantAndPlatformBeforePagingAndExport(bool tenantScope)
+    {
+        using var db = new InsightsAuditDbContext(new DbContextOptionsBuilder<InsightsAuditDbContext>()
+            .UseNpgsql("Host=unused.invalid;Database=unused;Username=unused").Options);
+        var store = new ReportingStore(db, null!, TimeProvider.System, new ConfigurationBuilder().Build());
+        var query = typeof(ReportingStore).GetMethod("AuditQuery", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var now = DateTimeOffset.UtcNow;
+        Guid? tenant = tenantScope ? Guid.NewGuid() : null;
+        var rows = (IQueryable<AuditEvent>)query.Invoke(store,
+            [tenant, new AuditFilter(now.AddDays(-1), now, Action: "Connection_BLOCKED")])!;
+        foreach (var sql in new[] { rows.Skip(50).Take(50).ToQueryString(), rows.Take(5001).ToQueryString() })
+        {
+            Assert.Contains("NOT EXISTS", sql);
+            Assert.Contains("Connection_BLOCKED", sql);
+            Assert.Contains("Connection", sql);
+            Assert.Contains("EXISTS", sql);
+            Assert.Contains("b2b-networking-service", sql);
+            Assert.Contains("event_id", sql);
+            Assert.Contains("audit_event_id", sql);
+        }
+    }
     [Fact]
     public void OverlongSearchIsRejectedBeforeStoreAccess()
     {

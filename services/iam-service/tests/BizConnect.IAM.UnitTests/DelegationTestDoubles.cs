@@ -64,7 +64,7 @@ internal sealed class NoAccountWrites : IAccountLifecycleStore
     public Task<bool> ConsumeAsync(byte[] h, AccountActionTokenPurpose p, DateTimeOffset n, CancellationToken ct) => throw Unexpected();
     public Task InvalidateAsync(Guid a, AccountActionTokenPurpose p, DateTimeOffset n, CancellationToken ct) => throw Unexpected();
     public Task<bool> RecentlyIssuedAsync(Guid a, AccountActionTokenPurpose p, DateTimeOffset n, CancellationToken ct) => throw Unexpected();
-    public Task RevokeSessionsAsync(Guid a, string r, DateTimeOffset n, CancellationToken ct) => throw Unexpected();
+    public Task RevokeSessionsAsync(Guid a, DateTimeOffset n, CancellationToken ct) => throw Unexpected();
     public void AddRegistration(Account a, AccountSecurityState s, PasswordCredential c) => throw Unexpected();
     public void AddToken(AccountActionToken t) => throw Unexpected();
 }

@@ -13,7 +13,6 @@ public sealed class AssociationRegistrationHistory
         Guid associationRegistrationId,
         AssociationRegistrationStatus? fromStatus,
         AssociationRegistrationStatus toStatus,
-        string? reason,
         Guid? changedByAccountId,
         DateTimeOffset changedAt)
     {
@@ -27,7 +26,6 @@ public sealed class AssociationRegistrationHistory
         AssociationRegistrationId = associationRegistrationId;
         FromStatus = fromStatus?.ToString();
         ToStatus = Guard.Defined(toStatus, nameof(ToStatus)).ToString();
-        Reason = Guard.Optional(reason);
         ChangedByAccountId = changedByAccountId;
         ChangedAt = changedAt.ToUniversalTime();
     }
@@ -39,8 +37,6 @@ public sealed class AssociationRegistrationHistory
     public string? FromStatus { get; private set; }
 
     public string ToStatus { get; private set; } = string.Empty;
-
-    public string? Reason { get; private set; }
 
     public Guid? ChangedByAccountId { get; private set; }
 

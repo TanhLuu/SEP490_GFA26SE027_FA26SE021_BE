@@ -15,6 +15,7 @@ public sealed class PaymentApi(TestDatabase database, PayOsFixture transport, Se
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting("Payments:Synchronization:Enabled", "false");
         builder.UseEnvironment("Testing"); builder.UseSetting("ConnectionStrings:DefaultConnection", database.ConnectionString);
         builder.ConfigureAppConfiguration((_, config) =>
         {

@@ -199,6 +199,22 @@ public sealed class MerchantConfigurationTests
             return Task.FromResult(Result);
         }
     }
+    [Fact]
+    public async Task SameClientAcrossUnitsIsAllowedAndWarnedWithoutReturningOtherUnits()
+    {
+        var store = new Store(); var tenantA = Guid.NewGuid(); var tenantB = Guid.NewGuid();
+        var first = await Service(store, "ASSOCIATION_ADMIN", tenantA).Handle(new SaveMerchantConfigurationCommand(store.PayOs, tenantA,
+            new() { MerchantId = "shared-client", ApiKey = "synthetic-api", ChecksumKey = "synthetic-checksum" }), default);
+        Assert.False(first.SharedWithOtherUnits);
+        var second = await Service(store, "ASSOCIATION_ADMIN", tenantB).Handle(new SaveMerchantConfigurationCommand(store.PayOs, tenantB,
+            new() { MerchantId = "shared-client", ApiKey = "synthetic-api", ChecksumKey = "synthetic-checksum" }), default);
+        Assert.True(second.SharedWithOtherUnits);
+        var platform = await Service(store, "SUPER_ADMIN").Handle(new SaveMerchantConfigurationCommand(store.PayOs, null,
+            new() { MerchantId = "shared-client", ApiKey = "synthetic-api", ChecksumKey = "synthetic-checksum" }), default);
+        Assert.True(platform.SharedWithOtherUnits);
+        Assert.True((await Service(store, "ASSOCIATION_ADMIN", tenantA).Handle(new GetMerchantConfigurationQuery(store.PayOs, tenantA), default)).SharedWithOtherUnits);
+        Assert.Equal(3, store.Credentials.Count);
+    }
     private sealed class Store : IMerchantStore
     {
         public Guid PayOs { get; } = Guid.NewGuid();
@@ -212,6 +228,8 @@ public sealed class MerchantConfigurationTests
         } : null); }
         public Task<MerchantCredential?> CurrentAsync(string type, Guid scope, Guid channel, CancellationToken ct) { Reads++; return Task.FromResult(Credentials.SingleOrDefault(x => x.ScopeType == type && x.ScopeId == scope && x.PaymentChannelId == channel && x.IsCurrent)); }
         public Task<MerchantCredential?> CurrentPlatformAsync(PaymentProvider p, CancellationToken ct) => Task.FromResult(Credentials.SingleOrDefault(x => x.ScopeType == "PLATFORM" && x.ProviderCode == p && x.IsCurrent));
+        public Task<bool> SharedAsync(PaymentProvider provider, string merchant, string scopeType, Guid scopeId, CancellationToken ct) =>
+            Task.FromResult(Credentials.Any(c => c.ProviderCode == provider && c.MerchantId == merchant && c.IsCurrent && (c.ScopeType != scopeType || c.ScopeId != scopeId)));
         public Task<MerchantCredential?> FindAsync(Guid id, CancellationToken ct) => Task.FromResult(Credentials.SingleOrDefault(x => x.MerchantCredentialId == id));
         public Task<TenantPaymentConfiguration?> ConfigurationAsync(Guid id, Guid tenant, CancellationToken ct) => Task.FromResult(Configurations.SingleOrDefault(x => x.TenantPaymentConfigurationId == id && x.TenantId == tenant));
         public Task<TenantPaymentConfiguration?> DefaultForTenantAsync(Guid tenant, CancellationToken ct) =>

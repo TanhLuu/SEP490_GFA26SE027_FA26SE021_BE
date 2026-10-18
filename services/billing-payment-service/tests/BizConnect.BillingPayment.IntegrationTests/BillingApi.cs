@@ -17,6 +17,7 @@ public sealed class BillingApi(TestDatabase database,bool controlledIdentity=tru
     public static readonly Guid TenantB=Guid.Parse("51050000-0000-0000-0000-000000001002");
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting("Payments:Synchronization:Enabled", "false");
         builder.UseEnvironment(environment);
         builder.UseSetting("ConnectionStrings:DefaultConnection",database.ConnectionString);
         builder.UseSetting("DevelopmentSeed:Enabled",seed.ToString());

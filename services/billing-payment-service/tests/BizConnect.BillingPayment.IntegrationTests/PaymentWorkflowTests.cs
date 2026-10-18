@@ -240,38 +240,37 @@ public sealed class PaymentWorkflowTests(PostgreSqlFixture fixture)
         transport.WrongAmount = false; transport.QueryStatus = "CANCELLED";
         Assert.Equal(HttpStatusCode.OK, (await provider.PostAsJsonAsync(WebhookPath, PayOsFixture.Webhook(order))).StatusCode);
         transport.QueryStatus = "PAID";
-        await Body(await provider.PostAsJsonAsync(WebhookPath, PayOsFixture.Webhook(order)), HttpStatusCode.Conflict);
-        await using var db = database.OpenContext(); Assert.Equal(PaymentIntentStatus.FAILED, (await db.PaymentIntents.SingleAsync()).Status);
+        await Body(await provider.PostAsJsonAsync(WebhookPath, PayOsFixture.Webhook(order)), HttpStatusCode.OK);
+        await using var db = database.OpenContext();
+        var cancelled = await db.PaymentIntents.SingleAsync();
+        Assert.Equal(PaymentIntentStatus.CANCELLED, cancelled.Status);
+        Assert.Equal("PAID", cancelled.ProviderStatus); Assert.Equal(invoice.TotalAmount, cancelled.ProviderAmountPaid);
+        Assert.Equal(InvoiceStatus.VOID, (await db.Invoices.SingleAsync()).Status);
         Assert.Equal(0, (await db.Invoices.SingleAsync()).PaidAmount); Assert.Empty(await db.PaymentTransactions.ToArrayAsync());
     }
 
     /* Named assertion step retained by RiskWorkflows.cs. */
-    public async Task PartialPayment_UsesExactVerifiedOutstandingAttemptThenNewIntentCollectsOnlyRemaining()
+    public async Task SmallerPersistedOrderCannotAllocatePartOfInvoice()
     {
         await using var database = await fixture.CreateDatabaseAsync(); var invoice = await Arrange(database);
-        using var transport = new PayOsFixture(); await using var api = new PaymentApi(database, transport); using var client = api.Client(); using var provider = api.Client(null);
-        var request = Guid.NewGuid(); var intentId = Guid.NewGuid(); const long legacyOrder = 7001;
-        // Controlled persisted attempt covers 200000; the fixture query proves that exact amount.
-        // No current API caller overrides remaining money, and no live partial transaction is claimed.
+        using var transport = new PayOsFixture(); await using var api = new PaymentApi(database, transport); using var provider = api.Client(null);
+        var intentId = Guid.NewGuid(); const long legacyOrder = 7001;
         transport.Amounts[legacyOrder] = 200000;
         await using (var db = database.OpenContext())
         {
             db.PaymentIntents.Add(new PaymentIntent { PaymentIntentId = intentId, InvoiceId = invoice.InvoiceId,
                 PaymentChannelId = BillingTestData.ChannelId, TenantPaymentConfigurationId = BillingTestData.ConfigurationId,
-                DestinationReferenceSnapshot = PayOsFixture.Client, ClientRequestId = request, RequestedAmount = 200000, Status = PaymentIntentStatus.PENDING,
+                DestinationReferenceSnapshot = PayOsFixture.Client, ClientRequestId = Guid.NewGuid(), RequestedAmount = 200000, Status = PaymentIntentStatus.PENDING,
                 ProviderReference = legacyOrder.ToString(CultureInfo.InvariantCulture), CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync();
         }
-        Assert.Equal(HttpStatusCode.OK, (await provider.PostAsJsonAsync(WebhookPath, PayOsFixture.Webhook(legacyOrder, 200000))).StatusCode);
-        await using (var db = database.OpenContext())
-        {
-            var row = await db.Invoices.SingleAsync(); Assert.Equal(InvoiceStatus.PARTIALLY_PAID, row.Status); Assert.Equal(200000, row.PaidAmount); Assert.Null(row.PaidAt);
-        }
-        var next = Guid.NewGuid(); var finalId = await Create(client, invoice.InvoiceId, next);
-        Assert.Equal(HttpStatusCode.OK, (await provider.PostAsJsonAsync(WebhookPath, PayOsFixture.Webhook(await OrderCode(database, finalId), 300000))).StatusCode);
-        await using var inspect = database.OpenContext(); Assert.Equal(500000, (await inspect.Invoices.SingleAsync()).PaidAmount);
-        Assert.Equal(2, await inspect.PaymentTransactions.CountAsync()); Assert.Equal(2, await inspect.PaymentAllocations.CountAsync());
-        Assert.Equal(2, await inspect.OutboxMessages.CountAsync(x => x.EventType == InvoiceEvents.StatusChanged));
+        await Body(await provider.PostAsJsonAsync(WebhookPath, PayOsFixture.Webhook(legacyOrder, 200000)), HttpStatusCode.OK);
+        await using var inspect = database.OpenContext();
+        var held = await inspect.PaymentIntents.SingleAsync();
+        Assert.Equal("PAID", held.ProviderStatus); Assert.Equal(200000, held.ProviderAmountPaid);
+        var row = await inspect.Invoices.SingleAsync();
+        Assert.Equal(InvoiceStatus.ISSUED, row.Status); Assert.Equal(0, row.PaidAmount); Assert.Null(row.PaidAt);
+        Assert.Empty(await inspect.PaymentTransactions.ToArrayAsync()); Assert.Empty(await inspect.PaymentAllocations.ToArrayAsync());
     }
 
     /* Named assertion step retained by RiskWorkflows.cs. */

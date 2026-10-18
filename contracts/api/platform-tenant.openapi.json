@@ -6214,10 +6214,6 @@
           "toStatus": {
             "$ref": "#/components/schemas/AssociationRegistrationStatus"
           },
-          "reason": {
-            "type": "string",
-            "nullable": true
-          },
           "changedByAccountId": {
             "type": "string",
             "format": "uuid",
@@ -7250,10 +7246,6 @@
           },
           "cancelAtPeriodEnd": {
             "type": "boolean"
-          },
-          "cancellationReason": {
-            "type": "string",
-            "nullable": true
           },
           "cancelledAt": {
             "type": "string",

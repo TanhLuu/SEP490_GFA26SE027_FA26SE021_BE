@@ -11,6 +11,7 @@ WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 COPY --from=build /app/publish .
+RUN mkdir -p /app/App_Data/PrivateMessageFiles && chown app:app /app/App_Data /app/App_Data/PrivateMessageFiles
 USER app
 ENTRYPOINT ["dotnet", "BizConnect.B2BNetworking.API.dll"]
 

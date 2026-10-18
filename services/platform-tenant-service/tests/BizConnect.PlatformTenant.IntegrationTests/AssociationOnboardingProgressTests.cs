@@ -9,9 +9,10 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class AssociationOnboardingProgressTests
 {
-    [Fact]
+    [PostgreSqlFact]
     public async Task Owned_reads_follow_real_tenant_and_initial_subscription_without_changing_registration_status()
     {
         // TestServer and SQLite in memory only; no local PostgreSQL writes or external services.

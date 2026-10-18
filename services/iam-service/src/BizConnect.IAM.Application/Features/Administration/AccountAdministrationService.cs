@@ -50,7 +50,7 @@ public sealed class AccountAdministrationService(IAuthorizationStore transaction
         account.StatusReason = reason; account.StatusChangedByAccountId = Actor;
         state.SecurityStamp = Guid.NewGuid(); state.UpdatedAt = now;
         if (next == AccountStatus.ACTIVE) { state.FailedLoginCount = 0; state.LockedUntil = null; }
-        await accounts.RevokeSessionsAsync(id, "ADMIN_" + action.ToUpperInvariant(), now, cancel);
+        await accounts.RevokeSessionsAsync(id, now, cancel);
         var eventType = action switch { "suspend" => "AccountSuspended", "reactivate" => "AccountReactivated", _ => "AccountDeactivated" };
         Event(eventType, id, reason, new { action = "ADMIN_" + action.ToUpperInvariant(), previousStatus = previous.ToString(), status = next.ToString() }, now);
         // The read projection cannot see the pending tracked status until commit. Construct safe result from tracked entity.
@@ -64,7 +64,7 @@ public sealed class AccountAdministrationService(IAuthorizationStore transaction
         await RequireAsync("iam.sessions.force_revoke", cancel); var reason = AccountAdministrationRules.Reason(request.Reason);
         _ = await accounts.LockAccountAsync(id, cancel) ?? throw new IamException("ACCOUNT_NOT_FOUND", ErrorKind.NotFound);
         var now = clock.GetUtcNow(); var count = await store.ActiveSessionsAsync(id, now, cancel);
-        await accounts.RevokeSessionsAsync(id, "ADMIN_FORCE_REVOKE", now, cancel);
+        await accounts.RevokeSessionsAsync(id, now, cancel);
         Event("AccountSessionsForceRevoked", id, reason, new { revokedSessionCount = count }, now);
         return new ForceRevokeResult(id, count, now);
     }, ct);

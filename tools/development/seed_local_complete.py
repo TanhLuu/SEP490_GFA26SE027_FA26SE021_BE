@@ -220,11 +220,12 @@ async def company(p,x,old,now):
     names=['Công ty Minh Phát','Công ty An Việt','Logistics Đông Nam','Công nghệ Thiên Minh','Doanh nghiệp Đang Hoàn Thiện']
     for i,(co,owner) in enumerate(zip(x['companies'],x['owners'])):
         reg=uid('registration:'+str(i));approved=i<4
+        supplement_reason=None if approved else 'Giấy chứng nhận đăng ký doanh nghiệp chưa rõ nét. Vui lòng tải lại đầy đủ các trang.'
         a('company_membership_db','Company',company_id=co,tax_id='99000000'+str(10+i),legal_name=names[i]+' (mẫu)',display_name=names[i],email=f'contact-{i+1}@example.test',phone=f'09000002{i:02d}',address=f'{20+i} Nguyễn Văn Linh, TP. Hồ Chí Minh',status='ACTIVE' if approved else 'PENDING_VERIFICATION',public_show_description=True,public_show_founded_date=True,public_show_email=False,public_show_phone=False,public_show_address=False,public_show_representative=False,founded_date=date(2018+i,3,15),description=MARK+' Doanh nghiệp mô phỏng có nhu cầu kết nối, cung ứng và chuyển đổi số.',verified_at=old if approved else None,created_at=old-timedelta(days=2),updated_at=old)
-        a('company_membership_db','BusinessRegistration',registration_id=reg,applicant_account_id=owner,company_id=co,status='APPROVED' if approved else 'NEED_MORE_INFO',submitted_at=old-timedelta(days=1),reviewed_by_account_id=sa,reviewed_at=old if approved else None,decision_reason=None,created_at=old-timedelta(days=2),updated_at=old)
+        a('company_membership_db','BusinessRegistration',registration_id=reg,applicant_account_id=owner,company_id=co,status='APPROVED' if approved else 'NEED_MORE_INFO',submitted_at=old-timedelta(days=1),reviewed_by_account_id=sa,reviewed_at=old,decision_reason=supplement_reason,created_at=old-timedelta(days=2),updated_at=old)
         key,checksum=p.pdf('registration',reg,'business-certificate-'+str(i))
         a('company_membership_db','BusinessRegistrationDocument',document_id=uid('business-document:'+str(i)),registration_id=reg,document_type='BUSINESS_REGISTRATION_CERTIFICATE',file_name=f'giay-dang-ky-mau-{i+1}.pdf',object_key=key,content_type='application/pdf',checksum_sha256=checksum,uploaded_at=old-timedelta(days=1))
-        a('company_membership_db','BusinessRegistrationHistory',history_id=uid('business-history:'+str(i)),registration_id=reg,from_status='SUBMITTED',to_status='APPROVED' if approved else 'NEED_MORE_INFO',reason=None if approved else 'Vui lòng bổ sung thông tin đại diện doanh nghiệp.',changed_by_account_id=sa,changed_at=old)
+        a('company_membership_db','BusinessRegistrationHistory',history_id=uid('business-history:'+str(i)),registration_id=reg,from_status='SUBMITTED',to_status='APPROVED' if approved else 'NEED_MORE_INFO',reason=supplement_reason,changed_by_account_id=sa,changed_at=old)
         a('company_membership_db','CompanyIndustry',company_id=co,industry_id=uid('industry:manufacturing'))
         if not approved:continue
         invitation=uid('membership-invitation:'+str(i));app=uid('application:'+str(i));member=uid('membership:'+str(i))
@@ -320,7 +321,7 @@ async def networking(p,x,old,now):
     connection=uid('connection');conversation=uid('conversation');first,second=sorted(co[:2],key=lambda c:c.int)
     a('b2b_networking_db','Connection',ConnectionId=connection,CompanyAId=first,CompanyBId=second,RequestedByCompanyId=co[0],Status='CONNECTED',RequestedAt=old+timedelta(days=10),ConnectedAt=old+timedelta(days=11),Version=1)
     a('b2b_networking_db','ConnectionContext',ConnectionContextId=uid('connection-context'),ConnectionId=connection,TenantId=t,SourceType='DIRECT',CreatedAt=old+timedelta(days=10))
-    a('b2b_networking_db','ConnectionHistory',ConnectionHistoryId=uid('connection-history'),ConnectionId=connection,FromStatus='PENDING',ToStatus='CONNECTED',ChangedByAccountId=owners[1],Reason=MARK,OccurredAt=old+timedelta(days=11))
+    a('b2b_networking_db','ConnectionHistory',ConnectionHistoryId=uid('connection-history'),ConnectionId=connection,FromStatus='PENDING',ToStatus='CONNECTED',ChangedByAccountId=owners[1],Reason=None,OccurredAt=old+timedelta(days=11))
     a('b2b_networking_db','Conversation',ConversationId=conversation,ConnectionId=connection,CompanyAId=first,CompanyBId=second,Status='ACTIVE',CreatedAt=old+timedelta(days=11))
     for i,content in enumerate(['Chào anh/chị, doanh nghiệp chúng tôi muốn trao đổi cơ hội hợp tác.','Chúng tôi sẵn sàng trao đổi nhu cầu và tổ chức buổi gặp mặt.']):
         message=uid('message:'+str(i));a('b2b_networking_db','Message',MessageId=message,ConversationId=conversation,SenderAccountId=owners[i],SenderCompanyId=co[i],MessageType='TEXT',Content=MARK+' '+content,SentAt=now-timedelta(days=3)+timedelta(minutes=i))
@@ -328,8 +329,6 @@ async def networking(p,x,old,now):
     meeting=uid('meeting');a('b2b_networking_db','Meeting',MeetingId=meeting,ConnectionId=connection,Title=MARK+' Trao đổi phương án hợp tác',Description='Cuộc hẹn trực tiếp mô phỏng.',MeetingType='OFFLINE',LocationText='Phòng họp hiệp hội (mẫu)',StartsAt=now+timedelta(days=5),EndsAt=now+timedelta(days=5,hours=1),Status='CONFIRMED',CreatedByAccountId=owners[0],CreatedAt=now-timedelta(days=1),Version=1)
     for i in range(2):a('b2b_networking_db','MeetingParticipant',MeetingParticipantId=uid('meeting-participant:'+str(i)),MeetingId=meeting,CompanyId=co[i],AccountId=owners[i],ResponseStatus='ACCEPTED',RespondedAt=now-timedelta(days=1))
     a('b2b_networking_db','MeetingHistory',MeetingHistoryId=uid('meeting-history'),MeetingId=meeting,EventType='CONFIRMED',Details=MARK,ChangedByAccountId=owners[1],OccurredAt=now-timedelta(days=1))
-    outcome=uid('outcome');a('b2b_networking_db','ConnectionOutcome',ConnectionOutcomeId=outcome,ConnectionId=connection,ReportedByCompanyId=co[0],OutcomeType='POTENTIAL_PARTNER',Summary=MARK+' Hai doanh nghiệp đang đánh giá cơ hội hợp tác.',ReportedAt=now)
-    a('b2b_networking_db','OutcomeConfirmation',OutcomeConfirmationId=uid('outcome-confirmation'),ConnectionOutcomeId=outcome,CompanyId=co[1],Status='CONFIRMED',Comment='Thông tin mẫu được hai bên xác nhận.',ConfirmedAt=now)
 
 async def notification(p,x,connections,old,now):
     a=p.add;existing={r['code']:dict(r) for r in await connections['notification_db'].fetch('SELECT notification_topic_id,code FROM notification_topic')}
@@ -396,7 +395,6 @@ EXCLUSIONS={
     'billing_payment_db':{'MerchantCredential'},
     'iam_db':{'account_action_token','device','session','refresh_token','mfa_factor','mfa_recovery_code'},
     'platform_tenant_db':{'tenant_settings'},
-    'community_event_db':{'checkin_tokens'},
     'b2b_networking_db':{'AiCandidateSync','MessageAttachment'},
     'notification_db':{'device_token','fcm_configuration'},
     'ai_db':{'ai_engagement_analyses'},
@@ -438,7 +436,6 @@ async def metrics(connections,plan,x,now):
         ('EVENT_CREATED',community,'SELECT count(*) FROM events WHERE tenant_id=$1 AND created_at >= $2 AND created_at < $3'),
         ('ATTENDANCE_RECORDED',community,'SELECT count(*) FROM attendances a JOIN events e USING(event_id) WHERE e.tenant_id=$1 AND a.checked_in_at >= $2 AND a.checked_in_at < $3'),
         ('SURVEY_RESPONSES',community,'SELECT count(*) FROM survey_responses r JOIN surveys s USING(survey_id) WHERE s.tenant_id=$1 AND r.submitted_at >= $2 AND r.submitted_at < $3'),
-        ('OUTCOMES',b2b,'SELECT count(*) FROM "ConnectionOutcome" o WHERE EXISTS(SELECT 1 FROM "ConnectionContext" c WHERE c."ConnectionId"=o."ConnectionId" AND c."TenantId"=$1) AND o."ReportedAt" >= $2 AND o."ReportedAt" < $3'),
         ('PAYMENT_COLLECTED',billing_db,'SELECT sum(a.allocated_amount) FROM "PaymentAllocation" a JOIN "PaymentTransaction" t USING(payment_transaction_id) JOIN "Invoice" i USING(invoice_id) WHERE i.tenant_id=$1 AND t.transaction_type=\'PAYMENT\' AND t.status=\'SUCCEEDED\' AND t.verified_at >= $2 AND t.verified_at < $3'),
     ]
     stocks=[
@@ -451,7 +448,7 @@ async def metrics(connections,plan,x,now):
         ('CONNECTIONS',b2b,'SELECT count(*) FROM "Connection" n WHERE n."Status"=\'CONNECTED\' AND EXISTS(SELECT 1 FROM "ConnectionContext" s WHERE s."ConnectionId"=n."ConnectionId" AND s."TenantId"=$1)'),
         ('MEETINGS',b2b,'SELECT count(*) FROM "Meeting" n WHERE EXISTS(SELECT 1 FROM "ConnectionContext" s WHERE s."ConnectionId"=n."ConnectionId" AND s."TenantId"=$1)'),
         ('INVOICE_PAID',billing_db,'SELECT count(*) FROM "Invoice" WHERE tenant_id=$1 AND status=\'PAID\''),
-        ('INVOICE_UNPAID',billing_db,'SELECT count(*) FROM "Invoice" WHERE tenant_id=$1 AND status IN (\'ISSUED\',\'PARTIALLY_PAID\')'),
+        ('INVOICE_UNPAID',billing_db,'SELECT count(*) FROM "Invoice" WHERE tenant_id=$1 AND status IN (\'ISSUED\')'),
     ]
     sql='INSERT INTO "MetricSnapshot" (metric_snapshot_id,metric_definition_id,tenant_id,dimension_type,period_start,period_end,numeric_value,captured_at) VALUES($1,$2,$3,\'NONE\',$4,$5,$6,$7) ON CONFLICT DO NOTHING'
     async def save(code,scope,start,end,value):

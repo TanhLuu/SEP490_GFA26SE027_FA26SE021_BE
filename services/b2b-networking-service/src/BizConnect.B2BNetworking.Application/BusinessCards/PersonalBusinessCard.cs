@@ -58,7 +58,7 @@ public sealed class EnsurePersonalBusinessCardHandler(IBusinessCardRepository re
                 }, ct));
             }
             catch (RequestFailure e) when (!r.Rotate && attempt < 2 && e.Status == 409 &&
-                e.Code is "OUTCOME_CARD_STATE_CONFLICT" or "BUSINESS_CARD_ISSUANCE_CONFLICT") { }
+                e.Code is "BUSINESS_CARD_STATE_CONFLICT" or "BUSINESS_CARD_ISSUANCE_CONFLICT") { }
         }
     }
 }

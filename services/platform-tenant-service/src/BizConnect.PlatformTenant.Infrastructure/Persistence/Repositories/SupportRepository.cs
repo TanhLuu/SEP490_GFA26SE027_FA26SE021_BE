@@ -19,6 +19,7 @@ public sealed class SupportRepository(
             ?? throw new NotFoundException($"Tenant '{tenantId}' was not found.");
         if (tenant.Status is not (TenantStatus.ACTIVE or TenantStatus.SUSPENDED))
             throw new ConflictException($"Support requests cannot be created while Tenant status is {tenant.Status}.");
+        if (request.RecipientTenantId is not null) throw new ApplicationValidationException("Association requests are sent to the platform.");
         var entity = SupportRequest.Create(tenantId, requesterId, request.Category, request.Subject, request.Description, now);
         dbContext.SupportRequests.Add(entity);
         SupportConversationRepository.AddActivity(dbContext, entity, requesterId, "AA", "CREATED", "Hiệp hội đã gửi yêu cầu hỗ trợ.", now);
@@ -28,17 +29,20 @@ public sealed class SupportRepository(
 
     public async Task<SupportRequestResponse> CreateForCompanyAsync(Guid companyId, Guid requesterId, CreateSupportRequest request, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var entity = SupportRequest.CreateForCompany(companyId, requesterId, request.Category, request.Subject, request.Description, now);
+        var entity = SupportRequest.CreateForCompany(companyId, requesterId, request.Category, request.Subject, request.Description, now, request.RecipientTenantId);
         dbContext.SupportRequests.Add(entity);
         SupportConversationRepository.AddActivity(dbContext, entity, requesterId, "BUSINESS", "CREATED", "Doanh nghiệp đã gửi yêu cầu hỗ trợ.", now);
         await dbContext.SaveChangesAsync(cancellationToken);
-        return Map(entity);
+        var name = entity.RecipientTenantId is { } recipient ? await dbContext.TenantProfiles.Where(x => x.TenantId == recipient).Select(x => x.DisplayName).SingleOrDefaultAsync(cancellationToken) : null;
+        return Map(entity) with { RecipientName = name };
     }
 
     public async Task<SupportRequestResponse?> GetCompanyRequestAsync(Guid companyId, Guid requestId, CancellationToken cancellationToken)
     {
         var entity = await Query().SingleOrDefaultAsync(item => item.RequesterCompanyId == companyId && item.SupportRequestId == requestId, cancellationToken);
-        return entity is null ? null : Map(entity);
+        if (entity is null) return null;
+        var name = entity.RecipientTenantId is { } recipient ? await dbContext.TenantProfiles.Where(x => x.TenantId == recipient).Select(x => x.DisplayName).SingleOrDefaultAsync(cancellationToken) : null;
+        return Map(entity) with { RecipientName = name };
     }
 
     public async Task<SupportRequestResponse?> GetTenantRequestAsync(Guid tenantId, Guid requestId, CancellationToken cancellationToken)
@@ -49,7 +53,7 @@ public sealed class SupportRepository(
 
     public async Task<SupportRequestResponse?> GetByIdAsync(Guid requestId, CancellationToken cancellationToken)
     {
-        var entity = await Query().SingleOrDefaultAsync(item => item.SupportRequestId == requestId, cancellationToken);
+        var entity = await Query().SingleOrDefaultAsync(item => item.SupportRequestId == requestId && item.RecipientTenantId == null, cancellationToken);
         return entity is null ? null : Map(entity);
     }
 
@@ -103,13 +107,13 @@ public sealed class SupportRepository(
     {
         IQueryable<SupportRequest> query = dbContext.SupportRequests;
         if (dbContext.Database.IsNpgsql()) query = dbContext.SupportRequests.FromSqlInterpolated($"SELECT * FROM support_requests WHERE support_request_id = {requestId} FOR UPDATE");
-        return await query.Include(item => item.AccessGrants).SingleOrDefaultAsync(item => item.SupportRequestId == requestId, cancellationToken);
+        return await query.Include(item => item.AccessGrants).SingleOrDefaultAsync(item => item.SupportRequestId == requestId && item.RecipientTenantId == null, cancellationToken);
     }
 
     internal static SupportRequestResponse Map(SupportRequest item) =>
         new(item.SupportRequestId, item.TenantId, item.RequesterAccountId, item.Category, item.Subject, item.Description,
             item.Status, item.CreatedAt, item.ResolvedAt, item.AccessGrants.OrderBy(grant => grant.GrantedAt).Select(Map).ToArray(),
-            item.Version, item.ResolutionText, item.AutoCloseAt, item.ReminderSentAt, item.ClosedAt, item.ClosureReason, item.RequesterCompanyId);
+            item.Version, item.ResolutionText, item.AutoCloseAt, item.ReminderSentAt, item.ClosedAt, item.ClosureReason, item.RequesterCompanyId, item.RecipientTenantId);
     private static SupportAccessGrantResponse Map(SupportAccessGrant item) =>
         new(item.GrantId, item.SupportRequestId, item.GrantedToAccountId, item.ScopeCode, item.Reason, item.GrantedAt, item.ExpiresAt, item.RevokedAt);
 }

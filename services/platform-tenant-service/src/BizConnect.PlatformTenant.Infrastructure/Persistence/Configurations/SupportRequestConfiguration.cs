@@ -9,11 +9,14 @@ public sealed class SupportRequestConfiguration : IEntityTypeConfiguration<Suppo
     public void Configure(EntityTypeBuilder<SupportRequest> builder)
     {
         builder.ToTable("support_requests", table => table.HasCheckConstraint("ck_support_requests_requester",
-            "(tenant_id IS NULL) <> (requester_company_id IS NULL)"));
+            "((tenant_id IS NULL) <> (requester_company_id IS NULL)) AND (recipient_tenant_id IS NULL OR requester_company_id IS NOT NULL)"));
         builder.HasKey(item => item.SupportRequestId);
         builder.Property(item => item.SupportRequestId).HasColumnName("support_request_id").ValueGeneratedNever();
         builder.Property(item => item.TenantId).HasColumnName("tenant_id");
         builder.Property(item => item.RequesterCompanyId).HasColumnName("requester_company_id");
+        builder.Property(item => item.RecipientTenantId).HasColumnName("recipient_tenant_id");
+        builder.HasOne(item => item.RecipientTenant).WithMany().HasForeignKey(item => item.RecipientTenantId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(item => new { item.RecipientTenantId, item.CreatedAt });
         builder.Property(item => item.RequesterAccountId).HasColumnName("requester_account_id");
         builder.Property(item => item.Category).HasColumnName("category").HasMaxLength(80).IsRequired();
         builder.Property(item => item.Subject).HasColumnName("subject").HasMaxLength(200).IsRequired();

@@ -16,13 +16,14 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class TenantActivationApiTests
 {
     private static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();
     private static readonly DateTimeOffset ApprovalTime =
         new(2027, 8, 1, 9, 0, 0, TimeSpan.Zero);
 
-    [Fact]
+    [PostgreSqlFact]
     [Trait("Category", "Critical")]
     public async Task TrustedPaymentAndProvisioning_ActivateTenantAndScopedWorkspaceSafely()
     {
@@ -235,7 +236,7 @@ public sealed class TenantActivationApiTests
         Assert.Equal(OutboxMessageStatus.PENDING, invoiceRequest.Status);
         Assert.Equal(0, invoiceRequest.RetryCount);
         Assert.Equal(1, await db.TenantBranding.CountAsync());
-        Assert.Equal(1, await db.TenantSettings.CountAsync());
+        Assert.Empty(await db.TenantSettings.ToArrayAsync());
     }
 
     private static async Task AssertProvisioningStateAsync(

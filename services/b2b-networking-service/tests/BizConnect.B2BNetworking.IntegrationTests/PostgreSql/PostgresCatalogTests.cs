@@ -34,12 +34,10 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
         var expected = new[] {
             "BusinessIntroduction.BusinessNeedId>BusinessNeed.BusinessNeedId",
             "BusinessNeedScope.BusinessNeedId>BusinessNeed.BusinessNeedId", "ConnectionContext.ConnectionId>Connection.ConnectionId",
-            "ConnectionHistory.ConnectionId>Connection.ConnectionId", "ConnectionOutcome.ConnectionId>Connection.ConnectionId",
-            "Conversation.ConnectionId>Connection.ConnectionId", "Meeting.ConnectionId>Connection.ConnectionId",
+            "ConnectionHistory.ConnectionId>Connection.ConnectionId", "Conversation.ConnectionId>Connection.ConnectionId", "Meeting.ConnectionId>Connection.ConnectionId",
             "MeetingHistory.MeetingId>Meeting.MeetingId", "MeetingParticipant.MeetingId>Meeting.MeetingId",
             "Message.ConversationId>Conversation.ConversationId", "Message.ReplyToMessageId>Message.MessageId",
             "MessageAttachment.MessageId>Message.MessageId", "MessageReceipt.MessageId>Message.MessageId",
-            "OutcomeConfirmation.ConnectionOutcomeId>ConnectionOutcome.ConnectionOutcomeId",
             "NeedRecommendationFeedback.BusinessNeedId>BusinessNeed.BusinessNeedId",
             "NeedRecommendationFeedback.RecommendedCompanyId>CompanySearchProjection.CompanyId",
             "NeedRecommendationItem.BusinessNeedId>NeedRecommendationSet.BusinessNeedId", "NeedRecommendationItem.TenantId>NeedRecommendationSet.TenantId",
@@ -88,14 +86,13 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
         void Index(string table, string cols, bool unique = false) => Assert.Contains(indexes, x => x[0] == table && x[4] == cols && x[2] == unique.ToString().ToLowerInvariant());
         foreach (var (table, cols) in new[] { ("SavedPost","AccountId,CompanyId,BusinessNeedId"),
             ("Connection","CompanyAId,CompanyBId"), ("Conversation","ConnectionId"), ("MessageReceipt","MessageId,RecipientAccountId"),
-            ("MeetingParticipant","MeetingId,AccountId"), ("OutcomeConfirmation","ConnectionOutcomeId,CompanyId"), ("BusinessCard","QrTokenHash") })
+            ("MeetingParticipant","MeetingId,AccountId"), ("BusinessCard","QrTokenHash") })
             Index(table, cols, true);
         // Current canonical mappings deliberately use separate single-column indexes for these four tables.
         foreach (var (table, cols) in new[] {
             ("CompanyMembershipProjection","TenantId"), ("CompanyMembershipProjection","CompanyId"), ("InboxMessage","Status"), ("InboxMessage","ReceivedAt"),
             ("OutboxMessage","Status"), ("OutboxMessage","OccurredAt"), ("Connection","Status"), ("ConnectionHistory","ConnectionId,OccurredAt"),
             ("Message","ConversationId,SentAt") }) Index(table, cols);
-        Assert.DoesNotContain(indexes, x => x[0] == "ConnectionOutcome" && x[2] == "true" && x[4] == "ConnectionId");
         Assert.DoesNotContain(indexes, x => x[0] == "ConnectionContext" && x[2] == "true" && x[4].Contains("TenantId"));
         await File.WriteAllTextAsync(Path.Combine(PostgresFixture.ArtifactDirectory, "catalog-columns-indexes.json"),
             JsonSerializer.Serialize(new { columns, indexes }, new JsonSerializerOptions { WriteIndented = true }));
@@ -103,10 +100,10 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
 
     internal static readonly string[] Tables = ["AiCandidateSync", "BusinessCard", "BusinessIntroduction", "BusinessNeed", "BusinessNeedScope",
         "CompanyIndustryProjection", "CompanyMembershipProjection", "CompanySearchProjection",
-        "Connection", "ConnectionContext", "ConnectionHistory", "ConnectionOutcome", "Conversation", "InboxMessage", "Meeting",
+        "Connection", "ConnectionContext", "ConnectionHistory", "Conversation", "InboxMessage", "Meeting",
         "MeetingHistory", "MeetingParticipant", "Message", "MessageAttachment", "MessageReceipt",
         "NeedRecommendationFeedback", "NeedRecommendationItem", "NeedRecommendationSet",
-        "OutboxMessage", "OutcomeConfirmation", "SavedPost"];
+        "OutboxMessage", "SavedPost"];
     internal static readonly string[] DerivedTables = ["NeedRecommendationFeedback", "NeedRecommendationItem", "NeedRecommendationSet", "SavedPost"];
     internal static readonly string[] Migrations = ["20261007071147_InitialB2BNetworkingFoundation", "20261007073454_AddBusinessNeeds",
         "20261007075901_AddTradeOpportunities", "20261007082539_AddIntroductionsAndConnections", "20261007085428_AddB2BMessaging",

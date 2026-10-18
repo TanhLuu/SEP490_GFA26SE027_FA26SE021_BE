@@ -5,16 +5,6 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Configurations;
 
-public sealed class CheckInTokenConfiguration : IEntityTypeConfiguration<CheckInToken>
-{
-    public void Configure(EntityTypeBuilder<CheckInToken> b)
-    {
-        EventColumns.Map(b, "checkin_tokens", nameof(CheckInToken.CheckInTokenId));
-        b.Property(t => t.TokenHash).HasColumnType("bytea").IsRequired();
-        b.HasIndex(t => t.TokenHash).IsUnique().HasDatabaseName("ux_checkin_tokens_token_hash");
-        b.HasOne<EventRegistration>().WithMany().HasForeignKey(t => t.RegistrationId).OnDelete(DeleteBehavior.Restrict);
-    }
-}
 public sealed class AttendanceConfiguration : IEntityTypeConfiguration<Attendance>
 {
     public void Configure(EntityTypeBuilder<Attendance> b)

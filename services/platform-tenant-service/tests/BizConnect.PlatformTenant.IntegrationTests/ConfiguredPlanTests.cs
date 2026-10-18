@@ -14,12 +14,13 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class ConfiguredPlanTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
         { Converters = { new JsonStringEnumConverter() } };
 
-    [Fact]
+    [PostgreSqlFact]
     public async Task OneSaveCreatesCompletePackage_EditChangesAllBenefits_AndStaleSaveIsAtomic()
     {
         await using var host = new PlatformTenantWebApplicationFactory(true);
@@ -69,7 +70,7 @@ public sealed class ConfiguredPlanTests
         Assert.Equal(updated.Configuration.PlanVersionId, (await statusOnly.Content.ReadFromJsonAsync<PlatformPlanResponse>(Json))!.Configuration!.PlanVersionId);
     }
 
-    [Fact]
+    [PostgreSqlFact]
     public async Task InvalidQuotaAssociationCreatesNeitherPackageNorDefinitions()
     {
         await using var host = new PlatformTenantWebApplicationFactory(true);
@@ -83,7 +84,7 @@ public sealed class ConfiguredPlanTests
         Assert.Empty(db.PlatformPlans); Assert.Empty(db.PlanVersions); Assert.Empty(db.FeatureDefinitions); Assert.Empty(db.QuotaDefinitions);
     }
 
-    [Fact]
+    [PostgreSqlFact]
     public async Task EditingAndStoppingSalePreservePurchasedTermPriceBenefitsAndExpiry()
     {
         await using var host = new PlatformTenantWebApplicationFactory(true);
@@ -121,7 +122,7 @@ public sealed class ConfiguredPlanTests
             var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
             var subscription = await db.TenantSubscriptions.SingleAsync(s => s.TenantId == setup.TenantId);
             Assert.Equal(originalVersion, subscription.PlanVersionId); Assert.Equal(ends, subscription.EndsAt);
-            Assert.Equal(100, (await db.PlanVersions.SingleAsync(v => v.PlanVersionId == originalVersion)).PriceAmount);
+            Assert.Equal(10000m, (await db.PlanVersions.SingleAsync(v => v.PlanVersionId == originalVersion)).PriceAmount);
             var reader = scope.ServiceProvider.GetRequiredService<IQuotaPolicyReader>();
             var membershipPolicy = await reader.ReadAsync(setup.TenantId, "ACTIVE_MEMBERS", default);
             Assert.True(membershipPolicy.Operational); Assert.Equal(100, membershipPolicy.LimitValue);

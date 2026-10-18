@@ -64,44 +64,6 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.CheckIn.CheckInToken", b =>
-                {
-                    b.Property<Guid>("CheckInTokenId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("check_in_token_id");
-
-                    b.Property<DateTimeOffset?>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("expires_at");
-
-                    b.Property<DateTimeOffset>("IssuedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("issued_at");
-
-                    b.Property<Guid>("RegistrationId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("registration_id");
-
-                    b.Property<DateTimeOffset?>("RevokedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("revoked_at");
-
-                    b.Property<byte[]>("TokenHash")
-                        .IsRequired()
-                        .HasColumnType("bytea")
-                        .HasColumnName("token_hash");
-
-                    b.HasKey("CheckInTokenId");
-
-                    b.HasIndex("RegistrationId");
-
-                    b.HasIndex("TokenHash")
-                        .IsUnique()
-                        .HasDatabaseName("ux_checkin_tokens_token_hash");
-
-                    b.ToTable("checkin_tokens", (string)null);
-                });
-
             modelBuilder.Entity("BizConnect.CommunityEvent.Domain.CheckIn.OfflineCheckInOperation", b =>
                 {
                     b.Property<Guid>("ClientOperationId")
@@ -1260,15 +1222,6 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("BizConnect.CommunityEvent.Domain.Events.EventRegistration", null)
-                        .WithMany()
-                        .HasForeignKey("RegistrationId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.CheckIn.CheckInToken", b =>
-                {
                     b.HasOne("BizConnect.CommunityEvent.Domain.Events.EventRegistration", null)
                         .WithMany()
                         .HasForeignKey("RegistrationId")

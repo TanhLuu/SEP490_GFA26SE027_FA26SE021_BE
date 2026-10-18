@@ -68,7 +68,6 @@ public sealed class AssociationRegistrationService(
             history.AssociationRegistrationHistoryId,
             history.FromStatus,
             history.ToStatus,
-            history.Reason,
             history.ChangedByAccountId,
             history.ChangedAt);
 }

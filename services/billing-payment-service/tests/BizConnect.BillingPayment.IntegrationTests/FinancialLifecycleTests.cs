@@ -47,7 +47,7 @@ public sealed class FinancialLifecycleTests(PostgreSqlFixture fixture)
         await using var db=database.OpenContext();
         return long.Parse((await db.PaymentIntents.SingleAsync(x=>x.PaymentIntentId==intent)).ProviderReference!,System.Globalization.CultureInfo.InvariantCulture);
     }
-    /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Receipt_IssuesOnceAcrossHostsValidatesPaymentAndPreservesHistory(){
+    /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Receipt_AutomaticallyIssuedOnceAndReadableAcrossHosts(){
         await using var database=await fixture.CreateDatabaseAsync();var invoice=await Arrange(database);
         using var transport=new PayOsFixture();await using var a=new PaymentApi(database,transport);await using var b=new PaymentApi(database,transport);
         var paid=await Pay(database,a,invoice);using var payer=a.Client();using var payer2=b.Client();
@@ -56,19 +56,18 @@ public sealed class FinancialLifecycleTests(PostgreSqlFixture fixture)
         Assert.False(history.GetProperty("items")[0].TryGetProperty("providerTransactionId",out _));
         using(var denied=a.Client("bo"))await Expect(await denied.GetAsync("/api/billing/invoices/"+invoice.InvoiceId+"/transactions"),HttpStatusCode.Forbidden);
         await Expect(await payer.GetAsync("/api/billing/invoices/"+invoice.InvoiceId+"/transactions?pageSize=101"),HttpStatusCode.BadRequest);
-        var responses=await Task.WhenAll(Enumerable.Range(0,10).Select(i=>(i%2==0?payer:payer2).PostAsync(TransactionRoute(invoice.InvoiceId,paid.Transaction)+"/receipt",null)));
+        var responses=await Task.WhenAll(Enumerable.Range(0,10).Select(i=>(i%2==0?payer:payer2).GetAsync("/api/billing/invoices/"+invoice.InvoiceId+"/receipts")));
         var bodies=await Task.WhenAll(responses.Select(x=>Expect(x)));
-        Assert.Single(bodies.Select(x=>x.GetProperty("receiptId").GetGuid()).Distinct());
+        Assert.All(bodies,x=>Assert.Equal(1,x.GetArrayLength()));
+        Assert.Single(bodies.Select(x=>x[0].GetProperty("receiptId").GetGuid()).Distinct());
         await using var db=database.OpenContext();var receipt=Assert.Single(await db.Receipts.ToArrayAsync());
         Assert.StartsWith("RC-",receipt.ReceiptNumber);Assert.Null(receipt.ObjectKey);
         await Expect(await payer.GetAsync("/api/billing/receipts/"+receipt.ReceiptId));
         await Expect(await payer.GetAsync("/api/billing/invoices/"+invoice.InvoiceId+"/receipts"));
         using var foreign=a.Client("bo");await Expect(await foreign.GetAsync("/api/billing/receipts/"+receipt.ReceiptId),HttpStatusCode.Forbidden);
-        await Expect(await payer.PostAsync(TransactionRoute(Guid.NewGuid(),paid.Transaction)+"/receipt",null),HttpStatusCode.NotFound);
-        db.PaymentTransactions.Single().Status=PaymentTransactionStatus.FAILED;await db.SaveChangesAsync();
-        await Expect(await payer.PostAsync(TransactionRoute(invoice.InvoiceId,paid.Transaction)+"/receipt",null),HttpStatusCode.UnprocessableEntity);
+        await Expect(await payer.PostAsync(TransactionRoute(invoice.InvoiceId,paid.Transaction)+"/receipt",null),HttpStatusCode.NotFound);
     }
-    /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Receipt_RejectPendingAndForeignInvoiceCorrelation(){
+    /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Receipt_PendingPaymentsHaveNoReceiptAndManualIssuanceIsUnavailable(){
         await using var database=await fixture.CreateDatabaseAsync();var invoice=await Arrange(database);
         using var transport=new PayOsFixture();await using var api=new PaymentApi(database,transport);var pending=await Pay(database,api,invoice,false);
         Guid transaction;
@@ -78,14 +77,15 @@ public sealed class FinancialLifecycleTests(PostgreSqlFixture fixture)
             await db.SaveChangesAsync();
         }
         using var payer=api.Client();using var aa=api.Client("aa-a");
-        await Expect(await payer.PostAsync(TransactionRoute(invoice.InvoiceId,transaction)+"/receipt",null),HttpStatusCode.UnprocessableEntity);
+        await Expect(await payer.PostAsync(TransactionRoute(invoice.InvoiceId,transaction)+"/receipt",null),HttpStatusCode.NotFound);
+        var missing=await Expect(await payer.GetAsync("/api/billing/invoices/"+invoice.InvoiceId+"/receipts")); Assert.Equal(0,missing.GetArrayLength());
         await using(var db=database.OpenContext()){db.PaymentTransactions.Remove(await db.PaymentTransactions.SingleAsync());await db.SaveChangesAsync();}
         using var provider=api.Client(null);await Expect(await provider.PostAsJsonAsync("/api/billing/payos/webhook",
             PayOsFixture.Webhook(await OrderOf(database,pending.Intent))));
         await using(var db=database.OpenContext())transaction=(await db.PaymentTransactions.SingleAsync()).PaymentTransactionId;
         var foreign=await Arrange(database);
-        await Expect(await payer.PostAsync(TransactionRoute(foreign.InvoiceId,transaction)+"/receipt",null),HttpStatusCode.Conflict);
-        await using var check=database.OpenContext();Assert.Empty(await check.Receipts.ToArrayAsync());
+        await Expect(await payer.PostAsync(TransactionRoute(foreign.InvoiceId,transaction)+"/receipt",null),HttpStatusCode.NotFound);
+        await using var check=database.OpenContext();Assert.Equal(invoice.InvoiceId,Assert.Single(await check.Receipts.ToArrayAsync()).InvoiceId);
     }
     /* Named assertion step retained by RiskWorkflows.cs. */ public async Task Phase5SwaggerAndRuntimeAuth_AreProtectedWithoutBypass(){
         await using var database=await fixture.CreateDatabaseAsync();await Arrange(database);

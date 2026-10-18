@@ -11,10 +11,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class CatalogHardeningTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
-    [Fact]
+    [PostgreSqlFact]
     public async Task ImplementedCatalog_ValidatesMappingsAndUnits_AndReferencedDefinitionsCannotBeDeleted()
     {
         await using var host = new PlatformTenantWebApplicationFactory(true);
@@ -25,7 +26,7 @@ public sealed class CatalogHardeningTests
         var catalog = await sa.GetFromJsonAsync<ImplementedCatalogResponse>("/api/admin/platform/catalog-capabilities", Json);
         Assert.Equal(new[] { "ADVANCED_ANALYTICS", "AI_ACCESS", "B2B_NETWORKING", "EVENT_CREATION", "MEMBERSHIP_ACTIVATION", "REPORT_EXPORT", "SURVEYS", "VOTING" }, catalog!.Features.Select(x => x.Code).Order(StringComparer.Ordinal));
         Assert.Equal(new[] { "ACTIVE_MEMBERS", "EVENTS_PER_MONTH", "AI_OUTPUT_TOKENS", "AI_TOKENS_PER_DAY", "AI_TOKENS_PER_MONTH" }, catalog.Quotas.Select(x => x.Code));
-        Assert.Equal(3, catalog.BillingPeriods.Count);
+        Assert.Equal(new[] { BillingPeriod.MONTHLY, BillingPeriod.YEARLY }, catalog.BillingPeriods.Select(period => period.Code));
         Assert.Equal(HttpStatusCode.BadRequest, (await sa.PostAsJsonAsync("/api/admin/platform/features", new CreateFeatureDefinitionRequest("FAKE", "Fake", null, CatalogStatus.ACTIVE), Json)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await sa.PostAsJsonAsync("/api/admin/platform/quotas", new CreateQuotaDefinitionRequest("FAKE", "Fake", "x", null), Json)).StatusCode);
         var feature = await Create<FeatureDefinitionResponse>(sa, "features", new CreateFeatureDefinitionRequest("AI_ACCESS", "AI", null, CatalogStatus.ACTIVE));
@@ -34,9 +35,9 @@ public sealed class CatalogHardeningTests
         var plan = await Create<PlatformPlanResponse>(sa, "plans", new CreatePlatformPlanRequest("CATALOG_TEST", "Catalog", null, CatalogStatus.ACTIVE));
         var start = host.Clock.GetUtcNow().AddDays(-1);
         var route = $"/api/admin/platform/plans/{plan.PlanId}/versions";
-        var invalidQuota = new CreatePlanVersionRequest { BillingPeriod = BillingPeriod.MONTHLY, EffectiveFrom = start, Quotas = [new(quota.QuotaId, 1.5m)] };
+        var invalidQuota = new CreatePlanVersionRequest { PriceAmount = 100000, BillingPeriod = BillingPeriod.MONTHLY, EffectiveFrom = start, Quotas = [new(quota.QuotaId, 1.5m)] };
         Assert.Equal(HttpStatusCode.BadRequest, (await sa.PostAsJsonAsync(route, invalidQuota, Json)).StatusCode);
-        var legacyFlag = new { billingPeriod = "MONTHLY", effectiveFrom = start, features = new[] { new { featureId = feature.FeatureId, isEnabled = false } } };
+        var legacyFlag = new { priceAmount = 100000, billingPeriod = "MONTHLY", effectiveFrom = start, features = new[] { new { featureId = feature.FeatureId, isEnabled = false } } };
         Assert.Equal(HttpStatusCode.BadRequest, (await sa.PostAsJsonAsync(route, legacyFlag, Json)).StatusCode);
         var v1 = await PostVersion(sa, route, start, [new(feature.FeatureId)], [new(quota.QuotaId, 2)]);
         var v2 = await PostVersion(sa, route, start.AddDays(2), [], []);

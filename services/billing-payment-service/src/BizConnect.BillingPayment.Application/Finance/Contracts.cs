@@ -9,7 +9,12 @@ public sealed record ReceiptView(Guid ReceiptId, Guid InvoiceId, Guid PaymentTra
 /// <summary>One payment attempt (checkout) on an invoice, including cancelled or failed ones; never provider secrets.</summary>
 public sealed record PaymentAttemptView(Guid PaymentIntentId, decimal Amount, PaymentIntentStatus Status, PaymentProvider Provider,
     string? ProviderReference, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? PaidAt,
-    string? ProviderStatus = null, decimal? ProviderAmountPaid = null);
+    string? ProviderStatus = null, decimal? ProviderAmountPaid = null, DateTimeOffset? ExpiresAt = null, DateTimeOffset? ProviderSyncedAt = null,
+    [property: System.Text.Json.Serialization.JsonIgnore] string? ProviderDetailsJson = null)
+{
+    public BizConnect.BillingPayment.Application.Payments.PayOsPaymentDetails? ProviderDetails =>
+        BizConnect.BillingPayment.Application.Payments.PayOsPaymentDetails.Read(ProviderDetailsJson);
+}
 public interface IFinancialStore
 {
     Task<T> InRequestAsync<T>(Guid key, Func<Task<T>> action, CancellationToken ct);

@@ -11,11 +11,12 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
+[Collection("PostgreSql verification")]
 public sealed class AssociationDirectoryApiTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    [Fact]
+    [PostgreSqlFact]
     public async Task Directory_ListsOnlyActiveAssociations_WithPublicIdentityOnly()
     {
         await using var factory = new PlatformTenantWebApplicationFactory(useRelationalDatabase: true);

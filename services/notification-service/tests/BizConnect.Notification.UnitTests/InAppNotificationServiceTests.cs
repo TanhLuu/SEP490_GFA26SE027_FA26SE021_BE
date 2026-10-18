@@ -25,6 +25,18 @@ public sealed class InAppNotificationServiceTests
         await Assert.ThrowsAsync<AdminFault>(() => service.CreateAsync(Company, request, default));
     }
 
+    [Fact]
+    public async Task PlatformRenewalNoticeIsDeduplicatedAndRestrictedToPlatform()
+    {
+        var publisher = new FakePublisher();
+        var service = new InAppNotificationService(new FakeStore(), publisher, TimeProvider.System);
+        var request = Request("PLATFORM_SUBSCRIPTION_RENEWAL_DUE") with { ObjectType = "PLATFORM_SUBSCRIPTION" };
+        Assert.False((await service.CreateAsync("platform-tenant-service", request, default)).Duplicate);
+        Assert.True((await service.CreateAsync("platform-tenant-service", request, default)).Duplicate);
+        Assert.Single(publisher.Published);
+        await Assert.ThrowsAsync<AdminFault>(() => service.CreateAsync(Company, request, default));
+    }
+
     private static InAppNotificationRequest Request(string topic = InAppTopics.MembershipActivated, params Guid[] recipients) =>
         new(Guid.NewGuid(), topic, Guid.NewGuid(), "Hội viên đã kích hoạt", "Gói hội viên đã được thanh toán.",
             "MEMBERSHIP", Guid.NewGuid(), recipients.Length == 0 ? [Account] : recipients);
