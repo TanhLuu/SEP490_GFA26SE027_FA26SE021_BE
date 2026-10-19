@@ -113,7 +113,7 @@ public sealed class DocumentInput : VersionCommand
     [Required, StringLength(120)] public string ContentType { get; init; } = "";
     [Required, RegularExpression("^[a-fA-F0-9]{64}$")] public string ChecksumSha256 { get; init; } = "";
 }
-public sealed record RegistrationView(BusinessRegistration Registration, Company Company, IReadOnlyList<IndustryView>? Industries = null);
+public sealed record RegistrationView(BusinessRegistration Registration, Company Company, IReadOnlyList<IndustryView>? Industries = null, RegistrationDocumentChecklist? DocumentChecklist = null);
 public sealed record RegistrationItem(Guid RegistrationId, Guid CompanyId, string LegalName, string DisplayName,
     BusinessRegistrationStatus Status, DateTimeOffset? SubmittedAt, DateTimeOffset CreatedAt);
 public sealed record RegistrationPage(IReadOnlyList<RegistrationItem> Items, int Page, int PageSize, int Total);

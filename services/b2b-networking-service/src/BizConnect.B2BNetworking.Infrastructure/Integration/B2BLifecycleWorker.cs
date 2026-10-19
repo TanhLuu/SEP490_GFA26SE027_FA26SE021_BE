@@ -17,18 +17,24 @@ public sealed class B2BLifecycleMaintenance(B2BNetworkingDbContext db, Applicati
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             var posts = await db.BusinessNeeds.Include(x => x.Scopes)
-                .Where(x => x.Status == "ACTIVE" && x.ValidUntil <= now).OrderBy(x => x.BusinessNeedId).Take(50).ToListAsync(ct);
+                .Where(x => (x.Status == "ACTIVE" || x.Status == "PAUSED") && x.ExpiresAt <= now)
+                .OrderBy(x => x.ExpiresAt).ThenBy(x => x.BusinessNeedId).Take(50).ToListAsync(ct);
             foreach (var post in posts)
             {
-                post.Expire(now);
-                foreach (var scope in post.Scopes)
+                var releaseQuota = post.Status == "ACTIVE";
+                post.CloseAutomatically(now);
+                if (releaseQuota) foreach (var scope in post.Scopes)
                 {
                     var release = MemberBenefitGate.Reservation(scope.TenantId, post.CompanyId, "B2B_ACTIVE_BUSINESS_NEED",
-                        $"need-expired:{post.BusinessNeedId:N}:{scope.TenantId:N}", post.BusinessNeedId.ToString("N"));
+                        $"need-auto-close:{post.BusinessNeedId:N}:{post.Version}:{scope.TenantId:N}", post.BusinessNeedId.ToString("N"));
                     db.Outbox.Add(new OutboxMessage { EventId = Guid.NewGuid(), EventType = MemberBenefitReleaseQueue.EventType,
                         AggregateType = "MembershipBenefit", AggregateId = post.CompanyId, PayloadVersion = 1,
                         Payload = JsonSerializer.Serialize(release), OccurredAt = now });
                 }
+                db.Outbox.Add(new OutboxMessage { EventId = Guid.NewGuid(), EventType = "BizConnect.B2BNetworking.BusinessNeedClosed.v1",
+                    AggregateType = "BusinessNeed", AggregateId = post.BusinessNeedId, PayloadVersion = 1, OccurredAt = now,
+                    Payload = JsonSerializer.Serialize(new Application.BusinessNeeds.BusinessNeedChangedV1(post.BusinessNeedId,
+                        post.CompanyId, post.Version, post.Status, post.UpdatedAt, "AUTO_EXPIRY")) });
             }
             var meetings = await db.Meetings.Where(x => x.Status == "PROPOSED" && x.StartsAt <= now)
                 .OrderBy(x => x.MeetingId).Take(50).ToListAsync(ct);

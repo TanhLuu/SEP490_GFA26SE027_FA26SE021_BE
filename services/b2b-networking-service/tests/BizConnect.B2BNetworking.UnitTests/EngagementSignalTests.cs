@@ -19,11 +19,11 @@ public sealed class EngagementSignalTests
         post.Update(post.Details with { Title = "Updated draft" }, [Tenant], 0, Start.AddHours(1));
         Assert.Null(post.PublishedAt);
         var first = Start.AddHours(2).ToOffset(TimeSpan.FromHours(7));
-        post.Activate(1, first);
+        post.Activate(1, first, 30);
         Assert.Equal(Start.AddHours(2), post.PublishedAt);
         Assert.Equal(TimeSpan.Zero, post.PublishedAt!.Value.Offset);
         post.Pause(2, Start.AddDays(1));
-        post.Activate(3, Start.AddDays(2));
+        post.Activate(3, Start.AddDays(2), 30);
         Assert.Equal(Start.AddHours(2), post.PublishedAt);
         Assert.Single(Posts([post, post]));
         Assert.Empty(EngagementSignalQueries.PublishedPosts(new[] { post }.AsQueryable(), Tenant, Company,
@@ -56,9 +56,9 @@ public sealed class EngagementSignalTests
     public void PublicationUsesFirstActivationNotDraftCreationAndHalfOpenWindow()
     {
         var publishedAtStart = Draft(created: Start.AddMonths(-2));
-        publishedAtStart.Activate(0, Start);
+        publishedAtStart.Activate(0, Start, 30);
         var publishedAtEnd = Published(at: End);
-        var tooOld = Draft(created: Start.AddDays(-2)); tooOld.Activate(0, Start.AddTicks(-1));
+        var tooOld = Draft(created: Start.AddDays(-2)); tooOld.Activate(0, Start.AddTicks(-1), 30);
         Assert.Equal(publishedAtStart.BusinessNeedId, Assert.Single(Posts([publishedAtStart, publishedAtEnd, tooOld])));
     }
 
@@ -74,13 +74,11 @@ public sealed class EngagementSignalTests
     }
 
     [Fact]
-    public void LaterPauseCloseOrExpiryDoesNotEraseHistoricalPublication()
+    public void LaterPauseOrCloseDoesNotEraseHistoricalPublication()
     {
         var paused = Published(); paused.Pause(1, Start.AddDays(2));
         var closed = Published(); closed.Close(1, Start.AddDays(2));
-        var expired = Published();
-        typeof(BusinessNeed).GetProperty(nameof(BusinessNeed.Status))!.SetValue(expired, "EXPIRED");
-        Assert.Equal(3, Posts([paused, closed, expired]).Length);
+        Assert.Equal(2, Posts([paused, closed]).Length);
     }
 
     [Fact]
@@ -127,7 +125,7 @@ public sealed class EngagementSignalTests
         Guid? tenant = null, string type = "BUY", DateTimeOffset? at = null)
     {
         var post = Draft(company, tenant, type);
-        post.Activate(0, at ?? Start);
+        post.Activate(0, at ?? Start, 30);
         return post;
     }
 

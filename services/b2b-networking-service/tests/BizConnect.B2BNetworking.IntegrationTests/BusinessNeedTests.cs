@@ -19,11 +19,17 @@ namespace BizConnect.B2BNetworking.IntegrationTests;
 
 public sealed class BusinessNeedTests
 {
+    private sealed class EnabledBenefits : Application.MembershipBenefits.IMemberBenefitBoundary
+    {
+        public Task<Application.MembershipBenefits.MemberBenefitResult> ConsumeAsync(Application.MembershipBenefits.MemberBenefitRequest request, CancellationToken ct) => Task.FromResult(new Application.MembershipBenefits.MemberBenefitResult(true, null, 0, null, null));
+        public Task ReleaseAsync(Application.MembershipBenefits.MemberBenefitRequest request, CancellationToken ct) => Task.CompletedTask;
+        public Task RegisterExistingAsync(Guid tenant, Guid company, string code, IReadOnlyList<string> references, CancellationToken ct) => Task.CompletedTask;
+    }
     [Fact]
     public async Task AssociationOnlyPostRequiresOwnerExplicitScopeAndBothActiveMemberships()
     {
         var clock = new TestClock();
-        await using var factory = new FoundationFactory(clock); await factory.InitializeAsync();
+        await using var factory = new FoundationFactory(clock, memberBenefits: new EnabledBenefits()); await factory.InitializeAsync();
         var owner = Guid.NewGuid(); var member = Guid.NewGuid(); var outsider = Guid.NewGuid();
         var tenant = Guid.NewGuid(); var otherTenant = Guid.NewGuid();
         await SeedAsync(factory, owner, tenant); await SeedAsync(factory, member, tenant); await SeedAsync(factory, outsider, otherTenant);
@@ -33,7 +39,7 @@ public sealed class BusinessNeedTests
         var post = await ReadSuccessAsync(await ChangeAsync(writer, owner, draft, "activate"));
         Assert.Equal(HttpStatusCode.OK, (await viewer.GetAsync(TenantRoute(tenant) + "/" + post.BusinessNeedId)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await outside.GetAsync(TenantRoute(otherTenant) + "/" + post.BusinessNeedId)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await outside.GetAsync(TenantRoute(tenant) + "/" + post.BusinessNeedId)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await outside.GetAsync(TenantRoute(tenant) + "/" + post.BusinessNeedId)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PutAsJsonAsync(OwnerRoute(owner) + "/" + post.BusinessNeedId, Update(post, [tenant]))).StatusCode);
         var paused = await ReadSuccessAsync(await ChangeAsync(writer, owner, post, "pause"));
         Assert.Equal(HttpStatusCode.NotFound, (await viewer.GetAsync(TenantRoute(tenant) + "/" + post.BusinessNeedId)).StatusCode);
@@ -54,7 +60,7 @@ public sealed class BusinessNeedTests
     private static BusinessNeedInput Input(IReadOnlyCollection<Guid> scopes) =>
         new("Need title", "Business need description", "BUY", AssociationScopeTenantIds: scopes);
     private static UpdateBusinessNeedInput Update(BusinessNeedView need, IReadOnlyCollection<Guid> scopes) =>
-        new("Updated title", need.Description, need.NeedType, need.Version, need.ValidFrom, need.ValidUntil, scopes);
+        new("Updated title", need.Description, need.NeedType, need.Version, scopes);
     private static string OwnerRoute(Guid company) => $"/api/companies/{company}/b2b/needs";
     private static string TenantRoute(Guid tenant) => $"/api/tenants/{tenant}/b2b/needs";
     private static HttpClient Client(FoundationFactory factory, Guid company, string role = "BUSINESS_OWNER")

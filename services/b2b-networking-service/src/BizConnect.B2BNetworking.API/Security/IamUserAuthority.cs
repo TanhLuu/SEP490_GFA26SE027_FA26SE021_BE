@@ -35,6 +35,12 @@ public sealed class IamUserAuthority(HttpClient http, IConfiguration config, IHt
                     throw new RequestFailure(401, "UNAUTHORIZED");
 
                 var claims = new List<Claim> { new("sub", account.ToString("D")) };
+                if ((path.StartsWithSegments("/api/admin/measurement-units") || path.StartsWithSegments("/api/admin/business-post-policy")))
+                {
+                    var platform = await iamClient.GetEffectivePermissionsAsync(new GetEffectivePermissionsRequest { ScopeType = "PLATFORM" }, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
+                    ProjectPlatform(platform.ScopeType, platform.ScopeId, platform.Roles.Select(x => (Code: (string?)x.Code, Kind: (string?)x.Type)).ToArray(), platform.MfaVerified, claims);
+                    return claims;
+                }
 
                 try
                 {
@@ -81,6 +87,16 @@ public sealed class IamUserAuthority(HttpClient http, IConfiguration config, IHt
             !restProfile.RootElement.GetProperty("emailVerifiedAt").TryGetDateTimeOffset(out _))
             throw new RequestFailure(401, "UNAUTHORIZED");
         var restClaims = new List<Claim> { new("sub", account.ToString("D")) };
+        if ((path.StartsWithSegments("/api/admin/measurement-units") || path.StartsWithSegments("/api/admin/business-post-policy")))
+        {
+            using var platform = await GetAsync(token, "api/accounts/me/permissions?scopeType=PLATFORM", ct) ?? throw Unavailable();
+            var root = platform.RootElement;
+            var roles = root.GetProperty("roles");
+            if (roles.ValueKind != JsonValueKind.Array) throw Unavailable();
+            ProjectPlatform(root.GetProperty("scopeType").GetString(), root.GetProperty("scopeId").GetString(),
+                roles.EnumerateArray().Select(x => (x.GetProperty("code").GetString(), x.GetProperty("type").GetString())).ToArray(), root.GetProperty("mfaVerified").GetBoolean(), restClaims);
+            return restClaims;
+        }
         using var restCompany = await GetAsync(token, "api/accounts/me/company-access", ct);
         if (restCompany is not null)
         {
@@ -100,6 +116,12 @@ public sealed class IamUserAuthority(HttpClient http, IConfiguration config, IHt
         return restClaims;
     }
 
+    private static void ProjectPlatform(string? type, string? id, IReadOnlyList<(string? Code, string? Kind)> roles, bool mfa, List<Claim> claims)
+    {
+        if (type != "PLATFORM" || !string.IsNullOrEmpty(id) || roles.Count > 1) throw Unavailable();
+        if (roles.Count != 1 || roles[0].Code != "SUPER_ADMIN" || roles[0].Kind != "SYSTEM" || !mfa) return;
+        claims.Add(new("b2b.role", "SUPER_ADMIN")); claims.Add(new("b2b.scope", "PLATFORM"));
+    }
     private static bool ProjectGrpc(CompanyAccessResponse root, List<Claim> claims, string type, Guid id)
     {
         if (root.ScopeType != type || Guid.Parse(root.ScopeId) != id) throw Unavailable();

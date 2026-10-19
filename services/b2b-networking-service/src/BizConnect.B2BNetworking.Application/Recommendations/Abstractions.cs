@@ -37,8 +37,7 @@ public sealed record RecommendationSetVersions(RecommendationKey Key, bool Dirty
     DateTimeOffset? GeneratedAt, RecommendationSubjectState? Subject);
 
 /// <summary>Current subject facts needed to decide eligibility without loading the aggregate.</summary>
-public sealed record RecommendationSubjectState(Guid? OwnerCompanyId, string Status, DateTimeOffset? ValidFrom,
-    DateTimeOffset? ValidUntil, long Version, string NeedType);
+public sealed record RecommendationSubjectState(Guid? OwnerCompanyId, string Status, long Version, string NeedType, DateTimeOffset? ExpiresAt = null);
 
 public sealed record RecommendationSubjectCandidate(RecommendationKey Key, RecommendationSubjectState Subject);
 
@@ -72,7 +71,7 @@ public interface IRecommendationRepository
     Task<int> MarkSeenAsync(Guid need, IReadOnlyCollection<Guid> companies, DateTimeOffset now, CancellationToken ct);
 
     /// <summary>The company's ACTIVE, effective posts explicitly scoped to the tenant, newest first.</summary>
-    Task<PagedResult<BusinessNeed>> OwnScopedNeedsAsync(Guid company, Guid tenant, DateTimeOffset now, Pagination page, CancellationToken ct);
+    Task<PagedResult<BusinessNeed>> OwnScopedNeedsAsync(Guid company, Guid tenant, Pagination page, CancellationToken ct);
 }
 
 public sealed record RecommendationFeedbackState(DateTimeOffset FirstRecommendedAt, DateTimeOffset? SeenAt);
@@ -86,7 +85,7 @@ public interface IRecommendationNotifier
 /// <param name="IsNew">Recommended for the need and not yet seen by the owner (need lists only).</param>
 public sealed record StoredCompanyRecommendationView(Guid CompanyId, string DisplayName, string Description,
     IReadOnlyList<MatchingIndustry> Industries, int Rank, double LexicalScore,
-    DateTimeOffset? FirstRecommendedAt, bool IsNew, string ScoreKind = "LEXICAL_FTS");
+    DateTimeOffset? FirstRecommendedAt, bool IsNew, string ScoreKind = "LEXICAL_FTS", RelatedBusinessPost? RelatedPost = null);
 
 /// <param name="Status">READY when a list has been generated, PENDING while the first run is outstanding.</param>
 /// <param name="Refreshing">A newer list is being computed (the subject or association members changed).</param>

@@ -45,6 +45,12 @@ public sealed class BusinessNeedUnitOfWork(B2BNetworkingDbContext db) : IBusines
             db.ChangeTracker.Clear();
             throw new RequestFailure(409, "NEED_VERSION_CONFLICT");
         }
+        catch (Exception exception) when (PostgresFailure.Find(exception) is {SqlState: PostgresErrorCodes.ForeignKeyViolation, ConstraintName: "FK_BusinessNeed_MeasurementUnit_UnitId"})
+        {
+            await PostgresFailure.RollbackIfActiveAsync(transaction, ct);
+            db.ChangeTracker.Clear();
+            throw new RequestFailure(409, "MEASUREMENT_UNIT_NOT_FOUND");
+        }
         catch
         {
             await PostgresFailure.RollbackIfActiveAsync(transaction, ct);

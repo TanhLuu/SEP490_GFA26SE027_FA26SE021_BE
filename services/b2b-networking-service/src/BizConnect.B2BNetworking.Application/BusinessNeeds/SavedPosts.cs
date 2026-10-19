@@ -9,12 +9,12 @@ public sealed record RemoveSavedPostCommand(Guid CompanyId, Guid SavedPostId) : 
 public sealed record GetSavedPostsQuery(Guid CompanyId, int Page = 1, int PageSize = 20, Guid? TenantId = null) : IRequest<PagedResult<SavedPostView>>;
 public interface ISavedPostRepository
 {
-    Task<bool> VisibleAsync(Guid company, Guid post, DateTimeOffset now, CancellationToken ct);
+    Task<bool> VisibleAsync(Guid company, Guid post, CancellationToken ct);
     Task<bool> ExistsAsync(Guid account, Guid company, Guid post, CancellationToken ct);
     Task<SavedPost?> FindAsync(Guid account, Guid company, Guid id, CancellationToken ct);
     void Add(SavedPost post);
     void Remove(SavedPost post);
-    Task<PagedResult<SavedPostView>> ListAsync(Guid account, Guid company, DateTimeOffset now, int page, int size, CancellationToken ct, Guid? tenantId = null);
+    Task<PagedResult<SavedPostView>> ListAsync(Guid account, Guid company, int page, int size, CancellationToken ct, Guid? tenantId = null);
 }
 public sealed class SavedPostHandler(ICurrentActor actor, ISavedPostRepository repository, IBusinessNeedUnitOfWork work, IClock clock) :
     IRequestHandler<SavePostCommand, SavedPostView>, IRequestHandler<RemoveSavedPostCommand, Unit>,
@@ -25,7 +25,7 @@ public sealed class SavedPostHandler(ICurrentActor actor, ISavedPostRepository r
         var account = BusinessNeedAuthorization.RequireCompanyOwner(actor, request.CompanyId);
         return work.ExecuteAsync(async token =>
         {
-            if (!await repository.VisibleAsync(request.CompanyId, request.BusinessNeedId, clock.UtcNow, token))
+            if (!await repository.VisibleAsync(request.CompanyId, request.BusinessNeedId, token))
                 throw new RequestFailure(404, "SAVED_POST_NOT_VISIBLE");
             if (await repository.ExistsAsync(account, request.CompanyId, request.BusinessNeedId, token))
                 throw new RequestFailure(409, "DUPLICATE_SAVED_POST");
@@ -49,6 +49,6 @@ public sealed class SavedPostHandler(ICurrentActor actor, ISavedPostRepository r
         var account = BusinessNeedAuthorization.RequireCompanyOwner(actor, request.CompanyId);
         _ = new Pagination(request.Page, request.PageSize).Offset;
         if (request.TenantId == Guid.Empty) throw new RequestFailure(400, "INVALID_TENANT");
-        return repository.ListAsync(account, request.CompanyId, clock.UtcNow, request.Page, request.PageSize, ct, request.TenantId);
+        return repository.ListAsync(account, request.CompanyId, request.Page, request.PageSize, ct, request.TenantId);
     }
 }

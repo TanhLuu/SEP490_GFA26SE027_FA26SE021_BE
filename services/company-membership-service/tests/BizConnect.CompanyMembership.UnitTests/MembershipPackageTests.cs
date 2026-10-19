@@ -485,6 +485,7 @@ public sealed class MembershipPackageTests
         var f = new Fixture(); var registration = f.Data.OfType<BusinessRegistration>().Single();
         var app = new MembershipApplication { ApplicationId = Guid.NewGuid(), CompanyId = f.Member.CompanyId, TenantId = f.Member.TenantId, Status = MembershipApplicationStatus.SUBMITTED };
         f.Data.Add(app);
+        f.Data.Add(new RegistrationDocumentType { DocumentTypeId = Guid.NewGuid(), Code = "BUSINESS_REGISTRATION_CERTIFICATE", Name = "Giấy chứng nhận đăng ký doanh nghiệp", IsRequired = true, Status = ActiveStatus.ACTIVE });
         f.Data.Add(new BusinessRegistrationDocument { DocumentId = Guid.NewGuid(), RegistrationId = registration.RegistrationId, DocumentType = "BUSINESS_REGISTRATION_CERTIFICATE", FileName = "certificate.pdf", ObjectKey = "private-storage-key", ChecksumSha256 = "private-checksum" });
         var service = new MembershipApplicationService(f.Store, new Actor(f.Member.CompanyId, f.Member.TenantId), new FixedClock(f.Now), new Tenant(), new UnusedDocuments());
         var view = await service.ReviewAsync(app.TenantId, app.ApplicationId, default);

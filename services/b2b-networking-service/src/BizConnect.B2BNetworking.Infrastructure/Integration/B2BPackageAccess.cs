@@ -97,7 +97,7 @@ public sealed class B2BPackageAccess(B2BNetworkingDbContext db, PrivateAuthority
                 if (scopes.Length > 0) return;
             }
             if (Id(request, "BusinessNeedId") is { } need && request.GetType().Name is
-                "ActivateBusinessNeedCommand" or "PauseBusinessNeedCommand" or "CloseBusinessNeedCommand")
+                "ActivateBusinessNeedCommand" or "PauseBusinessNeedCommand" or "CloseBusinessNeedCommand" or "ChangeBusinessNeedExpiryCommand")
             {
                 if (!await db.BusinessNeeds.AsNoTracking().AnyAsync(n => n.BusinessNeedId == need && n.CompanyId == own, ct))
                     throw new RequestFailure(404, "BUSINESS_NEED_NOT_FOUND");

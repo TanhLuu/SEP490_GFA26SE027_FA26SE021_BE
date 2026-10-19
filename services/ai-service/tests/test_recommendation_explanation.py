@@ -43,7 +43,7 @@ async def test_recommendation_explanation_preserves_ranking_and_idempotency_work
             before = (result.rank, result.score, result.score_kind, result.reason_code)
         request = ExplanationRequest(tenant_id=tenant, recommendation_run_id=recommendation.recommendation_run_id,
             recommendation_result_id=result.id, subject_text="\r\n"+subject+"\r\n", correlation_id="explanation-test", idempotency_key="first")
-        with controlled_provider("  Lexical evidence supports this advisory rank.\r\n", secret) as server:
+        with controlled_provider("  Nội dung doanh nghiệp có từ khóa liên quan đến bài đăng.\r\n", secret) as server:
             await configure_provider(database, server, tenant, api_key=secret)
             service = create_recommendation_explanation_service(database, settings)
             response = await service.explain(request)
@@ -58,9 +58,9 @@ async def test_recommendation_explanation_preserves_ranking_and_idempotency_work
             assert (data["rank"], data["score"], data["score_kind"], data["reason_code"]) == before
             async with database.sessions() as session:
                 execution = await session.get(AiExecution, response.execution_id)
-                assert (execution.status, execution.prompt_key, execution.prompt_version) == ("SUCCEEDED", "recommendation.explanation", "v1")
+                assert (execution.status, execution.prompt_key, execution.prompt_version) == ("SUCCEEDED", "recommendation.explanation", "v2")
                 saved = await session.get(AiRecommendationExplanation, response.explanation_id)
-                assert saved.input_fingerprint and saved.prompt_version == "v1"
+                assert saved.input_fingerprint and saved.prompt_version == "v2"
                 unchanged = await session.get(AiRecommendationResult, result.id)
                 assert (unchanged.rank, unchanged.score, unchanged.score_kind, unchanged.reason_code) == before
             persisted = await rows_json(database, ["ai_recommendation_explanations", "ai_executions"])
@@ -107,8 +107,8 @@ async def test_recommendation_explanation_preserves_ranking_and_idempotency_work
             # Prove result insert and SUCCEEDED roll back atomically on a real
             # PostgreSQL rejection; the external operation is never retried.
             async with database.sessions.begin() as session:
-                await session.execute(text("ALTER TABLE ai_recommendation_explanations ADD CONSTRAINT controlled_rejection CHECK (explanation_text <> 'cannot persist')"))
-            server.output = "cannot persist"
+                await session.execute(text("ALTER TABLE ai_recommendation_explanations ADD CONSTRAINT controlled_rejection CHECK (explanation_text <> 'Không thể lưu nhận xét này')"))
+            server.output = "Không thể lưu nhận xét này"
             with pytest.raises(ExecutionError) as failed:
                 await service.explain(request.model_copy(update={"idempotency_key":"persistence-failure"}))
             assert failed.value.code == ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE

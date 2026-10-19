@@ -1,4 +1,5 @@
 using BizConnect.CompanyMembership.Domain.Entities;
+using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Business;
 public sealed record StoredDocument(string ObjectKey, string ContentType, string ChecksumSha256);
 public sealed record DocumentDownload(byte[] Bytes, string ContentType, string FileName);
@@ -8,13 +9,27 @@ public interface IDocumentStorage
     Task<DocumentDownload> ReadAsync(string kind, Guid id, string key, string checksum, string fileName, CancellationToken ct);
     Task DeleteAsync(string kind, Guid id, string key, CancellationToken ct);
 }
+public sealed record DocumentTypeRequirement(string Code, string Name);
+public sealed record RegistrationDocumentChecklist(IReadOnlyList<RegistrationDocumentType> Types,
+    IReadOnlyList<DocumentTypeRequirement> MissingTypes, bool IsComplete);
 public static class DocumentEvidence
 {
-    public const string RequiredLegalType = "BUSINESS_REGISTRATION_CERTIFICATE";
+    public static async Task<RegistrationDocumentChecklist> ChecklistAsync(ICompanyStore store, Guid id, CancellationToken ct)
+    {
+        var types = (await store.ListAsync<RegistrationDocumentType>(x => x.Status == ActiveStatus.ACTIVE, ct))
+            .OrderByDescending(x => x.IsRequired).ThenBy(x => x.Name).ThenBy(x => x.Code).ToArray();
+        var docs = await store.ListAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id, ct);
+        var codes = docs.Select(x => x.DocumentType).ToHashSet();
+        var required = types.Where(x => x.IsRequired).ToArray();
+        var missing = required.Where(x => !codes.Contains(x.Code)).Select(x => new DocumentTypeRequirement(x.Code, x.Name)).ToArray();
+        return new(types, missing, required.Length > 0 && missing.Length == 0);
+    }
     public static async Task RegistrationAsync(ICompanyStore store, IDocumentStorage storage, Guid id, CancellationToken ct)
     {
+        var checklist = await ChecklistAsync(store, id, ct);
+        Rules.Require(checklist.Types.Any(x => x.IsRequired), 503, "DOCUMENT_TYPE_CATALOG_UNAVAILABLE");
+        Rules.Require(checklist.IsComplete, 400, "REGISTRATION_DOCUMENTS_REQUIRED");
         var docs = await store.ListAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id, ct);
-        Rules.Require(docs.Any(x => x.DocumentType == RequiredLegalType), 400, "BUSINESS_REGISTRATION_CERTIFICATE_REQUIRED");
         foreach (var doc in docs) await storage.ReadAsync("registration", id, doc.ObjectKey, doc.ChecksumSha256, doc.FileName, ct);
     }
 }

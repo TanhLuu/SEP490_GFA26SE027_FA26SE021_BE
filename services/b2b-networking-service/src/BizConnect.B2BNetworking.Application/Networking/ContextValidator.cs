@@ -4,7 +4,7 @@ using BizConnect.B2BNetworking.Application.BusinessNeeds;
 namespace BizConnect.B2BNetworking.Application.Networking;
 
 public sealed class ConnectionContextValidator(IBusinessNeedRepository needs,
-    INetworkingRepository networking, IClock clock)
+    INetworkingRepository networking)
 {
     public async Task<bool> EligibleAsync(Guid tenant, Guid company, CancellationToken ct) =>
         await needs.IsCompanyActiveAsync(company, ct) && await needs.AreScopesEligibleAsync(company, [tenant], ct);
@@ -27,7 +27,7 @@ public sealed class ConnectionContextValidator(IBusinessNeedRepository needs,
         await RequirePairAsync(tenant, requester, target, proof, ct);
         if (source == "BUSINESS_NEED")
         {
-            var need = await needs.GetDiscoverableAsync(tenant, reference!.Value, requester, clock.UtcNow, ct);
+            var need = await needs.GetDiscoverableAsync(tenant, reference!.Value, requester, ct);
             if (need is null || need.CompanyId != target) throw new RequestFailure(404, "CONNECTION_CONTEXT_NOT_VISIBLE");
         }
         else if (source == "INTRODUCTION")
@@ -46,8 +46,8 @@ public sealed class ConnectionContextValidator(IBusinessNeedRepository needs,
     {
         if (needId.HasValue)
         {
-            var fromView = await needs.GetDiscoverableAsync(tenant, needId.Value, from, clock.UtcNow, ct);
-            var toView = await needs.GetDiscoverableAsync(tenant, needId.Value, to, clock.UtcNow, ct);
+            var fromView = await needs.GetDiscoverableAsync(tenant, needId.Value, from, ct);
+            var toView = await needs.GetDiscoverableAsync(tenant, needId.Value, to, ct);
             if (fromView is null || toView is null || requireOwnerInPair && fromView.CompanyId != from && fromView.CompanyId != to)
                 throw new RequestFailure(404, "INTRODUCTION_CONTEXT_NOT_VISIBLE");
         }

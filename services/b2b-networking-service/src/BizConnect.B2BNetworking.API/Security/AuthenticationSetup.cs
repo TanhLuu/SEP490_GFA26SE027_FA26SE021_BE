@@ -47,12 +47,18 @@ public sealed class IamAuthentication(IOptionsMonitor<AuthenticationSchemeOption
             return AuthenticateResult.Success(new(new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)),
                 new AuthenticationProperties { ExpiresUtc = new DateTimeOffset(expiration, TimeSpan.Zero) }, Scheme.Name));
         }
-        catch (RequestFailure error) when (error.Status == 401) { return AuthenticateResult.Fail("Invalid authentication."); }
+        catch (RequestFailure error) { return AuthenticateResult.Fail(error.Message ?? "Invalid authentication."); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return AuthenticateResult.Fail("Invalid authentication."); }
     }
-    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+    protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
     {
+        if (Response.HasStarted) return;
         Response.Headers.WWWAuthenticate = "Bearer";
-        return Results.Problem(statusCode: 401, title: "UNAUTHORIZED", extensions: new Dictionary<string, object?> { ["code"] = "UNAUTHORIZED" }).ExecuteAsync(Context);
+        try
+        {
+            await Results.Problem(statusCode: 401, title: "UNAUTHORIZED", extensions: new Dictionary<string, object?> { ["code"] = "UNAUTHORIZED" }).ExecuteAsync(Context);
+        }
+        catch { }
     }
 }
 public sealed class HttpCurrentActor(IHttpContextAccessor accessor) : PrincipalCurrentActor(accessor.HttpContext?.User);

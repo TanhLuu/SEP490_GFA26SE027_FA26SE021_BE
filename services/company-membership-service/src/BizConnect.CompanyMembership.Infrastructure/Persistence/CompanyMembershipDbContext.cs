@@ -6,6 +6,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence;
 public sealed class CompanyMembershipDbContext(DbContextOptions<CompanyMembershipDbContext> options) : DbContext(options)
 {
     public DbSet<Company> Companies => Set<Company>();
+    public DbSet<RegistrationDocumentType> RegistrationDocumentTypes => Set<RegistrationDocumentType>();
     public DbSet<Industry> Industries => Set<Industry>();
     public DbSet<CompanyIndustry> CompanyIndustrys => Set<CompanyIndustry>();
     public DbSet<BusinessRegistration> BusinessRegistrations => Set<BusinessRegistration>();

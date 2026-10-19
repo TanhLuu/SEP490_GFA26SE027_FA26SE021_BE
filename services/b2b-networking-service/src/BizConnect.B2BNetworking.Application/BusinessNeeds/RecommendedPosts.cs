@@ -8,9 +8,9 @@ public sealed record GetRecommendedPostsQuery(Guid CompanyId, Guid TenantId, int
     : IRequest<PagedResult<RecommendedPostView>>;
 public interface IRecommendedPostRepository
 {
-    Task<PagedResult<RecommendedPostView>> ListAsync(GetRecommendedPostsQuery query, DateTimeOffset now, CancellationToken ct);
+    Task<PagedResult<RecommendedPostView>> ListAsync(GetRecommendedPostsQuery query, CancellationToken ct);
 }
-public sealed class RecommendedPostHandler(IRecommendedPostRepository repository, ICurrentActor actor, IClock clock)
+public sealed class RecommendedPostHandler(IRecommendedPostRepository repository, ICurrentActor actor)
     : IRequestHandler<GetRecommendedPostsQuery, PagedResult<RecommendedPostView>>
 {
     public Task<PagedResult<RecommendedPostView>> Handle(GetRecommendedPostsQuery query, CancellationToken ct)
@@ -18,6 +18,6 @@ public sealed class RecommendedPostHandler(IRecommendedPostRepository repository
         BusinessNeedAuthorization.RequireCompanyOwner(actor, query.CompanyId);
         _ = new Pagination(query.Page, query.PageSize).Offset;
         if (query.TenantId == Guid.Empty) throw new RequestFailure(400, "MATCHING_TENANT_REQUIRED");
-        return repository.ListAsync(query, clock.UtcNow, ct);
+        return repository.ListAsync(query, ct);
     }
 }

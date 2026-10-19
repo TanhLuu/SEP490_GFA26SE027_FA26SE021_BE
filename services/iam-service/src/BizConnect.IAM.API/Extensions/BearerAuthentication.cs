@@ -45,20 +45,30 @@ public sealed class SessionBearerEvents(ISessionAccessValidator validator) : Jwt
 {
     public override async Task TokenValidated(TokenValidatedContext context)
     {
-        var principal = context.Principal!;
-        if (!Guid.TryParse(principal.FindFirstValue("sub"), out var account) ||
-            !Guid.TryParse(principal.FindFirstValue("sid"), out var session) ||
-            !Guid.TryParse(principal.FindFirstValue("sst"), out var stamp) ||
-            !await validator.ValidateAsync(account, session, stamp, context.HttpContext.RequestAborted, principal.FindFirstValue("mfa") == "true"))
-            context.Fail("Invalid authentication.");
+        try
+        {
+            var principal = context.Principal!;
+            if (!Guid.TryParse(principal.FindFirstValue("sub"), out var account) ||
+                !Guid.TryParse(principal.FindFirstValue("sid"), out var session) ||
+                !Guid.TryParse(principal.FindFirstValue("sst"), out var stamp) ||
+                !await validator.ValidateAsync(account, session, stamp, context.HttpContext.RequestAborted, principal.FindFirstValue("mfa") == "true"))
+                context.Fail("Invalid authentication.");
+        }
+        catch (OperationCanceledException) { context.Fail("Request canceled."); }
+        catch (Exception ex) { context.Fail(ex.Message); }
     }
     public override async Task Challenge(JwtBearerChallengeContext context)
     {
+        if (context.Response.HasStarted) return;
         context.HandleResponse();
         context.Response.Headers.WWWAuthenticate = "Bearer";
-        await Results.Problem(statusCode: 401, title: "Authentication required.",
-            extensions: new Dictionary<string, object?> { ["code"] = "UNAUTHORIZED", ["traceId"] = context.HttpContext.TraceIdentifier })
-            .ExecuteAsync(context.HttpContext);
+        try
+        {
+            await Results.Problem(statusCode: 401, title: "Authentication required.",
+                extensions: new Dictionary<string, object?> { ["code"] = "UNAUTHORIZED", ["traceId"] = context.HttpContext.TraceIdentifier })
+                .ExecuteAsync(context.HttpContext);
+        }
+        catch { }
     }
 }
 public sealed class BearerOperationFilter : IOperationFilter

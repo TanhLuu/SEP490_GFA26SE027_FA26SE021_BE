@@ -87,15 +87,13 @@ public sealed class AssociationNetworkingLifecycleTests
         Assert.Throws<MeetingRuleViolation>(() => meeting.Complete(meeting.Version, Now.AddHours(3)));
     }
     [Fact]
-    public void ExpiringPostRetainsScopesAndHistoricalFirstPublication()
+    public void ClosingPostRetainsScopesAndHistoricalFirstPublication()
     {
         var tenant = Guid.NewGuid();
-        var post = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(), new("Offer", "Supply", "SELL", ValidUntil: Now.AddHours(1)), [tenant], Now);
-        post.Activate(0, Now);
-        Assert.Throws<BusinessNeedRuleViolation>(() => post.Expire(Now));
-        Assert.Equal(1, post.Version);
-        post.Expire(Now.AddHours(1));
-        Assert.Equal("EXPIRED", post.Status);
+        var post = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(), new("Offer", "Supply", "SELL"), [tenant], Now);
+        post.Activate(0, Now, 30);
+        post.Close(1, Now.AddHours(1));
+        Assert.Equal("CLOSED", post.Status);
         Assert.Equal(2, post.Version);
         Assert.Equal(Now, post.PublishedAt);
         Assert.Equal(tenant, Assert.Single(post.Scopes).TenantId);

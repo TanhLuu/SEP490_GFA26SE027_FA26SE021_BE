@@ -17,7 +17,7 @@ public sealed class BusinessHardeningTests(PostgreSqlFixture fixture)
         var view = await api.PostAsync<RegistrationView>("/api/business-registrations",new RegistrationInput {Email = "business@example.test", Phone = "0901234567", Address = "Registered address", FoundedDate = new DateOnly(2019, 1, 1), Description = "Business introduction", TaxId="1234567890",DisplayName="Company",LegalName="Legal Company"},owner,HttpStatusCode.Created);
         var id=view.Registration.RegistrationId; var path=$"/api/business-registrations/{id}"; var admin=$"/api/admin/business-registrations/{id}";
         Assert.Contains("BUSINESS_REGISTRATION_CERTIFICATE_REQUIRED",await api.SendAsync(HttpMethod.Post,path+"/submit",new {version=0},owner,HttpStatusCode.BadRequest));
-        await api.SendDocumentAsync(HttpMethod.Post,path+"/documents",new {version=0,documentType=DocumentEvidence.RequiredLegalType,fileName="legal.pdf"},other,HttpStatusCode.Forbidden);
+        await api.SendDocumentAsync(HttpMethod.Post,path+"/documents",new {version=0,documentType="BUSINESS_REGISTRATION_CERTIFICATE",fileName="legal.pdf"},other,HttpStatusCode.Forbidden);
         view=await api.LegalAsync(view,owner); var document=Assert.Single(await api.GetAsync<BizConnect.CompanyMembership.Domain.Entities.BusinessRegistrationDocument[]>(path+"/documents",owner));
         await api.SendAsync(HttpMethod.Get,path+$"/documents/{document.DocumentId}/download",null,other,HttpStatusCode.Forbidden);
         Assert.StartsWith("%PDF-",await api.SendAsync(HttpMethod.Get,path+$"/documents/{document.DocumentId}/download",null,owner,HttpStatusCode.OK));

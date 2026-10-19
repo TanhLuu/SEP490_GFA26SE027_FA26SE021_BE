@@ -1,5 +1,4 @@
 using BizConnect.CompanyMembership.Application.Business;
-using BizConnect.CompanyMembership.Application.Features.Registrations.Commands.AddRegistrationDocument;
 using BizConnect.CompanyMembership.Application.Features.Registrations.Commands.CreateRegistration;
 using BizConnect.CompanyMembership.Application.Features.Registrations.Commands.EditRegistration;
 using BizConnect.CompanyMembership.Application.Features.Registrations.Commands.TransitionRegistration;
@@ -32,9 +31,8 @@ public sealed class BusinessRegistrationsController(IMediator mediator) : Contro
     [HttpPost("{registrationId:guid}/resubmit")] public Task<RegistrationView> Resubmit(Guid registrationId, VersionCommand input, CancellationToken ct)
         => mediator.Send(new TransitionRegistrationCommand(registrationId, BusinessRegistrationStatus.SUBMITTED, new ReviewCommand { Version = input.Version }, false, true), ct);
     [HttpGet("{registrationId:guid}/history")] public Task<IReadOnlyList<BusinessRegistrationHistory>> History(Guid registrationId, CancellationToken ct) => mediator.Send(new GetRegistrationHistoryQuery(registrationId, false), ct);
-    [HttpGet("{registrationId:guid}/documents")] public Task<IReadOnlyList<BusinessRegistrationDocument>> Documents(Guid registrationId, CancellationToken ct) => mediator.Send(new GetRegistrationDocumentsQuery(registrationId, false), ct);
-    [HttpPost("{registrationId:guid}/documents")] public async Task<ActionResult<BusinessRegistrationDocument>> Document(Guid registrationId, DocumentInput input, CancellationToken ct)
-    { var document = await mediator.Send(new AddRegistrationDocumentCommand(registrationId, input), ct); return CreatedAtAction(nameof(Documents), new { registrationId }, document); }
+    [HttpGet("{registrationId:guid}/documents")] public Task<IReadOnlyList<RegistrationDocumentView>> Documents(Guid registrationId, CancellationToken ct) => mediator.Send(new GetRegistrationDocumentsQuery(registrationId, false), ct);
+
 }
 [ApiController, Authorize, Route("api/admin/business-registrations"), RequestSizeLimit(65536)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -44,7 +42,7 @@ public sealed class AdminBusinessRegistrationsController(IMediator mediator) : C
         => mediator.Send(new ListRegistrationsQuery(status, search, page, pageSize), ct);
     [HttpGet("{registrationId:guid}")] public Task<RegistrationView> Get(Guid registrationId, CancellationToken ct) => mediator.Send(new GetRegistrationQuery(registrationId, true), ct);
     [HttpGet("{registrationId:guid}/history")] public Task<IReadOnlyList<BusinessRegistrationHistory>> History(Guid registrationId, CancellationToken ct) => mediator.Send(new GetRegistrationHistoryQuery(registrationId, true), ct);
-    [HttpGet("{registrationId:guid}/documents")] public Task<IReadOnlyList<BusinessRegistrationDocument>> Documents(Guid registrationId, CancellationToken ct) => mediator.Send(new GetRegistrationDocumentsQuery(registrationId, true), ct);
+    [HttpGet("{registrationId:guid}/documents")] public Task<IReadOnlyList<RegistrationDocumentView>> Documents(Guid registrationId, CancellationToken ct) => mediator.Send(new GetRegistrationDocumentsQuery(registrationId, true), ct);
     [HttpPost("{registrationId:guid}/start-review")] public Task<RegistrationView> Review(Guid registrationId, VersionCommand input, CancellationToken ct)
         => mediator.Send(new TransitionRegistrationCommand(registrationId, BusinessRegistrationStatus.UNDER_REVIEW, new ReviewCommand { Version = input.Version }, true, false), ct);
     [HttpPost("{registrationId:guid}/request-more-info")] public Task<RegistrationView> MoreInfo(Guid registrationId, ReviewCommand input, CancellationToken ct)

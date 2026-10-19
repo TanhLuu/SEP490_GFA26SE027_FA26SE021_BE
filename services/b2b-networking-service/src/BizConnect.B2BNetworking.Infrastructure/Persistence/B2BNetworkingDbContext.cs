@@ -10,6 +10,8 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
     public DbSet<CompanyMembershipProjection> Memberships => Set<CompanyMembershipProjection>();
     public DbSet<InboxMessage> Inbox => Set<InboxMessage>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
+    public DbSet<MeasurementUnit> MeasurementUnits => Set<MeasurementUnit>();
+    public DbSet<BusinessPostPolicy> BusinessPostPolicies => Set<BusinessPostPolicy>();
     public DbSet<BusinessNeed> BusinessNeeds => Set<BusinessNeed>();
     public DbSet<SavedPost> SavedPosts => Set<SavedPost>();
     public DbSet<BusinessNeedScope> BusinessNeedScopes => Set<BusinessNeedScope>();

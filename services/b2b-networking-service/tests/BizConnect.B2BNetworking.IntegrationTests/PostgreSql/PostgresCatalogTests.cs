@@ -66,7 +66,7 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
         var columns = await Query(database, "SELECT table_name,column_name,data_type,coalesce(character_maximum_length::text,'') FROM information_schema.columns WHERE table_schema='public' ORDER BY table_name,ordinal_position");
         void Type(string table, string column, string type, string length = "") =>
             Assert.Contains(columns, x => x[0] == table && x[1] == column && x[2] == type && x[3] == length);
-        foreach (var (table, column) in new[] { ("BusinessNeed","CreatedAt"), ("BusinessNeed","ValidUntil"), ("Connection","RequestedAt"),
+        foreach (var (table, column) in new[] { ("BusinessNeed","CreatedAt"), ("BusinessNeed","RequiredUntil"), ("Connection","RequestedAt"),
             ("Message","SentAt"), ("Meeting","StartsAt"), ("BusinessCard","IssuedAt"), ("InboxMessage","OccurredAt"), ("OutboxMessage","OccurredAt") })
             Type(table, column, "timestamp with time zone");
         Type("CompanySearchProjection", "CompanyId", "uuid"); Type("InboxMessage", "Payload", "jsonb"); Type("OutboxMessage", "Payload", "jsonb");

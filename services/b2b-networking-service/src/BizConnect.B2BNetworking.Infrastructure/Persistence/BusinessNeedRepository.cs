@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence;
 
-public sealed class BusinessNeedRepository(B2BNetworkingDbContext db) : IBusinessNeedRepository
+public sealed class BusinessNeedRepository(B2BNetworkingDbContext db, IClock clock) : IBusinessNeedRepository
 {
     public Task<bool> IsCompanyActiveAsync(Guid companyId, CancellationToken ct) =>
         db.Companies.AsNoTracking().AnyAsync(x => x.CompanyId == companyId && x.Status == "ACTIVE", ct);
@@ -19,6 +19,13 @@ public sealed class BusinessNeedRepository(B2BNetworkingDbContext db) : IBusines
     }
     public Task<BusinessNeed?> GetForMutationAsync(Guid companyId, Guid needId, CancellationToken ct) =>
         db.BusinessNeeds.Include(x => x.Scopes).SingleOrDefaultAsync(x => x.CompanyId == companyId && x.BusinessNeedId == needId, ct);
+    public async Task ValidateTradeReferencesAsync(BusinessNeedTradeDetails? trade, BusinessNeedTradeDetails? previous, CancellationToken ct)
+    {
+        if (trade?.UnitId is not { } id) return;
+        var unit = await db.MeasurementUnits.SingleOrDefaultAsync(x => x.MeasurementUnitId == id, ct)
+            ?? throw new RequestFailure(400, "MEASUREMENT_UNIT_NOT_FOUND");
+        if (!unit.IsActive && previous?.UnitId != id) throw new RequestFailure(409, "MEASUREMENT_UNIT_INACTIVE");
+    }
     public void Add(BusinessNeed need) => db.BusinessNeeds.Add(need);
     public async Task<IReadOnlyList<Guid>> ActiveReferencesAsync(Guid companyId, Guid tenantId, CancellationToken ct) =>
         await db.BusinessNeeds.AsNoTracking().Where(x => x.CompanyId == companyId && x.Status == "ACTIVE"
@@ -27,7 +34,9 @@ public sealed class BusinessNeedRepository(B2BNetworkingDbContext db) : IBusines
     public Task<PagedResult<BusinessNeedView>> GetMineAsync(GetMyBusinessNeedsQuery query, CancellationToken ct)
     {
         var needs = db.BusinessNeeds.AsNoTracking().Where(x => x.CompanyId == query.CompanyId);
-        if (query.Status is not null) needs = needs.Where(x => x.Status == query.Status);
+        var now = clock.UtcNow;
+        if (query.Status == "CLOSED") needs = needs.Where(x => x.Status == "CLOSED" || (x.Status == "ACTIVE" || x.Status == "PAUSED") && x.ExpiresAt <= now);
+        else if (query.Status is not null) needs = needs.Where(x => x.Status == query.Status && (x.Status == "DRAFT" || x.ExpiresAt > now));
         needs = Filter(needs, query.Keyword, query.NeedType);
         return PageAsync(needs, query.Page, query.PageSize, ct);
     }
@@ -35,16 +44,15 @@ public sealed class BusinessNeedRepository(B2BNetworkingDbContext db) : IBusines
     {
         var need = await db.BusinessNeeds.AsNoTracking().Include(x => x.Scopes)
             .SingleOrDefaultAsync(x => x.CompanyId == companyId && x.BusinessNeedId == needId, ct);
-        return need is null ? null : BusinessNeedView.From(need);
+        return need is null ? null : BusinessNeedView.From(need, clock.UtcNow);
     }
 
-    private IQueryable<BusinessNeed> Discoverable(Guid tenantId, Guid callerCompanyId, DateTimeOffset now) =>
-        DiscoverableInScopes(db, tenantId, callerCompanyId, now);
+    private IQueryable<BusinessNeed> Discoverable(Guid tenantId, Guid callerCompanyId) =>
+        DiscoverableInScopes(db, tenantId, callerCompanyId, clock.UtcNow);
 
     internal static IQueryable<BusinessNeed> DiscoverableInScopes(B2BNetworkingDbContext db, Guid? tenantId,
         Guid callerCompanyId, DateTimeOffset now) =>
-        db.BusinessNeeds.AsNoTracking().Where(x => x.Status == "ACTIVE" &&
-            (x.ValidFrom == null || x.ValidFrom <= now) && (x.ValidUntil == null || now < x.ValidUntil) &&
+        db.BusinessNeeds.AsNoTracking().Where(x => x.Status == "ACTIVE" && x.ExpiresAt > now &&
             db.Companies.Any(c => c.CompanyId == x.CompanyId && c.Status == "ACTIVE") &&
             db.Companies.Any(c => c.CompanyId == callerCompanyId && c.Status == "ACTIVE") &&
             x.Scopes.Any(s => (tenantId == null || s.TenantId == tenantId) &&
@@ -52,18 +60,18 @@ public sealed class BusinessNeedRepository(B2BNetworkingDbContext db) : IBusines
                 db.Memberships.Any(m => m.CompanyId == callerCompanyId && m.TenantId == s.TenantId && m.Status == "ACTIVE")));
 
     public Task<PagedResult<BusinessNeedView>> SearchAsync(SearchBusinessNeedsQuery query, Guid callerCompanyId,
-        DateTimeOffset now, CancellationToken ct)
+        CancellationToken ct)
     {
-        var needs = Filter(Discoverable(query.TenantId, callerCompanyId, now), query.Keyword, query.NeedType);
+        var needs = Filter(Discoverable(query.TenantId, callerCompanyId), query.Keyword, query.NeedType);
         if (query.CompanyId is { } companyId) needs = needs.Where(x => x.CompanyId == companyId);
         return PageAsync(needs, query.Page, query.PageSize, ct);
     }
     public async Task<BusinessNeedView?> GetDiscoverableAsync(Guid tenantId, Guid needId, Guid callerCompanyId,
-        DateTimeOffset now, CancellationToken ct)
+        CancellationToken ct)
     {
-        var need = await Discoverable(tenantId, callerCompanyId, now).Include(x => x.Scopes)
+        var need = await Discoverable(tenantId, callerCompanyId).Include(x => x.Scopes)
             .SingleOrDefaultAsync(x => x.BusinessNeedId == needId, ct);
-        return need is null ? null : BusinessNeedView.From(need);
+        return need is null ? null : BusinessNeedView.From(need, clock.UtcNow);
     }
     private static IQueryable<BusinessNeed> Filter(IQueryable<BusinessNeed> query, string? keyword, string? needType)
     {
@@ -75,11 +83,11 @@ public sealed class BusinessNeedRepository(B2BNetworkingDbContext db) : IBusines
         }
         return query;
     }
-    private static async Task<PagedResult<BusinessNeedView>> PageAsync(IQueryable<BusinessNeed> query, int page, int pageSize, CancellationToken ct)
+    private async Task<PagedResult<BusinessNeedView>> PageAsync(IQueryable<BusinessNeed> query, int page, int pageSize, CancellationToken ct)
     {
         var count = await query.CountAsync(ct);
         var needs = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.BusinessNeedId)
             .Skip(new Pagination(page, pageSize).Offset).Take(pageSize).Include(x => x.Scopes).ToListAsync(ct);
-        return new(needs.Select(BusinessNeedView.From).ToArray(), page, pageSize, count);
+        return new(needs.Select(x => BusinessNeedView.From(x, clock.UtcNow)).ToArray(), page, pageSize, count);
     }
 }

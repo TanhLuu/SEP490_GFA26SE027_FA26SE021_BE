@@ -260,6 +260,8 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.HasKey("DocumentId");
 
+                    b.HasIndex("DocumentType");
+
                     b.HasIndex("RegistrationId");
 
                     b.ToTable("BusinessRegistrationDocument", (string)null);
@@ -554,10 +556,6 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .HasColumnType("varchar(200)")
                         .HasColumnName("name");
 
-                    b.Property<Guid?>("ParentIndustryId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("parent_industry_id");
-
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -568,8 +566,6 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique();
-
-                    b.HasIndex("ParentIndustryId");
 
                     b.ToTable("Industry", null, t =>
                         {
@@ -1535,6 +1531,85 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.RegistrationDocumentType", b =>
+                {
+                    b.Property<Guid>("DocumentTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_type_id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_required");
+
+                    b.Property<bool>("IsSystemRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_system_required");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("DocumentTypeId");
+
+                    b.ToTable("RegistrationDocumentType", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RegistrationDocumentType_name", "length(trim(\"name\")) > 0");
+
+                            t.HasCheckConstraint("CK_RegistrationDocumentType_required", "NOT \"is_required\" OR \"status\" = 'ACTIVE'");
+
+                            t.HasCheckConstraint("CK_RegistrationDocumentType_status", "\"status\" IN ('ACTIVE','INACTIVE')");
+
+                            t.HasCheckConstraint("CK_RegistrationDocumentType_system_required", "NOT \"is_system_required\" OR \"is_required\"");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            DocumentTypeId = new Guid("b836c745-9d49-4a54-8578-02f5d1ad0001"),
+                            Code = "BUSINESS_REGISTRATION_CERTIFICATE",
+                            Description = "Giấy tờ bắt buộc để xét duyệt hồ sơ doanh nghiệp.",
+                            IsRequired = true,
+                            IsSystemRequired = true,
+                            Name = "Giấy chứng nhận đăng ký doanh nghiệp",
+                            Status = "ACTIVE",
+                            Version = 0L
+                        },
+                        new
+                        {
+                            DocumentTypeId = new Guid("b836c745-9d49-4a54-8578-02f5d1ad0002"),
+                            Code = "EVIDENCE",
+                            IsRequired = false,
+                            IsSystemRequired = false,
+                            Name = "Tài liệu bổ sung",
+                            Status = "ACTIVE",
+                            Version = 0L
+                        });
+                });
+
             modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.BusinessRegistration", b =>
                 {
                     b.HasOne("BizConnect.CompanyMembership.Domain.Entities.Company", null)
@@ -1546,6 +1621,13 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.BusinessRegistrationDocument", b =>
                 {
+                    b.HasOne("BizConnect.CompanyMembership.Domain.Entities.RegistrationDocumentType", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentType")
+                        .HasPrincipalKey("Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("BizConnect.CompanyMembership.Domain.Entities.BusinessRegistration", null)
                         .WithMany()
                         .HasForeignKey("RegistrationId")
@@ -1575,14 +1657,6 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .HasForeignKey("IndustryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.Industry", b =>
-                {
-                    b.HasOne("BizConnect.CompanyMembership.Domain.Entities.Industry", null)
-                        .WithMany()
-                        .HasForeignKey("ParentIndustryId")
-                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.Membership", b =>

@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<Business.MembershipLifecycleService>();
         services.AddScoped<Business.MembershipLeaveService>();
         services.AddScoped<Business.IndustryCatalogService>();
+        services.AddScoped<Business.DocumentTypeCatalogService>();
         services.AddScoped<Business.MemberProfileService>();
         services.AddScoped<Business.MembershipPromotionService>();
         services.AddMediatR(cfg =>

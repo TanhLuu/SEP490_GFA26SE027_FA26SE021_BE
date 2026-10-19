@@ -126,12 +126,40 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<string>("NeedType")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("PriceBasis")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("TOTAL");
+
                     b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("Quantity")
+                        .HasPrecision(15, 3)
+                        .HasColumnType("numeric(15,3)");
+
+                    b.Property<DateTimeOffset?>("RequiredFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("RequiredUntil")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Status")
@@ -144,13 +172,10 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("character varying(250)");
 
+                    b.Property<Guid?>("UnitId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset?>("ValidFrom")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset?>("ValidUntil")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("Version")
@@ -161,9 +186,26 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
 
                     b.HasKey("BusinessNeedId");
 
+                    b.HasIndex("UnitId");
+
                     b.HasIndex("CompanyId", "PublishedAt");
 
-                    b.ToTable("BusinessNeed", (string)null);
+                    b.HasIndex("Status", "ExpiresAt");
+
+                    b.ToTable("BusinessNeed", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BusinessNeed_Expiry", "\"Status\" NOT IN ('ACTIVE','PAUSED') OR \"ExpiresAt\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_BusinessNeed_Status", "\"Status\" IN ('DRAFT','ACTIVE','PAUSED','CLOSED')");
+
+                            t.HasCheckConstraint("CK_BusinessNeed_TradeDates", "\"RequiredFrom\" IS NULL OR \"RequiredUntil\" IS NULL OR \"RequiredFrom\" <= \"RequiredUntil\"");
+
+                            t.HasCheckConstraint("CK_BusinessNeed_TradeNumbers", "(\"Price\" IS NULL OR \"Price\" > 0) AND (\"Quantity\" IS NULL OR \"Quantity\" > 0)");
+
+                            t.HasCheckConstraint("CK_BusinessNeed_TradePrice", "\"PriceBasis\" IN ('TOTAL','PER_UNIT') AND (\"Price\" IS NOT NULL OR \"PriceBasis\" = 'TOTAL')");
+
+                            t.HasCheckConstraint("CK_BusinessNeed_TradeUnit", "(\"Quantity\" IS NULL AND NOT (\"PriceBasis\" = 'PER_UNIT' AND \"Price\" IS NOT NULL)) OR \"UnitId\" IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.BusinessNeedScope", b =>
@@ -180,6 +222,32 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.HasKey("BusinessNeedId", "TenantId");
 
                     b.ToTable("BusinessNeedScope", (string)null);
+                });
+
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.BusinessPostPolicy", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DefaultLifetimeDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedByAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("BusinessPostPolicy", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BusinessPostPolicy_Value", "\"Id\" = 1 AND \"DefaultLifetimeDays\" BETWEEN 1 AND 365");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.CompanyIndustryProjection", b =>
@@ -471,6 +539,43 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.HasIndex("Status");
 
                     b.ToTable("InboxMessage", (string)null);
+                });
+
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.MeasurementUnit", b =>
+                {
+                    b.Property<Guid>("MeasurementUnitId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("MeasurementUnitId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("MeasurementUnit", (string)null);
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Meeting", b =>
@@ -919,6 +1024,16 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("BusinessNeedId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.BusinessNeed", b =>
+                {
+                    b.HasOne("BizConnect.B2BNetworking.Domain.MeasurementUnit", "Unit")
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Unit");
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.BusinessNeedScope", b =>

@@ -20,8 +20,7 @@ public sealed class AiMatchingClientTests
             [new MatchingIndustry(Guid.NewGuid(), "Phần mềm")]);
 
     private static MatchingContext Context(Guid tenant, int topK, MatchingCompany[] candidates, params MatchingCompany[] excluded) =>
-        new(tenant, new MatchingSubject("NEED", Need, "Cần đối tác ERP", "Triển khai phần mềm kế toán", "BUY",
-            null), topK, candidates, excluded);
+        new(tenant, new MatchingSubject("NEED", Need, "Cần đối tác ERP", "Triển khai phần mềm kế toán", "BUY"), topK, candidates, excluded);
 
     private static IConfiguration Config(RSA rsa, bool configured = true) => new ConfigurationBuilder().AddInMemoryCollection(
         new Dictionary<string, string?>
@@ -77,7 +76,7 @@ public sealed class AiMatchingClientTests
         var projected = puts.Select(x => JsonDocument.Parse(x.Body).RootElement).ToArray();
         Assert.Equal(new[] { a, b, c, owner }.Select(x => "b2b:" + x.CompanyId).Order(),
             projected.Select(x => x.GetProperty("external_candidate_id").GetString()).Order());
-        Assert.All(projected, x => Assert.StartsWith("profile3.1.", x.GetProperty("source_version").GetString()));
+        Assert.All(projected, x => Assert.StartsWith("profile5.1.", x.GetProperty("source_version").GetString()));
         Assert.Contains(projected, x => x.GetProperty("profile_text").GetString()!.Contains("Phần mềm kế toán"));
         Assert.Equal(4, store.Rows[tenant].Count);
 
@@ -159,6 +158,28 @@ public sealed class AiMatchingClientTests
         Assert.Equal(502, invalid.Status); Assert.Equal("AI_MATCHING_INVALID_RESPONSE", invalid.Code);
     }
 
+    [Fact]
+    public async Task ExplanationUsesAuthorizedPostEvidenceAndStableSnapshotKeys()
+    {
+        using var rsa=RSA.Create(2048);var tenant=Guid.NewGuid();var run=Guid.NewGuid();var result=Guid.NewGuid();
+        var post=new MatchingPost(Guid.NewGuid(),"SELL","Hộp giấy","Bao bì thực phẩm",new BizConnect.B2BNetworking.Domain.BusinessNeedTradeDetails(Quantity:500,UnitId:Guid.NewGuid()),"Cái");
+        var candidate=Company("Nhà cung cấp","Sản xuất bao bì") with {Posts=[post]};
+        var ai=new FakeAi(request=>request.RequestUri!.AbsolutePath.EndsWith("/explain",StringComparison.Ordinal)
+            ?new {explanation_text="Bài bán có sản phẩm liên quan đến nhu cầu mua.",duplicate=false}
+            :new {tenant_id=tenant,subject_type="NEED",external_subject_id=Need.ToString("D"),recommendation_run_id=run,recommendations=new[]{new {external_candidate_id="b2b:"+candidate.CompanyId,rank=1,score=0.8,score_kind="LEXICAL_FTS",recommendation_result_id=result}}});
+        var client=new AiB2BMatchingClient(new HttpClient(ai),Config(rsa),new MemorySyncStore());
+        var matching=Context(tenant,5,[candidate]);
+        await client.ExplainAsync(matching,candidate.CompanyId,Guid.NewGuid(),default);
+        await client.ExplainAsync(matching,candidate.CompanyId,Guid.NewGuid(),default);
+        var explanations=ai.Requests.Where(x=>x.Path.EndsWith("/explain",StringComparison.Ordinal)).ToArray();
+        Assert.Equal(explanations[0].Key,explanations[1].Key);Assert.StartsWith("explain:",explanations[0].Key);
+        using var body=JsonDocument.Parse(explanations[0].Body);
+        Assert.Contains("500 Cái",body.RootElement.GetProperty("matched_post_text").GetString());
+        Assert.Equal(1,ai.Count(HttpMethod.Put));
+        await client.ExplainAsync(matching with {Subject=matching.Subject with {Description="Nhu cầu mới",SubjectVersion=2}},candidate.CompanyId,Guid.NewGuid(),default);
+        Assert.NotEqual(explanations[0].Key,ai.Requests.Last().Key);
+    }
+
     private sealed class MemorySyncStore : IAiCandidateSyncStore
     {
         public Dictionary<Guid, Dictionary<Guid, AiCandidateSyncEntry>> Rows { get; } = [];
@@ -174,7 +195,7 @@ public sealed class AiMatchingClientTests
         }
     }
 
-    private sealed record Captured(HttpMethod Method, string Path, string Body, string Token, string? Correlation);
+    private sealed record Captured(HttpMethod Method, string Path, string Body, string Token, string? Correlation, string? Key);
 
     private sealed class FakeAi(Func<HttpRequestMessage, object?> rank, Func<Captured, bool>? fail = null) : HttpMessageHandler
     {
@@ -184,7 +205,8 @@ public sealed class AiMatchingClientTests
         {
             var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
             var captured = new Captured(request.Method, request.RequestUri!.AbsolutePath, body, request.Headers.Authorization!.Parameter!,
-                request.Headers.TryGetValues("X-Correlation-Id", out var values) ? values.Single() : null);
+                request.Headers.TryGetValues("X-Correlation-Id", out var values) ? values.Single() : null,
+                request.Headers.TryGetValues("Idempotency-Key", out var keys) ? keys.Single() : null);
             lock (Requests) Requests.Add(captured);
             if (fail?.Invoke(captured) == true)
                 return new(HttpStatusCode.Forbidden) { Content = new StringContent("{\"code\":\"AI_AUTH_CALLER_FORBIDDEN\"}", Encoding.UTF8, "application/json") };

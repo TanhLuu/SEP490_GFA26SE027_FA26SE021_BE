@@ -41,7 +41,11 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
     public async Task<RecommendationExplanationView> ExplainAsync(MatchingContext matching, Guid company, Guid clientRequestId, CancellationToken ct)
     {
         // Re-derive a current, tenant-scoped run; clients never supply AI result identities or subject text.
-        var ranked = await RecommendAsync(matching, ct, $"rank-explain:{clientRequestId:D}");
+        var candidate = matching.Candidates.SingleOrDefault(x => x.CompanyId == company) ?? throw new RequestFailure(404, "RECOMMENDATION_NOT_FOUND");
+        var related = MatchingEvidence.RelatedPost(MatchingText.Query(matching.Subject), matching.Subject.Classification, candidate.Posts);
+        // Stable per evidence snapshot; reopening the page does not spend another generation.
+        var snapshot = MatchingText.Hash($"trade-v3:{matching.TenantId:D}:{matching.Subject.SubjectId:D}:{company:D}:{matching.Subject.SubjectVersion}:{matching.CandidateSetVersion}:{MatchingText.Query(matching.Subject)}:{MatchingText.Profile(candidate)}");
+        var ranked = await RecommendAsync(matching, ct, $"rank-explain:{snapshot}");
         var item = ranked.Items.SingleOrDefault(x => x.CompanyId == company);
         if (item?.RecommendationResultId is not { } result || ranked.RecommendationRunId is not { } run)
             throw new RequestFailure(409, "RECOMMENDATION_CHANGED");
@@ -49,8 +53,8 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
         var answer = await SendAsync<ExplanationResponse>(HttpMethod.Post, root, token, "internal/ai/recommendations/explain", new
         {
             tenant_id = matching.TenantId, recommendation_run_id = run, recommendation_result_id = result,
-            subject_text = MatchingText.Query(matching.Subject)
-        }, ct, $"explain:{clientRequestId:D}");
+            subject_text = MatchingText.Query(matching.Subject), matched_post_text = MatchingEvidence.Text(related) ?? MatchingText.Limit(MatchingText.Profile(candidate), 8000)
+        }, ct, $"explain:{snapshot}");
         if (string.IsNullOrWhiteSpace(answer.ExplanationText) || answer.ExplanationText.Length > 8000)
             throw new RequestFailure(502, "AI_MATCHING_INVALID_RESPONSE");
         return new(answer.ExplanationText, answer.Duplicate);

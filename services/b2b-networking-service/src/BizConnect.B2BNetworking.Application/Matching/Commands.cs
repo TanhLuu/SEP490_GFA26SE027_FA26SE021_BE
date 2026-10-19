@@ -26,7 +26,7 @@ public static class MatchingResponseValidation
         {
             var company = allowed[x.CompanyId];
             return new CompanyRecommendationView(company.CompanyId, company.DisplayName, company.Description,
-                company.Industries, x.Rank, x.LexicalScore, x.ScoreKind);
+                company.Industries, x.Rank, x.LexicalScore, x.ScoreKind, MatchingEvidence.View(MatchingEvidence.RelatedPost(MatchingText.Query(original.Subject), original.Subject.Classification, company.Posts)));
         }).ToArray();
         // Uncontracted explanation text is deliberately not surfaced or used as a ranking input.
         return new(original.TenantId, original.Subject.SubjectType, original.Subject.SubjectId,

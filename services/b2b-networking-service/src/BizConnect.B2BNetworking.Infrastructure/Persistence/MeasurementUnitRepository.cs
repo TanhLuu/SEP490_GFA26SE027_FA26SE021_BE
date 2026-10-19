@@ -1,0 +1,36 @@
+using BizConnect.B2BNetworking.Application;
+using BizConnect.B2BNetworking.Application.BusinessNeeds;
+using BizConnect.B2BNetworking.Domain;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+namespace BizConnect.B2BNetworking.Infrastructure.Persistence;
+public sealed class MeasurementUnitRepository(B2BNetworkingDbContext db) : IMeasurementUnitRepository
+{
+    public async Task<PagedResult<MeasurementUnit>> ListAsync(string? search, bool? active, int page, int pageSize, CancellationToken ct)
+    {
+        var query = db.MeasurementUnits.AsNoTracking().AsQueryable();
+        if (active.HasValue) query = query.Where(x => x.IsActive == active);
+        if (!string.IsNullOrWhiteSpace(search)) { var term = search.Trim().ToLowerInvariant(); query = query.Where(x => x.Code.ToLower().Contains(term) || x.Name.ToLower().Contains(term)); }
+        return new(await query.OrderBy(x => x.Name).ThenBy(x => x.MeasurementUnitId).Skip(new Pagination(page, pageSize).Offset).Take(pageSize).ToListAsync(ct), page, pageSize, await query.CountAsync(ct));
+    }
+    public async Task<MeasurementUnit> SaveAsync(Guid? id, MeasurementUnitInput input, DateTimeOffset now, CancellationToken ct)
+    {
+        var item = id.HasValue ? await db.MeasurementUnits.SingleOrDefaultAsync(x => x.MeasurementUnitId == id, ct) ?? throw new RequestFailure(404, "MEASUREMENT_UNIT_NOT_FOUND") : MeasurementUnit.Create(input.Name, input.IsActive, now);
+        if (id.HasValue) item.Update(input.Name, input.IsActive, input.ExpectedVersion ?? -1, now); else db.MeasurementUnits.Add(item);
+        await SaveAsync(ct); return item;
+    }
+    public async Task DeleteAsync(Guid id, long version, CancellationToken ct)
+    {
+        var item = await db.MeasurementUnits.SingleOrDefaultAsync(x => x.MeasurementUnitId == id, ct) ?? throw new RequestFailure(404, "MEASUREMENT_UNIT_NOT_FOUND");
+        if (item.Version != version) throw new RequestFailure(409, "MEASUREMENT_UNIT_VERSION_CONFLICT");
+        if (await db.BusinessNeeds.AnyAsync(x => x.UnitId == id, ct)) throw new RequestFailure(409, "MEASUREMENT_UNIT_IN_USE");
+        db.MeasurementUnits.Remove(item); await SaveAsync(ct);
+    }
+    private async Task SaveAsync(CancellationToken ct)
+    {
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { throw new RequestFailure(409, "MEASUREMENT_UNIT_VERSION_CONFLICT"); }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }) { throw new RequestFailure(409, "MEASUREMENT_UNIT_SAVE_CONFLICT"); }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation }) { throw new RequestFailure(409, "MEASUREMENT_UNIT_IN_USE"); }
+    }
+}

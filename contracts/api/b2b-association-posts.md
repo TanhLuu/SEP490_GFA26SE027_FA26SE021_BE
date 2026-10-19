@@ -5,16 +5,16 @@ Luồng chính: Business đăng bài **Muốn Mua / Muốn Bán** → nhận g�
 ## Bài đăng và phạm vi
 
 - Gateway prefix: `/b2b-networking`. Các đường dẫn bên dưới là đường dẫn tại service.
-- Tạo/sửa bài: `/api/companies/{companyId}/b2b/needs`. Payload gồm `title`, `description`, `needType` (`BUY`/`SELL`), `associationScopeTenantIds`, thời gian hiệu lực tùy chọn. Sửa phải gửi `expectedVersion`.
+- Tạo/sửa bài: `/api/companies/{companyId}/b2b/needs`. Payload gồm `title`, `description`, `needType` (`BUY`/`SELL`), `associationScopeTenantIds`, thông tin giao dịch `trade` tùy chọn. Sửa phải gửi `expectedVersion`.
 - Bắt buộc chọn ít nhất một hiệp hội mà doanh nghiệp là hội viên ACTIVE. Bài đăng không có lựa chọn công khai, liên hiệp hội hoặc riêng tư; trường `visibility` đã bị loại bỏ và bị từ chối nếu vẫn gửi.
-- Danh sách/chi tiết để khám phá: `/api/tenants/{tenantId}/b2b/needs[/{businessNeedId}]`. BE kiểm tra bài ACTIVE, còn hiệu lực, có scope đúng hiệp hội, cả tác giả và người xem đều là doanh nghiệp ACTIVE với tư cách hội viên ACTIVE trong hiệp hội đó. Không biết ID là có quyền đọc.
+- Danh sách/chi tiết để khám phá: `/api/tenants/{tenantId}/b2b/needs[/{businessNeedId}]`. BE kiểm tra bài ACTIVE, có scope đúng hiệp hội, cả tác giả và người xem đều là doanh nghiệp ACTIVE với tư cách hội viên ACTIVE trong hiệp hội đó. Không biết ID là có quyền đọc.
 - Chủ bài xem được bản nháp và quản lý bài qua đường dẫn company của chính mình. Bài đã lưu trên Web/Mobile gửi thêm `tenantId` khi đọc `/saved-posts`, để danh sách khớp hiệp hội đang chọn. Lưu/bỏ lưu chỉ thuộc tài khoản hiện tại; mọi lần đọc kiểm tra lại quyền thấy bài.
-- Bài hết hạn bị ẩn ngay theo thời gian hiệu lực. Worker chạy mỗi phút chuyển ACTIVE → EXPIRED và ghi outbox trả hạn mức bài đang đăng.
+- Bài có bốn trạng thái DRAFT, ACTIVE, PAUSED, CLOSED. Không hẹn giờ hoặc tự hết hạn; chủ bài công bố, tạm ẩn hoặc đóng. Thời gian giao hàng chỉ là thông tin giao dịch; không quyết định hiển thị bài. Tạm ẩn/đóng vẫn trả hạn mức qua cơ chế hiện tại.
 
 ## Gợi ý
 
 - Gợi ý và nội dung đưa vào AI chỉ lấy trong hiệp hội tương ứng, không gồm tin nhắn, lịch hẹn hay tài liệu riêng.
-- Ưu tiên doanh nghiệp có bài ngược chiều BUY ↔ SELL còn hiệu lực trong cùng hiệp hội. Khi không có đối tác ngược chiều đủ điều kiện, dùng nhóm doanh nghiệp đủ điều kiện còn lại.
+- Ưu tiên doanh nghiệp có bài ngược chiều BUY ↔ SELL đang hoạt động trong cùng hiệp hội. Khi không có đối tác ngược chiều đủ điều kiện, dùng nhóm doanh nghiệp đủ điều kiện còn lại.
 - Loại tác giả, doanh nghiệp bị chặn và gợi ý đã ẩn. BE kiểm tra lại kết quả AI trước khi trả về và khi đọc danh sách đã lưu.
 - Giao diện hiển thị **thứ hạng**, không đổi điểm lexical/cosine thành phần trăm phù hợp hoặc cam kết thành công.
 - Danh sách lưu sẵn được worker cập nhật; thay đổi điều kiện ghép BUY/SELL dùng chung cách tính phiên bản với worker để tránh làm mới lặp lại khi dữ liệu không đổi.

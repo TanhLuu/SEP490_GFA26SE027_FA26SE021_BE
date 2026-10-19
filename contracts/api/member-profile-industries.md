@@ -16,13 +16,15 @@ Gateway prefix: `/company-membership`. All endpoints require the authenticated e
 
 - Existing GET `/api/industries?search=&page=1&pageSize=20` returns an array of ACTIVE catalog records only. Business clients show names and submit industry IDs internally.
 - SUPER_ADMIN only: GET `/api/admin/industries?search=&status=&page=1&pageSize=20` returns `{items:[Industry],page,pageSize,total}`; GET `/api/admin/industries/{id}` reads one record.
-- POST `/api/admin/industries`: `{code,name,parentIndustryId:null|UUID,status:"ACTIVE"|"INACTIVE"}`; returns 201 Industry.
+- POST `/api/admin/industries`: `{code,name,status:"ACTIVE"|"INACTIVE"}`; returns 201 Industry.
 - PUT `/api/admin/industries/{id}`: same body; code is immutable after creation. Status can be toggled both ways.
-- DELETE `/api/admin/industries/{id}`: 204 only when no CompanyIndustry references or children exist.
-- Industry = `{industryId,code,name,parentIndustryId,status}`. Code maximum 80, name maximum 200. Code trimmed/uppercased and unique ignoring case; ASCII letters/digits/underscore/hyphen/dot. Parent cycle rejected.
-- Errors: INDUSTRY_NOT_FOUND (404); INVALID_INDUSTRY/INVALID_STATUS/INDUSTRY_PARENT_CYCLE (400); INDUSTRY_CODE_EXISTS/INDUSTRY_CODE_IMMUTABLE/INDUSTRY_PARENT_INACTIVE/INDUSTRY_NOT_ACTIVE/INDUSTRY_IN_USE/INDUSTRY_HAS_CHILDREN (409).
+- DELETE `/api/admin/industries/{id}`: 204 only when no CompanyIndustry references exist.
+- Industry = `{industryId,code,name,status}`. Code maximum 80, name maximum 200. Code trimmed/uppercased and unique ignoring case; ASCII letters/digits/underscore/hyphen/dot. Catalog is flat: no parent/child relationship.
+- Errors: INDUSTRY_NOT_FOUND (404); INVALID_INDUSTRY/INVALID_STATUS (400); INDUSTRY_CODE_EXISTS/INDUSTRY_CODE_IMMUTABLE/INDUSTRY_NOT_ACTIVE/INDUSTRY_IN_USE (409).
 - Industry edits and company assignments serialize on a shared database advisory lock. Existing inactive links remain readable; only new assignments require ACTIVE. Edits advance linked Company versions so existing B2B/AI snapshot synchronization updates the catalog content.
 
 ## Schema
 
 Industry/CompanyIndustry tables are reused. A new migration removes only the retired MembershipContact table. Historical migrations stay intact. Back up existing contact data before applying; Dossier files, memberships, purchases and invoices are preserved. The later FlattenCompanyContactInformation migration moves CompanyContact EMAIL/PHONE/ADDRESS values into Company before dropping CompanyContact, ProductService and CompanyVisibilityPolicy.
+
+Migration FlattenIndustryCatalog removes only parent_industry_id and its self-reference/index. Existing industry IDs and company/B2B assignments are preserved; previous child records, if present, become independent catalog records. Retired parent fields are rejected in write requests.

@@ -39,7 +39,7 @@ public sealed class RecommendationReader(MatchingContextBuilder builder, IMatchi
         var pagination = new Pagination(q.Page, q.PageSize); _ = pagination.Offset;
         if (!await matching.EligibleAsync(q.TenantId, q.CompanyId, ct))
             throw new RequestFailure(403, "MATCHING_NEED_TENANT_SCOPE_REQUIRED");
-        var needs = await store.OwnScopedNeedsAsync(q.CompanyId, q.TenantId, clock.UtcNow, pagination, ct);
+        var needs = await store.OwnScopedNeedsAsync(q.CompanyId, q.TenantId, pagination, ct);
         var items = new List<NeedRecommendationsSummary>();
         foreach (var need in needs.Items)
         {
@@ -57,7 +57,7 @@ public sealed class RecommendationReader(MatchingContextBuilder builder, IMatchi
         NetworkingExecution.Owner(actor, q.CompanyId);
         if (q.TenantId == Guid.Empty) throw new RequestFailure(400, "MATCHING_TENANT_REQUIRED");
         if (!await matching.EligibleAsync(q.TenantId, q.CompanyId, ct)) return new(q.TenantId, 0, 0);
-        var needs = await store.OwnScopedNeedsAsync(q.CompanyId, q.TenantId, clock.UtcNow, new Pagination(1, MaxCountedNeeds), ct);
+        var needs = await store.OwnScopedNeedsAsync(q.CompanyId, q.TenantId, new Pagination(1, MaxCountedNeeds), ct);
         var total = 0; var withNew = 0;
         foreach (var need in needs.Items)
         {
@@ -96,10 +96,10 @@ public sealed class RecommendationReader(MatchingContextBuilder builder, IMatchi
     private async Task<StoredRecommendationsView> NeedViewAsync(BusinessNeed need, Guid tenant, int k, CancellationToken ct) =>
         await ViewAsync(RecommendationKey.Need, need.BusinessNeedId, tenant, await store.NeedSetAsync(need.BusinessNeedId, tenant, ct),
             await matching.ExcludedForNeedAsync(need.CompanyId, need.BusinessNeedId, ct),
-            await store.FeedbackAsync(need.BusinessNeedId, ct), k, ct);
+            await store.FeedbackAsync(need.BusinessNeedId, ct), k, ct, need);
 
     private async Task<StoredRecommendationsView> ViewAsync(string type, Guid subject, Guid tenant, StoredRecommendationSet? set,
-        IReadOnlySet<Guid> excluded, IReadOnlyDictionary<Guid, RecommendationFeedbackState>? feedback, int k, CancellationToken ct)
+        IReadOnlySet<Guid> excluded, IReadOnlyDictionary<Guid, RecommendationFeedbackState>? feedback, int k, CancellationToken ct, BusinessNeed need)
     {
         if (set is null) return new(tenant, type, subject, Method, Explanation, "PENDING", null, true, null, []);
         var ids = set.Items.Select(x => x.CompanyId).Where(x => !excluded.Contains(x)).ToArray();
@@ -114,7 +114,7 @@ public sealed class RecommendationReader(MatchingContextBuilder builder, IMatchi
                 var state = feedback is not null && feedback.TryGetValue(x.CompanyId, out var found) ? found : null;
                 return new StoredCompanyRecommendationView(company.CompanyId, company.DisplayName, company.Description,
                     company.Industries, index + 1, x.LexicalScore,
-                    state?.FirstRecommendedAt, state is not null && state.SeenAt is null, x.ScoreKind);
+                    state?.FirstRecommendedAt, state is not null && state.SeenAt is null, x.ScoreKind, MatchingEvidence.View(MatchingEvidence.RelatedPost(MatchingText.Query(MatchingEvidence.Subject(need)), need.NeedType, company.Posts)));
             }).ToArray();
         return new(tenant, type, subject, items.Any(x => x.ScoreKind == "EMBEDDING_COSINE") ? "SEMANTIC_EMBEDDING" : Method, "AVAILABLE", set.GeneratedAt is null ? "PENDING" : "READY", set.GeneratedAt,
             set.DirtySince is not null, set.LastErrorCode, items);

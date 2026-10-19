@@ -25,12 +25,18 @@ public sealed class IamAuthentication(IOptionsMonitor<AuthenticationSchemeOption
                 new Claim("cm_verified_email", account.EmailVerified ? "true" : "false") };
             return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name));
         }
-        catch (BusinessException error) when (error.Status == 401) { return AuthenticateResult.Fail("Invalid authentication."); }
+        catch (BusinessException error) { return AuthenticateResult.Fail(error.Message ?? "Invalid authentication."); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return AuthenticateResult.Fail("Invalid authentication."); }
     }
-    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+    protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
     {
+        if (Response.HasStarted) return;
         Response.Headers.WWWAuthenticate = "Bearer";
-        return Results.Problem(statusCode: 401, title: "UNAUTHORIZED", extensions: new Dictionary<string, object?> { ["code"] = "UNAUTHORIZED" }).ExecuteAsync(Context);
+        try
+        {
+            await Results.Problem(statusCode: 401, title: "UNAUTHORIZED", extensions: new Dictionary<string, object?> { ["code"] = "UNAUTHORIZED" }).ExecuteAsync(Context);
+        }
+        catch { }
     }
 }
 public sealed class BusinessActor(IHttpContextAccessor accessor, IIamIdentity iam) : IBusinessActor

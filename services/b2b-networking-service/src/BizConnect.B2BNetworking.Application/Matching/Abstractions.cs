@@ -39,11 +39,12 @@ public sealed record MatchingIndustry(Guid IndustryId, string IndustryName);
 public sealed record MatchingCompany(Guid CompanyId, string DisplayName, string Description, long SourceVersion,
     IReadOnlyList<MatchingIndustry> Industries,
     IReadOnlyList<MatchingPost>? Posts = null);
-public sealed record MatchingPost(Guid BusinessNeedId, string Direction, string Title, string Description);
+public sealed record MatchingPost(Guid BusinessNeedId, string Direction, string Title, string Description, Domain.BusinessNeedTradeDetails? Trade = null, string? UnitName = null);
+public sealed record RelatedBusinessPost(Guid BusinessNeedId, string Title, string Direction);
 /// <param name="SubjectVersion">BusinessNeed.Version: changes whenever the post changes.</param>
 public sealed record MatchingSubject(string SubjectType, Guid SubjectId, string Title, string Description,
-    string Classification, DateTimeOffset? ValidUntil,
-    long SubjectVersion = 0);
+    string Classification,
+    long SubjectVersion = 0, Domain.BusinessNeedTradeDetails? Trade = null, string? UnitName = null);
 /// <summary>
 /// One matching request. <paramref name="Candidates"/> are the members that may be recommended for this subject;
 /// <paramref name="Excluded"/> are other eligible members of the association that must not be recommended for it
@@ -78,7 +79,7 @@ public interface IMatchingContextRepository
     Task<IReadOnlySet<Guid>> ExcludedForNeedAsync(Guid owner, Guid need, CancellationToken ct);
 }
 public sealed record CompanyRecommendationView(Guid CompanyId, string DisplayName, string Description,
-    IReadOnlyList<MatchingIndustry> Industries, int Rank, double LexicalScore, string ScoreKind = "LEXICAL_FTS");
+    IReadOnlyList<MatchingIndustry> Industries, int Rank, double LexicalScore, string ScoreKind = "LEXICAL_FTS", RelatedBusinessPost? RelatedPost = null);
 public sealed record RecommendationsView(Guid TenantId, string SubjectType, Guid SubjectId, string RankingMethod,
     string ExplanationStatus, IReadOnlyList<CompanyRecommendationView> Items);
 
@@ -87,22 +88,23 @@ public static class MatchingText
 {
     public static string Profile(MatchingCompany company)
     {
-        var text = new StringBuilder(company.DisplayName).Append('\n').Append(company.Description);
-        foreach (var industry in company.Industries) text.Append('\n').Append(industry.IndustryName);
+        var text = new StringBuilder(company.DisplayName);
         foreach (var post in company.Posts ?? [])
-            text.Append('\n').Append(post.Direction).Append(": ").Append(post.Title).Append(": ").Append(post.Description);
+            text.Append('\n').Append(post.Direction).Append(": ").Append(post.Title).Append('\n').Append(post.Trade?.EvidenceText(post.UnitName)).Append(post.Description);
+        text.Append('\n').Append(company.Description);
+        foreach (var industry in company.Industries) text.Append('\n').Append(industry.IndustryName);
         return Limit(text.ToString(), 20000);
     }
 
     public static string Query(MatchingSubject subject)
     {
-        var text = new StringBuilder(subject.Title).Append('\n').Append(subject.Description);
-        text.Append('\n').Append(subject.Classification);
-        return Limit(text.ToString(), 4000);
+        var text = new StringBuilder(subject.Title).Append('\n').Append(subject.Classification).Append('\n');
+        text.Append(subject.Trade?.EvidenceText(subject.UnitName)).Append(subject.Description);
+        return Limit(text.ToString(), 8000);
     }
 
     /// <summary>Changes when the company's projected profile text changes.</summary>
-    public static string ProfileVersion(MatchingCompany company) => $"profile3.{company.SourceVersion}.{Hash(Profile(company))[..16]}";
+    public static string ProfileVersion(MatchingCompany company) => $"profile5.{company.SourceVersion}.{Hash(Profile(company))[..16]}";
 
     /// <summary>
     /// Identity of everything a subject's ranking depends on besides the subject itself: the association's eligible

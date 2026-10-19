@@ -12,6 +12,7 @@ namespace BizConnect.B2BNetworking.IntegrationTests;
 public sealed class IamContractFixture : HttpMessageHandler
 {
     public bool Unavailable { get; set; }
+    public bool MfaVerified { get; set; } = true;
     private sealed record Context(Guid Account, Guid Company, string Role, Guid? Tenant, bool StaffPermission);
     private static readonly string privateKey = RSA.Create(2048).ExportPkcs8PrivateKeyPem();
     public static readonly string PublicKey = Public();
@@ -41,6 +42,8 @@ public sealed class IamContractFixture : HttpMessageHandler
         if (!contexts.TryGetValue(token.Id, out var context)) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
         object? payload;
         if (request.RequestUri!.AbsolutePath == "/api/accounts/me") payload = new { accountId = context.Account, status = "ACTIVE", emailVerifiedAt = DateTimeOffset.UtcNow.AddDays(-1) };
+        else if (request.RequestUri.Query.Contains("scopeType=PLATFORM", StringComparison.Ordinal))
+            payload = new { scopeType = "PLATFORM", scopeId = (string?)null, roles = context.Role == "SUPER_ADMIN" ? new[] { new { code = "SUPER_ADMIN", type = "SYSTEM" } } : Array.Empty<object>(), permissions = Array.Empty<string>(), mfaVerified = MfaVerified };
         else if (request.RequestUri.AbsolutePath.EndsWith("company-access", StringComparison.Ordinal))
         {
             if (context.Role != "BUSINESS_OWNER") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
@@ -51,7 +54,7 @@ public sealed class IamContractFixture : HttpMessageHandler
             var selected = request.RequestUri.Query.Split("scopeId=").Last();
             payload = Guid.TryParse(selected, out var tenant) && tenant == context.Tenant && context.Role != "BUSINESS_OWNER"
                 ? Scope("TENANT", tenant, context.Role, context.StaffPermission)
-                : new { scopeType = "TENANT", scopeId = Guid.TryParse(selected, out var parsed) ? parsed : Guid.Empty, roles = Array.Empty<object>(), permissions = Array.Empty<string>(), mfaVerified = true };
+                : new { scopeType = "TENANT", scopeId = Guid.TryParse(selected, out var parsed) ? parsed : Guid.Empty, roles = Array.Empty<object>(), permissions = Array.Empty<string>(), mfaVerified = MfaVerified };
         }
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(payload), System.Text.Encoding.UTF8, "application/json") });
     }

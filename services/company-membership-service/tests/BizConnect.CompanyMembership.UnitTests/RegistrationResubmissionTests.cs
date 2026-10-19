@@ -42,11 +42,12 @@ public sealed class RegistrationResubmissionTests
         {
             Registration = new() { RegistrationId = Guid.NewGuid(), CompanyId = Company.CompanyId, ApplicantAccountId = Actor.AccountId,
                 Status = status, SubmittedAt = ReturnedAt.AddDays(-1), DecisionReason = "Missing evidence", ReviewedAt = ReturnedAt };
+            Store.Add(new RegistrationDocumentType { DocumentTypeId = Guid.NewGuid(), Code = "BUSINESS_REGISTRATION_CERTIFICATE", Name = "Giấy chứng nhận đăng ký doanh nghiệp", IsRequired = true, Status = ActiveStatus.ACTIVE });
             Store.Add(Company); Store.Add(Registration);
             Store.Add(new BusinessRegistrationHistory { RegistrationId = Registration.RegistrationId, ToStatus = status,
                 ChangedAt = ReturnedAt, Reason = "Missing evidence" });
             Store.Add(new BusinessRegistrationDocument { RegistrationId = Registration.RegistrationId,
-                DocumentType = DocumentEvidence.RequiredLegalType, UploadedAt = ReturnedAt.AddDays(-1), FileName = "original.pdf" });
+                DocumentType = "BUSINESS_REGISTRATION_CERTIFICATE", UploadedAt = ReturnedAt.AddDays(-1), FileName = "original.pdf" });
             Service = new(Store, Actor, new Clock(), Storage);
         }
         public RegistrationInput Input(string name = "Business") => new() { TaxId = Company.TaxId, LegalName = Company.LegalName,
@@ -139,6 +140,7 @@ public sealed class RegistrationResubmissionTests
     public async Task NewEvidenceAllowsResubmission_ButOldRoundEvidenceCannotSatisfyNewReturn()
     {
         var s = new Scenario(BusinessRegistrationStatus.REJECTED);
+        s.Store.Add(new RegistrationDocumentType { DocumentTypeId=Guid.NewGuid(), Code="CORRECTION", Name="Giấy tờ bổ sung", Status=ActiveStatus.ACTIVE });
         await s.Service.AddDocumentAsync(s.Registration.RegistrationId, new DocumentInput { Version = 0,
             DocumentType = "CORRECTION", FileName = "correction.pdf" }, default);
         await s.Resubmit();
@@ -159,7 +161,7 @@ public sealed class RegistrationResubmissionTests
             BusinessRegistrationStatus.APPROVED, new ReviewCommand { Version = 0 }, true, false, default))).Code);
         await s.Service.EditAsync(s.Registration.RegistrationId, s.Input("New"), default);
         s.Store.Entities.RemoveAll(x => x is BusinessRegistrationDocument);
-        Assert.Equal("BUSINESS_REGISTRATION_CERTIFICATE_REQUIRED", (await Assert.ThrowsAsync<BusinessException>(s.Resubmit)).Code);
+        Assert.Equal("REGISTRATION_DOCUMENTS_REQUIRED", (await Assert.ThrowsAsync<BusinessException>(s.Resubmit)).Code);
         s.Registration.Status = BusinessRegistrationStatus.UNDER_REVIEW;
         Assert.Equal("REASON_REQUIRED", (await Assert.ThrowsAsync<BusinessException>(() => s.Service.TransitionAsync(s.Registration.RegistrationId,
             BusinessRegistrationStatus.NEED_MORE_INFO, new ReviewCommand { Version = 0, Reason = " " }, true, false, default))).Code);
@@ -206,9 +208,9 @@ public sealed class RegistrationResubmissionTests
         Assert.Empty(s.Store.Entities.OfType<BusinessRegistrationDocument>());
         Assert.Equal(["old-file"], s.Storage.Deleted);
         Assert.Equal(ReturnedAt.AddMinutes(1), s.Registration.UpdatedAt);
-        Assert.Equal("BUSINESS_REGISTRATION_CERTIFICATE_REQUIRED", (await Assert.ThrowsAsync<BusinessException>(s.Resubmit)).Code);
+        Assert.Equal("REGISTRATION_DOCUMENTS_REQUIRED", (await Assert.ThrowsAsync<BusinessException>(s.Resubmit)).Code);
         await s.Service.AddDocumentAsync(s.Registration.RegistrationId, new DocumentInput { Version = 0,
-            DocumentType = DocumentEvidence.RequiredLegalType, FileName = "replacement.pdf", ObjectKey = "new-file" }, default);
+            DocumentType = "BUSINESS_REGISTRATION_CERTIFICATE", FileName = "replacement.pdf", ObjectKey = "new-file" }, default);
         Assert.Equal(BusinessRegistrationStatus.SUBMITTED, (await s.Resubmit()).Registration.Status);
     }
 
@@ -415,6 +417,22 @@ public sealed class RegistrationResubmissionTests
         Assert.Equal("REGISTRATION_ACCOUNT_CONFLICT", error.Code);
         Assert.Equal(from, s.Registration.Status);
         Assert.Empty(s.Store.Entities.OfType<OutboxMessage>());
+    }
+
+    [Fact] public async Task SubmitAndResubmitRequireEveryConfiguredTypeAndReturnMissingNamesInTheView() {
+        var s=new Scenario(BusinessRegistrationStatus.DRAFT);
+        var extra=new RegistrationDocumentType{DocumentTypeId=Guid.NewGuid(),Code="NEW_REQUIRED",Name="Giấy phép bắt buộc mới",Status=ActiveStatus.ACTIVE,IsRequired=true};s.Store.Add(extra);
+        var view=await s.Service.GetAsync(s.Registration.RegistrationId,false,default);
+        Assert.False(view.DocumentChecklist!.IsComplete);Assert.Equal(extra.Name,Assert.Single(view.DocumentChecklist.MissingTypes).Name);
+        Assert.Equal("REGISTRATION_DOCUMENTS_REQUIRED",(await Assert.ThrowsAsync<BusinessException>(()=>s.Service.TransitionAsync(s.Registration.RegistrationId,BusinessRegistrationStatus.SUBMITTED,new(){Version=0},false,false,default))).Code);
+        Assert.Equal(BusinessRegistrationStatus.DRAFT,s.Registration.Status);
+        await s.Service.AddDocumentAsync(s.Registration.RegistrationId,new(){Version=0,DocumentType=extra.Code,FileName="extra.pdf"},default);
+        Assert.True((await s.Service.GetAsync(s.Registration.RegistrationId,false,default)).DocumentChecklist!.IsComplete);
+        await s.Service.TransitionAsync(s.Registration.RegistrationId,BusinessRegistrationStatus.SUBMITTED,new(){Version=s.Registration.Version},false,false,default);
+        s.Registration.Status=BusinessRegistrationStatus.NEED_MORE_INFO;
+        s.Store.Add(new BusinessRegistrationHistory{RegistrationId=s.Registration.RegistrationId,ToStatus=BusinessRegistrationStatus.NEED_MORE_INFO,ChangedAt=ReturnedAt});
+        s.Store.Entities.RemoveAll(x=>x is BusinessRegistrationDocument doc&&doc.DocumentType==extra.Code);
+        Assert.Equal("REGISTRATION_DOCUMENTS_REQUIRED",(await Assert.ThrowsAsync<BusinessException>(s.Resubmit)).Code);
     }
 
     private sealed class MemoryStore : ICompanyStore

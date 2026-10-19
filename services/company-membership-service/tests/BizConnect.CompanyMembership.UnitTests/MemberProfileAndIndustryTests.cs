@@ -30,8 +30,8 @@ public sealed class MemberProfileAndIndustryTests
         });
         Assert.Equal(403, error.Status); Assert.Equal(0, store.Reads); Assert.Empty(store.Rows);
     }
-    private static IndustryCatalogInput Input(string code = "TECH", string name = "Technology", ActiveStatus status = ActiveStatus.ACTIVE, Guid? parent = null) =>
-        new() { Code = code, Name = name, Status = status, ParentIndustryId = parent };
+    private static IndustryCatalogInput Input(string code = "TECH", string name = "Technology", ActiveStatus status = ActiveStatus.ACTIVE) =>
+        new() { Code = code, Name = name, Status = status };
 
     [Fact]
     public async Task CatalogNormalizesRejectsDuplicatesAndCanReactivate()
@@ -57,15 +57,13 @@ public sealed class MemberProfileAndIndustryTests
         Assert.Single(store.Rows.OfType<CompanyIndustry>());
     }
     [Fact]
-    public async Task ParentCyclesMissingParentAndDeletionOfParentAreRejected()
+    public async Task IndustriesAreIndependentAndRetiredParentInputIsRejected()
     {
-        var parent = await Catalog.SaveAsync(null, Input(), default);
-        var child = await Catalog.SaveAsync(null, Input("CHILD", parent: parent.IndustryId), default);
-        Assert.Equal("INDUSTRY_PARENT_CYCLE", (await Assert.ThrowsAsync<BusinessException>(() => Catalog.SaveAsync(parent.IndustryId, Input(parent: child.IndustryId), default))).Code);
-        Assert.Equal("INDUSTRY_HAS_CHILDREN", (await Assert.ThrowsAsync<BusinessException>(() => Catalog.DeleteAsync(parent.IndustryId, default))).Code);
-        Assert.Equal("INDUSTRY_NOT_FOUND", (await Assert.ThrowsAsync<BusinessException>(() => Catalog.SaveAsync(null, Input("NEW", parent: Guid.NewGuid()), default))).Code);
-        await Catalog.SaveAsync(parent.IndustryId, Input(status: ActiveStatus.INACTIVE), default);
-        Assert.Equal("INDUSTRY_PARENT_INACTIVE", (await Assert.ThrowsAsync<BusinessException>(() => Catalog.SaveAsync(null, Input("NEW", parent: parent.IndustryId), default))).Code);
+        var first=await Catalog.SaveAsync(null,Input(),default);
+        var second=await Catalog.SaveAsync(null,Input("RETAIL","Thương mại"),default);
+        await Catalog.DeleteAsync(first.IndustryId,default);
+        Assert.Equal(second.IndustryId,Assert.Single((await Catalog.ListAsync(null,null,1,20,default)).Items).IndustryId);
+        Assert.Throws<System.Text.Json.JsonException>(()=>System.Text.Json.JsonSerializer.Deserialize<IndustryCatalogInput>("{\"ParentIndustryId\":\""+second.IndustryId+"\"}"));
     }
     [Fact]
     public async Task InactiveIndustryCannotBeNewlyAssignedButExistingLinkRemainsEditable()
@@ -99,7 +97,8 @@ public sealed class MemberProfileAndIndustryTests
         var member = new Membership { MembershipId = Guid.NewGuid(), TenantId = actor.Tenant, CompanyId = Guid.NewGuid(), SourceType = source };
         var company = new Company { Address = "Registered address", Email = "private@example.test", Phone = "0901234567", CompanyId = member.CompanyId, LegalName = "Legal", DisplayName = "Company", TaxId = "0123456789" };
         var registration = new BusinessRegistration { RegistrationId = Guid.NewGuid(), CompanyId = company.CompanyId, Status = BusinessRegistrationStatus.APPROVED, ReviewedAt = DateTimeOffset.UtcNow };
-        var doc = new BusinessRegistrationDocument { DocumentId = Guid.NewGuid(), RegistrationId = registration.RegistrationId, FileName = "legal.pdf", ContentType = "application/pdf" };
+        store.Rows.Add(new RegistrationDocumentType { DocumentTypeId = Guid.NewGuid(), Code = "BUSINESS_REGISTRATION_CERTIFICATE", Name = "Giấy chứng nhận đăng ký doanh nghiệp", IsRequired = true, Status = ActiveStatus.ACTIVE });
+        var doc = new BusinessRegistrationDocument { DocumentType = "BUSINESS_REGISTRATION_CERTIFICATE", DocumentId = Guid.NewGuid(), RegistrationId = registration.RegistrationId, FileName = "legal.pdf", ContentType = "application/pdf" };
         store.Rows.AddRange([member, company, registration, doc,
             new BusinessRegistration { RegistrationId = Guid.NewGuid(), CompanyId = company.CompanyId, Status = BusinessRegistrationStatus.REJECTED, ReviewedAt = DateTimeOffset.UtcNow.AddHours(1) }]);
         var owners = new Owners(company.CompanyId); var files = new Files();

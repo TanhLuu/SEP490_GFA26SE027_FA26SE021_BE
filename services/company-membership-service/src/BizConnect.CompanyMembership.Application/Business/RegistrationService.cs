@@ -81,7 +81,7 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
             return await ViewAsync(registration, company, ct);
         }, ct);
     public async Task<RegistrationView> TransitionAsync(Guid id, BusinessRegistrationStatus target, ReviewCommand input,
-        bool admin, bool resubmit, CancellationToken ct) => await store.TransactionAsync(async () =>
+        bool admin, bool resubmit, CancellationToken ct) => await store.SerializedAsync(DocumentTypeCatalogService.LockId, async () =>
     {
         var registration = await LoadAsync(id, admin, ct);
         Rules.Version(registration.Version, input.Version);
@@ -149,17 +149,18 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
         await LoadAsync(id, admin, ct);
         return (await store.ListAsync<BusinessRegistrationHistory>(x => x.RegistrationId == id, ct)).OrderBy(x => x.ChangedAt).ThenBy(x => x.HistoryId).ToArray();
     }
-    public async Task<IReadOnlyList<BusinessRegistrationDocument>> DocumentsAsync(Guid id, bool admin, CancellationToken ct)
+    public async Task<IReadOnlyList<RegistrationDocumentView>> DocumentsAsync(Guid id, bool admin, CancellationToken ct)
     {
         await LoadAsync(id, admin, ct);
-        return await store.ListAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id, ct);
+        return await RegistrationDocumentViews.ReadAsync(store, id, ct);
     }
     public async Task<BusinessRegistrationDocument> AddDocumentAsync(Guid id, DocumentInput input, CancellationToken ct) =>
-        await store.TransactionAsync(async () =>
+        await store.SerializedAsync(DocumentTypeCatalogService.LockId, async () =>
         {
             var registration = await LoadAsync(id, false, ct);
             Rules.Version(registration.Version, input.Version);
             Rules.Require(Rules.Editable(registration.Status), 409, "REGISTRATION_NOT_EDITABLE");
+            await DocumentTypeCatalogService.RequireActiveAsync(store, input.DocumentType, ct);
             await storage.ReadAsync("registration", id, input.ObjectKey, input.ChecksumSha256, input.FileName, ct);
             var document = new BusinessRegistrationDocument { DocumentId = Guid.NewGuid(), RegistrationId = id,
                 DocumentType = input.DocumentType, FileName = input.FileName, ObjectKey = input.ObjectKey,
@@ -172,6 +173,7 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
         var registration = await LoadAsync(id, false, ct); Rules.Version(registration.Version, version);
         Rules.Require(Rules.Editable(registration.Status), 409, "REGISTRATION_NOT_EDITABLE");
         Rules.Require(!string.IsNullOrWhiteSpace(documentType) && documentType.Length <= 80 && !string.IsNullOrWhiteSpace(fileName) && fileName.Length <= 255, 400, "INVALID_DOCUMENT_METADATA");
+        await DocumentTypeCatalogService.RequireActiveAsync(store, documentType, ct);
         var stored = await storage.PutAsync("registration", id, content, contentType, ct);
         try { return await AddDocumentAsync(id, new DocumentInput { Version = version, DocumentType = documentType,
             FileName = Path.GetFileName(fileName.Replace('\\', '/')), ObjectKey = stored.ObjectKey, ContentType = stored.ContentType, ChecksumSha256 = stored.ChecksumSha256 }, ct); }
@@ -210,7 +212,8 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
         var links = await store.ListAsync<CompanyIndustry>(x => x.CompanyId == company.CompanyId, ct);
         var ids = links.Select(x => x.IndustryId).ToArray();
         var industries = await store.ListAsync<Industry>(x => ids.Contains(x.IndustryId), ct);
-        return new(registration, company, industries.OrderBy(x => x.Name).Select(x => new IndustryView(x.IndustryId, x.Code, x.Name)).ToArray());
+        return new(registration, company, industries.OrderBy(x => x.Name).Select(x => new IndustryView(x.IndustryId, x.Code, x.Name)).ToArray(),
+            registration.Status == BusinessRegistrationStatus.APPROVED ? null : await DocumentEvidence.ChecklistAsync(store, registration.RegistrationId, ct));
     }
     private async Task<bool> ApplyIndustriesAsync(Guid companyId, Guid[]? ids, CancellationToken ct)
     {

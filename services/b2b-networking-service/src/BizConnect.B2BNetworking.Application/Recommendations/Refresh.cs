@@ -19,7 +19,7 @@ public sealed class RecommendationRefresher(IRecommendationRepository store, Mat
             await workflow.SystemNeedAsync(key.SubjectId, key.TenantId, ct);
             return true;
         }
-        // Not found, closed, expired, out of scope or owner no longer a member: nothing to recommend.
+        // Not found, closed, out of scope or owner no longer a member: nothing to recommend.
         catch (RequestFailure e) when (e.Status is >= 400 and < 500) { await store.DeleteAsync(key, ct); return true; }
         catch (RequestFailure e) { await store.FailAsync(key, e.Code, clock.UtcNow, ct); return true; }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
@@ -43,7 +43,7 @@ public sealed class RecommendationMaintenance(IRecommendationRepository store, I
         var members = new Dictionary<Guid, IReadOnlySet<Guid>>();
         async Task<bool> EligibleAsync(RecommendationKey key, RecommendationSubjectState subject)
         {
-            if (!MatchingPolicy.NeedEffective(subject.Status, subject.ValidFrom, subject.ValidUntil, now) ||
+            if (subject.Status != "ACTIVE" || subject.ExpiresAt is null || subject.ExpiresAt <= now ||
                 subject.OwnerCompanyId is not { } owner) return false;
             if (!members.TryGetValue(key.TenantId, out var active)) members[key.TenantId] = active = await store.ActiveMembersAsync(key.TenantId, ct);
             return active.Contains(owner);

@@ -58,6 +58,7 @@ class ExplanationBody(TenantBody):
     recommendation_run_id: UUID
     recommendation_result_id: UUID
     subject_text: str = Field(min_length=1, max_length=24000, repr=False)
+    matched_post_text: str | None = Field(default=None, min_length=1, max_length=8000, repr=False)
 
 
 class RetrievalBody(TenantBody):

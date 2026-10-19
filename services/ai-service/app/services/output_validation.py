@@ -77,6 +77,18 @@ def looks_vietnamese(text: str) -> bool:
 
 
 @dataclass(frozen=True)
+class RecommendationExplanationOutputValidator:
+    max_chars: int
+    failure_code: ErrorCode = ErrorCode.EXPLANATION_INVALID_RESPONSE
+
+    def validate(self, content: str) -> str:
+        value = PlainTextOutputValidator(self.max_chars, self.failure_code).validate(content)
+        if not looks_vietnamese(value):
+            raise ExecutionError(self.failure_code)
+        return value
+
+
+@dataclass(frozen=True)
 class EngagementAnalysisOutputValidator:
     max_chars: int
     failure_code: ErrorCode = ErrorCode.ENGAGEMENT_INVALID_RESPONSE

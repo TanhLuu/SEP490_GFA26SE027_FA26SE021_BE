@@ -215,15 +215,15 @@ internal sealed class MatchingPolicies
     internal static async Task AssertMaintenanceAsync()
     {
         var owner = Guid.NewGuid(); var tenant = Guid.NewGuid();
-        var need = Need(owner, tenant); need.Activate(0, Now);
+        var need = Need(owner, tenant); need.Activate(0, Now, 30);
         var seller = Candidate(Guid.NewGuid()) with { Posts = [new(Guid.NewGuid(), "SELL", "Equipment", "Supply")] };
         var buyer = Candidate(Guid.NewGuid()) with { Posts = [new(Guid.NewGuid(), "BUY", "Equipment", "Demand")] };
         var repository = new Repository { Need = need, Candidates = [Candidate(owner), seller, buyer] };
         var limits = new MatchingLimits();
-        var context = await new MatchingContextBuilder(repository, new Actor(owner), new Clock(), limits).SystemNeedAsync(need.BusinessNeedId, tenant, null, default);
+        var context = await new MatchingContextBuilder(repository, new Actor(owner), limits, new Clock()).SystemNeedAsync(need.BusinessNeedId, tenant, null, default);
         Assert.Equal(seller.CompanyId, Assert.Single(context.Candidates).CompanyId);
         var store = new Store { VersionStates = [new(new("NEED", need.BusinessNeedId, tenant), false, need.Version,
-            context.CandidateSetVersion, Now, new(owner, "ACTIVE", null, null, need.Version, "BUY"))] };
+            context.CandidateSetVersion, Now, new(owner, "ACTIVE", need.Version, "BUY", need.ExpiresAt))] };
         var maintenance = new RecommendationMaintenance(store, repository, limits, new Clock(), new());
         Assert.Equal(0, (await maintenance.SweepAsync(default)).MarkedDirty);
         repository.Candidates = [Candidate(owner), seller with { Posts = [] }, buyer];
@@ -235,7 +235,7 @@ internal sealed class MatchingPolicies
         {
             var company = Guid.NewGuid(); var tenant = Guid.NewGuid();
             {
-                var need = Need(company, tenant); need.Activate(0, Now);
+                var need = Need(company, tenant); need.Activate(0, Now, 30);
                 MatchingPolicy.Need(need, tenant, true, Now);
                 Assert.Throws<RequestFailure>(() => MatchingPolicy.Need(need, Guid.NewGuid(), true, Now));
                 Assert.Throws<RequestFailure>(() => MatchingPolicy.Need(need, tenant, false, Now));
@@ -269,9 +269,9 @@ internal sealed class MatchingPolicies
         }
         // Recommendation Workflow: Single Attempt, Only A Validated Result Is Stored, Cancellation Preserved
         {
-            var company = Guid.NewGuid(); var tenant = Guid.NewGuid(); var need = Need(company, tenant); need.Activate(0, Now);
+            var company = Guid.NewGuid(); var tenant = Guid.NewGuid(); var need = Need(company, tenant); need.Activate(0, Now, 30);
             var repo = new Repository { Need = need }; var client = new Client(); var store = new Store();
-            var workflow = new MatchingWorkflow(new(repo, new Actor(company), new Clock(), new()), client, new(),
+            var workflow = new MatchingWorkflow(new(repo, new Actor(company), new(), new Clock()), client, new(),
                 store, new Clock(), Microsoft.Extensions.Logging.Abstractions.NullLogger<MatchingWorkflow>.Instance);
             await workflow.NeedAsync(new(company, need.BusinessNeedId, tenant), default); Assert.Equal(1, client.Calls);
             var saved = Assert.Single(store.Saved);
@@ -291,7 +291,7 @@ internal sealed class MatchingPolicies
         BusinessNeed.Create(company, Guid.NewGuid(), new("Need", "Allowed subject", "BUY"), [tenant], Now);
     private static MatchingCompany Candidate(Guid id) => new(id, "Company", "Allowed description", 1, [], []);
     private static MatchingContext Context(params Guid[] companies) =>
-        new(Guid.NewGuid(), new("NEED", Guid.NewGuid(), "Title", "Description", "BUY", null), 10, companies.Select(Candidate).ToArray());
+        new(Guid.NewGuid(), new("NEED", Guid.NewGuid(), "Title", "Description", "BUY"), 10, companies.Select(Candidate).ToArray());
 
     private sealed class Clock : IClock { public DateTimeOffset UtcNow => Now; }
     private sealed class Actor(Guid company) : ICurrentActor
@@ -336,7 +336,7 @@ internal sealed class MatchingPolicies
         public Task<IReadOnlySet<Guid>> ActiveMembersAsync(Guid tenant, CancellationToken ct) => Task.FromResult<IReadOnlySet<Guid>>(VersionStates.Select(x => x.Subject!.OwnerCompanyId!.Value).ToHashSet());
         public Task<IReadOnlyDictionary<Guid, RecommendationFeedbackState>> FeedbackAsync(Guid need, CancellationToken ct) => throw new NotSupportedException();
         public Task SetDismissedAsync(Guid need, Guid company, bool dismissed, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task<PagedResult<BusinessNeed>> OwnScopedNeedsAsync(Guid company, Guid tenant, DateTimeOffset now, Pagination page, CancellationToken ct) =>
+        public Task<PagedResult<BusinessNeed>> OwnScopedNeedsAsync(Guid company, Guid tenant, Pagination page, CancellationToken ct) =>
             throw new NotSupportedException();
     }
     private sealed class Client : IB2BMatchingAiClient

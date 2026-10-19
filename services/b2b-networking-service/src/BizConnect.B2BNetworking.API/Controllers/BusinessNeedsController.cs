@@ -9,20 +9,33 @@ using Microsoft.AspNetCore.Mvc;
 namespace BizConnect.B2BNetworking.API.Controllers;
 
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
+public sealed record BusinessNeedTradeInput(decimal? Price = null, string PriceBasis = "TOTAL",
+    decimal? Quantity = null, Guid? UnitId = null, string? Location = null,
+    DateTimeOffset? RequiredFrom = null, DateTimeOffset? RequiredUntil = null)
+{
+    public BusinessNeedTradeDetails ToDetails() => new(Price, PriceBasis, Quantity, UnitId, Location, RequiredFrom, RequiredUntil);
+}
+
+[System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record BusinessNeedInput(
     [Required] string Title, [Required] string Description, [Required] string NeedType,
-    DateTimeOffset? ValidFrom = null, DateTimeOffset? ValidUntil = null, IReadOnlyCollection<Guid>? AssociationScopeTenantIds = null)
+    IReadOnlyCollection<Guid>? AssociationScopeTenantIds = null, BusinessNeedTradeInput? Trade = null, DateTimeOffset? ExpiresAt = null)
 {
-    public BusinessNeedDetails ToDetails() => new(Title, Description, NeedType, ValidFrom, ValidUntil);
+    public BusinessNeedDetails ToDetails() => new(Title, Description, NeedType, Trade?.ToDetails());
 }
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record UpdateBusinessNeedInput(
     [Required] string Title, [Required] string Description, [Required] string NeedType,
     [Required, Range(0, long.MaxValue)] long? ExpectedVersion,
-    DateTimeOffset? ValidFrom = null, DateTimeOffset? ValidUntil = null, IReadOnlyCollection<Guid>? AssociationScopeTenantIds = null)
+    IReadOnlyCollection<Guid>? AssociationScopeTenantIds = null, BusinessNeedTradeInput? Trade = null)
 {
-    public BusinessNeedDetails ToDetails() => new(Title, Description, NeedType, ValidFrom, ValidUntil);
+    private DateTimeOffset? expiresAt;
+    [System.Text.Json.Serialization.JsonIgnore] public bool HasExpiresAt { get; private set; }
+    public DateTimeOffset? ExpiresAt { get => expiresAt; init { expiresAt = value; HasExpiresAt = true; } }
+    public BusinessNeedDetails ToDetails() => new(Title, Description, NeedType, Trade?.ToDetails());
 }
+[System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
+public sealed record BusinessNeedExpiryInput([Required, Range(0, long.MaxValue)] long? ExpectedVersion, DateTimeOffset? ExpiresAt = null);
 public sealed record BusinessNeedVersionInput([Required, Range(0, long.MaxValue)] long? ExpectedVersion);
 
 [ApiController]
@@ -39,13 +52,16 @@ public sealed class BusinessNeedsController(ISender sender) : ControllerBase
     [ProducesResponseType(typeof(BusinessNeedView), 201)]
     public async Task<ActionResult<BusinessNeedView>> Create(Guid companyId, BusinessNeedInput input, CancellationToken ct)
     {
-        var need = await sender.Send(new CreateBusinessNeedCommand(companyId, input.ToDetails(), input.AssociationScopeTenantIds ?? []), ct);
+        var need = await sender.Send(new CreateBusinessNeedCommand(companyId, input.ToDetails(), input.AssociationScopeTenantIds ?? [], input.ExpiresAt), ct);
         return CreatedAtAction(nameof(Get), new { companyId, businessNeedId = need.BusinessNeedId }, need);
     }
     [HttpPut("{businessNeedId:guid}")]
     [ProducesResponseType(typeof(BusinessNeedView), 200)]
     public Task<BusinessNeedView> Update(Guid companyId, Guid businessNeedId, UpdateBusinessNeedInput input, CancellationToken ct) =>
-        sender.Send(new UpdateBusinessNeedCommand(companyId, businessNeedId, input.ToDetails(), input.AssociationScopeTenantIds ?? [], input.ExpectedVersion!.Value), ct);
+        sender.Send(new UpdateBusinessNeedCommand(companyId, businessNeedId, input.ToDetails(), input.AssociationScopeTenantIds ?? [], input.ExpectedVersion!.Value, input.ExpiresAt, input.HasExpiresAt), ct);
+    [HttpPut("{businessNeedId:guid}/display-expiry")]
+    public Task<BusinessNeedView> ChangeExpiry(Guid companyId, Guid businessNeedId, BusinessNeedExpiryInput input, CancellationToken ct) =>
+        sender.Send(new ChangeBusinessNeedExpiryCommand(companyId, businessNeedId, input.ExpectedVersion!.Value, input.ExpiresAt), ct);
     [HttpPost("{businessNeedId:guid}/activate")]
     public Task<BusinessNeedView> Activate(Guid companyId, Guid businessNeedId, BusinessNeedVersionInput input, CancellationToken ct) =>
         sender.Send(new ActivateBusinessNeedCommand(companyId, businessNeedId, input.ExpectedVersion!.Value), ct);

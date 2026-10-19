@@ -3,9 +3,8 @@ using BizConnect.CompanyMembership.Domain.Enums;
 
 namespace BizConnect.CompanyMembership.Application.Business;
 
-public sealed record ApprovedBusinessDocument(Guid DocumentId, string DocumentType, string FileName, string ContentType, DateTimeOffset UploadedAt);
 public sealed record ApprovedBusinessRegistration(Guid RegistrationId, BusinessRegistrationStatus Status, DateTimeOffset? ReviewedAt,
-    IReadOnlyList<ApprovedBusinessDocument> Documents);
+    IReadOnlyList<RegistrationDocumentView> Documents);
 
 public static class ApprovedBusinessProfile
 {
@@ -20,8 +19,7 @@ public static class ApprovedBusinessProfile
     {
         var registration = await FindAsync(store, companyId, ct);
         if (registration is null) return null;
-        var documents = await store.ListAsync<BusinessRegistrationDocument>(x => x.RegistrationId == registration.RegistrationId, ct);
         return new(registration.RegistrationId, registration.Status, registration.ReviewedAt,
-            documents.OrderBy(x => x.UploadedAt).Select(x => new ApprovedBusinessDocument(x.DocumentId, x.DocumentType, x.FileName, x.ContentType, x.UploadedAt)).ToArray());
+            await RegistrationDocumentViews.ReadAsync(store, registration.RegistrationId, ct));
     }
 }

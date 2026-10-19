@@ -57,7 +57,7 @@ public sealed class MatchingTests
         Assert.Equal(new[] { s.Candidate, stale }.Order(), context.Candidates.Select(c => c.CompanyId).Order());
         var item = Assert.Single(response.Items);
         Assert.Equal(s.Candidate, item.CompanyId); Assert.Equal(4, item.Rank); Assert.Equal(0.25, item.LexicalScore);
-        Assert.Equal("DEFERRED", response.ExplanationStatus); Assert.DoesNotContain("Override", JsonSerializer.Serialize(response));
+        Assert.Equal("AVAILABLE", response.ExplanationStatus); Assert.DoesNotContain("Override", JsonSerializer.Serialize(response));
         f.Matching.OnCall = null;
         var serialized = JsonSerializer.Serialize(f.Matching.Captured) + JsonSerializer.Serialize(response);
         foreach (var marker in new[] { "private-", token, Convert.ToBase64String(hash), "AccountId", "ObjectKey", "QrToken", "MeetingUrl" })
@@ -80,7 +80,7 @@ public sealed class MatchingTests
         var owner = Guid.NewGuid(); var tenant = Guid.NewGuid(); var candidate = Guid.NewGuid();
         await Company(f, tenant, owner); await Company(f, tenant, candidate);
         var need = BusinessNeed.Create(owner, Guid.NewGuid(), new("Buy equipment", "Allowed need context", "BUY"), [tenant], Now);
-        need.Activate(0, Now);
+        need.Activate(0, Now, 30);
         await f.InspectAsync(async db => { db.BusinessNeeds.Add(need); await db.SaveChangesAsync(); });
         return new(owner, tenant, candidate, need);
     }

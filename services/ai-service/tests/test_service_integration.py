@@ -23,7 +23,7 @@ async def test_authenticated_projection_and_ai_capability_integration_workflow(t
     headers={"Authorization":"Bearer "+token,"X-Correlation-Id":"integration-test"}
     async with app.router.lifespan_context(app):
         database=app.state.database
-        with controlled_provider('Evidence explains this advisory lexical rank.',provider_secret) as provider:
+        with controlled_provider('Nội dung doanh nghiệp có từ khóa liên quan đến bài đăng.',provider_secret) as provider:
             await configure_provider(database,provider,tenant,other,api_key=provider_secret)
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url='http://test') as client:
                 responses=[]

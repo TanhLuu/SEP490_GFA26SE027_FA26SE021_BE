@@ -4,13 +4,13 @@ namespace BizConnect.B2BNetworking.Application.BusinessNeeds;
 
 public sealed record BusinessNeedView(Guid BusinessNeedId, Guid CompanyId, Guid CreatedByAccountId,
     string Title, string Description, string NeedType, string Status,
-    DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
-    long Version, IReadOnlyList<Guid> AssociationScopeTenantIds)
+    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
+    long Version, IReadOnlyList<Guid> AssociationScopeTenantIds, BusinessNeedTradeDetails? Trade = null, string? UnitName = null, DateTimeOffset? ExpiresAt = null)
 {
-    public static BusinessNeedView From(BusinessNeed need) => new(need.BusinessNeedId, need.CompanyId,
-        need.CreatedByAccountId, need.Title, need.Description, need.NeedType, need.Status,
-        need.ValidFrom, need.ValidUntil, need.CreatedAt, need.UpdatedAt, need.Version,
-        need.Scopes.Select(x => x.TenantId).Order().ToArray());
+    public static BusinessNeedView From(BusinessNeed need, DateTimeOffset? now = null) => new(need.BusinessNeedId, need.CompanyId,
+        need.CreatedByAccountId, need.Title, need.Description, need.NeedType, BusinessNeedPolicy.EffectiveStatus(need.Status, need.ExpiresAt, now ?? DateTimeOffset.UtcNow),
+        need.CreatedAt, need.UpdatedAt, need.Version,
+        need.Scopes.Select(x => x.TenantId).Order().ToArray(), need.Trade, need.Unit?.Name, need.ExpiresAt);
 }
 
 public interface IBusinessNeedRepository
@@ -20,13 +20,15 @@ public interface IBusinessNeedRepository
     Task<BusinessNeed?> GetForMutationAsync(Guid companyId, Guid needId, CancellationToken cancellationToken);
     Task<IReadOnlyList<Guid>> ActiveReferencesAsync(Guid companyId, Guid tenantId, CancellationToken ct) =>
         Task.FromException<IReadOnlyList<Guid>>(new RequestFailure(503, "MEMBERSHIP_BENEFIT_SOURCE_UNAVAILABLE"));
+    Task ValidateTradeReferencesAsync(BusinessNeedTradeDetails? trade, BusinessNeedTradeDetails? previous, CancellationToken ct) =>
+        trade?.UnitId is null ? Task.CompletedTask : Task.FromException(new RequestFailure(503, "MEASUREMENT_UNIT_CATALOG_UNAVAILABLE"));
     void Add(BusinessNeed need);
     Task<PagedResult<BusinessNeedView>> GetMineAsync(GetMyBusinessNeedsQuery query, CancellationToken cancellationToken);
     Task<BusinessNeedView?> GetOwnedAsync(Guid companyId, Guid needId, CancellationToken cancellationToken);
     Task<PagedResult<BusinessNeedView>> SearchAsync(SearchBusinessNeedsQuery query, Guid callerCompanyId,
-        DateTimeOffset now, CancellationToken cancellationToken);
+        CancellationToken cancellationToken);
     Task<BusinessNeedView?> GetDiscoverableAsync(Guid tenantId, Guid needId, Guid callerCompanyId,
-        DateTimeOffset now, CancellationToken cancellationToken);
+        CancellationToken cancellationToken);
 }
 
 public interface IBusinessNeedUnitOfWork
@@ -60,7 +62,7 @@ public static class BusinessNeedAuthorization
 
 // These locally owned v1 payloads contain no descriptions, credentials or transport DTOs.
 public sealed record BusinessNeedChangedV1(Guid BusinessNeedId, Guid CompanyId, long Version,
-    string Status, DateTimeOffset UpdatedAt);
+    string Status, DateTimeOffset UpdatedAt, string? Origin = null);
 
 public static class BusinessNeedExecution
 {

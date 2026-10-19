@@ -131,7 +131,9 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
     public async Task InitializeAsync()
     {
         using var scope = Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<B2BNetworkingDbContext>().Database.EnsureCreatedAsync();
+        var db = scope.ServiceProvider.GetRequiredService<B2BNetworkingDbContext>();
+        await db.Database.EnsureCreatedAsync();
+        if (!await db.BusinessPostPolicies.AnyAsync()) { db.BusinessPostPolicies.Add(BizConnect.B2BNetworking.Domain.BusinessPostPolicy.Initialize(30)); await db.SaveChangesAsync(); }
     }
 
     public async Task<T> SendAsync<T>(IRequest<T> request)
@@ -241,7 +243,7 @@ public sealed class SqliteNeedModelCustomizer(ModelCustomizerDependencies depend
     {
         base.Customize(modelBuilder, context);
         foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(x =>
-            x.ClrType == typeof(Domain.BusinessNeed) || x.ClrType == typeof(Domain.BusinessNeedScope) ||
+            x.ClrType == typeof(Domain.MeasurementUnit) || x.ClrType == typeof(Domain.BusinessNeed) || x.ClrType == typeof(Domain.BusinessNeedScope) ||
             x.ClrType == typeof(Domain.SavedPost) || x.ClrType == typeof(Domain.BusinessIntroduction) ||
             x.ClrType == typeof(Domain.Connection) || x.ClrType == typeof(Domain.ConnectionContext) ||
             x.ClrType == typeof(Domain.ConnectionHistory) || x.ClrType == typeof(Domain.Conversation) ||

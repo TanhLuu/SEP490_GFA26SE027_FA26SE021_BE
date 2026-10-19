@@ -9,7 +9,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence;
 /// Persisted recommendation lists. Every mutation is a short optimistic-concurrency unit (the list's Version is
 /// its concurrency token); a lost race returns false or is skipped and the next sweep reconciles.
 /// </summary>
-public sealed class RecommendationRepository(B2BNetworkingDbContext db) : IRecommendationRepository
+public sealed class RecommendationRepository(B2BNetworkingDbContext db, IClock clock) : IRecommendationRepository
 {
     private const int KeyBatch = 200;
 
@@ -94,10 +94,10 @@ public sealed class RecommendationRepository(B2BNetworkingDbContext db) : IRecom
                            join scope in db.BusinessNeedScopes.AsNoTracking() on need.BusinessNeedId equals scope.BusinessNeedId
                            where need.Status == "ACTIVE" &&
                                  !db.NeedRecommendationSets.Any(s => s.BusinessNeedId == scope.BusinessNeedId && s.TenantId == scope.TenantId)
-                           select new { need.BusinessNeedId, scope.TenantId, need.CompanyId, need.Status, need.ValidFrom, need.ValidUntil, need.Version, need.NeedType })
+                           select new { need.BusinessNeedId, scope.TenantId, need.CompanyId, need.Status, need.Version, need.NeedType, need.ExpiresAt })
             .ToListAsync(ct);
         return needs.Select(x => new RecommendationSubjectCandidate(new(RecommendationKey.Need, x.BusinessNeedId, x.TenantId),
-                new(x.CompanyId, x.Status, x.ValidFrom, x.ValidUntil, x.Version, x.NeedType)))
+                new(x.CompanyId, x.Status, x.Version, x.NeedType, x.ExpiresAt)))
             .ToArray();
     }
 
@@ -133,11 +133,11 @@ public sealed class RecommendationRepository(B2BNetworkingDbContext db) : IRecom
                            select new
                            {
                                set.BusinessNeedId, set.TenantId, set.DirtySince, set.SubjectVersion, set.CandidateSetVersion, set.GeneratedAt,
-                               need.CompanyId, need.Status, need.ValidFrom, need.ValidUntil, need.Version, need.NeedType
+                               need.CompanyId, need.Status, need.Version, need.NeedType, need.ExpiresAt
                            }).ToListAsync(ct);
         return needs.Select(x => new RecommendationSetVersions(new(RecommendationKey.Need, x.BusinessNeedId, x.TenantId), x.DirtySince is not null,
                 x.SubjectVersion, x.CandidateSetVersion, x.GeneratedAt,
-                new(x.CompanyId, x.Status, x.ValidFrom, x.ValidUntil, x.Version, x.NeedType)))
+                new(x.CompanyId, x.Status, x.Version, x.NeedType, x.ExpiresAt)))
             .ToArray();
     }
 
@@ -194,11 +194,11 @@ public sealed class RecommendationRepository(B2BNetworkingDbContext db) : IRecom
         finally { db.ChangeTracker.Clear(); }
     }
 
-    public async Task<PagedResult<BusinessNeed>> OwnScopedNeedsAsync(Guid company, Guid tenant, DateTimeOffset now, Pagination page, CancellationToken ct)
+    public async Task<PagedResult<BusinessNeed>> OwnScopedNeedsAsync(Guid company, Guid tenant, Pagination page, CancellationToken ct)
     {
-        var query = db.BusinessNeeds.AsNoTracking().Where(x => x.CompanyId == company && x.Status == "ACTIVE" &&
-            x.Scopes.Any(s => s.TenantId == tenant) &&
-            (x.ValidFrom == null || x.ValidFrom <= now) && (x.ValidUntil == null || x.ValidUntil > now));
+        var now = clock.UtcNow;
+        var query = db.BusinessNeeds.AsNoTracking().Where(x => x.CompanyId == company && x.Status == "ACTIVE" && x.ExpiresAt > now &&
+            x.Scopes.Any(s => s.TenantId == tenant));
         var total = await query.CountAsync(ct);
         var items = await query.Include(x => x.Scopes).OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.BusinessNeedId)
             .Skip(page.Offset).Take(page.PageSize).ToListAsync(ct);

@@ -9,12 +9,14 @@ public sealed class BusinessNeedSchemaFilter : ISchemaFilter
 {
     public void Apply(OpenApiSchema schema, SchemaFilterContext context)
     {
-        if (context.Type.Name is not ("BusinessNeedInput" or "UpdateBusinessNeedInput" or "BusinessNeedView" or "BusinessNeedVersionInput")) return;
+        if (context.Type.Name is not ("BusinessNeedInput" or "UpdateBusinessNeedInput" or "BusinessNeedView" or "BusinessNeedVersionInput" or "BusinessNeedExpiryInput")) return;
         if (context.Type.Name is "BusinessNeedInput" or "UpdateBusinessNeedInput")
         {
             schema.AdditionalPropertiesAllowed = false;
             schema.Required.Add("associationScopeTenantIds");
         }
+        if (schema.Properties.TryGetValue("expiresAt", out var expiry))
+            expiry.Description = "Display end in ISO 8601, strictly in the future. Creation: null selects the SA default from publication. Update: omitted preserves the deadline; null explicitly resets to the current default. Independent of delivery dates. At the deadline the post is CLOSED and must be reposted as a new draft.";
         SetEnum(schema, "needType", BusinessNeedPolicy.NeedTypes);
         SetEnum(schema, "status", BusinessNeedPolicy.Statuses);
         if (schema.Properties.TryGetValue("expectedVersion", out var expected))

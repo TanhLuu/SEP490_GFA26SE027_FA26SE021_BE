@@ -1,14 +1,15 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 
 namespace BizConnect.CompanyMembership.Application.Business;
 
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class IndustryCatalogInput
 {
     [Required, StringLength(80)] public string Code { get; init; } = "";
     [Required, StringLength(200)] public string Name { get; init; } = "";
-    public Guid? ParentIndustryId { get; init; }
     [Required] public ActiveStatus? Status { get; init; }
 }
 
@@ -42,18 +43,8 @@ public sealed class IndustryCatalogService(ICompanyStore store, IBusinessActor a
             var item = id is { } existing ? await FindAsync(existing, ct) : new Industry { IndustryId = Guid.NewGuid() };
             Rules.Require(!(await store.ListAsync<Industry>(x => x.Code.ToUpper() == code && x.IndustryId != item.IndustryId, ct)).Any(), 409, "INDUSTRY_CODE_EXISTS");
             if (id is not null) Rules.Require(string.Equals(item.Code, code, StringComparison.OrdinalIgnoreCase), 409, "INDUSTRY_CODE_IMMUTABLE");
-            var parentId = input.ParentIndustryId;
-            var visited = new HashSet<Guid> { item.IndustryId };
-            while (parentId is { } parent)
-            {
-                Rules.Require(visited.Add(parent), 400, "INDUSTRY_PARENT_CYCLE");
-                var ancestor = await FindAsync(parent, ct);
-                if (parent == input.ParentIndustryId && input.ParentIndustryId != item.ParentIndustryId)
-                    Rules.Require(ancestor.Status == ActiveStatus.ACTIVE, 409, "INDUSTRY_PARENT_INACTIVE");
-                parentId = ancestor.ParentIndustryId;
-            }
-            var changed = item.Name != name || item.Status != input.Status || item.ParentIndustryId != input.ParentIndustryId;
-            item.Code = code; item.Name = name; item.Status = input.Status!.Value; item.ParentIndustryId = input.ParentIndustryId;
+            var changed = item.Name != name || item.Status != input.Status;
+            item.Code = code; item.Name = name; item.Status = input.Status!.Value;
             if (id is null) store.Add(item);
             else if (changed)
             {
@@ -76,7 +67,6 @@ public sealed class IndustryCatalogService(ICompanyStore store, IBusinessActor a
         {
             var item = await FindAsync(id, ct);
             Rules.Require(await store.CountAsync<CompanyIndustry>(x => x.IndustryId == id, ct) == 0, 409, "INDUSTRY_IN_USE");
-            Rules.Require(await store.CountAsync<Industry>(x => x.ParentIndustryId == id, ct) == 0, 409, "INDUSTRY_HAS_CHILDREN");
             store.Remove(item); await store.SaveAsync(ct); return true;
         }, ct);
     }

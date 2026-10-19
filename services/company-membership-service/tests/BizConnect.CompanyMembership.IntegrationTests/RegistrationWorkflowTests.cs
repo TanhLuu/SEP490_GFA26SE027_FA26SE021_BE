@@ -39,7 +39,7 @@ public sealed class RegistrationWorkflowTests(PostgreSqlFixture fixture)
             Version = 0, CompanyVersion = 0 };
         created = JsonSerializer.Deserialize<RegistrationView>(await api.SendAsync(HttpMethod.Put, path, draftEdit, applicant, HttpStatusCode.OK), BusinessApi.Json)!;
         Assert.Equal(1, created.Registration.Version); Assert.Equal(1, created.Company.Version);
-        var document = new { version = 1, documentType = DocumentEvidence.RequiredLegalType, fileName = "proof.pdf", objectKey = "proof/key",
+        var document = new { version = 1, documentType = "BUSINESS_REGISTRATION_CERTIFICATE", fileName = "proof.pdf", objectKey = "proof/key",
             contentType = "application/pdf", checksumSha256 = new string('a', 64) };
         await api.SendDocumentAsync(HttpMethod.Post, path + "/documents", document, applicant, HttpStatusCode.Created);
         var view = await api.GetAsync<RegistrationView>(path, applicant);
@@ -49,7 +49,7 @@ public sealed class RegistrationWorkflowTests(PostgreSqlFixture fixture)
         await api.SendAsync(HttpMethod.Put, path, new RegistrationInput { Email = "business@example.test", Phone = "0901234567", Address = "Registered address", FoundedDate = new DateOnly(2019, 1, 1), Description = "Business introduction", TaxId = "0123456781", LegalName = "Forbidden edit", DisplayName = "Valid name",
             Version = view.Registration.Version, CompanyVersion = view.Company.Version }, applicant, HttpStatusCode.Conflict);
         await api.SendDocumentAsync(HttpMethod.Post, path + "/documents", new { version = view.Registration.Version,
-            documentType = DocumentEvidence.RequiredLegalType, fileName = "x", objectKey = "x", contentType = "x", checksumSha256 = new string('a', 64) }, applicant, HttpStatusCode.Conflict);
+            documentType = "BUSINESS_REGISTRATION_CERTIFICATE", fileName = "x", objectKey = "x", contentType = "x", checksumSha256 = new string('a', 64) }, applicant, HttpStatusCode.Conflict);
         await api.SendAsync(HttpMethod.Post, AdminPath(id) + "/approve", new { version = view.Registration.Version }, admin, HttpStatusCode.Conflict);
         view = await api.PostAsync<RegistrationView>(AdminPath(id) + "/start-review", new { version = view.Registration.Version }, admin);
         Assert.Equal(reviewer, view.Registration.ReviewedByAccountId); Assert.Null(view.Registration.DecisionReason);

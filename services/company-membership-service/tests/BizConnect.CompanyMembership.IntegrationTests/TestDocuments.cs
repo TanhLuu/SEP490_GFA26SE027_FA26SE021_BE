@@ -26,7 +26,7 @@ internal sealed class TestDocuments : IDocumentStorage
     {
         using var content = new MemoryStream("%PDF-1.7\ncontrolled legal evidence"u8.ToArray());
         var stored = await Shared.PutAsync("registration", id, content, "application/pdf", default);
-        return new() { DocumentId = Guid.NewGuid(), RegistrationId = id, DocumentType = DocumentEvidence.RequiredLegalType,
+        return new() { DocumentId = Guid.NewGuid(), RegistrationId = id, DocumentType = "BUSINESS_REGISTRATION_CERTIFICATE",
             FileName = "legal.pdf", ObjectKey = stored.ObjectKey, ContentType = stored.ContentType, ChecksumSha256 = stored.ChecksumSha256, UploadedAt = DateTimeOffset.UtcNow };
     }
 }

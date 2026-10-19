@@ -32,6 +32,7 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
 
 builder.Services.AddHttpClient<BizConnect.PlatformTenant.Application.Support.ICompanySupportRelations, BizConnect.PlatformTenant.API.Integration.CompanySupportRelations>(client => { client.Timeout = TimeSpan.FromSeconds(10); client.MaxResponseContentBufferSize = 1048576; })
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
+builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 var app = builder.Build();
 
 // Operator mode only: no listener, no caller-supplied claims, no hosted workers.

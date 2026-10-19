@@ -11,7 +11,7 @@ public sealed class PostMatchingTests
         var company = new MatchingCompany(Guid.NewGuid(), "ERP company", "Software", 1, [], []);
         var post = new MatchingPost(Guid.NewGuid(), "SELL", "ERP for factories", "Manufacturing inventory");
         var enriched = company with { Posts = [post] };
-        Assert.Contains("SELL: ERP for factories: Manufacturing inventory", MatchingText.Profile(enriched));
+        Assert.Contains("SELL: ERP for factories\nManufacturing inventory", MatchingText.Profile(enriched));
         Assert.NotEqual(MatchingText.ProfileVersion(company), MatchingText.ProfileVersion(enriched));
         Assert.NotEqual(MatchingText.CandidateSetVersion([company], []), MatchingText.CandidateSetVersion([enriched], []));
         Assert.NotEqual(MatchingText.ProfileVersion(enriched), MatchingText.ProfileVersion(enriched with { Posts = [post with { Direction = "BUY" }] }));
@@ -22,7 +22,7 @@ public sealed class PostMatchingTests
     [InlineData("SELL")]
     public void RecommendationQueryContainsTheBusinessPostAndItsDirection(string direction)
     {
-        var subject = new MatchingSubject("NEED", Guid.NewGuid(), "ERP", "Inventory", direction, null);
-        Assert.Equal($"ERP\nInventory\n{direction}", MatchingText.Query(subject));
+        var subject = new MatchingSubject("NEED", Guid.NewGuid(), "ERP", "Inventory", direction);
+        Assert.Equal($"ERP\n{direction}\nInventory", MatchingText.Query(subject));
     }
 }

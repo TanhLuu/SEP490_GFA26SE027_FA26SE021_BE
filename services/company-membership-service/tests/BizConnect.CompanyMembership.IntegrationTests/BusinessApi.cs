@@ -154,7 +154,7 @@ public sealed class BusinessApi : IAsyncDisposable
     public async Task<RegistrationView> LegalAsync(RegistrationView view, string token)
     {
         await PostDocumentAsync<BusinessRegistrationDocument>("/api/business-registrations/" + view.Registration.RegistrationId + "/documents",
-            new { version = view.Registration.Version, documentType = DocumentEvidence.RequiredLegalType, fileName = "legal.pdf" }, token);
+            new { version = view.Registration.Version, documentType = "BUSINESS_REGISTRATION_CERTIFICATE", fileName = "legal.pdf" }, token);
         return await GetAsync<RegistrationView>("/api/business-registrations/" + view.Registration.RegistrationId, token);
     }
     public ValueTask DisposeAsync() { Client.Dispose(); return factory.DisposeAsync(); }

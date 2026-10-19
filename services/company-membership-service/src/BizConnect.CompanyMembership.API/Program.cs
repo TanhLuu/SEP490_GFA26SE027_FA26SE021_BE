@@ -42,6 +42,7 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,BizConnect.CompanyMembership.API.Security.InsightsReadAuthentication>("InsightsRead",_=>{});
 builder.Services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, MembershipBenefitAuthentication>(MembershipBenefitAuthentication.SchemeName, _ => { });
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.CompanyMembership.API.Security.BillingActivityAuthentication>("BillingActivity", _ => { });
+builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 
 var app = builder.Build();
 

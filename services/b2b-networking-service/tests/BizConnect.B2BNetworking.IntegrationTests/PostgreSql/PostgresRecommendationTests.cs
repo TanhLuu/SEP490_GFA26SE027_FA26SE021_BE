@@ -18,7 +18,7 @@ public sealed class PostgresRecommendationTests(PostgresFixture fixture)
         var tenantA = Guid.NewGuid(); var tenantB = Guid.NewGuid();
         var need = BusinessNeed.Create(owner, Guid.NewGuid(), new("Cần đối tác ERP", "Triển khai phần mềm", "BUY"),
             [tenantA, tenantB], Now);
-        need.Activate(0, Now);
+        need.Activate(0, Now, 30);
         await using (var db = database.Context())
         {
             foreach (var id in new[] { owner, partner, other })
@@ -30,7 +30,7 @@ public sealed class PostgresRecommendationTests(PostgresFixture fixture)
         var keyB = keyA with { TenantId = tenantB };
         await using (var db = database.Context())
         {
-            var store = new RecommendationRepository(db);
+            var store = new RecommendationRepository(db, new SystemClock());
             Assert.Equal(2, await store.CreateAsync([keyA, keyB], Now, default));
             Assert.Equal(0, await store.CreateAsync([keyA], Now, default));             // idempotent under the composite key
             Assert.True(await store.SaveAsync(keyA, need.Version, new string('a', 64), Guid.NewGuid(),
@@ -41,13 +41,13 @@ public sealed class PostgresRecommendationTests(PostgresFixture fixture)
         }
 
         // Exactly one of two concurrent workers claims a due list (optimistic Version token).
-        await using (var db = database.Context()) Assert.Equal(1, await new RecommendationRepository(db).MarkDirtyAsync([keyA], Now, default));
+        await using (var db = database.Context()) Assert.Equal(1, await new RecommendationRepository(db, new SystemClock()).MarkDirtyAsync([keyA], Now, default));
         bool first, second;
         await using (var a = database.Context())
         await using (var b = database.Context())
         {
-            var results = await Task.WhenAll(new RecommendationRepository(a).ClaimAsync(keyA, Now, TimeSpan.FromMinutes(5), default),
-                new RecommendationRepository(b).ClaimAsync(keyA, Now, TimeSpan.FromMinutes(5), default));
+            var results = await Task.WhenAll(new RecommendationRepository(a, new SystemClock()).ClaimAsync(keyA, Now, TimeSpan.FromMinutes(5), default),
+                new RecommendationRepository(b, new SystemClock()).ClaimAsync(keyA, Now, TimeSpan.FromMinutes(5), default));
             (first, second) = (results[0], results[1]);
         }
         Assert.True(first ^ second);

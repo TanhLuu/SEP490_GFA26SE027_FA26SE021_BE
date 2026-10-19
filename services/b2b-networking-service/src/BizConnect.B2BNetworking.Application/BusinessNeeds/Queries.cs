@@ -30,8 +30,7 @@ public sealed class GetMyBusinessNeedsHandler(ICurrentActor actor, IBusinessNeed
         return repository.GetMineAsync(request, ct);
     }
 }
-public sealed class SearchBusinessNeedsHandler(ICurrentActor actor, IBusinessNeedRepository repository,
-    IClock clock) : IRequestHandler<SearchBusinessNeedsQuery, PagedResult<BusinessNeedView>>
+public sealed class SearchBusinessNeedsHandler(ICurrentActor actor, IBusinessNeedRepository repository) : IRequestHandler<SearchBusinessNeedsQuery, PagedResult<BusinessNeedView>>
 {
     public async Task<PagedResult<BusinessNeedView>> Handle(SearchBusinessNeedsQuery request, CancellationToken ct)
     {
@@ -41,11 +40,10 @@ public sealed class SearchBusinessNeedsHandler(ICurrentActor actor, IBusinessNee
         BusinessNeedAuthorization.RequireCompanyOwner(actor, actor.CompanyId ?? Guid.Empty);
         if (request.TenantId == Guid.Empty) throw new RequestFailure(400, "INVALID_TENANT");
         await BusinessNeedAuthorization.RequireActiveCompanyAsync(repository, access.CompanyId!.Value, ct);
-        return await repository.SearchAsync(request, access.CompanyId.Value, clock.UtcNow, ct);
+        return await repository.SearchAsync(request, access.CompanyId.Value, ct);
     }
 }
-public sealed class GetBusinessNeedHandler(ICurrentActor actor, IBusinessNeedRepository repository,
-    IClock clock) : IRequestHandler<GetBusinessNeedQuery, BusinessNeedView>
+public sealed class GetBusinessNeedHandler(ICurrentActor actor, IBusinessNeedRepository repository) : IRequestHandler<GetBusinessNeedQuery, BusinessNeedView>
 {
     public async Task<BusinessNeedView> Handle(GetBusinessNeedQuery request, CancellationToken ct)
     {
@@ -61,7 +59,7 @@ public sealed class GetBusinessNeedHandler(ICurrentActor actor, IBusinessNeedRep
             BusinessNeedAuthorization.RequireCompanyOwner(actor, actor.CompanyId ?? Guid.Empty);
             if (tenant == Guid.Empty) throw new RequestFailure(400, "INVALID_TENANT");
             await BusinessNeedAuthorization.RequireActiveCompanyAsync(repository, access.CompanyId!.Value, ct);
-            need = await repository.GetDiscoverableAsync(tenant, request.BusinessNeedId, access.CompanyId.Value, clock.UtcNow, ct);
+            need = await repository.GetDiscoverableAsync(tenant, request.BusinessNeedId, access.CompanyId.Value, ct);
         }
         else throw new RequestFailure(400, "INVALID_NEED_QUERY_SCOPE");
         return need ?? throw new RequestFailure(404, "BUSINESS_NEED_NOT_FOUND");

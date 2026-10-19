@@ -4,11 +4,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence;
 
-public sealed class RecommendedPostRepository(B2BNetworkingDbContext db) : IRecommendedPostRepository
+public sealed class RecommendedPostRepository(B2BNetworkingDbContext db, IClock clock) : IRecommendedPostRepository
 {
-    public async Task<PagedResult<RecommendedPostView>> ListAsync(GetRecommendedPostsQuery query, DateTimeOffset now, CancellationToken ct)
+    public async Task<PagedResult<RecommendedPostView>> ListAsync(GetRecommendedPostsQuery query, CancellationToken ct)
     {
-        var visible = BusinessNeedRepository.DiscoverableInScopes(db, query.TenantId, query.CompanyId, now);
+        var visible = BusinessNeedRepository.DiscoverableInScopes(db, query.TenantId, query.CompanyId, clock.UtcNow);
         var posts = from item in db.NeedRecommendationItems.AsNoTracking()
                     join post in visible on item.BusinessNeedId equals post.BusinessNeedId
                     join company in db.Companies.AsNoTracking() on post.CompanyId equals company.CompanyId

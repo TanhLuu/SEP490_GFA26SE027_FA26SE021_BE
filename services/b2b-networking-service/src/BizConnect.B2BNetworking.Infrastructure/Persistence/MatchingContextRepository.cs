@@ -3,7 +3,7 @@ using BizConnect.B2BNetworking.Domain;
 using Microsoft.EntityFrameworkCore;
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence;
 
-public sealed class MatchingContextRepository(B2BNetworkingDbContext db) : IMatchingContextRepository
+public sealed class MatchingContextRepository(B2BNetworkingDbContext db, Application.IClock clock) : IMatchingContextRepository
 {
     private const int EnrichmentBatch = 500;
 
@@ -25,7 +25,7 @@ public sealed class MatchingContextRepository(B2BNetworkingDbContext db) : IMatc
         // Enrichment is batched (no per-company round trip); no private graph/table enters this repository.
         var industries = new Dictionary<Guid, List<MatchingIndustry>>();
         var posts = new Dictionary<Guid, List<MatchingPost>>();
-        var now = DateTimeOffset.UtcNow;
+        var now = clock.UtcNow;
         foreach (var batch in companies.Select(x => x.CompanyId).Chunk(EnrichmentBatch))
         {
             foreach (var row in await db.Industries.AsNoTracking().Where(x => batch.Contains(x.CompanyId))
@@ -33,13 +33,12 @@ public sealed class MatchingContextRepository(B2BNetworkingDbContext db) : IMatc
                 (industries.TryGetValue(row.CompanyId, out var list) ? list : industries[row.CompanyId] = [])
                     .Add(new(row.IndustryId, limits.Text(row.IndustryName)));
             foreach (var row in await db.BusinessNeeds.AsNoTracking().Where(x => batch.Contains(x.CompanyId) &&
-                    x.Status == "ACTIVE" && (x.NeedType == "BUY" || x.NeedType == "SELL") &&
-                    (x.ValidFrom == null || x.ValidFrom <= now) && (x.ValidUntil == null || now < x.ValidUntil) &&
-                    x.Scopes.Any(scope => scope.TenantId == tenant))
+                    x.Status == "ACTIVE" && x.ExpiresAt > now && (x.NeedType == "BUY" || x.NeedType == "SELL") &&
+                            x.Scopes.Any(scope => scope.TenantId == tenant))
                 .OrderBy(x => x.BusinessNeedId)
-                .Select(x => new { x.CompanyId, x.BusinessNeedId, x.NeedType, x.Title, x.Description }).ToListAsync(ct))
+                .ToListAsync(ct))
                 (posts.TryGetValue(row.CompanyId, out var list) ? list : posts[row.CompanyId] = [])
-                    .Add(new(row.BusinessNeedId, row.NeedType, limits.Text(row.Title), limits.Text(row.Description)));
+                    .Add(new(row.BusinessNeedId, row.NeedType, row.Title, MatchingText.Limit(row.Description, 4000), row.Trade, row.Unit?.Name));
         }
         return companies.Select(x => new MatchingCompany(x.CompanyId, limits.Text(x.DisplayName), limits.Text(x.Description), x.SourceVersion,
             (industries.GetValueOrDefault(x.CompanyId) ?? []).OrderBy(i => i.IndustryId).Take(limits.MaxIndustriesPerCompany).ToArray(),

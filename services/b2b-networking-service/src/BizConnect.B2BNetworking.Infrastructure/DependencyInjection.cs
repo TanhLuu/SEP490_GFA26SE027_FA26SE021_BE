@@ -34,6 +34,8 @@ public static class DependencyInjection
         services.AddScoped<ICompanyDirectoryRepository, CompanyDirectoryRepository>();
         services.AddScoped<IOutboxRepository, OutboxRepository>();
         services.AddScoped<Application.BusinessNeeds.IBusinessNeedRepository, BusinessNeedRepository>();
+        services.AddScoped<Application.BusinessNeeds.IMeasurementUnitRepository, MeasurementUnitRepository>();
+        services.AddScoped<Application.BusinessNeeds.IBusinessPostPolicyRepository, BusinessPostPolicyRepository>();
         services.AddScoped<Application.BusinessNeeds.IBusinessNeedUnitOfWork, BusinessNeedUnitOfWork>();
         services.AddScoped<Application.BusinessNeeds.ISavedPostRepository, SavedPostRepository>();
         services.AddScoped<Application.BusinessNeeds.IRecommendedPostRepository, RecommendedPostRepository>();

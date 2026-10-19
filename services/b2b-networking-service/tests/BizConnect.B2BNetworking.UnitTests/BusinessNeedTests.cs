@@ -34,7 +34,7 @@ public sealed class BusinessNeedTests
     [InlineData("ACTIVE", true, true, true, false, false)]
     public void DiscoveryRequiresExactSharedAssociation(string status, bool active, bool matchingScope, bool callerMember, bool ownerMember, bool expected)
     {
-        Assert.Equal(expected, BusinessNeedPolicy.CanDiscover(status, active, matchingScope, callerMember, ownerMember, null, null, Now));
+        Assert.Equal(expected, BusinessNeedPolicy.CanDiscover(status, active, matchingScope, callerMember, ownerMember));
     }
 
     [Fact]
@@ -42,25 +42,28 @@ public sealed class BusinessNeedTests
     {
         var need = Need();
         Assert.Throws<BusinessNeedRuleViolation>(() => need.Pause(0, Now));
-        need.Activate(0, Now);
+        need.Activate(0, Now, 30);
         need.Pause(1, Now.AddMinutes(1));
-        need.Activate(2, Now.AddMinutes(2));
+        need.Activate(2, Now.AddMinutes(2), 30);
         need.Update(Details() with { Title = "Latest" }, [Tenant], 3, Now.AddMinutes(3));
         Assert.True(Assert.Throws<BusinessNeedRuleViolation>(() => need.Update(Details(), [Tenant], 3, Now)).Conflict);
         Assert.Equal("Latest", need.Title);
         Assert.Equal(Now, need.PublishedAt);
         need.Close(4, Now.AddMinutes(4));
-        Assert.Throws<BusinessNeedRuleViolation>(() => need.Activate(5, Now));
+        Assert.Throws<BusinessNeedRuleViolation>(() => need.Activate(5, Now, 30));
         Assert.Throws<BusinessNeedRuleViolation>(() => need.Update(Details(), [Tenant], 5, Now));
     }
 
     [Fact]
-    public void EffectiveWindowIsInclusiveAtStartAndExclusiveAtEnd()
+    public void DeliveryWindowDoesNotScheduleOrExpireThePost()
     {
-        Assert.True(BusinessNeedPolicy.IsEffective(Now, Now.AddMinutes(1), Now));
-        Assert.False(BusinessNeedPolicy.IsEffective(null, Now, Now));
-        Assert.False(BusinessNeedPolicy.IsEffective(Now.AddMinutes(1), null, Now));
-        var need = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(), Details() with { ValidUntil = Now }, [Tenant], Now);
-        Assert.Throws<BusinessNeedRuleViolation>(() => need.Activate(0, Now));
+        var need = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(), Details() with {
+            Trade = new(RequiredFrom: Now.AddDays(-2), RequiredUntil: Now.AddDays(-1))
+        }, [Tenant], Now);
+        need.Activate(0, Now, 30);
+        Assert.Equal("ACTIVE", need.Status);
+        Assert.True(BusinessNeedPolicy.CanDiscover(need.Status, true, true, true, true));
+        need.Pause(1, Now);
+        Assert.False(BusinessNeedPolicy.CanDiscover(need.Status, true, true, true, true));
     }
 }

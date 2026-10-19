@@ -16,9 +16,7 @@ public sealed class IndustryConfiguration : IEntityTypeConfiguration<Industry>
         builder.Property(entity => entity.IndustryId).HasColumnName("industry_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();
         builder.Property(entity => entity.Code).HasColumnName("code").HasColumnType("varchar(80)").IsRequired().HasMaxLength(80);
         builder.Property(entity => entity.Name).HasColumnName("name").HasColumnType("varchar(200)").IsRequired().HasMaxLength(200);
-        builder.Property(entity => entity.ParentIndustryId).HasColumnName("parent_industry_id").HasColumnType("uuid");
         builder.Property(entity => entity.Status).HasColumnName("status").HasColumnType("varchar(20)").HasConversion<string>().IsRequired().HasMaxLength(20);
-        builder.HasOne<Industry>().WithMany().HasForeignKey(entity => entity.ParentIndustryId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(entity => entity.Code).IsUnique();
     }
 }
