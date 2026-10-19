@@ -63,6 +63,7 @@ public static class IntegrationRegistration
             ? sp.GetRequiredService<BillingEventFeeClient>() : new UnavailableEventBoundary());
         services.AddScoped<IEventPaymentCancellation>(sp => sp.GetRequiredService<BillingEventFeeClient>());
         services.AddScoped<EventFeeDispatcher>();
+        services.AddScoped<IEventFeeInvoiceProvisioner, ImmediateEventFeeInvoiceProvisioner>();
         services.AddHostedService<EventFeeWorker>();
         services.AddHttpClient(nameof(CommunityLifecycleDispatcher), http => http.Timeout = TimeSpan.FromSeconds(15))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RemoveAllLoggers();

@@ -124,16 +124,27 @@ public sealed class EventFeeDispatcher(CommunityEventDbContext db, BillingEventF
 
     private sealed record RequestedFact(Guid EventId, Guid RegistrationId, Guid TenantId, Guid AccountId, Guid CompanyId, DateTimeOffset OccurredAt);
 
-    public async Task<bool> DispatchOneAsync(CancellationToken ct)
+    public Task<bool> DispatchOneAsync(CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var message = await db.OutboxMessages.FromSqlInterpolated($"""
+        return DispatchAsync($"""
             SELECT * FROM outbox_messages WHERE event_type = {Requested}
             AND (status = 'PENDING' OR (status = 'FAILED' AND retry_count < {MaxAttempts}
                  AND occurred_at + make_interval(secs => 15 * (power(2, retry_count) - 1)) <= {now}))
             ORDER BY occurred_at, event_id LIMIT 1 FOR UPDATE SKIP LOCKED
-            """).SingleOrDefaultAsync(ct);
+            """, ct);
+    }
+
+    // Locks the same durable request as the worker. Concurrent delivery skips it; Billing also deduplicates by registration.
+    public Task<bool> DispatchRequestAsync(Guid requestId, CancellationToken ct) => DispatchAsync($"""
+        SELECT * FROM outbox_messages WHERE event_id = {requestId} AND event_type = {Requested}
+        AND status = 'PENDING' FOR UPDATE SKIP LOCKED
+        """, ct);
+
+    private async Task<bool> DispatchAsync(FormattableString query, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var message = await db.OutboxMessages.FromSqlInterpolated(query).SingleOrDefaultAsync(ct);
         if (message is null) return false;
         try
         {

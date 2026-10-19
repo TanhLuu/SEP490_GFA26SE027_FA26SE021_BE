@@ -49,3 +49,11 @@
 - GET `events/available?view=upcoming|registered|past`: upcoming = chưa kết thúc và chưa hủy; registered = có đăng ký khác CANCELLED của chính account; past = đã kết thúc hoặc bị hủy. Không truyền view giữ hành vi cũ. `EventSummary` thêm venueName, addressText, registrationStatus của chính người đọc (null với danh sách quản trị). Không thay quy tắc giá, giữ chỗ, hủy hoặc xác minh thanh toán.
 - Mọi bộ lọc đặt trước COUNT/OFFSET/LIMIT, vẫn áp dụng phạm vi tenant và điều kiện tham gia. View lạ trả 400.
 - Tổng quan Web gọi các API đọc trên với pageSize nhỏ để lấy tổng số và hoạt động mới; lỗi một mục không biến thành số 0 và không chặn các mục khác. Không thay schema/migration.
+
+## Event invoice availability (2026-10-19)
+
+- POST event registration commits admission and EventFeeInvoiceRequested atomically, then attempts that specific outbox request immediately. The returned registration includes billingInvoiceId when successful; no fixed 15-second wait.
+- Immediate delivery uses the worker dispatcher and its row lock, with a separate service scope after commit. Billing deduplicates by registration source; retry/cancellation/hold rules stay authoritative.
+- BillingEventFee:ImmediateInvoiceTimeoutSeconds defaults to 3 seconds (bounded 1..10). A timeout or temporary failure retains the committed registration/outbox for background retry; it does not imply a failed registration.
+- Web and Mobile consume the returned registration directly. While PENDING_PAYMENT has no billingInvoiceId they refresh every 2 seconds; after invoice availability or for WAITLISTED, the existing 15-second status refresh remains.
+- No endpoint, response field, table, column or migration is added.

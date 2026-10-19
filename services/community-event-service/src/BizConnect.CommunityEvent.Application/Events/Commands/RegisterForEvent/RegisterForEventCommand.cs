@@ -11,13 +11,15 @@ public sealed class RegisterForEventCommandHandler(
     IEventRepository repository,
     EventAccess access,
     IOutboxRepository outbox,
-    TimeProvider clock) : IRequestHandler<RegisterForEventCommand, EventRegistrationDto>
+    TimeProvider clock,
+    IEventFeeInvoiceProvisioner invoices) : IRequestHandler<RegisterForEventCommand, EventRegistrationDto>
 {
     public async Task<EventRegistrationDto> Handle(RegisterForEventCommand message, CancellationToken ct)
     {
         var tenant = message.Tenant;
         var id = message.Id;
         var context = await access.ResolveAsync(tenant, ct);
+        Guid? invoiceRequestId = null;
         var registration = await repository.WithLockedAsync(tenant, id, async e =>
         {
             EventAccess.EnsureEligible(e, context); e.EnsureRegistrationOpen(clock.GetUtcNow());
@@ -25,9 +27,18 @@ public sealed class RegisterForEventCommandHandler(
             var r = EventRegistration.Create(e, context.AccountId, context.CompanyId, context.MembershipId,
                 await repository.OccupiedAsync(id, ct), clock.GetUtcNow());
             repository.AddRegistration(r);
-            if (r.Status == "PENDING_PAYMENT") outbox.Append(EventFeeMessages.Request(e, r));
+            if (r.Status == "PENDING_PAYMENT")
+            {
+                var request = EventFeeMessages.Request(e, r);
+                invoiceRequestId = request.EventId;
+                outbox.Append(request);
+            }
             return r;
         }, ct);
-        return EventRegistrationDto.From(registration);
+        var result = EventRegistrationDto.From(registration);
+        // The registration and durable request have committed before contacting Billing.
+        return invoiceRequestId is { } requestId
+            ? await invoices.TryProvisionAsync(tenant, requestId, result, ct)
+            : result;
     }
 }
