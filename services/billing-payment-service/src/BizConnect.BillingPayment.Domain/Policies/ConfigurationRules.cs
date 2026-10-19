@@ -12,6 +12,7 @@ public static partial class ConfigurationRules
         (otherTo is null || from < otherTo) && (to is null || otherFrom < to);
 
     public static bool Amount(decimal amount) => amount > 0 && amount <= 9999999999999999.99m && decimal.Round(amount, 2) == amount;
+    public static bool PayableAmount(decimal amount) => amount is >= 1000 and <= 50000000 && amount == decimal.Truncate(amount);
     public static bool Period(DateTimeOffset from, DateTimeOffset? to) => from != default && (to is null || to > from);
     public static bool Destination(string? value) => value is not null && DestinationPattern().IsMatch(value)
         && !value.Contains("password", StringComparison.OrdinalIgnoreCase)

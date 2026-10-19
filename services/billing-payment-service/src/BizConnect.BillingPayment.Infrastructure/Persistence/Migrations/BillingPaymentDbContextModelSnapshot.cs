@@ -84,6 +84,8 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_ChargeRule_effective_period", "\"effective_to\" IS NULL OR \"effective_to\" > \"effective_from\"");
 
+                            t.HasCheckConstraint("CK_ChargeRule_payable_amount", "amount BETWEEN 1000 AND 50000000 AND amount = round(amount,0)");
+
                             t.HasCheckConstraint("CK_ChargeRule_status", "\"status\" IN ('ACTIVE', 'INACTIVE')");
                         });
                 });

@@ -41,6 +41,7 @@ public sealed class DevelopmentDocumentStorage(IConfiguration configuration, IHo
         while ((count = await content.ReadAsync(chunk, ct)) > 0)
         { Rules.Require(buffer.Length + count <= MaximumBytes, 413, "DOCUMENT_TOO_LARGE"); await buffer.WriteAsync(chunk.AsMemory(0, count), ct); }
         var bytes = buffer.ToArray(); Rules.Require(bytes.Length > 0 && Detect(bytes) == contentType, 400, "DOCUMENT_CONTENT_TYPE_MISMATCH");
+        RegistrationFileValidation.Validate(bytes, contentType);
         await using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None)) await output.WriteAsync(bytes, ct);
         return new(key, contentType, Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant());
     }
@@ -50,7 +51,9 @@ public sealed class DevelopmentDocumentStorage(IConfiguration configuration, IHo
         Rules.Require(new FileInfo(path).Length is > 0 and <= MaximumBytes, 409, "INVALID_DOCUMENT_EVIDENCE");
         var bytes = await File.ReadAllBytesAsync(path, ct);
         Rules.Require(string.Equals(Convert.ToHexString(SHA256.HashData(bytes)), checksum, StringComparison.OrdinalIgnoreCase), 409, "DOCUMENT_CHECKSUM_MISMATCH");
-        return new(bytes, Detect(bytes), Path.GetFileName(fileName.Replace('\\', '/')));
+        var contentType = Detect(bytes);
+        RegistrationFileValidation.Validate(bytes, contentType);
+        return new(bytes, contentType, Path.GetFileName(fileName.Replace('\\', '/')));
     }
     public Task DeleteAsync(string kind, Guid id, string key, CancellationToken ct)
     { File.Delete(Resolve(kind, id, key)); return Task.CompletedTask; }

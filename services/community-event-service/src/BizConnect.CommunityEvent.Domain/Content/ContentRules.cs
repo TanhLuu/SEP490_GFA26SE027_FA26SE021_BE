@@ -11,13 +11,12 @@ internal static class ContentRules
 
     public static string Text(string? value, int max)
     {
-        if (string.IsNullOrWhiteSpace(value) || value.Length > max)
-            throw new ArgumentException("Content text is missing or exceeds its limit.");
-        return value;
+        InputValidation.Text(value, max, "content", required: true, multiline: true);
+        return value!;
     }
 
     public static void OptionalText(string? value, int max)
     {
-        if (value?.Length > max) throw new ArgumentException("Content text exceeds its limit.");
+        InputValidation.Text(value, max, "content", multiline: true);
     }
 }

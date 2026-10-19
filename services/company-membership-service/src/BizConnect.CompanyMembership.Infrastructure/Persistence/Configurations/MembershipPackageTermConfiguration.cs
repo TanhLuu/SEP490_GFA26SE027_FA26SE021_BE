@@ -12,6 +12,9 @@ public sealed class MembershipPackageVersionConfiguration : IEntityTypeConfigura
             t.HasCheckConstraint("CK_PackageVersion_cycle", "billing_cycle IN ('MONTHLY','YEARLY')");
         });
         b.HasKey(x => x.PackageVersionId);
+        b.ToTable("MembershipPackageVersion", t => {
+            t.HasCheckConstraint("CK_PackageVersion_payable_price", "price BETWEEN 1000 AND 50000000 AND price = round(price,0)");
+        });
         b.Property(x => x.PackageVersionId).HasColumnName("package_version_id").ValueGeneratedNever();
         b.Property(x => x.PackageId).HasColumnName("package_id");
         b.Property(x => x.Version).HasColumnName("version");
@@ -70,6 +73,9 @@ public sealed class MembershipPackagePromotionConfiguration : IEntityTypeConfigu
             t.HasCheckConstraint("CK_PackagePromotion_limit", "redemption_limit IS NULL OR redemption_limit > 0");
         });
         b.HasKey(x => x.PromotionId);
+        b.ToTable("MembershipPackagePromotion", t => {
+            t.HasCheckConstraint("CK_PackagePromotion_whole_money", "(discount_type <> 'AMOUNT' OR discount_value = round(discount_value,0)) AND (max_discount_amount IS NULL OR max_discount_amount = round(max_discount_amount,0))");
+        });
         b.Property(x => x.PromotionId).HasColumnName("promotion_id").ValueGeneratedNever();
         b.Property(x => x.TenantId).HasColumnName("tenant_id");
         b.Property(x => x.PackageId).HasColumnName("package_id");

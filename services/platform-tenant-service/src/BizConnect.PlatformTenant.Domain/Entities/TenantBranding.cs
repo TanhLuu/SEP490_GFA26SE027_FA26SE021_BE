@@ -38,7 +38,7 @@ public sealed class TenantBranding
             FaviconObjectKey = Guard.Optional(faviconObjectKey, 500, nameof(FaviconObjectKey)),
             PrimaryColor = Guard.Optional(primaryColor, 20, nameof(PrimaryColor)),
             SecondaryColor = Guard.Optional(secondaryColor, 20, nameof(SecondaryColor)),
-            UpdatedAt = updatedAt.ToUniversalTime()
+            UpdatedAt = ProfileValidation.Timestamp(updatedAt)
         };
     }
 
@@ -53,6 +53,6 @@ public sealed class TenantBranding
         FaviconObjectKey = Guard.Optional(faviconObjectKey, 500, nameof(FaviconObjectKey));
         PrimaryColor = Guard.Optional(primaryColor, 20, nameof(PrimaryColor));
         SecondaryColor = Guard.Optional(secondaryColor, 20, nameof(SecondaryColor));
-        UpdatedAt = updatedAt.ToUniversalTime();
+        UpdatedAt = ProfileValidation.NextTimestamp(UpdatedAt, updatedAt);
     }
 }

@@ -23,7 +23,7 @@ public sealed class MeasurementUnit
     private void Set(string name, bool active)
     {
         name = name.Trim();
-        if (name.Length is < 1 or > 100)
+        if (name.Length is < 1 or > 100 || name.Any(char.IsControl))
             throw new BusinessNeedRuleViolation("INVALID_MEASUREMENT_UNIT");
         Name = name; IsActive = active;
     }

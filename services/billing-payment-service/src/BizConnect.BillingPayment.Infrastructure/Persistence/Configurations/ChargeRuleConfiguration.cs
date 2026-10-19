@@ -17,6 +17,9 @@ public sealed class ChargeRuleConfiguration : IEntityTypeConfiguration<ChargeRul
             table.HasCheckConstraint("CK_ChargeRule_effective_period", "\"effective_to\" IS NULL OR \"effective_to\" > \"effective_from\"");
         });
         builder.HasKey(entity => entity.ChargeRuleId);
+        builder.ToTable("ChargeRule", t => {
+            t.HasCheckConstraint("CK_ChargeRule_payable_amount", "amount BETWEEN 1000 AND 50000000 AND amount = round(amount,0)");
+        });
         builder.Property(entity => entity.ChargeRuleId).HasColumnName("charge_rule_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();
         builder.Property(entity => entity.TenantId).HasColumnName("tenant_id").HasColumnType("uuid").IsRequired();
         builder.Property(entity => entity.ChargeType).HasColumnName("charge_type").HasColumnType("character varying(30)").HasConversion<string>().HasMaxLength(30).IsRequired();

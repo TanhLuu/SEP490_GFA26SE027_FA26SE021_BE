@@ -28,12 +28,15 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext,
         string? contactPhone,
         string? addressText,
         DateTimeOffset updatedAt,
+        DateTimeOffset? expectedUpdatedAt,
         CancellationToken cancellationToken)
     {
         await using var transaction = await BeginWriteAsync(tenantId, cancellationToken);
         var tenant = await GetTenantAsync(tenantId, tracking: true, requireActive: true, cancellationToken);
         var profile = tenant.Profile
             ?? throw new NotFoundException($"TenantProfile for Tenant '{tenantId}' was not found.");
+        if (expectedUpdatedAt is null || profile.UpdatedAt != expectedUpdatedAt.Value.ToUniversalTime())
+            throw new ConflictException("Tenant profile changed; reload before saving.");
         profile.Update(
             displayName,
             shortName,
@@ -62,11 +65,14 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext,
         string? primaryColor,
         string? secondaryColor,
         DateTimeOffset updatedAt,
+        DateTimeOffset? expectedUpdatedAt,
         CancellationToken cancellationToken)
     {
         await using var transaction = await BeginWriteAsync(tenantId, cancellationToken);
         var tenant = await GetTenantAsync(tenantId, tracking: true, requireActive: true, cancellationToken);
         var branding = tenant.Branding;
+        if (expectedUpdatedAt is null || (branding is null ? expectedUpdatedAt != DateTimeOffset.MinValue : branding.UpdatedAt != expectedUpdatedAt.Value.ToUniversalTime()))
+            throw new ConflictException("Tenant branding changed; reload before saving.");
         if (branding is null)
         {
             branding = TenantBranding.Create(

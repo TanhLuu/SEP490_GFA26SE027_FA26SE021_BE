@@ -189,7 +189,7 @@ public sealed class TenantActivationApiTests
 
         using var profileUpdate = await tenantAdmin.PutAsJsonAsync(
             $"/api/tenants/{tenantId}/profile",
-            NewProfileRequest("Activated Association"),
+            NewProfileRequest("Activated Association") with { ExpectedUpdatedAt = (await tenantAdmin.GetFromJsonAsync<TenantProfileResponse>($"/api/tenants/{tenantId}/profile", JsonOptions))!.UpdatedAt },
             JsonOptions);
         Assert.Equal(HttpStatusCode.OK, profileUpdate.StatusCode);
         var profile = await ReadAsync<TenantProfileResponse>(profileUpdate);
@@ -199,7 +199,8 @@ public sealed class TenantActivationApiTests
             "tenant/logo.png",
             "tenant/favicon.ico",
             "#112233",
-            "#445566");
+            "#445566",
+            (await tenantAdmin.GetFromJsonAsync<TenantBrandingResponse>($"/api/tenants/{tenantId}/branding", JsonOptions))!.UpdatedAt);
         using var brandingUpdate = await tenantAdmin.PutAsJsonAsync(
             $"/api/tenants/{tenantId}/branding",
             brandingRequest,
@@ -291,7 +292,7 @@ public sealed class TenantActivationApiTests
             "ACTIVE",
             "Description",
             "contact@example.com",
-            "+84 900 000 000",
+            "0900000000",
             "Ho Chi Minh City");
 
     private static async Task<T> PostAndReadCreatedAsync<T>(

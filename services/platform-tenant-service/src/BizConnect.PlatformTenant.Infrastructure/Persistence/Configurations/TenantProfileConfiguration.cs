@@ -9,6 +9,11 @@ public sealed class TenantProfileConfiguration : IEntityTypeConfiguration<Tenant
     public void Configure(EntityTypeBuilder<TenantProfile> builder)
     {
         builder.ToTable("tenant_profiles");
+        builder.ToTable("tenant_profiles", t => {
+            t.HasCheckConstraint("ck_tenant_profiles_phone_format", "contact_phone IS NULL OR (length(contact_phone) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(contact_phone,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = '' AND contact_phone LIKE '0%')");
+            t.HasCheckConstraint("ck_tenant_profiles_address_length", "address_text IS NULL OR length(address_text) <= 500");
+            t.HasCheckConstraint("ck_tenant_profiles_description_length", "description IS NULL OR length(description) <= 4000");
+        });
         builder.HasKey(profile => profile.TenantId);
 
         builder.Property(profile => profile.TenantId)

@@ -27,6 +27,10 @@ public sealed class EventConfigurationMapping : IEntityTypeConfiguration<Event>
     public void Configure(EntityTypeBuilder<Event> b)
     {
         EventColumns.Map(b, "events", nameof(Event.EventId));
+        b.ToTable("events", t => {
+            t.HasCheckConstraint("ck_event_description_length", "description IS NULL OR length(description) <= 10000");
+            t.HasCheckConstraint("ck_event_address_length", "address_text IS NULL OR length(address_text) <= 500");
+        });
         b.Property(e => e.Title).HasMaxLength(250).IsRequired();
         b.Property(e => e.Description).HasColumnType("text");
         b.Property(e => e.Visibility).HasMaxLength(20).IsRequired();
@@ -52,6 +56,10 @@ public sealed class EventScheduleItemConfiguration : IEntityTypeConfiguration<Ev
     public void Configure(EntityTypeBuilder<EventScheduleItem> b)
     {
         EventColumns.Map(b, "event_schedule_items", nameof(EventScheduleItem.ScheduleItemId));
+        b.ToTable("event_schedule_items", t => {
+            t.HasCheckConstraint("ck_event_schedule_description_length", "description IS NULL OR length(description) <= 2000");
+            t.HasCheckConstraint("ck_event_schedule_order", "sort_order >= 0");
+        });
         b.Property(i => i.Title).HasMaxLength(250).IsRequired(); b.Property(i => i.Description).HasColumnType("text");
         b.ToTable("event_schedule_items", t => t.HasCheckConstraint("ck_event_schedule_time", "starts_at < ends_at"));
     }

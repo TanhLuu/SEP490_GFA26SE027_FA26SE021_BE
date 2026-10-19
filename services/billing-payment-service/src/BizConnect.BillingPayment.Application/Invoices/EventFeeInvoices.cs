@@ -24,7 +24,7 @@ public sealed class EventFeeInvoiceService(IInvoiceStore store, BillingServiceAc
         caller.EventFeeCaller(tenant, "billing.event-fee.read");
         Require(eventId != Guid.Empty, 400, "INVALID_EVENT_ID");
         var rules = await store.EffectiveEventRulesAsync(tenant, eventId, InvoiceRules.Utc(clock.GetUtcNow()), ct);
-        var valid = rules.Count == 1 && ConfigurationRules.Amount(rules[0].Amount) && rules[0].Amount >= 1000;
+        var valid = rules.Count == 1 && ConfigurationRules.PayableAmount(rules[0].Amount);
         return new(tenant, eventId, valid, valid ? rules[0].Amount : null);
     }
 
@@ -52,7 +52,7 @@ public sealed class EventFeeInvoiceService(IInvoiceStore store, BillingServiceAc
             var rules = await store.EffectiveEventRulesAsync(request.TenantId, request.EventId, now, ct);
             Require(rules.Count > 0, 422, "EVENT_FEE_CHARGE_RULE_NOT_AVAILABLE");
             Require(rules.Count == 1, 409, "AMBIGUOUS_EVENT_FEE_CHARGE_RULE");
-            Require(ConfigurationRules.Amount(rules[0].Amount) && rules[0].Amount >= 1000, 422, "INVALID_EVENT_FEE_PRICE");
+            Require(ConfigurationRules.PayableAmount(rules[0].Amount), 422, "INVALID_EVENT_FEE_PRICE");
             InvoiceDraft draft; InvoiceStatusHistory issued;
             try
             {

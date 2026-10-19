@@ -15,6 +15,7 @@ public interface ITenantWorkspaceRepository
         string? contactPhone,
         string? addressText,
         DateTimeOffset updatedAt,
+        DateTimeOffset? expectedUpdatedAt,
         CancellationToken cancellationToken);
 
     Task<TenantBranding?> GetBrandingAsync(Guid tenantId, CancellationToken cancellationToken);
@@ -26,5 +27,6 @@ public interface ITenantWorkspaceRepository
         string? primaryColor,
         string? secondaryColor,
         DateTimeOffset updatedAt,
+        DateTimeOffset? expectedUpdatedAt,
         CancellationToken cancellationToken);
 }

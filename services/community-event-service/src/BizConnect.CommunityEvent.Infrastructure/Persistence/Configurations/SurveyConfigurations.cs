@@ -9,6 +9,9 @@ public sealed class SurveyConfiguration : IEntityTypeConfiguration<Survey>
     public void Configure(EntityTypeBuilder<Survey> builder)
     {
         builder.ToTable("surveys");
+        builder.ToTable("surveys", t => {
+            t.HasCheckConstraint("ck_survey_description_length", "description IS NULL OR length(description) <= 10000");
+        });
         builder.HasKey(x => x.SurveyId);
         builder.Property(x => x.SurveyId).ValueGeneratedNever();
         builder.Property(x => x.SurveyId).HasColumnName("survey_id").HasColumnType("uuid");

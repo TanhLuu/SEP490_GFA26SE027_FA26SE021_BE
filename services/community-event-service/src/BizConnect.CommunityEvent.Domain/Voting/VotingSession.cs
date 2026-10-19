@@ -51,16 +51,19 @@ public sealed class VotingSession
     {
         EnsureDraft();
         ArgumentNullException.ThrowIfNull(config);
+        InputValidation.Text(config.Title, 250, "title", required: true);
         if (string.IsNullOrWhiteSpace(config.Title) || config.Title.Trim().Length > 250)
-            throw new ArgumentException("Title is required and limited to 250 characters.");
-        if (config.OpensAt >= config.ClosesAt) throw new ArgumentException("OpensAt must precede ClosesAt.");
+            throw new InputValidationException("COMMUNITY_TEXT_INVALID", "title");
+        if (config.OpensAt >= config.ClosesAt) throw new InputValidationException("VOTING_TIME_INVALID", "closesAt");
         if (config.ResultVisibility is not ("INTERNAL_ONLY" or "PUBLISHED_AFTER_CLOSE"))
-            throw new ArgumentException("Invalid result visibility.");
+            throw new InputValidationException("VOTING_VISIBILITY_INVALID", "resultVisibility");
+        InputValidation.Text(config.Description, 10000, "description", multiline: true);
         ValidateDecision(config.DecisionRule, config.ThresholdPercent);
         if (config.MinimumTurnoutPercent is <= 0 or > 100 || config.MinimumTurnoutPercent is { } minimum && decimal.Round(minimum, 2) != minimum)
-            throw new ArgumentException("Invalid minimum turnout percentage.");
+            throw new InputValidationException("VOTING_TURNOUT_INVALID", "minimumTurnoutPercent");
         if (config.Options?.Count > 100) throw new ArgumentException("At most 100 options are supported.");
         var options = (config.Options ?? []).Select(o => VotingOption.Create(VotingSessionId, o)).ToArray();
+        InputValidation.Require(options.Select(o => o.OptionText).Distinct(StringComparer.OrdinalIgnoreCase).Count() == options.Length, "VOTING_OPTIONS_DUPLICATE", "options");
         Title = config.Title.Trim(); Description = config.Description;
         OpensAt = config.OpensAt.ToUniversalTime(); ClosesAt = config.ClosesAt.ToUniversalTime();
         ResultVisibility = config.ResultVisibility; DecisionRule = config.DecisionRule; ThresholdPercent = config.ThresholdPercent; MinimumTurnoutPercent = config.MinimumTurnoutPercent;
@@ -70,11 +73,11 @@ public sealed class VotingSession
     public static void ValidateDecision(string rule, decimal? threshold)
     {
         if (rule is not ("NONE" or "HIGHEST_VOTES" or "SIMPLE_MAJORITY" or "SUPERMAJORITY_PERCENT"))
-            throw new ArgumentException("Invalid decision rule.");
+            throw new InputValidationException("VOTING_DECISION_INVALID", "decisionRule");
         if (rule == "SUPERMAJORITY_PERCENT")
         {
             if (threshold is null or <= 0 or > 100 || decimal.Round(threshold.Value, 2) != threshold)
-                throw new ArgumentException("Threshold must be > 0 and <= 100 with at most two decimal places.");
+                throw new InputValidationException("VOTING_THRESHOLD_INVALID", "thresholdPercent");
         }
         else if (threshold is not null) throw new ArgumentException("This decision rule does not accept a threshold.");
     }
@@ -83,6 +86,7 @@ public sealed class VotingSession
     {
         EnsureDraft();
         if (_options.Count < 2) throw new VotingStateException("At least two options are required.");
+        InputValidation.Require(_options.Select(o => o.OptionText.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() == _options.Count, "VOTING_OPTIONS_DUPLICATE", "options");
     }
 
     public IReadOnlyList<VoteEligibility> Open(IEnumerable<Guid> memberships, DateTimeOffset now)
@@ -127,8 +131,9 @@ public sealed class VotingOption
     public int SortOrder { get; private set; }
     internal static VotingOption Create(Guid sessionId, VotingOptionInput input)
     {
-        if (input is null || string.IsNullOrWhiteSpace(input.OptionText) || input.OptionText.Trim().Length > 500)
-            throw new ArgumentException("Option text is required and limited to 500 characters.");
+        if (input is null || string.IsNullOrWhiteSpace(input.OptionText) || input.OptionText.Trim().Length > 500 || input.SortOrder < 0)
+            throw new InputValidationException("VOTING_OPTION_INVALID", "options");
+        InputValidation.Text(input.OptionText, 500, "options", required: true);
         return new()
         {
             VotingOptionId = Guid.NewGuid(),

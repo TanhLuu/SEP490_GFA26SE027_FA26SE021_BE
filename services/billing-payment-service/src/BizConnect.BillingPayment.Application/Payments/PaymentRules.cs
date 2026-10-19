@@ -11,7 +11,7 @@ public static class PaymentRules
     {
         BillingActor.Require(Collectible(invoice.Status) && invoice.PaidAmount == 0 && invoice.TotalAmount > 0, 409, "INVOICE_NOT_PAYABLE");
         var amount = invoice.TotalAmount;
-        BillingActor.Require(amount == decimal.Truncate(amount) && amount is >= 1000 and <= 50000000,
+        BillingActor.Require(Domain.Policies.ConfigurationRules.PayableAmount(amount),
             422, "PAYMENT_AMOUNT_UNSUPPORTED");
         return (long)amount;
     }

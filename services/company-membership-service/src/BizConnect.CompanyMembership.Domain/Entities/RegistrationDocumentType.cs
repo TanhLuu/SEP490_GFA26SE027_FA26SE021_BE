@@ -8,6 +8,5 @@ public sealed class RegistrationDocumentType : IVersionedEntity
     public string? Description { get; set; }
     public ActiveStatus Status { get; set; }
     public bool IsRequired { get; set; }
-    public bool IsSystemRequired { get; set; }
     public long Version { get; set; }
 }

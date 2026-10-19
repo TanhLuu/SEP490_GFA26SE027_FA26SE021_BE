@@ -16,7 +16,7 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
                 409, "REGISTRATION_ALREADY_EXISTS");
             CompanyProfileRules.Validate(input, clock);
             var taxId = CompanyProfileRules.TaxId(input.TaxId);
-            Rules.Require(await store.FindAsync<Company>(x => x.TaxId.Replace("-", "") == taxId, ct) is null,
+            Rules.Require(await store.FindAsync<Company>(x => x.TaxId == taxId, ct) is null,
                 409, "COMPANY_TAX_ID_IN_USE");
             var now = clock.GetUtcNow();
             var company = new Company { CompanyId = Guid.NewGuid(), TaxId = taxId, LegalName = input.LegalName.Trim(),
@@ -69,7 +69,7 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
             Rules.Require(company.Status == CompanyStatus.PENDING_VERIFICATION, 409, "LEGAL_IDENTITY_LOCKED");
             CompanyProfileRules.Validate(input, clock);
             var taxId = CompanyProfileRules.TaxId(input.TaxId);
-            Rules.Require(await store.FindAsync<Company>(x => x.CompanyId != company.CompanyId && x.TaxId.Replace("-", "") == taxId, ct) is null,
+            Rules.Require(await store.FindAsync<Company>(x => x.CompanyId != company.CompanyId && x.TaxId == taxId, ct) is null,
                 409, "COMPANY_TAX_ID_IN_USE");
             // A no-op save must not qualify as a correction after a review decision.
             var industryChanged = await ApplyIndustriesAsync(company.CompanyId, input.IndustryIds, ct);
@@ -160,11 +160,13 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
             var registration = await LoadAsync(id, false, ct);
             Rules.Version(registration.Version, input.Version);
             Rules.Require(Rules.Editable(registration.Status), 409, "REGISTRATION_NOT_EDITABLE");
+            Rules.Require(!string.IsNullOrWhiteSpace(input.FileName) && input.FileName.Length <= 255 && !input.FileName.Any(char.IsControl), 400, "INVALID_DOCUMENT_METADATA");
             await DocumentTypeCatalogService.RequireActiveAsync(store, input.DocumentType, ct);
-            await storage.ReadAsync("registration", id, input.ObjectKey, input.ChecksumSha256, input.FileName, ct);
+            var file = await storage.ReadAsync("registration", id, input.ObjectKey, input.ChecksumSha256, input.FileName, ct);
+            await DocumentEvidence.EnsureUploadLimitAsync(store, storage, id, file, ct);
             var document = new BusinessRegistrationDocument { DocumentId = Guid.NewGuid(), RegistrationId = id,
-                DocumentType = input.DocumentType, FileName = input.FileName, ObjectKey = input.ObjectKey,
-                ContentType = input.ContentType, ChecksumSha256 = input.ChecksumSha256, UploadedAt = clock.GetUtcNow() };
+                DocumentType = input.DocumentType, FileName = file.FileName, ObjectKey = input.ObjectKey,
+                ContentType = file.ContentType, ChecksumSha256 = input.ChecksumSha256, UploadedAt = clock.GetUtcNow() };
             registration.UpdatedAt = clock.GetUtcNow(); store.Touch(registration); store.Add(document);
             await store.SaveAsync(ct); return document;
         }, ct);

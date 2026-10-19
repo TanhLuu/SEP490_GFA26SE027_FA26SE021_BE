@@ -18,7 +18,7 @@ public static class BusinessNeedPolicy
     public static Guid[] Validate(BusinessNeedDetails details, IReadOnlyCollection<Guid> scopes)
     {
         if (string.IsNullOrWhiteSpace(details.Title) || details.Title.Trim().Length > 250 ||
-            string.IsNullOrWhiteSpace(details.Description) || details.Description.Trim().Length > 4000 || !NeedTypes.Contains(details.NeedType))
+            string.IsNullOrWhiteSpace(details.Description) || details.Description.Trim().Length > 4000 || details.Title.Any(char.IsControl) || details.Description.Any(c => char.IsControl(c) && c is not ('\r' or '\n' or '\t')) || !NeedTypes.Contains(details.NeedType))
             throw new BusinessNeedRuleViolation("INVALID_BUSINESS_NEED");
         details.Trade?.Normalize();
         var normalized = scopes.Distinct().Order().ToArray();
@@ -92,6 +92,7 @@ public sealed class BusinessNeed
         CheckVersion(expectedVersion);
         RequireEditable();
         RequireDisplayNotEnded(now);
+        if (Status == "ACTIVE") ValidateDeliveryForPublication(details.Trade ?? Trade, now);
         if (changeExpiry) SetExpiry(expiresAt, now, defaultLifetimeDays);
         var normalized = BusinessNeedPolicy.Validate(details, scopes);
         SetDetails(details with { Trade = details.Trade ?? Trade });
@@ -105,12 +106,18 @@ public sealed class BusinessNeed
         CheckVersion(expectedVersion);
         if (Status is not ("DRAFT" or "PAUSED")) throw new BusinessNeedRuleViolation("INVALID_NEED_TRANSITION");
         RequireDisplayNotEnded(now);
+        ValidateDeliveryForPublication(Trade, now);
         ValidateExpiry(ExpiresAt, now);
         ExpiresAt ??= DefaultExpiry(now, defaultLifetimeDays);
         BusinessNeedPolicy.Validate(Details, Scopes.Select(x => x.TenantId).ToArray());
         Status = "ACTIVE";
         RecordFirstActivation(now);
         Touch(now);
+    }
+    private static void ValidateDeliveryForPublication(BusinessNeedTradeDetails? trade, DateTimeOffset now)
+    {
+        if (trade?.RequiredUntil is { } deadline && deadline <= now)
+            throw new BusinessNeedRuleViolation("NEED_DELIVERY_WINDOW_ELAPSED");
     }
     public void Pause(long expectedVersion, DateTimeOffset now)
     {

@@ -107,7 +107,7 @@ public sealed class ImmediateEventFeeInvoiceTests
         public Store(bool paid)
         {
             var now = DateTimeOffset.UtcNow;
-            Event = Event.Create(Guid.NewGuid(), Guid.NewGuid(), new("Event", now.AddDays(1), now.AddDays(2), PaymentRequired: paid, Capacity: 1), now);
+            Event = Event.Create(Guid.NewGuid(), Guid.NewGuid(), new("Event", now.AddDays(1), now.AddDays(2), PaymentRequired: paid, Capacity: 1, VenueName: "Test venue"), now);
             Event.Transition("publish", now); Event.Transition("open", now);
         }
         public async Task<T> WithLockedAsync<T>(Guid tenant, Guid id, Func<Event, Task<T>> action, CancellationToken ct)

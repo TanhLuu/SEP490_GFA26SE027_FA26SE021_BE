@@ -55,7 +55,7 @@ public sealed class SubscriptionApiTests
         await Post<TenantActivationResult>(admin, $"/api/admin/tenants/{id}/complete-provisioning", null, HttpStatusCode.OK);
         using var tenant = factory.CreateAuthenticatedClient(tenantId: id, role: "ASSOCIATION_ADMIN");
         using var wrongTenant = factory.CreateAuthenticatedClient(tenantId: Guid.NewGuid(), role: "ASSOCIATION_ADMIN");
-        using var profileUpdate = await tenant.PutAsJsonAsync($"/api/tenants/{id}/profile", new UpdateTenantProfileRequest("Phase 7", null, null, null, null, null), Json);
+        using var profileUpdate = await tenant.PutAsJsonAsync($"/api/tenants/{id}/profile", new UpdateTenantProfileRequest("Phase 7", null, null, null, null, null, (await tenant.GetFromJsonAsync<TenantProfileResponse>($"/api/tenants/{id}/profile", Json))!.UpdatedAt), Json);
         Assert.Equal(HttpStatusCode.OK, profileUpdate.StatusCode);
         Assert.Equal("Phase 7", (await tenant.GetFromJsonAsync<TenantProfileResponse>($"/api/tenants/{id}/profile", Json))!.DisplayName);
         await Post<SupportRequestResponse>(tenant, $"/api/tenants/{id}/support-requests", new CreateSupportRequest("TECHNICAL", "Subscription question", "Review plan options"), HttpStatusCode.Created);

@@ -28,13 +28,12 @@ public sealed class DocumentTypeCatalogService(ICompanyStore store, IBusinessAct
     {
         await actor.SuperAdminAsync(ct);
         var name = input.Name.Trim(); var description = input.Description?.Trim();
-        Rules.Require(name.Length is >= 1 and <= 200 && (description?.Length ?? 0) <= 500, 400, "INVALID_DOCUMENT_TYPE");
+        Rules.Require(name.Length is >= 1 and <= 200 && !name.Any(char.IsControl) && (description?.Length ?? 0) <= 500, 400, "INVALID_DOCUMENT_TYPE");
         Rules.Require(input.Status is { } status && Enum.IsDefined(status), 400, "INVALID_STATUS");
         return await store.SerializedAsync(LockId, async () => {
             var item = id is { } existing ? await FindAsync(existing, ct) : new RegistrationDocumentType { DocumentTypeId = Guid.NewGuid() };
             if (id is not null) Rules.Version(item.Version, input.Version);
             var required = input.IsRequired ?? item.IsRequired;
-            Rules.Require(!item.IsSystemRequired || required && input.Status == ActiveStatus.ACTIVE, 409, "REQUIRED_DOCUMENT_TYPE_PROTECTED");
             Rules.Require(!required || input.Status == ActiveStatus.ACTIVE, 409, "REQUIRED_DOCUMENT_TYPE_MUST_BE_ACTIVE");
             Rules.Require(!(await store.ListAsync<RegistrationDocumentType>(x => x.DocumentTypeId != item.DocumentTypeId && x.Name.ToLower() == name.ToLower(), ct)).Any(), 409, "DOCUMENT_TYPE_NAME_EXISTS");
             if (id is null) { item.Code = "DOC_" + item.DocumentTypeId.ToString("N").ToUpperInvariant(); store.Add(item); }

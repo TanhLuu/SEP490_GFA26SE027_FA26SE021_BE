@@ -7,10 +7,10 @@ namespace BizConnect.CompanyMembership.Application.Business;
 
 public static class CompanyProfileRules
 {
-    private static readonly Regex Tax = new(@"^[0-9]{10}(?:-?[0-9]{3})?$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
-    private static readonly Regex Phone = new(@"^\+?[0-9]{8,15}$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
-    public static string TaxId(string value) => value.Trim().Replace("-", "");
-    public static string PhoneNumber(string? value) => Regex.Replace(value?.Trim() ?? "", @"[\s().-]", "");
+    private static readonly Regex Tax = new(@"\A[0-9]{10}\z", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+    private static readonly Regex Phone = new(@"\A0[0-9]{9}\z", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+    public static string TaxId(string value) => value.Trim();
+    public static string PhoneNumber(string? value) => value?.Trim() ?? "";
 
     private static void Text(string? value, string field, int min, int max, bool multiline = false)
     {
@@ -28,7 +28,7 @@ public static class CompanyProfileRules
         Rules.Require(new EmailAddressAttribute().IsValid(email) && MailAddress.TryCreate(email, out var parsed)
             && string.Equals(parsed.Address, email, StringComparison.OrdinalIgnoreCase)
             && parsed.Host.Contains('.'), 400, "COMPANY_EMAIL_INVALID");
-        Text(input.Phone, "PHONE", 8, 50);
+        Text(input.Phone, "PHONE", 10, 10);
         Rules.Require(Phone.IsMatch(PhoneNumber(input.Phone)), 400, "COMPANY_PHONE_INVALID");
         Text(input.Address, "ADDRESS", 5, 500);
         Rules.Require(input.FoundedDate is not null, 400, "COMPANY_FOUNDED_DATE_REQUIRED");

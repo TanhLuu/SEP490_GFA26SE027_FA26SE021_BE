@@ -58,13 +58,13 @@ public sealed class TenantProfile
         Guard.NotEmpty(tenantId, nameof(TenantId));
         return new TenantProfile(
             tenantId,
-            Guard.Required(displayName, 255, nameof(DisplayName)),
-            Guard.Optional(shortName, 100, nameof(ShortName)),
+            ProfileValidation.Text(displayName, 255, nameof(DisplayName), required: true)!,
+            ProfileValidation.Text(shortName, 100, nameof(ShortName)),
             description: null,
-            Guard.Optional(contactEmail, 320, nameof(ContactEmail)),
-            Guard.Optional(contactPhone, 30, nameof(ContactPhone)),
-            Guard.Optional(addressText),
-            updatedAt.ToUniversalTime());
+            ProfileValidation.Email(contactEmail),
+            ProfileValidation.Phone(contactPhone),
+            ProfileValidation.Text(addressText, 500, nameof(AddressText)),
+            ProfileValidation.Timestamp(updatedAt));
     }
 
     public void Update(
@@ -76,12 +76,12 @@ public sealed class TenantProfile
         string? addressText,
         DateTimeOffset updatedAt)
     {
-        DisplayName = Guard.Required(displayName, 255, nameof(DisplayName));
-        ShortName = Guard.Optional(shortName, 100, nameof(ShortName));
-        Description = Guard.Optional(description);
-        ContactEmail = Guard.Optional(contactEmail, 320, nameof(ContactEmail));
-        ContactPhone = Guard.Optional(contactPhone, 30, nameof(ContactPhone));
-        AddressText = Guard.Optional(addressText);
-        UpdatedAt = updatedAt.ToUniversalTime();
+        DisplayName = ProfileValidation.Text(displayName, 255, nameof(DisplayName), required: true)!;
+        ShortName = ProfileValidation.Text(shortName, 100, nameof(ShortName));
+        Description = ProfileValidation.Text(description, 4000, nameof(Description), multiline: true);
+        ContactEmail = ProfileValidation.Email(contactEmail);
+        ContactPhone = ProfileValidation.Phone(contactPhone);
+        AddressText = ProfileValidation.Text(addressText, 500, nameof(AddressText));
+        UpdatedAt = ProfileValidation.NextTimestamp(UpdatedAt, updatedAt);
     }
 }

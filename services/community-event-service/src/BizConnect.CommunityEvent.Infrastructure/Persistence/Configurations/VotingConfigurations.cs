@@ -28,6 +28,9 @@ public sealed class VotingSessionConfiguration : IEntityTypeConfiguration<Voting
     public void Configure(EntityTypeBuilder<VotingSession> b)
     {
         VotingColumns.Map(b, "voting_sessions", nameof(VotingSession.VotingSessionId));
+        b.ToTable("voting_sessions", t => {
+            t.HasCheckConstraint("ck_voting_description_length", "description IS NULL OR length(description) <= 10000");
+        });
         b.Property(s => s.Title).HasMaxLength(250).IsRequired();
         b.Property(s => s.Description).HasColumnType("text");
         b.Property(s => s.Status).HasMaxLength(20).IsRequired();

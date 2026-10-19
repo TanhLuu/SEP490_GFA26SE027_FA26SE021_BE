@@ -119,7 +119,12 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("SubmittedByAccountId")
                         .HasDatabaseName("ix_association_registrations_submitted_by_account_id");
 
-                    b.ToTable("association_registrations", (string)null);
+                    b.ToTable("association_registrations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_association_registrations_address_length", "address_text IS NULL OR length(address_text) <= 500");
+
+                            t.HasCheckConstraint("ck_association_registrations_phone_format", "contact_phone IS NULL OR (length(contact_phone) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(contact_phone,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = '' AND contact_phone LIKE '0%')");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.AssociationRegistrationHistory", b =>
@@ -979,7 +984,14 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
 
                     b.HasKey("TenantId");
 
-                    b.ToTable("tenant_profiles", (string)null);
+                    b.ToTable("tenant_profiles", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tenant_profiles_address_length", "address_text IS NULL OR length(address_text) <= 500");
+
+                            t.HasCheckConstraint("ck_tenant_profiles_description_length", "description IS NULL OR length(description) <= 4000");
+
+                            t.HasCheckConstraint("ck_tenant_profiles_phone_format", "contact_phone IS NULL OR (length(contact_phone) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(contact_phone,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = '' AND contact_phone LIKE '0%')");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantSetting", b =>

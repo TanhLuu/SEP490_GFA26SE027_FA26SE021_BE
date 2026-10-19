@@ -31,6 +31,13 @@ public sealed class TenantFeatureSettingsApiTests
         var setup = await TenantOperationsApiTests.CreateActiveTenantAsync(factory, applicant, admin, true);
         using var tenantAdmin = factory.CreateAuthenticatedClient(tenantId: setup.TenantId, role: "ASSOCIATION_ADMIN");
         var route = $"/api/tenants/{setup.TenantId}";
+        DateTimeOffset profileStamp, brandingStamp;
+        await using (var stampScope = factory.Services.CreateAsyncScope())
+        {
+            var stampDb = stampScope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+            profileStamp = await stampDb.TenantProfiles.Where(p => p.TenantId == setup.TenantId).Select(p => p.UpdatedAt).SingleAsync();
+            brandingStamp = await stampDb.TenantBranding.Where(p => p.TenantId == setup.TenantId).Select(p => (DateTimeOffset?)p.UpdatedAt).SingleOrDefaultAsync() ?? DateTimeOffset.MinValue;
+        }
         var initial = await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>($"{route}/feature-settings", JsonOptions);
         Assert.True(Assert.Single(initial!.Features).OperationalEnabled);
         Assert.True(Assert.Single(initial.Features).TenantEnabled);
@@ -104,11 +111,18 @@ public sealed class TenantFeatureSettingsApiTests
         await using (var scope = factory.Services.CreateAsyncScope())
             planVersionId = (await scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>().PlanVersions.SingleAsync()).PlanVersionId;
         var route = $"/api/tenants/{setup.TenantId}";
+        DateTimeOffset profileStamp, brandingStamp;
+        await using (var stampScope = factory.Services.CreateAsyncScope())
+        {
+            var stampDb = stampScope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+            profileStamp = await stampDb.TenantProfiles.Where(p => p.TenantId == setup.TenantId).Select(p => p.UpdatedAt).SingleAsync();
+            brandingStamp = await stampDb.TenantBranding.Where(p => p.TenantId == setup.TenantId).Select(p => (DateTimeOffset?)p.UpdatedAt).SingleOrDefaultAsync() ?? DateTimeOffset.MinValue;
+        }
         (HttpMethod Method, string Path, object? Body, string Permission, HttpStatusCode Expected)[] operations =
         [
-            (HttpMethod.Put, "profile", new UpdateTenantProfileRequest("Updated", null, null, null, null, null),
+            (HttpMethod.Put, "profile", new UpdateTenantProfileRequest("Updated", null, null, null, null, null, profileStamp),
                 TenantPermissions.ProfileUpdate, HttpStatusCode.OK),
-            (HttpMethod.Put, "branding", new UpdateTenantBrandingRequest(null, null, "#112233", "#445566"),
+            (HttpMethod.Put, "branding", new UpdateTenantBrandingRequest(null, null, "#112233", "#445566", brandingStamp),
                 TenantPermissions.BrandingUpdate, HttpStatusCode.OK),
             (HttpMethod.Post, "support-requests", new { category = "TECHNICAL", subject = "Help", description = "Details" },
                 TenantPermissions.SupportCreate, HttpStatusCode.Created),

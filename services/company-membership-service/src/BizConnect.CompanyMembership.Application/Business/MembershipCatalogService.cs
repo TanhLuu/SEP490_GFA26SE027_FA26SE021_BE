@@ -23,6 +23,9 @@ public sealed class MembershipCatalogService(ICompanyStore store, IBusinessActor
     public Task<MembershipPackage> WritePackageAsync(Guid tenantId, Guid? id, PackageInput input, CancellationToken ct) => store.SerializedAsync(tenantId, async () =>
     {
         await actor.AssociationAsync(tenantId, ct);
+        Rules.Require(!string.IsNullOrWhiteSpace(input.Code) && input.Code.Length <= 80 && !input.Code.Any(char.IsControl) &&
+            !string.IsNullOrWhiteSpace(input.Name) && input.Name.Length <= 150 && !input.Name.Any(char.IsControl) &&
+            (input.Description is null || input.Description.Length <= 4000 && !input.Description.Any(c => char.IsControl(c) && c is not ('\r' or '\n' or '\t'))), 400, "INVALID_PACKAGE_DETAILS");
         var now = clock.GetUtcNow();
         var package = id is null ? new MembershipPackage { PackageId = Guid.NewGuid(), TenantId = tenantId, Status = ActiveStatus.ACTIVE, CreatedAt = now }
             : await PackageAsync(tenantId, id.Value, ct);

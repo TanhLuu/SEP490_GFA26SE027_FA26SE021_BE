@@ -18,9 +18,10 @@ public static class AccountValidation
     {
         var name = displayName?.Trim();
         var normalizedPhone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
-        if (string.IsNullOrEmpty(name) || name.Length > 150)
+        if (string.IsNullOrEmpty(name) || name.Length > 150 || name.Any(char.IsControl))
             throw new IamException("INVALID_DISPLAY_NAME");
-        if (normalizedPhone?.Length > 30) throw new IamException("INVALID_PHONE");
+        if (normalizedPhone is not null && (normalizedPhone.Length != 10 || normalizedPhone[0] != '0' || !normalizedPhone.All(char.IsAsciiDigit)))
+            throw new IamException("INVALID_PHONE");
         return (name, normalizedPhone);
     }
 

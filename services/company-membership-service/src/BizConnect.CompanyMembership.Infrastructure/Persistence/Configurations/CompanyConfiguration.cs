@@ -13,6 +13,10 @@ public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
             table.HasCheckConstraint("CK_Company_status", "\"status\" IN ('PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED')");
         });
         builder.HasKey(entity => entity.CompanyId);
+        builder.ToTable("Company", t => {
+            t.HasCheckConstraint("CK_Company_tax_format", "length(tax_id) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(tax_id,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = ''");
+            t.HasCheckConstraint("CK_Company_phone_format", "phone IS NULL OR (length(phone) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(phone,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = '' AND phone LIKE '0%')");
+        });
         builder.Property(entity => entity.CompanyId).HasColumnName("company_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();
         builder.Property(entity => entity.TaxId).HasColumnName("tax_id").HasColumnType("varchar(50)").IsRequired().HasMaxLength(50);
         builder.Property(entity => entity.LegalName).HasColumnName("legal_name").HasColumnType("varchar(255)").IsRequired().HasMaxLength(255);

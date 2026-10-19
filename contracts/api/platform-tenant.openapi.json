@@ -7961,6 +7961,12 @@
           "secondaryColor": {
             "type": "string",
             "nullable": true
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "updatedAt from the most recent GET; stale or missing stamp is rejected with 409."
           }
         },
         "additionalProperties": false
@@ -7999,6 +8005,12 @@
           "addressText": {
             "type": "string",
             "nullable": true
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "updatedAt from the most recent GET; stale or missing stamp is rejected with 409."
           }
         },
         "additionalProperties": false

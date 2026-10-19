@@ -21,11 +21,37 @@ public sealed class RegistrationResubmissionTests
     }
     private sealed class Storage : IDocumentStorage
     {
+        public byte[] Bytes { get; set; } = [1];
         public Task<StoredDocument> PutAsync(string kind, Guid id, Stream content, string contentType, CancellationToken ct) => throw new NotImplementedException();
         public Task<DocumentDownload> ReadAsync(string kind, Guid id, string key, string checksum, string fileName, CancellationToken ct)
-            => Task.FromResult(new DocumentDownload([1], "application/pdf", fileName));
+            => Task.FromResult(new DocumentDownload(Bytes, "application/pdf", fileName));
         public List<string> Deleted { get; } = [];
         public Task DeleteAsync(string kind, Guid id, string key, CancellationToken ct) { Deleted.Add(key); return Task.CompletedTask; }
+    }
+    [Fact]
+    public async Task DocumentCountLimitDoesNotAppendMetadata()
+    {
+        var scenario = new Scenario(BusinessRegistrationStatus.DRAFT);
+        while (scenario.Store.Entities.OfType<BusinessRegistrationDocument>().Count() < DocumentEvidence.MaximumDocuments)
+            scenario.Store.Add(new BusinessRegistrationDocument { DocumentId = Guid.NewGuid(), RegistrationId = scenario.Registration.RegistrationId,
+                DocumentType = "BUSINESS_REGISTRATION_CERTIFICATE", ObjectKey = "test", FileName = "test.pdf" });
+        var error = await Assert.ThrowsAsync<BusinessException>(() => scenario.Service.AddDocumentAsync(scenario.Registration.RegistrationId,
+            new DocumentInput { Version = 0, DocumentType = "BUSINESS_REGISTRATION_CERTIFICATE", FileName = "extra.pdf", ObjectKey = "new" }, default));
+        Assert.Equal("REGISTRATION_DOCUMENT_COUNT_LIMIT", error.Code);
+        Assert.Equal(20, scenario.Store.Entities.OfType<BusinessRegistrationDocument>().Count());
+    }
+    [Fact]
+    public async Task DocumentTotalLimitDoesNotAppendMetadata()
+    {
+        var scenario = new Scenario(BusinessRegistrationStatus.DRAFT);
+        scenario.Storage.Bytes = new byte[10 * 1024 * 1024];
+        while (scenario.Store.Entities.OfType<BusinessRegistrationDocument>().Count() < 5)
+            scenario.Store.Add(new BusinessRegistrationDocument { DocumentId = Guid.NewGuid(), RegistrationId = scenario.Registration.RegistrationId,
+                DocumentType = "BUSINESS_REGISTRATION_CERTIFICATE", ObjectKey = "test", FileName = "test.pdf" });
+        var error = await Assert.ThrowsAsync<BusinessException>(() => scenario.Service.AddDocumentAsync(scenario.Registration.RegistrationId,
+            new DocumentInput { Version = 0, DocumentType = "BUSINESS_REGISTRATION_CERTIFICATE", FileName = "extra.pdf", ObjectKey = "new" }, default));
+        Assert.Equal("REGISTRATION_DOCUMENT_TOTAL_LIMIT", error.Code);
+        Assert.Equal(5, scenario.Store.Entities.OfType<BusinessRegistrationDocument>().Count());
     }
     private sealed class Scenario
     {
@@ -297,13 +323,13 @@ public sealed class RegistrationResubmissionTests
     }
 
     [Fact]
-    public async Task TaxIdentityCannotBeReusedWithAlternateFormatting()
+    public async Task TaxIdentityCannotBeReusedWithOuterWhitespace()
     {
         var s = new Scenario(BusinessRegistrationStatus.DRAFT);
-        s.Company.TaxId = "0123456789-001";
+        s.Company.TaxId = "0123456789";
         s.Store.Entities.RemoveAll(x => x is BusinessRegistration);
         var error = await Assert.ThrowsAsync<BusinessException>(() => s.Service.CreateAsync(new RegistrationInput {
-            TaxId = "0123456789001", LegalName = "Another business", DisplayName = "Another business",
+            TaxId = " 0123456789 ", LegalName = "Another business", DisplayName = "Another business",
             Email = s.Company.Email, Phone = s.Company.Phone, Address = s.Company.Address,
             FoundedDate = s.Company.FoundedDate, Description = s.Company.Description }, default));
         Assert.Equal("COMPANY_TAX_ID_IN_USE", error.Code);
@@ -331,6 +357,19 @@ public sealed class RegistrationResubmissionTests
     [InlineData("Description", "short", "COMPANY_DESCRIPTION_INVALID")]
     [InlineData("FoundedDate", "2099-01-01", "COMPANY_FOUNDED_DATE_INVALID")]
     [InlineData("FoundedDate", "1899-12-31", "COMPANY_FOUNDED_DATE_INVALID")]
+    [InlineData("TaxId", "012345678", "COMPANY_TAX_ID_INVALID")]
+    [InlineData("TaxId", "01234567890", "COMPANY_TAX_ID_INVALID")]
+    [InlineData("TaxId", "0123456789-001", "COMPANY_TAX_ID_INVALID")]
+    [InlineData("TaxId", "0123456789001", "COMPANY_TAX_ID_INVALID")]
+    [InlineData("TaxId", "01234a6789", "COMPANY_TAX_ID_INVALID")]
+    [InlineData("TaxId", "０１２３４５６７８９", "COMPANY_TAX_ID_INVALID")]
+    [InlineData("Phone", "1901234567", "COMPANY_PHONE_INVALID")]
+    [InlineData("Phone", "090123456", "COMPANY_PHONE_INVALID")]
+    [InlineData("Phone", "09012345678", "COMPANY_PHONE_INVALID")]
+    [InlineData("Phone", "+84901234567", "COMPANY_PHONE_INVALID")]
+    [InlineData("Phone", "090 123 4567", "COMPANY_PHONE_INVALID")]
+    [InlineData("Phone", "090-123-4567", "COMPANY_PHONE_INVALID")]
+    [InlineData("Phone", "０９０１２３４５６７", "COMPANY_PHONE_INVALID")]
     public async Task InvalidFieldsNeverPersistACompany(string field, string? value, string expected)
     {
         var s = new Scenario(BusinessRegistrationStatus.DRAFT);
@@ -343,19 +382,57 @@ public sealed class RegistrationResubmissionTests
         Assert.Empty(s.Store.Entities);
     }
 
+    [Theory]
+    [InlineData("TaxId", "0123456789001", "COMPANY_TAX_ID_INVALID")]
+    [InlineData("TaxId", "0123456789-001", "COMPANY_TAX_ID_INVALID")]
+    [InlineData("Phone", "1901234567", "COMPANY_PHONE_INVALID")]
+    [InlineData("Phone", "+84901234567", "COMPANY_PHONE_INVALID")]
+    [InlineData("Phone", "090 123 4567", "COMPANY_PHONE_INVALID")]
+    public async Task InvalidIdentifiersCannotEditSubmitResubmitOrApprove(string field,string value,string expected)
+    {
+        var draft=new Scenario(BusinessRegistrationStatus.DRAFT);
+        var input=draft.Input();typeof(RegistrationInput).GetProperty(field)!.SetValue(input,value);
+        Assert.Equal(expected,(await Assert.ThrowsAsync<BusinessException>(()=>draft.Service.EditAsync(draft.Registration.RegistrationId,input,default))).Code);
+        Assert.Equal("0123456789",draft.Company.TaxId);Assert.Equal("0901234567",draft.Company.Phone);
+        foreach(var from in new[]{BusinessRegistrationStatus.DRAFT,BusinessRegistrationStatus.NEED_MORE_INFO,BusinessRegistrationStatus.UNDER_REVIEW})
+        {
+            var scenario=new Scenario(from);
+            typeof(Company).GetProperty(field)!.SetValue(scenario.Company,value);
+            scenario.Company.UpdatedAt=ReturnedAt.AddSeconds(1);
+            var target=from==BusinessRegistrationStatus.UNDER_REVIEW?BusinessRegistrationStatus.APPROVED:BusinessRegistrationStatus.SUBMITTED;
+            var error=await Assert.ThrowsAsync<BusinessException>(()=>scenario.Service.TransitionAsync(scenario.Registration.RegistrationId,
+                target,new ReviewCommand{Version=0},from==BusinessRegistrationStatus.UNDER_REVIEW,from==BusinessRegistrationStatus.NEED_MORE_INFO,default));
+            Assert.Equal(expected,error.Code);Assert.Equal(from,scenario.Registration.Status);
+            Assert.Empty(scenario.Store.Entities.OfType<OutboxMessage>());
+        }
+    }
+
+    [Theory][InlineData("1901234567")][InlineData("+84901234567")][InlineData("090-123-4567")]
+    public async Task ApprovedCompanyCannotBypassThePhoneRuleThroughProfileUpdate(string phone)
+    {
+        var s=new Scenario(BusinessRegistrationStatus.APPROVED);s.Company.Status=CompanyStatus.ACTIVE;
+        var profile=new CompanyProfileService(s.Store,s.Actor,new Clock());
+        var error=await Assert.ThrowsAsync<BusinessException>(()=>profile.UpdateAsync(s.Company.CompanyId,
+            new ProfileInput{Version=0,DisplayName=s.Company.DisplayName,Email=s.Company.Email,Phone=phone,
+                Address=s.Company.Address,FoundedDate=s.Company.FoundedDate,Description=s.Company.Description},default));
+        Assert.Equal("COMPANY_PHONE_INVALID",error.Code);Assert.Equal("0901234567",s.Company.Phone);
+    }
+
     [Fact]
     public async Task ValidValuesAreNormalized_AndNewAccountsCanRegister()
     {
         var s = new Scenario(BusinessRegistrationStatus.DRAFT);
         s.Store.Entities.Clear();
         var input = s.Input();
-        typeof(RegistrationInput).GetProperty("TaxId")!.SetValue(input, " 0123456789-001 ");
-        typeof(RegistrationInput).GetProperty("Phone")!.SetValue(input, " +84 (901) 234-567 ");
+        typeof(RegistrationInput).GetProperty("TaxId")!.SetValue(input, " 0123456789 ");
+        typeof(RegistrationInput).GetProperty("Phone")!.SetValue(input, " 0901234567 ");
         var result = await s.Service.CreateAsync(input, default);
-        Assert.Equal("0123456789001", result.Company.TaxId);
-        Assert.Equal("+84901234567", result.Company.Phone);
+        Assert.Equal("0123456789", result.Company.TaxId);
+        Assert.Equal("0901234567", result.Company.Phone);
         var second = new RegistrationService(s.Store, new Actor(), new Clock(), s.Storage);
-        await second.CreateAsync(s.Input(), default);
+        var secondInput=s.Input();
+        typeof(RegistrationInput).GetProperty("TaxId")!.SetValue(secondInput,"1123456789");
+        await second.CreateAsync(secondInput, default);
         Assert.Equal(2, s.Store.Entities.OfType<BusinessRegistration>().Count());
     }
 

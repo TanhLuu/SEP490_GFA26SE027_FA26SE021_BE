@@ -39,7 +39,8 @@ public sealed class Survey
         IReadOnlyList<SurveyAudienceInput> audiences, IReadOnlyList<SurveyQuestionInput> questions)
     {
         if (Status != "DRAFT") throw new SurveyStateException();
-        SurveyRules.Text(title, 250);
+        InputValidation.Text(title, 250, "title", required: true);
+        InputValidation.Text(description, 10000, "description", multiline: true);
         ArgumentNullException.ThrowIfNull(audiences);
         ArgumentNullException.ThrowIfNull(questions);
         if (audiences.Count > 200 || questions.Count > 100 || opensAt >= closesAt)

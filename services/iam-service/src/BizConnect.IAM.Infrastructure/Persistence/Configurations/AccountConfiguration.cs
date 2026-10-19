@@ -14,6 +14,9 @@ public sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
             table.HasCheckConstraint("ck_account_creation_source", "creation_source IN ('SELF_REGISTRATION', 'INVITATION', 'BOOTSTRAP')");
         });
         builder.HasKey(x => x.AccountId).HasName("pk_account");
+        builder.ToTable("account", t => {
+            t.HasCheckConstraint("ck_account_phone_format", "phone IS NULL OR (length(phone) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(phone,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = '' AND phone LIKE '0%')");
+        });
         builder.Property(x => x.AccountId).HasColumnName("account_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();
         builder.Property(x => x.Email).HasColumnName("email").HasColumnType("character varying(320)").HasMaxLength(320).IsRequired();
         builder.Property(x => x.DisplayName).HasColumnName("display_name").HasColumnType("character varying(150)").HasMaxLength(150).IsRequired();

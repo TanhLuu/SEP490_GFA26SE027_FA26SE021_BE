@@ -49,25 +49,34 @@ public sealed class Event
         // No approved safe post-publication structural edit policy exists yet.
         if (Status != "DRAFT") throw new EventStateException("Published configuration is immutable.");
         ArgumentNullException.ThrowIfNull(c);
-        if (string.IsNullOrWhiteSpace(c.Title) || c.Title.Trim().Length > 250) throw new ArgumentException("Invalid title.");
+        InputValidation.Text(c.Title, 250, "title", required: true);
+        InputValidation.Text(c.Description, 10000, "description", multiline: true);
+        InputValidation.Text(c.AddressText, 500, "addressText");
+        InputValidation.Text(c.VenueName, 200, "venueName");
+        var onlineUrl = InputValidation.Text(c.OnlineUrl, 1000, "onlineUrl");
         if (c.StartsAt >= c.EndsAt || (c.RegistrationOpensAt is not null && c.RegistrationClosesAt is not null && c.RegistrationOpensAt >= c.RegistrationClosesAt) ||
             c.RegistrationClosesAt > c.StartsAt || c.RegistrationOpensAt >= c.StartsAt)
-            throw new ArgumentException("Invalid event or registration window.");
-        if (c.Capacity is <= 0) throw new ArgumentException("Capacity must be positive or null.");
-        if (c.Visibility is not ("MEMBERS_ONLY" or "PUBLIC")) throw new ArgumentException("Invalid visibility.");
-        if (c.VenueName?.Length > 200 || c.OnlineUrl?.Length > 1000) throw new ArgumentException("Location text is too long.");
-        if (c.OnlineUrl is not null && (!Uri.TryCreate(c.OnlineUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http")))
-            throw new ArgumentException("Online URL must use HTTP or HTTPS.");
-        if (c.Schedule?.Count > 200) throw new ArgumentException("At most 200 schedule items supported.");
+            throw new InputValidationException("EVENT_TIME_INVALID", "endsAt");
+        if (c.Capacity is <= 0) throw new InputValidationException("EVENT_CAPACITY_INVALID", "capacity");
+        if (c.Visibility is not ("MEMBERS_ONLY" or "PUBLIC")) throw new InputValidationException("EVENT_VISIBILITY_INVALID", "visibility");
+        if (onlineUrl is not null && (!Uri.TryCreate(onlineUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http") || !string.IsNullOrEmpty(uri.UserInfo)))
+            throw new InputValidationException("EVENT_URL_INVALID", "onlineUrl");
+        if (c.Schedule?.Count > 200) throw new InputValidationException("EVENT_SCHEDULE_INVALID", "schedule");
         var schedule = (c.Schedule ?? []).Select(i => EventScheduleItem.Create(EventId, i, c.StartsAt, c.EndsAt)).ToArray();
         Title = c.Title.Trim(); Description = c.Description; Visibility = c.Visibility; PaymentRequired = c.PaymentRequired;
         Capacity = c.Capacity; StartsAt = c.StartsAt.ToUniversalTime(); EndsAt = c.EndsAt.ToUniversalTime();
         RegistrationOpensAt = c.RegistrationOpensAt?.ToUniversalTime(); RegistrationClosesAt = c.RegistrationClosesAt?.ToUniversalTime();
-        VenueName = c.VenueName; AddressText = c.AddressText; OnlineUrl = c.OnlineUrl;
+        VenueName = c.VenueName; AddressText = c.AddressText; OnlineUrl = onlineUrl;
         _schedule.Clear(); _schedule.AddRange(schedule); UpdatedAt = now.ToUniversalTime();
     }
     public void Transition(string operation, DateTimeOffset now)
     {
+        if (Status == "DRAFT" && operation == "publish")
+        {
+            InputValidation.Require(StartsAt > now, "EVENT_TIME_INVALID", "startsAt");
+            InputValidation.Require(!string.IsNullOrWhiteSpace(VenueName) || !string.IsNullOrWhiteSpace(AddressText) || !string.IsNullOrWhiteSpace(OnlineUrl),
+                "EVENT_LOCATION_REQUIRED", "venueName");
+        }
         var next = (Status, operation) switch
         {
             ("DRAFT", "publish") => "PUBLISHED",
@@ -104,7 +113,9 @@ public sealed class EventScheduleItem
     internal static EventScheduleItem Create(Guid eventId, EventScheduleInput input, DateTimeOffset start, DateTimeOffset end)
     {
         if (input is null || string.IsNullOrWhiteSpace(input.Title) || input.Title.Trim().Length > 250 ||
-            input.StartsAt >= input.EndsAt || input.StartsAt < start || input.EndsAt > end) throw new ArgumentException("Invalid schedule item.");
+            input.SortOrder < 0 || input.StartsAt >= input.EndsAt || input.StartsAt < start || input.EndsAt > end) throw new InputValidationException("EVENT_SCHEDULE_INVALID", "schedule");
+        InputValidation.Text(input.Title, 250, "schedule", required: true);
+        InputValidation.Text(input.Description, 2000, "schedule", multiline: true);
         return new()
         {
             ScheduleItemId = Guid.NewGuid(),

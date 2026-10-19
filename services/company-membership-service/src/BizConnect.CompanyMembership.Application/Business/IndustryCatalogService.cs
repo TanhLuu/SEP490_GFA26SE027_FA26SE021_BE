@@ -36,7 +36,7 @@ public sealed class IndustryCatalogService(ICompanyStore store, IBusinessActor a
         await actor.SuperAdminAsync(ct);
         var code = input.Code.Trim().ToUpperInvariant(); var name = input.Name.Trim();
         Rules.Require(code.Length is >= 1 and <= 80 && code.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.') &&
-            name.Length is >= 1 and <= 200, 400, "INVALID_INDUSTRY");
+            name.Length is >= 1 and <= 200 && !name.Any(char.IsControl), 400, "INVALID_INDUSTRY");
         Rules.Require(input.Status is { } status && Enum.IsDefined(status), 400, "INVALID_STATUS");
         return await store.SerializedAsync(LockId, async () =>
         {

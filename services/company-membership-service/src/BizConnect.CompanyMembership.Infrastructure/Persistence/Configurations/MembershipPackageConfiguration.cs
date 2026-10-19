@@ -13,6 +13,9 @@ public sealed class MembershipPackageConfiguration : IEntityTypeConfiguration<Me
             table.HasCheckConstraint("CK_MembershipPackage_status", "\"status\" IN ('ACTIVE', 'INACTIVE')");
         });
         builder.Property(x => x.Price).HasColumnName("price").HasPrecision(18, 2);
+        builder.ToTable("MembershipPackage", t => {
+            t.HasCheckConstraint("CK_MembershipPackage_payable_price", "price IS NULL OR (price BETWEEN 1000 AND 50000000 AND price = round(price,0))");
+        });
         builder.Property(x => x.BillingCycle).HasColumnName("billing_cycle").HasMaxLength(20);
         builder.Property(x => x.CurrentVersion).HasColumnName("current_version");
         builder.Property(x => x.CurrentVersionId).HasColumnName("current_version_id");

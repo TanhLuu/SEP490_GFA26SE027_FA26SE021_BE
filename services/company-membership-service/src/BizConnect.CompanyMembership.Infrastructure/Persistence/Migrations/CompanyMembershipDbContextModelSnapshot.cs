@@ -445,7 +445,11 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Company", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Company_phone_format", "phone IS NULL OR (length(phone) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(phone,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = '' AND phone LIKE '0%')");
+
                             t.HasCheckConstraint("CK_Company_status", "\"status\" IN ('PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED')");
+
+                            t.HasCheckConstraint("CK_Company_tax_format", "length(tax_id) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(tax_id,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = ''");
                         });
                 });
 
@@ -1175,6 +1179,8 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.ToTable("MembershipPackage", null, t =>
                         {
+                            t.HasCheckConstraint("CK_MembershipPackage_payable_price", "price IS NULL OR (price BETWEEN 1000 AND 50000000 AND price = round(price,0))");
+
                             t.HasCheckConstraint("CK_MembershipPackage_status", "\"status\" IN ('ACTIVE', 'INACTIVE')");
                         });
                 });
@@ -1268,6 +1274,8 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_PackagePromotion_type", "discount_type IN ('PERCENT','AMOUNT')");
 
                             t.HasCheckConstraint("CK_PackagePromotion_value", "discount_value > 0 AND (discount_type = 'AMOUNT' OR discount_value < 100) AND (max_discount_amount IS NULL OR (discount_type = 'PERCENT' AND max_discount_amount > 0))");
+
+                            t.HasCheckConstraint("CK_PackagePromotion_whole_money", "(discount_type <> 'AMOUNT' OR discount_value = round(discount_value,0)) AND (max_discount_amount IS NULL OR max_discount_amount = round(max_discount_amount,0))");
                         });
                 });
 
@@ -1412,6 +1420,8 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_PackageVersion_cycle", "billing_cycle IN ('MONTHLY','YEARLY')");
 
+                            t.HasCheckConstraint("CK_PackageVersion_payable_price", "price BETWEEN 1000 AND 50000000 AND price = round(price,0)");
+
                             t.HasCheckConstraint("CK_PackageVersion_price", "price > 0");
                         });
                 });
@@ -1552,10 +1562,6 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_required");
 
-                    b.Property<bool>("IsSystemRequired")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_system_required");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1582,8 +1588,6 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_RegistrationDocumentType_required", "NOT \"is_required\" OR \"status\" = 'ACTIVE'");
 
                             t.HasCheckConstraint("CK_RegistrationDocumentType_status", "\"status\" IN ('ACTIVE','INACTIVE')");
-
-                            t.HasCheckConstraint("CK_RegistrationDocumentType_system_required", "NOT \"is_system_required\" OR \"is_required\"");
                         });
 
                     b.HasData(
@@ -1593,7 +1597,6 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                             Code = "BUSINESS_REGISTRATION_CERTIFICATE",
                             Description = "Giấy tờ bắt buộc để xét duyệt hồ sơ doanh nghiệp.",
                             IsRequired = true,
-                            IsSystemRequired = true,
                             Name = "Giấy chứng nhận đăng ký doanh nghiệp",
                             Status = "ACTIVE",
                             Version = 0L
@@ -1603,7 +1606,6 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                             DocumentTypeId = new Guid("b836c745-9d49-4a54-8578-02f5d1ad0002"),
                             Code = "EVIDENCE",
                             IsRequired = false,
-                            IsSystemRequired = false,
                             Name = "Tài liệu bổ sung",
                             Status = "ACTIVE",
                             Version = 0L

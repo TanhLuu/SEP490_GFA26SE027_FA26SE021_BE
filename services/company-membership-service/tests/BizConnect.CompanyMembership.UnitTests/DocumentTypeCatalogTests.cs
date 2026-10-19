@@ -30,8 +30,8 @@ public sealed class DocumentTypeCatalogTests
         await Catalog.DeleteAsync(type.DocumentTypeId,new(){Version=2},default);Assert.Empty(store.Rows);
     }
     [Fact] public async Task MandatoryTypeCannotBeDisabledOrDeletedAndUsedOptionalTypeKeepsHistoricalName() {
-        var mandatory = new RegistrationDocumentType { DocumentTypeId=Guid.NewGuid(),Code="LEGAL",Name="Giấy đăng ký",Status=ActiveStatus.ACTIVE,IsRequired=true,IsSystemRequired=true };store.Add(mandatory);
-        Assert.Equal("REQUIRED_DOCUMENT_TYPE_PROTECTED",(await Assert.ThrowsAsync<BusinessException>(()=>Catalog.SaveAsync(mandatory.DocumentTypeId,Input(status:ActiveStatus.INACTIVE,version:0),default))).Code);
+        var mandatory = new RegistrationDocumentType { DocumentTypeId=Guid.NewGuid(),Code="LEGAL",Name="Giấy đăng ký",Status=ActiveStatus.ACTIVE,IsRequired=true };store.Add(mandatory);
+        Assert.Equal("REQUIRED_DOCUMENT_TYPE_MUST_BE_ACTIVE",(await Assert.ThrowsAsync<BusinessException>(()=>Catalog.SaveAsync(mandatory.DocumentTypeId,Input(status:ActiveStatus.INACTIVE,version:0),default))).Code);
         Assert.Equal("REQUIRED_DOCUMENT_TYPE_PROTECTED",(await Assert.ThrowsAsync<BusinessException>(()=>Catalog.DeleteAsync(mandatory.DocumentTypeId,new(){Version=0},default))).Code);
         var optional=await Catalog.SaveAsync(null,Input(),default);var reg=Guid.NewGuid();store.Add(new BusinessRegistrationDocument {DocumentId=Guid.NewGuid(),RegistrationId=reg,DocumentType=optional.Code,FileName="proof.pdf"});
         Assert.Equal("DOCUMENT_TYPE_IN_USE",(await Assert.ThrowsAsync<BusinessException>(()=>Catalog.DeleteAsync(optional.DocumentTypeId,new(){Version=0},default))).Code);
@@ -45,13 +45,16 @@ public sealed class DocumentTypeCatalogTests
         await DocumentEvidence.RegistrationAsync(store,new Files(),reg,default);
         Assert.Equal(409,(await Assert.ThrowsAsync<BusinessException>(()=>DocumentTypeCatalogService.RequireActiveAsync(store,"FREE_TEXT",default))).Status);
     }
-    [Fact] public async Task SaCanToggleAdditionalRequirementsButCannotRemoveTheSystemRequirement() {
+    [Fact] public async Task SaCanToggleAnyRequirementIncludingTheRegistrationCertificate() {
         var type=await Catalog.SaveAsync(null,Input(required:true),default);Assert.True(type.IsRequired);
         await Catalog.SaveAsync(type.DocumentTypeId,Input(version:0,required:false),default);Assert.False(type.IsRequired);
         await Catalog.SaveAsync(type.DocumentTypeId,Input(status:ActiveStatus.INACTIVE,version:1,required:false),default);
         Assert.Equal("REQUIRED_DOCUMENT_TYPE_MUST_BE_ACTIVE",(await Assert.ThrowsAsync<BusinessException>(()=>Catalog.SaveAsync(type.DocumentTypeId,Input(status:ActiveStatus.INACTIVE,version:2,required:true),default))).Code);
-        var system=new RegistrationDocumentType{DocumentTypeId=Guid.NewGuid(),Code="SYSTEM",Name="Giấy đăng ký",Status=ActiveStatus.ACTIVE,IsRequired=true,IsSystemRequired=true};store.Add(system);
-        Assert.Equal("REQUIRED_DOCUMENT_TYPE_PROTECTED",(await Assert.ThrowsAsync<BusinessException>(()=>Catalog.SaveAsync(system.DocumentTypeId,Input(version:0,required:false),default))).Code);
+        var certificate=new RegistrationDocumentType{DocumentTypeId=Guid.NewGuid(),Code="BUSINESS_REGISTRATION_CERTIFICATE",Name="Giấy đăng ký",Status=ActiveStatus.ACTIVE,IsRequired=true};store.Add(certificate);
+        await Catalog.SaveAsync(certificate.DocumentTypeId,Input("Giấy đăng ký",version:0,required:false),default);
+        Assert.False(certificate.IsRequired);
+        await Catalog.SaveAsync(certificate.DocumentTypeId,Input("Giấy đăng ký",status:ActiveStatus.INACTIVE,version:1,required:false),default);
+        Assert.Equal(ActiveStatus.INACTIVE,certificate.Status);
     }
     [Fact] public async Task MultipleFilesOfOneTypeDoNotReplaceOtherRequiredTypesAndMissingNamesAreReturned() {
         var one=await Catalog.SaveAsync(null,Input("Loại một",required:true),default);
@@ -65,6 +68,14 @@ public sealed class DocumentTypeCatalogTests
         Assert.Equal("REGISTRATION_DOCUMENTS_REQUIRED",(await Assert.ThrowsAsync<BusinessException>(()=>DocumentEvidence.RegistrationAsync(store,new Files(),reg,default))).Code);
         foreach(var code in new[]{two.Code,three.Code})store.Add(new BusinessRegistrationDocument{RegistrationId=reg,DocumentType=code,FileName="file.pdf"});
         Assert.True((await DocumentEvidence.ChecklistAsync(store,reg,default)).IsComplete);
+        await DocumentEvidence.RegistrationAsync(store,new Files(),reg,default);
+    }
+    [Theory][InlineData(false)][InlineData(true)]
+    public async Task NoRequiredTypesAllowsEvidenceStepAndSubmission(bool optionalTypeExists) {
+        if(optionalTypeExists) await Catalog.SaveAsync(null,Input(required:false),default);
+        var reg=Guid.NewGuid();
+        var checklist=await DocumentEvidence.ChecklistAsync(store,reg,default);
+        Assert.True(checklist.IsComplete);Assert.Empty(checklist.MissingTypes);
         await DocumentEvidence.RegistrationAsync(store,new Files(),reg,default);
     }
     private sealed class Files : IDocumentStorage {

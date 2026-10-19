@@ -13,7 +13,7 @@ public sealed class EventTests
     private static readonly DateTimeOffset Now = new(2026, 10, 6, 8, 0, 0, TimeSpan.Zero);
     private static readonly Guid Tenant = Guid.NewGuid(), Account = Guid.NewGuid(), Company = Guid.NewGuid(), Membership = Guid.NewGuid();
     private static EventConfiguration Config(bool paid = false, int? capacity = null, string visibility = "PUBLIC") =>
-        new("Conference", Now.AddDays(1), Now.AddDays(1).AddHours(2), visibility, paid, capacity);
+        new("Conference", Now.AddDays(1), Now.AddDays(1).AddHours(2), visibility, paid, capacity, VenueName: "Test venue");
     private static Event Draft(EventConfiguration? c = null) => Event.Create(Tenant, Account, c ?? Config(), Now);
     private static Event Open(EventConfiguration? c = null)
     {

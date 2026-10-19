@@ -8,7 +8,7 @@ public sealed class EventFeeFailureTests
     private static readonly DateTimeOffset Now = new(2026, 10, 13, 8, 0, 0, TimeSpan.Zero);
     private static Event Open(bool paid)
     {
-        var e = Event.Create(Guid.NewGuid(), Guid.NewGuid(), new("Event", Now.AddHours(1), Now.AddHours(2), PaymentRequired: paid), Now);
+        var e = Event.Create(Guid.NewGuid(), Guid.NewGuid(), new("Event", Now.AddHours(1), Now.AddHours(2), PaymentRequired: paid, VenueName: "Test venue"), Now);
         e.Transition("publish", Now); e.Transition("open", Now); return e;
     }
     [Fact]

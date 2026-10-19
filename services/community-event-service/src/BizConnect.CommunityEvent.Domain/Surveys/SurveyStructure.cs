@@ -14,8 +14,8 @@ internal static class SurveyRules
     }
     public static string Text(string? text, int limit)
     {
-        if (string.IsNullOrWhiteSpace(text) || text.Length > limit) throw new ArgumentException("Invalid survey text.");
-        return text;
+        InputValidation.Text(text, limit, "questions", required: true, multiline: true);
+        return text!.Trim();
     }
 }
 
@@ -72,6 +72,8 @@ public sealed class SurveyQuestion
             SortOrder = input.SortOrder
         };
         question._options.AddRange((input.Options ?? []).Select(x => SurveyOption.Create(question.QuestionId, x)));
+        InputValidation.Require(question._options.Select(o => o.OptionText).Distinct(StringComparer.OrdinalIgnoreCase).Count() == question._options.Count,
+            "SURVEY_OPTIONS_DUPLICATE", "questions");
         return question;
     }
 }

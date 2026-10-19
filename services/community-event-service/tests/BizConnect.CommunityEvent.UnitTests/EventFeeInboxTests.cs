@@ -54,7 +54,7 @@ public sealed class EventFeeInboxTests
         public Store()
         {
             var now = DateTimeOffset.UtcNow;
-            Event = Event.Create(Guid.NewGuid(), Guid.NewGuid(), new("Event", now.AddDays(1), now.AddDays(2), PaymentRequired: true), now);
+            Event = Event.Create(Guid.NewGuid(), Guid.NewGuid(), new("Event", now.AddDays(1), now.AddDays(2), PaymentRequired: true, VenueName: "Test venue"), now);
             Event.Transition("publish", now); Event.Transition("open", now);
             Registration = EventRegistration.Create(Event, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 0, now);
         }

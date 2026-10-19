@@ -308,7 +308,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
     private static async Task<Event> SeedEvent(ContentTestHost h, bool paid = false, int? capacity = null, bool started = false)
     {
         var start = started ? Now : Now.AddHours(1);
-        var e = Event.Create(h.Tenant, h.Account, new("PostgreSQL event", start, start.AddHours(2), "PUBLIC", paid, capacity), Now.AddDays(-1));
+        var e = Event.Create(h.Tenant, h.Account, new("PostgreSQL event", start, start.AddHours(2), "PUBLIC", paid, capacity, VenueName: "Test venue"), Now.AddDays(-1));
         e.Transition("publish", Now.AddDays(-1)); e.Transition("open", Now.AddDays(-1));
         await using var db = h.NewDb(); db.Events.Add(e); await db.SaveChangesAsync(); return e;
     }

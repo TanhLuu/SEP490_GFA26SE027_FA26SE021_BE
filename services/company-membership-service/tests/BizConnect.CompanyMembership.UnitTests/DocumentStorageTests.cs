@@ -21,7 +21,7 @@ public sealed class DocumentStorageTests
         try
         {
             var store = new DevelopmentDocumentStorage(new ConfigurationBuilder().Build(), new Environment(root));
-            var id = Guid.NewGuid(); var bytes = "%PDF-1.7\nlegal evidence"u8.ToArray();
+            var id = Guid.NewGuid(); var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder(); builder.AddPage(UglyToad.PdfPig.Content.PageSize.A4); var bytes = builder.Build();
             var saved = await store.PutAsync("registration", id, new MemoryStream(bytes), "application/pdf", default);
             Assert.StartsWith($"registration-{id:N}-", saved.ObjectKey); Assert.Equal(64, saved.ChecksumSha256.Length);
             var read = await store.ReadAsync("registration", id, saved.ObjectKey, saved.ChecksumSha256, "../legal.pdf", default);

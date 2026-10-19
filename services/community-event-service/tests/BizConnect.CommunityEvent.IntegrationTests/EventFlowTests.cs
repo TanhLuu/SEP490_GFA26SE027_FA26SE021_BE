@@ -23,7 +23,7 @@ public sealed class EventFlowTests
 {
     private static string Route(ContentTestHost h) => $"/api/tenants/{h.Tenant}/events";
     private static EventConfiguration Config(bool paid = false, int? capacity = null, string visibility = "PUBLIC") =>
-        new("Conference", DateTimeOffset.UtcNow.AddDays(1), DateTimeOffset.UtcNow.AddDays(1).AddHours(2), visibility, paid, capacity);
+        new("Conference", DateTimeOffset.UtcNow.AddDays(1), DateTimeOffset.UtcNow.AddDays(1).AddHours(2), visibility, paid, capacity, VenueName: "Test venue");
     private static async Task<T> Read<T>(HttpResponseMessage response)
     {
         Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {await response.Content.ReadAsStringAsync()}");

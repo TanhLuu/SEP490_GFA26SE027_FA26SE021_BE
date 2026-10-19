@@ -49,6 +49,9 @@ public sealed class ApiExceptionHandler(
         if (exception is ApplicationValidationException { Code: { } code })
             problem.Extensions["code"] = code;
 
+        if (exception is DomainValidationException { Field: { } field })
+        { problem.Extensions["code"] = "PROFILE_FIELD_INVALID"; problem.Extensions["field"] = field; }
+
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,

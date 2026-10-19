@@ -13,7 +13,7 @@ public sealed record BusinessNeedTradeDetails(decimal? Price = null, string Pric
             PriceBasis = Price.HasValue ? PriceBasis : "TOTAL",
             RequiredFrom = RequiredFrom?.ToUniversalTime(), RequiredUntil = RequiredUntil?.ToUniversalTime()
         };
-        if (value.Location?.Length > 300 || value.UnitId == Guid.Empty)
+        if (value.Location?.Length > 300 || value.Location?.Any(char.IsControl) == true || value.UnitId == Guid.Empty)
             throw new BusinessNeedRuleViolation("INVALID_NEED_TRADE_DETAILS");
         if (value.PriceBasis is not ("TOTAL" or "PER_UNIT") ||
             value.Price is <= 0 or > 999999999999999m ||

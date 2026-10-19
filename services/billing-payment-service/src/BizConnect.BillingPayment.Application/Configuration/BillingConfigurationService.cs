@@ -13,7 +13,7 @@ public sealed class BillingConfigurationService(IBillingConfigurationStore store
         Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
     }
     private static void Price(decimal amount)
-    { Require(ConfigurationRules.Amount(amount), 400, "INVALID_AMOUNT"); }
+    { Require(ConfigurationRules.PayableAmount(amount), 400, "INVALID_AMOUNT"); }
     private static ChargeRuleView View(ChargeRule r) => new(r.ChargeRuleId,r.TenantId,r.ChargeType,r.SourceRefId,r.Amount,r.BillingCycle,r.EffectiveFrom,r.EffectiveTo,r.Status,r.CreatedAt);
     private static TenantConfigurationView View(TenantPaymentConfiguration c) => new(c.TenantPaymentConfigurationId,c.TenantId,c.PaymentChannelId,c.DestinationType,
         c.DestinationReference,c.SecretReference is not null,c.VerificationMethod,c.IsDefault,c.Status,c.CreatedAt,c.UpdatedAt);

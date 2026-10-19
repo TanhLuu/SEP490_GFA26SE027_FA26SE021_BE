@@ -65,9 +65,11 @@ public sealed class AssociationColorsTests
         using var owner = factory.CreateAuthenticatedClient(tenantId: setup.TenantId, role: "ASSOCIATION_ADMIN");
         using var other = factory.CreateAuthenticatedClient(tenantId: Guid.NewGuid(), role: "ASSOCIATION_ADMIN");
         var path = $"/api/tenants/{setup.TenantId}/branding";
-        var valid = new { logoObjectKey = "keep-logo", faviconObjectKey = (string?)null, primaryColor = " #123456 ", secondaryColor = "#abcdef" };
+        var expectedUpdatedAt = (await owner.GetFromJsonAsync<BizConnect.PlatformTenant.Application.Tenants.TenantBrandingResponse>(path))!.UpdatedAt;
+        var valid = new { expectedUpdatedAt, logoObjectKey = "keep-logo", faviconObjectKey = (string?)null, primaryColor = " #123456 ", secondaryColor = "#abcdef" };
         Assert.Equal(HttpStatusCode.Forbidden, (await other.PutAsJsonAsync(path, valid)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await owner.PutAsJsonAsync(path, valid)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.PutAsJsonAsync(path, valid)).StatusCode);
         foreach (var invalid in new[] { "red", "#fff", "#gg1234", "url(script)" })
             Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(path,
                 new { primaryColor = invalid, secondaryColor = "#abcdef" })).StatusCode);
@@ -75,7 +77,7 @@ public sealed class AssociationColorsTests
         Assert.Equal("#123456", persisted.RootElement.GetProperty("primaryColor").GetString());
         Assert.Equal("keep-logo", persisted.RootElement.GetProperty("logoObjectKey").GetString());
         Assert.Equal(HttpStatusCode.OK, (await owner.PutAsJsonAsync(path,
-            new { logoObjectKey = "keep-logo", primaryColor = "", secondaryColor = (string?)null })).StatusCode);
+            new { expectedUpdatedAt = persisted.RootElement.GetProperty("updatedAt").GetString(), logoObjectKey = "keep-logo", primaryColor = "", secondaryColor = (string?)null })).StatusCode);
         using var cleared = JsonDocument.Parse(await owner.GetStringAsync($"/api/associations/{setup.TenantId}/colors"));
         Assert.Equal(JsonValueKind.Null, cleared.RootElement.GetProperty("primaryColor").ValueKind);
     }

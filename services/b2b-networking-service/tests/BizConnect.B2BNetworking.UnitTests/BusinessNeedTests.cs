@@ -59,8 +59,8 @@ public sealed class BusinessNeedTests
     {
         var need = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(), Details() with {
             Trade = new(RequiredFrom: Now.AddDays(-2), RequiredUntil: Now.AddDays(-1))
-        }, [Tenant], Now);
-        need.Activate(0, Now, 30);
+        }, [Tenant], Now.AddDays(-3));
+        need.Activate(0, Now.AddDays(-3), 30);
         Assert.Equal("ACTIVE", need.Status);
         Assert.True(BusinessNeedPolicy.CanDiscover(need.Status, true, true, true, true));
         need.Pause(1, Now);

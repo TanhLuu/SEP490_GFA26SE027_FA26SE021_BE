@@ -37,6 +37,7 @@ public sealed class TenantWorkspaceService(
             request.ContactPhone,
             request.AddressText,
             timeProvider.GetUtcNow(),
+            request.ExpectedUpdatedAt,
             cancellationToken);
         return MapProfile(profile);
     }
@@ -47,9 +48,8 @@ public sealed class TenantWorkspaceService(
     {
         accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.BrandingRead);
         await operationalGate.EnsureAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
-        var branding = await repository.GetBrandingAsync(tenantId, cancellationToken)
-            ?? throw new NotFoundException($"TenantBranding for Tenant '{tenantId}' was not found.");
-        return MapBranding(branding);
+        var branding = await repository.GetBrandingAsync(tenantId, cancellationToken);
+        return branding is null ? new(null, null, null, null, DateTimeOffset.MinValue) : MapBranding(branding);
     }
 
     public async Task<TenantBrandingResponse> UpdateBrandingAsync(
@@ -68,6 +68,7 @@ public sealed class TenantWorkspaceService(
             request.PrimaryColor,
             request.SecondaryColor,
             timeProvider.GetUtcNow(),
+            request.ExpectedUpdatedAt,
             cancellationToken);
         return MapBranding(branding);
     }

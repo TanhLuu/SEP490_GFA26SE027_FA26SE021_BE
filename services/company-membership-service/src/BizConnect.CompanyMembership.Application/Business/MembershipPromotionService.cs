@@ -33,10 +33,10 @@ public static class PurchaseKinds
 public static class PromotionRules
 {
     private const decimal MaxMoney = 9999999999999999m;
-    private static bool Money(decimal value) => value > 0 && value <= MaxMoney && decimal.Round(value, 2) == value;
+    private static bool Money(decimal value) => value > 0 && value <= MaxMoney && decimal.Truncate(value) == value;
     /// <summary>The amount range PayOS accepts for one checkout (VND).</summary>
     public const decimal MinPayable = 1_000m, MaxPayable = 50_000_000m;
-    public static bool Payable(decimal amount) => amount is >= MinPayable and <= MaxPayable;
+    public static bool Payable(decimal amount) => amount is >= MinPayable and <= MaxPayable && decimal.Truncate(amount) == amount;
 
     /// <summary>Money taken off <paramref name="price"/>; whole currency units, never the full price (a purchase always pays something).</summary>
     public static decimal Discount(MembershipPackagePromotion promotion, decimal price)

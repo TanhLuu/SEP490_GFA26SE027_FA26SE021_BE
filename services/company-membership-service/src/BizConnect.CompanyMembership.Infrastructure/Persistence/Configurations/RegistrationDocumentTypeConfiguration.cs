@@ -10,7 +10,6 @@ public sealed class RegistrationDocumentTypeConfiguration : IEntityTypeConfigura
         b.ToTable("RegistrationDocumentType", t => {
             t.HasCheckConstraint("CK_RegistrationDocumentType_status", "\"status\" IN ('ACTIVE','INACTIVE')");
             t.HasCheckConstraint("CK_RegistrationDocumentType_required", "NOT \"is_required\" OR \"status\" = 'ACTIVE'");
-            t.HasCheckConstraint("CK_RegistrationDocumentType_system_required", "NOT \"is_system_required\" OR \"is_required\"");
             t.HasCheckConstraint("CK_RegistrationDocumentType_name", "length(trim(\"name\")) > 0");
         });
         b.HasKey(x => x.DocumentTypeId);
@@ -21,9 +20,8 @@ public sealed class RegistrationDocumentTypeConfiguration : IEntityTypeConfigura
         b.Property(x => x.Description).HasColumnName("description").HasMaxLength(500);
         b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).HasConversion<string>();
         b.Property(x => x.IsRequired).HasColumnName("is_required");
-        b.Property(x => x.IsSystemRequired).HasColumnName("is_system_required");
         b.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken();
-        b.HasData(new RegistrationDocumentType { DocumentTypeId = Guid.Parse("b836c745-9d49-4a54-8578-02f5d1ad0001"), Code = "BUSINESS_REGISTRATION_CERTIFICATE", Name = "Giấy chứng nhận đăng ký doanh nghiệp", Description = "Giấy tờ bắt buộc để xét duyệt hồ sơ doanh nghiệp.", Status = ActiveStatus.ACTIVE, IsRequired = true, IsSystemRequired = true },
+        b.HasData(new RegistrationDocumentType { DocumentTypeId = Guid.Parse("b836c745-9d49-4a54-8578-02f5d1ad0001"), Code = "BUSINESS_REGISTRATION_CERTIFICATE", Name = "Giấy chứng nhận đăng ký doanh nghiệp", Description = "Giấy tờ bắt buộc để xét duyệt hồ sơ doanh nghiệp.", Status = ActiveStatus.ACTIVE, IsRequired = true },
             new RegistrationDocumentType { DocumentTypeId = Guid.Parse("b836c745-9d49-4a54-8578-02f5d1ad0002"), Code = "EVIDENCE", Name = "Tài liệu bổ sung", Status = ActiveStatus.ACTIVE });
     }
 }

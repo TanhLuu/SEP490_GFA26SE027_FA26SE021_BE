@@ -110,6 +110,8 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_account_creation_source", "creation_source IN ('SELF_REGISTRATION', 'INVITATION', 'BOOTSTRAP')");
 
+                            t.HasCheckConstraint("ck_account_phone_format", "phone IS NULL OR (length(phone) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(phone,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = '' AND phone LIKE '0%')");
+
                             t.HasCheckConstraint("ck_account_status", "status IN ('PENDING_VERIFICATION', 'ACTIVE', 'LOCKED', 'SUSPENDED', 'DEACTIVATED')");
                         });
                 });

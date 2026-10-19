@@ -102,7 +102,7 @@ public sealed class VenueCheckInTests
         {
             var before = Now.AddHours(-2);
             Event = Event.Create(TenantId!.Value, Guid.NewGuid(), new("Event", Now.AddHours(-1), Now.AddHours(1),
-                PaymentRequired: status == "PENDING_PAYMENT", Capacity: status == "WAITLISTED" ? 1 : null), before);
+                PaymentRequired: status == "PENDING_PAYMENT", Capacity: status == "WAITLISTED" ? 1 : null, VenueName: "Test venue"), before);
             Event.Transition("publish", before); Event.Transition("open", before);
             Registration = EventRegistration.Create(Event, AccountId!.Value, CompanyId!.Value, Guid.NewGuid(), status == "WAITLISTED" ? 1 : 0, before);
             if (status == "CANCELLED") Registration.Cancel(Event, before);

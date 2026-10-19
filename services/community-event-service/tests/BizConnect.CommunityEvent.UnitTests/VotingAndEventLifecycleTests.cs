@@ -53,7 +53,7 @@ public sealed class VotingAndEventLifecycleTests
     public void PaymentHoldUsesEarliestDeadline_AndWaitlistPromotionGetsItsOwnHold()
     {
         var e = Event.Create(Guid.NewGuid(), Guid.NewGuid(), new("Event", Now.AddHours(2), Now.AddHours(3),
-            PaymentRequired: true, Capacity: 1, RegistrationClosesAt: Now.AddMinutes(10)), Now);
+            PaymentRequired: true, Capacity: 1, RegistrationClosesAt: Now.AddMinutes(10), VenueName: "Test venue"), Now);
         e.Transition("publish", Now); e.Transition("open", Now);
         var r = EventRegistration.Create(e, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 0, Now);
         Assert.Equal(Now.AddMinutes(10), r.HoldExpiresAt); Assert.Equal("PENDING_PAYMENT", r.Status);
@@ -71,7 +71,7 @@ public sealed class VotingAndEventLifecycleTests
     public void RegistrationDeadlineIsExclusive_AndClosingDoesNotCompleteEvent()
     {
         var e = Event.Create(Guid.NewGuid(), Guid.NewGuid(), new("Event", Now.AddHours(1), Now.AddHours(2),
-            RegistrationClosesAt: Now.AddMinutes(5)), Now);
+            RegistrationClosesAt: Now.AddMinutes(5), VenueName: "Test venue"), Now);
         e.Transition("publish", Now); e.Transition("open", Now);
         Assert.Throws<EventStateException>(() => EventRegistration.Create(e, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 0, Now.AddMinutes(5)));
         e.Transition("close", Now.AddMinutes(5)); Assert.Equal("CLOSED", e.Status);

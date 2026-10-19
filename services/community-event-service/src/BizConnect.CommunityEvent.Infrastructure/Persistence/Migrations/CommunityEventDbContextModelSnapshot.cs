@@ -493,6 +493,10 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
 
                     b.ToTable("events", null, t =>
                         {
+                            t.HasCheckConstraint("ck_event_address_length", "address_text IS NULL OR length(address_text) <= 500");
+
+                            t.HasCheckConstraint("ck_event_description_length", "description IS NULL OR length(description) <= 10000");
+
                             t.HasCheckConstraint("ck_events_capacity", "capacity IS NULL OR capacity > 0");
 
                             t.HasCheckConstraint("ck_events_status", "status IN ('DRAFT','PUBLISHED','OPEN','CLOSED','CANCELLED','COMPLETED')");
@@ -606,6 +610,10 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
 
                     b.ToTable("event_schedule_items", null, t =>
                         {
+                            t.HasCheckConstraint("ck_event_schedule_description_length", "description IS NULL OR length(description) <= 2000");
+
+                            t.HasCheckConstraint("ck_event_schedule_order", "sort_order >= 0");
+
                             t.HasCheckConstraint("ck_event_schedule_time", "starts_at < ends_at");
                         });
                 });
@@ -809,6 +817,8 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
 
                     b.ToTable("surveys", null, t =>
                         {
+                            t.HasCheckConstraint("ck_survey_description_length", "description IS NULL OR length(description) <= 10000");
+
                             t.HasCheckConstraint("ck_surveys_status", "status IN ('DRAFT', 'OPEN', 'CLOSED', 'CANCELLED')");
                         });
                 });
@@ -1203,6 +1213,8 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                     b.ToTable("voting_sessions", null, t =>
                         {
                             t.HasCheckConstraint("ck_voting_decision", "(decision_rule IN ('NONE', 'HIGHEST_VOTES', 'SIMPLE_MAJORITY') AND threshold_percent IS NULL) OR (decision_rule = 'SUPERMAJORITY_PERCENT' AND threshold_percent IS NOT NULL AND threshold_percent > 0 AND threshold_percent <= 100)");
+
+                            t.HasCheckConstraint("ck_voting_description_length", "description IS NULL OR length(description) <= 10000");
 
                             t.HasCheckConstraint("ck_voting_minimum_turnout", "minimum_turnout_percent IS NULL OR (minimum_turnout_percent > 0 AND minimum_turnout_percent <= 100)");
 

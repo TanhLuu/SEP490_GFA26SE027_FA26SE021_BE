@@ -33,6 +33,7 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
     {
         var (status, title) = exception switch
         {
+            Domain.InputValidationException validation => (400, validation.Code),
             ArgumentException or System.Text.Json.JsonException => (400, "Invalid request"),
             UnauthenticatedException => (401, "Authentication required"),
             ForbiddenException => (403, "Access denied"),
@@ -56,7 +57,9 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
             ProblemDetails = new ProblemDetails { Status = status, Title = title,
                 Detail = exception is Application.Events.EventPaymentConflictException { Code: "EVENT_PAYMENT_ALREADY_COLLECTED" }
                     ? "Sự kiện đã có khoản phí được thanh toán nên không thể hủy." : null,
-                Extensions = exception is Application.Events.EventQuotaExceededException
+                Extensions = exception is Domain.InputValidationException invalid
+                    ? new Dictionary<string, object?> { ["code"] = invalid.Code, ["field"] = invalid.Field }
+                    : exception is Application.Events.EventQuotaExceededException
                     ? new Dictionary<string, object?> { ["code"] = "EVENT_QUOTA_EXCEEDED" }
                     : exception is Application.Events.EventPaymentConflictException payment
                         ? new Dictionary<string, object?> { ["code"] = payment.Code } : [] }
