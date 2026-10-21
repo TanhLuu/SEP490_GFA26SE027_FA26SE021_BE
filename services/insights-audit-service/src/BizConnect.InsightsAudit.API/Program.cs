@@ -1,3 +1,4 @@
+using BizConnect.Caching;
 using BizConnect.InsightsAudit.API;
 using BizConnect.InsightsAudit.API.Security;
 using BizConnect.InsightsAudit.Application;
@@ -7,6 +8,7 @@ using BizConnect.InsightsAudit.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 var builder=WebApplication.CreateBuilder(args.Where(x=>x!="--sync-insights").ToArray());
+builder.Services.AddBizConnectRedis();
 builder.Services.AddAuditForwarding(builder.Configuration);
 builder.WebHost.ConfigureKestrel(k=>k.Limits.MaxRequestBodySize=65536);
 builder.Services.AddControllers().AddJsonOptions(o=>o.JsonSerializerOptions.UnmappedMemberHandling=System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow);builder.Services.AddEndpointsApiExplorer();builder.Services.AddSwaggerGen(o=>{
@@ -51,7 +53,8 @@ app.UseExceptionHandler(error=>error.Run(async context=>{
 }));
 if(app.Environment.IsDevelopment()){app.UseSwagger();app.UseSwaggerUI();}
 if(app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))app.UseHttpsRedirection();
-app.UseAuthentication();app.UseAuthorization();app.MapControllers();
+app.UseAuthentication();app.UseAuthorization();
+app.UseBizConnectRedis();app.MapControllers();
 app.MapHealthChecks("/health/live",new(){Predicate=_=>false});
 app.MapHealthChecks("/health/ready",new(){Predicate=x=>x.Tags.Contains("ready")});
 app.MapHealthChecks("/health");app.Run();

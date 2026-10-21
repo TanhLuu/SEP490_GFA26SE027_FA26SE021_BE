@@ -18,7 +18,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Matching;
 /// for new/changed profiles, <c>POST /internal/ai/match-candidates/deactivate</c> for members that left),
 /// then asks AI to rank only its own <c>b2b:</c> candidates minus the subject's exclusions
 /// (<c>POST /internal/ai/recommendations</c>) and keeps only allowed candidates.
-/// Ranking is deterministic PostgreSQL full-text relevance in the AI Service; no LLM call.
+/// Ranking uses PostgreSQL full-text relevance and reusable embeddings; generated explanations do not set ranks.
 /// </summary>
 public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, IAiCandidateSyncStore sync,
     Microsoft.AspNetCore.Http.IHttpContextAccessor? context = null) : IB2BMatchingAiClient
@@ -42,18 +42,20 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
     {
         // Re-derive a current, tenant-scoped run; clients never supply AI result identities or subject text.
         var candidate = matching.Candidates.SingleOrDefault(x => x.CompanyId == company) ?? throw new RequestFailure(404, "RECOMMENDATION_NOT_FOUND");
-        var related = MatchingEvidence.RelatedPost(MatchingText.Query(matching.Subject), matching.Subject.Classification, candidate.Posts);
         // Stable per evidence snapshot; reopening the page does not spend another generation.
         var snapshot = MatchingText.Hash($"trade-v3:{matching.TenantId:D}:{matching.Subject.SubjectId:D}:{company:D}:{matching.Subject.SubjectVersion}:{matching.CandidateSetVersion}:{MatchingText.Query(matching.Subject)}:{MatchingText.Profile(candidate)}");
         var ranked = await RecommendAsync(matching, ct, $"rank-explain:{snapshot}");
         var item = ranked.Items.SingleOrDefault(x => x.CompanyId == company);
         if (item?.RecommendationResultId is not { } result || ranked.RecommendationRunId is not { } run)
             throw new RequestFailure(409, "RECOMMENDATION_CHANGED");
+        var related = MatchingEvidence.ExactPost(item.MatchedPostId, item.MatchedPostVersion, matching.Subject.Classification, candidate.Posts)
+            ?? throw new RequestFailure(409, "RECOMMENDATION_CHANGED");
         var (root, token) = Destination();
         var answer = await SendAsync<ExplanationResponse>(HttpMethod.Post, root, token, "internal/ai/recommendations/explain", new
         {
             tenant_id = matching.TenantId, recommendation_run_id = run, recommendation_result_id = result,
-            subject_text = MatchingText.Query(matching.Subject), matched_post_text = MatchingEvidence.Text(related) ?? MatchingText.Limit(MatchingText.Profile(candidate), 8000)
+            matched_post_id = related.BusinessNeedId, matched_post_version = related.SourceVersion,
+            subject_text = MatchingText.Query(matching.Subject), matched_post_text = MatchingEvidence.Text(related)
         }, ct, $"explain:{snapshot}");
         if (string.IsNullOrWhiteSpace(answer.ExplanationText) || answer.ExplanationText.Length > 8000)
             throw new RequestFailure(502, "AI_MATCHING_INVALID_RESPONSE");
@@ -80,6 +82,7 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
             query_text = query,
             top_k = Math.Clamp(matching.TopK, 1, 100),
             candidate_id_prefix = CandidatePrefix,
+            subject_direction = matching.Subject.Classification is "BUY" or "SELL" ? matching.Subject.Classification : null,
             exclude_external_candidate_ids = matching.ExcludedCompanies.Select(x => External(x.CompanyId)).Take(1000).ToArray(),
         }, ct, idempotencyKey);
         if (ranked.TenantId != matching.TenantId || ranked.SubjectType != matching.Subject.SubjectType
@@ -94,7 +97,7 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
             .Where(x => x.Id is { } id && allowed.Contains(id) && double.IsFinite(x.Item.Score) && x.Item.Score >= 0)
             .DistinctBy(x => x.Id)
             .Take(matching.TopK)
-            .Select((x, index) => new AiCompanyRecommendation(x.Id!.Value, index + 1, x.Item.Score, RecommendationResultId: x.Item.RecommendationResultId, ScoreKind: x.Item.ScoreKind))
+            .Select((x, index) => new AiCompanyRecommendation(x.Id!.Value, index + 1, x.Item.Score, RecommendationResultId: x.Item.RecommendationResultId, ScoreKind: x.Item.ScoreKind, MatchedPostId: x.Item.MatchedPostId, MatchedPostVersion: x.Item.MatchedPostVersion))
             .ToArray();
         return empty with { Items = items, RecommendationRunId = ranked.RecommendationRunId };
     }
@@ -128,6 +131,10 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
                             source_version = x.Version,
                             display_name = MatchingText.Limit(x.Company.DisplayName, 256),
                             profile_text = MatchingText.Profile(x.Company),
+                            posts = (x.Company.Posts ?? []).Select(post => new {
+                                external_post_id = post.BusinessNeedId, direction = post.Direction,
+                                post_version = post.SourceVersion, content = MatchingText.Post(x.Company, post)
+                            }).ToArray(),
                         }, ct);
                         projected.Add(new(x.Company.CompanyId, x.Version, DateTimeOffset.UtcNow));
                     }
@@ -199,13 +206,21 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
                     ? correlation : Guid.NewGuid().ToString("D"));
             request.Content = JsonContent.Create(body, body.GetType(), options: Json);
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > 1048576) throw Unavailable();
+            if (response.Content.Headers.ContentLength > 1048576) throw Unavailable();
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
             using var buffer = new MemoryStream(); var block = new byte[8192]; int read;
             while ((read = await stream.ReadAsync(block, ct)) > 0)
             {
                 if (buffer.Length + read > 1048576) throw Unavailable();
                 buffer.Write(block, 0, read);
+            }
+            if (!response.IsSuccessStatusCode)
+            {
+                using var problem = JsonDocument.Parse(buffer.ToArray());
+                var code = problem.RootElement.TryGetProperty("code", out var value) ? value.GetString() : null;
+                if (code == "AI_MATCH_INDEXING_IN_PROGRESS") throw new RequestFailure(503, "AI_MATCHING_INDEXING_IN_PROGRESS");
+                if (code == "AI_TOKEN_BUDGET_EXCEEDED") throw new RequestFailure(503, "AI_TOKEN_BUDGET_EXCEEDED");
+                throw Unavailable();
             }
             return JsonSerializer.Deserialize<T>(buffer.ToArray(), Json) ?? throw Unavailable();
         }
@@ -224,6 +239,6 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
 
     private sealed record RecommendationResponse(Guid? RecommendationRunId, Guid TenantId, string SubjectType, string ExternalSubjectId,
         IReadOnlyList<RankedCandidate>? Recommendations);
-    private sealed record RankedCandidate(string ExternalCandidateId, int Rank, double Score, Guid? RecommendationResultId = null, string ScoreKind = "LEXICAL_FTS");
+    private sealed record RankedCandidate(string ExternalCandidateId, int Rank, double Score, Guid? RecommendationResultId = null, string ScoreKind = "LEXICAL_FTS", Guid? MatchedPostId = null, long? MatchedPostVersion = null);
     private sealed record ExplanationResponse(string ExplanationText, bool Duplicate);
 }

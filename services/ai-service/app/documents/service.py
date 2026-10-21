@@ -7,10 +7,12 @@ from pypdf.errors import PyPdfError
 
 from app.core.config import Settings
 from app.documents.extractors import extract_txt, extract_pdf, extract_docx
+from app.documents.legacy_doc import extract_doc
 from app.documents.models import DocumentError, ExtractedDocument
 from app.services.context_chunker import normalize_content
 
-_PARSERS = {".txt": ("TXT", extract_txt, "text/plain"),
+_PARSERS = {".doc": ("DOC", extract_doc, "application/msword"),
+            ".txt": ("TXT", extract_txt, "text/plain"),
             ".pdf": ("PDF", extract_pdf, "application/pdf"),
             ".docx": ("DOCX", extract_docx, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")}
 
@@ -50,8 +52,8 @@ def extract_document(data: bytes, filename: str | None, content_type: str | None
 
 
 def require_association_type(filename: str | None) -> None:
-    """Association knowledge supports TXT and DOCX only."""
-    if PurePath(filename or "").suffix.lower() not in {".txt", ".docx"}:
+    """Association knowledge supports TXT, DOC and DOCX only."""
+    if PurePath(filename or "").suffix.lower() not in {".txt", ".doc", ".docx"}:
         raise DocumentError("AI_DOCUMENT_UNSUPPORTED_TYPE", 415)
 
 
@@ -68,3 +70,9 @@ def enforce_association_pages(document: ExtractedDocument, settings: Settings,
     if pages > settings.association_document_max_pages:
         raise DocumentError("AI_DOCUMENT_TOO_MANY_PAGES", 413)
     return replace(document, page_count=pages)
+
+
+def association_extraction_settings(settings: Settings) -> Settings:
+    # Scope the larger extraction budget to association uploads; other JSON/owner projections keep their own limit.
+    return settings.model_copy(update={"context_max_document_chars": min(1000000,
+        max(settings.context_max_document_chars, settings.association_document_max_pages * settings.document_chars_per_page + settings.document_chars_per_page))})

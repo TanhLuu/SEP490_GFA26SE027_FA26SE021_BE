@@ -13,6 +13,7 @@ class ProviderCompletion:
     input_tokens: int | None = None
     output_tokens: int | None = None
     total_tokens: int | None = None
+    finish_reason: str | None = None
 
 
 @dataclass(frozen=True)

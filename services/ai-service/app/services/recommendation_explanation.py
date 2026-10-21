@@ -4,7 +4,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import Settings
 from app.db.session import Database
-from app.models import AiExecution, AiMatchCandidate, AiRecommendationExplanation, AiRecommendationResult, AiRecommendationRun
+from app.models import AiExecution, AiMatchCandidate, AiMatchUnit, AiRecommendationExplanation, AiRecommendationResult, AiRecommendationRun
 from app.prompts.registry import PROMPTS
 from app.schemas.advisory import ExplanationRequest, ExplanationResult
 from app.schemas.execution import ExecutionRequest, Message
@@ -69,6 +69,14 @@ class RecommendationExplanationService:
         if snapshot is None:
             raise ExecutionError(ErrorCode.EXPLANATION_INVALID_INPUT)
         run, result, candidate = snapshot
+        if getattr(result, "matched_unit_id", None) is not None:
+            async with self.database.sessions() as session:
+                unit = await session.scalar(select(AiMatchUnit).where(AiMatchUnit.id == result.matched_unit_id,
+                    AiMatchUnit.candidate_id == candidate.id))
+            if (unit is None or request.matched_post_id is None
+                    or str(request.matched_post_id) != unit.external_post_id
+                    or request.matched_post_version != unit.post_version):
+                raise ExecutionError(ErrorCode.EXPLANATION_INVALID_INPUT)
         from app.db.base import utc_now
         if not candidate.is_active or (candidate.expires_at is not None and candidate.expires_at <= utc_now()):
             raise ExecutionError(ErrorCode.EXPLANATION_INVALID_INPUT)

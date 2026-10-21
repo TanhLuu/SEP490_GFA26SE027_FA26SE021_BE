@@ -6,6 +6,20 @@ from app.db.session import Database
 from app.models import AiContextChunk, AiContextDocument, AiContextSource
 from app.schemas.context import ContextHit, RetrievalRequest
 from app.services.errors import ErrorCode, ExecutionError
+from app.services.assistant_evidence import question_terms
+
+
+def lexical_expression(query: str) -> str:
+    """tsquery for association documents. Vietnamese words are mostly two syllables ("hội viên", "gia hạn"), so
+    single syllables match almost every chunk; adjacent pairs ("hội <-> viên") carry the meaning instead. Terms with
+    digits (codes, amounts, dates) stay on their own. A question with one meaningful term searches that term.
+    Terms come from `question_terms` (letters/digits only), so no tsquery operator can come from the query text."""
+    words = question_terms(query)[:64]
+    if len(words) <= 1:
+        return " | ".join(words)
+    phrases = list(dict.fromkeys(f"{first} <-> {second}" for first, second in zip(words, words[1:])))
+    numbers = [word for word in words if any(char.isdigit() for char in word)]
+    return " | ".join([*phrases, *numbers])
 
 
 class PostgresContextRetriever:
@@ -19,6 +33,10 @@ class PostgresContextRetriever:
         # Only the fixed built-in configuration is literal. Query text, source
         # categories, tenant and limits are bound parameters, never SQL fragments.
         query = func.plainto_tsquery(literal_column("'simple'::regconfig"), request.query)
+        if self.settings.association_document_source_type in (request.source_types or ()):
+            expression = lexical_expression(request.query)
+            if expression:
+                query = func.to_tsquery(literal_column("'simple'::regconfig"), expression)
         score = func.ts_rank_cd(AiContextChunk.search_vector, query).label("score")
         statement = select(
             AiContextChunk.id.label("chunk_id"), AiContextChunk.document_id,

@@ -88,6 +88,9 @@ public sealed class MatchingTests
     {
         await f.SendAsync(FoundationFactory.Company(id, "Company " + id, status: status));
         await f.SendAsync(FoundationFactory.Membership(tenant, id, status: membership));
+        var offer = BusinessNeed.Create(id, Guid.NewGuid(), new("Sell equipment", "Available equipment", "SELL"), [tenant], Now);
+        offer.Activate(0, Now, 30);
+        await f.InspectAsync(async db => { db.BusinessNeeds.Add(offer); await db.SaveChangesAsync(); });
     }
     private static HttpClient Client(FoundationFactory f, Guid company, Guid? tenant = null, string role = "BUSINESS_OWNER", bool permission = true)
     {
@@ -109,7 +112,10 @@ public sealed class MatchingTests
         return await r.Content.ReadAsStringAsync();
     }
     private static AiMatchingResult Result(MatchingContext c, params AiCompanyRecommendation[] items) =>
-        new(c.TenantId, c.Subject.SubjectType, c.Subject.SubjectId, items);
+        new(c.TenantId, c.Subject.SubjectType, c.Subject.SubjectId, items.Select(item => {
+            var post = c.Candidates.SingleOrDefault(x => x.CompanyId == item.CompanyId)?.Posts?.FirstOrDefault();
+            return post is null ? item : item with { MatchedPostId = post.BusinessNeedId, MatchedPostVersion = post.SourceVersion };
+        }).ToArray());
 
     private static async Task<string> Snapshot(FoundationFactory f)
     {

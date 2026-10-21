@@ -3,7 +3,7 @@ from datetime import timedelta
 import hashlib
 import json
 
-from sqlalchemy import BigInteger, cast, func, select, text, update
+from sqlalchemy import BigInteger, cast, func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.base import utc_now
@@ -83,39 +83,3 @@ class CompanyMembershipProjection:
         await session.execute(update(AiContextSource).where(AiContextSource.tenant_id == body.tenant_id,
             AiContextSource.source_type == source_type, AiContextSource.external_source_id == identity)
             .values(is_active=bool(eligible and data["display_name"]), updated_at=utc_now()))
-
-    async def aggregate(self, tenant_id):
-        if self.database.sessions is None:
-            raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE)
-        # SQL groups all eligible members without loading individual profiles or company names.
-        scope = "tenant_id=:tenant AND candidate_type='COMPANY' AND external_candidate_id LIKE 'cm:%' AND is_active AND (expires_at IS NULL OR expires_at > now())"
-        try:
-            async with self.database.sessions.begin() as session:
-                await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
-                count = await session.scalar(text(f"SELECT count(*) FROM ai_match_candidates WHERE {scope}"), {"tenant":tenant_id})
-                if not count:
-                    return None
-                result = {"source":"CompanyMembership local projection (advisory, last synchronized state)",
-                          "active_member_count":count}
-                rows = (await session.execute(text(f"""
-                    WITH members AS MATERIALIZED (SELECT profile_text::jsonb AS profile FROM ai_match_candidates WHERE {scope})
-                    SELECT value AS label, count(*) AS count FROM members,
-                    LATERAL jsonb_array_elements_text(profile->'industries') AS value
-                    GROUP BY value ORDER BY count(*) DESC, value COLLATE "C" LIMIT 20
-                """), {"tenant":tenant_id})).all()
-                result["industries"] = [{"label":label,"count":number} for label, number in rows]
-                # UTF-8 bound, independent of tenant size. Keep totals; trim least-frequent labels first.
-                while len(json.dumps(result, ensure_ascii=False).encode()) > 6000:
-                    result["industries"].pop()
-                return result
-        except SQLAlchemyError:
-            raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE) from None
-
-
-def compose_planning_context(snapshot, aggregate):
-    if aggregate is None:
-        return snapshot
-    composed = {**snapshot, "local_company_membership":aggregate}
-    if len(json.dumps(composed, ensure_ascii=False).encode()) > 24000:
-        raise ExecutionError(ErrorCode.EVENT_PLANNING_INVALID_INPUT)
-    return composed

@@ -14,16 +14,13 @@ from app.grpc_gen import ai_service_pb2, ai_service_pb2_grpc
 from app.application.features.integration.commands import (
     SyncEntitlementCommand,
     SyncCompanyMembershipCommand,
-    PlanEventCommand,
 )
 from app.application.features.integration.handlers import (
     SyncEntitlementCommandHandler,
     SyncCompanyMembershipCommandHandler,
-    PlanEventCommandHandler,
 )
 from app.schemas.entitlement import EntitlementSnapshot
 from app.schemas.company_membership import CompanyMembershipSnapshot
-from app.schemas.event_planning import EventPlanningBody
 
 from app.api.errors import domain_status
 from app.services.errors import ExecutionError
@@ -151,69 +148,6 @@ class AiInternalServicer(ai_service_pb2_grpc.AiInternalServiceServicer):
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "AI_INVALID_INPUT")
         except Exception as e:
             logger.error("sync_company_membership_error")
-            await context.abort(grpc.StatusCode.INTERNAL, "AI_INTERNAL_ERROR")
-
-    async def ProposeEventPlan(self, request: ai_service_pb2.ProposeEventPlanRequest, context: grpc.ServicerContext):
-        _, _, correlation_id, idempotency_key = await self._authenticate(context)
-
-        try:
-            body = EventPlanningBody(
-                tenant_id=UUID(request.tenant_id),
-                objective=request.objective,
-                event_format=request.event_format or "UNSPECIFIED",
-                preferred_period=request.preferred_period or None,
-                expected_attendees=request.expected_attendees if request.HasField("expected_attendees") else None,
-                constraints=list(request.constraints),
-                audience_hints=list(request.audience_hints),
-            )
-            if not idempotency_key or request.correlation_id and request.correlation_id != correlation_id or request.idempotency_key and request.idempotency_key != idempotency_key:
-                await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "AI_INVALID_HEADERS")
-            corr = correlation_id
-            idem = idempotency_key
-            result = await PlanEventCommandHandler(self.database, self.settings).handle(PlanEventCommand(body, corr, idem))
-
-            proposal = result.proposal
-            response = ai_service_pb2.ProposeEventPlanResponse(
-                execution_id=str(result.execution_id),
-                status=result.status.value if hasattr(result.status, "value") else str(result.status),
-                duplicate=result.duplicate,
-                proposal_title=proposal.title if proposal else "",
-                proposal_summary=proposal.summary if proposal else "",
-                recommended_topics=list(proposal.recommended_topics) if proposal else [],
-                planning_checklist=list(proposal.planning_checklist) if proposal else [],
-                risks=list(proposal.risks) if proposal else [],
-                proposal_rationale=proposal.rationale if proposal else "",
-                error_code=result.error_code or "",
-                prompt_key=result.prompt_key, prompt_version=result.prompt_version,
-                advisory=result.advisory, human_review_required=result.human_review_required,
-            )
-            if proposal and proposal.agenda:
-                for item in proposal.agenda:
-                    response.agenda.add(
-                        title=item.title,
-                        description=item.description or "",
-                        duration_minutes=item.duration_minutes or 0,
-                    )
-            if proposal and proposal.target_audience:
-                for aud in proposal.target_audience:
-                    response.target_audience.add(
-                        segment=aud.segment,
-                        reason=aud.reason,
-                    )
-            return response
-        except grpc.RpcError:
-            raise
-        except ExecutionError as error:
-            status = domain_status(error.code)
-            rpc_status = {400: grpc.StatusCode.INVALID_ARGUMENT, 403: grpc.StatusCode.PERMISSION_DENIED,
-                404: grpc.StatusCode.NOT_FOUND, 409: grpc.StatusCode.FAILED_PRECONDITION,
-                422: grpc.StatusCode.INVALID_ARGUMENT, 429: grpc.StatusCode.RESOURCE_EXHAUSTED}.get(status, grpc.StatusCode.INTERNAL)
-            await context.abort(rpc_status, error.code.value)
-        except (ValueError, ValidationError):
-            logger.warning("propose_event_plan_invalid")
-            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "AI_INVALID_INPUT")
-        except Exception as e:
-            logger.error("propose_event_plan_error")
             await context.abort(grpc.StatusCode.INTERNAL, "AI_INTERNAL_ERROR")
 
 async def create_grpc_server(database: Database, settings: Settings, verifier: ServiceJwtVerifier) -> grpc.aio.Server:

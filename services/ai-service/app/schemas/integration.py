@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Literal
+from app.schemas.matching import CandidatePostProjection, CandidateProjectionRequest
+from app.schemas.assistant_account import AssistantAccountGrant
 
 
 class TenantBody(BaseModel):
@@ -33,6 +35,12 @@ class CandidateBody(CandidateDeactivationBody):
     display_name: str | None = Field(default=None, max_length=256, repr=False)
     profile_text: str = Field(min_length=1, max_length=100000, repr=False)
     expires_at: datetime | None = None
+    posts: list[CandidatePostProjection] | None = Field(default=None, max_length=2000, repr=False)
+
+    @field_validator("posts")
+    @classmethod
+    def distinct_posts(cls, value):
+        return CandidateProjectionRequest.distinct_posts(value)
 
 
 class RecommendationBody(TenantBody):
@@ -45,6 +53,8 @@ class RecommendationBody(TenantBody):
     # (the subject owner, blocked or dismissed partners). Only narrows the tenant candidate set.
     candidate_id_prefix: str | None = Field(default=None, min_length=2, max_length=17, pattern=r"^[a-z0-9]{1,16}:$")
     exclude_external_candidate_ids: list[str] = Field(default_factory=list, max_length=1000)
+    # Directed trade matching requires an opposite post, not a generic company profile.
+    subject_direction: Literal["BUY", "SELL"] | None = None
 
     @field_validator("exclude_external_candidate_ids")
     @classmethod
@@ -59,6 +69,8 @@ class ExplanationBody(TenantBody):
     recommendation_result_id: UUID
     subject_text: str = Field(min_length=1, max_length=24000, repr=False)
     matched_post_text: str | None = Field(default=None, min_length=1, max_length=8000, repr=False)
+    matched_post_id: UUID | None = None
+    matched_post_version: int | None = Field(default=None, ge=0, strict=True)
 
 
 class RetrievalBody(TenantBody):
@@ -68,11 +80,16 @@ class RetrievalBody(TenantBody):
 
 
 class AssistantBody(RetrievalBody):
+    owner_tool: AssistantAccountGrant | None = Field(default=None, repr=False)
     association_document_ids: tuple[str, ...] | None = None
     no_evidence_message: str | None = Field(default=None, min_length=1, max_length=4000, repr=False)
     user_message: str = Field(min_length=1, max_length=16000, repr=False)
     conversation_id: UUID | None = None
     external_actor_id: str | None = Field(default=None, min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
+
+
+class ContextDocumentPurgeBody(ContextDeactivationBody):
+    external_document_id: str = Field(min_length=1, max_length=128)
 
 
 class ContextDocumentActivationBody(ContextDeactivationBody):

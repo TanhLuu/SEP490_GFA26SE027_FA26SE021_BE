@@ -24,8 +24,7 @@ public sealed class PackageAccessBehavior<TRequest, TResponse>(ICurrentActor act
         var type = typeof(TRequest);
         var ns = type.Namespace ?? "";
         if (ns.Contains(".HandleEventFee", StringComparison.Ordinal)) return await next();
-        var planning = ns.Contains(".EventPlanning.", StringComparison.Ordinal);
-        var code = planning || ns.Contains(".Events", StringComparison.Ordinal) || ns.Contains(".CheckIn", StringComparison.Ordinal)
+        var code = ns.Contains(".Events", StringComparison.Ordinal) || ns.Contains(".CheckIn", StringComparison.Ordinal)
             ? "EVENT_CREATION" : ns.Contains(".Surveys", StringComparison.Ordinal) ? "SURVEYS" : null;
         if (code is null) return await next();
         var tenant = type.GetProperty("Tenant")?.GetValue(request) as Guid?
@@ -36,7 +35,6 @@ public sealed class PackageAccessBehavior<TRequest, TResponse>(ICurrentActor act
             type.Name is "GetSurveysQuery" or "GetSurveyQuery" or "GetSurveyResultsQuery" or "GetSurveyTextAnswersQuery";
         surveyRead = surveyRead || request is BizConnect.CommunityEvent.Application.Surveys.Queries.GetAvailableSurveys.GetAvailableSurveysQuery { View: "submitted" };
         if (!surveyRead) await policy.RequireAsync(tenant.Value, code, ct);
-        if (planning) await policy.RequireAsync(tenant.Value, "AI_ACCESS", ct);
         return await next();
     }
 }

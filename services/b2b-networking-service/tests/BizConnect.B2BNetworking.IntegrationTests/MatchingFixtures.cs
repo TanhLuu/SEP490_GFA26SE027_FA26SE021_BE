@@ -29,6 +29,7 @@ public sealed class TestMatchingAiClient(B2BNetworkingDbContext db, MatchingTest
         }
         if (state.OnCall is not null) await state.OnCall(context);
         return state.Result?.Invoke(context) ?? new(context.TenantId, context.Subject.SubjectType, context.Subject.SubjectId,
-            context.Candidates.Reverse().Take(context.TopK).Select((c, i) => new AiCompanyRecommendation(c.CompanyId, i + 1, 10 - i)).ToArray());
+            context.Candidates.Reverse().Take(context.TopK).Select((c, i) => new AiCompanyRecommendation(c.CompanyId, i + 1, 10 - i,
+                MatchedPostId: c.Posts![0].BusinessNeedId, MatchedPostVersion: c.Posts[0].SourceVersion)).ToArray());
     }
 }

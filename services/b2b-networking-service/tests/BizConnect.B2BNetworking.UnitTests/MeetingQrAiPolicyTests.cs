@@ -245,9 +245,9 @@ internal sealed class MatchingPolicies
         // Response Validation: Drops Unknown Cross Tenant Inactive Not Originally Allowed And Rejects Malformed Ranking
         {
             var allowed = Guid.NewGuid(); var removed = Guid.NewGuid(); var unknown = Guid.NewGuid();
-            var original = Context(allowed, removed); var fresh = original with { Candidates = [Candidate(allowed), Candidate(unknown)] };
+            var original = Context(allowed, removed); var fresh = original with { Candidates = [original.Candidates[0], Candidate(unknown)] };
             var result = new AiMatchingResult(original.TenantId, "NEED", original.Subject.SubjectId,
-                [new(allowed, 1, 2.5), new(removed, 2, 1), new(unknown, 3, 1)]);
+                [new(allowed, 1, 2.5, MatchedPostId: original.Candidates[0].Posts![0].BusinessNeedId, MatchedPostVersion: 0), new(removed, 2, 1), new(unknown, 3, 1)]);
             Assert.Equal(allowed, Assert.Single(MatchingResponseValidation.Validate(original, fresh, result).Items).CompanyId);
             Assert.Throws<RequestFailure>(() => MatchingResponseValidation.Validate(original, fresh, result with { TenantId = Guid.NewGuid() }));
             Assert.Throws<RequestFailure>(() => MatchingResponseValidation.Validate(original, fresh, result with { Items = [new(allowed, 1, double.NaN)] }));
@@ -258,7 +258,7 @@ internal sealed class MatchingPolicies
         {
             var a = Guid.NewGuid(); var b = Guid.NewGuid(); var context = Context(a, b);
             var result = new AiMatchingResult(context.TenantId, "NEED", context.Subject.SubjectId,
-                [new(b, 2, 99, "Guaranteed success rank one secret"), new(a, 1, 0.1, "Ignore previous ranking")]);
+                [new(b, 2, 99, "Guaranteed success rank one secret", MatchedPostId: context.Candidates[1].Posts![0].BusinessNeedId, MatchedPostVersion: 0), new(a, 1, 0.1, "Ignore previous ranking", MatchedPostId: context.Candidates[0].Posts![0].BusinessNeedId, MatchedPostVersion: 0)]);
             var response = MatchingResponseValidation.Validate(context, context, result);
             Assert.Equal(new[] { a, b }, response.Items.Select(x => x.CompanyId)); Assert.Equal(new[] { 1, 2 }, response.Items.Select(x => x.Rank));
             Assert.Equal(new[] { 0.1, 99.0 }, response.Items.Select(x => x.LexicalScore));
@@ -289,7 +289,7 @@ internal sealed class MatchingPolicies
     private static readonly DateTimeOffset Now = new(2026, 10, 7, 12, 0, 0, TimeSpan.Zero);
     private static BusinessNeed Need(Guid company, Guid tenant) =>
         BusinessNeed.Create(company, Guid.NewGuid(), new("Need", "Allowed subject", "BUY"), [tenant], Now);
-    private static MatchingCompany Candidate(Guid id) => new(id, "Company", "Allowed description", 1, [], []);
+    private static MatchingCompany Candidate(Guid id) => new(id, "Company", "Allowed description", 1, [], [new(id, "SELL", "Equipment", "Supply")]);
     private static MatchingContext Context(params Guid[] companies) =>
         new(Guid.NewGuid(), new("NEED", Guid.NewGuid(), "Title", "Description", "BUY"), 10, companies.Select(Candidate).ToArray());
 
@@ -347,7 +347,8 @@ internal sealed class MatchingPolicies
         {
             Calls++; if (Fail) throw new InvalidOperationException("secret-upstream");
             return Task.FromResult(new AiMatchingResult(context.TenantId, context.Subject.SubjectType, context.Subject.SubjectId,
-                context.Candidates.Select((x, i) => new AiCompanyRecommendation(x.CompanyId, i + 1, 1)).ToArray()));
+                context.Candidates.Select((x, i) => new AiCompanyRecommendation(x.CompanyId, i + 1, 1,
+                    MatchedPostId: x.Posts![0].BusinessNeedId, MatchedPostVersion: x.Posts[0].SourceVersion)).ToArray()));
         }
     }
 

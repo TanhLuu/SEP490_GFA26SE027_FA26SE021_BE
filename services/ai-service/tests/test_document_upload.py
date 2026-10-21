@@ -32,7 +32,8 @@ def test_document_extraction_security_and_format_workflow(caplog):
         assert extracted.extracted_character_count == len(extracted.text) and extracted.text
         assert extracted.text not in repr(extracted)
     assert "TABLE-VEGA-6382" in extract_document(docx_bytes(), "reference.docx", None, settings).text
-    cases = [(b"plain", name, settings, "AI_DOCUMENT_UNSUPPORTED_TYPE") for name in ("a.doc", "a.docm", "a.xlsx", "a.pptx", "a.zip", "a.html", "a.png")]
+    cases = [(b"plain", name, settings, "AI_DOCUMENT_UNSUPPORTED_TYPE") for name in ("a.docm", "a.xlsx", "a.pptx", "a.zip", "a.html", "a.png")]
+    cases.append((b"plain", "a.doc", settings, "AI_DOCUMENT_INVALID_FILE"))
     cases += [(b"plain", name, settings, "AI_DOCUMENT_INVALID_FILE") for name in ("../a.txt", "/a.txt", "C:\\a.txt", "a\x00.txt", "x"*256+".txt")]
     cases += [(raw, "a.txt", settings, code) for raw, code in (
         (b"", "AI_DOCUMENT_TEXT_NOT_FOUND"), (b" \r\n", "AI_DOCUMENT_TEXT_NOT_FOUND"),

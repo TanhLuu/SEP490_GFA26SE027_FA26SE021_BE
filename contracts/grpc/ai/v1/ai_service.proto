@@ -7,7 +7,6 @@ option csharp_namespace = "BizConnect.Contracts.Ai.V1";
 service AiInternalService {
   rpc SyncEntitlements (SyncEntitlementsRequest) returns (SyncEntitlementsResponse);
   rpc SyncCompanyMembership (SyncCompanyMembershipRequest) returns (SyncCompanyMembershipResponse);
-  rpc ProposeEventPlan (ProposeEventPlanRequest) returns (ProposeEventPlanResponse);
 }
 
 message SyncEntitlementsRequest {
@@ -50,46 +49,4 @@ message SyncCompanyMembershipRequest {
 message SyncCompanyMembershipResponse {
   bool success = 1;
   string message = 2;
-}
-
-message ProposeEventPlanRequest {
-  string tenant_id = 1;
-  string objective = 2;
-  string event_format = 3;
-  string preferred_period = 4;
-  optional int32 expected_attendees = 5;
-  repeated string constraints = 6;
-  repeated string audience_hints = 7;
-  string correlation_id = 8;
-  string idempotency_key = 9;
-}
-
-message EventPlanAgendaItemMessage {
-  string title = 1;
-  string description = 2;
-  int32 duration_minutes = 3;
-}
-
-message TargetAudienceMessage {
-  string segment = 1;
-  string reason = 2;
-}
-
-message ProposeEventPlanResponse {
-  string execution_id = 1;
-  string status = 2;
-  bool duplicate = 3;
-  string proposal_title = 4;
-  string proposal_summary = 5;
-  repeated string recommended_topics = 6;
-  repeated string planning_checklist = 7;
-  repeated string risks = 8;
-  string proposal_rationale = 9;
-  string error_code = 10;
-  repeated EventPlanAgendaItemMessage agenda = 11;
-  repeated TargetAudienceMessage target_audience = 12;
-  string prompt_key = 13;
-  string prompt_version = 14;
-  bool advisory = 15;
-  bool human_review_required = 16;
 }

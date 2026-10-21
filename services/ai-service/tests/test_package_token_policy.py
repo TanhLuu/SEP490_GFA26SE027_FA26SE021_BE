@@ -70,13 +70,13 @@ async def test_reservation_enforces_package_limit_and_admission_output_cap(monke
     request = SimpleNamespace(tenant_id=uuid4(), messages=[SimpleNamespace(content="x" * 40)])
     session = Session()
     assert await TokenBudget(None, Settings(AI_ENVIRONMENT="Test")).reserve(session, uuid4(), request, 100) == 20
-    assert session.added[0].reserved_total_tokens == 30
-    assert [p.reserved_tokens for p in periods] == [35, 35]
+    assert session.added[0].reserved_total_tokens == 41
+    assert [p.reserved_tokens for p in periods] == [46, 46]
     config = PackageTokenPolicy(max_output_tokens=20, daily_total_token_budget=0)
     with pytest.raises(ExecutionError) as error:
         await TokenBudget(None, Settings(AI_ENVIRONMENT="Test")).reserve(Session(), uuid4(), request, 100)
     assert error.value.code == ErrorCode.TOKEN_BUDGET_EXCEEDED
-    assert [p.reserved_tokens for p in periods] == [35, 35]
+    assert [p.reserved_tokens for p in periods] == [46, 46]
 
 
 async def test_expired_projection_stats_are_read_only_and_tenant_scoped():
@@ -95,6 +95,8 @@ async def test_expired_projection_stats_are_read_only_and_tenant_scoped():
             return 80
         async def execute(self, statement):
             statements.append(statement)
+            if 'anon_1' in str(statement):
+                return SimpleNamespace(all=lambda: [('assistant.grounded', 2, 0, 0, 0, 1, 20, 10, 500, 2)])
             return SimpleNamespace(all=lambda: [("local", "chat", "Chat", 2, 1, 1, 20, 10, 30)])
     @asynccontextmanager
     async def sessions():

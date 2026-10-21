@@ -35,8 +35,15 @@ public sealed class KnowledgeUploadBudget(AssociationKnowledgeOptions options, I
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AssociationKnowledgeController(AssociationKnowledgeService knowledge) : ControllerBase
 {
-    [HttpGet] public Task<IReadOnlyList<AssociationKnowledgeDocument>> List([FromQuery] Guid tenantId, CancellationToken ct) =>
+    [HttpGet] public Task<IReadOnlyList<KnowledgeDocumentView>> List([FromQuery] Guid tenantId, CancellationToken ct) =>
         knowledge.DocumentsAsync(tenantId, ct);
+    [HttpGet("{documentId:guid}/download")]
+    public async Task<IActionResult> Download(Guid documentId, [FromQuery] Guid tenantId, CancellationToken ct)
+    {
+        var file = await knowledge.DownloadAsync(tenantId, documentId, ct);
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return File(file.Content, file.ContentType, file.FileName);
+    }
     [HttpGet("limits")] public Task<object> Limits([FromQuery] Guid tenantId, CancellationToken ct) => knowledge.LimitsAsync(tenantId, ct);
     [HttpPost, ServiceFilter(typeof(KnowledgeUploadBudget))]
     public async Task<AssociationKnowledgeDocument> Upload([FromQuery] Guid tenantId, [FromForm] KnowledgeUploadInput input, CancellationToken ct)
@@ -54,6 +61,13 @@ public sealed class AssociationKnowledgeController(AssociationKnowledgeService k
     }
     [HttpPost("{documentId:guid}/activate")] public Task<AssociationKnowledgeDocument> Activate(Guid documentId, [FromQuery] Guid tenantId, VersionCommand input, CancellationToken ct) =>
         knowledge.SetActiveAsync(tenantId, documentId, input.Version ?? throw new BusinessException(400, "VERSION_REQUIRED"), true, ct);
+    /// <summary>Permanent deletion (original file, every version, passages and vectors); frees a place in the limit.</summary>
+    [HttpPost("{documentId:guid}/purge")]
+    public async Task<IActionResult> Purge(Guid documentId, [FromQuery] Guid tenantId, VersionCommand input, CancellationToken ct)
+    {
+        await knowledge.DeleteAsync(tenantId, documentId, input.Version ?? throw new BusinessException(400, "VERSION_REQUIRED"), ct);
+        return NoContent();
+    }
     [HttpDelete("{documentId:guid}")] public Task<AssociationKnowledgeDocument> Deactivate(Guid documentId, [FromQuery] Guid tenantId, VersionCommand input, CancellationToken ct) =>
         knowledge.SetActiveAsync(tenantId, documentId, input.Version ?? throw new BusinessException(400, "VERSION_REQUIRED"), false, ct);
 }

@@ -14,5 +14,22 @@ $folders = @{
 if ($Service -eq 'Gateway') { $project = Join-Path $repoRoot 'gateway/src/BizConnect.Gateway/BizConnect.Gateway.csproj' }
 else { $project = Join-Path $repoRoot "services/$($folders[$Service])-service/src/BizConnect.$Service.API/BizConnect.$Service.API.csproj" }
 # The existing launch profile sets Development and the standard HTTPS + HTTP ports.
-& dotnet run --project $project --launch-profile https
-if ($LASTEXITCODE -ne 0) { throw "$Service exited with an error. Check its sanitized startup output." }
+$redisConfigPath = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'BizConnect/DevelopmentInfrastructure/redis.environment.json'
+$saved = @{}
+try {
+    if (Test-Path -LiteralPath $redisConfigPath) {
+        $redisSettings = Get-Content -LiteralPath $redisConfigPath -Raw | ConvertFrom-Json
+        foreach ($entry in $redisSettings.PSObject.Properties) {
+            if ($entry.Name.StartsWith('Redis__')) {
+                $saved[$entry.Name] = [Environment]::GetEnvironmentVariable($entry.Name, 'Process')
+                $value = [string]$entry.Value
+                if ($entry.Name -eq 'Redis__Cache__Enabled' -and $Service -in @('IAM', 'Gateway', 'Notification')) { $value = 'false' }
+                [Environment]::SetEnvironmentVariable($entry.Name, $value, 'Process')
+            }
+        }
+    }
+    & dotnet run --project $project --launch-profile https
+    if ($LASTEXITCODE -ne 0) { throw "$Service exited with an error. Check its sanitized startup output." }
+} finally {
+    foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name], 'Process') }
+}

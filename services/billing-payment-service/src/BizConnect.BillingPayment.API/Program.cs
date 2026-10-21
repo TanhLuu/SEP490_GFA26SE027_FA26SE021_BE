@@ -1,3 +1,4 @@
+using BizConnect.Caching;
 using System.Text.Json.Serialization;
 using BizConnect.BillingPayment.Application;
 using BizConnect.BillingPayment.Application.Configuration;
@@ -7,6 +8,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.OpenApi.Models;
 
 var builder=WebApplication.CreateBuilder(args);
+builder.Services.AddBizConnectRedis();
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues:false));
@@ -36,6 +38,7 @@ if(app.Environment.IsDevelopment()){app.UseSwagger();app.UseSwaggerUI();}
 if(app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseBizConnectRedis();
 app.MapGrpcService<BizConnect.BillingPayment.API.GrpcServices.GrpcMembershipFeeService>();
 app.MapGrpcService<BizConnect.BillingPayment.API.GrpcServices.GrpcSubscriptionInvoiceService>();
 app.MapGrpcService<BizConnect.BillingPayment.API.GrpcServices.GrpcInsightsSyncService>();

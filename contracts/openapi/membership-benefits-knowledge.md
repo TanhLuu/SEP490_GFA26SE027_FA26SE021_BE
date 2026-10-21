@@ -53,6 +53,7 @@ Prefix Gateway `/company-membership/api`.
 | AA TENANT | POST `/association/knowledge-documents/{documentId}/versions?tenantId=` | multipart `title,file,version`; tăng sourceVersion |
 | AA TENANT | POST `/association/knowledge-documents/{documentId}/activate?tenantId=` | `{version}` |
 | AA TENANT | DELETE `/association/knowledge-documents/{documentId}?tenantId=` | `{version}`; tắt riêng tài liệu |
+| AA TENANT | POST `/association/knowledge-documents/{documentId}/purge?tenantId=` | `{version}`; 204. Xóa vĩnh viễn: tệp gốc, mọi phiên bản, đoạn và vector ở AI; giải phóng một chỗ trong giới hạn. AI lỗi → 503 `KNOWLEDGE_DOCUMENT_DELETE_INCOMPLETE`, tài liệu giữ INACTIVE với failureCode này, chỉ được thử xóa lại (kích hoạt/thay thế trả 409 `KNOWLEDGE_DOCUMENT_DELETING`). Tin nhắn chat đã có được giữ. |
 | AA TENANT | GET/PUT/DELETE `/association/ai-policy?tenantId=` | cùng policy; DELETE `{version}` dùng lại mặc định hệ thống |
 | BO COMPANY | GET `/companies/{company}/tenants/{tenant}/ai/policy` | owner + membership ACTIVE; policy hiệu lực |
 
@@ -68,6 +69,10 @@ AI nội bộ thêm `POST /internal/ai/context/documents/activation`:
 Company dùng khóa riêng. Tenant ký trong JWT phải trùng payload; tài liệu hiệp hội chỉ do Company ghi và source_id phải bằng tenant.
 Tắt một tài liệu không tắt các tài liệu khác của hiệp hội.
 
+AI nội bộ thêm `POST /internal/ai/context/documents/purge`:
+`{tenant_id,source_type,external_source_id,external_document_id}` → `{removed_versions}`.
+Chỉ nhận source type tài liệu hiệp hội; xóa mọi phiên bản của một tài liệu cùng đoạn và vector trong một giao dịch; idempotent; xóa cache câu trả lời. Không đụng tài liệu khác. Để lại một bản ghi bia mộ (không nội dung, không đoạn, INACTIVE, phiên bản `2^62`): lần tải lên cũ tới sau khi xóa bị từ chối `CONTEXT_VERSION_CONFLICT`, không thể ghi tài liệu trở lại. Xóa và ghi cùng khóa dòng nguồn nên không chen nhau.
+
 S2S consume trả thêm `duplicate,consumptionId` (metadata phục vụ bù chính xác). Release nhận thêm consumptionId tùy chọn.
 BO/AA không gọi S2S hoặc truyền các giá trị này từ giao diện.
 
@@ -78,3 +83,56 @@ Chỉ SYSTEM ASSOCIATION_ADMIN trong đúng tenant quản lý tài liệu/thông
 Web AA tại `/association/ai-documents`: tải lên/thay thế bằng popup; ACTIVE → Ngừng sử dụng → INACTIVE → Kích hoạt lại → ACTIVE. Số tài liệu ACTIVE/PROCESSING không vượt giới hạn từ API. Thay file tăng sourceVersion, bật/tắt không tăng sourceVersion.
 
 Nếu đồng bộ bật/tắt sang AI lỗi, Company giữ trạng thái đã xác nhận trước đó, ghi failureCode an toàn. Tải lại metadata/version và thử lại; không chuyển tài liệu đã xử lý thành FAILED chỉ vì lỗi bật/tắt. Lỗi upload vẫn là FAILED và cần thay file hợp lệ. Không thay DB/schema/migration trong cập nhật này.
+
+### Tải tệp gốc của tài liệu hiệp hội — 19/10/2026
+
+- GET `/association/knowledge-documents/{documentId}/download?tenantId=` qua Gateway `/company-membership/api`: chỉ ASSOCIATION_ADMIN đúng TENANT. Tài liệu không thuộc tenant trả 404; Business, SA và nhân sự không có quyền quản lý trả 403.
+- Trả nguyên byte tệp đã tải lên của phiên bản hiện tại, Content-Disposition attachment với tên gốc, MIME TXT/DOCX tương ứng; loại khác dùng application/octet-stream. Không chuyển DOCX sang TXT và không thay mã hóa nội dung TXT. X-Content-Type-Options nosniff, Cache-Control no-store.
+- Metadata thêm hasOriginalFile boolean. Danh sách chỉ truy vấn metadata và kiểm tra tồn tại nội dung, không đọc/trả blob hoặc base64.
+- Upload và thay thế lưu nội dung gốc cùng tên/phiên bản trong transaction trước khi xử lý AI; vẫn giữ tệp để AA tải lại nếu AI xử lý thất bại. Bật/tắt không xóa tệp gốc. Đọc stream có giới hạn dung lượng từ config và kiểm tra độ dài thực tế khớp.
+- Tài liệu cũ không có file gốc: hasOriginalFile=false, download trả 409 KNOWLEDGE_DOCUMENT_ORIGINAL_UNAVAILABLE. Web hướng dẫn dùng Thay thế để tải lại file; không tạo tệp giả từ nội dung đã trích xuất.
+- Migration PreserveAssociationKnowledgeOriginalFiles chỉ thêm cột bytea nullable original_file_content vào AssociationKnowledgeDocument; không thêm bảng hoặc xóa/sửa dữ liệu cũ.
+
+### Chat hỏi đáp riêng theo hiệp hội — 20/10/2026
+
+- Luồng Business hỏi đáp chỉ tìm nguồn tài liệu hiệp hội được cấu hình ở AssociationDocumentSourceType, giới hạn document ID là tài liệu ACTIVE thuộc đúng tenant. Không truy vấn hồ sơ doanh nghiệp hoặc hồ sơ giới thiệu hiệp hội trong luồng này. SourceTypes mặc định chỉ có ASSOCIATION_DOCUMENT; client Company vẫn ép về đúng nguồn tài liệu ngay cả khi cấu hình cũ có thêm loại nguồn. Tìm đối tác B2B không thay đổi.
+- Company kiểm tra lại citations: đúng loại nguồn, tenant, document đang ACTIVE thuộc tenant; từ chối phản hồi vi phạm bằng AI_ASSISTANT_INVALID_RESPONSE. Metadata tài liệu dùng projection, không tải bytea tệp gốc.
+- Web /business/ai-assistant có dropdown Đang hỏi về dùng chung BusinessAssociationProvider với sidebar. Đổi ở một nơi cập nhật nơi còn lại; đổi tenant hủy request phía trình duyệt, bỏ phản hồi cũ và khởi tạo hội thoại mới, không chuyển lịch sử/câu hỏi sang tenant mới. Hủy request không đồng nghĩa chắc chắn chưa tiêu thụ hạn mức; BE quyết định theo kết quả xử lý.
+- GET membership-benefits hiện có kiểm tra gói/AI_ASSISTANT_QUESTION/remaining trước khi mở ô gửi; BE vẫn kiểm tra quyền, hội viên/gói và hạn mức trên từng câu hỏi. Có nút kiểm tra lại quyền khi gia hạn hoặc thay đổi gói.
+- Các chunk cùng tài liệu và phiên bản được gom thành một mục Tham khảo, mặc định đóng. Chọn đoạn trích gần dữ kiện câu trả lời, tối đa 450 ký tự và dấu lược bỏ; không hiển thị JSON hoặc ID nội bộ. Thông báo tham khảo chỉ hiện một lần, ưu tiên policy kèm phản hồi mới nhất.
+- Cache AI hiện có đã chứa tenant, source_types và association_document_ids trong khóa; thu hẹp nguồn không tái dùng kết quả cache theo tập nguồn cũ. Không đổi model hoặc tạo migration.
+
+
+### Chất lượng câu trả lời và giao diện chat — 20/10/2026
+- Prompt `assistant.grounded/v4` yêu cầu văn bản tiếng Việt, trả lời đúng trọng tâm; lịch sử dùng để hiểu câu hỏi tiếp nối, không thay thế bằng chứng từ tài liệu hiện tại. Phiên bản mới tách cache khỏi câu trả lời cũ.
+- AI kiểm tra đầu ra trước khi ghi SUCCEEDED, lưu lịch sử và phát nội dung: chặn câu trả lời lẫn chữ Hán, dấu phân cách nội bộ hoặc văn bản không đạt kiểm tra tiếng Việt. Không cắt bỏ phần lỗi rồi công bố phần còn lại như một câu trả lời hợp lệ.
+- Endpoint SSE được giữ nguyên; chat chỉ phát văn bản sau khi xác thực toàn bộ câu trả lời. Trong lúc chờ, Web hiện trạng thái đang soạn, không hiển thị delta thô từ model.
+- Company giữ mã `AI_ASSISTANT_INVALID_RESPONSE` cho lỗi đầu ra xác định qua cả HTTP và SSE. Web giữ câu hỏi và cho phép lần thử mới với request ID mới cho lỗi này; lỗi mạng không xác định vẫn dùng request ID cũ để bảo toàn idempotency.
+- Enter gửi, Shift+Enter xuống dòng, Enter trong lúc nhập IME không gửi. Câu hỏi gợi ý chỉ điền bản nháp.
+- Bộ nhớ hiện có thuộc tenant/service/account/conversation, mặc định tối đa 20 tin gần nhất và 12.000 ký tự (chịu cấu hình và ngân sách ngữ cảnh). Web giữ conversation ID trong state, chưa có API/UI khôi phục cuộc trò chuyện khi tải lại trang. Đổi hiệp hội hoặc mở cuộc trò chuyện mới vẫn bắt đầu lại, không dùng dữ liệu chéo hiệp hội.
+- Không thay đổi schema hoặc model AI.
+
+
+### Mở rộng thư viện và trả lời gọn — 20/10/2026
+
+- Giới hạn cấu hình mới: 5 tài liệu được lưu mỗi hiệp hội (mọi trạng thái), 10 MiB/tệp, 20 trang quy đổi/tệp cho TXT UTF-8, Word DOC và DOCX. Một trang quy đổi = 3.000 ký tự đã trích xuất; số trang Word khai báo lớn hơn được ưu tiên. Không nhận PDF, ảnh, RTF hoặc DOCM trong nguồn kiến thức hiệp hội.
+- GET knowledge-limits thêm `charactersPerPage`. Web lấy số lượng/định dạng/dung lượng/trang từ API. Thay thế không chiếm chỗ mới, kích hoạt lại tài liệu cũ được phép khi đã đủ hạn mức; ngừng sử dụng không giải phóng chỗ lưu.
+- AA chọn nhiều tệp trên Web, đặt tên từng tài liệu, tải tuần tự qua endpoint multipart hiện có. Hiện tiến độ từng tệp; dừng khi lỗi và giữ tệp đã thành công. Khi mất kết nối hoặc dừng, phải kiểm tra danh sách trước khi thử lại để tránh tài liệu trùng. Việc xử lý/lập chỉ mục vẫn thực hiện trong yêu cầu tải lên, chưa có hàng đợi nền bền vững.
+- DOC dùng `word-extractor@1.0.4` qua tiến trình Node có timeout 15 giây và heap 128 MB; olefile kiểm tra OLE trước khi đọc. Không cần Office. Không chạy macro; từ chối tệp mã hóa, macro/đối tượng nhúng và tệp đổi đuôi giả. Môi trường local cần Node + `npm ci --omit=dev --ignore-scripts` trong `services/ai-service/app/documents/doc_reader`; Dockerfile cài sẵn Node và dependency. Download DOC trả application/msword, giữ nguyên tệp gốc.
+- Web và Mobile không hiển thị trích dẫn, đoạn trích hoặc mã nguồn. Backend vẫn giữ metadata nguồn nội bộ để kiểm tra đúng tài liệu/hiệp hội, chống cache cũ và bảo toàn replay; không xóa các trường hợp đồng đang dùng cho kiểm soát này.
+- Prompt assistant.grounded/v5 trả lời ngắn bằng tiếng Việt, không chèn số tham khảo. Giới hạn mặc định 384 token; tóm tắt/so sánh 768. Ngữ cảnh được chọn tối đa 6.000 ký tự, lịch sử tối đa 4.000 ký tự trong ngân sách hội thoại. Lịch sử chỉ giúp hiểu câu hỏi tiếp nối, không phải nguồn chứng minh sự thật.
+- Nguồn tài liệu hiệp hội dùng kết hợp tìm từ khóa OR và vector với Reciprocal Rank Fusion, loại đoạn trùng hoàn toàn. Vector được lập khi nạp tài liệu, không lập lại cả đoạn trong lúc hỏi. Tài liệu cũ thiếu vector vẫn tìm bằng từ khóa; muốn lập lại vector cần thay/nạp lại tài liệu. Các nguồn hồ sơ và tính năng khác giữ cơ chế cũ.
+- Cache câu trả lời mở đầu và vector câu hỏi được giữ theo tenant/model/tập tài liệu. Manifest gom hash chunk theo tài liệu nên thư viện nhiều hơn 4.096 chunk vẫn dùng cache; sửa nội dung hoặc đổi model làm mất hiệu lực khóa cũ.
+- Câu hỏi dữ kiện đơn giản chỉ trả trực tiếp câu nguồn khi phạm vi một tài liệu rõ ràng và chỉ có một câu khớp; không tính toán hoặc suy ra dữ kiện mới. Thông tin được nguồn nói rõ là chưa cung cấp không biến thành kết luận phủ định. Kiểm tra đầu ra bổ sung đối chiếu số liệu với bằng chứng; không bảo đảm phát hiện mọi sai lệch về ý nghĩa.
+- Không đổi model qwen2.5:3b, không thay schema hoặc cần migration cho cập nhật này. Giới hạn tài liệu/trang là giới hạn nhận tải lên, không phải cam kết độ trễ hay độ chính xác tuyệt đối. Cần đánh giá tải đồng thời thực tế trước khi đưa ra SLA.
+
+- Tóm tắt tổng quan khi chỉ có một tài liệu trong phạm vi có đường trả lời trích xuất: chọn tối đa 5 câu hoàn chỉnh từ phần bằng chứng đã tìm, tối đa 1.600 ký tự, không gọi model. Luôn ghi rõ đây là phần tài liệu tìm được; câu hỏi tóm tắt có chủ đề riêng hoặc nhiều tài liệu vẫn dùng luồng có kiểm tra đầu ra. Đây là tóm tắt bằng câu gốc, không phải cam kết bao quát hết tài liệu dài.
+
+
+### Hội thoại tự nhiên và công cụ tài khoản — 21/10/2026
+
+- Hợp đồng public Create/Answer/Stream/Deactivate giữ nguyên. Web/Mobile không nhận hoặc gửi owner ticket, nhãn routing hay dữ liệu công cụ. Trạng thái chờ giữ "Đang trả lời".
+- Company chỉ cấp `owner_tool: {company_id, ticket}` sau xác thực OwnerAsync, company và membership đang hoạt động. JSON này chỉ có trong lời gọi nội bộ Company→AI. Ticket RS256 sống 120 giây, audience `company-assistant-account-read`, type `bizconnect-account-read+jwt`, scope `assistant.account.read`, binding tenant/actor/company. Không phải IAM access token.
+- Công cụ `POST /api/internal/assistant/account-context` chỉ nhận scheme AssistantAccountTool qua `X-Assistant-Account-Grant`; JWT người dùng không có quyền thay thế ticket. Không có ID/query/body để mở rộng phạm vi. Response không cache và gồm tenant_id, external_actor_id, company_id, observed_at, membership_status=ACTIVE, membership_ends_at, package_name, package_ends_at (hạn gói đã thanh toán đang có hiệu lực; null khi chưa xác minh, không lấy hạn tư cách hội viên thay thế), membership_fee_status (DRAFT/ISSUED/PAID/VOID/null). Trạng thái là hóa đơn hội phí gần nhất đã đối chiếu Billing, null nghĩa chưa xác minh.
+- AI chỉ gọi công cụ khi cần, tại origin cố định `AI_ASSISTANT_ACCOUNT_BASE_URL`; không redirect, không URL người dùng. Dữ liệu tài khoản không vào cache chung hoặc prompt sinh câu trả lời. Các giá trị có kiểu được trình bày trực tiếp, không để model tự đổi trạng thái.
+- Kế hoạch model dùng JSON phân biệt xã giao/giới thiệu phạm vi, tra cứu và tư vấn từ tài liệu, tài khoản, làm rõ và ngoài phạm vi. Không có nhánh tư vấn chung, hướng dẫn tạo/quản trị hiệp hội hoặc bản nháp không có nguồn. Giữ ngữ cảnh trong cuộc trò chuyện được cấp quyền; không dùng câu trả lời cũ làm bằng chứng. Một lần sửa đầu ra tối đa cho cả lượt; tính đủ token và bảo toàn idempotency. Chi tiết: `docs/AI-CONVERSATION-PIPELINE.md`.

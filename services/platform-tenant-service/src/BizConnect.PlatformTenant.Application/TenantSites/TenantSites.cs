@@ -70,7 +70,7 @@ public sealed record GetTenantSiteQuery(string Subdomain) : IRequest<TenantSiteV
 public sealed record GetTenantSubdomainQuery(Guid TenantId) : IRequest<TenantSubdomainView>;
 public sealed record SetTenantSubdomainCommand(Guid TenantId, SetTenantSubdomainRequest Request) : IRequest<TenantSubdomainView>;
 
-public sealed class TenantSiteHandlers(ITenantSiteStore store, ITenantSiteSettings settings, TimeProvider clock) :
+public sealed class TenantSiteHandlers(ITenantSiteStore store, ITenantSiteSettings settings, TimeProvider clock, BizConnect.Caching.IReadCache? cache = null) :
     IRequestHandler<GetTenantSiteQuery, TenantSiteView>, IRequestHandler<GetTenantSubdomainQuery, TenantSubdomainView>,
     IRequestHandler<SetTenantSubdomainCommand, TenantSubdomainView>
 {
@@ -80,7 +80,8 @@ public sealed class TenantSiteHandlers(ITenantSiteStore store, ITenantSiteSettin
         string? label;
         try { label = TenantSiteRules.Normalize(request.Subdomain, settings.ReservedSubdomains); }
         catch (ApplicationValidationException) { label = null; }
-        var site = (label is null ? null : await store.FindActiveAsync(label, ct))
+        var site = (label is null ? null : cache is null ? await store.FindActiveAsync(label, ct)
+            : await cache.ReadAsync("platform", "tenant-sites", label, 30, token => store.FindActiveAsync(label, token), ct))
             ?? throw new NotFoundException("Không tìm thấy cổng hiệp hội.");
         return site with { Landing = site.Landing ?? settings.LandingDefaults };
     }

@@ -20,13 +20,24 @@ public static class MatchingResponseValidation
             result.Items.Select(x => x.CompanyId).Distinct().Count() != result.Items.Count ||
             result.Items.Select(x => x.Rank).Distinct().Count() != result.Items.Count)
             throw new RequestFailure(502, "AI_MATCHING_INVALID_RESPONSE");
-        var originalIds = original.Candidates.Select(x => x.CompanyId).ToHashSet();
-        var allowed = fresh.Candidates.Where(x => originalIds.Contains(x.CompanyId)).ToDictionary(x => x.CompanyId);
-        var items = result.Items.Where(x => allowed.ContainsKey(x.CompanyId)).OrderBy(x => x.Rank).Select(x =>
+        if (fresh.Subject.SubjectVersion != original.Subject.SubjectVersion || fresh.Subject != original.Subject)
+            throw new RequestFailure(409, "RECOMMENDATION_CHANGED");
+        var originals = original.Candidates.ToDictionary(x => x.CompanyId);
+        var allowed = fresh.Candidates.Where(x => originals.ContainsKey(x.CompanyId)).ToDictionary(x => x.CompanyId);
+        // A changed/missing post cannot silently become a completed empty list, or acquire a different post's terms.
+        if (result.Items.Any(x => allowed.TryGetValue(x.CompanyId, out var company) &&
+            (MatchingEvidence.ExactPost(x.MatchedPostId, x.MatchedPostVersion, original.Subject.Classification, company.Posts) is null ||
+             MatchingEvidence.ExactPost(x.MatchedPostId, x.MatchedPostVersion, original.Subject.Classification, originals[x.CompanyId].Posts) is null)))
+            throw new RequestFailure(409, "RECOMMENDATION_CHANGED");
+        var items = result.Items.Where(x => allowed.TryGetValue(x.CompanyId, out var company)
+            && MatchingEvidence.ExactPost(x.MatchedPostId, x.MatchedPostVersion, original.Subject.Classification, company.Posts) is not null)
+            .OrderBy(x => x.Rank).Select(x =>
         {
             var company = allowed[x.CompanyId];
+            var related = MatchingEvidence.ExactPost(x.MatchedPostId, x.MatchedPostVersion, original.Subject.Classification, company.Posts);
             return new CompanyRecommendationView(company.CompanyId, company.DisplayName, company.Description,
-                company.Industries, x.Rank, x.LexicalScore, x.ScoreKind, MatchingEvidence.View(MatchingEvidence.RelatedPost(MatchingText.Query(original.Subject), original.Subject.Classification, company.Posts)));
+                company.Industries, x.Rank, x.LexicalScore, x.ScoreKind, MatchingEvidence.View(related),
+                TradeConditions.Evaluate(original.Subject.Classification, original.Subject.Trade, original.Subject.UnitName, related));
         }).ToArray();
         // Uncontracted explanation text is deliberately not surfaced or used as a ranking input.
         return new(original.TenantId, original.Subject.SubjectType, original.Subject.SubjectId,
@@ -75,7 +86,8 @@ public sealed class MatchingWorkflow(MatchingContextBuilder builder, IB2BMatchin
     {
         var key = new RecommendationKey(context.Subject.SubjectType, context.Subject.SubjectId, context.TenantId);
         var versions = context.Candidates.ToDictionary(x => x.CompanyId, x => x.SourceVersion);
-        var items = view.Items.Select(x => new RecommendedCompany(x.CompanyId, x.LexicalScore, versions[x.CompanyId], x.ScoreKind)).ToArray();
+        var items = view.Items.Select(x => new RecommendedCompany(x.CompanyId, x.LexicalScore, versions[x.CompanyId], x.ScoreKind, x.RelatedPost?.BusinessNeedId,
+            context.Candidates.First(c => c.CompanyId == x.CompanyId).Posts?.FirstOrDefault(p => p.BusinessNeedId == x.RelatedPost?.BusinessNeedId)?.SourceVersion)).ToArray();
         var now = clock.UtcNow;
         var fresh = await store.RecordRecommendedAsync(key.SubjectId, items.Select(x => x.CompanyId).ToArray(), now, ct);
         if (!await store.SaveAsync(key, context.Subject.SubjectVersion, context.CandidateSetVersion!, runId, items, now, ct))

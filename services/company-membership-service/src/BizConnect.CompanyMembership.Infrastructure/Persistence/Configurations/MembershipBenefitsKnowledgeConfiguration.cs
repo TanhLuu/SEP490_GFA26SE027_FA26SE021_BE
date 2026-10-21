@@ -84,6 +84,7 @@ public sealed class AssociationKnowledgeDocumentConfiguration : IEntityTypeConfi
         b.HasKey(x => x.DocumentId); b.Property(x => x.DocumentId).ValueGeneratedNever();
         b.Property(x => x.Title).HasMaxLength(256).IsRequired();
         b.Property(x => x.OriginalFileName).HasMaxLength(255).IsRequired(); b.Property(x => x.DetectedFileType).HasMaxLength(20);
+        b.Property(x => x.OriginalFileContent).HasColumnType("bytea");
         b.Property(x => x.Status).HasMaxLength(20).IsRequired(); b.Property(x => x.FailureCode).HasMaxLength(100);
         b.Property(x => x.Version).IsConcurrencyToken(); b.HasIndex(x => new { x.TenantId, x.Status });
         MembershipReferenceData.Columns(b);

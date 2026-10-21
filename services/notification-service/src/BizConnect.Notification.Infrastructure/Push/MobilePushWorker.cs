@@ -51,7 +51,10 @@ public sealed class MobilePushDispatcher(NotificationDbContext db, PushTokenProt
             {
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 deadline.CancelAfter(TimeSpan.FromSeconds(15));
-                var result = await transport.SendAsync(protection.Unprotect(device!.TokenCiphertext), recipientId, job.OccurredAt + config.Value.Lifetime - now, deadline.Token);
+                var topic = await db.NotificationTopics.AsNoTracking()
+                    .Where(x => x.NotificationTopicId == notification!.NotificationTopicId).Select(x => x.Code).SingleOrDefaultAsync(ct);
+                var content = MobilePushRules.Content(topic, notification!.Title, notification.Body);
+                var result = await transport.SendAsync(protection.Unprotect(device!.TokenCiphertext), recipientId, content, job.OccurredAt + config.Value.Lifetime - now, deadline.Token);
                 if (result.Status == PushSendStatus.InvalidToken) device.Status = DeviceTokenStatus.INVALID;
                 if (result.Status is PushSendStatus.Sent or PushSendStatus.InvalidToken) Complete();
                 else if (result.Status == PushSendStatus.Rejected) { job.RetryCount = limit; Fail(result.Code!); }

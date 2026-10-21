@@ -1,7 +1,8 @@
 # Build context: repository root.
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /source
-COPY Directory.Build.props ./
+COPY Directory.Build.props Directory.Build.targets ./
+COPY building-blocks/ building-blocks/
 COPY services/community-event-service/ services/community-event-service/
 RUN dotnet restore services/community-event-service/BizConnect.CommunityEvent.sln
 RUN dotnet publish services/community-event-service/src/BizConnect.CommunityEvent.API/BizConnect.CommunityEvent.API.csproj -c Release --no-restore -o /app/publish /p:UseAppHost=false

@@ -20,7 +20,9 @@ from app.providers.capacity import ProviderCapacity
 from app.services.execution_recovery import ExecutionRecovery
 from app.services.token_budget import TokenBudget
 from app.services.maintenance import maintenance_loop
+from app.services.assistant_cache import answer_cache_expiry_loop
 from app.documents.models import DocumentError
+from app.services.redis_cache import RedisCache
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -32,8 +34,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(application: FastAPI):
         database = Database(settings.connection_string.get_secret_value() if settings.connection_string else None)
         application.state.database = database
+        database.redis_cache = RedisCache(settings)
         database.provider_capacity = ProviderCapacity(settings)
         application.state.maintenance_task = None
+        cache_expiry_task = asyncio.create_task(answer_cache_expiry_loop(database)) if database.sessions else None
         try:
             try:
                 recovered = await ExecutionRecovery(database, settings).recover_stale()
@@ -52,6 +56,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             logger.info("service_started")
             yield
         finally:
+            if cache_expiry_task is not None:
+                cache_expiry_task.cancel()
+                try:
+                    await cache_expiry_task
+                except asyncio.CancelledError:
+                    pass
             grpc_server = getattr(application.state, "grpc_server", None)
             if grpc_server is not None:
                 await grpc_server.stop(grace=5)
@@ -63,6 +73,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     await task
                 except asyncio.CancelledError:
                     pass
+            await database.redis_cache.close()
             await database.close()
             logger.info("service_stopped")
 

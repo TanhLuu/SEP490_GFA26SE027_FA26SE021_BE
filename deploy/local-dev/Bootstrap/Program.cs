@@ -90,12 +90,11 @@ try
         Trust(target, "InsightsReadAuthentication", insightsMachine);
     var platformAi = Key(platform, "AiServiceAuthentication", "platform-ai", true, ai: true);
     var companyAi = Key(company, "AiServiceAuthentication", "company-ai", ai: true);
-    var communityAi = Key(community, "AiServiceAuthentication", "community-ai", ai: true);
-    foreach (var caller in new[] { platform, company, community }) caller.Set("AiServiceAuthentication:Audience", aiAudience);
+    foreach (var caller in new[] { platform, company }) caller.Set("AiServiceAuthentication:Audience", aiAudience);
 
     var aiSettingsPath = Path.Combine(root, "ai.environment.json");
     var aiSettings = Files.ReadFlat(aiSettingsPath);
-    var aiKeys = new[] { platformAi, companyAi, communityAi, insightsMachine };
+    var aiKeys = new[] { platformAi, companyAi, insightsMachine };
     if (aiKeys.Select(k => k.Kid).Distinct(StringComparer.Ordinal).Count() != aiKeys.Length)
         throw new InvalidOperationException("AI caller key IDs must be distinct; existing key material was not rotated.");
     var publicKeys = aiKeys.Select(k => new { kid = k.Kid, public_key_path = k.PublicPath }).ToArray();
@@ -103,7 +102,7 @@ try
     aiSettings.TryAdd("AI_PROVIDER_TIMEOUT_SECONDS", "60");
     aiSettings["AI_IAM_ISSUER"] = machineIssuer; aiSettings["AI_IAM_AUDIENCE"] = aiAudience;
     aiSettings["AI_IAM_TRUSTED_KEYS_JSON"] = JsonSerializer.Serialize(publicKeys);
-    aiSettings["AI_ALLOWED_SERVICE_SUBJECTS"] = "platform-tenant-service,company-membership-service,community-event-service,insights-audit-service";
+    aiSettings["AI_ALLOWED_SERVICE_SUBJECTS"] = "platform-tenant-service,company-membership-service,insights-audit-service";
     aiSettings["AI_PLATFORM_ENTITLEMENT_KEY_ID"] = platformAi.Kid;
     aiSettings["AI_COMPANY_CONTEXT_KEY_ID"] = companyAi.Kid;
     aiSettings["AI_CONTEXT_WRITER_SERVICE_SUBJECTS"] = string.Join(",", (aiSettings.GetValueOrDefault("AI_CONTEXT_WRITER_SERVICE_SUBJECTS", "") + ",company-membership-service")
@@ -127,7 +126,7 @@ try
         aiSettings["ConnectionStrings__DefaultConnection"] = $"postgresql+asyncpg://{user}:{password}@{host}:{pg["Port"]}/ai_db";
     }
     // Python gRPC serves HTTP/2 cleartext on loopback in Development only. No TLS verification bypass.
-    foreach (var (store, prefix) in new[] { (platform, "AiEntitlement"), (company, "AiContext"), (community, "AiPlanning"), (insights, "OwnerSync:ai-service") })
+    foreach (var (store, prefix) in new[] { (platform, "AiEntitlement"), (company, "AiContext"), (insights, "OwnerSync:ai-service") })
     {
         store.Set(prefix + ":BaseUrl", "http://localhost:5901/");
         store.Set(prefix + ":AllowedAuthority", "localhost:5901");

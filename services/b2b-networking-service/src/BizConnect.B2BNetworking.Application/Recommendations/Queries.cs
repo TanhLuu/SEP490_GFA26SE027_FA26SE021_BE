@@ -106,18 +106,26 @@ public sealed class RecommendationReader(MatchingContextBuilder builder, IMatchi
         // Current eligibility wins over the stored list: members who left, were suspended or hid their profile drop out.
         var current = ids.Length == 0 ? new Dictionary<Guid, MatchingCompany>()
             : (await matching.TenantCandidatesAsync(tenant, limits, ids, ct)).ToDictionary(x => x.CompanyId);
-        var items = set.Items.Where(x => current.ContainsKey(x.CompanyId) && !excluded.Contains(x.CompanyId))
+        var subjectChanged = set.SubjectVersion is not null && set.SubjectVersion != need.Version;
+        var validPosts = current.Values.ToDictionary(x => x.CompanyId, company => company.Posts ?? []);
+        bool HasEvidence(RecommendedCompany x) => !subjectChanged && validPosts.TryGetValue(x.CompanyId, out var posts)
+            && MatchingEvidence.ExactPost(x.MatchedPostId, x.MatchedPostVersion, need.NeedType, posts) is not null;
+        var stale = subjectChanged || set.Items.Any(x => current.ContainsKey(x.CompanyId) && !excluded.Contains(x.CompanyId) && !HasEvidence(x));
+        if (stale) await store.MarkDirtyAsync([new(type, subject, tenant)], clock.UtcNow, ct);
+        var items = set.Items.Where(x => current.ContainsKey(x.CompanyId) && !excluded.Contains(x.CompanyId) && HasEvidence(x))
             .OrderByDescending(x => x.LexicalScore).ThenBy(x => x.CompanyId.ToString("D"), StringComparer.Ordinal)
             .Take(k).Select((x, index) =>
             {
                 var company = current[x.CompanyId];
                 var state = feedback is not null && feedback.TryGetValue(x.CompanyId, out var found) ? found : null;
+                var related = MatchingEvidence.ExactPost(x.MatchedPostId, x.MatchedPostVersion, need.NeedType, company.Posts);
                 return new StoredCompanyRecommendationView(company.CompanyId, company.DisplayName, company.Description,
                     company.Industries, index + 1, x.LexicalScore,
-                    state?.FirstRecommendedAt, state is not null && state.SeenAt is null, x.ScoreKind, MatchingEvidence.View(MatchingEvidence.RelatedPost(MatchingText.Query(MatchingEvidence.Subject(need)), need.NeedType, company.Posts)));
+                    state?.FirstRecommendedAt, state is not null && state.SeenAt is null, x.ScoreKind, MatchingEvidence.View(related),
+                    TradeConditions.Evaluate(need.NeedType, need.Trade, need.Unit?.Name, related));
             }).ToArray();
-        return new(tenant, type, subject, items.Any(x => x.ScoreKind == "EMBEDDING_COSINE") ? "SEMANTIC_EMBEDDING" : Method, "AVAILABLE", set.GeneratedAt is null ? "PENDING" : "READY", set.GeneratedAt,
-            set.DirtySince is not null, set.LastErrorCode, items);
+        return new(tenant, type, subject, items.Any(x => x.ScoreKind == "EMBEDDING_COSINE") ? "SEMANTIC_EMBEDDING" : Method, "AVAILABLE", set.GeneratedAt is null || stale && items.Length == 0 ? "PENDING" : "READY", set.GeneratedAt,
+            set.DirtySince is not null || stale, set.LastErrorCode, items);
     }
 }
 

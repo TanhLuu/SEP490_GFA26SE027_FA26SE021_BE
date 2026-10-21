@@ -33,7 +33,7 @@ public sealed class FirebaseMobilePushTransport(IServiceScopeFactory scopes) : I
         }
         return FirebaseMessaging.GetMessaging(app);
     }
-    public async Task<PushSendResult> SendAsync(string token, Guid recipientId, TimeSpan remainingLifetime, CancellationToken ct)
+    public async Task<PushSendResult> SendAsync(string token, Guid recipientId, PushContent content, TimeSpan remainingLifetime, CancellationToken ct)
     {
         await gate.WaitAsync(ct);
         try
@@ -44,10 +44,13 @@ public sealed class FirebaseMobilePushTransport(IServiceScopeFactory scopes) : I
             var messaging = await Messaging(configuration, ct);
             await messaging.SendAsync(new Message {
                 Fid = token,
-                Notification = new FirebaseAdmin.Messaging.Notification {Title = "BizConnect", Body = "Bạn có thông báo mới. Mở ứng dụng để xem."},
+                Notification = new FirebaseAdmin.Messaging.Notification {Title = content.Title, Body = content.Body},
                 Data = new Dictionary<string,string> { ["notificationId"] = recipientId.ToString("D") },
                 Android = new AndroidConfig {TimeToLive = remainingLifetime, Priority = Priority.High,
-                    Notification = new AndroidNotification {ChannelId = "bizconnect_activity", Tag = recipientId.ToString("N"), Icon = "ic_stat_notification"}}
+                    // EventTimestamp is a non-nullable DateTime: left unset it is sent as 0001-01-01, so Android
+                    // showed the year 1 and sorted the notification below every other one.
+                    Notification = new AndroidNotification {ChannelId = content.ChannelId, Tag = recipientId.ToString("N"), Icon = "ic_stat_notification",
+                        EventTimestamp = DateTime.UtcNow}}
             }, ct);
             return new(PushSendStatus.Sent);
         }

@@ -44,11 +44,6 @@ class AiInternalServiceStub:
                 request_serializer=app_dot_grpc__gen_dot_ai__service__pb2.SyncCompanyMembershipRequest.SerializeToString,
                 response_deserializer=app_dot_grpc__gen_dot_ai__service__pb2.SyncCompanyMembershipResponse.FromString,
                 _registered_method=True)
-        self.ProposeEventPlan = channel.unary_unary(
-                '/bizconnect.ai.v1.AiInternalService/ProposeEventPlan',
-                request_serializer=app_dot_grpc__gen_dot_ai__service__pb2.ProposeEventPlanRequest.SerializeToString,
-                response_deserializer=app_dot_grpc__gen_dot_ai__service__pb2.ProposeEventPlanResponse.FromString,
-                _registered_method=True)
 
 
 class AiInternalServiceServicer:
@@ -66,12 +61,6 @@ class AiInternalServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
-    def ProposeEventPlan(self, request, context):
-        """Missing associated documentation comment in .proto file."""
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
 
 def add_AiInternalServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -84,11 +73,6 @@ def add_AiInternalServiceServicer_to_server(servicer, server):
                     servicer.SyncCompanyMembership,
                     request_deserializer=app_dot_grpc__gen_dot_ai__service__pb2.SyncCompanyMembershipRequest.FromString,
                     response_serializer=app_dot_grpc__gen_dot_ai__service__pb2.SyncCompanyMembershipResponse.SerializeToString,
-            ),
-            'ProposeEventPlan': grpc.unary_unary_rpc_method_handler(
-                    servicer.ProposeEventPlan,
-                    request_deserializer=app_dot_grpc__gen_dot_ai__service__pb2.ProposeEventPlanRequest.FromString,
-                    response_serializer=app_dot_grpc__gen_dot_ai__service__pb2.ProposeEventPlanResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -145,33 +129,6 @@ class AiInternalService:
             '/bizconnect.ai.v1.AiInternalService/SyncCompanyMembership',
             app_dot_grpc__gen_dot_ai__service__pb2.SyncCompanyMembershipRequest.SerializeToString,
             app_dot_grpc__gen_dot_ai__service__pb2.SyncCompanyMembershipResponse.FromString,
-            options,
-            channel_credentials,
-            insecure,
-            call_credentials,
-            compression,
-            wait_for_ready,
-            timeout,
-            metadata,
-            _registered_method=True)
-
-    @staticmethod
-    def ProposeEventPlan(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(
-            request,
-            target,
-            '/bizconnect.ai.v1.AiInternalService/ProposeEventPlan',
-            app_dot_grpc__gen_dot_ai__service__pb2.ProposeEventPlanRequest.SerializeToString,
-            app_dot_grpc__gen_dot_ai__service__pb2.ProposeEventPlanResponse.FromString,
             options,
             channel_credentials,
             insecure,

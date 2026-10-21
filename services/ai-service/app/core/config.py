@@ -27,6 +27,16 @@ class Settings(BaseSettings):
         default=None, validation_alias="ConnectionStrings__DefaultConnection"
     )
     grpc_enabled: bool = Field(default=False, validation_alias="AI_GRPC_ENABLED")
+    redis_cache_enabled: bool = Field(default=False, validation_alias="AI_REDIS_CACHE_ENABLED")
+    redis_cache_url: SecretStr | None = Field(default=None, repr=False, validation_alias="AI_REDIS_CACHE_URL")
+    redis_control_url: SecretStr | None = Field(default=None, repr=False, validation_alias="AI_REDIS_CONTROL_URL")
+    redis_key_prefix: str = Field(default="bizconnect", pattern=r"^[A-Za-z0-9_-]{1,64}$", validation_alias="AI_REDIS_KEY_PREFIX")
+    redis_timeout_seconds: float = Field(default=0.25, ge=0.05, le=3, allow_inf_nan=False, validation_alias="AI_REDIS_TIMEOUT_SECONDS")
+    redis_failure_cooldown_seconds: float = Field(default=5, ge=0.1, le=60, allow_inf_nan=False, validation_alias="AI_REDIS_FAILURE_COOLDOWN_SECONDS")
+    redis_max_value_bytes: int = Field(default=524288, ge=1024, le=4194304, validation_alias="AI_REDIS_MAX_VALUE_BYTES")
+    redis_history_seconds: int = Field(default=300, ge=0, le=3600, validation_alias="AI_REDIS_HISTORY_SECONDS")
+    redis_matching_seconds: int = Field(default=120, ge=0, le=3600, validation_alias="AI_REDIS_MATCHING_SECONDS")
+    redis_allow_insecure: bool = Field(default=False, validation_alias="AI_REDIS_ALLOW_INSECURE")
     grpc_tls_cert_path: str | None = Field(default=None, validation_alias="AI_GRPC_TLS_CERT_PATH")
     grpc_tls_key_path: str | None = Field(default=None, validation_alias="AI_GRPC_TLS_KEY_PATH")
     grpc_allow_development_http: bool = Field(default=False, validation_alias="AI_GRPC_ALLOW_DEVELOPMENT_HTTP")
@@ -35,6 +45,7 @@ class Settings(BaseSettings):
         default=30, ge=0.05, le=120, allow_inf_nan=False,
         validation_alias="AI_PROVIDER_TIMEOUT_SECONDS",
     )
+    assistant_account_base_url: str | None = Field(default=None, validation_alias='AI_ASSISTANT_ACCOUNT_BASE_URL')
     context_max_document_chars: int = Field(default=100000, ge=1, le=1000000, validation_alias="AI_CONTEXT_MAX_DOCUMENT_CHARS")
     context_chunk_size_chars: int = Field(default=1200, ge=1, le=16000, validation_alias="AI_CONTEXT_CHUNK_SIZE_CHARS")
     context_chunk_overlap_chars: int = Field(default=150, ge=0, le=15999, validation_alias="AI_CONTEXT_CHUNK_OVERLAP_CHARS")
@@ -55,8 +66,15 @@ class Settings(BaseSettings):
     explanation_max_output_chars: int = Field(default=3000, ge=1, le=8000, validation_alias="AI_EXPLANATION_MAX_OUTPUT_CHARS")
     assistant_max_input_chars: int = Field(default=8000, ge=1, le=16000, validation_alias="AI_ASSISTANT_MAX_INPUT_CHARS")
     assistant_max_output_chars: int = Field(default=4000, ge=1, le=8000, validation_alias="AI_ASSISTANT_MAX_OUTPUT_CHARS")
-    # Opening-question answers reused in this process while their documents/model policy are unchanged; 0 disables.
-    assistant_cache_seconds: int = Field(default=600, ge=0, le=86400, validation_alias="AI_ASSISTANT_CACHE_SECONDS")
+    assistant_max_output_tokens: int = Field(default=384, ge=64, le=4096, validation_alias="AI_ASSISTANT_MAX_OUTPUT_TOKENS")
+    assistant_temperature: float | None = Field(default=0, ge=0, le=1, validation_alias="AI_ASSISTANT_TEMPERATURE")
+    assistant_summary_max_output_tokens: int = Field(default=768, ge=64, le=4096, validation_alias="AI_ASSISTANT_SUMMARY_MAX_OUTPUT_TOKENS")
+    assistant_context_max_chars: int = Field(default=6000, ge=1024, le=24000, validation_alias="AI_ASSISTANT_CONTEXT_MAX_CHARS")
+    assistant_history_max_chars: int = Field(default=4000, ge=0, le=48000, validation_alias="AI_ASSISTANT_HISTORY_MAX_CHARS")
+    # v5 measured better than v6 on qwen2.5:3b (CPU); v6's longer rules are kept for evaluating stronger models.
+    assistant_prompt_version: Literal["v5", "v6"] = Field(default="v5", validation_alias="AI_ASSISTANT_PROMPT_VERSION")
+    # Bootstrap shared-answer TTL until SA stores a usage policy; 0 disables.
+    assistant_cache_seconds: int = Field(default=604800, ge=0, le=2592000, validation_alias="AI_ASSISTANT_CACHE_SECONDS")
     assistant_cache_max_entries: int = Field(default=512, ge=1, le=100000, validation_alias="AI_ASSISTANT_CACHE_MAX_ENTRIES")
     # Query vectors reused for repeated retrieval queries (fixed engagement query, common questions); 0 disables.
     query_embedding_cache_seconds: int = Field(default=300, ge=0, le=86400, validation_alias="AI_QUERY_EMBEDDING_CACHE_SECONDS")
@@ -75,6 +93,7 @@ class Settings(BaseSettings):
     platform_entitlement_key_id: str | None = Field(default=None, max_length=128, validation_alias="AI_PLATFORM_ENTITLEMENT_KEY_ID")
     token_reservation_stale_after_seconds: int = Field(default=600, ge=300, le=86400, validation_alias="AI_TOKEN_RESERVATION_STALE_AFTER_SECONDS")
     token_reservation_default_output_tokens: int = Field(default=4096, ge=1, le=32768, validation_alias="AI_TOKEN_RESERVATION_DEFAULT_OUTPUT_TOKENS")
+    tokenizer_files_json: str | None = Field(default=None, max_length=16384, repr=False, validation_alias="AI_TOKENIZER_FILES_JSON")
     iam_trusted_keys_json: str | None = Field(default=None, max_length=65536, repr=False, validation_alias="AI_IAM_TRUSTED_KEYS_JSON")
     execution_stale_after_seconds: int = Field(default=300, ge=30, le=86400, validation_alias="AI_EXECUTION_STALE_AFTER_SECONDS")
     provider_max_concurrency: int = Field(default=8, ge=1, le=128, validation_alias="AI_PROVIDER_MAX_CONCURRENCY")
@@ -83,7 +102,7 @@ class Settings(BaseSettings):
     document_upload_max_bytes: int = Field(default=10485760, ge=1024, le=20971520, validation_alias="AI_DOCUMENT_UPLOAD_MAX_BYTES")
     document_pdf_max_pages: int = Field(default=200, ge=1, le=500, validation_alias="AI_DOCUMENT_PDF_MAX_PAGES")
     # Association knowledge documents (AA uploads): own type allowlist and page budget.
-    association_document_max_pages: int = Field(default=15, ge=1, le=500, validation_alias="AI_ASSOCIATION_DOCUMENT_MAX_PAGES")
+    association_document_max_pages: int = Field(default=20, ge=1, le=500, validation_alias="AI_ASSOCIATION_DOCUMENT_MAX_PAGES")
     # Page estimate for formats without fixed pages (TXT, DOCX): characters per page.
     document_chars_per_page: int = Field(default=3000, ge=500, le=20000, validation_alias="AI_DOCUMENT_CHARS_PER_PAGE")
     document_docx_max_entries: int = Field(default=1000, ge=2, le=2000, validation_alias="AI_DOCUMENT_DOCX_MAX_ENTRIES")
@@ -108,6 +127,21 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def context_limits(self):
         import re
+        from urllib.parse import urlsplit
+        if self.redis_cache_enabled:
+            for value in (self.redis_cache_url, self.redis_control_url):
+                if value is None:
+                    raise ValueError("Enabled Redis requires cache and control connections")
+                try:
+                    parsed = urlsplit(value.get_secret_value())
+                    valid_port = parsed.port is None or 1 <= parsed.port <= 65535
+                except ValueError:
+                    raise ValueError("Invalid Redis connection configuration") from None
+                if (parsed.scheme not in {'redis', 'rediss'} or not parsed.hostname or not valid_port
+                        or parsed.fragment or parsed.query or not re.fullmatch(r'(?:/[0-9]{1,2})?', parsed.path)):
+                    raise ValueError("Invalid Redis connection configuration")
+                if self.environment == 'Production' and parsed.scheme != 'rediss' and not self.redis_allow_insecure:
+                    raise ValueError("Production Redis requires TLS or explicit private-network opt-in")
         entries = self.admin_service_subjects.split(",") if self.admin_service_subjects else []
         general = {s.strip() for s in self.allowed_service_subjects.split(",") if s.strip()}
         if len(entries) > 100 or any(re.fullmatch(r"[A-Za-z0-9._:-]{1,100}", s.strip()) is None for s in entries):

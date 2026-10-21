@@ -24,6 +24,12 @@ SETTINGS = Settings(_env_file=None, AI_ENVIRONMENT="Test", AI_ASSOCIATION_DOCUME
 PROMPT = PROMPTS["engagement.analysis"]
 
 
+@pytest.fixture(autouse=True)
+def pinned_deployment_policy(monkeypatch):
+    from usage_policy_helpers import deployment_policy
+    monkeypatch.setattr('app.services.usage_policy.effective_settings', deployment_policy)
+
+
 def request(**changes):
     values = dict(tenant_id=uuid4(), subject_type="MEMBERSHIP", external_subject_id="company",
         subject_version="projection-1", interaction_summary="Observed activity: one event.",

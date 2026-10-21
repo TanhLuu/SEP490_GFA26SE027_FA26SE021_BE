@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using BizConnect.CommunityEvent.Application.Common;
@@ -14,7 +13,7 @@ public static class CommunityHttp
             || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0
             || uri.Authority != config[section + ":AllowedAuthority"] || (uri.Scheme != "https" &&
                 !(environment.IsDevelopment() && config.GetValue<bool>(section + ":AllowLocalHttp") && uri.Scheme == "http"
-                  && (uri.IsLoopback || uri.Host is "ai-service" or "company-membership-service" or "platform-tenant-service"))))
+                  && (uri.IsLoopback || uri.Host is "company-membership-service" or "platform-tenant-service"))))
             throw new ExternalDependencyUnavailableException();
         return uri;
     }

@@ -7,7 +7,6 @@ from app.services.context_ingestion import ContextIngestionService
 from app.services.conversations import ConversationService
 from app.services.engagement_analysis import create_engagement_analysis_service
 from app.services.entitlement import EntitlementProjection
-from app.services.event_planning import EventPlanningService
 from app.services.grounded_assistant import create_grounded_assistant_service
 from app.services.recommendation_explanation import create_recommendation_explanation_service
 from app.services.recommendation_service import RecommendationService
@@ -15,7 +14,6 @@ from app.services.recommendation_service import RecommendationService
 from .commands import (
     SyncEntitlementCommand,
     SyncCompanyMembershipCommand,
-    PlanEventCommand,
     IngestContextCommand,
     IngestFileCommand,
     DeactivateContextCommand,
@@ -47,14 +45,6 @@ class SyncCompanyMembershipCommandHandler:
         return await self.service.ingest(command.body)
 
 
-class PlanEventCommandHandler:
-    def __init__(self, database: Database, settings: Settings):
-        self.service = EventPlanningService(database, settings)
-
-    async def handle(self, command: PlanEventCommand):
-        return await self.service.plan(command.body, correlation_id=command.correlation_id, idempotency_key=command.idempotency_key)
-
-
 class IngestContextCommandHandler:
     def __init__(self, database: Database, settings: Settings):
         self.service = ContextIngestionService(database, settings)
@@ -81,6 +71,7 @@ class IngestCandidateCommandHandler:
         self.service = CandidateProjectionService(database, settings)
 
     async def handle(self, command: IngestCandidateCommand):
+        # Durable B2B refresh requests fill bounded vector batches for eligible posts. Projection is a short write.
         return await self.service.ingest(command.body)
 
 

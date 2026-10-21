@@ -52,7 +52,7 @@ internal static class CompanyAiTransport
                 && new[] { "AI_DOCUMENT_FILE_TOO_LARGE", "AI_DOCUMENT_UNSUPPORTED_TYPE", "AI_DOCUMENT_INVALID_FILE",
                     "AI_DOCUMENT_TEXT_NOT_FOUND", "AI_DOCUMENT_EXTRACTION_FAILED", "AI_DOCUMENT_ARCHIVE_UNSAFE", "AI_CONTEXT_DOCUMENT_TOO_LARGE", "AI_DOCUMENT_TOO_MANY_PAGES",
                     "AI_CONTEXT_VERSION_CONFLICT", "AI_ENTITLEMENT_REQUIRED", "AI_ENTITLEMENT_EXPIRED", "AI_ENTITLEMENT_DENIED",
-                    "AI_TOKEN_BUDGET_EXCEEDED", "AI_MODEL_NOT_CONFIGURED", "AI_CONTEXT_NOT_FOUND",
+                    "AI_TOKEN_BUDGET_EXCEEDED", "AI_MODEL_NOT_CONFIGURED", "AI_CONTEXT_NOT_FOUND", "AI_ASSISTANT_INVALID_RESPONSE", "AI_OUTPUT_TRUNCATED",
                     "AI_CONVERSATION_NOT_FOUND", "AI_CONVERSATION_INACTIVE", "AI_CONVERSATION_EXPIRED",
                     "AI_IDEMPOTENCY_CONFLICT", "AI_CONVERSATION_MESSAGE_LIMIT_REACHED" }.Contains(known))
                 code = known;
@@ -60,7 +60,8 @@ internal static class CompanyAiTransport
         var status = response.StatusCode switch {
             System.Net.HttpStatusCode.BadRequest => 400, System.Net.HttpStatusCode.Forbidden => 403, System.Net.HttpStatusCode.Conflict => 409,
             System.Net.HttpStatusCode.NotFound => 404, System.Net.HttpStatusCode.RequestEntityTooLarge => 413,
-            System.Net.HttpStatusCode.UnsupportedMediaType => 415, System.Net.HttpStatusCode.UnprocessableEntity => 422, _ => 503 };
+            System.Net.HttpStatusCode.UnsupportedMediaType => 415, System.Net.HttpStatusCode.UnprocessableEntity => 422,
+            System.Net.HttpStatusCode.TooManyRequests => 429, _ => 503 };
         throw new BusinessException(status, code);
     }
 }

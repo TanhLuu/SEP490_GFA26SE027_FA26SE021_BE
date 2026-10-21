@@ -1,3 +1,4 @@
+using BizConnect.Caching;
 using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Infrastructure.Persistence;
 using BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories;
@@ -17,7 +18,7 @@ public static class DependencyInjection
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
-        services.AddDbContext<PlatformTenantDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddDbContext<PlatformTenantDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp));
         services.AddScoped<IPlatformCatalogRepository, PlatformCatalogRepository>();
         services.AddScoped<BizConnect.PlatformTenant.Application.AiAdministration.IAiAdministrationDeletionGuard, AiAdministrationDeletionGuard>();
         services.AddScoped<IAssociationRegistrationRepository, AssociationRegistrationRepository>();

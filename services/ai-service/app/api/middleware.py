@@ -28,15 +28,18 @@ class InternalBodyLimitMiddleware:
             await safe_error(Request(scope), code, status)(scope, receive, no_store)
 
         is_upload = path == UPLOAD_PATH and scope.get("method") == "POST"
+        is_candidate_projection = path == "/internal/ai/match-candidates" and scope.get("method") == "PUT"
         # Authenticate upload before receiving body or allocating parser/spool
         # resources. JSON endpoints preserve the previous outer byte limit.
-        if is_upload or path.startswith("/internal/ai/admin/"):
+        if is_upload or is_candidate_projection or path.startswith("/internal/ai/admin/"):
             request = Request(scope)
             try:
                 await require_service_call(request, await bearer(request))
             except (AuthError, BoundaryError) as failure:
                 return await reject(failure.code, failure.status)
         maximum = self.upload_max_bytes + MULTIPART_OVERHEAD_BYTES if is_upload else self.max_bytes
+        if is_candidate_projection:
+            maximum = max(maximum, 4 * 1048576)  # Structured, authenticated batches; never truncate later posts.
         too_large = "AI_DOCUMENT_FILE_TOO_LARGE" if is_upload else "AI_REQUEST_TOO_LARGE"
 
         lengths = Headers(scope=scope).getlist("content-length")

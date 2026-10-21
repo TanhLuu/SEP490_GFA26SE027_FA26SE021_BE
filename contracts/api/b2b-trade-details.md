@@ -29,9 +29,22 @@ SA được xác minh từ IAM với SUPER_ADMIN @ PLATFORM và MFA, không dự
 
 ## Gợi ý và nhận xét
 
-Matching dùng tiêu đề, mô tả, giá/cách tính, số lượng/đơn vị, địa điểm và thời gian giao hàng đã cung cấp. Query tối đa 8000 ký tự; hồ sơ ứng viên tối đa 20000, chứa bài hoạt động trong cùng hiệp hội và ngành nghề của doanh nghiệp. Không có điểm số có trọng số riêng cho từng tiêu chí hay quy đổi đơn vị tự động. Điểm là độ liên quan/tương đồng doanh nghiệp, không phải xác suất giao dịch thành công.
+Matching chỉ so BUY với SELL trong cùng hiệp hội, theo quyền hiện tại; không dùng hồ sơ chung thay bài đối ứng.
+Tiêu đề, mô tả, giá/cách tính, số lượng/đơn vị và thời gian giao hàng được dùng cho tìm kiếm; địa điểm vẫn là thông
+tin giao nhận nhưng không dùng chấm điểm. `profile7` gửi hồ sơ giới thiệu và danh sách `posts` tách biệt, kèm mã
+bài/phiên bản. Không cắt phần cuối mô tả hoặc bỏ bài phía sau để vừa một hồ sơ gộp.
 
-`relatedPost` (businessNeedId/title/direction) là bài đối ứng được chọn theo từ khóa làm dẫn chứng. Nhận xét tiếng Việt dùng prompt recommendation.explanation v2; dữ liệu thiếu không đồng nghĩa không đáp ứng, chứng nhận tự khai chưa được xác minh. Backend lấy bằng chứng được phép đọc, không dùng tin nhắn/tài liệu riêng. Thay đổi cách tạo hồ sơ và bằng chứng tăng khóa phiên bản để không dùng lại cache cũ. Thành công được tái sử dụng theo snapshot; lỗi/hủy cho phép thử lại bằng attempt key kế tiếp, không tự gọi vòng lặp.
+`relatedPost` (businessNeedId/title/direction) là đúng bài thắng mà AI đã chọn, không chọn lại theo từ khóa ở B2B.
+B2B lưu mã bài/phiên bản, kiểm tra lại trước khi hiển thị hoặc viết nhận xét; bài thay đổi thì xếp hàng cập nhật.
+Điểm là độ liên quan nội dung, không phải phần trăm đáp ứng. `conditions` gồm PRICE, QUANTITY, TIME với
+MET/NOT_MET/UNKNOWN; thiếu dữ liệu hoặc không thể so sánh thì UNKNOWN. Không so địa điểm, không quy đổi đơn vị.
+Hai giá tổng chỉ so khi có cùng số lượng và cùng đơn vị; ngân sách tổng so được với đơn giá bán nhân lượng mua
+đã biết. Không tự chia giá lô bán thành giá lẻ. Thông tin giao dịch vẫn tùy chọn.
+
+AI lưu và dùng lại vector theo đoạn/model. Chưa xử lý hết vector thì B2B trả lỗi chờ
+`AI_MATCHING_INDEXING_IN_PROGRESS`, worker thử lại; giao diện không báo “không tìm thấy” khi lượt tìm chưa hoàn
+tất. Nhận xét tiếng Việt dựa vào đúng bằng chứng được phép đọc; không dùng tin nhắn/tài liệu riêng và không
+quyết định thứ hạng. Chi tiết thuật toán, migration và giới hạn đo lường ở `docs/GHEP-DOI-TAC-B2B.md` của BE.
 
 ## Migration và triển khai
 
@@ -39,4 +52,4 @@ Migration `20261019005338_SimplifyBusinessNeedForm` bỏ 8 cột BusinessNeed: O
 
 Trước khi bỏ cột, tên sản phẩm/ngành, yêu cầu và khoảng giá cũ được nối vào mô tả. Giá cố định giữ nguyên; khoảng giá không bị lấy một đầu mốc làm giá cố định. Bài ACTIVE hẹn tương lai chuyển PAUSED, ACTIVE quá hạn hoặc EXPIRED chuyển CLOSED; yêu cầu trả hạn mức được ghi cùng transaction vào outbox có retry. Tăng Version để client cũ không ghi đè dữ liệu sau nâng cấp. Muốn khôi phục đầy đủ schema/dữ liệu cũ phải dùng bản sao lưu đã kiểm tra; Down chỉ tái lập schema và ánh xạ giá hiện tại.
 
-Cần triển khai Web, Mobile và B2B cùng hợp đồng mới; khởi động lại Company để bỏ endpoint tra cứu ngành riêng cho bài đã không còn người gọi. AI không đổi schema hay model. Các migration lịch sử được giữ phục vụ triển khai DB từ đầu.
+Cần triển khai Web, Mobile và B2B cùng hợp đồng mới; khởi động lại Company để bỏ endpoint tra cứu ngành riêng cho bài đã không còn người gọi. Model AI giữ nguyên; schema ghép đối tác được bổ sung theo tài liệu GHEP-DOI-TAC-B2B.md. Các migration lịch sử được giữ phục vụ triển khai DB từ đầu.

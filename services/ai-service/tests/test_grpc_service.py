@@ -90,30 +90,3 @@ def test_generated_files_are_exactly_reproducible_from_authoritative_proto(tmp_p
     subprocess.run([sys.executable, str(service / "scripts/generate_grpc.py"), str(tmp_path)], check=True)
     for name in ("ai_service_pb2.py", "ai_service_pb2_grpc.py"):
         assert (tmp_path / "app/grpc_gen" / name).read_bytes() == (service / "app/grpc_gen" / name).read_bytes()
-    assert set(pb.ProposeEventPlanResponse.DESCRIPTOR.fields_by_name) >= {"agenda", "target_audience", "prompt_key", "prompt_version", "advisory", "human_review_required"}
-
-
-async def test_event_planning_preserves_strict_advisory_proposal_and_idempotency(tmp_path, monkeypatch):
-    from app.schemas.event_planning import EventPlanProposal, EventPlanningResponse
-    tokens = ServiceTokens(tmp_path / "key.pem", subject="community-event-service")
-    settings = tokens.settings()
-    proposal = EventPlanProposal(title="Controlled proposal", summary="Reviewed proposal", recommended_topics=["Topic"],
-        agenda=[{"title":"Welcome", "duration_minutes":15}], target_audience=[{"segment":"Members", "reason":"Relevant"}],
-        planning_checklist=["Review"], risks=["Review capacity"], rationale="Controlled rationale")
-    response = EventPlanningResponse(execution_id=uuid4(), status="SUCCEEDED", duplicate=False, proposal=proposal)
-    handle = AsyncMock(return_value=response)
-    monkeypatch.setattr("app.grpc_server.PlanEventCommandHandler", lambda *_: SimpleNamespace(handle=handle))
-    metadata = [("authorization", "Bearer " + tokens.token()), ("x-correlation-id", str(uuid4())), ("idempotency-key", "same-operation")]
-    request = pb.ProposeEventPlanRequest(tenant_id=str(uuid4()), objective="Controlled planning")
-    result = await invoke(settings, tokens, "ProposeEventPlan", request, metadata)
-    assert result.prompt_key == "event.planning" and result.prompt_version == "v1"
-    assert result.advisory and result.human_review_required and result.agenda[0].duration_minutes == 15
-    assert result.target_audience[0].reason == "Relevant"
-    assert handle.await_args.args[0].body.expected_attendees is None
-    assert handle.await_args.args[0].idempotency_key == "same-operation"
-    request.expected_attendees = 0
-    handle.reset_mock()
-    with pytest.raises(grpc.aio.AioRpcError) as error:
-        await invoke(settings, tokens, "ProposeEventPlan", request, metadata)
-    assert error.value.code() == grpc.StatusCode.INVALID_ARGUMENT
-    handle.assert_not_awaited()

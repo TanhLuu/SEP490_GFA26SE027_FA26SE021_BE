@@ -6,6 +6,14 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+class CandidatePostProjection(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+    external_post_id: UUID
+    direction: Literal["BUY", "SELL"]
+    post_version: int = Field(ge=0, strict=True)
+    content: str = Field(min_length=1, max_length=16000, repr=False)
+
+
 class CandidateProjectionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
     tenant_id: UUID
@@ -15,6 +23,14 @@ class CandidateProjectionRequest(BaseModel):
     display_name: str | None = Field(default=None, max_length=256, repr=False)
     profile_text: str = Field(min_length=1, max_length=100000, repr=False)
     expires_at: datetime | None = None
+    posts: list[CandidatePostProjection] | None = Field(default=None, max_length=2000, repr=False)
+
+    @field_validator("posts")
+    @classmethod
+    def distinct_posts(cls, value):
+        if value is not None and len({post.external_post_id for post in value}) != len(value):
+            raise ValueError("Post identifiers must be unique")
+        return value
 
     @field_validator("external_candidate_id", "source_version", "display_name")
     @classmethod
@@ -46,6 +62,8 @@ class MatchRequest(BaseModel):
     # (the subject owner, blocked or dismissed partners). Only narrows the tenant candidate set.
     candidate_id_prefix: str | None = Field(default=None, min_length=2, max_length=17, pattern=r"^[a-z0-9]{1,16}:$")
     exclude_external_candidate_ids: list[str] = Field(default_factory=list, max_length=1000)
+    # Direction of the subject post: only opposite-direction posts substantiate directed trade matches.
+    subject_direction: Literal["BUY", "SELL"] | None = None
 
     @field_validator("exclude_external_candidate_ids")
     @classmethod
@@ -87,6 +105,9 @@ class RankedCandidate:
     rank: int
     score: float
     profile_sha256: str
+    matched_unit_id: UUID | None = None
+    matched_post_id: str | None = None
+    matched_post_version: int | None = None
 
 
 @dataclass(frozen=True)
@@ -102,6 +123,9 @@ class Recommendation:
     reason_code: str = "LEXICAL_MATCH"
     # Per-run identity is response metadata, not part of ranking-value equality.
     recommendation_result_id: UUID | None = field(default=None, compare=False)
+    matched_unit_id: UUID | None = None
+    matched_post_id: str | None = None
+    matched_post_version: int | None = None
 
 
 @dataclass(frozen=True)

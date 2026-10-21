@@ -2,7 +2,6 @@ from app.application.features.integration.commands import (
     SyncAssociationProfileCommand,
     SyncEntitlementCommand,
     SyncCompanyMembershipCommand,
-    PlanEventCommand,
     IngestContextCommand,
     IngestFileCommand,
     DeactivateContextCommand,
@@ -20,7 +19,6 @@ from app.application.features.integration.handlers import (
     SyncAssociationProfileCommandHandler,
     SyncEntitlementCommandHandler,
     SyncCompanyMembershipCommandHandler,
-    PlanEventCommandHandler,
     IngestContextCommandHandler,
     IngestFileCommandHandler,
     DeactivateContextCommandHandler,
@@ -51,10 +49,9 @@ from app.schemas.integration import AssistantBody, CandidateBody, CandidateDeact
 from app.schemas.matching import CandidateProjectionRequest, MatchRequest
 from app.documents.upload import UPLOAD_OPENAPI
 from app.schemas.integration import ConversationBody, ConversationCreateBody
-from app.schemas.integration import ContextDocumentActivationBody
+from app.schemas.integration import ContextDocumentActivationBody, ContextDocumentPurgeBody
 from app.services.context_ingestion import ContextIngestionService
 from app.services.errors import ExecutionError
-from app.schemas.event_planning import EventPlanningBody, EventPlanningResponse
 from app.schemas.company_membership import CompanyMembershipSnapshot
 from app.schemas.entitlement import EntitlementSnapshot
 from app.schemas.engagement_risk import EngagementRiskV2Body
@@ -101,13 +98,6 @@ async def sync_company_membership(body: CompanyMembershipSnapshot, request: Requ
     return response(request, call, result)
 
 
-@router.post("/events/plan", description=DESCRIPTION + " Advisory proposal only; human review required. No Event is created. Replay returns metadata with proposal=null.",
-             response_model=EventPlanningResponse)
-async def plan_event(body: EventPlanningBody, request: Request, call: Call):
-    result = await PlanEventCommandHandler(request.app.state.database, request.app.state.settings).handle(PlanEventCommand(body, call.correlation_id, call.idempotency_key))
-    return response(request, call, result)
-
-
 @router.put("/context/documents", description=DESCRIPTION)
 async def ingest_context(body: ContextIngestionRequest, request: Request, call: Call):
     result = await IngestContextCommandHandler(request.app.state.database, request.app.state.settings).handle(IngestContextCommand(body))
@@ -134,6 +124,14 @@ async def document_activation(body: ContextDocumentActivationBody, request: Requ
     await ContextIngestionService(request.app.state.database, request.app.state.settings).set_document_active(
         body.tenant_id, body.source_type, body.external_source_id, body.external_document_id, body.source_version, body.is_active)
     return response(request, call, {"is_active": body.is_active})
+
+
+@router.post("/context/documents/purge", description=DESCRIPTION + " Association documents only: permanently removes every"
+             " version of one document with its chunks and vectors. Idempotent; never touches sibling documents.")
+async def document_purge(body: ContextDocumentPurgeBody, request: Request, call: Call):
+    removed = await ContextIngestionService(request.app.state.database, request.app.state.settings).purge_document(
+        body.tenant_id, body.source_type, body.external_source_id, body.external_document_id)
+    return response(request, call, {"removed_versions": removed})
 
 
 @router.put("/match-candidates", description=DESCRIPTION)
@@ -168,6 +166,7 @@ def answer_payload(body: AssistantBody, result) -> dict:
     prompt = PROMPTS["assistant.grounded.v3"]
     return {"execution_id":result.execution_id, "duplicate":result.duplicate,
         "status":result.status, "content":result.content, "prompt_key":prompt.key, "prompt_version":prompt.version,
+        "input_tokens":result.input_tokens, "output_tokens":result.output_tokens, "total_tokens":result.total_tokens,
         "retrieved_chunk_count":result.retrieved_chunk_count,
         "citations": jsonable_encoder(result.citations), "no_evidence": result.no_evidence,
         **({"conversation_id": body.conversation_id, "history_message_count_used": result.history_message_count_used} if body.conversation_id else {})}
@@ -184,7 +183,7 @@ def sse(event: str, data) -> bytes:
 
 
 @router.post("/assistant/answer/stream", description=DESCRIPTION + " Same contract as /assistant/answer delivered as server-sent events: "
-             "`delta` {text} pieces of unvalidated text while the model writes, then exactly one `done` (the /assistant/answer body, "
+             "`delta` {text} contains only the validated answer, then exactly one `done` (the /assistant/answer body, "
              "whose content replaces the streamed text) or `error` {code}. Errors before the first event are plain HTTP errors.")
 async def answer_stream(body: AssistantBody, request: Request, call: Call):
     from fastapi.responses import StreamingResponse

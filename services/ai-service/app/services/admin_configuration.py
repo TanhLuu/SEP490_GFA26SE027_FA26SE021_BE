@@ -10,6 +10,7 @@ from app.services.errors import ErrorCode, ExecutionError
 from app.services.model_selector import validate_base_url
 from app.services.provider_credentials import CredentialEncryptionUnavailable, ProviderCredentials
 from app.services.token_budget import lock_tenant
+from app.services.token_estimation import estimate
 
 
 def metadata(row):
@@ -180,12 +181,28 @@ class AdminConfiguration:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None
 
     async def model_policy(self, tenant_id):
+        from app.services.usage_policy import effective_settings
+        runtime = await effective_settings(self.database, self.settings)
         try:
             async with self.database.sessions() as session:
                 row = await session.get(AiEntitlementProjection, (tenant_id, "AI_ACCESS"))
+                package_cap = (row.ai_token_policy or {}).get('max_output_tokens') if row else None
+                effective = []
+                for entry in (row.ai_models or ()) if row else ():
+                    pair = (await session.execute(select(AiModel, AiProvider).join(AiProvider).where(
+                        AiProvider.code == entry['provider_code'], AiModel.code == entry['model_code'], AiModel.model_kind == 'CHAT'))).first()
+                    if pair:
+                        model, provider = pair
+                        def cap(value):
+                            return min(x for x in (value,package_cap,model.max_output_tokens) if x is not None)
+                        effective.append(dict(provider_code=provider.code,model_code=model.code,model_max_output_tokens=model.max_output_tokens,
+                            chat=cap(runtime.assistant_max_output_tokens),summary=cap(runtime.assistant_summary_max_output_tokens),
+                            matching=cap(runtime.matching_max_output_tokens),engagement=cap(runtime.engagement_max_output_tokens),
+                            input_estimation=estimate((),runtime,model.provider_model_name)[1]))
                 return dict(tenant_id=tenant_id, ai_models=row.ai_models if row else None,
                     ai_token_policy=row.ai_token_policy if row else None,
                     source_plan_version_id=row.source_plan_version_id if row else None,
-                    effective_until=row.effective_until if row else None)
+                    effective_until=row.effective_until if row else None,
+                    effective_limits=dict(policy_version=runtime.usage_policy_version,package_max_output_tokens=package_cap,models=effective))
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None

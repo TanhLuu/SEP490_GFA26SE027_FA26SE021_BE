@@ -50,6 +50,7 @@ public sealed class InsightsAiCapabilityBoundaryTests
     [InlineData("insights-audit-service", "UNSUPPORTED_CAPABILITY", false)]
     [InlineData("b2b-networking-service", "AI_ACCESS", false)]
     [InlineData("unknown-service", "AI_ACCESS", false)]
+    [InlineData("community-event-service", "AI_ACCESS", false)]
     public async Task ForeignTenantAndUnrelatedServiceCodesNeverReachTheReader(string service, string code, bool foreignTenant)
     {
         var tenant = Guid.NewGuid(); var reader = new Reader(true);

@@ -14,6 +14,7 @@
 
 ## Sự kiện
 
+- AA/nhân sự có quyền quản lý tạo sự kiện bằng form thủ công; lưu thành bản nháp rồi công bố. Không có luồng trợ lý lập kế hoạch hay xác nhận đề xuất AI. Các sự kiện và lịch trình đã tồn tại được giữ nguyên.
 - `capacity` tính theo người: một tài khoản đăng ký một người/một chỗ. Không có đăng ký nhóm.
 - `CONFIRMED`, `PENDING_PAYMENT` chiếm chỗ. `WAITLISTED`, `CANCELLED` không chiếm chỗ. Danh sách chờ được đôn theo `registered_at`, sau đó registration ID để phân xử đồng thời.
 - Đăng ký có phí giữ chỗ tối đa 15 phút, không vượt thời điểm đóng đăng ký/bắt đầu sự kiện. DTO bổ sung `holdExpiresAt`.

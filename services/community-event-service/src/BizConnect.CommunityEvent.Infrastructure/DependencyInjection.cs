@@ -1,3 +1,4 @@
+using BizConnect.Caching;
 using BizConnect.CommunityEvent.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -12,7 +13,7 @@ public static class DependencyInjection
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
-        services.AddDbContext<CommunityEventDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddDbContext<CommunityEventDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp));
         services.AddScoped<IntegrationRepository>();
         services.AddScoped<Application.Content.IContentRepository, ContentRepository>();
         services.AddScoped<Application.Content.IArticleWorkspaceStore, ArticleWorkspaceStore>();

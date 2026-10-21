@@ -9,7 +9,6 @@ from app.schemas.company_membership import CompanyMembershipSnapshot
 from app.schemas.context import ContextIngestionRequest
 from app.schemas.entitlement import EntitlementSnapshot
 from app.schemas.engagement_risk import EngagementRiskV2Body
-from app.schemas.event_planning import EventPlanningBody
 from app.schemas.integration import CandidateDeactivationBody, ContextDeactivationBody, ConversationBody, ConversationCreateBody
 from app.schemas.matching import CandidateProjectionRequest, MatchRequest
 
@@ -22,13 +21,6 @@ class SyncEntitlementCommand:
 @dataclass(frozen=True, slots=True)
 class SyncCompanyMembershipCommand:
     body: CompanyMembershipSnapshot
-
-
-@dataclass(frozen=True, slots=True)
-class PlanEventCommand:
-    body: EventPlanningBody
-    correlation_id: str
-    idempotency_key: str | None
 
 
 @dataclass(frozen=True, slots=True)

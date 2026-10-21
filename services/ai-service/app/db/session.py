@@ -7,6 +7,7 @@ from sqlalchemy.pool import NullPool
 
 class Database:
     def __init__(self, connection_string: str | None):
+        self.redis_cache = None
         self.provider_capacity = None  # Shared by factories; never one gate per HTTP request.
         # Engine construction is lazy: it does not open a connection.
         self.engine = create_async_engine(

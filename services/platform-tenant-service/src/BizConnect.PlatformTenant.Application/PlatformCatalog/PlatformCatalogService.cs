@@ -8,7 +8,7 @@ namespace BizConnect.PlatformTenant.Application.PlatformCatalog;
 
 public sealed class PlatformCatalogService(
     IPlatformCatalogRepository repository,
-    TimeProvider timeProvider, IAiAdministrationClient? aiClient = null) : IPlatformCatalogService
+    TimeProvider timeProvider, IAiAdministrationClient? aiClient = null, BizConnect.Caching.IReadCache? cache = null) : IPlatformCatalogService
 {
     public async Task<PlatformPlanDetailResponse> GetAdminPlanAsync(Guid planId, CancellationToken ct) =>
         MapPlanDetail(await repository.GetPlanWithVersionsAsync(planId, ct)
@@ -17,6 +17,12 @@ public sealed class PlatformCatalogService(
     public Task DeleteDefinitionAsync(Guid id, bool feature, CancellationToken ct) => repository.DeleteDefinitionAsync(id, feature, ct);
     public async Task<IReadOnlyList<PlatformPlanListItemResponse>> GetApplicantPlansAsync(
         CancellationToken cancellationToken)
+    {
+        return cache is null ? await ApplicantPlansSource(cancellationToken)
+            : await cache.ReadAsync("platform", "public-plans", "active", 30, ApplicantPlansSource, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<PlatformPlanListItemResponse>> ApplicantPlansSource(CancellationToken cancellationToken)
     {
         var plans = await repository.GetActivePlansWithVersionsAsync(cancellationToken);
         var now = timeProvider.GetUtcNow();

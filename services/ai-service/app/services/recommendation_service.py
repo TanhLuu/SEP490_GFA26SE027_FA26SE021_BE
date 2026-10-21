@@ -9,7 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.config import Settings
 from app.db.base import utc_now
 from app.db.session import Database
-from app.models import AiMatchCandidate, AiRecommendationResult, AiRecommendationRun
+from app.models import AiMatchUnit, AiMatchCandidate, AiRecommendationResult, AiRecommendationRun
 from app.schemas.matching import MatchRequest, PreparedMatch, RankedCandidate, Recommendation, RecommendationResponse
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.matching_service import MatchingService
@@ -30,13 +30,15 @@ def request_fingerprint(prepared: PreparedMatch) -> str:
         identity["candidate_id_prefix"] = request.candidate_id_prefix
     if request.exclude_external_candidate_ids:
         identity["exclude_external_candidate_ids"] = sorted(request.exclude_external_candidate_ids)
+    if request.subject_direction:
+        identity["subject_direction"] = request.subject_direction
     return hash_json(identity)
 
 
 def candidate_set_fingerprint(candidates: tuple[RankedCandidate, ...]) -> str:
     return hash_json([{"candidate_id": str(item.candidate_id), "external_candidate_id": item.external_candidate_id,
         "source_version": item.source_version, "profile_sha256": item.profile_sha256,
-        "rank": item.rank, "score": item.score.hex()} for item in candidates])
+        "rank": item.rank, "score": item.score.hex(), "matched_unit_id": str(item.matched_unit_id) if item.matched_unit_id else None} for item in candidates])
 
 
 class RecommendationService:
@@ -61,8 +63,7 @@ class RecommendationService:
                     candidates = await self.matching.rank(session, prepared)
                 else:
                     before, candidates = semantic
-                    current = tuple(dict(row) for row in (await session.execute(
-                        self.matching.statement(prepared, semantic_pool=True))).mappings().all())
+                    current = await self.matching.pool(session, prepared)
                     if before != current:
                         raise ExecutionError(ErrorCode.RECOMMENDATION_IDEMPOTENCY_CONFLICT)
                 request_hash = request_fingerprint(prepared)
@@ -100,7 +101,7 @@ class RecommendationService:
                 else:
                     session.add_all([AiRecommendationResult(recommendation_run_id=identity,
                         candidate_id=item.candidate_id, rank=item.rank, score=item.score,
-                        score_kind=kind, reason_code=reason) for item in candidates])
+                        score_kind=kind, reason_code=reason, matched_unit_id=item.matched_unit_id) for item in candidates])
                     await session.flush()
                     await session.execute(update(AiRecommendationRun).where(
                         AiRecommendationRun.id == identity, AiRecommendationRun.tenant_id == request.tenant_id,
@@ -113,10 +114,12 @@ class RecommendationService:
                     AiMatchCandidate.display_name, AiRecommendationResult.rank,
                     AiRecommendationResult.id.label("recommendation_result_id"),
                     AiRecommendationResult.score, AiRecommendationResult.score_kind,
-                    AiRecommendationResult.reason_code,
+                    AiRecommendationResult.reason_code, AiRecommendationResult.matched_unit_id,
+                    AiMatchUnit.external_post_id.label("matched_post_id"),
+                    AiMatchUnit.post_version.label("matched_post_version"),
                 ).select_from(AiRecommendationResult).join(AiRecommendationRun).join(
                     AiMatchCandidate, AiRecommendationResult.candidate_id == AiMatchCandidate.id,
-                ).where(AiRecommendationRun.id == identity,
+                ).outerjoin(AiMatchUnit, AiMatchUnit.id == AiRecommendationResult.matched_unit_id).where(AiRecommendationRun.id == identity,
                         AiRecommendationRun.tenant_id == request.tenant_id,
                         AiMatchCandidate.tenant_id == request.tenant_id,
                         AiMatchCandidate.candidate_type == "COMPANY",

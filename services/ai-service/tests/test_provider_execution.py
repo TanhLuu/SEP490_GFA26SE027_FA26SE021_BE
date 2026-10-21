@@ -157,3 +157,11 @@ async def test_provider_execution_idempotency_and_failure_workflow(monkeypatch, 
             assert all(marker not in caplog.text for marker in (input_marker,output_marker,secret_marker))
     finally:
         await database.close()
+
+
+async def test_calls_share_one_keep_alive_client_per_event_loop():
+    from app.providers import openai_compatible
+    first = openai_compatible._shared_client(30)
+    assert openai_compatible._shared_client(30) is first and not first.is_closed
+    await first.aclose()
+    assert openai_compatible._shared_client(30) is not first

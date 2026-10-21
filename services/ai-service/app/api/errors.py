@@ -33,7 +33,7 @@ def domain_status(code: ErrorCode):
         return 413
     if code == ErrorCode.TIMEOUT:
         return 504
-    if code == ErrorCode.REJECTED or code.value.endswith("INVALID_RESPONSE"):
+    if code in (ErrorCode.REJECTED, ErrorCode.OUTPUT_TRUNCATED) or code.value.endswith("INVALID_RESPONSE"):
         return 502
     if code == ErrorCode.CONTEXT_NOT_FOUND:
         return 404

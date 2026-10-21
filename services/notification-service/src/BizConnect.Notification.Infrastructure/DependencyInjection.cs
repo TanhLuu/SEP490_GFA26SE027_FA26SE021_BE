@@ -1,3 +1,4 @@
+using BizConnect.Caching;
 using BizConnect.Notification.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -24,7 +25,7 @@ public static class DependencyInjection
         var connection = new NpgsqlConnectionStringBuilder(connectionString);
         //if (connection.Database != "notification_db" || connection.Username != "notification_user")
         //    throw new InvalidOperationException("Notification requires its own notification_db/notification_user connection.");
-        services.AddDbContext<NotificationDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddDbContext<NotificationDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp));
         services.AddSingleton(TimeProvider.System);
         services.Configure<FcmOptions>(configuration.GetSection(FcmOptions.Section));
         var pushKeys = services.AddDataProtection().SetApplicationName("BizConnect.Notification.Push");

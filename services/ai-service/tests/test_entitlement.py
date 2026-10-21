@@ -1,7 +1,6 @@
 from datetime import timedelta
 from uuid import uuid4
 import asyncio
-import json
 
 import httpx
 import pytest
@@ -9,7 +8,6 @@ from sqlalchemy import delete, func, select
 
 from app.db.base import utc_now
 from app.main import create_app
-from app.models.entitlement import AiEntitlementProjection
 from app.models import AiExecution, AiTokenBudgetReservation
 from app.models.entitlement import AiEntitlementProjection
 from app.schemas.entitlement import EntitlementSnapshot
@@ -19,13 +17,16 @@ from advisory_helpers import configure_provider
 from conftest import migrate, test_database_url as database_url
 from controlled_provider import controlled_provider
 from service_tokens import ServiceTokens
-from test_event_planning import PROPOSAL
-from test_company_membership import snapshot as company_snapshot
-from app.schemas.company_membership import CompanyMembershipSnapshot
-from app.services.company_membership import CompanyMembershipProjection
 
 PATH = "/internal/ai/entitlements"
-PLAN = "/internal/ai/events/plan"
+from app.schemas.execution import ExecutionRequest, Message
+from app.services.execution_service import create_execution_service
+from app.services.errors import ExecutionError, ErrorCode
+
+
+def request(tenant):
+    return ExecutionRequest(tenant_id=tenant, capability="assistant.grounded.v3", correlation_id="entitlement-test",
+        messages=(Message(role="user", content="Thông tin hội viên ERP"),))
 
 
 def snapshot(tenant, revision=1, entitled=True, **changes):
@@ -107,7 +108,7 @@ async def test_projection_stale_disable_conflict_and_concurrent_ordering(tmp_pat
 async def test_missing_false_expired_and_future_denied_before_reservation_provider(tmp_path, monkeypatch):
     keys, app = setup(tmp_path, "entitlement_gate")
     tenant = uuid4()
-    with controlled_provider(json.dumps(PROPOSAL), "must-not-call") as server:
+    with controlled_provider("Không được gọi provider", "must-not-call") as server:
         async with app.router.lifespan_context(app):
             db = app.state.database
             await configure_provider(db, server, tenant)
@@ -120,8 +121,9 @@ async def test_missing_false_expired_and_future_denied_before_reservation_provid
             before = await counters()
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
                 async def denied():
-                    response = await client.post(PLAN, json={"tenant_id":str(tenant), "objective":"ERP workshop"}, headers=headers(keys))
-                    assert response.status_code == 403 and response.json()["code"] == "AI_ENTITLEMENT_DENIED"
+                    with pytest.raises(ExecutionError) as denied_error:
+                        await create_execution_service(db, app.state.settings).execute(request(tenant))
+                    assert denied_error.value.code == ErrorCode.ENTITLEMENT_DENIED
                     assert not server.calls and await counters() == before
                     async with db.sessions() as session:
                         assert await session.scalar(select(func.count()).select_from(AiExecution)) == 0
@@ -137,42 +139,40 @@ async def test_missing_false_expired_and_future_denied_before_reservation_provid
                 await denied()
 
 
-async def test_entitled_event_plan_keeps_smart_context_and_usage_across_updates(tmp_path):
-    keys, app = setup(tmp_path, "entitlement_event")
+async def test_entitled_execution_preserves_usage_across_package_updates(tmp_path):
+    keys, app = setup(tmp_path, "entitlement_usage")
     tenant, other = uuid4(), uuid4()
-    with controlled_provider(json.dumps(PROPOSAL), "synthetic") as server:
+    with controlled_provider("Thông tin đã được cung cấp.", "synthetic") as server:
         async with app.router.lifespan_context(app):
-            db = app.state.database; await configure_provider(db, server, tenant)
-            await CompanyMembershipProjection(db, app.state.settings).ingest(CompanyMembershipSnapshot(**company_snapshot(tenant)))
+            db = app.state.database
+            await configure_provider(db, server, tenant)
             project = EntitlementProjection(db); budget = TokenBudget(db, app.state.settings)
             async with db.sessions() as session:
-                row = await session.get(AiEntitlementProjection, (tenant,"AI_ACCESS"))
-                value = EntitlementSnapshot(**{key: getattr(row,key) for key in EntitlementSnapshot.model_fields})
-            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-                body = {"tenant_id":str(tenant),"objective":"ERP workshop for association members"}
-                result = await client.post(PLAN, json=body, headers=headers(keys))
-                assert result.status_code == 200 and result.json()["proposal"] == PROPOSAL
-                assert len(server.calls) == 1
-                assert "ERP" in server.calls[0]["payload"]["messages"][1]["content"]
-                assert server.calls[0]["payload"]["response_format"]["json_schema"]["strict"] is True
-                before = await budget.usage(tenant)
-                assert before["daily"]["used_tokens"] == 12 and before["daily"]["reserved_tokens"] == 0
-                await project.ingest(value.model_copy(update={"source_revision":2, "is_entitled":False}))
-                assert (await client.post(PLAN,json=body,headers=headers(keys))).status_code == 403
-                assert await budget.usage(tenant) == before
-                await project.ingest(value.model_copy(update={"source_revision":3, "source_subscription_id":uuid4(), "source_plan_version_id":uuid4()}))
-                assert await budget.usage(tenant) == before
-                async with db.sessions.begin() as session:
-                    config = await session.get(AiEntitlementProjection, (tenant, "AI_ACCESS"))
-                    config.is_entitled = False
-                assert (await client.post(PLAN,json=body,headers=headers(keys))).json()["code"] == "AI_ENTITLEMENT_DENIED"
-                async with db.sessions.begin() as session:
-                    config = await session.get(AiEntitlementProjection, (tenant, "AI_ACCESS"))
-                    config.is_entitled = True; config.ai_token_policy = dict(daily_total_token_budget=1)
-                assert (await client.post(PLAN,json=body,headers=headers(keys))).status_code == 429
-                assert (await client.post(PLAN,json={**body,"tenant_id":str(other)},headers=headers(keys))).status_code == 403
-                final = await budget.usage(tenant)
-                assert len(server.calls) == 1
-                for period in ("daily", "monthly"):
-                    assert final[period]["used_tokens"] == before[period]["used_tokens"]
-                    assert final[period]["reserved_tokens"] == before[period]["reserved_tokens"] == 0
+                row = await session.get(AiEntitlementProjection, (tenant, "AI_ACCESS"))
+                value = EntitlementSnapshot(**{key: getattr(row, key) for key in EntitlementSnapshot.model_fields})
+            execution = create_execution_service(db, app.state.settings)
+            result = await execution.execute(request(tenant))
+            assert result.status == "SUCCEEDED" and len(server.calls) == 1
+            before = await budget.usage(tenant)
+            assert before["daily"]["used_tokens"] == 12 and before["daily"]["reserved_tokens"] == 0
+            await project.ingest(value.model_copy(update={"source_revision": 2, "is_entitled": False}))
+            with pytest.raises(ExecutionError) as error:
+                await execution.execute(request(tenant))
+            assert error.value.code == ErrorCode.ENTITLEMENT_DENIED
+            assert await budget.usage(tenant) == before
+            await project.ingest(value.model_copy(update={"source_revision": 3, "source_subscription_id": uuid4(), "source_plan_version_id": uuid4()}))
+            assert await budget.usage(tenant) == before
+            async with db.sessions.begin() as session:
+                config = await session.get(AiEntitlementProjection, (tenant, "AI_ACCESS"))
+                config.ai_token_policy = dict(daily_total_token_budget=1)
+            with pytest.raises(ExecutionError) as error:
+                await execution.execute(request(tenant))
+            assert error.value.code == ErrorCode.TOKEN_BUDGET_EXCEEDED
+            with pytest.raises(ExecutionError) as error:
+                await execution.execute(request(other))
+            assert error.value.code == ErrorCode.ENTITLEMENT_DENIED
+            final = await budget.usage(tenant)
+            assert len(server.calls) == 1
+            for period in ("daily", "monthly"):
+                assert final[period]["used_tokens"] == before[period]["used_tokens"]
+                assert final[period]["reserved_tokens"] == before[period]["reserved_tokens"] == 0

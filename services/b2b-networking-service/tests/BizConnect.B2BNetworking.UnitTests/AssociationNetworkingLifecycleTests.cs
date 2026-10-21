@@ -75,7 +75,7 @@ public sealed class AssociationNetworkingLifecycleTests
         var buyer = seller with { CompanyId = Guid.NewGuid(), Posts = [new(Guid.NewGuid(), "BUY", "Inventory", "ERP")] };
         Assert.Equal(seller.CompanyId, Assert.Single(MatchingPolicy.PreferredCandidates("BUY", [buyer, seller])));
         Assert.Equal(buyer.CompanyId, Assert.Single(MatchingPolicy.PreferredCandidates("SELL", [buyer, seller])));
-        Assert.Equal(2, MatchingPolicy.PreferredCandidates("BUY", [seller with { Posts = [] }, buyer]).Count);
+        Assert.Empty(MatchingPolicy.PreferredCandidates("BUY", [seller with { Posts = [] }, buyer]));
     }
     [Fact]
     public void ExpiredProposalDoesNotPretendTheMeetingHappened()

@@ -18,7 +18,6 @@
     <Protobuf Include="..\..\..\..\contracts\grpc\iam\v1\account_service.proto" GrpcServices="Client" Link="Protos\account_service.proto" />
     <Protobuf Include="..\..\..\..\contracts\grpc\company\v1\membership_context.proto" GrpcServices="Client" Link="Protos\membership_context.proto" />
     <Protobuf Include="..\..\..\..\contracts\grpc\platform\v1\platform_capability.proto" GrpcServices="Client" Link="Protos\platform_capability.proto" />
-    <Protobuf Include="..\..\..\..\contracts\grpc\ai\v1\ai_service.proto" GrpcServices="Client" Link="Protos\ai_service.proto" />
   </ItemGroup>
 </Project>
 

@@ -12,6 +12,24 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 public sealed class AdminAiController(IMediator mediator) : ControllerBase
 {
     private string Correlation => HttpContext.TraceIdentifier;
+    [HttpGet("cache")]
+    public async Task<ActionResult<AiCacheStatus>> CacheStatus(CancellationToken ct, Guid? tenantId = null) =>
+        Ok(await mediator.Send(new AiAdminQuery(AiAdminOperation.CacheStatus, tenantId, Correlation), ct));
+    [HttpPost("cache/reset")]
+    public async Task<ActionResult<AiCacheResetResponse>> ResetCache(AiCacheResetRequest body, CancellationToken ct, Guid? tenantId = null) =>
+        Ok(await mediator.Send(new AiAdminCommand(AiAdminOperation.ResetCache, null, tenantId, body, Correlation), ct));
+    [HttpGet("usage-policy")]
+    public async Task<ActionResult<AiUsagePolicyResponse>> UsagePolicy(CancellationToken ct) =>
+        Ok(await mediator.Send(new AiAdminQuery(AiAdminOperation.UsagePolicy, null, Correlation), ct));
+    [HttpPut("usage-policy")]
+    public async Task<ActionResult<AiUsagePolicyResponse>> UpdateUsagePolicy(AiUsagePolicyRequest body, CancellationToken ct) =>
+        Ok(await mediator.Send(new AiAdminCommand(AiAdminOperation.PutUsagePolicy, null, null, body, Correlation), ct));
+    [HttpPost("tenants/{tenantId:guid}/token-usage/reset")]
+    public async Task<ActionResult<AiTokenResetResponse>> ResetTenantTokens(Guid tenantId, AiTokenResetRequest body, CancellationToken ct) =>
+        Ok(await mediator.Send(new AiAdminCommand(AiAdminOperation.ResetTokens, null, tenantId, body, Correlation), ct));
+    [HttpPost("token-usage/reset")]
+    public async Task<ActionResult<AiTokenResetResponse>> ResetAllTokens(AiTokenResetRequest body, CancellationToken ct) =>
+        Ok(await mediator.Send(new AiAdminCommand(AiAdminOperation.ResetTokens, null, null, body, Correlation), ct));
     [HttpGet("providers/{code}/available-models")]
     public async Task<ActionResult<AiAvailableModelsResponse>> AvailableModels(string code, CancellationToken ct) =>
         Ok(await mediator.Send(new AiAdminQuery(AiAdminOperation.AvailableModels, null, Correlation, code), ct));

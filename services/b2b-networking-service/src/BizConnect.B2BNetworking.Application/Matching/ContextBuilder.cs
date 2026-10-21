@@ -13,7 +13,7 @@ public static class MatchingPolicy
     {
         var complement = direction == "BUY" ? "SELL" : "BUY";
         var preferred = companies.Where(x => x.Posts?.Any(p => p.Direction == complement) == true).Select(x => x.CompanyId).ToHashSet();
-        return preferred.Count > 0 ? preferred : companies.Select(x => x.CompanyId).ToHashSet();
+        return preferred;
     }
     public static void Need(BusinessNeed need, Guid tenant, bool eligibleOwner, DateTimeOffset now)
     {

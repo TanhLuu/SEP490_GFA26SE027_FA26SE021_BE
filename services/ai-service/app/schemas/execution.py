@@ -65,3 +65,4 @@ class ExecutionResult:
     citations: tuple[ContextCitation, ...] = field(default=(), repr=False)
     no_evidence: bool = False
     embedding_identity: str | None = field(default=None, repr=False)
+    output_repaired: bool = False

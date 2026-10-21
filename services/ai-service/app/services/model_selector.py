@@ -51,6 +51,7 @@ class SelectedModel:
     credential_key_version: str | None = field(default=None, repr=False)
     adapter_type: str = "OPENAI_COMPATIBLE"
     model_kind: str = "CHAT"
+    temperature: float | None = None
 
 
 def validate_base_url(value: str | None, provider_kind: str, environment: str) -> str:

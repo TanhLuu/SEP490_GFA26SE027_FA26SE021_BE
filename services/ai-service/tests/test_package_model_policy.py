@@ -131,6 +131,8 @@ def test_signed_snapshot_preserves_priority_and_rejects_duplicates_and_grpc_null
     (ExecutionError(ErrorCode.TIMEOUT), True, ["first"], 50, None, ExecutionError(ErrorCode.ENTITLEMENT_DENIED)),
 ])
 async def test_provider_failover_is_package_scoped_and_never_repairs_invalid_output(monkeypatch, failure, policy_enabled, expected_calls, uncertain, second_failure, advance_failure):
+    from usage_policy_helpers import deployment_policy
+    monkeypatch.setattr('app.services.usage_policy.effective_settings', deployment_policy)
     from app.providers.base import ProviderCompletion
     policy = [{"provider_code": "local", "model_code": name} for name in ("first", "second")]
     repo = Repository()
@@ -162,7 +164,7 @@ async def test_provider_failover_is_package_scoped_and_never_repairs_invalid_out
     service = ExecutionService(SimpleNamespace(sessions=sessions), selector,
                                Transport(), SimpleNamespace(resolve=lambda reference: None))
     identity = uuid4()
-    async def claim(*args):
+    async def claim(*args, **kwargs):
         claims.append(identity)
         return identity, 50
     async def advance(identity, request, selection, **kwargs):
@@ -176,6 +178,7 @@ async def test_provider_failover_is_package_scoped_and_never_repairs_invalid_out
     monkeypatch.setattr(service, "_advance_attempt", advance)
     monkeypatch.setattr(service, "_finish", finish)
     request = SimpleNamespace(tenant_id=uuid4(), requested_max_output_tokens=80, idempotency_key=None, messages=(), capability="assistant.grounded")
+    request.model_copy = lambda update: SimpleNamespace(**{**vars(request), **update})
     if len(expected_calls) == 2 and second_failure is None:
         result = await service.execute(request)
         assert result.model_id == repo.rows[("local", "second")][0].id
@@ -219,15 +222,15 @@ async def test_failover_reservation_accumulates_uncertain_attempt_and_denies_ins
     request = SimpleNamespace(tenant_id=uuid4(), messages=(SimpleNamespace(content="x"*40),))
     cap = await budget.reserve_failover(Session(), uuid4(), request, 50, previous_uncertain=True, previous_output=50)
     assert cap == 50
-    assert reservation.reserved_total_tokens == 120 == reservation.estimated_input_tokens + reservation.reserved_output_tokens
-    assert all(p.reserved_tokens == 120 for p in periods.values())
-    config.daily_total_token_budget = 130
+    assert reservation.reserved_total_tokens == 131 == reservation.estimated_input_tokens + reservation.reserved_output_tokens
+    assert all(p.reserved_tokens == 131 for p in periods.values())
+    config.daily_total_token_budget = 140
     with pytest.raises(ExecutionError) as error:
         await budget.reserve_failover(Session(), uuid4(), request, 50, previous_uncertain=True, previous_output=50)
     assert error.value.code == ErrorCode.TOKEN_BUDGET_EXCEEDED
-    assert reservation.reserved_total_tokens == 120
+    assert reservation.reserved_total_tokens == 131
     cap = await budget.reserve_failover(Session(), uuid4(), request, 20, previous_uncertain=False, previous_output=50)
-    assert cap == 20 and reservation.reserved_total_tokens == 120
+    assert cap == 20 and reservation.reserved_total_tokens == 131
 
 
 async def test_projection_fences_stale_replay_and_immutable_policy_even_at_newer_revision(monkeypatch):
@@ -261,7 +264,7 @@ async def test_projection_fences_stale_replay_and_immutable_policy_even_at_newer
 
 
 @pytest.mark.parametrize("status,retryable,uncertain", [
-    (400, False, False), (401, True, False), (403, True, False),
+    (400, False, False), (401, False, False), (403, False, False),
     (408, True, True), (429, True, False), (500, True, True), (503, True, True),
 ])
 async def test_transport_only_marks_provider_availability_errors_for_package_failover(monkeypatch, status, retryable, uncertain):

@@ -1,3 +1,4 @@
+using BizConnect.Caching;
 using BizConnect.BillingPayment.Application.Configuration;
 using BizConnect.BillingPayment.Application.Invoices;
 using BizConnect.BillingPayment.Infrastructure.Invoices;
@@ -16,7 +17,7 @@ public static class DependencyInjection
     {
         var connectionString=configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
-        services.AddDbContext<BillingPaymentDbContext>(options=>options.UseNpgsql(connectionString));
+        services.AddDbContext<BillingPaymentDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp));
         services.AddScoped<IBillingConfigurationStore,BillingConfigurationStore>();
         services.AddScoped<IPaymentChannelAdministrationStore,PaymentChannelAdministrationStore>();
         services.AddScoped<IMerchantStore,MerchantStore>();

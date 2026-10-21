@@ -1,18 +1,22 @@
-"""Answers to the opening question of a conversation, reused while nothing they were built from has changed.
-
-Many members open a chat with the same question ("Phí hội viên bao nhiêu?"). The answer depends only on the question,
-the association's usable documents, the prompt and the package's model policy, so it is kept in this process for a
-short time and returned without retrieval or a provider call. Later turns depend on conversation history and are never
-cached. Entries hold the validated answer and its citations; prompts and credentials are not stored.
-"""
+"""Persistent, version-scoped shared answers. Only source extracts get long retention."""
 import re
 import time
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
+from datetime import timedelta
+from sqlalchemy import delete, select, func, cast, Text
+from sqlalchemy.dialects.postgresql import insert
+from app.db.base import utc_now
+from app.models.usage_policy import AiSharedAnswer
+from app.models import AiContextSource
+from app.schemas.execution import ContextCitation
 
 from app.services.cache_manifest import context_manifest, model_manifest
 from app.services.entitlement import require_entitlement
+from app.services.assistant_grounding import ANSWER_REVISION
+from app.services.assistant_dialogue import canonical_question
 from app.services.recommendation_service import hash_json
+from app.services.assistant_clock import association_today
 
 
 @dataclass(frozen=True)
@@ -21,6 +25,20 @@ class CachedAnswer:
     citations: tuple
     context_fingerprint: str | None
     retrieved_chunk_count: int | None
+    source_backed: bool = False
+    question: str = ''
+
+
+def source_backed_answer(content, passages):
+    """Every paragraph must occur verbatim in current full evidence, not a 600-char preview.
+
+    This is deliberately stricter than the model's output validation. Generated
+    interpretations and generic 'not found' replies never become durable facts.
+    """
+    from app.services.assistant_grounding import body
+    paragraphs = [part.strip() for part in content.split('\n\n') if part.strip()]
+    sources = [body(hit.content) for hit in passages]
+    return bool(paragraphs and sources) and all(any(part in source for source in sources) for part in paragraphs)
 
 
 def normalized_question(message: str) -> str:
@@ -31,8 +49,14 @@ class AssistantAnswerCache:
     # One store per process; entries never cross tenants because the tenant is part of every key.
     _entries: "OrderedDict[str, tuple[float, CachedAnswer]]" = OrderedDict()
 
-    def __init__(self, settings):
+    def __init__(self, settings, database=None):
         self.settings = settings
+        from app.services.redis_cache import cache_for
+        self.distributed = cache_for(database)
+
+    @classmethod
+    def clear(cls) -> None:
+        cls._entries.clear()
 
     @property
     def enabled(self) -> bool:
@@ -45,19 +69,129 @@ class AssistantAnswerCache:
         if models is None:
             return None
         external_source_ids = getattr(request, "external_source_ids", None)
-        context = await context_manifest(session, request.tenant_id, request.source_types, external_source_ids)
+        context = await context_manifest(session, request.tenant_id, request.source_types, external_source_ids, document_level=True)
         if context is None:
             return None
-        return hash_json(dict(
-            tenant=str(request.tenant_id), question=normalized_question(message),
-            retrieval_query=normalized_question(request.retrieval_query), top_k=request.top_k or self.settings.rag_default_top_k,
+        fingerprint = hash_json(dict(
+            answer_revision=ANSWER_REVISION,
+            as_of_date=association_today(),
+            tenant=str(request.tenant_id), question=canonical_question(message),
+            policy_version=getattr(self.settings, 'usage_policy_version', 0),
+            answer_style=getattr(self.settings, 'assistant_answer_style', 'STANDARD'),
+            temperature=self.settings.assistant_temperature,
+            retrieval_query=canonical_question(request.retrieval_query), top_k=request.top_k or self.settings.rag_default_top_k,
             source_types=sorted(set(request.source_types or ())), external_source_ids=sorted(set(external_source_ids or ())),
             association_document_ids=sorted(set(request.association_document_ids or ())),
             prompt=dict(key=prompt.key, version=prompt.version, instruction=hash_json(prompt.instruction)),
             retrieval=dict(context_chars=self.settings.rag_max_context_chars, pool=self.settings.rag_candidate_pool_size,
+                bundle_revision=3, max_top_k=self.settings.rag_max_top_k,
                 semantic_min_score=self.settings.rag_semantic_min_score),
-            output=dict(max_chars=min(self.settings.assistant_max_output_chars, self.settings.conversation_message_max_chars)),
+            output=dict(max_chars=min(self.settings.assistant_max_output_chars, self.settings.conversation_message_max_chars),
+                tokens=self.settings.assistant_max_output_tokens, summary_tokens=self.settings.assistant_summary_max_output_tokens,
+                context_chars=self.settings.assistant_context_max_chars, history_chars=self.settings.assistant_history_max_chars),
             context=context, models=models['models'], policy=models['policy']))
+        distributed = self.distributed
+        if distributed is not None:
+            ticket = await distributed.ticket(request.tenant_id, 'answer', fingerprint)
+            if ticket is not None:
+                return hash_json([fingerprint, ticket.key])
+        return fingerprint
+
+    async def load(self, database, key, tenant, *, question=None):
+        if key is None or not self.enabled:
+            return None
+        from app.services.redis_cache import cache_for
+        distributed = cache_for(database)
+        if distributed is not None and distributed.usable:
+            return await self._distributed_load(database, distributed, key, tenant, question)
+        async with database.sessions() as session:
+            row = await session.scalar(select(AiSharedAnswer).where(AiSharedAnswer.key == key,
+                AiSharedAnswer.tenant_id == tenant, AiSharedAnswer.expires_at > utc_now()))
+            if row is None:
+                return None
+            value = row.payload
+            # Always inspect the persistent row. Another process may have replaced
+            # this canonical key with a differently worded, short-lived synthesis.
+            if question is not None and not value.get('source_backed', False) and value.get(
+                    'question_fingerprint') != hash_json(normalized_question(question)):
+                return None
+            cached = self.get(key)
+            if (cached is not None and cached.content == value['content']
+                    and cached.context_fingerprint == value['context_fingerprint']
+                    and cached.retrieved_chunk_count == value['retrieved_chunk_count']
+                    and cached.source_backed == value.get('source_backed', False)
+                    and [asdict(item) for item in cached.citations] == value['citations']):
+                return cached
+            # Do not extend persistent TTL in L1. In particular, a second process
+            # loading an almost expired entry must not grant it a fresh full TTL.
+            answer = CachedAnswer(value['content'], tuple(ContextCitation(**item) for item in value['citations']),
+                value['context_fingerprint'], value['retrieved_chunk_count'], value.get('source_backed', False), question or '')
+            remaining = max(0, (row.expires_at - utc_now()).total_seconds())
+            self._entries[key] = (time.monotonic() + min(remaining, self.settings.assistant_cache_seconds), answer)
+            self._trim()
+            return answer
+
+    async def _distributed_load(self, database, distributed, key, tenant, question):
+        # Check the authoritative expiry and payload revision without transferring the
+        # potentially large JSON payload on every hit. Purge/reset/replacement remains visible.
+        async with database.sessions() as session:
+            row = (await session.execute(select(AiSharedAnswer.expires_at,
+                func.md5(cast(AiSharedAnswer.payload, Text)).label('revision')).where(
+                AiSharedAnswer.key == key, AiSharedAnswer.tenant_id == tenant,
+                AiSharedAnswer.expires_at > utc_now()))).first()
+            if row is None:
+                return None
+            ticket = await distributed.ticket(tenant, 'answer', [key, row.revision, row.expires_at])
+            value = await distributed.get(ticket)
+            if not isinstance(value, dict):
+                value = await session.scalar(select(AiSharedAnswer.payload).where(AiSharedAnswer.key == key,
+                    AiSharedAnswer.tenant_id == tenant, AiSharedAnswer.expires_at == row.expires_at,
+                    func.md5(cast(AiSharedAnswer.payload, Text)) == row.revision))
+                if value is None:
+                    return None
+                await distributed.put(ticket, value, min(self.settings.assistant_cache_seconds,
+                    max(0, (row.expires_at - utc_now()).total_seconds())))
+            if question is not None and not value.get('source_backed', False) and value.get(
+                    'question_fingerprint') != hash_json(normalized_question(question)):
+                return None
+            try:
+                return CachedAnswer(value['content'], tuple(ContextCitation(**item) for item in value['citations']),
+                    value['context_fingerprint'], value['retrieved_chunk_count'], value.get('source_backed', False), question or '')
+            except (KeyError, TypeError, ValueError):
+                return None
+
+    async def save(self, database, key, tenant, answer, *, verify=None):
+        if key is None or not self.enabled:
+            return
+        async with database.sessions.begin() as session:
+            # Same source rows as upload/deactivate/purge: either this insert commits
+            # first and purge removes it, or the changed manifest rejects publication.
+            await session.execute(select(AiContextSource.id).where(AiContextSource.tenant_id == tenant)
+                .order_by(AiContextSource.id).with_for_update(read=True))
+            if verify is not None and await verify(session) != key:
+                return
+            # Bound storage by removing expired entries and limiting entries per tenant.
+            expired = select(AiSharedAnswer.key).where(AiSharedAnswer.expires_at <= utc_now()).limit(128)
+            await session.execute(delete(AiSharedAnswer).where(AiSharedAnswer.key.in_(expired)))
+            excess = select(AiSharedAnswer.key).where(AiSharedAnswer.tenant_id == tenant).order_by(
+                AiSharedAnswer.expires_at.desc()).offset(self.settings.assistant_cache_max_entries - 1)
+            await session.execute(delete(AiSharedAnswer).where(AiSharedAnswer.key.in_(excess)))
+            statement = insert(AiSharedAnswer).values(key=key, tenant_id=tenant,
+                payload=dict(content=answer.content, citations=[asdict(item) for item in answer.citations],
+                    context_fingerprint=answer.context_fingerprint, retrieved_chunk_count=answer.retrieved_chunk_count,
+                    source_backed=answer.source_backed, question_fingerprint=hash_json(normalized_question(answer.question))),
+                expires_at=utc_now() + timedelta(seconds=self.retention(answer)))
+            await session.execute(statement.on_conflict_do_update(index_elements=[AiSharedAnswer.key],
+                set_={'payload': statement.excluded.payload, 'expires_at': statement.excluded.expires_at}))
+        self.put(key, answer)
+
+
+    @staticmethod
+    async def expire(database):
+        async with database.sessions.begin() as session:
+            keys = select(AiSharedAnswer.key).where(AiSharedAnswer.expires_at <= utc_now()).limit(1000)
+            await session.execute(delete(AiSharedAnswer).where(AiSharedAnswer.key.in_(keys)))
+
 
     def get(self, key: str | None) -> CachedAnswer | None:
         if key is None or not self.enabled:
@@ -75,7 +209,29 @@ class AssistantAnswerCache:
         if key is None or not self.enabled:
             return
         # The original expiry is kept on reuse; reads never extend an entry's life.
-        self._entries[key] = (time.monotonic() + self.settings.assistant_cache_seconds, answer)
+        self._entries[key] = (time.monotonic() + self.retention(answer), answer)
         self._entries.move_to_end(key)
+        self._trim()
+
+    def retention(self, answer):
+        return self.settings.assistant_cache_seconds if answer.source_backed else min(600, self.settings.assistant_cache_seconds)
+
+    def _trim(self):
         while len(self._entries) > self.settings.assistant_cache_max_entries:
             self._entries.popitem(last=False)
+
+
+async def answer_cache_expiry_loop(database):
+    import asyncio
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await AssistantAnswerCache.expire(database)
+            now = time.monotonic()
+            for key, (expires, _) in list(AssistantAnswerCache._entries.items()):
+                if expires <= now:
+                    AssistantAnswerCache._entries.pop(key, None)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            pass  # TTL reads reject expired rows; cleanup retries next minute.

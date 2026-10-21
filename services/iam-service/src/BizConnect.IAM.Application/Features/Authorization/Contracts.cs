@@ -83,6 +83,5 @@ public static class IamAuthorizationCatalog
         new PermissionDefinition("COMMUNITY_EVENT_REGISTER", "Đăng ký sự kiện", "Đăng ký tham gia sự kiện.", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_EVENT_CHECKIN", "Check-in sự kiện", "Xác nhận người tham dự tại sự kiện.", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_EVENT_ATTENDANCE_READ", "Xem danh sách tham dự", "Xem người đăng ký và người đã check-in.", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_EVENT_AI_PLAN", "Lập kế hoạch sự kiện bằng AI", "Dùng trợ lý AI để gợi ý kế hoạch sự kiện.", true, ScopeType.TENANT)
     });
 }

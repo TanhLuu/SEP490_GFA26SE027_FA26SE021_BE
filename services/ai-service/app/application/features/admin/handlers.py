@@ -4,6 +4,8 @@ from app.models import AiModel, AiProvider
 from app.services.admin_configuration import AdminConfiguration
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.token_budget import TokenBudget
+from app.services.token_reset import TokenResetService
+from .commands import ResetTokensCommand
 
 from .commands import DeleteModelCommand, DeleteProviderCommand, PutModelCommand, PutProviderCommand, TestConnectionCommand
 from .queries import AvailableModelsQuery, GetStatisticsQuery, GetTenantModelPolicyQuery, GetTokenUsageQuery, ListAdaptersQuery, ListModelsQuery, ListProvidersQuery
@@ -111,3 +113,10 @@ class AvailableModelsQueryHandler:
 
     async def handle(self, query: AvailableModelsQuery):
         return await self.service.test_connection(query.provider_code, discovery=True)
+
+class ResetTokensCommandHandler:
+    def __init__(self, database, settings):
+        self.service = TokenResetService(database)
+
+    async def handle(self, command: ResetTokensCommand):
+        return await self.service.reset(command.body)

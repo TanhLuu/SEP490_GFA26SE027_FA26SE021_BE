@@ -1,0 +1,52 @@
+"""Source-backed discourse labels in existing message JSON; never factual memory."""
+import re
+from dataclasses import asdict
+from difflib import SequenceMatcher
+
+from app.schemas.execution import ContextCitation
+from app.services.assistant_planner import normalized_phrase
+
+
+TOPIC_KEY = '_assistant_topic'
+
+
+def quoted_topic(text, title):
+    """Keep an actual common phrase, excluding unrelated document-code suffixes."""
+    if not title or not text:
+        return None
+    spans = list(re.finditer(r'[^\W_]+', title))
+    tokens = [normalized_phrase(s.group()) for s in spans]
+    match = SequenceMatcher(None, tokens, normalized_phrase(text).split(), autojunk=False).find_longest_match()
+    if match.size < 3:
+        return None
+    value = title[spans[match.a].start():spans[match.a + match.size - 1].end()]
+    return value if len(value) <= 200 else None
+
+
+def citation_records(citations, content, subject=None):
+    records = []
+    for citation in citations:
+        value = asdict(citation)
+        title = citation.title or ''
+        # A resolved subject can carry the label when this answer omits its
+        # name. It must still quote this exact source, never another document.
+        label = quoted_topic(subject or '', title) or quoted_topic(content, title)
+        if label:
+            value[TOPIC_KEY] = label
+        records.append(value)
+    return records
+
+
+def public_citation(value):
+    # Strip only our reserved storage field. Unexpected fields still fail the
+    # public dataclass contract instead of silently changing replay semantics.
+    return ContextCitation(**{k: v for k, v in value.items() if k != TOPIC_KEY})
+
+
+def stored_topic(value):
+    label, title = value.get(TOPIC_KEY), value.get('title')
+    if (isinstance(label, str) and isinstance(title, str) and label
+            and len(label) <= 200 and len(normalized_phrase(label).split()) >= 3
+            and normalized_phrase(label) in normalized_phrase(title)):
+        return label
+    return None

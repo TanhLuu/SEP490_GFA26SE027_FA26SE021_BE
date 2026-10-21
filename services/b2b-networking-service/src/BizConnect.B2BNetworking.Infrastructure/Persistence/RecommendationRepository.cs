@@ -16,10 +16,10 @@ public sealed class RecommendationRepository(B2BNetworkingDbContext db, IClock c
     public async Task<StoredRecommendationSet?> NeedSetAsync(Guid need, Guid tenant, CancellationToken ct) =>
         Map(await db.NeedRecommendationSets.AsNoTracking().Include(x => x.Items)
             .SingleOrDefaultAsync(x => x.BusinessNeedId == need && x.TenantId == tenant, ct),
-            x => x.Items.Select(i => new RecommendedCompany(i.CompanyId, i.LexicalScore, i.CandidateSourceVersion, i.ScoreKind)));
+            x => x.Items.Select(i => new RecommendedCompany(i.CompanyId, i.LexicalScore, i.CandidateSourceVersion, i.ScoreKind, i.MatchedPostId, i.MatchedPostVersion)));
 
     private static StoredRecommendationSet? Map<T>(T? set, Func<T, IEnumerable<RecommendedCompany>> items) where T : RecommendationSetState =>
-        set is null ? null : new(set.DirtySince, set.LastErrorCode, set.GeneratedAt, items(set).ToArray());
+        set is null ? null : new(set.DirtySince, set.LastErrorCode, set.GeneratedAt, items(set).ToArray(), set.SubjectVersion);
 
     public async Task<bool> SaveAsync(RecommendationKey key, long subjectVersion, string candidateSetVersion, Guid? runId,
         IReadOnlyList<RecommendedCompany> items, DateTimeOffset now, CancellationToken ct)

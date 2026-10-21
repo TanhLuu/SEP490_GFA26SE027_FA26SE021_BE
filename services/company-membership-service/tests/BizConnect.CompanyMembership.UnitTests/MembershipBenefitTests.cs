@@ -32,7 +32,10 @@ public sealed class MembershipBenefitTests
         public Task<IReadOnlyList<T>> ListAsync<T>(Expression<Func<T, bool>> p, CancellationToken ct) where T : class =>
             Task.FromResult<IReadOnlyList<T>>(Rows.OfType<T>().Where(p.Compile()).ToArray());
         public void Add<T>(T row) where T : class => Rows.Add(row);
-        public void Remove<T>(T row) where T : class => Rows.Remove(row);
+        /// <summary>When set, the next removal fails as an unsaved database change would.</summary>
+        public bool FailNextRemove;
+        public void Remove<T>(T row) where T : class
+        { if (FailNextRemove) { FailNextRemove = false; throw new InvalidOperationException("save failed"); } Rows.Remove(row); }
         public void Touch(IVersionedEntity row) => row.Version++;
         public Task SaveAsync(CancellationToken ct) => Task.CompletedTask;
         public Task<T> TransactionAsync<T>(Func<Task<T>> action, CancellationToken ct) => action();

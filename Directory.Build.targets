@@ -1,0 +1,26 @@
+<Project>
+  <!-- Source-linked infrastructure only: no shared business models or cross-service ProjectReference. -->
+  <PropertyGroup>
+    <RedisApplicationProject>$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.Application'))</RedisApplicationProject>
+    <RedisInfrastructureProject>$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.Infrastructure'))</RedisInfrastructureProject>
+    <RedisApiProject>$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.API'))</RedisApiProject>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(RedisApplicationProject)' == 'True' Or '$(MSBuildProjectName)' == 'BizConnect.Gateway'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisContracts.cs" Link="Caching/RedisContracts.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(RedisInfrastructureProject)' == 'True' Or '$(MSBuildProjectName)' == 'BizConnect.Gateway'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisRuntime.cs" Link="Caching/RedisRuntime.cs" />
+    <PackageReference Include="StackExchange.Redis" Version="2.9.25" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" Condition="'$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.InsightsAudit.Infrastructure'" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(RedisInfrastructureProject)' == 'True'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisDbInvalidation.cs" Link="Caching/RedisDbInvalidation.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(RedisApiProject)' == 'True' Or '$(MSBuildProjectName)' == 'BizConnect.Gateway'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisHttp.cs" Link="Caching/RedisHttp.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.B2BNetworking.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.Notification.Infrastructure'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisSignalR.cs" Link="Caching/RedisSignalR.cs" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="8.0.21" />
+  </ItemGroup>
+</Project>

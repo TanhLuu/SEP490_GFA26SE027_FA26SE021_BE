@@ -26,6 +26,19 @@ class EngagementAnalysisService:
         self.cache = EngagementResultCache(database, settings)
 
     async def analyze(self, request: EngagementRequest) -> EngagementResult:
+        from copy import copy
+        from app.services.usage_policy import effective_settings
+        runtime = await effective_settings(self.database, self.settings)
+        service = copy(self)
+        service.settings = runtime
+        service.cache = EngagementResultCache(self.database, runtime)
+        service.grounded = copy(self.grounded)
+        service.grounded.settings = runtime
+        service.grounded.execution = copy(self.grounded.execution)
+        service.grounded.execution.settings = runtime
+        return await service._analyze(request)
+
+    async def _analyze(self, request: EngagementRequest) -> EngagementResult:
         request = validate_request(request, EngagementRequest, ErrorCode.ENGAGEMENT_INVALID_INPUT)
         summary = normalized_text(request.interaction_summary, self.settings.engagement_max_input_chars, self.settings, ErrorCode.ENGAGEMENT_INVALID_INPUT)
         prompt = PROMPTS["engagement.analysis"]

@@ -1,0 +1,50 @@
+# Apply LAST, after base/completed-service/private-network overrides and docker-compose.redis.yml.
+# Same protected private network only; use TLS/ACL connection strings for remote production Redis.
+x-redis-runtime: &redis-runtime
+  Redis__Cache__Enabled: "true"
+  Redis__Control__Enabled: "true"
+  Redis__Cache__Connection: "redis-cache:6379,password=${REDIS_CACHE_PASSWORD:?Set REDIS_CACHE_PASSWORD}"
+  Redis__Control__Connection: "redis-control:6379,password=${REDIS_CONTROL_PASSWORD:?Set REDIS_CONTROL_PASSWORD}"
+  Redis__AllowInsecure: "true"
+services:
+  gateway:
+    environment:
+      <<: *redis-runtime
+      Redis__Cache__Enabled: "false"
+      Redis__RateLimits__Enabled: "true"
+  iam-service:
+    environment:
+      <<: *redis-runtime
+      Redis__Cache__Enabled: "false"
+      Redis__RateLimits__Enabled: "true"
+  platform-tenant-service:
+    environment:
+      <<: *redis-runtime
+  company-membership-service:
+    environment:
+      <<: *redis-runtime
+  community-event-service:
+    environment:
+      <<: *redis-runtime
+  b2b-networking-service:
+    environment:
+      <<: *redis-runtime
+      Redis__SignalR__Enabled: "true"
+  billing-payment-service:
+    environment:
+      <<: *redis-runtime
+  insights-audit-service:
+    environment:
+      <<: *redis-runtime
+  notification-service:
+    environment:
+      <<: *redis-runtime
+      Redis__Cache__Enabled: "false"
+      Redis__RateLimits__Enabled: "true"
+      Redis__SignalR__Enabled: "true"
+  ai-service:
+    environment:
+      AI_REDIS_CACHE_ENABLED: "true"
+      AI_REDIS_CACHE_URL: "redis://:${REDIS_CACHE_PASSWORD:?Set REDIS_CACHE_PASSWORD}@redis-cache:6379/0"
+      AI_REDIS_CONTROL_URL: "redis://:${REDIS_CONTROL_PASSWORD:?Set REDIS_CONTROL_PASSWORD}@redis-control:6379/0"
+      AI_REDIS_ALLOW_INSECURE: "true"

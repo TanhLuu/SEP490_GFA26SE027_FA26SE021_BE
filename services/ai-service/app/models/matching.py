@@ -2,11 +2,12 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import Boolean, CHAR, CheckConstraint, Computed, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, Uuid, func, text, true
+from sqlalchemy import BigInteger, Boolean, CHAR, CheckConstraint, Computed, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, Uuid, func, text, true
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, IdentityTimestamps, utc_now
+from app.models.context import ContextVectorType
 
 
 class AiMatchCandidate(IdentityTimestamps, Base):
@@ -31,6 +32,42 @@ class AiMatchCandidate(IdentityTimestamps, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     search_vector: Mapped[str] = mapped_column(TSVECTOR, Computed("to_tsvector('simple'::regconfig, profile_text)", persisted=True))
+
+
+class AiMatchUnit(Base):
+    """One short, searchable part of a candidate projection: the company profile, or one of its business posts.
+    Matching compares the subject with each unit, so a long profile never truncates a relevant post."""
+    __tablename__ = "ai_match_units"
+    __table_args__ = (
+        UniqueConstraint("candidate_id", "unit_index", name="uq_ai_match_units_position"),
+        Index("ix_ai_match_units_search_vector", "search_vector", postgresql_using="gin"),
+        CheckConstraint("unit_index >= 0", name="ck_ai_match_units_index"),
+        CheckConstraint("kind IN ('PROFILE', 'POST')", name="ck_ai_match_units_kind"),
+        CheckConstraint("(kind = 'PROFILE' AND direction IS NULL) OR (kind = 'POST' AND direction IN ('BUY', 'SELL'))", name="ck_ai_match_units_direction"),
+        CheckConstraint("content ~ '[^[:space:]]' AND char_length(content) <= 4000", name="ck_ai_match_units_content"),
+        CheckConstraint("content_sha256 ~ '^[0-9a-f]{64}$'", name="ck_ai_match_units_hash"),
+    )
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    candidate_id: Mapped[UUID] = mapped_column(ForeignKey("ai_match_candidates.id", ondelete="CASCADE"), index=True)
+    unit_index: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(16))
+    direction: Mapped[str | None] = mapped_column(String(8))
+    external_post_id: Mapped[str | None] = mapped_column(String(128))
+    post_version: Mapped[int | None] = mapped_column(BigInteger)
+    content: Mapped[str] = mapped_column(Text)
+    content_sha256: Mapped[str] = mapped_column(CHAR(64))
+    search_vector: Mapped[str] = mapped_column(TSVECTOR, Computed("to_tsvector('simple'::regconfig, content)", persisted=True))
+
+
+class AiMatchUnitEmbedding(Base):
+    """Vector of a match unit for one embedding model; computed once and reused while the unit is unchanged."""
+    __tablename__ = "ai_match_unit_embeddings"
+    __table_args__ = (CheckConstraint("vector_dims(embedding) > 0", name="ck_ai_match_unit_embeddings_dimension"),)
+    unit_id: Mapped[UUID] = mapped_column(ForeignKey("ai_match_units.id", ondelete="CASCADE"), primary_key=True)
+    model_id: Mapped[UUID] = mapped_column(ForeignKey("ai_models.id", ondelete="RESTRICT"), primary_key=True)
+    model_identity: Mapped[str] = mapped_column(CHAR(64), primary_key=True)
+    embedding: Mapped[list[float]] = mapped_column(ContextVectorType())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, server_default=func.now())
 
 
 class AiRecommendationRun(IdentityTimestamps, Base):
@@ -79,6 +116,7 @@ class AiRecommendationResult(Base):
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
     recommendation_run_id: Mapped[UUID] = mapped_column(ForeignKey("ai_recommendation_runs.id", ondelete="RESTRICT"))
     candidate_id: Mapped[UUID] = mapped_column(ForeignKey("ai_match_candidates.id", ondelete="RESTRICT"))
+    matched_unit_id: Mapped[UUID | None] = mapped_column(ForeignKey("ai_match_units.id", ondelete="SET NULL"), nullable=True)
     rank: Mapped[int] = mapped_column(Integer)
     score: Mapped[float] = mapped_column(Float)
     score_kind: Mapped[str] = mapped_column(String(32))

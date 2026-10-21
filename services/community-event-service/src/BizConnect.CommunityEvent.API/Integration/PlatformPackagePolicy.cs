@@ -24,7 +24,7 @@ public sealed class PlatformPackagePolicy(CommunityPrivateClient client, TimePro
 
     public async Task RequireAsync(Guid tenant, string code, CancellationToken ct)
     {
-        if (code is not ("EVENT_CREATION" or "SURVEYS" or "AI_ACCESS")) throw new ForbiddenException();
+        if (code is not ("EVENT_CREATION" or "SURVEYS")) throw new ForbiddenException();
         using var body = await client.ReadAsync(tenant, "platform-tenant-service",
             $"api/internal/package-capabilities/tenants/{tenant:D}/{code}", null, ct, 16384);
         try

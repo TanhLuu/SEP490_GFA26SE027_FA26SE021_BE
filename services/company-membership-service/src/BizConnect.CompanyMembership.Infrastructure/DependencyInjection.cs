@@ -1,3 +1,4 @@
+using BizConnect.Caching;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -12,7 +13,7 @@ public static class DependencyInjection
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
-        services.AddDbContext<CompanyMembershipDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddDbContext<CompanyMembershipDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp));
         services.AddScoped<Application.Business.ICompanyStore, Business.CompanyStore>();
         services.AddSingleton(new Application.Business.MembershipBenefitClock(TimeZoneInfo.FindSystemTimeZoneById(
             configuration["MembershipBenefits:TimeZone"] ?? throw new InvalidOperationException("MembershipBenefits:TimeZone must be configured."))));
@@ -33,16 +34,20 @@ public static class DependencyInjection
             new Business.AiAssistantClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
             { Timeout = TimeSpan.FromSeconds(65), MaxResponseContentBufferSize = 1048576 }, configuration,
                 provider.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>(), provider.GetRequiredService<TimeProvider>(),
-                provider.GetRequiredService<Application.Business.ICompanyStore>()));
+                provider.GetRequiredService<Application.Business.ICompanyStore>(),
+                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Business.AiAssistantClient>>()));
+        services.AddScoped<Business.AiAssistantAccountReader>();
+        services.AddScoped<Business.AiAssistantAccountTickets>();
         var knowledgeOptions = new Application.Business.AssociationKnowledgeOptions(
             configuration.GetValue<long>("AssociationKnowledge:MaxFileBytes"),
             configuration.GetValue<int>("AssociationKnowledge:MaxDocumentsPerTenant"),
             configuration.GetSection("AssociationKnowledge:AllowedFileTypes").Get<string[]>() ?? [],
             configuration.GetValue<long>("AssociationKnowledge:RequestOverheadBytes"),
             TimeSpan.FromSeconds(configuration.GetValue<int>("AssociationKnowledge:ProcessingLeaseSeconds")),
-            configuration.GetValue<int>("AssociationKnowledge:MaxPages"));
+            configuration.GetValue<int>("AssociationKnowledge:MaxPages"),
+            configuration.GetValue<int>("AssociationKnowledge:CharactersPerPage"));
         if (knowledgeOptions.MaxFileBytes <= 0 || knowledgeOptions.MaxDocumentsPerTenant <= 0
-            || knowledgeOptions.RequestOverheadBytes <= 0 || knowledgeOptions.ProcessingLease <= TimeSpan.Zero || knowledgeOptions.MaxPages <= 0
+            || knowledgeOptions.RequestOverheadBytes <= 0 || knowledgeOptions.ProcessingLease <= TimeSpan.Zero || knowledgeOptions.MaxPages <= 0 || knowledgeOptions.CharactersPerPage <= 0
             || knowledgeOptions.AllowedFileTypes.Count == 0 || knowledgeOptions.AllowedFileTypes.Any(x => !x.StartsWith('.'))
             || configuration.GetValue<int>("AssociationKnowledge:AiTimeoutSeconds") <= 0)
             throw new InvalidOperationException("AssociationKnowledge upload settings must be configured.");

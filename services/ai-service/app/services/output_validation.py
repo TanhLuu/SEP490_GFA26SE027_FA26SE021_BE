@@ -1,13 +1,18 @@
 """Untrusted model content is validated in memory before execution success."""
 import json
+import logging
 import re
 from dataclasses import dataclass
 from typing import Protocol
 
-from pydantic import ValidationError
 
-from app.schemas.event_planning import EventPlanProposal
 from app.services.errors import ErrorCode, ExecutionError
+
+
+def reject_output(code, reason):
+    # Fixed application-owned reasons only. Never log raw model/user/source text.
+    logging.getLogger(__name__).warning('model_output_rejected code=%s reason=%s', code.value, reason)
+    raise ExecutionError(code)
 
 class OutputValidator(Protocol):
     failure_code: ErrorCode
@@ -23,7 +28,7 @@ class PlainTextOutputValidator:
     def validate(self, content: str) -> str:
         value = content.replace("\r\n", "\n").replace("\r", "\n").strip()
         if not value or len(value) > self.max_chars or "\x00" in value or re.search(r"<\s*/?\s*[A-Za-z!][^>]*>", value):
-            raise ExecutionError(self.failure_code)
+            reject_output(self.failure_code, 'PLAIN_TEXT_CONTRACT')
         # Plain text remains untrusted; this is not frontend HTML sanitization.
         return value
 
@@ -37,35 +42,6 @@ def strict_object(pairs):
     return value
 
 
-@dataclass(frozen=True)
-class EventPlanOutputValidator:
-    failure_code: ErrorCode = ErrorCode.EVENT_PLANNING_INVALID_RESPONSE
-
-    def validate(self, content: str) -> str:
-        try:
-            if len(content.encode("utf-8")) > 24000:
-                raise ValueError("Structured output too large")
-            value = json.loads(content, object_pairs_hook=strict_object)
-            proposal = EventPlanProposal.model_validate(value, strict=True)
-
-            def validate_text(item):
-                if isinstance(item, str):
-                    PlainTextOutputValidator(1000, self.failure_code).validate(item)
-                    if re.search(r"\b(?:PUBLISHED|APPROVED)\b", item):
-                        raise ValueError("Authoritative status is not proposal content")
-                elif isinstance(item, list):
-                    for nested in item:
-                        validate_text(nested)
-                elif isinstance(item, dict):
-                    for nested in item.values():
-                        validate_text(nested)
-
-            validate_text(proposal.model_dump())
-            return proposal.model_dump_json()
-        except (ValidationError, ValueError, TypeError, RecursionError):
-            raise ExecutionError(self.failure_code) from None
-
-
 VIETNAMESE_MARKS = frozenset("ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ")
 
 
@@ -73,7 +49,27 @@ def looks_vietnamese(text: str) -> bool:
     """Vietnamese prose marks a large share of its words; English with a few Vietnamese names does not."""
     words = re.findall(r"[^\W\d_]+", text.casefold())
     marked = sum(1 for word in words if any(character in VIETNAMESE_MARKS for character in word))
-    return marked >= 2 and marked * 5 >= len(words)
+    return marked >= 2 and marked * 3 >= len(words)
+
+
+@dataclass(frozen=True)
+class AssistantOutputValidator:
+    max_chars: int
+    failure_code: ErrorCode = ErrorCode.ASSISTANT_INVALID_RESPONSE
+
+    def validate(self, content: str) -> str:
+        value = PlainTextOutputValidator(self.max_chars, self.failure_code).validate(content)
+        # A few Chinese words inside otherwise Vietnamese prose bypass a language-ratio check.
+        # Prompt boundaries must never become user-facing answer text either.
+        if re.search(r"[\u0400-\u052f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff\U00020000-\U000323af]", value) or re.search(
+                r"\[\s*(?:END\s+)?(?:USER\s+DATA|CONTEXT(?:\s+\d+)?|SYSTEM(?:\s+DATA)?|ASSISTANT(?:\s+DATA)?)\s*\]|<\|[^\n]*?\|>",
+                value, re.IGNORECASE):
+            reject_output(self.failure_code, 'LANGUAGE_OR_INTERNAL_MARKER')
+        words = re.findall(r"[^\W\d_]+", value.casefold())
+        if words and not (looks_vietnamese(value) or
+                len(words) <= 4 and any(char in VIETNAMESE_MARKS for char in value.casefold())):
+            reject_output(self.failure_code, 'VIETNAMESE_PROSE')
+        return value
 
 
 @dataclass(frozen=True)
@@ -128,4 +124,48 @@ class GroundedOutputValidator:
         value = self.inner.validate(content)
         if any(not 1 <= int(marker) <= self.citation_count for marker in re.findall(r"\[(\d+)\]", value)):
             raise ExecutionError(self.failure_code)
+        return value
+
+
+def evidence_numbers(text):
+    from app.services.temporal_evidence import canonical_date
+    result = set()
+    for raw in re.findall(r"\d+(?:[.,:/-]\d+)*", text):
+        if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", raw):
+            result.add(raw.replace(".", "").replace(",", ""))
+        elif any(char in raw for char in "/:-"):
+            result.add(canonical_date(raw) or re.sub(r"\d+", lambda match: str(int(match.group())), raw))
+            result.update(str(int(value)) for value in re.findall(r"\d+", raw))
+        else:
+            result.add(str(int(raw)) if raw.isdigit() else raw.replace(",", "."))
+    return result
+
+
+@dataclass(frozen=True)
+class EvidenceBoundOutputValidator:
+    inner: OutputValidator
+    citation_count: int
+    evidence: str
+    complete_dates: bool = False
+
+    @property
+    def failure_code(self):
+        return self.inner.failure_code
+
+    def validate(self, content):
+        value = GroundedOutputValidator(self.inner, self.citation_count).validate(content)
+        # Accept only valid historical source markers, then omit them from user-facing prose.
+        value = re.sub(r"\s*\[\d+\]", "", value).strip()
+        if self.complete_dates:
+            from app.services.temporal_evidence import expand_short_dates
+            value = expand_short_dates(value, self.evidence)
+        prose = re.sub(r"(?m)^\s*\d+[.)]\s+", "", value)
+        if not evidence_numbers(prose).issubset(evidence_numbers(self.evidence)):
+            reject_output(self.failure_code, 'NUMBER_NOT_IN_EVIDENCE')
+        from app.services.temporal_evidence import supported_temporals
+        if not supported_temporals(prose, self.evidence):
+            reject_output(self.failure_code, 'TEMPORAL_BINDING')
+        if self.complete_dates:
+            from app.services.temporal_evidence import complete_calendar_sentences
+            value = self.inner.validate(complete_calendar_sentences(value, self.evidence))
         return value

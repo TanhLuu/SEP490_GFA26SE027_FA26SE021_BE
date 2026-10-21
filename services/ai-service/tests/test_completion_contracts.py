@@ -101,10 +101,16 @@ def test_semantic_candidate_and_context_sql_keep_tenant_eligibility_and_bounds()
     compiled=statement.compile(dialect=postgresql.dialect())
     assert "tenant_id =" in str(compiled) and "is_active IS true" in str(compiled) and "expires_at" in str(compiled)
     assert "external_source_id IN" in str(compiled) and 31 in compiled.params.values()
-    request=MatchRequest(tenant_id=tenant,subject_type="NEED",external_subject_id="n",subject_version="1",query_text="solar",candidate_id_prefix="b2b:",exclude_external_candidate_ids=["b2b:own"])
-    compiled=MatchingService(None,SETTINGS).statement(prepare_match(request,SETTINGS),semantic_pool=True).compile(dialect=postgresql.dialect())
+    request=MatchRequest(tenant_id=tenant,subject_type="NEED",external_subject_id="n",subject_version="1",query_text="solar panel",
+        candidate_id_prefix="b2b:",exclude_external_candidate_ids=["b2b:own"],subject_direction="BUY")
+    compiled=MatchingService(None,SETTINGS).units(prepare_match(request,SETTINGS)).compile(dialect=postgresql.dialect())
     assert "tenant_id =" in str(compiled) and "is_active IS true" in str(compiled) and "expires_at" in str(compiled)
-    assert "NOT IN" in str(compiled) and "LIKE" in str(compiled) and 31 in compiled.params.values()
+    assert "NOT IN" in str(compiled) and "LIKE" in str(compiled) and tenant in compiled.params.values()
+    # A buy post requires an opposite sell post; a profile cannot substantiate a trade offer.
+    assert "ai_match_units.direction =" in str(compiled) and "SELL" in compiled.params.values() and "POST" in compiled.params.values()
+    assert "PROFILE" not in compiled.params.values()
+    lexical=MatchingService(None,SETTINGS).lexical(prepare_match(request,SETTINGS),60).compile(dialect=postgresql.dialect())
+    assert "solar <-> panel" in compiled_values(lexical) and 60 in lexical.params.values()
 
 class Session:
     def __init__(self, rows): self.rows=rows
@@ -119,7 +125,7 @@ def hit(score,source_type="COMPANY_PUBLIC_PROFILE"):
     return ContextHit(uuid4(),uuid4(),uuid4(),source_type,"company","profile","v1",None,0,"approved profile","hash",score)
 
 async def test_hybrid_ranking_uses_vectors_not_lexical_order(monkeypatch):
-    first,second=hit(.9),hit(.1)
+    first,second=replace(hit(.9),content="lexical profile"),replace(hit(.1),content="semantic profile")
     statements=[]; model=uuid4()
     class VectorSession:
         async def execute(self, statement):
@@ -180,28 +186,52 @@ async def test_hybrid_only_falls_back_when_embedding_is_not_configured(monkeypat
         with pytest.raises(ExecutionError) as error: await service.retrieve(request)
         assert error.value.code==code
 
+def compiled_values(compiled):
+    return [value for value in compiled.params.values() if isinstance(value, str)]
+
 async def test_semantic_matching_closes_database_read_before_provider_call_and_keeps_scope(monkeypatch):
-    tenant=uuid4()
-    rows=[dict(candidate_id=uuid4(),external_candidate_id="b2b:one",candidate_type="COMPANY",source_version="1",display_name="one",profile_sha256="a",score=.9,profile_text="first"),
-          dict(candidate_id=uuid4(),external_candidate_id="b2b:two",candidate_type="COMPANY",source_version="1",display_name="two",profile_sha256="b",score=.1,profile_text="second")]
-    active=False
+    tenant,one,two,model=uuid4(),uuid4(),uuid4(),uuid4()
+    shared=uuid4()  # one unit found by both keywords and vectors
+    def unit(candidate,external,score,identity=None):
+        return dict(unit_id=identity or uuid4(),candidate_id=candidate,external_candidate_id=external,candidate_type="COMPANY",
+                    source_version="1",display_name=external,profile_sha256="a",score=score)
+    active=False; statements=[]
+    class Result:
+        def __init__(self,rows): self.rows=rows
+        def mappings(self): return SimpleNamespace(all=lambda:self.rows)
+        def all(self): return self.rows
+    class UnitSession:
+        async def scalar(self, statement):
+            statements.append(str(statement.compile(dialect=postgresql.dialect())))
+            return None  # no eligible unit is missing its vector
+        async def execute(self,statement):
+            sql=str(statement.compile(dialect=postgresql.dialect())); statements.append(sql)
+            if "<=>" in sql: return Result([unit(two,"b2b:two",.95),unit(one,"b2b:one",.4),unit(one,"b2b:one",.9,shared)])
+            if "ts_rank_cd" in sql: return Result([unit(one,"b2b:one",.3,shared)])
+            if "ai_match_units.content" in sql: return Result([])  # every unit already has a vector
+            return Result([(one,"1","a"),(two,"1","b")])
     class Pool:
         @asynccontextmanager
         async def __call__(self):
             nonlocal active
             active=True
-            try: yield Session(rows)
+            try: yield UnitSession()
             finally: active=False
     async def entitlement(session,requested): assert requested==tenant
-    async def embed(requested,texts):
-        assert not active and requested==tenant and texts[1:]==["first","second"]
-        return [[1,0],[0,1],[1,0]]
+    async def embed_with_model(requested,texts,**options):
+        assert not active and requested==tenant and texts==["need offer"]
+        return model,"a"*64,[[1,0]]
     monkeypatch.setattr("app.services.entitlement.require_entitlement",entitlement)
-    monkeypatch.setattr("app.services.embeddings.create_embedding_service",lambda *a:SimpleNamespace(embed=embed))
-    request=MatchRequest(tenant_id=tenant,subject_type="NEED",external_subject_id="n",subject_version="1",query_text="need",top_k=2)
+    monkeypatch.setattr("app.services.embeddings.create_embedding_service",lambda *a:SimpleNamespace(embed_with_model=embed_with_model))
+    request=MatchRequest(tenant_id=tenant,subject_type="NEED",external_subject_id="n",subject_version="1",query_text="need offer",top_k=2,subject_direction="SELL")
     before,ranked=await MatchingService(SimpleNamespace(sessions=Pool()),SETTINGS).semantic_snapshot(prepare_match(request,SETTINGS))
-    assert before==tuple(rows) and [r.external_candidate_id for r in ranked]==["b2b:two","b2b:one"]
-    assert [r.score for r in ranked]==[1,0]
+    assert before==((one,"1","a"),(two,"1","b"))
+    # Every eligible unit is compared (no fixed pool); a candidate takes its best unit's score, where a keyword
+    # match adds a bounded bonus: (cosine + 0.2 x keyword/top) / 1.2.
+    assert [r.external_candidate_id for r in ranked]==["b2b:one","b2b:two"]
+    assert [round(r.score,4) for r in ranked]==[round((.9+.2)/1.2,4),round(.95/1.2,4)]
+    semantic=next(sql for sql in statements if "<=>" in sql)
+    assert "vector_dims" in semantic and "ai_match_units.direction =" in semantic
 
 async def test_association_stale_projection_does_not_ingest_or_reactivate_context(monkeypatch):
     from app.services.association_knowledge import AssociationKnowledge, AssociationProfile

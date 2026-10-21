@@ -10,7 +10,7 @@ public sealed class AiAssistantQuotaTests
     private sealed class Client : IAiAssistantClient
     {
         public bool Fail, NoEvidence; public int Calls;
-        public Task<object> SendAsync(AiAssistantOperation operation, Guid tenant, Guid actor, Guid? conversation, AiAssistantInput? input, CancellationToken ct, AiAnswerDeltaSink? onDelta = null)
+        public Task<object> SendAsync(AiAssistantOperation operation, Guid tenant, Guid actor, Guid? conversation, AiAssistantInput? input, CancellationToken ct, AiAnswerDeltaSink? onDelta = null, AiAssistantOwnerScope? ownerScope = null)
         {
             Calls++; if (Fail) throw new BusinessException(409, "AI_IDEMPOTENCY_CONFLICT");
             return Task.FromResult<object>(new AiAnswerView(NoEvidence ? null : Guid.NewGuid(), "SUCCEEDED", "Answer", false,

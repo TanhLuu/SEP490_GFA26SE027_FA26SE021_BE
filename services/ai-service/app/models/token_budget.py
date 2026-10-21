@@ -29,7 +29,7 @@ class AiTokenBudgetReservation(IdentityTimestamps, Base):
     __table_args__ = (
         UniqueConstraint("execution_id", name="uq_ai_token_budget_reservations_execution"),
         CheckConstraint("status IN ('RESERVED','FINALIZED','RELEASED')", name="ck_ai_token_budget_reservations_status"),
-        CheckConstraint("estimated_input_tokens >= 0 AND reserved_output_tokens > 0 AND reserved_total_tokens = estimated_input_tokens + reserved_output_tokens", name="ck_ai_token_budget_reservations_amounts"),
+        CheckConstraint("estimated_input_tokens >= 0 AND reserved_output_tokens >= 0 AND reserved_total_tokens = estimated_input_tokens + reserved_output_tokens", name="ck_ai_token_budget_reservations_amounts"),
         CheckConstraint("final_accounted_tokens >= 0", name="ck_ai_token_budget_reservations_final_amount"),
         CheckConstraint("(status = 'RESERVED' AND final_accounted_tokens IS NULL AND accounting_source IS NULL AND finalized_at IS NULL) OR (status = 'FINALIZED' AND final_accounted_tokens IS NOT NULL AND accounting_source IS NOT NULL AND accounting_source IN ('ACTUAL_PROVIDER_USAGE','ESTIMATED_RESERVATION') AND finalized_at IS NOT NULL) OR (status = 'RELEASED' AND final_accounted_tokens IS NOT NULL AND final_accounted_tokens = 0 AND accounting_source IS NULL AND finalized_at IS NOT NULL)", name="ck_ai_token_budget_reservations_state"),
         Index("ix_ai_token_budget_reservations_stale", "status", "updated_at"),

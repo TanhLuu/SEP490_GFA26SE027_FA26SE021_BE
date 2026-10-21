@@ -52,5 +52,18 @@ public sealed class AiKnowledgeClient(HttpClient http, IConfiguration config, IH
         catch (Exception error) when (error is HttpRequestException or JsonException) { throw new BusinessException(503, "AI_DOCUMENT_SYNC_UNAVAILABLE"); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new BusinessException(503, "AI_DOCUMENT_SYNC_TIMEOUT"); }
     }
+    public async Task PurgeAsync(Guid tenant, Guid document, CancellationToken ct)
+    {
+        try
+        {
+            using var content = JsonContent.Create(new { tenant_id = tenant, source_type = SourceType,
+                external_source_id = tenant.ToString("D"), external_document_id = document.ToString("D") });
+            using var request = CompanyAiTransport.Request(config, environment, clock, tenant, "context/documents/purge", content);
+            using var response = await http.SendAsync(request, ct);
+            await CompanyAiTransport.ErrorAsync(response, "AI_DOCUMENT_SYNC_UNAVAILABLE", ct);
+        }
+        catch (Exception error) when (error is HttpRequestException or JsonException) { throw new BusinessException(503, "AI_DOCUMENT_SYNC_UNAVAILABLE"); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new BusinessException(503, "AI_DOCUMENT_SYNC_TIMEOUT"); }
+    }
     public void Dispose() => http.Dispose();
 }

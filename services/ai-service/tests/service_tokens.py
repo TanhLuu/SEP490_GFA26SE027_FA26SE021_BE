@@ -13,11 +13,11 @@ INTERNAL_PATHS = {
     "/internal/ai/association-profiles":"put",
     "/internal/ai/entitlements":"put",
     "/internal/ai/company-memberships":"put",
-    "/internal/ai/events/plan":"post",
     "/internal/ai/conversations":"post",
     "/internal/ai/conversations/{conversation_id}/deactivate":"post",
     "/internal/ai/context/files":"post",
     "/internal/ai/context/documents/activation":"post",
+    "/internal/ai/context/documents/purge":"post",
     "/internal/ai/context/documents":"put",
     "/internal/ai/context/sources/deactivate":"post",
     "/internal/ai/match-candidates":"put",
@@ -30,6 +30,10 @@ INTERNAL_PATHS = {
 }
 
 ADMIN_PATHS = {
+    '/internal/ai/admin/cache': ('get',),
+    '/internal/ai/admin/cache/reset': ('post',),
+    '/internal/ai/admin/usage-policy': ('get', 'put'),
+    "/internal/ai/admin/token-usage/reset": ("post",),
     "/internal/ai/admin/providers/{provider_code}/available-models": ("get",),
     "/internal/ai/admin/statistics": ("get",),
     "/internal/ai/admin/tenants/{tenant_id}/model-policy": ("get",),

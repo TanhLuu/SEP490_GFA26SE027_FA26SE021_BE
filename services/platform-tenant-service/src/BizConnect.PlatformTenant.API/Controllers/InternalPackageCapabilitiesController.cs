@@ -16,7 +16,7 @@ public sealed class InternalPackageCapabilitiesController(IPackageCapabilityRead
         var boundTenant = User.FindFirst("tenant_id")?.Value ?? User.FindFirst("insights.read.tenant")?.Value;
         string[] allowed = service switch
         {
-            "community-event-service" => ["EVENT_CREATION", "SURVEYS", "VOTING", "AI_ACCESS"],
+            "community-event-service" => ["EVENT_CREATION", "SURVEYS", "VOTING"],
             "b2b-networking-service" => ["B2B_NETWORKING"],
             "insights-audit-service" => ["ADVANCED_ANALYTICS", "REPORT_EXPORT", "AI_ACCESS", "B2B_NETWORKING", "EVENT_CREATION", "SURVEYS", "VOTING"],
             _ => []

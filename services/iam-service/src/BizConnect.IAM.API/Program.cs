@@ -1,3 +1,4 @@
+using BizConnect.Caching;
 using BizConnect.IAM.Application;
 using BizConnect.IAM.Infrastructure;
 using BizConnect.IAM.API.Extensions;
@@ -21,6 +22,7 @@ if (args.Contains("--bootstrap-super-admin", StringComparer.Ordinal))
 }
 var bootstrapCommand = args is ["--bootstrap-super-admin"];
 var builder = WebApplication.CreateBuilder(bootstrapCommand ? Array.Empty<string>() : args);
+builder.Services.AddBizConnectRedis();
 
 builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.IAM.API.GrpcServices.GrpcFaultInterceptor>());
 
@@ -90,6 +92,19 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
 
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.IAM.API.Security.InsightsReadAuthentication>("InsightsRead", _ => { });
 
+builder.Services.AddSingleton<RedisRateSelector>(sp => context =>
+{
+    var policy = context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName;
+    var caller = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    var auth = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuthenticationRateOptions>>().Value;
+    var general = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuthRateLimitOptions>>().Value;
+    var mfa = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<MfaRateLimitOptions>>().Value;
+    return policy switch {
+        "iam-login" => new(policy, caller, auth.LoginPermitLimit, auth.WindowSeconds),
+        "iam-refresh" => new(policy, caller, auth.RefreshPermitLimit, auth.WindowSeconds),
+        "iam-public" => new(policy, caller, general.PermitLimit, general.WindowSeconds),
+        "iam-mfa" => new(policy, caller, mfa.PermitLimit, mfa.WindowSeconds), _ => null };
+});
 var app = builder.Build();
 if (bootstrapCommand)
 {
@@ -104,6 +119,7 @@ app.UseMiddleware<IamExceptionMiddleware>();
 app.UseStatusCodePages();
 app.UseRouting();
 app.UseCors("iam");
+app.UseBizConnectRedis();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

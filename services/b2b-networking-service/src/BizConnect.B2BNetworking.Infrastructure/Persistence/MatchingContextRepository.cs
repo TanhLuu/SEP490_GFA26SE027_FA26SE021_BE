@@ -8,9 +8,9 @@ public sealed class MatchingContextRepository(B2BNetworkingDbContext db, Applica
     private const int EnrichmentBatch = 500;
 
     public Task<BusinessNeed?> NeedAsync(Guid company, Guid id, CancellationToken ct) => db.BusinessNeeds.AsNoTracking()
-        .Include(x => x.Scopes).SingleOrDefaultAsync(x => x.CompanyId == company && x.BusinessNeedId == id, ct);
+        .Include(x => x.Scopes).Include(x => x.Unit).SingleOrDefaultAsync(x => x.CompanyId == company && x.BusinessNeedId == id, ct);
     public Task<BusinessNeed?> NeedByIdAsync(Guid id, CancellationToken ct) => db.BusinessNeeds.AsNoTracking()
-        .Include(x => x.Scopes).SingleOrDefaultAsync(x => x.BusinessNeedId == id, ct);
+        .Include(x => x.Scopes).Include(x => x.Unit).SingleOrDefaultAsync(x => x.BusinessNeedId == id, ct);
     public Task<bool> EligibleAsync(Guid tenant, Guid company, CancellationToken ct) => db.Companies.AsNoTracking().AnyAsync(x =>
         x.CompanyId == company && x.Status == "ACTIVE" && db.Memberships.Any(m => m.TenantId == tenant && m.CompanyId == company && m.Status == "ACTIVE"), ct);
 
@@ -32,13 +32,13 @@ public sealed class MatchingContextRepository(B2BNetworkingDbContext db, Applica
                 .Select(x => new { x.CompanyId, x.IndustryId, x.IndustryName }).ToListAsync(ct))
                 (industries.TryGetValue(row.CompanyId, out var list) ? list : industries[row.CompanyId] = [])
                     .Add(new(row.IndustryId, limits.Text(row.IndustryName)));
-            foreach (var row in await db.BusinessNeeds.AsNoTracking().Where(x => batch.Contains(x.CompanyId) &&
+            foreach (var row in await db.BusinessNeeds.AsNoTracking().Include(x => x.Unit).Where(x => batch.Contains(x.CompanyId) &&
                     x.Status == "ACTIVE" && x.ExpiresAt > now && (x.NeedType == "BUY" || x.NeedType == "SELL") &&
                             x.Scopes.Any(scope => scope.TenantId == tenant))
                 .OrderBy(x => x.BusinessNeedId)
                 .ToListAsync(ct))
                 (posts.TryGetValue(row.CompanyId, out var list) ? list : posts[row.CompanyId] = [])
-                    .Add(new(row.BusinessNeedId, row.NeedType, row.Title, MatchingText.Limit(row.Description, 4000), row.Trade, row.Unit?.Name));
+                    .Add(new(row.BusinessNeedId, row.NeedType, row.Title, MatchingText.Limit(row.Description, 4000), row.Trade, row.Unit?.Name, row.Version));
         }
         return companies.Select(x => new MatchingCompany(x.CompanyId, limits.Text(x.DisplayName), limits.Text(x.Description), x.SourceVersion,
             (industries.GetValueOrDefault(x.CompanyId) ?? []).OrderBy(i => i.IndustryId).Take(limits.MaxIndustriesPerCompany).ToArray(),

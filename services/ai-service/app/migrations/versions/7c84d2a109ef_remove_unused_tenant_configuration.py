@@ -9,8 +9,9 @@ depends_on = None
 
 
 def upgrade():
+    # asyncpg accepts one command per prepared execution; retain the same transaction and guard.
+    op.execute("LOCK TABLE ai_tenant_configurations IN ACCESS EXCLUSIVE MODE")
     op.execute("""
-        LOCK TABLE ai_tenant_configurations IN ACCESS EXCLUSIVE MODE;
         DO $cleanup$
         BEGIN
             IF EXISTS (SELECT 1 FROM ai_tenant_configurations) THEN

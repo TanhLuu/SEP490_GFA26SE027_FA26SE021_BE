@@ -2,21 +2,21 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using BizConnect.CompanyMembership.Application.Business;
-using BizConnect.CompanyMembership.Domain.Entities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace BizConnect.CompanyMembership.Infrastructure.Business;
 
 public sealed class AiAssistantClient(HttpClient client, IConfiguration config, IHostEnvironment environment,
-    TimeProvider clock, ICompanyStore store) : IAiAssistantClient, IDisposable
+    TimeProvider clock, ICompanyStore store, ILogger<AiAssistantClient>? logger = null) : IAiAssistantClient, IDisposable
 {
     private static readonly JsonSerializerOptions Json = new()
     { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, PropertyNameCaseInsensitive = true };
     private const int MaxStreamBytes = 1048576;
     private const int MaxAnswerChars = 16000;
     public async Task<object> SendAsync(AiAssistantOperation operation, Guid tenant, Guid actor, Guid? conversation,
-        AiAssistantInput? input, CancellationToken ct, AiAnswerDeltaSink? onDelta = null)
+        AiAssistantInput? input, CancellationToken ct, AiAnswerDeltaSink? onDelta = null, AiAssistantOwnerScope? ownerScope = null)
     {
         var streaming = operation == AiAssistantOperation.Answer && onDelta is not null;
         // Response headers arrive with the first event, so HttpClient.Timeout alone would not bound the whole stream.
@@ -25,12 +25,17 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
         try
         {
             var policy = await AssociationKnowledgeService.ResolvePolicyAsync(store, tenant, ct);
-            var documents = await store.ListAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant, ct);
-            var sourceTypes = config.GetSection("AiAssistant:SourceTypes").Get<string[]>() ?? [];
+            var documents = await store.KnowledgeDocumentsAsync(tenant, ct);
+            var configuredSources = config.GetSection("AiAssistant:SourceTypes").Get<string[]>() ?? [];
             var documentType = config["AiAssistant:AssociationDocumentSourceType"];
             var topK = config.GetValue<int>("AiAssistant:TopK");
-            if (sourceTypes.Length == 0 || string.IsNullOrWhiteSpace(documentType) || !sourceTypes.Contains(documentType) || topK <= 0)
+            if (string.IsNullOrWhiteSpace(documentType) || !configuredSources.Contains(documentType) || topK <= 0)
                 throw new BusinessException(503, "AI_SYNC_NOT_CONFIGURED");
+            // Association Q&A has a single source family. Company profiles belong to
+            // partner discovery, so configuration cannot expand this chat's scope.
+            var sourceTypes = new[] { documentType };
+            var account = operation == AiAssistantOperation.Answer && ownerScope is not null
+                ? new AiAssistantAccountTickets(config, clock).Create(tenant, actor, ownerScope.CompanyId) : null;
             var path = operation switch {
                 AiAssistantOperation.Create => "conversations",
                 AiAssistantOperation.Answer => streaming ? "assistant/answer/stream" : "assistant/answer",
@@ -40,7 +45,8 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
                 ? new { tenant_id = tenant, external_actor_id = actor.ToString("D"), conversation_id = conversation,
                     user_message = input!.Message, retrieval_query = input.Message[..Math.Min(input.Message.Length, 2048)],
                     source_types = sourceTypes, top_k = topK, no_evidence_message = policy.NoEvidenceMessage,
-                    association_document_ids = documents.Where(x => x.Status == "ACTIVE").Select(x => x.DocumentId.ToString("D")).ToArray() }
+                    association_document_ids = documents.Where(x => x.Status == "ACTIVE").Select(x => x.DocumentId.ToString("D")).ToArray(),
+                    owner_tool = account }
                 : new { tenant_id = tenant, external_actor_id = actor.ToString("D") };
             using var request = CompanyAiTransport.Request(config, environment, clock, tenant, path, JsonContent.Create(body, options: Json));
             if (input is not null) request.Headers.Add("Idempotency-Key", $"assistant:{actor:D}:{input.ClientRequestId:D}");
@@ -58,25 +64,26 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
             if (operation == AiAssistantOperation.Answer)
             {
                 var answer = JsonSerializer.Deserialize<AiAnswerView>(bytes, Json);
-                if (answer is null || (!answer.NoEvidence && (answer.ExecutionId is null || answer.ExecutionId == Guid.Empty))
+                if (answer is null || answer.ExecutionId == Guid.Empty || (!answer.NoEvidence && answer.ExecutionId is null)
                     || answer.Status is not ("SUCCEEDED" or "PENDING" or "RUNNING" or "FAILED" or "CANCELLED")
                     || (answer.Status == "SUCCEEDED" && (string.IsNullOrWhiteSpace(answer.Content) || answer.Content.Length > MaxAnswerChars))
                     || (answer.Status != "SUCCEEDED" && answer.Content is not null)
-                    || (answer.NoEvidence && (answer.Status != "SUCCEEDED" || answer.ExecutionId is not null || answer.RetrievedChunkCount != 0)))
-                    throw new BusinessException(503, "AI_ASSISTANT_INVALID_RESPONSE");
+                    // No-evidence turns may now be persisted for safe replay. Legacy
+                    // stateless callers still return null; an empty ID is never valid.
+                    || (answer.NoEvidence && (answer.Status != "SUCCEEDED" || answer.RetrievedChunkCount != 0)))
+                    throw InvalidAnswer("ANSWER_CONTRACT");
                 var citations = answer.Citations ?? [];
                 if (citations.Count > topK || (answer.Status != "SUCCEEDED" && citations.Count > 0)
                     || (answer.NoEvidence && citations.Count > 0) || citations.Any(x => string.IsNullOrWhiteSpace(x.Excerpt)
                         || x.Excerpt.Length > 16000 || !double.IsFinite(x.Score) || !sourceTypes.Contains(x.SourceType)))
-                    throw new BusinessException(503, "AI_ASSISTANT_INVALID_RESPONSE");
+                    throw InvalidAnswer(citations.Count > topK ? "EVIDENCE_LIMIT" : "EVIDENCE_CONTRACT");
                 var mapped = new List<AiCitationView>();
                 foreach (var citation in citations)
                 {
-                    if (citation.SourceType != documentType) { mapped.Add(citation); continue; }
                     if (citation.ExternalSourceId != tenant.ToString("D") || !Guid.TryParse(citation.ExternalDocumentId, out var documentId))
-                        throw new BusinessException(503, "AI_ASSISTANT_INVALID_RESPONSE");
-                    var owned = documents.SingleOrDefault(x => x.DocumentId == documentId)
-                        ?? throw new BusinessException(503, "AI_ASSISTANT_INVALID_RESPONSE");
+                        throw InvalidAnswer("EVIDENCE_SCOPE");
+                    var owned = documents.SingleOrDefault(x => x.DocumentId == documentId && x.Status == "ACTIVE")
+                        ?? throw InvalidAnswer("DOCUMENT_NOT_ACTIVE_OR_OWNED");
                     // Replay retains the title actually retrieved, even after a later replacement.
                     mapped.Add(citation with { Title = citation.Title ?? owned.Title });
                 }
@@ -91,6 +98,13 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
         { throw new BusinessException(503, "AI_ASSISTANT_UNAVAILABLE"); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         { throw new BusinessException(503, "AI_ASSISTANT_TIMEOUT"); }
+    }
+
+    private BusinessException InvalidAnswer(string reason)
+    {
+        // Log a category only: never the question, document text or credentials.
+        logger?.LogWarning("AI assistant response rejected: {Reason}", reason);
+        return new BusinessException(503, "AI_ASSISTANT_INVALID_RESPONSE");
     }
 
     /// <summary>Forwards each <c>delta</c> event and returns the JSON of the final <c>done</c> event.</summary>
@@ -121,7 +135,14 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
                 case "done":
                     return Encoding.UTF8.GetBytes(payload);
                 case "error":
-                    throw new BusinessException(503, "AI_ASSISTANT_UNAVAILABLE");
+                    using (var failure = JsonDocument.Parse(payload))
+                    {
+                        var code = failure.RootElement.TryGetProperty("code", out var value) && value.ValueKind == JsonValueKind.String
+                            ? value.GetString() : null;
+                        if (code == "AI_TOKEN_BUDGET_EXCEEDED") throw new BusinessException(429, code);
+                        if (code == "AI_OUTPUT_TRUNCATED") throw new BusinessException(503, code);
+                        throw new BusinessException(503, code == "AI_ASSISTANT_INVALID_RESPONSE" ? code : "AI_ASSISTANT_UNAVAILABLE");
+                    }
             }
         }
         throw new BusinessException(503, "AI_ASSISTANT_INVALID_RESPONSE");

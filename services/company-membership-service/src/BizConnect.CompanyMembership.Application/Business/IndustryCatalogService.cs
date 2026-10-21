@@ -13,7 +13,7 @@ public sealed class IndustryCatalogInput
     [Required] public ActiveStatus? Status { get; init; }
 }
 
-public sealed class IndustryCatalogService(ICompanyStore store, IBusinessActor actor, TimeProvider clock)
+public sealed class IndustryCatalogService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, BizConnect.Caching.IReadCache? cache = null)
 {
     // Shared with company assignments so a new assignment cannot race deactivation/deletion.
     public static readonly Guid LockId = Guid.Parse("a692b83d-03f3-4817-8104-2f4b19730001");
@@ -24,8 +24,9 @@ public sealed class IndustryCatalogService(ICompanyStore store, IBusinessActor a
         Rules.Require(search is null || search.Length <= 255, 400, "INVALID_SEARCH");
         Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
         var term = search?.Trim().ToLowerInvariant() ?? "";
-        return await store.PageAsync<Industry>(x => (status == null || x.Status == status) &&
-            (term == "" || x.Name.ToLower().Contains(term) || x.Code.ToLower().Contains(term)), x => x.IndustryId, page, pageSize, ct);
+        Task<MembershipPage<Industry>> Source(CancellationToken token) => store.PageAsync<Industry>(x => (status == null || x.Status == status) &&
+            (term == "" || x.Name.ToLower().Contains(term) || x.Code.ToLower().Contains(term)), x => x.IndustryId, page, pageSize, token);
+        return cache is null ? await Source(ct) : await cache.ReadAsync("platform", "industries", new { term, status, page, pageSize }, 120, Source, ct);
     }
 
     public async Task<Industry> GetAsync(Guid id, CancellationToken ct)

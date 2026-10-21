@@ -6,6 +6,10 @@ public sealed class AssociationKnowledgeDocument : IVersionedEntity
     public Guid TenantId { get; set; }
     public string Title { get; set; } = "";
     public string OriginalFileName { get; set; } = "";
+    [System.Text.Json.Serialization.JsonIgnore]
+    public byte[]? OriginalFileContent { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public bool HasOriginalFile => OriginalFileContent is not null;
     public string? DetectedFileType { get; set; }
     public int CharacterCount { get; set; }
     public int? PageCount { get; set; }

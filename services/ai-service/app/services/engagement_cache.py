@@ -26,7 +26,8 @@ def request_identity(request, summary, prompt, settings):
         retrieval=dict(context_chars=settings.rag_max_context_chars, pool=settings.rag_candidate_pool_size,
             semantic_min_score=settings.rag_semantic_min_score,
             association_document_source_type=settings.association_document_source_type),
-        output_max_chars=settings.engagement_max_rationale_chars, output_max_tokens=settings.engagement_max_output_tokens)
+        output_max_chars=settings.engagement_max_rationale_chars, output_max_tokens=settings.engagement_max_output_tokens,
+        policy_version=getattr(settings, 'usage_policy_version', 0))
 
 
 class EngagementResultCache:
@@ -133,7 +134,8 @@ class EngagementResultCache:
                     provider_id=None, model_id=None, correlation_id=request.correlation_id, idempotency_key=key,
                     request_fingerprint=request_hash, context_fingerprint=cached.context_fingerprint,
                     retrieved_chunk_count=cached.retrieved_chunk_count, prompt_key=prompt.key, prompt_version=prompt.version,
-                    status="SUCCEEDED", started_at=now, completed_at=now, input_tokens=0, output_tokens=0, total_tokens=0))
+                    status="SUCCEEDED", started_at=now, completed_at=now, input_tokens=0, output_tokens=0, total_tokens=0,
+                    resolution_kind='CACHE',provider_attempts=0,policy_version=getattr(self.settings,'usage_policy_version',0)))
                 await session.flush()
                 row = AiEngagementAnalysis(id=uuid4(), tenant_id=request.tenant_id,
                     subject_type=request.subject_type, external_subject_id=request.external_subject_id,

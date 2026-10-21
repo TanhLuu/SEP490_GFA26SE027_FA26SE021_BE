@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import asynccontextmanager
 import json
 import logging
 import math
@@ -13,6 +14,35 @@ from app.providers.endpoints import openai_endpoint
 from app.schemas.execution import Message
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.model_selector import SelectedModel
+
+
+# One keep-alive connection pool per event loop, shared by every call: transports are created per execution, and a
+# fresh client per call would repeat the TCP/TLS handshake to a remote provider on every question.
+_POOLS: dict[tuple, httpx.AsyncClient] = {}
+
+
+def _shared_client(timeout: float) -> httpx.AsyncClient:
+    # The client factory is part of the key, so a replaced factory (test doubles) never reuses an earlier client.
+    factory = httpx.AsyncClient
+    key = (id(asyncio.get_running_loop()), timeout, id(factory))
+    client = _POOLS.get(key)
+    if client is None or client.is_closed:
+        client = _POOLS[key] = factory(
+            timeout=httpx.Timeout(timeout, connect=min(timeout, 5)),
+            limits=httpx.Limits(max_connections=32, max_keepalive_connections=8, keepalive_expiry=30),
+            verify=True, follow_redirects=False, trust_env=False)
+    return client
+
+
+@asynccontextmanager
+async def _client(timeout: float, transport: httpx.AsyncBaseTransport | None):
+    if transport is not None:
+        # An injected transport (tests, probes) keeps a private client closed after the call.
+        async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=min(timeout, 5)), verify=True,
+                                     follow_redirects=False, trust_env=False, transport=transport) as client:
+            yield client
+    else:
+        yield _shared_client(timeout)
 
 
 class OpenAiCompatibleTransport:
@@ -39,6 +69,8 @@ class OpenAiCompatibleTransport:
             payload = {"model": selection.provider_model_name, "input": [message.content for message in messages], "encoding_format": "float"}
         if selection.max_output_tokens is not None and not embedding:
             payload["max_tokens"] = selection.max_output_tokens
+        if selection.temperature is not None and not embedding:
+            payload["temperature"] = selection.temperature
         if response_schema is not None and not embedding:
             # Application-owned contract, never a caller-selectable format.
             # Unsupported providers fail safely; no retry without the schema.
@@ -51,11 +83,7 @@ class OpenAiCompatibleTransport:
             # TLS verification stays enabled. No redirects, proxy inheritance,
             # automatic retry, protocol/header/body logging or plaintext cache.
             async with self.capacity.hold(), asyncio.timeout(self.timeout):
-                async with httpx.AsyncClient(
-                    timeout=httpx.Timeout(self.timeout, connect=min(self.timeout, 5)),
-                    verify=True, follow_redirects=False, trust_env=False,
-                    **({"transport": self.http_transport} if self.http_transport is not None else {}),
-                ) as client:
+                async with _client(self.timeout, self.http_transport) as client:
                     if on_delta is not None and not embedding and response_schema is None:
                         streamed = await self._stream_chat(client, selection, payload, headers, on_delta)
                         if streamed is not None:
@@ -63,7 +91,7 @@ class OpenAiCompatibleTransport:
                     async with client.stream("POST", openai_endpoint(selection.base_url, "embeddings" if embedding else "chat/completions"), json=payload, headers=headers) as response:
                         if not 200 <= response.status_code < 300:
                             raise ExecutionError(ErrorCode.REJECTED,
-                                provider_retryable=response.status_code in {401, 403, 408, 429} or response.status_code >= 500,
+                                provider_retryable=response.status_code in {408, 429} or response.status_code >= 500,
                                 usage_uncertain=response.status_code == 408 or response.status_code >= 500)
                         body = bytearray()
                         async for chunk in response.aiter_bytes():
@@ -88,9 +116,9 @@ class OpenAiCompatibleTransport:
                 return None
             if not 200 <= response.status_code < 300:
                 raise ExecutionError(ErrorCode.REJECTED,
-                    provider_retryable=response.status_code in {401, 403, 408, 429} or response.status_code >= 500,
+                    provider_retryable=response.status_code in {408, 429} or response.status_code >= 500,
                     usage_uncertain=response.status_code == 408 or response.status_code >= 500)
-            pieces, usage, size = [], None, 0
+            pieces, usage, size, finish_reason = [], None, 0, None
             try:
                 async for line in response.aiter_lines():
                     if not line.startswith("data:"):
@@ -105,13 +133,15 @@ class OpenAiCompatibleTransport:
                     if isinstance(event.get("usage"), dict):
                         usage = event["usage"]
                     for choice in event.get("choices") or ():
+                        if choice.get('finish_reason') is not None:
+                            finish_reason = choice['finish_reason']
                         piece = (choice.get("delta") or {}).get("content")
                         if isinstance(piece, str) and piece:
                             pieces.append(piece)
                             await on_delta(piece)
             except (ValueError, TypeError, AttributeError, UnicodeError):
                 raise ExecutionError(ErrorCode.INVALID_RESPONSE, usage_uncertain=True) from None
-        return self.parse_response(json.dumps({"choices": [{"message": {"content": "".join(pieces)}}], "usage": usage}).encode())
+        return self.parse_response(json.dumps({"choices": [{"message": {"content": "".join(pieces)}, 'finish_reason': finish_reason}], "usage": usage}).encode())
 
     async def probe(self, base_url: str, secret: SecretStr | None, model_name: str | None) -> ConnectionProbe:
         """Read-only /models probe: no completion, token reservation or saved credential."""
@@ -201,6 +231,7 @@ class OpenAiCompatibleTransport:
                 # Contradictory usage is not trustworthy accounting. Preserve
                 # successful content, but don't persist invented actual numbers.
                 values = [None, None, None]
-            return ProviderCompletion(content, *values)
+            reason = document['choices'][0].get('finish_reason')
+            return ProviderCompletion(content, *values, finish_reason=reason if reason in {'stop', 'length', 'content_filter', 'tool_calls'} else None)
         except (ValueError, TypeError, KeyError, IndexError, AttributeError, UnicodeError, OverflowError):
             raise ExecutionError(ErrorCode.INVALID_RESPONSE) from None

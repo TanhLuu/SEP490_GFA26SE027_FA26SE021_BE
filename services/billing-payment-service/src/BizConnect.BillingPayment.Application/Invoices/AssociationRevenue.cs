@@ -28,7 +28,7 @@ public static class RevenuePeriod
             new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7)).ToUniversalTime());
     }
 }
-public sealed class AssociationRevenueHandler(IBillingActor actor, IAssociationRevenueStore store, TimeProvider clock)
+public sealed class AssociationRevenueHandler(IBillingActor actor, IAssociationRevenueStore store, TimeProvider clock, BizConnect.Caching.IReadCache? cache = null)
     : IRequestHandler<AssociationRevenueQuery, AssociationRevenueReport>
 {
     public async Task<AssociationRevenueReport> Handle(AssociationRevenueQuery request, CancellationToken ct)
@@ -44,7 +44,12 @@ public sealed class AssociationRevenueHandler(IBillingActor actor, IAssociationR
         var from = request.FromDate ?? new DateOnly(today.Year, today.Month, 1);
         var to = request.ToDate ?? today;
         var (start, end) = RevenuePeriod.Range(from, to);
-        var result = await store.ReadAsync(start, end, request.TenantId, request.Page, request.PageSize, ct);
-        return new(from, to, result.Totals, result.Associations);
+        async Task<AssociationRevenueReport> Source(CancellationToken token)
+        {
+            var result = await store.ReadAsync(start, end, request.TenantId, request.Page, request.PageSize, token);
+            return new(from, to, result.Totals, result.Associations);
+        }
+        return cache is null ? await Source(ct) : await cache.ReadAsync(request.TenantId?.ToString("N") ?? "platform",
+            "revenue-reports", new { from, to, request.TenantId, request.Page, request.PageSize }, 15, Source, ct);
     }
 }

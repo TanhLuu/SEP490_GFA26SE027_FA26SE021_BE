@@ -1,6 +1,11 @@
 from dataclasses import dataclass
 
-from app.schemas.admin import ModelBody, ProviderBody
+from app.schemas.admin import ModelBody, ProviderBody, TokenResetBody
+
+
+@dataclass(frozen=True, slots=True)
+class ResetTokensCommand:
+    body: TokenResetBody
 
 
 @dataclass(frozen=True, slots=True)

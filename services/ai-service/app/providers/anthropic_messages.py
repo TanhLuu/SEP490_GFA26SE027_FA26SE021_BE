@@ -46,7 +46,7 @@ class AnthropicMessagesTransport:
     async def complete(self, selection: SelectedModel, messages: tuple[Message, ...], secret: SecretStr | None,
                        *, response_schema: dict | None = None, on_delta: DeltaSink | None = None) -> ProviderCompletion:
         if secret is None:
-            raise ExecutionError(ErrorCode.SECRET_UNAVAILABLE, provider_retryable=True, usage_uncertain=False)
+            raise ExecutionError(ErrorCode.SECRET_UNAVAILABLE, provider_retryable=False, usage_uncertain=False)
         system = "\n\n".join(message.content for message in messages if message.role == "system")
         request = {
             "model": selection.provider_model_name,
@@ -56,6 +56,8 @@ class AnthropicMessagesTransport:
         }
         if system:
             request["system"] = system
+        if selection.temperature is not None:
+            request["temperature"] = selection.temperature
         if response_schema is not None:
             # Application-owned contract, never a caller-selectable format.
             request["output_config"] = {"format": {"type": "json_schema", "schema": response_schema}}
@@ -76,7 +78,7 @@ class AnthropicMessagesTransport:
         except anthropic.APIStatusError as failure:
             status = failure.status_code
             raise ExecutionError(ErrorCode.REJECTED,
-                provider_retryable=status in {401, 403, 408, 429} or status >= 500,
+                provider_retryable=status in {408, 429} or status >= 500,
                 usage_uncertain=status == 408 or status >= 500) from None
         except anthropic.APIConnectionError:
             raise ExecutionError(ErrorCode.UNAVAILABLE) from None
@@ -94,7 +96,7 @@ class AnthropicMessagesTransport:
             # A policy decline is final for this request; no model failover.
             raise ExecutionError(ErrorCode.REJECTED, provider_retryable=False, usage_uncertain=False, completion=consumed)
         if stop_reason == "max_tokens":
-            raise ExecutionError(ErrorCode.INVALID_RESPONSE, provider_retryable=False, usage_uncertain=False, completion=consumed)
+            raise ExecutionError(ErrorCode.OUTPUT_TRUNCATED, provider_retryable=False, usage_uncertain=False, completion=consumed)
         try:
             # Thinking blocks (always present on some models) are never returned.
             content = "".join(block.text for block in message.content if getattr(block, "type", None) == "text")

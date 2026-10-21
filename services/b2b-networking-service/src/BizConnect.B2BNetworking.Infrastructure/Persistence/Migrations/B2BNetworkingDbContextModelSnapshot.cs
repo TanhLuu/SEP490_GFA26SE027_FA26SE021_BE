@@ -841,6 +841,12 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.Property<double>("LexicalScore")
                         .HasColumnType("double precision");
 
+                    b.Property<Guid?>("MatchedPostId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("MatchedPostVersion")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("ScoreKind")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -852,7 +858,10 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CompanyId");
 
-                    b.ToTable("NeedRecommendationItem", (string)null);
+                    b.ToTable("NeedRecommendationItem", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_NeedRecommendationItem_MatchedPost", "(\"MatchedPostId\" IS NULL AND \"MatchedPostVersion\" IS NULL) OR (\"MatchedPostId\" IS NOT NULL AND \"MatchedPostVersion\" IS NOT NULL AND \"MatchedPostVersion\" >= 0)");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.NeedRecommendationSet", b =>

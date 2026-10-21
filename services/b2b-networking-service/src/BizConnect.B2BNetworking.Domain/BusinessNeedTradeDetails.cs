@@ -28,13 +28,13 @@ public sealed record BusinessNeedTradeDetails(decimal? Price = null, string Pric
             throw new BusinessNeedRuleViolation("INVALID_NEED_DELIVERY_WINDOW");
         return value;
     }
-    public string EvidenceText(string? unitName = null)
+    public string EvidenceText(string? unitName = null, bool includeLocation = true)
     {
         var text = new System.Text.StringBuilder();
         void Add(string key, object? value) { if (value is not null) text.Append(key).Append(": ").Append(value).Append('\n'); }
         Add("Giá/ngân sách", Price.HasValue ? $"{Price.Value.ToString(CultureInfo.InvariantCulture)} VND ({(PriceBasis == "PER_UNIT" ? "mỗi " + unitName : "tổng dự kiến")})" : null);
         Add("Số lượng", Quantity.HasValue ? $"{Quantity.Value.ToString(CultureInfo.InvariantCulture)} {unitName}" : null);
-        Add("Địa điểm giao/triển khai", Location);
+        if (includeLocation) Add("Địa điểm giao/triển khai", Location);
         Add("Thời gian từ", RequiredFrom?.ToString("O", CultureInfo.InvariantCulture));
         Add("Thời gian đến", RequiredUntil?.ToString("O", CultureInfo.InvariantCulture));
         return text.ToString();

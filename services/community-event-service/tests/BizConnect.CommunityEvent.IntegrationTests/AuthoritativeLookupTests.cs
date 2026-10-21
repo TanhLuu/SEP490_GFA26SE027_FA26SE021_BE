@@ -28,10 +28,22 @@ public sealed class AuthoritativeLookupTests
             b.UseSetting("PlatformCapabilities:BaseUrl","https://platform.test/");b.UseSetting("PlatformCapabilities:AllowedAuthority","platform.test");
             b.UseSetting("CompanyMembership:BaseUrl","https://company.test/");b.UseSetting("CompanyMembership:AllowedAuthority","company.test");
             b.UseSetting("CommunityLookupServiceAuthentication:Issuer","https://community.tests");b.UseSetting("CommunityLookupServiceAuthentication:KeyId","community-tests");b.UseSetting("CommunityLookupServiceAuthentication:PrivateKeyPem",Key.ExportPkcs8PrivateKeyPem());
-            b.ConfigureServices(s=>s.AddHttpClient<CommunityPrivateClient>().ConfigurePrimaryHttpMessageHandler(()=>this));
+            b.ConfigureServices(s =>
+            {
+                s.AddHttpClient<CommunityPrivateClient>().ConfigurePrimaryHttpMessageHandler(() => this);
+                s.AddHttpClient<CompanyMembershipClient>().ConfigurePrimaryHttpMessageHandler(() => this);
+            });
         }
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r,CancellationToken ct)
         {
+            // This fake serves REST contracts. Explicitly decline gRPC so the production fallback is exercised.
+            if (r.Content?.Headers.ContentType?.MediaType == "application/grpc")
+            {
+                var unavailable = new HttpResponseMessage(HttpStatusCode.OK) { Version = HttpVersion.Version20, Content = new ByteArrayContent([]) };
+                unavailable.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/grpc");
+                unavailable.Headers.Add("grpc-status", "12");
+                return unavailable;
+            }
             Calls++;var audience=r.RequestUri!.Host switch { "platform.test"=>"platform-tenant-service","company.test"=>"company-membership-service",_=>"iam-service" };
             var v=await new JsonWebTokenHandler().ValidateTokenAsync(r.Headers.Authorization!.Parameter,new(){ValidIssuer="https://community.tests",ValidAudience=audience,IssuerSigningKey=new RsaSecurityKey(Key){KeyId="community-tests"},ValidAlgorithms=[SecurityAlgorithms.RsaSha256]});
             Assert.True(v.IsValid);var jwt=(JsonWebToken)v.SecurityToken;

@@ -11,7 +11,8 @@ public sealed class PostMatchingTests
         var company = new MatchingCompany(Guid.NewGuid(), "ERP company", "Software", 1, [], []);
         var post = new MatchingPost(Guid.NewGuid(), "SELL", "ERP for factories", "Manufacturing inventory");
         var enriched = company with { Posts = [post] };
-        Assert.Contains("SELL: ERP for factories\nManufacturing inventory", MatchingText.Profile(enriched));
+        Assert.Contains("SELL: ERP for factories", MatchingText.Post(enriched, post));
+        Assert.EndsWith("Manufacturing inventory", MatchingText.Post(enriched, post));
         Assert.NotEqual(MatchingText.ProfileVersion(company), MatchingText.ProfileVersion(enriched));
         Assert.NotEqual(MatchingText.CandidateSetVersion([company], []), MatchingText.CandidateSetVersion([enriched], []));
         Assert.NotEqual(MatchingText.ProfileVersion(enriched), MatchingText.ProfileVersion(enriched with { Posts = [post with { Direction = "BUY" }] }));

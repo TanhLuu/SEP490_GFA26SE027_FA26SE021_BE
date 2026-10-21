@@ -13,9 +13,12 @@ public interface IPublicLandingReader { Task<PublicLandingContent> ReadAsync(Gui
 
 public sealed record GetPublicLandingContentQuery(Guid TenantId, int EventLimit, int ArticleLimit) : IRequest<PublicLandingContent>;
 
-public sealed class GetPublicLandingContentHandler(IPublicLandingReader reader) : IRequestHandler<GetPublicLandingContentQuery, PublicLandingContent>
+public sealed class GetPublicLandingContentHandler(IPublicLandingReader reader, BizConnect.Caching.IReadCache? cache = null) : IRequestHandler<GetPublicLandingContentQuery, PublicLandingContent>
 {
     public const int MaxItems = 12;
     public Task<PublicLandingContent> Handle(GetPublicLandingContentQuery request, CancellationToken ct) =>
-        reader.ReadAsync(request.TenantId, Math.Clamp(request.EventLimit, 0, MaxItems), Math.Clamp(request.ArticleLimit, 0, MaxItems), ct);
+        cache is null ? reader.ReadAsync(request.TenantId, Math.Clamp(request.EventLimit, 0, MaxItems), Math.Clamp(request.ArticleLimit, 0, MaxItems), ct)
+            : cache.ReadAsync(request.TenantId.ToString("N"), "public-events", new { request.TenantId,
+                Events = Math.Clamp(request.EventLimit, 0, MaxItems), Articles = Math.Clamp(request.ArticleLimit, 0, MaxItems) }, 30,
+                token => reader.ReadAsync(request.TenantId, Math.Clamp(request.EventLimit, 0, MaxItems), Math.Clamp(request.ArticleLimit, 0, MaxItems), token), ct);
 }

@@ -29,7 +29,8 @@ public static class RecommendationModel
         needSet.HasOne<BusinessNeedScope>().WithMany().HasForeignKey(x => new { x.BusinessNeedId, x.TenantId }).OnDelete(DeleteBehavior.Cascade);
         needSet.HasMany(x => x.Items).WithOne().HasForeignKey(x => new { x.BusinessNeedId, x.TenantId }).OnDelete(DeleteBehavior.Cascade);
         var needItem = model.Entity<NeedRecommendationItem>();
-        needItem.ToTable("NeedRecommendationItem");
+        needItem.ToTable("NeedRecommendationItem", table => table.HasCheckConstraint("CK_NeedRecommendationItem_MatchedPost",
+            "(\"MatchedPostId\" IS NULL AND \"MatchedPostVersion\" IS NULL) OR (\"MatchedPostId\" IS NOT NULL AND \"MatchedPostVersion\" IS NOT NULL AND \"MatchedPostVersion\" >= 0)"));
         needItem.HasKey(x => new { x.BusinessNeedId, x.TenantId, x.CompanyId });
         needItem.HasOne<CompanySearchProjection>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
         needItem.HasIndex(x => x.CompanyId);

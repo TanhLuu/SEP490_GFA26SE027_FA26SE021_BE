@@ -9,6 +9,7 @@ from sqlalchemy.orm import aliased
 from app.db.base import utc_now
 from app.models import AiContextChunk, AiContextDocument, AiMatchCandidate, AiRecommendationResult
 from app.models import AiConversation, AiConversationMessage
+from app.services.context_ingestion import PURGED_VERSION
 from app.services.conversations import lock_key
 from sqlalchemy import text
 from app.services.execution_recovery import ExecutionRecovery
@@ -44,7 +45,10 @@ class ProjectionMaintenance:
             return and_(model.updated_at < cutoff, or_(model.is_active.is_(False), model.expires_at < cutoff))
 
         async with self.database.sessions.begin() as session:
-            docs = (await session.scalars(select(AiContextDocument.id).where(obsolete(AiContextDocument), self.settings.projection_purge_after_days > 0)
+            # A deleted association document's tombstone is kept forever: removing it would let an upload still
+            # running at deletion time write the document back (see ContextIngestionService.purge_document).
+            docs = (await session.scalars(select(AiContextDocument.id).where(obsolete(AiContextDocument),
+                AiContextDocument.source_version != PURGED_VERSION, self.settings.projection_purge_after_days > 0)
                 .order_by(AiContextDocument.updated_at, AiContextDocument.id).limit(self.BATCH_SIZE)
                 .with_for_update(skip_locked=True))).all()
             chunks_deleted = docs_deleted = 0

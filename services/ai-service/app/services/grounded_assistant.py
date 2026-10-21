@@ -7,10 +7,12 @@ from app.schemas.execution import ExecutionResult, Message
 from app.services.advisory_support import data_block, normalized_text, validate_request
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.grounded_execution import GroundedExecutionService, create_grounded_execution_service
-from app.services.output_validation import PlainTextOutputValidator
+from app.services.output_validation import AssistantOutputValidator
 from pydantic import ValidationError
 from app.services.entitlement import require_entitlement
 from app.providers.base import DeltaSink
+from app.services.assistant_evidence import output_token_limit
+from app.services.assistant_dialogue import dialogue_command, dialogue_route
 
 
 class GroundedAssistantService:
@@ -19,8 +21,33 @@ class GroundedAssistantService:
 
     async def answer(self, request: AssistantRequest, *, service_subject: str | None = None,
                      on_delta: DeltaSink | None = None) -> ExecutionResult:
+        from copy import copy
+        from app.services.usage_policy import effective_settings
+        runtime = await effective_settings(self.grounded.execution.database, self.settings)
+        grounded = copy(self.grounded)
+        grounded.settings = runtime
+        grounded.execution = copy(self.grounded.execution)
+        grounded.execution.settings = runtime
+        service = GroundedAssistantService(grounded, runtime)
+        # Keep provider streaming internally, but publish text only after validation and persistence.
+        # This prevents even transient prompt markers or wrong-language deltas reaching any client.
+        async def hold_delta(_text):
+            pass
+
+        result = await service._answer(request, service_subject=service_subject,
+                                    on_delta=hold_delta if on_delta is not None else None)
+        if on_delta is not None and result.status == "SUCCEEDED" and result.content and not result.duplicate:
+            await on_delta(result.content)
+        return result
+
+    async def _answer(self, request: AssistantRequest, *, service_subject: str | None = None,
+                      on_delta: DeltaSink | None = None) -> ExecutionResult:
         request = validate_request(request, AssistantRequest, ErrorCode.ASSISTANT_INVALID_INPUT)
         message = normalized_text(request.user_message, self.settings.assistant_max_input_chars, self.settings, ErrorCode.ASSISTANT_INVALID_INPUT)
+        if request.owner_tool is not None:
+            if (service_subject != 'company-membership-service' or request.conversation_id is None
+                    or request.external_actor_id is None):
+                raise ExecutionError(ErrorCode.ASSISTANT_INVALID_INPUT)
         if request.conversation_id is not None:
             from app.services.conversations import ConversationService
             try:
@@ -30,9 +57,19 @@ class GroundedAssistantService:
                 if error.code != ErrorCode.CONTEXT_NOT_FOUND or request.no_evidence_message is None:
                     raise
                 return await self.no_evidence(request)
-        prompt = PROMPTS["assistant.grounded.v3"]
+        if (self.settings.association_document_source_type and set(request.source_types or ()) == {
+                self.settings.association_document_source_type} and request.association_document_ids is not None):
+            from app.services.conversations import ConversationService
+            return await ConversationService(self.grounded.execution.database, self.settings).semantic_stateless(
+                request, service_subject, message, self.grounded, on_delta)
+        if dialogue_route(message) != 'QUESTION':
+            command, prompt = dialogue_command(request, message, self.settings)
+            return await self.grounded.execution.execute(command, prompt=prompt,
+                validator=AssistantOutputValidator(min(768, self.settings.assistant_max_output_chars)),
+                **({'on_delta': on_delta} if on_delta is not None else {}))
+        prompt = PROMPTS["assistant.grounded." + self.settings.assistant_prompt_version]
         try:
-            command = GroundedExecutionRequest(**request.model_dump(exclude={"user_message", "conversation_id", "external_actor_id", "no_evidence_message"}), capability=prompt.key,
+            command = GroundedExecutionRequest(**request.model_dump(exclude={"user_message", "conversation_id", "external_actor_id", "no_evidence_message", "owner_tool"}), capability=prompt.key, requested_max_output_tokens=output_token_limit(message, self.settings),
                 messages=(Message(role="user", content=data_block("USER", message)),))
         except ValidationError:
             raise ExecutionError(ErrorCode.ASSISTANT_INVALID_INPUT) from None
@@ -40,7 +77,7 @@ class GroundedAssistantService:
         # an answer that was intentionally retained only in memory.
         try:
             return await self.grounded.execute(command, prompt=prompt,
-                validator=PlainTextOutputValidator(self.settings.assistant_max_output_chars, ErrorCode.ASSISTANT_INVALID_RESPONSE),
+                validator=AssistantOutputValidator(self.settings.assistant_max_output_chars),
                 **({"on_delta": on_delta} if on_delta is not None else {}))
         except ExecutionError as error:
             if error.code != ErrorCode.CONTEXT_NOT_FOUND or request.no_evidence_message is None:

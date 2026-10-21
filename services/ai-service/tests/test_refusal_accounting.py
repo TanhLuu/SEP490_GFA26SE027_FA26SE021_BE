@@ -14,6 +14,8 @@ from app.services.model_selector import SelectedModel
 
 @pytest.mark.parametrize("usage", [22, None])
 async def test_billed_refusal_is_failed_but_never_releases_token_budget(monkeypatch, usage):
+    from usage_policy_helpers import deployment_policy
+    monkeypatch.setattr('app.services.usage_policy.effective_settings', deployment_policy)
     tenant, claim = uuid4(), uuid4()
     selected = SelectedModel(uuid4(), uuid4(), "chat", "https://ai.invalid", None, 50, "test", "chat")
     finalized = []

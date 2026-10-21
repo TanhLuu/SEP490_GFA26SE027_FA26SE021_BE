@@ -13,6 +13,43 @@ public sealed class AiAdministrationService(ICurrentAccount account, ITenantRepo
     public async Task<object> ExecuteAsync(AiAdminOperation operation, string? code, Guid? tenant, object? body, string correlation, CancellationToken ct)
     {
         if (!account.IsAuthenticated || !account.IsSuperAdmin) throw new ForbiddenException("Super Admin is required.");
+        if (operation == AiAdminOperation.ResetCache)
+        {
+            if (body is not AiCacheResetRequest reset || reset.RequestId == Guid.Empty)
+                throw new ApplicationValidationException("Invalid cache reset request.");
+            if (account.AccountId is not { } actor || actor == Guid.Empty) throw new ForbiddenException("An authenticated administrator is required.");
+            body = new AiCacheResetCommand(reset.RequestId, actor, tenant);
+        }
+        if (operation == AiAdminOperation.PutUsagePolicy)
+        {
+            if (body is not AiUsagePolicyRequest change || change.RequestId == Guid.Empty || change.ExpectedVersion < 0
+                || (change.Configuration is null) == (change.RestoreVersion is null)
+                || change.RestoreVersion is < 1)
+                throw new ApplicationValidationException("Invalid AI usage policy request.");
+            if (account.AccountId is not { } actor || actor == Guid.Empty) throw new ForbiddenException("An authenticated administrator is required.");
+            if (change.Configuration is { } configuration)
+            {
+                if (configuration.AnswerStyle is not ("CONCISE" or "STANDARD" or "DETAILED")
+                    || configuration.ChatOutputTokens is < 128 or > 4096
+                    || configuration.SummaryOutputTokens is < 128 or > 4096
+                    || configuration.MatchingOutputTokens is < 128 or > 2048
+                    || configuration.EngagementOutputTokens is < 128 or > 4096
+                    || configuration.ContextMaxChars is < 1024 or > 12000
+                    || configuration.HistoryMaxChars is < 0 or > 8000
+                    || configuration.CacheSeconds is < 30 or > 2592000
+                    || configuration.MaxFailovers is < 0 or > 2
+                    || configuration.SummaryOutputTokens < configuration.ChatOutputTokens)
+                    throw new ApplicationValidationException("Invalid AI usage policy configuration.");
+            }
+            body = new AiUsagePolicyCommand(change.RequestId, actor, change.ExpectedVersion, change.Configuration, change.RestoreVersion);
+        }
+        if (operation == AiAdminOperation.ResetTokens)
+        {
+            if (body is not AiTokenResetRequest reset || reset.RequestId == Guid.Empty || reset.PeriodKind is not ("DAILY" or "MONTHLY" or "BOTH"))
+                throw new ApplicationValidationException("Invalid token reset request.");
+            if (account.AccountId is not { } actor || actor == Guid.Empty) throw new ForbiddenException("An authenticated administrator is required.");
+            body = new AiTokenResetCommandBody(reset.PeriodKind, reset.RequestId, actor, tenant);
+        }
         if (code is not null && !Regex.IsMatch(code, "^[A-Za-z0-9._:-]{1,64}$")) throw new ApplicationValidationException("Invalid AI code.");
         if (tenant is { } id && (id == Guid.Empty || await tenants.GetDetailsAsync(id, ct) is null))
             throw new NotFoundException("Association not found.");

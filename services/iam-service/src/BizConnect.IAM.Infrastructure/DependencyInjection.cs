@@ -1,3 +1,4 @@
+using BizConnect.Caching;
 using BizConnect.IAM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -24,7 +25,7 @@ public static class DependencyInjection
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
-        services.AddDbContext<IAMDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddDbContext<IAMDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp));
         services.TryAddSingleton(TimeProvider.System);
         services.AddOptions<PasswordPolicyOptions>().Bind(configuration.GetSection("PasswordPolicy"))
             .Validate(x => x.MinimumLength >= 8 && x.MaximumLength >= x.MinimumLength && x.MaximumLength <= 128

@@ -21,13 +21,13 @@ public sealed class TradeDetailsTests
         Assert.Contains("1000 VND (mỗi Cái)",MatchingText.Query(subject));
         Assert.NotEqual(MatchingText.Query(subject),MatchingText.Query(subject with {Trade=trade with {Quantity=1000}}));
     }
-    [Fact] public void RelatedPostUsesOppositeDirectionAndRemainsDeterministic()
+    [Fact] public void ExactEvidenceRequiresTheOriginalPostVersionAndOppositeDirection()
     {
         var first=new MatchingPost(Guid.NewGuid(),"SELL","Hộp giấy thực phẩm","Cung ứng hộp giấy");
         var other=new MatchingPost(Guid.NewGuid(),"SELL","Máy tính","Văn phòng");
         var same=new MatchingPost(Guid.NewGuid(),"BUY","Hộp giấy thực phẩm","Cần hộp giấy");
-        Assert.Equal(first,MatchingEvidence.RelatedPost("Cần hộp giấy thực phẩm","BUY",[other,same,first]));
-        Assert.Null(MatchingEvidence.RelatedPost("Hộp","SELL",[first,other]));
+        Assert.Equal(first,MatchingEvidence.ExactPost(first.BusinessNeedId, 0, "BUY", [other,same,first]));
+        Assert.Null(MatchingEvidence.ExactPost(first.BusinessNeedId, 0, "SELL", [first,other]));
         Assert.Equal(first.BusinessNeedId,MatchingEvidence.View(first)!.BusinessNeedId);
     }
 }

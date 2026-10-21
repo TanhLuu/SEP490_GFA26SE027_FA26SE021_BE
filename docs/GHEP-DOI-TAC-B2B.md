@@ -1,0 +1,84 @@
+# Ghép đối tác B2B cho bài muốn mua / muốn bán
+
+Cập nhật ngày 20/10/2026.
+
+## Tập bài được xét
+
+- B2B quyết định quyền: doanh nghiệp và hội viên hoạt động trong cùng hiệp hội với bài đăng.
+- Loại chính doanh nghiệp đăng bài, bên bị chặn và bên đã bị ẩn khỏi gợi ý.
+- Bài cần mua chỉ so với bài bán, bài bán chỉ so với bài cần mua; bài đối ứng phải còn hiệu lực trong đúng hiệp hội.
+- Không lấy hồ sơ giới thiệu chung làm bằng chứng đáp ứng nhu cầu giao dịch khi không có bài đối ứng.
+
+## Dữ liệu và xếp hạng
+
+`MatchingText.Profile` phiên bản `profile7` chỉ chứa tiêu đề hồ sơ doanh nghiệp: tên, ngành nghề và giới thiệu.
+Bài đăng được gửi riêng qua `posts`: mã bài, BUY/SELL, phiên bản bài và toàn bộ nội dung. Mỗi bài đặt tiêu đề,
+thông tin doanh nghiệp, giá/số lượng/thời gian và mô tả trong văn bản tìm kiếm. Địa điểm giao nhận vẫn lưu để xem
+bài, nhưng không được đưa vào văn bản chấm điểm hay đối chiếu.
+
+AI chia văn bản thành các đoạn tối đa 1.500 ký tự (tối đa 6.000 byte UTF-8), giữ tất cả các đoạn và phần cuối bài.
+Không còn cắt mô tả bài ở 900 ký tự, gộp tất cả bài vào 20.000 ký tự hoặc chỉ giữ 64 đơn vị đầu. Projection được
+xác thực trước khi nhận body tối đa 4 MiB; payload vượt giới hạn bị báo lỗi rõ ràng, không âm thầm cắt bài.
+Mỗi đoạn mang mã bài/phiên bản gốc; nội dung có chuỗi giống marker không tạo được bài giả.
+
+`ai_match_units` lưu đoạn, `ai_match_unit_embeddings` lưu vector theo đoạn và danh tính model. Đoạn không đổi nội
+dung được sao chép vector sang phiên bản projection mới. Thay đổi version bài vẫn làm mới bằng chứng và cache.
+
+1. Tìm cụm hai âm tiết bằng PostgreSQL FTS; lấy tối đa 60 doanh nghiệp tốt nhất theo từ khóa.
+2. Nếu có model embedding và quyền sử dụng: pgvector xét mọi đoạn đối ứng hợp lệ, lấy đoạn tốt nhất của tối đa
+   60 doanh nghiệp theo nghĩa, bổ sung đoạn khớp từ khóa. Một doanh nghiệp nhiều bài không chiếm hết pool.
+3. Điểm đoạn = `(cosine + 0,2 × điểm từ khóa / điểm từ khóa cao nhất) / 1,2`, giới hạn 0–1. Không có model
+   embedding thì dùng FTS. Điểm phản ánh độ liên quan nội dung, không phải tỷ lệ đáp ứng hay xác suất thành công.
+4. Kết quả giữ nguyên mã đoạn thắng, mã bài và phiên bản bài. Các trường này theo kết quả qua AI, DB B2B, điều
+   kiện giao dịch, lời giải thích và liên kết trên giao diện; không chọn lại bài bằng một thuật toán từ khóa khác.
+
+Câu hỏi dài được tạo vector từ tất cả các đoạn của nó. Mỗi lượt chỉ bổ sung tối đa 93 vector bài còn thiếu.
+Nếu còn thiếu, trả `AI_MATCH_INDEXING_IN_PROGRESS` (B2B: `AI_MATCHING_INDEXING_IN_PROGRESS`), worker lưu lịch thử
+lại. Chỉ trả kết quả hoàn tất khi chỉ mục hợp lệ đầy đủ; không coi lượt tìm dở là kết quả rỗng. Việc tạo vector
+vẫn chịu chính sách model/hạn mức token hiện có; không tự tăng hoặc đặt lại hạn mức.
+
+## Đối chiếu điều kiện
+
+B2B tính từ trường có cấu trúc của đúng hai bài, không lấy kết luận của model làm sự thật nghiệp vụ.
+
+| Điều kiện | Đáp ứng / Không đáp ứng | Chưa đủ thông tin |
+|---|---|---|
+| Giá mỗi đơn vị | Cùng đơn vị: giá bán ≤ / > ngân sách mỗi đơn vị | Thiếu giá hoặc khác đơn vị |
+| Hai giá tổng | Cùng số lượng đã biết và cùng đơn vị: giá bán ≤ / > ngân sách | Thiếu số lượng, khác số lượng hoặc khác đơn vị |
+| Ngân sách tổng, bán mỗi đơn vị | Số lượng mua đã biết, cùng đơn vị: đơn giá bán × lượng mua ≤ / > ngân sách | Thiếu lượng mua hoặc khác đơn vị |
+| Ngân sách mỗi đơn vị, bán cả lô | Chưa kết luận | Không tự chia nhỏ lô hoặc suy đoán bán lẻ |
+| Số lượng | Cùng đơn vị: lượng bán ≥ / < lượng mua | Thiếu số lượng hoặc khác đơn vị |
+| Thời gian | Các khoảng giao hàng giao nhau / không giao nhau | Một bên chưa có mốc nào |
+
+Mốc thời gian chỉ có một đầu được hiểu là không giới hạn ở đầu còn lại. Không tự quy đổi thùng/lon/cái và không
+so địa điểm. Giá, số lượng và thời gian vẫn là thông tin tùy chọn; để trống hiển thị UNKNOWN, không coi là không đáp ứng.
+Mọi thông tin này do bên đăng khai báo, cần trao đổi để xác nhận thực tế. Các kết quả MET/NOT_MET/UNKNOWN hiển
+thị riêng với điểm liên quan, không gộp thành phần trăm.
+
+Bài thắng bị sửa/đóng hoặc chủ bài không còn quyền xem: ngừng hiển thị bằng chứng cũ, xếp hàng cập nhật. Nếu dữ
+liệu đổi ngay trong khi đang xếp hạng, trả `RECOMMENDATION_CHANGED` và thử lại, không lưu một danh sách rỗng giả.
+
+## DB và triển khai
+
+- AI `b6e3f0a1c254_match_units`: hai bảng đoạn và vector, backfill giới thiệu của ứng viên hiện có.
+- AI `c7f4a8b2d159_match_winning_evidence`: `ai_match_units.post_version`, `ai_recommendation_results.matched_unit_id`.
+- B2B `20261020042857_PersistMatchedPostEvidence`: `NeedRecommendationItem.MatchedPostId`, `MatchedPostVersion`,
+  ràng buộc hai trường cùng null hoặc cùng có giá trị với version không âm.
+- Đây là migration bổ sung, không xóa bảng/cột hay dữ liệu nghiệp vụ cũ. Đã áp dụng trên DB dev sau khi kiểm tra
+  không có migration ngoài phạm vi đang chờ, tạo và kiểm tra bản sao lưu.
+- AI và B2B phải chạy code mới cùng hợp đồng. Lần ghép tiếp theo B2B tự gửi lại projection `profile7`.
+
+## Kiểm chứng và giới hạn
+
+`audit-matching-fix-20261020/verify_postgres.py`: chạy SQL FTS/pgvector, projection, lưu và đọc bằng chứng trên
+PostgreSQL thật trong một giao dịch ngoài cùng rồi rollback toàn bộ dữ liệu giả. Provider vector xác định để
+kiểm tra logic/SQL, không dùng kết quả này để tuyên bố chất lượng model.
+
+`audit-matching-fix-20261020/evaluate_real_model.py`: chạy ranker thực, PostgreSQL/pgvector và Ollama
+`nomic-embed-text` thật; không đổi trọng số theo kết quả. 46 doanh nghiệp giả lập: bộ 10 câu cũ đạt 8/10 hạng đầu,
+10/10 top 3 (MRR 0,900); thêm 6 câu đạt 6/6 hạng đầu. Sáu câu bổ sung vẫn trên cùng tập doanh nghiệp, không phải
+tập độc lập đủ lớn để suy rộng độ chính xác. Có truy vấn vẫn nhầm hạng đầu. Kết quả trước đây của Claude được giữ.
+
+Các phép đo này dùng adapter vector chẩn đoán trực tiếp, không đo quota, đăng nhập, mạng Gateway, giao diện hay
+lời giải thích model. Lượt đầu gồm tạo vector bài mất khoảng 2,65 giây; các lượt đã có vector trong bộ mẫu khoảng
+0,10–0,23 giây. Không áp các thời gian này thành cam kết cho hiệp hội lớn hoặc toàn luồng người dùng.

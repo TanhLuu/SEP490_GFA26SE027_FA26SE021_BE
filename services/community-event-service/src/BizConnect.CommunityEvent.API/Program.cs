@@ -1,3 +1,4 @@
+using BizConnect.Caching;
 using BizConnect.CommunityEvent.Application;
 using BizConnect.CommunityEvent.Infrastructure;
 using BizConnect.CommunityEvent.API;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddBizConnectRedis();
 // Private engagement reads carry at most 16 KiB of membership-period JSON before URL encoding.
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestLineSize = 64 * 1024);
 // Framework exception logging includes raw exception messages; our handler logs only status/trace.
@@ -67,6 +69,7 @@ app.Use(async (context, next) =>
     await next(context);
 });
 app.UseAuthorization();
+app.UseBizConnectRedis();
 app.MapGrpcService<BizConnect.CommunityEvent.API.GrpcServices.GrpcInsightsSyncService>();
 app.MapControllers();
 app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();

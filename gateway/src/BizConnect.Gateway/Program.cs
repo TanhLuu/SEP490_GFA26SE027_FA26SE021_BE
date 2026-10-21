@@ -1,8 +1,16 @@
+using BizConnect.Caching;
 using Ocelot.DependencyInjection;
 using Ocelot.Middleware;
 using BizConnect.Gateway.Security;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddBizConnectRedis();
+builder.Services.AddSingleton<RedisRateSelector>(sp => context =>
+{
+    var policy = sp.GetRequiredService<GatewayTrafficPolicy>();
+    return policy.RateLimitingEnabled && policy.IsProxyRequest(context.Request.Path)
+        ? new RedisRateRule("public-proxy", "global", policy.PermitLimit!.Value, policy.WindowSeconds!.Value) : null;
+});
 builder.Configuration
     .AddJsonFile("ocelot.json", optional: false, reloadOnChange: false)
     .AddJsonFile($"ocelot.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: false)
@@ -70,6 +78,7 @@ app.UseHealthChecks("/health/live");
 app.UseHealthChecks("/health/ready");
 // Internal 404 and CORS preflight run first; health/unknown routes keep their
 // semantics even when the shared public-proxy quota is exhausted.
+app.UseBizConnectRedis();
 if (trafficPolicy.RateLimitingEnabled)
     app.UseWhen(context => trafficPolicy.IsProxyRequest(context.Request.Path), branch => branch.UseRateLimiter());
 await app.UseOcelot();

@@ -96,6 +96,10 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("failure_code");
 
+                    b.Property<byte[]>("OriginalFileContent")
+                        .HasColumnType("bytea")
+                        .HasColumnName("original_file_content");
+
                     b.Property<string>("OriginalFileName")
                         .IsRequired()
                         .HasMaxLength(255)

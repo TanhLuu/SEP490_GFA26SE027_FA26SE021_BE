@@ -12,6 +12,11 @@ namespace BizConnect.CompanyMembership.Infrastructure.Business;
 
 public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
 {
+    public async Task<IReadOnlyList<KnowledgeDocumentView>> KnowledgeDocumentsAsync(Guid tenant, CancellationToken ct) =>
+        await db.AssociationKnowledgeDocuments.AsNoTracking().Where(x => x.TenantId == tenant)
+            .Select(x => new KnowledgeDocumentView(x.DocumentId, x.TenantId, x.Title, x.OriginalFileName,
+                x.DetectedFileType, x.CharacterCount, x.PageCount, x.SourceVersion, x.Status, x.FailureCode,
+                x.UploadedBy, x.CreatedAt, x.UpdatedAt, x.Version, x.OriginalFileContent != null)).ToArrayAsync(ct);
     public Task<long> CountAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class =>
         db.Set<T>().LongCountAsync(predicate, ct);
     public async Task<T> SerializedAsync<T>(Guid key, Func<Task<T>> operation, CancellationToken ct)
@@ -118,6 +123,9 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
         Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
         var query = db.BusinessRegistrations.AsNoTracking().AsQueryable();
         if (status is not null) query = query.Where(x => x.Status == status);
+        else query = query.Where(x => x.Status == BusinessRegistrationStatus.SUBMITTED
+            || x.Status == BusinessRegistrationStatus.UNDER_REVIEW
+            || x.Status == BusinessRegistrationStatus.NEED_MORE_INFO);
         if (!string.IsNullOrWhiteSpace(search))
             query = query.Where(x => db.Companies.Any(c => c.CompanyId == x.CompanyId &&
                 (c.TaxId.Contains(search) || c.LegalName.Contains(search) || c.DisplayName.Contains(search))));

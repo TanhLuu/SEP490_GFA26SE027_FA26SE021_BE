@@ -1,3 +1,4 @@
+using BizConnect.Caching;
 using BizConnect.CompanyMembership.Application;
 using BizConnect.CompanyMembership.Infrastructure;
 using BizConnect.CompanyMembership.API.Security;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args.Where(x => x != "--sync-ai-context").ToArray());
+builder.Services.AddBizConnectRedis();
 // APIs accept document metadata, never binary uploads. Bound JSON intake before model binding.
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1024 * 1024);
 
@@ -30,6 +32,7 @@ builder.Services.AddScoped<IBusinessActor, BusinessActor>();
 builder.Services.AddScoped<BizConnect.CompanyMembership.API.Controllers.KnowledgeUploadBudget>();
 builder.Services.AddAuthentication("IAM").AddScheme<AuthenticationSchemeOptions, IamAuthentication>("IAM", _ => { });
 builder.Services.AddAuthorization();
+builder.Services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, AssistantAccountToolAuthentication>(AssistantAccountToolAuthentication.SchemeName, _ => { });
 builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.CompanyMembership.API.GrpcServices.GrpcFaultInterceptor>());
 builder.Services.AddHealthChecks();
 builder.Services.AddApplication();
@@ -82,6 +85,7 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseBizConnectRedis();
 app.MapControllers();
 app.MapGrpcService<BizConnect.CompanyMembership.API.GrpcServices.GrpcCompanyMembershipContextService>();
 app.MapGrpcService<BizConnect.CompanyMembership.API.GrpcServices.GrpcCompanyB2BDirectoryService>();

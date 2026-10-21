@@ -17,9 +17,11 @@ public interface IPublicLandingReader { Task<PublicLandingView> ReadAsync(Guid t
 
 public sealed record GetPublicLandingQuery(Guid TenantId, int FeaturedLimit) : IRequest<PublicLandingView>;
 
-public sealed class GetPublicLandingHandler(IPublicLandingReader reader) : IRequestHandler<GetPublicLandingQuery, PublicLandingView>
+public sealed class GetPublicLandingHandler(IPublicLandingReader reader, BizConnect.Caching.IReadCache? cache = null) : IRequestHandler<GetPublicLandingQuery, PublicLandingView>
 {
     public const int MaxFeatured = 24;
     public Task<PublicLandingView> Handle(GetPublicLandingQuery request, CancellationToken ct) =>
-        reader.ReadAsync(request.TenantId, Math.Clamp(request.FeaturedLimit, 0, MaxFeatured), ct);
+        cache is null ? reader.ReadAsync(request.TenantId, Math.Clamp(request.FeaturedLimit, 0, MaxFeatured), ct)
+            : cache.ReadAsync(request.TenantId.ToString("N"), "public-landing", new { request.TenantId, Limit = Math.Clamp(request.FeaturedLimit, 0, MaxFeatured) }, 30,
+                token => reader.ReadAsync(request.TenantId, Math.Clamp(request.FeaturedLimit, 0, MaxFeatured), token), ct);
 }

@@ -57,3 +57,9 @@ QR danh thiếp: POST `/b2b-networking/api/b2b/business-cards/resolve` chỉ nh�
 - RegistrationInput thêm `industryIds` tùy chọn, tối đa 20 UUID khác nhau và khác UUID rỗng. Client cũ không gửi thì giữ ngành hiện có khi sửa; [] xóa lựa chọn. Chỉ thêm ngành ACTIVE từ danh mục SA. GET registration trả `industries` cùng dữ liệu company để form sửa dùng lại; dữ liệu lưu trực tiếp CompanyIndustry và được giữ khi duyệt. Ngành không hợp lệ trả INVALID_INDUSTRY_SELECTION/INDUSTRY_NOT_ACTIVE.
 - Create/edit registration dùng khóa catalog để tránh danh mục bị thay đổi giữa kiểm tra và lưu. Unique index theo applicant vẫn chặn tạo công ty trùng; không tạo bảng ngành nghề đăng ký riêng. Mọi rào quyền/trạng thái/phiên bản/nộp lại vẫn giữ.
 - Seed thêm public_show_representative=false; chưa chạy lại seed.
+
+## Danh sách SA chờ xét duyệt — 19/10/2026
+
+- GET `/api/admin/business-registrations` khi không truyền `status` chỉ trả `SUBMITTED`, `UNDER_REVIEW`, `NEED_MORE_INFO`. Bộ lọc áp dụng trước khi đếm và phân trang. Bản nháp, hồ sơ đã duyệt và hồ sơ từ chối cũ không nằm trong hàng đợi mặc định.
+- `status` cụ thể vẫn được hỗ trợ để truy vấn/đối soát theo hợp đồng cũ; Web chờ duyệt chỉ cung cấp ba trạng thái đang xử lý. Quyền SA và kiểm tra trạng thái hợp lệ giữ nguyên.
+- Duyệt xong, hồ sơ rời hàng đợi; doanh nghiệp xuất hiện trong danh sách đã xác minh. Hồ sơ, giấy tờ và lịch sử giữ nguyên, xem trong chi tiết doanh nghiệp. Không cần migration DB.

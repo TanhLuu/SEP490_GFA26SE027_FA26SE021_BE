@@ -3,7 +3,8 @@
 A cached answer is reused only while every input it was built from is unchanged, so any document, chunk, source,
 model or package-policy change produces a different fingerprint. Only identities, versions and hashes are read.
 """
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, or_, select, func, literal
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 
 from app.db.base import utc_now
 from app.models import AiContextChunk, AiContextDocument, AiContextSource, AiModel, AiProvider
@@ -16,7 +17,7 @@ def as_text(rows):
     return [{key: str(value) if value is not None else None for key, value in row.items()} for row in rows]
 
 
-async def model_manifest(session, entitlement):
+async def model_manifest(session, entitlement, *, required_kind='CHAT'):
     """Chat models the package may use, with everything that changes their behaviour; None when unpinned."""
     # Legacy/unconfigured model selection has no stable package model policy to cache against.
     if not entitlement.ai_models:
@@ -30,13 +31,13 @@ async def model_manifest(session, entitlement):
         AiModel.model_kind, AiModel.provider_model_name, AiModel.context_window, AiModel.max_output_tokens)
         .join(AiProvider, AiModel.provider_id == AiProvider.id).where(or_(*candidates))
         .order_by(AiProvider.code, AiModel.code))).mappings().all()
-    if not any(row['provider_enabled'] and row['model_enabled'] and row['model_kind'] == 'CHAT' for row in models):
+    if not any(row['provider_enabled'] and row['model_enabled'] and row['model_kind'] == required_kind for row in models):
         raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)
     return dict(models=as_text(models), policy=dict(subscription=str(entitlement.source_subscription_id),
         plan=str(entitlement.source_plan_version_id), models=entitlement.ai_models, tokens=entitlement.ai_token_policy))
 
 
-async def context_manifest(session, tenant_id, source_types, external_source_ids, *, excluded_source_type=None):
+async def context_manifest(session, tenant_id, source_types, external_source_ids, *, excluded_source_type=None, document_level=False):
     """Active, unexpired chunks the retriever may use; None when there are none or too many to fingerprint."""
     metadata = select(AiContextSource.id.label('source_id'), AiContextSource.source_type,
         AiContextSource.external_source_id, AiContextSource.updated_at.label('source_updated'),
@@ -56,8 +57,18 @@ async def context_manifest(session, tenant_id, source_types, external_source_ids
         metadata = metadata.where(AiContextSource.external_source_id.in_(external_source_ids))
     if excluded_source_type:
         metadata = metadata.where(AiContextSource.source_type != excluded_source_type)
-    rows = (await session.execute(metadata.order_by(AiContextSource.id, AiContextDocument.id,
-        AiContextChunk.chunk_index).limit(MAX_MANIFEST_CHUNKS + 1))).mappings().all()
+    if document_level:
+        # Return one row per document, while a chunk edit still changes the aggregate hash.
+        # A 50 x 100-page library no longer loses its cache at 4096 individual chunks.
+        columns = [column for column in metadata.selected_columns if column.key not in {"chunk_id", "chunk_index", "chunk_hash"}]
+        metadata = metadata.with_only_columns(*columns, func.count(AiContextChunk.id).label("chunk_count"),
+            func.md5(func.string_agg(AiContextChunk.content_sha256, aggregate_order_by(literal(""),
+                AiContextChunk.chunk_index))).label("chunks_hash")).group_by(*columns)
+        rows = (await session.execute(metadata.order_by(AiContextSource.id, AiContextDocument.id)
+            .limit(MAX_MANIFEST_CHUNKS + 1))).mappings().all()
+    else:
+        rows = (await session.execute(metadata.order_by(AiContextSource.id, AiContextDocument.id,
+            AiContextChunk.chunk_index).limit(MAX_MANIFEST_CHUNKS + 1))).mappings().all()
     if not rows or len(rows) > MAX_MANIFEST_CHUNKS:
         return None
     return as_text(rows)

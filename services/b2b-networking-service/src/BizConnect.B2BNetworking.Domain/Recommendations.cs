@@ -54,7 +54,7 @@ public abstract class RecommendationSetState
     public static TimeSpan Backoff(int attempts) => TimeSpan.FromMinutes(Math.Min(60, 1 << Math.Clamp(attempts + 1, 1, 6)));
 }
 
-public sealed record RecommendedCompany(Guid CompanyId, double LexicalScore, long CandidateSourceVersion, string ScoreKind = "LEXICAL_FTS");
+public sealed record RecommendedCompany(Guid CompanyId, double LexicalScore, long CandidateSourceVersion, string ScoreKind = "LEXICAL_FTS", Guid? MatchedPostId = null, long? MatchedPostVersion = null);
 
 /// <summary>Recommendations for one Business Need inside one association scope (BusinessNeedScope).</summary>
 public sealed class NeedRecommendationSet : RecommendationSetState
@@ -75,8 +75,8 @@ public sealed class NeedRecommendationSet : RecommendationSetState
     public void Complete(long subjectVersion, string candidateSetVersion, Guid? runId,
         IReadOnlyList<RecommendedCompany> companies, DateTimeOffset now)
     {
-        RecommendationItems.Replace(Items, companies, x => x.CompanyId, (x, c) => x.Update(c.LexicalScore, c.CandidateSourceVersion, c.ScoreKind),
-            c => new NeedRecommendationItem(BusinessNeedId, TenantId, c.CompanyId, c.LexicalScore, c.CandidateSourceVersion, c.ScoreKind));
+        RecommendationItems.Replace(Items, companies, x => x.CompanyId, (x, c) => x.Update(c.LexicalScore, c.CandidateSourceVersion, c.ScoreKind, c.MatchedPostId, c.MatchedPostVersion),
+            c => new NeedRecommendationItem(BusinessNeedId, TenantId, c.CompanyId, c.LexicalScore, c.CandidateSourceVersion, c.ScoreKind, c.MatchedPostId, c.MatchedPostVersion));
         Succeed(subjectVersion, candidateSetVersion, runId, now);
     }
 }
@@ -84,9 +84,9 @@ public sealed class NeedRecommendationSet : RecommendationSetState
 public sealed class NeedRecommendationItem
 {
     private NeedRecommendationItem() { }
-    internal NeedRecommendationItem(Guid businessNeedId, Guid tenantId, Guid companyId, double score, long sourceVersion, string scoreKind = "LEXICAL_FTS")
+    internal NeedRecommendationItem(Guid businessNeedId, Guid tenantId, Guid companyId, double score, long sourceVersion, string scoreKind = "LEXICAL_FTS", Guid? matchedPostId = null, long? matchedPostVersion = null)
     {
-        BusinessNeedId = businessNeedId; TenantId = tenantId; CompanyId = companyId; Update(score, sourceVersion, scoreKind);
+        BusinessNeedId = businessNeedId; TenantId = tenantId; CompanyId = companyId; Update(score, sourceVersion, scoreKind, matchedPostId, matchedPostVersion);
     }
     public Guid BusinessNeedId { get; private set; }
     public Guid TenantId { get; private set; }
@@ -94,7 +94,9 @@ public sealed class NeedRecommendationItem
     public string ScoreKind { get; private set; } = "LEXICAL_FTS";
     public double LexicalScore { get; private set; }
     public long CandidateSourceVersion { get; private set; }
-    internal void Update(double score, long sourceVersion, string scoreKind = "LEXICAL_FTS") { if (scoreKind is not ("LEXICAL_FTS" or "EMBEDDING_COSINE")) throw new ArgumentException("Invalid recommendation score kind."); ScoreKind = scoreKind; LexicalScore = score; CandidateSourceVersion = sourceVersion; }
+    public Guid? MatchedPostId { get; private set; }
+    public long? MatchedPostVersion { get; private set; }
+    internal void Update(double score, long sourceVersion, string scoreKind = "LEXICAL_FTS", Guid? matchedPostId = null, long? matchedPostVersion = null) { if (scoreKind is not ("LEXICAL_FTS" or "EMBEDDING_COSINE")) throw new ArgumentException("Invalid recommendation score kind."); MatchedPostId = matchedPostId; MatchedPostVersion = matchedPostVersion; ScoreKind = scoreKind; LexicalScore = score; CandidateSourceVersion = sourceVersion; }
 }
 
 /// <summary>

@@ -17,7 +17,6 @@ public static class DependencyInjection
         services.AddScoped<Voting.VotingAccess>();
         services.AddScoped<Events.EventAccess>();
         services.AddScoped<Events.EventDraftCreator>();
-        services.TryAddScoped<External.IAiEventPlanningClient, External.UnavailableAiEventPlanningClient>();
         services.AddScoped<Events.EventFeeInboxProcessor>();
         services.AddScoped<CheckIn.AttendanceRecorder>();
         services.AddScoped<CheckIn.CheckInAccess>();

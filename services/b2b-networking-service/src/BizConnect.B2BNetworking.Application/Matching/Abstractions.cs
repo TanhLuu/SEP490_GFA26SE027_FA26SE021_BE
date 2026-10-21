@@ -39,7 +39,7 @@ public sealed record MatchingIndustry(Guid IndustryId, string IndustryName);
 public sealed record MatchingCompany(Guid CompanyId, string DisplayName, string Description, long SourceVersion,
     IReadOnlyList<MatchingIndustry> Industries,
     IReadOnlyList<MatchingPost>? Posts = null);
-public sealed record MatchingPost(Guid BusinessNeedId, string Direction, string Title, string Description, Domain.BusinessNeedTradeDetails? Trade = null, string? UnitName = null);
+public sealed record MatchingPost(Guid BusinessNeedId, string Direction, string Title, string Description, Domain.BusinessNeedTradeDetails? Trade = null, string? UnitName = null, long SourceVersion = 0);
 public sealed record RelatedBusinessPost(Guid BusinessNeedId, string Title, string Direction);
 /// <param name="SubjectVersion">BusinessNeed.Version: changes whenever the post changes.</param>
 public sealed record MatchingSubject(string SubjectType, Guid SubjectId, string Title, string Description,
@@ -57,7 +57,7 @@ public sealed record MatchingContext(Guid TenantId, MatchingSubject Subject, int
     public IReadOnlyList<MatchingCompany> ExcludedCompanies => Excluded ?? [];
 }
 // Application boundary; Infrastructure.Matching.AiB2BMatchingClient maps it to the AI Service internal matching API.
-public sealed record AiCompanyRecommendation(Guid CompanyId, int Rank, double LexicalScore, string? Explanation = null, Guid? RecommendationResultId = null, string ScoreKind = "LEXICAL_FTS");
+public sealed record AiCompanyRecommendation(Guid CompanyId, int Rank, double LexicalScore, string? Explanation = null, Guid? RecommendationResultId = null, string ScoreKind = "LEXICAL_FTS", Guid? MatchedPostId = null, long? MatchedPostVersion = null);
 public sealed record RecommendationExplanationView(string ExplanationText, bool Duplicate);
 public sealed record AiMatchingResult(Guid TenantId, string SubjectType, Guid SubjectId, IReadOnlyList<AiCompanyRecommendation> Items,
     Guid? RecommendationRunId = null);
@@ -78,33 +78,38 @@ public interface IMatchingContextRepository
     /// <summary>Companies a need's owner must not be offered: itself, blocked partners and partners dismissed for this need.</summary>
     Task<IReadOnlySet<Guid>> ExcludedForNeedAsync(Guid owner, Guid need, CancellationToken ct);
 }
+/// <param name="Conditions">Trade terms compared with <paramref name="RelatedPost"/>; kept apart from the relevance score.</param>
 public sealed record CompanyRecommendationView(Guid CompanyId, string DisplayName, string Description,
-    IReadOnlyList<MatchingIndustry> Industries, int Rank, double LexicalScore, string ScoreKind = "LEXICAL_FTS", RelatedBusinessPost? RelatedPost = null);
+    IReadOnlyList<MatchingIndustry> Industries, int Rank, double LexicalScore, string ScoreKind = "LEXICAL_FTS", RelatedBusinessPost? RelatedPost = null,
+    IReadOnlyList<TradeCondition>? Conditions = null);
 public sealed record RecommendationsView(Guid TenantId, string SubjectType, Guid SubjectId, string RankingMethod,
     string ExplanationStatus, IReadOnlyList<CompanyRecommendationView> Items);
 
 /// <summary>Text projected to the AI Service; shared by the AI client and change detection.</summary>
 public static class MatchingText
 {
+    /// <summary>Company header only. Posts are projected separately, so no aggregate text limit drops later posts.</summary>
     public static string Profile(MatchingCompany company)
     {
         var text = new StringBuilder(company.DisplayName);
-        foreach (var post in company.Posts ?? [])
-            text.Append('\n').Append(post.Direction).Append(": ").Append(post.Title).Append('\n').Append(post.Trade?.EvidenceText(post.UnitName)).Append(post.Description);
-        text.Append('\n').Append(company.Description);
-        foreach (var industry in company.Industries) text.Append('\n').Append(industry.IndustryName);
-        return Limit(text.ToString(), 20000);
+        foreach (var industry in company.Industries) text.Append("\nNgành nghề: ").Append(industry.IndustryName);
+        if (!string.IsNullOrWhiteSpace(company.Description)) text.Append("\nGiới thiệu: ").Append(company.Description.Trim());
+        return text.ToString();
     }
+
+    public static string Post(MatchingCompany company, MatchingPost post) =>
+        $"{post.Direction}: {post.Title}\n{Profile(company)}\n{post.Trade?.EvidenceText(post.UnitName, includeLocation: false)}{post.Description}";
 
     public static string Query(MatchingSubject subject)
     {
         var text = new StringBuilder(subject.Title).Append('\n').Append(subject.Classification).Append('\n');
-        text.Append(subject.Trade?.EvidenceText(subject.UnitName)).Append(subject.Description);
+        text.Append(subject.Trade?.EvidenceText(subject.UnitName, includeLocation: false)).Append(subject.Description);
         return Limit(text.ToString(), 8000);
     }
 
     /// <summary>Changes when the company's projected profile text changes.</summary>
-    public static string ProfileVersion(MatchingCompany company) => $"profile5.{company.SourceVersion}.{Hash(Profile(company))[..16]}";
+    public static string ProfileVersion(MatchingCompany company) => $"profile7.{company.SourceVersion}.{Hash(Profile(company) + string.Concat((company.Posts ?? []).OrderBy(x => x.BusinessNeedId)
+            .Select(x => $"\n{x.BusinessNeedId:D}:{x.SourceVersion}:{Post(company, x)}")))[..16]}";
 
     /// <summary>
     /// Identity of everything a subject's ranking depends on besides the subject itself: the association's eligible

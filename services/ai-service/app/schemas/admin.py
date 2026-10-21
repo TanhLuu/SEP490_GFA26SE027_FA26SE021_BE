@@ -1,5 +1,6 @@
 """Operational metadata only; no caller credentials or user-role assertions."""
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
@@ -15,6 +16,20 @@ class AdminBody(BaseModel):
     def safe_text(cls, value):
         if isinstance(value, str) and (not value.strip() or any(ord(c) < 32 or ord(c) == 127 for c in value)):
             raise ValueError("Invalid metadata")
+        return value
+
+
+class TokenResetBody(AdminBody):
+    request_id: UUID
+    actor_account_id: UUID
+    tenant_id: UUID | None = None
+    period_kind: Literal['DAILY', 'MONTHLY', 'BOTH']
+
+    @field_validator('request_id', 'actor_account_id', 'tenant_id')
+    @classmethod
+    def nonempty_id(cls, value):
+        if value is not None and value.int == 0:
+            raise ValueError('Empty identity')
         return value
 
 

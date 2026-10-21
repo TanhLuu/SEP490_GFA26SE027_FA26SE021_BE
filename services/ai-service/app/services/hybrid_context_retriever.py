@@ -1,3 +1,4 @@
+import asyncio
 import time
 from collections import OrderedDict
 
@@ -7,10 +8,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.models import AiContextChunk, AiContextEmbedding
 from app.models.context import ContextVectorType
 from app.schemas.context import ContextHit
-from app.services.context_embeddings import ContextEmbeddings
 from app.services.embeddings import create_embedding_service
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.postgres_context_retriever import PostgresContextRetriever
+from app.services.retrieval_ranking import fuse_hits
+from app.services.assistant_grounding import rank_passages
+from app.services.context_embeddings import ContextEmbeddings
 
 
 class QueryEmbeddingCache:
@@ -43,41 +46,71 @@ class QueryEmbeddingCache:
 
 
 class HybridContextRetriever(PostgresContextRetriever):
-    """Tenant-filtered pgvector search with model-specific lazy indexing for old chunks."""
+    """Association documents use pre-indexed rank fusion; legacy profile callers keep lazy indexing."""
     async def retrieve(self, request):
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.CONTEXT_PERSISTENCE_UNAVAILABLE)
         try:
-            async with self.database.sessions() as session:
-                candidates = (await session.execute(self.statement(request, match_only=False,
-                    limit=self.settings.rag_candidate_pool_size))).mappings().all()
-            if not candidates:
-                return ()
+            association_only = bool(request.source_types) and set(request.source_types) == {self.settings.association_document_source_type}
             embeddings = create_embedding_service(self.database, self.settings)
             cache = QueryEmbeddingCache(self.settings)
-            cached = cache.get(request.tenant_id, request.query)
-            if cached is not None:
-                model, identity, query = cached
+
+            async def lexical():
+                async with self.database.sessions() as session:
+                    return (await session.execute(self.statement(request, match_only=association_only,
+                        limit=self.settings.rag_candidate_pool_size))).mappings().all()
+
+            async def embed_query():
+                # Distributed embedding cache validates the current model policy before reuse.
+                # The older local cache remains only for deployments with Redis disabled.
+                distributed = getattr(self.database, 'redis_cache', None)
+                cached = None if distributed is not None and distributed.enabled else cache.get(request.tenant_id, request.query)
+                return cached if cached is not None else await embeddings.embed_with_model(
+                    request.tenant_id, [request.query], with_identity=True)
+
+            async def embed_if_usable():
+                # Same filters as the search itself: this tenant, allowed documents, active, not expired.
+                # With nothing the question could use, no embedding is requested at all.
+                async with self.database.sessions() as session:
+                    usable = (await session.execute(self.statement(request, match_only=False).with_only_columns(
+                        AiContextChunk.id).order_by(None).limit(1))).mappings().all()
+                return await embed_query() if usable else None
+
+            if association_only:
+                # Keyword search runs alongside the (filtered) query embedding, saving a round trip.
+                candidates, embedded = await asyncio.gather(lexical(), embed_if_usable(), return_exceptions=True)
+                if isinstance(candidates, BaseException):
+                    raise candidates
+                if embedded is None:
+                    return ()
             else:
-                try:
-                    model, identity, query = await embeddings.embed_with_model(request.tenant_id, [request.query], with_identity=True)
-                except ExecutionError as error:
-                    if error.code == ErrorCode.MODEL_NOT_CONFIGURED:
-                        return await super().retrieve(request)
-                    raise
-            async with self.database.sessions() as session:
-                known = set((await session.scalars(select(AiContextEmbedding.chunk_id).where(
-                    AiContextEmbedding.model_id == model, AiContextEmbedding.model_identity == identity, AiContextEmbedding.chunk_id.in_([row["chunk_id"] for row in candidates])))).all())
-            missing = [row for row in candidates if row["chunk_id"] not in known]
-            if missing:
-                # Query and missing chunks are encoded in one call. If failover selects
-                # another model, only vectors belonging to that model can participate.
-                model, identity, batch = await embeddings.embed_with_model(request.tenant_id,
-                    [request.query, *(row["content"] for row in missing)], with_identity=True)
-                query = [batch[0]]
-                await ContextEmbeddings(self.database, self.settings).store(model, identity,
-                    [row["chunk_id"] for row in missing], batch[1:])
-            cache.put(request.tenant_id, request.query, model, identity, query[0])
+                candidates, embedded = await lexical(), None
+                if not candidates:
+                    return ()
+            try:
+                if embedded is None:
+                    embedded = await embed_query()
+                elif isinstance(embedded, BaseException):
+                    raise embedded
+                model, identity, query = embedded
+            except ExecutionError as error:
+                if error.code == ErrorCode.MODEL_NOT_CONFIGURED:
+                    return await super().retrieve(request)
+                raise
+            if not association_only:
+                async with self.database.sessions() as session:
+                    known = set((await session.scalars(select(AiContextEmbedding.chunk_id).where(
+                        AiContextEmbedding.model_id == model, AiContextEmbedding.model_identity == identity,
+                        AiContextEmbedding.chunk_id.in_([row["chunk_id"] for row in candidates])))).all())
+                missing = [row for row in candidates if row["chunk_id"] not in known]
+                if missing:
+                    model, identity, batch = await embeddings.embed_with_model(request.tenant_id,
+                        [request.query, *(row["content"] for row in missing)], with_identity=True)
+                    query = [batch[0]]
+                    await ContextEmbeddings(self.database, self.settings).store(model, identity,
+                        [row["chunk_id"] for row in missing], batch[1:])
+            if getattr(self.database, 'redis_cache', None) is None or not self.database.redis_cache.enabled:
+                cache.put(request.tenant_id, request.query, model, identity, query[0])
             # pgvector cosine distance is a scalar, not another vector. Declare
             # its SQL type so arithmetic/threshold binds do not use vector encoding.
             distance = AiContextEmbedding.embedding.op("<=>", return_type=Float())(cast(query[0], ContextVectorType()))
@@ -87,9 +120,13 @@ class HybridContextRetriever(PostgresContextRetriever):
                 AiContextEmbedding, AiContextEmbedding.chunk_id == AiContextChunk.id).where(
                 AiContextEmbedding.model_id == model, AiContextEmbedding.model_identity == identity, func.vector_dims(AiContextEmbedding.embedding) == len(query[0]),
                 1 - distance >= self.settings.rag_semantic_min_score).order_by(distance,
-                AiContextChunk.document_id, AiContextChunk.chunk_index).limit(request.top_k or self.settings.rag_default_top_k)
+                AiContextChunk.document_id, AiContextChunk.chunk_index).limit(self.settings.rag_candidate_pool_size)
             async with self.database.sessions() as session:
                 rows = (await session.execute(statement)).mappings().all()
-                return tuple(ContextHit(**row) for row in rows)
+                if not association_only:
+                    return tuple(ContextHit(**row) for row in rows[:request.top_k or self.settings.rag_default_top_k])
+                pool = fuse_hits(tuple(ContextHit(**row) for row in candidates),
+                    tuple(ContextHit(**row) for row in rows), 2 * self.settings.rag_candidate_pool_size)
+                return rank_passages(pool, request.query, request.top_k or self.settings.rag_default_top_k)
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.CONTEXT_PERSISTENCE_UNAVAILABLE) from None

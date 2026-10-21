@@ -12,7 +12,7 @@ public sealed class DocumentTypeInput
     public bool? IsRequired { get; init; }
     [Range(0, long.MaxValue)] public long? Version { get; init; }
 }
-public sealed class DocumentTypeCatalogService(ICompanyStore store, IBusinessActor actor)
+public sealed class DocumentTypeCatalogService(ICompanyStore store, IBusinessActor actor, BizConnect.Caching.IReadCache? cache = null)
 {
     public static readonly Guid LockId = Guid.Parse("b836c745-9d49-4a54-8578-02f5d1ad0000");
     public async Task<MembershipPage<RegistrationDocumentType>> ListAsync(string? search, ActiveStatus? status, int page, int size, CancellationToken ct)
@@ -21,8 +21,9 @@ public sealed class DocumentTypeCatalogService(ICompanyStore store, IBusinessAct
         Rules.Require(search is null || search.Length <= 200, 400, "INVALID_SEARCH");
         Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
         var term = search?.Trim().ToLowerInvariant() ?? "";
-        return await store.PageAsync<RegistrationDocumentType>(x => (status == null || x.Status == status) &&
-            (term == "" || x.Name.ToLower().Contains(term) || x.Code.ToLower().Contains(term)), x => x.DocumentTypeId, page, size, ct);
+        Task<MembershipPage<RegistrationDocumentType>> Source(CancellationToken token) => store.PageAsync<RegistrationDocumentType>(x => (status == null || x.Status == status) &&
+            (term == "" || x.Name.ToLower().Contains(term) || x.Code.ToLower().Contains(term)), x => x.DocumentTypeId, page, size, token);
+        return cache is null ? await Source(ct) : await cache.ReadAsync("platform", "document-types", new { term, status, page, size }, 120, Source, ct);
     }
     public async Task<RegistrationDocumentType> SaveAsync(Guid? id, DocumentTypeInput input, CancellationToken ct)
     {

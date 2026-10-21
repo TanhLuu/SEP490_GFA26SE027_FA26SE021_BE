@@ -25,13 +25,13 @@ public sealed class RecommendationTests
 
         // 1. A newly eligible need/opportunity gets a pending list; reads never call AI.
         var sweep = await Sweep(f);
-        Assert.Equal(1, sweep.Created);
+        Assert.Equal(3, sweep.Created); // the buyer and two opposing seller posts each have their own list
         var pending = await NeedView(owner, s);
         Assert.Equal("PENDING", pending.Status); Assert.True(pending.Refreshing); Assert.Empty(pending.Items);
         Assert.Empty(f.Matching.Captured);
 
         // 2. Background refresh ranks association members; the owner is projected but excluded.
-        Assert.Equal(1, await RefreshDue(f, clock));
+        Assert.Equal(1, await RefreshDue(f, clock, s.Need.BusinessNeedId));
         var needContext = Assert.Single(f.Matching.Captured, x => x.Subject.SubjectType == "NEED");
         Assert.Equal(new[] { s.Alpha, s.Beta }.Order(), needContext.Candidates.Select(x => x.CompanyId).Order());
         Assert.Equal([s.Owner], needContext.ExcludedCompanies.Select(x => x.CompanyId));
@@ -53,7 +53,7 @@ public sealed class RecommendationTests
         Assert.Equal(1, (await Sweep(f)).MarkedDirty);
         var refreshing = await NeedView(owner, s);
         Assert.True(refreshing.Refreshing); Assert.Equal(2, refreshing.Items.Count);
-        f.Matching.Captured.Clear(); Assert.Equal(1, await RefreshDue(f, clock));
+        f.Matching.Captured.Clear(); Assert.Equal(1, await RefreshDue(f, clock, s.Need.BusinessNeedId));
         Assert.Contains("Alpha renamed", (await NeedView(owner, s)).Items.Select(x => x.DisplayName));
         Assert.Single(f.RecommendationPushes.Pushes);                                           // known partners are not re-announced
         Assert.Equal(0, (await NewCount(owner, s)).NewCount);
@@ -61,7 +61,8 @@ public sealed class RecommendationTests
         // A new member that matches is announced once and counted as new.
         var gamma = Guid.NewGuid(); var gammaMembership = Guid.NewGuid();
         await f.SendAsync(FoundationFactory.Company(gamma, "Gamma")); await f.SendAsync(FoundationFactory.Membership(s.Tenant, gamma, gammaMembership));
-        await Sweep(f); await RefreshDue(f, clock);
+        await Offer(f, s.Tenant, gamma, clock);
+        await Sweep(f); await RefreshDue(f, clock, s.Need.BusinessNeedId);
         Assert.Equal((s.Owner, s.Need.BusinessNeedId, s.Tenant, 1), f.RecommendationPushes.Pushes[^1]);
         Assert.Equal(1, (await NewCount(owner, s)).NewCount);
         Assert.True(Assert.Single((await NeedView(owner, s)).Items, x => x.CompanyId == gamma).IsNew);
@@ -78,42 +79,42 @@ public sealed class RecommendationTests
         });
         Assert.DoesNotContain(s.Alpha, (await NeedView(owner, s)).Items.Select(x => x.CompanyId));
         Assert.True((await Sweep(f)).MarkedDirty >= 1);
-        f.Matching.Captured.Clear(); await RefreshDue(f, clock);
+        f.Matching.Captured.Clear(); await RefreshDue(f, clock, s.Need.BusinessNeedId);
         var afterBlock = Assert.Single(f.Matching.Captured, x => x.Subject.SubjectType == "NEED");
         Assert.Contains(s.Alpha, afterBlock.ExcludedCompanies.Select(x => x.CompanyId));
         Assert.DoesNotContain(s.Beta, afterBlock.Candidates.Concat(afterBlock.ExcludedCompanies).Select(x => x.CompanyId));
         await f.InspectAsync(async db => { await db.Connections.ExecuteDeleteAsync(); });
         await f.SendAsync(FoundationFactory.Membership(s.Tenant, s.Beta, s.BetaMembership, version: 3, status: "ACTIVE"));
-        await Sweep(f); await RefreshDue(f, clock);
+        await Sweep(f); await RefreshDue(f, clock, s.Need.BusinessNeedId);
         Assert.Equal(2, (await NeedView(owner, s)).Items.Count(x => x.CompanyId != gamma));
 
         // 5. Dismissing a partner hides it and refills the list without it; restoring brings it back.
         using (var dismissed = await owner.PutAsync($"{NeedPath(s)}/{s.Alpha}/dismissal", null)) Assert.Equal(HttpStatusCode.NoContent, dismissed.StatusCode);
         var withoutAlpha = await NeedView(owner, s);
         Assert.True(withoutAlpha.Refreshing); Assert.DoesNotContain(s.Alpha, withoutAlpha.Items.Select(x => x.CompanyId));
-        f.Matching.Captured.Clear(); await RefreshDue(f, clock);
+        f.Matching.Captured.Clear(); await RefreshDue(f, clock, s.Need.BusinessNeedId);
         Assert.Contains(s.Alpha, Assert.Single(f.Matching.Captured).ExcludedCompanies.Select(x => x.CompanyId));
         using (var restored = await owner.DeleteAsync($"{NeedPath(s)}/{s.Alpha}/dismissal")) Assert.Equal(HttpStatusCode.NoContent, restored.StatusCode);
-        await RefreshDue(f, clock);
+        await RefreshDue(f, clock, s.Need.BusinessNeedId);
         Assert.Contains(s.Alpha, (await NeedView(owner, s)).Items.Select(x => x.CompanyId));
         using (var foreign = await owner.PutAsync($"{NeedPath(s)}/{Guid.NewGuid()}/dismissal", null)) Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
 
         // 6. AI failure keeps the previous list, reports the error and backs off.
         f.Matching.Fail = true;
         await f.SendAsync(FoundationFactory.Company(s.Beta, "Beta renamed", version: 2)); await Sweep(f);
-        await RefreshDue(f, clock);
+        await RefreshDue(f, clock, s.Need.BusinessNeedId);
         var failed = await NeedView(owner, s);
         Assert.Equal("AI_MATCHING_UNAVAILABLE", failed.LastErrorCode); Assert.True(failed.Refreshing); Assert.Equal(2, failed.Items.Count(x => x.CompanyId != gamma));
-        f.Matching.Captured.Clear(); Assert.Equal(0, await RefreshDue(f, clock));                // still backing off
+        f.Matching.Captured.Clear(); Assert.Equal(0, await RefreshDue(f, clock, s.Need.BusinessNeedId));                // still backing off
         f.Matching.Fail = false; clock.UtcNow = clock.UtcNow.AddMinutes(3);
-        Assert.Equal(1, await RefreshDue(f, clock));
+        Assert.Equal(1, await RefreshDue(f, clock, s.Need.BusinessNeedId));
         Assert.Null((await NeedView(owner, s)).LastErrorCode);
 
         // 7. Package disabled: no AI call, previous list kept; enabled again: refreshed.
         f.Packages.Enabled = false; await f.SendAsync(FoundationFactory.Company(s.Beta, "Beta again", version: 3)); await Sweep(f);
-        f.Matching.Captured.Clear(); await RefreshDue(f, clock);
+        f.Matching.Captured.Clear(); await RefreshDue(f, clock, s.Need.BusinessNeedId);
         Assert.Empty(f.Matching.Captured);
-        f.Packages.Enabled = true; clock.UtcNow = clock.UtcNow.AddMinutes(3); await RefreshDue(f, clock);
+        f.Packages.Enabled = true; clock.UtcNow = clock.UtcNow.AddMinutes(3); await RefreshDue(f, clock, s.Need.BusinessNeedId);
         Assert.Equal("READY", (await NeedView(owner, s)).Status); Assert.Null((await NeedView(owner, s)).LastErrorCode);
 
         // 8. A closed need is no longer recommendable: its list is removed and reads say why.
@@ -122,8 +123,8 @@ public sealed class RecommendationTests
             var need = await db.BusinessNeeds.SingleAsync(x => x.BusinessNeedId == s.Need.BusinessNeedId);
             need.Close(need.Version, clock.UtcNow); await db.SaveChangesAsync();
         });
-        await Sweep(f); await RefreshDue(f, clock);
-        await f.InspectAsync(async db => Assert.False(await db.NeedRecommendationSets.AnyAsync()));
+        await Sweep(f); await RefreshDue(f, clock, s.Need.BusinessNeedId);
+        await f.InspectAsync(async db => Assert.False(await db.NeedRecommendationSets.AnyAsync(x => x.BusinessNeedId == s.Need.BusinessNeedId)));
         using var closed = await owner.GetAsync(NeedPath(s) + $"?tenantId={s.Tenant}");
         Assert.Equal(HttpStatusCode.Conflict, closed.StatusCode); Assert.Contains("MATCHING_NEED_NOT_EFFECTIVE", await closed.Content.ReadAsStringAsync());
         Assert.Equal(0, (await Sweep(f)).Created);                                                // not recreated
@@ -167,7 +168,7 @@ public sealed class RecommendationTests
         await using var f = new FoundationFactory(clock, verifiedMatching: true);
         await f.InitializeAsync(); var s = await Seed(f, clock);
         using var owner = Client(f, s.Owner); using var other = Client(f, s.Alpha);
-        await Sweep(f); await RefreshDue(f, clock);
+        await Sweep(f); await RefreshDue(f, clock, s.Need.BusinessNeedId);
         var ready = await NeedView(owner, s);
         var first = ready.Items[0].CompanyId; var unseen = ready.Items[1].CompanyId;
         using (var seen = await owner.PostAsJsonAsync($"{NeedPath(s)}/seen", new { tenantId = s.Tenant, companyIds = new[] { first } }))
@@ -200,7 +201,46 @@ public sealed class RecommendationTests
             [tenant], clock.UtcNow);
         need.Activate(0, clock.UtcNow, 30);
         await f.InspectAsync(async db => { db.BusinessNeeds.Add(need); await db.SaveChangesAsync(); });
+        await Offer(f, tenant, alpha, clock);
+        await Offer(f, tenant, beta, clock);
         return new(owner, tenant, alpha, beta, betaMembership, need);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ChangedOrClosedWinningPostIsHiddenImmediatelyAndQueuedForRefresh(bool close)
+    {
+        var clock = new Clock();
+        await using var f = new FoundationFactory(clock, verifiedMatching: true);
+        await f.InitializeAsync(); var s = await Seed(f, clock);
+        using var owner = Client(f, s.Owner);
+        await Sweep(f); await RefreshDue(f, clock, s.Need.BusinessNeedId);
+        var old = Assert.Single((await NeedView(owner, s)).Items, x => x.CompanyId == s.Beta);
+        var postId = old.RelatedPost!.BusinessNeedId;
+        f.Matching.Captured.Clear();
+        await f.InspectAsync(async db => {
+            var post = await db.BusinessNeeds.Include(x => x.Scopes).SingleAsync(x => x.BusinessNeedId == postId);
+            if (close) post.Close(post.Version, clock.UtcNow);
+            else post.Update(new("Cung cấp ERP bản mới", "Điều kiện giao dịch mới", "SELL"), [s.Tenant], post.Version, clock.UtcNow);
+            await db.SaveChangesAsync();
+        });
+        var pending = await NeedView(owner, s);
+        Assert.DoesNotContain(pending.Items, x => x.CompanyId == s.Beta);
+        Assert.True(pending.Refreshing);
+        Assert.Empty(f.Matching.Captured); // reading only queues the durable worker
+        await RefreshDue(f, clock, s.Need.BusinessNeedId);
+        var refreshed = await NeedView(owner, s);
+        Assert.False(refreshed.Refreshing);
+        if (close) Assert.DoesNotContain(refreshed.Items, x => x.CompanyId == s.Beta);
+        else Assert.Equal("Cung cấp ERP bản mới", Assert.Single(refreshed.Items, x => x.CompanyId == s.Beta).RelatedPost!.Title);
+    }
+
+    private static async Task Offer(FoundationFactory f, Guid tenant, Guid company, Clock clock)
+    {
+        var offer = BusinessNeed.Create(company, Guid.NewGuid(), new("Cung cấp ERP", "Phần mềm kế toán", "SELL"), [tenant], clock.UtcNow);
+        offer.Activate(0, clock.UtcNow, 30);
+        await f.InspectAsync(async db => { db.BusinessNeeds.Add(offer); await db.SaveChangesAsync(); });
     }
 
     private static async Task<RecommendationMaintenance.SweepResult> Sweep(FoundationFactory f)
@@ -209,11 +249,12 @@ public sealed class RecommendationTests
         return await scope.ServiceProvider.GetRequiredService<RecommendationMaintenance>().SweepAsync(default);
     }
 
-    private static async Task<int> RefreshDue(FoundationFactory f, Clock clock)
+    private static async Task<int> RefreshDue(FoundationFactory f, Clock clock, Guid subject)
     {
         IReadOnlyList<RecommendationKey> due;
         using (var scope = f.Services.CreateScope())
             due = await scope.ServiceProvider.GetRequiredService<IRecommendationRepository>().DueAsync(clock.UtcNow, 50, default);
+        due = due.Where(x => x.SubjectId == subject).ToArray(); // exercise the buyer's refresh; seller lists are independent
         foreach (var key in due)
         {
             using var scope = f.Services.CreateScope();

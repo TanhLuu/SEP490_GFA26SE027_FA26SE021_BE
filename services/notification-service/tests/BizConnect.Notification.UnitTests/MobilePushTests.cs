@@ -66,13 +66,38 @@ public sealed class MobilePushTests
     }
 
     [Theory]
+    [InlineData("B2B_MESSAGE", PushChannels.Messages)]
+    [InlineData("B2B_CONNECTION_UPDATED", PushChannels.Connections)]
+    [InlineData("B2B_INTRODUCTION", PushChannels.Connections)]
+    [InlineData("B2B_MEETING_UPDATED", PushChannels.Meetings)]
+    [InlineData("MEMBERSHIP_RENEWAL_DUE", PushChannels.Membership)]
+    [InlineData("ARTICLE_PUBLISHED", PushChannels.Community)]
+    [InlineData("SUPPORT_UPDATED", PushChannels.General)]
+    [InlineData(null, PushChannels.General)]
+    public void Each_kind_of_notification_has_its_own_Android_channel(string? topic, string channel) =>
+        Assert.Equal(channel, MobilePushRules.ChannelFor(topic));
+
+    [Fact]
+    public void Push_repeats_the_in_app_wording_and_falls_back_when_it_is_missing()
+    {
+        var content = MobilePushRules.Content("B2B_MESSAGE", " Bạn có tin nhắn giao thương mới ", "Mở mục Giao thương để xem.");
+        Assert.Equal(new PushContent("Bạn có tin nhắn giao thương mới", "Mở mục Giao thương để xem.", PushChannels.Messages), content);
+        var empty = MobilePushRules.Content("SUPPORT_UPDATED", null, "  ");
+        Assert.Equal(MobilePushRules.FallbackTitle, empty.Title);
+        Assert.Equal(MobilePushRules.FallbackBody, empty.Body);
+        var longBody = MobilePushRules.Content(null, "T", new string('a', 400));
+        Assert.Equal(240, longBody.Body.Length);
+        Assert.EndsWith("…", longBody.Body);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Missing_configuration_never_calls_Firebase_or_fails_application_startup(bool enabled)
     {
         await using var services = new ServiceCollection().AddSingleton<IFcmRuntimeConfigurationSource>(new Configuration(enabled)).BuildServiceProvider();
         using var transport = new FirebaseMobilePushTransport(services.GetRequiredService<IServiceScopeFactory>());
-        var result = await transport.SendAsync(Fid, Guid.NewGuid(), TimeSpan.FromMinutes(1), default);
+        var result = await transport.SendAsync(Fid, Guid.NewGuid(), MobilePushRules.Content("B2B_MESSAGE", "T", "B"), TimeSpan.FromMinutes(1), default);
         Assert.Equal(PushSendStatus.Retry, result.Status);
         Assert.Equal(enabled ? "FCM_NOT_CONFIGURED_OR_UNAVAILABLE" : "FCM_DISABLED", result.Code);
     }

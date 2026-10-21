@@ -30,7 +30,7 @@ public sealed record RecommendationKey(string SubjectType, Guid SubjectId, Guid 
 }
 
 public sealed record StoredRecommendationSet(DateTimeOffset? DirtySince, string? LastErrorCode, DateTimeOffset? GeneratedAt,
-    IReadOnlyList<RecommendedCompany> Items);
+    IReadOnlyList<RecommendedCompany> Items, long? SubjectVersion = null);
 
 /// <summary>Stored versions of one list plus the current state of its subject, for change detection.</summary>
 public sealed record RecommendationSetVersions(RecommendationKey Key, bool Dirty, long? SubjectVersion, string? CandidateSetVersion,
@@ -85,7 +85,8 @@ public interface IRecommendationNotifier
 /// <param name="IsNew">Recommended for the need and not yet seen by the owner (need lists only).</param>
 public sealed record StoredCompanyRecommendationView(Guid CompanyId, string DisplayName, string Description,
     IReadOnlyList<MatchingIndustry> Industries, int Rank, double LexicalScore,
-    DateTimeOffset? FirstRecommendedAt, bool IsNew, string ScoreKind = "LEXICAL_FTS", RelatedBusinessPost? RelatedPost = null);
+    DateTimeOffset? FirstRecommendedAt, bool IsNew, string ScoreKind = "LEXICAL_FTS", RelatedBusinessPost? RelatedPost = null,
+    IReadOnlyList<TradeCondition>? Conditions = null);
 
 /// <param name="Status">READY when a list has been generated, PENDING while the first run is outstanding.</param>
 /// <param name="Refreshing">A newer list is being computed (the subject or association members changed).</param>

@@ -15,12 +15,14 @@ public sealed record AiAnswerView(Guid? ExecutionId, string Status, string? Cont
     int? InputTokens, int? OutputTokens, int? TotalTokens, int? RetrievedChunkCount,
     IReadOnlyList<AiCitationView>? Citations = null, string? Disclaimer = null, bool NoEvidence = false);
 public enum AiAssistantOperation { Create, Answer, Deactivate }
-/// <summary>Receives answer text as the model writes it. Pieces are unvalidated; the returned answer replaces them.</summary>
+// Internal only. Created AFTER OwnerAsync and active membership checks, never HTTP input.
+public sealed record AiAssistantOwnerScope(Guid CompanyId);
+/// <summary>Receives validated answer text from AI. The returned final answer remains authoritative.</summary>
 public delegate Task AiAnswerDeltaSink(string text, CancellationToken ct);
 public interface IAiAssistantClient
 {
     Task<object> SendAsync(AiAssistantOperation operation, Guid tenant, Guid actor, Guid? conversation,
-        AiAssistantInput? input, CancellationToken ct, AiAnswerDeltaSink? onDelta = null);
+        AiAssistantInput? input, CancellationToken ct, AiAnswerDeltaSink? onDelta = null, AiAssistantOwnerScope? ownerScope = null);
 }
 public sealed record AiAssistantCommand(AiAssistantOperation Operation, Guid TenantId, Guid CompanyId,
     Guid? ConversationId, AiAssistantInput? Input, AiAnswerDeltaSink? OnDelta = null) : IRequest<object>;
@@ -60,7 +62,8 @@ public sealed class AiAssistantHandler(IBusinessActor actor, ICompanyStore store
         try
         {
             var answer = await client.SendAsync(command.Operation, command.TenantId, actor.AccountId,
-                command.ConversationId, command.Input, ct, command.Operation == AiAssistantOperation.Answer ? command.OnDelta : null);
+                command.ConversationId, command.Input, ct, command.Operation == AiAssistantOperation.Answer ? command.OnDelta : null,
+                command.Operation == AiAssistantOperation.Answer ? new AiAssistantOwnerScope(company) : null);
             if (reservation is not null && answer is AiAnswerView result && (result.Status is "FAILED" or "CANCELLED" || result.NoEvidence))
                 await benefits!.ReleaseAsync(reservation! with { IdempotencyKey = "release:" + decision!.ConsumptionId!.Value.ToString("N") }, CancellationToken.None);
             return answer;

@@ -1,3 +1,4 @@
+using BizConnect.Caching;
 using BizConnect.Notification.Application;
 using BizConnect.Notification.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -9,6 +10,7 @@ using Microsoft.OpenApi.Models;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddBizConnectRedis();
 
 builder.Services.AddGrpc();
 
@@ -76,6 +78,15 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 
+builder.Services.AddBizConnectRedisBackplane(builder.Configuration, builder.Environment.EnvironmentName, "notifications");
+builder.Services.AddSingleton<RedisRateSelector>(_ => context =>
+{
+    var policy = context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName;
+    var caller = context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "unauthenticated";
+    return policy switch {
+        EmailConfigurationTestRateLimit.Policy => new(policy, caller, EmailConfigurationTestRateLimit.PermitLimit, 60),
+        MobilePushRateLimit.Policy => new(policy, caller, MobilePushRateLimit.PermitLimit, 60), _ => null };
+});
 var app = builder.Build();
 
 app.UseExceptionHandler();
@@ -95,6 +106,7 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseBizConnectRedis();
 app.UseRateLimiter();
 app.MapControllers();
 app.MapHub<BizConnect.Notification.API.Realtime.NotificationsHub>(IamNotificationIdentity.NotificationsHubPath,

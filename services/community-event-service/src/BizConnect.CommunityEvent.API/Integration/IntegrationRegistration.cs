@@ -1,7 +1,6 @@
 using BizConnect.CommunityEvent.Application.Content;
 using BizConnect.CommunityEvent.Application.Surveys;
 using BizConnect.CommunityEvent.Application.Events;
-using BizConnect.CommunityEvent.Application.External;
 using BizConnect.CommunityEvent.Application.Voting;
 
 namespace BizConnect.CommunityEvent.API.Integration;
@@ -28,10 +27,6 @@ public static class IntegrationRegistration
         services.AddScoped<IVotingFeatureGate, PlatformVotingClient>();
         services.AddScoped<IEventQuotaPolicy, PlatformEventQuotaClient>();
         services.AddSingleton<BizConnect.CommunityEvent.Application.CheckIn.IVenueCodeKey, ConfiguredVenueCodeKey>();
-        services.AddHttpClient<AiEventPlanningClient>(http => http.Timeout = TimeSpan.FromSeconds(60))
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
-            .RedactLoggedHeaders(["Authorization", "Idempotency-Key"]);
-        services.AddScoped<IAiEventPlanningClient>(sp => sp.GetRequiredService<AiEventPlanningClient>());
         // "Event published" → in-app notifications for member Business Owners (Company lookup + Notification).
         services.AddHttpClient(nameof(EventAnnouncementDispatcher), http => http.Timeout = TimeSpan.FromSeconds(15))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })

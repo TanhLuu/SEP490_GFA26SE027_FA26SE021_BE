@@ -1,7 +1,8 @@
 # Build context: repository root.
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /source
-COPY Directory.Build.props ./
+COPY Directory.Build.props Directory.Build.targets ./
+COPY building-blocks/ building-blocks/
 COPY services/notification-service/ services/notification-service/
 RUN dotnet restore services/notification-service/BizConnect.Notification.sln
 RUN dotnet publish services/notification-service/src/BizConnect.Notification.API/BizConnect.Notification.API.csproj -c Release --no-restore -o /app/publish /p:UseAppHost=false

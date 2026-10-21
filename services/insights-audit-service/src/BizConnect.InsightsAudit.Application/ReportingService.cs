@@ -3,7 +3,7 @@ using BizConnect.InsightsAudit.Domain.Entities;
 using MediatR;
 namespace BizConnect.InsightsAudit.Application;
 public sealed class ReportingService(ICurrentActor actor, IReportingStore store, IInsightsPackagePolicy? packagePolicy = null,
-    IAuditRefresh? auditRefresh = null) :
+    IAuditRefresh? auditRefresh = null, BizConnect.Caching.IReadCache? cache = null) :
     IRequestHandler<SearchAudit,PageResult<AuditEvent>>, IRequestHandler<GetReport,ReportResult>,
     IRequestHandler<GetRisks,PageResult<EngagementRiskProjection>>, IRequestHandler<QueueExport,ExportStatus>,
     IRequestHandler<GetExport,ExportStatus>, IRequestHandler<DownloadExport,ExportDownload>
@@ -34,7 +34,10 @@ public sealed class ReportingService(ICurrentActor actor, IReportingStore store,
         ReportingCatalog.Validate(request.Code,request.Period);
         ReportingRules.Require(request.Code!="PLATFORM" || actor.Role=="SUPER_ADMIN","FORBIDDEN",403);
         ValidateReportScope(request.TenantId, request.Code);
-        return store.ReportAsync(request.TenantId,request.Code,request.Period,ct);
+        return cache is null ? store.ReportAsync(request.TenantId,request.Code,request.Period,ct)
+            : cache.ReadAsync(request.TenantId?.ToString("N") ?? "platform", "reports",
+                new { request.TenantId, request.Code, request.Period }, 30,
+                token => store.ReportAsync(request.TenantId,request.Code,request.Period,token), ct);
     }
     public Task<PageResult<EngagementRiskProjection>> Handle(GetRisks request,CancellationToken ct)
     { Authorize(request.TenantId,"INSIGHTS_REPORT_READ"); ReportingRules.Page(request.Page,request.Size); ReportingRules.Require(request.RiskLevel is null or "LOW" or "MEDIUM" or "HIGH","INVALID_RISK_LEVEL"); return store.RisksAsync(request.TenantId,request.Page,request.Size,ct,request.RiskLevel); }

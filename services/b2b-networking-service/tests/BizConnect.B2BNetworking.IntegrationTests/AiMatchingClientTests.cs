@@ -76,7 +76,7 @@ public sealed class AiMatchingClientTests
         var projected = puts.Select(x => JsonDocument.Parse(x.Body).RootElement).ToArray();
         Assert.Equal(new[] { a, b, c, owner }.Select(x => "b2b:" + x.CompanyId).Order(),
             projected.Select(x => x.GetProperty("external_candidate_id").GetString()).Order());
-        Assert.All(projected, x => Assert.StartsWith("profile5.1.", x.GetProperty("source_version").GetString()));
+        Assert.All(projected, x => Assert.StartsWith("profile7.1.", x.GetProperty("source_version").GetString()));
         Assert.Contains(projected, x => x.GetProperty("profile_text").GetString()!.Contains("Phần mềm kế toán"));
         Assert.Equal(4, store.Rows[tenant].Count);
 
@@ -166,7 +166,7 @@ public sealed class AiMatchingClientTests
         var candidate=Company("Nhà cung cấp","Sản xuất bao bì") with {Posts=[post]};
         var ai=new FakeAi(request=>request.RequestUri!.AbsolutePath.EndsWith("/explain",StringComparison.Ordinal)
             ?new {explanation_text="Bài bán có sản phẩm liên quan đến nhu cầu mua.",duplicate=false}
-            :new {tenant_id=tenant,subject_type="NEED",external_subject_id=Need.ToString("D"),recommendation_run_id=run,recommendations=new[]{new {external_candidate_id="b2b:"+candidate.CompanyId,rank=1,score=0.8,score_kind="LEXICAL_FTS",recommendation_result_id=result}}});
+            :new {tenant_id=tenant,subject_type="NEED",external_subject_id=Need.ToString("D"),recommendation_run_id=run,recommendations=new[]{new {external_candidate_id="b2b:"+candidate.CompanyId,rank=1,score=0.8,score_kind="LEXICAL_FTS",recommendation_result_id=result,matched_post_id=post.BusinessNeedId,matched_post_version=post.SourceVersion}}});
         var client=new AiB2BMatchingClient(new HttpClient(ai),Config(rsa),new MemorySyncStore());
         var matching=Context(tenant,5,[candidate]);
         await client.ExplainAsync(matching,candidate.CompanyId,Guid.NewGuid(),default);
@@ -175,6 +175,10 @@ public sealed class AiMatchingClientTests
         Assert.Equal(explanations[0].Key,explanations[1].Key);Assert.StartsWith("explain:",explanations[0].Key);
         using var body=JsonDocument.Parse(explanations[0].Body);
         Assert.Contains("500 Cái",body.RootElement.GetProperty("matched_post_text").GetString());
+        Assert.Equal(post.BusinessNeedId, body.RootElement.GetProperty("matched_post_id").GetGuid());
+        Assert.Equal(post.SourceVersion, body.RootElement.GetProperty("matched_post_version").GetInt64());
+        using var projection = JsonDocument.Parse(ai.Requests.First(x => x.Method == HttpMethod.Put).Body);
+        Assert.Equal(post.BusinessNeedId, projection.RootElement.GetProperty("posts")[0].GetProperty("external_post_id").GetGuid());
         Assert.Equal(1,ai.Count(HttpMethod.Put));
         await client.ExplainAsync(matching with {Subject=matching.Subject with {Description="Nhu cầu mới",SubjectVersion=2}},candidate.CompanyId,Guid.NewGuid(),default);
         Assert.NotEqual(explanations[0].Key,ai.Requests.Last().Key);

@@ -8,7 +8,6 @@ using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Content;
 using BizConnect.CommunityEvent.Application.Voting;
 using BizConnect.CommunityEvent.Application.Events;
-using BizConnect.CommunityEvent.Application.External;
 using BizConnect.CommunityEvent.Domain.Content;
 using BizConnect.CommunityEvent.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
@@ -35,7 +34,6 @@ internal sealed class ContentTestHost : WebApplicationFactory<Program>
     private readonly bool _useVotingFake;
     private readonly bool _useEventFake;
     private readonly TimeProvider? _clock;
-    private readonly IAiEventPlanningClient? _planning;
     private readonly string? _postgresConnection;
     private readonly IInterceptor[] _postgresInterceptors;
     public TestEventBoundary EventBoundary { get; } = new();
@@ -49,11 +47,10 @@ internal sealed class ContentTestHost : WebApplicationFactory<Program>
     public Guid Account { get; } = Guid.NewGuid();
     public Guid Company { get; } = Guid.NewGuid();
     public ContentTestHost(bool useMembershipFake = true, bool useVotingFake = false, bool useEventFake = false, TimeProvider? clock = null,
-        IAiEventPlanningClient? planning = null, string? postgresConnection = null, params IInterceptor[] postgresInterceptors)
+        string? postgresConnection = null, params IInterceptor[] postgresInterceptors)
     {
         _useMembershipFake = useMembershipFake;
         _clock = clock;
-        _planning = planning;
         _postgresConnection = postgresConnection;
         _postgresInterceptors = postgresInterceptors;
         _useVotingFake = useVotingFake;
@@ -88,11 +85,6 @@ internal sealed class ContentTestHost : WebApplicationFactory<Program>
             services.AddSingleton<IEventQuotaPolicy>(Quota);
             services.RemoveAll<BizConnect.CommunityEvent.Application.Security.ICommunityPackagePolicy>();
             services.AddSingleton<BizConnect.CommunityEvent.Application.Security.ICommunityPackagePolicy>(Packages);
-            if (_planning is not null)
-            {
-                services.RemoveAll<IAiEventPlanningClient>();
-                services.AddSingleton(_planning);
-            }
             if (_clock is not null) { services.RemoveAll<TimeProvider>(); services.AddSingleton(_clock); }
             if (_useEventFake)
             {
@@ -129,7 +121,7 @@ internal sealed class ContentTestHost : WebApplicationFactory<Program>
 
     public HttpClient Client(string role = "ASSOCIATION_ADMIN", Guid? tenant = null, Guid? account = null,
         bool permission = false, string? scope = null, bool surveyPermissions = false, bool votingPermissions = false,
-        bool eventPermissions = false, Guid? company = null, bool checkInPermissions = false, bool planningPermissions = false)
+        bool eventPermissions = false, Guid? company = null, bool checkInPermissions = false)
     {
         var client = CreateClient();
         var claims = new List<Claim>
@@ -166,7 +158,6 @@ internal sealed class ContentTestHost : WebApplicationFactory<Program>
             claims.Add(new("permission", "COMMUNITY_EVENT_CHECKIN"));
             claims.Add(new("permission", "COMMUNITY_EVENT_ATTENDANCE_READ"));
         }
-        if (planningPermissions) claims.Add(new("permission", "COMMUNITY_EVENT_AI_PLAN"));
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Iam.Token(claims));
         return client;
     }
@@ -211,6 +202,9 @@ internal sealed class SqliteContentModelCustomizer(ModelCustomizerDependencies d
     public override void Customize(ModelBuilder modelBuilder, DbContext context)
     {
         base.Customize(modelBuilder, context);
+        // PostgreSQL octet_length(bytea) and SQLite length(blob) both count bytes. Keep the same size guard.
+        modelBuilder.Entity<ArticleFile>().ToTable("article_files", table =>
+            table.HasCheckConstraint("ck_article_file_size", "length(content) BETWEEN 4 AND 10485760"));
         foreach (var entity in modelBuilder.Model.GetEntityTypes())
             foreach (var property in entity.GetProperties())
                 if (property.ClrType == typeof(DateTimeOffset) || property.ClrType == typeof(DateTimeOffset?))

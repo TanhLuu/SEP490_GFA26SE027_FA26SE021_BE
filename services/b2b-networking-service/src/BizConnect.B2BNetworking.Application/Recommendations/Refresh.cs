@@ -19,6 +19,9 @@ public sealed class RecommendationRefresher(IRecommendationRepository store, Mat
             await workflow.SystemNeedAsync(key.SubjectId, key.TenantId, ct);
             return true;
         }
+        // Evidence changed while ranking: preserve the set and retry instead of deleting its state/history.
+        catch (RequestFailure e) when (e.Code == "RECOMMENDATION_CHANGED")
+        { await store.FailAsync(key, e.Code, clock.UtcNow, ct); return true; }
         // Not found, closed, out of scope or owner no longer a member: nothing to recommend.
         catch (RequestFailure e) when (e.Status is >= 400 and < 500) { await store.DeleteAsync(key, ct); return true; }
         catch (RequestFailure e) { await store.FailAsync(key, e.Code, clock.UtcNow, ct); return true; }

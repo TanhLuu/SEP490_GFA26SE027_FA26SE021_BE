@@ -2,9 +2,9 @@ name: Backend Validation
 on:
   push:
     branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final"]
-    paths: ["gateway/**", "services/**", "contracts/**", "Directory.Build.props", ".github/workflows/backend-ci.yml"]
+    paths: ["gateway/**", "services/**", "contracts/**", "building-blocks/**", "Directory.Build.props", "Directory.Build.targets", ".github/workflows/backend-ci.yml"]
   pull_request:
-    paths: ["gateway/**", "services/**", "contracts/**", "Directory.Build.props", ".github/workflows/backend-ci.yml"]
+    paths: ["gateway/**", "services/**", "contracts/**", "building-blocks/**", "Directory.Build.props", "Directory.Build.targets", ".github/workflows/backend-ci.yml"]
   workflow_dispatch:
 
 permissions:

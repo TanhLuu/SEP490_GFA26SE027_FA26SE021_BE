@@ -131,15 +131,15 @@ async def test_conversation_history_limits_idempotency_and_concurrency_workflow(
             assert failure.value.code == ErrorCode.IDEMPOTENCY_CONFLICT
             with pytest.raises(ExecutionError) as failure: await answer(request(message="x"*101))
             assert failure.value.code == ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE
-            for text in ("second", "third", "fourth"):
+            for text in ("còn 2", "còn 3", "còn 4"):
                 await answer(request(message=text))
             payload = provider.calls[-1]["payload"]["messages"]
             assert [m["role"] for m in payload] == ["system","user","user","assistant","user","assistant","user"]
-            assert [m["content"] for m in payload[2:-1:2]] == ["second", "third"]
+            assert [m["content"] for m in payload[2:-1:2]] == ["còn 2", "còn 3"]
             narrow = create_grounded_assistant_service(database, settings.model_copy(update={"conversation_history_max_chars": 12}))
-            result = await answer(request(message="fifth"), narrow)
+            result = await answer(request(message="còn 5"), narrow)
             assert result.history_message_count_used==2
-            assert provider.calls[-1]["payload"]["messages"][2]["content"] == "fourth"
+            assert provider.calls[-1]["payload"]["messages"][2]["content"] == "còn 4"
             tiny = create_grounded_assistant_service(database, settings.model_copy(update={"conversation_history_max_chars": 1}))
             assert (await answer(request(),tiny)).history_message_count_used == 0
             # Combined system/RAG/history/current-message character ceiling.

@@ -5,13 +5,24 @@ using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Business;
 
 public sealed record AssociationKnowledgeOptions(long MaxFileBytes, int MaxDocumentsPerTenant,
-    IReadOnlyList<string> AllowedFileTypes, long RequestOverheadBytes, TimeSpan ProcessingLease, int MaxPages);
+    IReadOnlyList<string> AllowedFileTypes, long RequestOverheadBytes, TimeSpan ProcessingLease, int MaxPages, int CharactersPerPage = 3000);
 public sealed record KnowledgeIngestResult(int ExtractedCharacterCount, int? PageCount, string DetectedFileType);
+public sealed record KnowledgeDocumentView(Guid DocumentId, Guid TenantId, string Title, string OriginalFileName,
+    string? DetectedFileType, int CharacterCount, int? PageCount, int SourceVersion, string Status, string? FailureCode,
+    Guid UploadedBy, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, long Version, bool HasOriginalFile)
+{
+    public static KnowledgeDocumentView From(AssociationKnowledgeDocument x) => new(x.DocumentId, x.TenantId,
+        x.Title, x.OriginalFileName, x.DetectedFileType, x.CharacterCount, x.PageCount, x.SourceVersion, x.Status,
+        x.FailureCode, x.UploadedBy, x.CreatedAt, x.UpdatedAt, x.Version, x.HasOriginalFile);
+}
+public sealed record KnowledgeFileDownload(byte[] Content, string ContentType, string FileName);
 public interface IAiKnowledgeClient
 {
     Task<KnowledgeIngestResult> UploadAsync(Guid tenant, Guid document, int version, string title, string filename,
         string contentType, Stream stream, CancellationToken ct);
     Task SetActiveAsync(Guid tenant, Guid document, int sourceVersion, bool active, CancellationToken ct);
+    /// <summary>Removes every version of the document, with its passages and vectors, from AI. Idempotent.</summary>
+    Task PurgeAsync(Guid tenant, Guid document, CancellationToken ct);
 }
 public sealed class AiPolicyInput
 {
@@ -74,13 +85,28 @@ public sealed class AssociationKnowledgeService(ICompanyStore store, IBusinessAc
     public async Task<object> LimitsAsync(Guid tenant, CancellationToken ct)
     {
         await actor.AssociationAsync(tenant, ct);
-        return new { options.MaxFileBytes, options.MaxDocumentsPerTenant, options.AllowedFileTypes, options.MaxPages };
+        return new { options.MaxFileBytes, options.MaxDocumentsPerTenant, options.AllowedFileTypes, options.MaxPages, options.CharactersPerPage };
     }
-    public async Task<IReadOnlyList<AssociationKnowledgeDocument>> DocumentsAsync(Guid tenant, CancellationToken ct)
+    public async Task<IReadOnlyList<KnowledgeDocumentView>> DocumentsAsync(Guid tenant, CancellationToken ct)
     {
         await actor.AssociationAsync(tenant, ct);
-        return (await store.ListAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant, ct))
+        return (await store.KnowledgeDocumentsAsync(tenant, ct))
             .OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.DocumentId).ToArray();
+    }
+    public async Task<KnowledgeFileDownload> DownloadAsync(Guid tenant, Guid document, CancellationToken ct)
+    {
+        await actor.AssociationAsync(tenant, ct);
+        var row = await store.FindAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant && x.DocumentId == document, ct)
+            ?? throw new BusinessException(404, "KNOWLEDGE_DOCUMENT_NOT_FOUND");
+        var content = row.OriginalFileContent ?? throw new BusinessException(409, "KNOWLEDGE_DOCUMENT_ORIGINAL_UNAVAILABLE");
+        var type = Path.GetExtension(row.OriginalFileName).ToLowerInvariant() switch
+        {
+            ".txt" => "text/plain",
+            ".doc" => "application/msword",
+            ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            _ => "application/octet-stream",
+        };
+        return new(content, type, row.OriginalFileName);
     }
     public void ValidateUpload(string title, string filename, long bytes)
     {
@@ -94,19 +120,32 @@ public sealed class AssociationKnowledgeService(ICompanyStore store, IBusinessAc
         string filename, string contentType, long bytes, Stream stream, CancellationToken ct)
     {
         await actor.AssociationAsync(tenant, ct); ValidateUpload(title, filename, bytes);
+        // Retain the exact bytes, including text encoding and DOCX formatting. Bound the
+        // actual stream too; never rely on a caller-supplied length to allocate/read freely.
+        using var original = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = await stream.ReadAsync(buffer, ct)) > 0)
+        {
+            Rules.Require(original.Length + read <= options.MaxFileBytes, 413, "KNOWLEDGE_DOCUMENT_FILE_TOO_LARGE");
+            await original.WriteAsync(buffer.AsMemory(0, read), ct);
+        }
+        Rules.Require(original.Length == bytes, 400, "KNOWLEDGE_DOCUMENT_INVALID");
+        var originalContent = original.ToArray();
         var pending = await store.SerializedAsync(tenant, async () =>
         {
             var row = document is { } id ? await store.FindAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant && x.DocumentId == id, ct)
                 ?? throw new BusinessException(404, "KNOWLEDGE_DOCUMENT_NOT_FOUND")
                 : new AssociationKnowledgeDocument { DocumentId = Guid.NewGuid(), TenantId = tenant, CreatedAt = clock.GetUtcNow() };
             if (document is not null) Rules.Version(row.Version, version);
+            Rules.Require(!Deleting(row), 409, "KNOWLEDGE_DOCUMENT_DELETING");
             Rules.Require(row.Status != "PROCESSING" || row.UpdatedAt + options.ProcessingLease <= clock.GetUtcNow(),
                 409, "KNOWLEDGE_DOCUMENT_PROCESSING");
-            if (document is null || row.Status is "FAILED" or "INACTIVE")
-                Rules.Require(await store.CountAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant
-                    && (x.Status == "ACTIVE" || x.Status == "PROCESSING"), ct) < options.MaxDocumentsPerTenant,
+            if (document is null)
+                Rules.Require(await store.CountAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant, ct) < options.MaxDocumentsPerTenant,
                     409, "KNOWLEDGE_DOCUMENT_LIMIT_REACHED");
             row.Title = title.Trim(); row.OriginalFileName = filename; row.Status = "PROCESSING";
+            row.OriginalFileContent = originalContent;
             row.SourceVersion = checked(row.SourceVersion + 1); row.FailureCode = null; row.UploadedBy = actor.AccountId;
             row.UpdatedAt = clock.GetUtcNow(); if (document is null) store.Add(row);
             await store.SaveAsync(ct); return row;
@@ -114,7 +153,8 @@ public sealed class AssociationKnowledgeService(ICompanyStore store, IBusinessAc
         var pendingVersion = pending.Version; var sourceVersion = pending.SourceVersion;
         try
         {
-            var result = await client.UploadAsync(tenant, pending.DocumentId, sourceVersion, pending.Title, filename, contentType, stream, ct);
+            using var ingestStream = new MemoryStream(originalContent, writable: false);
+            var result = await client.UploadAsync(tenant, pending.DocumentId, sourceVersion, pending.Title, filename, contentType, ingestStream, ct);
             return await store.SerializedAsync(tenant, async () =>
             {
                 var row = await store.FindAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant && x.DocumentId == pending.DocumentId, ct)
@@ -154,11 +194,8 @@ public sealed class AssociationKnowledgeService(ICompanyStore store, IBusinessAc
             var row = await store.FindAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant && x.DocumentId == document, ct)
                 ?? throw new BusinessException(404, "KNOWLEDGE_DOCUMENT_NOT_FOUND");
             Rules.Version(row.Version, version);
+            Rules.Require(!Deleting(row), 409, "KNOWLEDGE_DOCUMENT_DELETING");
             Rules.Require(row.Status is "ACTIVE" or "INACTIVE" || !active && row.Status == "FAILED", 409, "KNOWLEDGE_DOCUMENT_NOT_READY");
-            if (active && row.Status != "ACTIVE")
-                Rules.Require(await store.CountAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant
-                    && (x.Status == "ACTIVE" || x.Status == "PROCESSING"), ct) < options.MaxDocumentsPerTenant,
-                    409, "KNOWLEDGE_DOCUMENT_LIMIT_REACHED");
             previousStatus = row.Status;
             row.Status = "PROCESSING"; row.UpdatedAt = clock.GetUtcNow(); await store.SaveAsync(ct); return row;
         }, ct);
@@ -183,6 +220,62 @@ public sealed class AssociationKnowledgeService(ICompanyStore store, IBusinessAc
         catch (Exception)
         { await RestoreActivationAsync(tenant, document, sourceVersion, pendingVersion, previousStatus, "AI_DOCUMENT_SYNC_UNAVAILABLE"); throw; }
     }
+    /// <summary>Marks a document being permanently deleted; it is INACTIVE, so it already left the answer sources.</summary>
+    public const string DeletePending = "KNOWLEDGE_DOCUMENT_DELETE_PENDING";
+    /// <summary>AI removal failed: the document stays (INACTIVE) and can only be deleted again.</summary>
+    public const string DeleteIncomplete = "KNOWLEDGE_DOCUMENT_DELETE_INCOMPLETE";
+    private static bool Deleting(AssociationKnowledgeDocument row) => row.FailureCode is DeletePending or DeleteIncomplete;
+
+    /// <summary>Permanently deletes a document: first it leaves the answer sources (INACTIVE), then AI removes every
+    /// version with its passages and vectors, and only then the row and its original file are removed, which frees a
+    /// place in the limit. If AI fails the document stays, marked incomplete, and the deletion can be retried; it is
+    /// never reported deleted while data remains. Conversation messages already written are kept.</summary>
+    public async Task DeleteAsync(Guid tenant, Guid document, long version, CancellationToken ct)
+    {
+        await actor.AssociationAsync(tenant, ct);
+        await store.SerializedAsync(tenant, async () =>
+        {
+            var row = await store.FindAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant && x.DocumentId == document, ct)
+                ?? throw new BusinessException(404, "KNOWLEDGE_DOCUMENT_NOT_FOUND");
+            Rules.Version(row.Version, version);
+            Rules.Require(row.Status != "PROCESSING" || row.UpdatedAt + options.ProcessingLease <= clock.GetUtcNow(),
+                409, "KNOWLEDGE_DOCUMENT_PROCESSING");
+            row.Status = "INACTIVE"; row.FailureCode = DeletePending; row.UpdatedAt = clock.GetUtcNow();
+            await store.SaveAsync(ct); return true;
+        }, ct);
+        try
+        {
+            await client.PurgeAsync(tenant, document, ct);
+        }
+        catch (Exception error) when (error is BusinessException or OperationCanceledException or HttpRequestException)
+        {
+            await store.SerializedAsync(tenant, async () =>
+            {
+                var row = await store.FindAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant && x.DocumentId == document, CancellationToken.None);
+                if (row is not null && Deleting(row))
+                { row.FailureCode = DeleteIncomplete; row.UpdatedAt = clock.GetUtcNow(); await store.SaveAsync(CancellationToken.None); }
+                return true;
+            }, CancellationToken.None);
+            if (error is OperationCanceledException && ct.IsCancellationRequested) throw;
+            throw new BusinessException(503, DeleteIncomplete);
+        }
+        try
+        {
+            await store.SerializedAsync(tenant, async () =>
+            {
+                var row = await store.FindAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant && x.DocumentId == document, CancellationToken.None);
+                if (row is not null && Deleting(row)) { store.Remove(row); await store.SaveAsync(CancellationToken.None); }
+                return true;
+            }, CancellationToken.None);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            // AI already removed the data (and left its tombstone). The row keeps its "delete pending" mark, so the
+            // administrator sees an unfinished deletion and retrying completes it: the AI purge is idempotent.
+            throw new BusinessException(503, DeleteIncomplete);
+        }
+    }
+
     // An unsuccessful activation does not discard a previously indexed document. Keep the last
     // confirmed state so the administrator can reload and retry the same idempotent AI command.
     private Task<bool> RestoreActivationAsync(Guid tenant, Guid document, int sourceVersion, long pendingVersion,

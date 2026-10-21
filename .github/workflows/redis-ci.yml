@@ -1,0 +1,39 @@
+name: Redis integration
+on:
+  push:
+    paths: ["building-blocks/Redis/**", "Directory.Build.targets", "services/ai-service/**", "gateway/**", "deploy/*redis*", ".github/workflows/redis-ci.yml"]
+  pull_request:
+    paths: ["building-blocks/Redis/**", "Directory.Build.targets", "services/ai-service/**", "gateway/**", "deploy/*redis*", ".github/workflows/redis-ci.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cache-boundaries:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: astral-sh/setup-uv@v6
+      - name: Start isolated cache and control Redis
+        shell: bash
+        run: |
+          set -euo pipefail
+          secret_file="$RUNNER_TEMP/redis.env"
+          install -m 600 /dev/null "$secret_file"
+          for key in REDIS_CACHE_PASSWORD REDIS_CONTROL_PASSWORD; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$key=$value" >> "$secret_file"
+          done
+          echo "BIZCONNECT_REDIS_TEST_ENV=$secret_file" >> "$GITHUB_ENV"
+          docker compose -p redis-ci --env-file "$secret_file" -f deploy/docker-compose.redis.yml up -d --wait
+      - name: Python cache boundaries with real Redis
+        working-directory: services/ai-service
+        run: uv run --locked --extra dev --python 3.12 pytest tests/test_redis_cache.py -q
+      - name: .NET cache, invalidation and atomic rate limits with real Redis
+        run: dotnet test gateway/BizConnect.Gateway.sln --filter FullyQualifiedName~RedisInfrastructureTests --configuration Release
+      - name: SignalR delivery across two servers
+        run: dotnet test services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BizConnect.B2BNetworking.IntegrationTests.csproj --filter FullyQualifiedName~RedisBackplaneTests --configuration Release

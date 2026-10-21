@@ -4,14 +4,17 @@ from uuid import UUID
 
 from pydantic import ValidationError
 from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import aliased
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import Settings
 from app.db.base import utc_now
 from app.db.session import Database
-from app.models import AiMatchCandidate
+from app.models import AiMatchCandidate, AiMatchUnit, AiMatchUnitEmbedding
 from app.schemas.matching import CandidateProjectionRequest, CandidateProjectionResult
 from app.services.errors import ErrorCode, ExecutionError
+from app.services.match_units import split_projection
 from app.services.matching_validation import normalize_match_text
 
 
@@ -33,7 +36,14 @@ class CandidateProjectionService:
         if request.external_candidate_id.startswith("cm:"):
             raise ExecutionError(ErrorCode.MATCH_INVALID_INPUT)
         profile = normalize_match_text(request.profile_text, self.settings, profile=True)
-        fingerprint = hashlib.sha256(profile.encode("utf-8")).hexdigest()
+        if request.posts is not None:
+            posts = [post.model_copy(update={"content": normalize_match_text(post.content, self.settings, profile=True)})
+                     for post in request.posts]
+            payload = json.dumps({"profile": profile, "posts": [post.model_dump(mode="json")
+                for post in sorted(posts, key=lambda post: str(post.external_post_id))]}, ensure_ascii=False, sort_keys=True)
+        else:
+            posts, payload = None, profile
+        fingerprint = hashlib.sha256(payload.encode("utf-8")).hexdigest()
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE)
         try:
@@ -50,12 +60,29 @@ class CandidateProjectionService:
                     if existing.profile_sha256 != fingerprint:
                         raise ExecutionError(ErrorCode.MATCH_CANDIDATE_VERSION_CONFLICT)
                     return CandidateProjectionResult(existing.id, fingerprint, True, existing.is_active)
+                previous = (await session.scalars(select(AiMatchCandidate.id).where(*identity, AiMatchCandidate.is_active.is_(True)))).all()
                 await session.execute(update(AiMatchCandidate).where(*identity, AiMatchCandidate.is_active.is_(True)).values(is_active=False, updated_at=utc_now()))
                 candidate = AiMatchCandidate(tenant_id=request.tenant_id, candidate_type=request.candidate_type,
                     external_candidate_id=request.external_candidate_id, source_version=request.source_version,
                     display_name=request.display_name, profile_text=profile, profile_sha256=fingerprint, expires_at=request.expires_at)
                 session.add(candidate)
                 await session.flush()
+                session.add_all([AiMatchUnit(candidate_id=candidate.id, unit_index=index, kind=unit.kind,
+                    direction=unit.direction, external_post_id=unit.external_post_id, post_version=unit.post_version,
+                    content=unit.content, content_sha256=unit.content_sha256)
+                    for index, unit in enumerate(split_projection(profile, posts))])
+                await session.flush()
+                if previous:
+                    # A unit whose text did not change keeps its vectors: a new post does not re-embed the others.
+                    old, new = aliased(AiMatchUnit), aliased(AiMatchUnit)
+                    await session.execute(insert(AiMatchUnitEmbedding).from_select(
+                        ["unit_id", "model_id", "model_identity", "embedding"],
+                        select(new.id, AiMatchUnitEmbedding.model_id, AiMatchUnitEmbedding.model_identity, AiMatchUnitEmbedding.embedding)
+                        .select_from(AiMatchUnitEmbedding).join(old, old.id == AiMatchUnitEmbedding.unit_id)
+                        .join(new, new.content_sha256 == old.content_sha256)
+                        .where(old.candidate_id.in_(previous), new.candidate_id == candidate.id)
+                        .distinct(new.id, AiMatchUnitEmbedding.model_id, AiMatchUnitEmbedding.model_identity),
+                    ).on_conflict_do_nothing(index_elements=["unit_id", "model_id", "model_identity"]))
                 return CandidateProjectionResult(candidate.id, fingerprint)
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE) from None

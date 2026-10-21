@@ -9,7 +9,7 @@ from starlette.exceptions import HTTPException
 
 from app.documents.models import DocumentError
 from app.documents.extractors import docx_declared_pages
-from app.documents.service import enforce_association_pages, extract_document, require_association_type, validate_filename_type
+from app.documents.service import association_extraction_settings, enforce_association_pages, extract_document, require_association_type, validate_filename_type
 from app.schemas.context import ContextIngestionRequest
 from app.services.context_ingestion import ContextIngestionService
 
@@ -69,14 +69,15 @@ async def ingest_uploaded_document(request):
             # Dedicated finite thread limiter: parser work never runs on the
             # event loop; cancellation waits for cleanup (threads cannot kill
             # arbitrary parser CPU). No custom executor or durable job queue.
+            extraction_settings = association_extraction_settings(settings) if association else settings
             document = await anyio.to_thread.run_sync(
-                partial(extract_document, data, upload.filename, upload.content_type, settings),
+                partial(extract_document, data, upload.filename, upload.content_type, extraction_settings),
                 limiter=request.app.state.document_extraction_limiter,
             )
             if association:
                 declared = docx_declared_pages(data) if document.detected_file_type == "DOCX" else None
                 document = enforce_association_pages(document, settings, declared)
-            result = await ContextIngestionService(request.app.state.database, settings).ingest(
+            result = await ContextIngestionService(request.app.state.database, extraction_settings).ingest(
                 command.model_copy(update={"content": document.text}))
             return result, document, command.source_version
         # Context manager closes/unlinks spooled temporary files on all paths.

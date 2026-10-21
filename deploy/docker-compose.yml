@@ -169,13 +169,6 @@ services:
       CompanyMembership__BaseUrl: "${COMMUNITY_COMPANY_BASE_URL:-http://company-membership-service:8080/}"
       CompanyMembership__AllowedAuthority: "${COMMUNITY_COMPANY_AUTHORITY:-company-membership-service:8080}"
       CompanyMembership__AllowLocalHttp: "${COMMUNITY_ALLOW_LOCAL_HTTP:-false}"
-      AiPlanning__BaseUrl: "${COMMUNITY_AI_BASE_URL:-http://ai-service:8080/}"
-      AiPlanning__AllowedAuthority: "${COMMUNITY_AI_AUTHORITY:-ai-service:8080}"
-      AiPlanning__AllowLocalHttp: "${COMMUNITY_ALLOW_LOCAL_HTTP:-false}"
-      AiServiceAuthentication__Issuer: "${COMMUNITY_AI_SERVICE_ISSUER:-}"
-      AiServiceAuthentication__Audience: "${COMMUNITY_AI_SERVICE_AUDIENCE:-}"
-      AiServiceAuthentication__KeyId: "${COMMUNITY_AI_SERVICE_KEY_ID:-}"
-      AiServiceAuthentication__PrivateKeyPem: "${COMMUNITY_AI_SERVICE_PRIVATE_KEY_PEM:-}"
     ports:
       - "5401:8080"
     depends_on:

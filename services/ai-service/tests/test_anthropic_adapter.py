@@ -76,7 +76,7 @@ async def test_complete_requires_key_and_defaults_output_ceiling():
     assert bodies[0]["max_tokens"] == 16000 and "system" not in bodies[0] and "output_config" not in bodies[0]
 
 
-@pytest.mark.parametrize("stop_reason,code", [("refusal", ErrorCode.REJECTED), ("max_tokens", ErrorCode.INVALID_RESPONSE)])
+@pytest.mark.parametrize("stop_reason,code", [("refusal", ErrorCode.REJECTED), ("max_tokens", ErrorCode.OUTPUT_TRUNCATED)])
 async def test_refusal_and_truncation_are_final_failures(stop_reason, code):
     handler = lambda request: httpx2.Response(200, json=message([{"type": "text", "text": "partial"}], stop_reason))
     with pytest.raises(ExecutionError) as failure:
@@ -104,7 +104,7 @@ async def test_empty_text_is_invalid_response():
 
 
 @pytest.mark.parametrize("status,retryable,uncertain", [
-    (400, False, False), (401, True, False), (403, True, False),
+    (400, False, False), (401, False, False), (403, False, False),
     (408, True, True), (429, True, False), (500, True, True), (529, True, True),
 ])
 async def test_http_failures_mark_package_failover(status, retryable, uncertain):

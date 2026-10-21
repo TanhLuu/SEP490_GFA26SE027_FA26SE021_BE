@@ -1,3 +1,4 @@
+using BizConnect.Caching;
 using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Infrastructure;
 using BizConnect.B2BNetworking.API.Errors;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddBizConnectRedis();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -42,6 +44,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.B2BNetworking.API.GrpcServices.GrpcFaultInterceptor>());
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,BizConnect.B2BNetworking.API.Security.InsightsReadAuthentication>("InsightsRead",_=>{});
 builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
+builder.Services.AddBizConnectRedisBackplane(builder.Configuration, builder.Environment.EnvironmentName, "b2b-messages");
 var app = builder.Build();
 
 app.Use(async (context, next) =>
@@ -72,6 +75,7 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseBizConnectRedis();
 app.MapGrpcService<BizConnect.B2BNetworking.API.GrpcServices.GrpcInsightsSyncService>();
 app.MapControllers();
 app.MapHub<BizConnect.B2BNetworking.Infrastructure.Realtime.B2BMessagesHub>("/hubs/b2b-messages",

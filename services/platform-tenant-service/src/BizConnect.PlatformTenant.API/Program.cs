@@ -1,3 +1,4 @@
+using BizConnect.Caching;
 using System.Text.Json.Serialization;
 using BizConnect.PlatformTenant.API.ErrorHandling;
 using BizConnect.PlatformTenant.Application;
@@ -5,6 +6,7 @@ using BizConnect.PlatformTenant.API.Extensions;
 using BizConnect.PlatformTenant.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args.Where(x => x != "--sync-ai-entitlements").ToArray());
+builder.Services.AddBizConnectRedis();
 builder.Services.AddAuditForwarding(builder.Configuration);
 
 builder.Services
@@ -71,6 +73,7 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseBizConnectRedis();
 app.MapControllers();
 app.MapGrpcService<BizConnect.PlatformTenant.API.GrpcServices.GrpcPlatformCapabilityService>();
 app.MapGrpcService<BizConnect.PlatformTenant.API.GrpcServices.GrpcInsightsSyncService>();

@@ -17,7 +17,8 @@ from app.schemas.execution import ExecutionRequest, Message
 from app.models.entitlement import AiEntitlementProjection
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.execution_service import create_execution_service
-from app.services.token_budget import TokenBudget, estimate_input_tokens, lock_tenant, period_windows
+from app.services.token_budget import TokenBudget, lock_tenant, period_windows
+from app.services.token_estimation import fallback_estimate
 from advisory_helpers import configure_provider, rows_json
 from conftest import migrate, test_database_url as database_url
 from controlled_provider import controlled_provider
@@ -133,7 +134,7 @@ async def test_token_budget_reservation_reconciliation_and_period_workflow(monke
             service = create_execution_service(database, settings)
             first = await service.execute(command(tenant,"unlimited",output=None))
             row = await reservation(database, first.execution_id)
-            assert row.reserved_output_tokens == 4096 and row.estimated_input_tokens == estimate_input_tokens(command(tenant).messages)
+            assert row.reserved_output_tokens == 4096 and row.estimated_input_tokens == fallback_estimate(command(tenant).messages)
             assert row.status == "FINALIZED" and row.accounting_source == "ACTUAL_PROVIDER_USAGE" and row.final_accounted_tokens == 12
             assert server.calls[-1]["payload"]["max_tokens"] == row.reserved_output_tokens
             state = await budget.usage(tenant)

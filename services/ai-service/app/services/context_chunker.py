@@ -39,6 +39,110 @@ def normalize_content(content: str, settings: Settings) -> str:
     return normalized
 
 
+_NAMED_HEADING = re.compile(r"^(phần|chương|mục|điều)\s+([0-9]+[a-zđ]?|[ivxlcdm]+)\b", re.IGNORECASE)
+_NUMBERED_HEADING = re.compile(r"^(?:(\d+(?:\.\d+){0,3})|([IVXLCDM]+))[.)]\s+\S")
+_NAMED_LEVELS = {"phần": 0, "chương": 1, "mục": 2, "điều": 3}
+_PATH_LABEL_CHARS = 90
+
+
+def _heading_level(line: str) -> int | None:
+    """Level of a document heading line (Phần > Chương > Mục > Điều > numbered), or None for body text."""
+    named = _NAMED_HEADING.match(line)
+    if named and len(line) <= 300:
+        return _NAMED_LEVELS[named.group(1).casefold()]
+    # Short numbered or all-caps lines are headings; numbered list items read as sentences and stay body text.
+    if len(line) > 100 or line.endswith((".", ";", ",", ":")):
+        return None
+    numbered = _NUMBERED_HEADING.match(line)
+    if numbered:
+        return 1 if numbered.group(2) else 3 + numbered.group(1).count(".")
+    letters = [char for char in line if char.isalpha()]
+    if len(letters) >= 6 and all(char.isupper() for char in letters):
+        return 1
+    return None
+
+
+def _pieces(paragraph: str, budget: int) -> list[str]:
+    """A paragraph as pieces of at most `budget` characters, split between sentences, else between words."""
+    if len(paragraph) <= budget:
+        return [paragraph]
+    pieces, current = [], ""
+    for sentence in re.split(r"(?<=[.!?;:])\s+", paragraph):
+        while len(sentence) > budget:
+            cut = sentence.rfind(" ", budget // 2, budget)
+            cut = cut if cut > 0 else budget
+            if current:
+                pieces.append(current)
+                current = ""
+            pieces.append(sentence[:cut].strip())
+            sentence = sentence[cut:].strip()
+        if current and len(current) + 1 + len(sentence) > budget:
+            pieces.append(current)
+            current = sentence
+        else:
+            current = f"{current} {sentence}".strip()
+    if current:
+        pieces.append(current)
+    return [piece for piece in pieces if piece]
+
+
+def chunk_structured(normalized: str, title: str | None, settings: Settings) -> tuple[Chunk, ...]:
+    """Association documents: chunks never cross a Phần/Chương/Mục/Điều boundary, and each starts with its place in
+    the document ("[Quy chế hội viên › Chương II › Điều 5. Phí hội viên]"), so search, ranking and the model always
+    know which document and article a passage belongs to. Long sections split between paragraphs/sentences."""
+    size, overlap = settings.context_chunk_size_chars, settings.context_chunk_overlap_chars
+    name = " ".join((title or "").split())[:_PATH_LABEL_CHARS]
+    sections, path, body = [], [], []
+    for raw in normalized.split("\n"):
+        line = " ".join(raw.split())
+        if not line:
+            continue
+        level = _heading_level(line)
+        if level is None:
+            body.append(line)
+            continue
+        if path and not body and not _NAMED_HEADING.match(line) and _NAMED_HEADING.fullmatch(path[-1][1]):
+            # "Chương I" followed by its caption line ("QUY ĐỊNH CHUNG") is one heading.
+            path[-1] = (path[-1][0], f"{path[-1][1]}. {line}"[:_PATH_LABEL_CHARS])
+            continue
+        if body:
+            sections.append((tuple(label for _, label in path), body))
+            body = []
+        path = [entry for entry in path if entry[0] < level] + [(level, line[:_PATH_LABEL_CHARS])]
+        if len(line) > _PATH_LABEL_CHARS:
+            body.append(line)
+    if body:
+        sections.append((tuple(label for _, label in path), body))
+    if not sections and path:
+        # A document made only of headings is still searchable by those headings.
+        sections.append(((), [label for _, label in path]))
+
+    chunks = []
+
+    def emit(prefix, text):
+        content = prefix + text
+        if len(chunks) >= 4096:
+            raise ExecutionError(ErrorCode.CONTEXT_INVALID_INPUT)
+        chunks.append(Chunk(content, sha256(content.encode("utf-8")).hexdigest(), len(content), (len(content) + 3) // 4))
+
+    for labels, lines in sections:
+        trail = " › ".join(value for value in (name, *labels) if value)
+        prefix = f"[{trail}]\n" if trail else ""
+        budget = max(400, size - len(prefix))
+        current = ""
+        for paragraph in lines:
+            for piece in _pieces(paragraph, budget):
+                if current and len(current) + 1 + len(piece) > budget:
+                    emit(prefix, current)
+                    # A short tail of the previous chunk keeps a sentence that continues across the split.
+                    tail = current[-overlap:].split(" ", 1)[-1] if overlap else ""
+                    current = tail if tail and len(tail) + 1 + len(piece) <= budget else ""
+                current = f"{current}\n{piece}" if current else piece
+        if current:
+            emit(prefix, current)
+    return tuple(chunks)
+
+
 def chunk_content(normalized: str, settings: Settings) -> tuple[Chunk, ...]:
     chunks, start = [], 0
     size, overlap = settings.context_chunk_size_chars, settings.context_chunk_overlap_chars

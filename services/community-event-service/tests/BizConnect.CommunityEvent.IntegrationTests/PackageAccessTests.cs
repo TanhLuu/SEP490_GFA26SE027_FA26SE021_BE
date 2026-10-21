@@ -41,7 +41,8 @@ public sealed class PackageAccessTests
                 s.AddHttpClient<CommunityPrivateClient>().ConfigurePrimaryHttpMessageHandler(() => upstream);
             });
         };
-        using var client = await host.InitializeAsync(); var route = $"/api/tenants/{host.Tenant}/surveys";
+        // Survey historical reads deliberately bypass the optional package gate; exercise the live events gate.
+        using var client = await host.InitializeAsync(); var route = $"/api/tenants/{host.Tenant}/events";
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(route)).StatusCode);
         foreach (var mode in new[] { "foreign", "expired", "outage" })
         {
@@ -57,12 +58,12 @@ public sealed class PackageAccessTests
         public string Mode { get; set; } = "valid";
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            Assert.Equal($"/api/internal/package-capabilities/tenants/{tenant:D}/SURVEYS", request.RequestUri!.AbsolutePath);
+            Assert.Equal($"/api/internal/package-capabilities/tenants/{tenant:D}/EVENT_CREATION", request.RequestUri!.AbsolutePath);
             Assert.Equal("Bearer", request.Headers.Authorization!.Scheme);
             if (Mode == "outage") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
             var now = DateTimeOffset.UtcNow;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new {
-                tenantId = Mode == "foreign" ? Guid.NewGuid() : tenant, code = "SURVEYS", isEnabled = Mode != "disabled",
+                tenantId = Mode == "foreign" ? Guid.NewGuid() : tenant, code = "EVENT_CREATION", isEnabled = Mode != "disabled",
                 evaluatedAt = now.AddSeconds(-1), validUntil = Mode == "expired" ? now.AddMilliseconds(-500) : now.AddSeconds(5)
             }) });
         }

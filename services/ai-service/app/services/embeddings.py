@@ -1,6 +1,7 @@
 """Bounded embeddings under the package, token and failover policy."""
 import json
 import math
+import hashlib
 from uuid import uuid4
 
 from app.schemas.execution import ExecutionRequest, Message
@@ -36,6 +37,36 @@ class EmbeddingService:
         texts = [value.encode("utf-8")[:byte_budget].decode("utf-8", errors="ignore") for value in texts]
         request = ExecutionRequest(tenant_id=tenant, capability="embedding.generate", correlation_id=str(uuid4()),
             requested_max_output_tokens=1, messages=tuple(Message(role="user", content=value) for value in texts))
+        from app.services.redis_cache import cache_for
+        database = getattr(self.execution, 'database', None)
+        settings = getattr(self.execution, 'settings', None)
+        cache = cache_for(database)
+        ticket, selected = None, None
+        expected_identity = None
+        if cache is not None and cache.usable and settings.query_embedding_cache_seconds > 0:
+            from app.services.entitlement import require_entitlement, require_selected_model
+            async with database.sessions() as session:
+                entitlement = await require_entitlement(session, tenant)
+            selected = await self.execution.selector.select(request, ai_models=entitlement.ai_models)
+            if entitlement.ai_models is not None:
+                require_selected_model(entitlement, selected)
+            expected_identity = hashlib.sha256(json.dumps(dict(model=str(selected.model_id),
+                provider=str(selected.provider_id), name=selected.provider_model_name,
+                endpoint=selected.base_url, adapter=selected.adapter_type), sort_keys=True).encode()).hexdigest()
+            ticket = await cache.ticket(tenant, 'embedding', dict(identity=expected_identity, texts=texts,
+                policy=entitlement.ai_models, subscription=entitlement.source_subscription_id,
+                plan=entitlement.source_plan_version_id))
+            cached = await cache.get(ticket)
+            if isinstance(cached, list) and len(cached) == len(texts):
+                try:
+                    if any(not isinstance(vector, list) or not 1 <= len(vector) <= 8192 or
+                           any(type(x) not in (int, float) or not math.isfinite(x) for x in vector) for vector in cached):
+                        raise ValueError
+                    for vector in cached:
+                        cosine(cached[0], vector)
+                    return (selected.model_id, expected_identity, cached) if with_identity else (selected.model_id, cached)
+                except (ValueError, TypeError, ExecutionError):
+                    pass
         # Derived caches must retain the selected model identity.
         # A batch is encoded by one selected model so vectors have the same space/dimension.
         result = await self.execution.execute(request)
@@ -52,6 +83,8 @@ class EmbeddingService:
                 cosine(vectors[0], vector)
             if result.model_id is None:
                 raise ValueError
+            if cache is not None and selected is not None and result.model_id == selected.model_id and result.embedding_identity == expected_identity:
+                await cache.put(ticket, vectors, settings.query_embedding_cache_seconds)
             if with_identity:
                 if not result.embedding_identity or len(result.embedding_identity) != 64:
                     raise ValueError

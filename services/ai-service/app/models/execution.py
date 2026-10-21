@@ -41,3 +41,6 @@ class AiExecution(IdentityTimestamps, Base):
     output_tokens: Mapped[int | None] = mapped_column(Integer)
     total_tokens: Mapped[int | None] = mapped_column(Integer)
     error_code: Mapped[str | None] = mapped_column(String(64))
+    resolution_kind: Mapped[str | None] = mapped_column(String(16))
+    provider_attempts: Mapped[int | None] = mapped_column(Integer)
+    policy_version: Mapped[int | None] = mapped_column(Integer)

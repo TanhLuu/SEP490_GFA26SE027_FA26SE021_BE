@@ -81,9 +81,9 @@ Máy teammate cần áp dụng migration còn thiếu theo lịch sử DB của 
 |---|---|
 | Company MembershipBenefits:TimeZone | Múi giờ tính tháng, example UTC |
 | Company AssociationKnowledge:MaxFileBytes | Dung lượng file; example 10485760 |
-| Company AssociationKnowledge:MaxDocumentsPerTenant | Số tài liệu ACTIVE/PROCESSING; mặc định 1 |
+| Company AssociationKnowledge:MaxDocumentsPerTenant | Số tài liệu lưu mỗi hiệp hội (mọi trạng thái); hiện đặt 5 |
 | Company AssociationKnowledge:AllowedFileTypes | Danh sách từ config; mặc định .txt,.docx |
-| Company AssociationKnowledge:MaxPages | Tối đa 15 trang theo cấu hình |
+| Company AssociationKnowledge:MaxPages | Trang quy đổi tối đa mỗi tệp; hiện đặt 20, khớp AI_ASSOCIATION_DOCUMENT_MAX_PAGES |
 | Company AssociationKnowledge:RequestOverheadBytes | Budget multipart ngoài file |
 | Company AssociationKnowledge:ProcessingLeaseSeconds | Thời gian giữ thao tác xử lý trước khi cho tải lại |
 | Company AssociationKnowledge:AiTimeoutSeconds | Timeout stream/index AI |

@@ -9,3 +9,5 @@
 
 # Private message content must never enter an image build context
 **/App_Data
+
+**/node_modules
