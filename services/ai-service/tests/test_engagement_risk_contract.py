@@ -47,16 +47,17 @@ def test_explicit_metadata_enters_the_fingerprint():
     assert len(prints) == 4
 
 
-@pytest.mark.parametrize("extra", [
-    {"membership_ends_at": "2025-10-01T07:00:00+07:00"},
-    {"membership_ends_at": "2025-10-01T00:00:00"},
-    {"membership_already_renewed": "true"},
-    {"membership_already_renewed": 1},
-    {"membership_already_renewed": None},
-])
-def test_renewal_fields_are_strict(extra):
-    with pytest.raises(ValidationError):
-        EngagementRiskV2Body.model_validate(payload(**extra))
+def test_renewal_fields_are_strict():
+    invalid_facts = [
+        {"membership_ends_at": "2025-10-01T07:00:00+07:00"},
+        {"membership_ends_at": "2025-10-01T00:00:00"},
+        {"membership_already_renewed": "true"},
+        {"membership_already_renewed": 1},
+        {"membership_already_renewed": None},
+    ]
+    for extra in invalid_facts:
+        with pytest.raises(ValidationError):
+            EngagementRiskV2Body.model_validate(payload(**extra))
 
 
 def test_membership_end_is_normalized_to_utc():

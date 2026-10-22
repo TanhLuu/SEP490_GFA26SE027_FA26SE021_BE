@@ -23,15 +23,16 @@ def settings():
     return Settings(_env_file=None, AI_ASSOCIATION_DOCUMENT_MAX_PAGES=100)
 
 
-@pytest.mark.parametrize("name", ["text.txt", "WORD.DOCX", "legacy.doc"])
-def test_only_supported_association_extensions(name):
-    require_association_type(name)
-
-
-@pytest.mark.parametrize("name", ["scan.pdf", "macro.docm", "book.xls", "text.rtf", "image.png"])
-def test_other_association_formats_remain_blocked(name):
-    with pytest.raises(DocumentError):
+def test_only_supported_association_extensions():
+    for name in ("text.txt", "WORD.DOCX", "legacy.doc", "quy-che.txt", "DIEU-LE.DOCX"):
         require_association_type(name)
+
+
+def test_other_association_formats_remain_blocked():
+    for index, name in enumerate(("scan.pdf", "macro.docm", "book.xls", "text.rtf", "image.png", "dieu-le.pdf", "anh.png", "noext", None)):
+        with pytest.raises(DocumentError) as error:
+            require_association_type(name)
+        assert (error.value.code, error.value.status) == ("AI_DOCUMENT_UNSUPPORTED_TYPE", 415), f"invalid file type {index}"
 
 
 def test_real_txt_100_pages_accepted_and_101st_page_rejected():

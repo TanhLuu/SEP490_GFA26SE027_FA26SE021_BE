@@ -3,15 +3,13 @@ using Xunit;
 namespace BizConnect.IAM.UnitTests;
 public sealed class InputHardeningTests
 {
-    [Theory]
-    [InlineData("abc")]
-    [InlineData("9012345678")]
-    [InlineData("090123456")]
-    [InlineData("09012345678")]
-    [InlineData("+84901234567")]
-    [InlineData("090 1234567")]
-    [InlineData("０９０１２３４５６７")]
-    public void PhoneCannotBypassProfileValidation(string phone) => Assert.Throws<IamException>(() => AccountValidation.Profile("Business owner", phone));
+    [Fact]
+    public void PhoneCannotBypassProfileValidation()
+    {
+        string[] phones = ["abc", "9012345678", "090123456", "09012345678", "+84901234567", "090 1234567", "０９０１２３４５６７"];
+        Assert.Multiple(phones.Select(phone => (Action)(() =>
+            Assert.Throws<IamException>(() => AccountValidation.Profile("Business owner", phone)))).ToArray());
+    }
     [Fact]
     public void PhoneStaysOptionalAndVietnameseNamesStayValid()
     {

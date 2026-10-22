@@ -7,7 +7,7 @@ from docx import Document
 from app.core.config import Settings
 from app.documents.extractors import docx_declared_pages
 from app.documents.models import DocumentError, ExtractedDocument
-from app.documents.service import enforce_association_pages, require_association_type
+from app.documents.service import enforce_association_pages
 
 
 def settings(**changes):
@@ -16,18 +16,6 @@ def settings(**changes):
 
 def doc(chars, declared=None):
     return ExtractedDocument("TXT", "a.txt", "x" * chars, chars, declared)
-
-
-@pytest.mark.parametrize("name", ["quy-che.txt", "DIEU-LE.DOCX"])
-def test_txt_and_docx_are_accepted(name):
-    require_association_type(name)
-
-
-@pytest.mark.parametrize("name", ["dieu-le.pdf", "anh.png", "noext", None])
-def test_other_types_are_refused_for_association_documents(name):
-    with pytest.raises(DocumentError) as error:
-        require_association_type(name)
-    assert (error.value.code, error.value.status) == ("AI_DOCUMENT_UNSUPPORTED_TYPE", 415)
 
 
 def test_page_budget_uses_length_estimate_or_a_larger_declared_count():

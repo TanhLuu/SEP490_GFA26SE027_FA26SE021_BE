@@ -30,15 +30,14 @@ public sealed class EngagementTimeoutTests
         Assert.Equal(TimeSpan.FromSeconds(expected), client.Timeout);
     }
 
-    [Theory]
-    [InlineData("0")]
-    [InlineData("-1")]
-    [InlineData("301")]
-    [InlineData("NaN")]
-    [InlineData("Infinity")]
-    public void InvalidTimeoutIsRejectedBeforeAnyRequest(string seconds)
+    [Fact]
+    public void InvalidTimeoutIsRejectedBeforeAnyRequest()
     {
-        using var services = Services(seconds);
-        Assert.Throws<InvalidOperationException>(() => services.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IEngagementNarrative)));
+        string[] values = ["0", "-1", "301", "NaN", "Infinity"];
+        Assert.Multiple(values.Select(seconds => (Action)(() =>
+        {
+            using var services = Services(seconds);
+            Assert.Throws<InvalidOperationException>(() => services.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IEngagementNarrative)));
+        })).ToArray());
     }
 }

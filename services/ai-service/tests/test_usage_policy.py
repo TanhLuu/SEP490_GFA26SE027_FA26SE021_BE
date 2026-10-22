@@ -21,11 +21,15 @@ from app.services.token_budget import TokenBudget
 from app.services.token_estimation import estimate, fallback_estimate
 
 
-@pytest.mark.parametrize('changes', [{'max_failovers':3}, {'cache_seconds':0}, {'cache_seconds':2592001}, {'chat_output_tokens':True},
-    {'answer_style':'OTHER'}, {'chat_output_tokens':1024,'summary_output_tokens':512}, {'unknown':1}])
-def test_policy_rejects_unsafe_values(changes):
-    with pytest.raises(ValidationError):
-        UsageConfiguration(**changes)
+def test_policy_rejects_unsafe_values():
+    changes_to_reject = [
+        {'max_failovers': 3}, {'cache_seconds': 0}, {'cache_seconds': 2592001},
+        {'chat_output_tokens': True}, {'answer_style': 'OTHER'},
+        {'chat_output_tokens': 1024, 'summary_output_tokens': 512}, {'unknown': 1},
+    ]
+    for changes in changes_to_reject:
+        with pytest.raises(ValidationError):
+            UsageConfiguration(**changes)
 
 
 def test_changes_require_identity_and_exactly_one_action():

@@ -51,14 +51,17 @@ async def test_embeddings_use_batch_endpoint_and_report_usage():
     assert calls[0].url.path=="/v1/embeddings" and body["input"]==["first","second"]
     assert not {"messages","max_tokens","response_format"} & body.keys()
 
-@pytest.mark.parametrize("rows", [[], [{"index":0,"embedding":[0,0]}], [{"index":True,"embedding":[1]}],
-    [{"index":0,"embedding":[float("nan")]}], [{"index":0,"embedding":[True]}],
-    [{"index":0,"embedding":[1]},{"index":0,"embedding":[1]}],
-    [{"index":0,"embedding":[1]},{"index":1,"embedding":[1,0]}]])
-def test_malformed_embeddings_fail_closed(rows):
-    with pytest.raises(ExecutionError) as error:
-        OpenAiCompatibleTransport.parse_embeddings(json.dumps({"data":rows}).encode(), max(1,len(rows)))
-    assert error.value.code==ErrorCode.INVALID_RESPONSE
+def test_malformed_embeddings_fail_closed():
+    invalid_batches = [
+        [], [{"index": 0, "embedding": [0, 0]}], [{"index": True, "embedding": [1]}],
+        [{"index": 0, "embedding": [float("nan")]}], [{"index": 0, "embedding": [True]}],
+        [{"index": 0, "embedding": [1]}, {"index": 0, "embedding": [1]}],
+        [{"index": 0, "embedding": [1]}, {"index": 1, "embedding": [1, 0]}],
+    ]
+    for index, rows in enumerate(invalid_batches):
+        with pytest.raises(ExecutionError) as error:
+            OpenAiCompatibleTransport.parse_embeddings(json.dumps({"data": rows}).encode(), max(1, len(rows)))
+        assert error.value.code == ErrorCode.INVALID_RESPONSE, f"invalid embedding batch {index}"
 
 async def test_selector_separates_chat_embedding_priority():
     provider=SimpleNamespace(id=uuid4(),code="local",is_enabled=True,adapter_type="OPENAI_COMPATIBLE",base_url="http://localhost:11434",provider_kind="LOCAL")

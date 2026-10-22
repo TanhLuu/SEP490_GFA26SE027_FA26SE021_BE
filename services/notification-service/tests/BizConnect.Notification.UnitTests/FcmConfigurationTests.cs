@@ -31,16 +31,15 @@ public sealed class FcmConfigurationTests
         Assert.DoesNotContain(key, new FcmRuntimeConfiguration(true, material.ProjectId, "test", material).ToString());
         Assert.Throws<AdminFault>(() => FcmCredentialRules.Validate(material.ProjectId, material.ClientEmail, rsa.ExportSubjectPublicKeyInfoPem()));
     }
-    [Theory]
-    [InlineData("{\"project_info\":{}}")]
-    [InlineData("{\"type\":\"external_account\"}")]
-    [InlineData("null")]
-    [InlineData("[]")]
-    [InlineData("not json")]
-    public void Wrong_JSON_is_refused_without_echoing_its_contents(string json)
+    [Fact]
+    public void Wrong_JSON_is_refused_without_echoing_its_contents()
     {
-        var error = Assert.Throws<AdminFault>(() => FcmCredentialRules.ReadServiceAccount(json));
-        Assert.Equal("FCM_SERVICE_ACCOUNT_INVALID", error.Code);
+        string[] documents = ["{\"project_info\":{}}", "{\"type\":\"external_account\"}", "null", "[]", "not json"];
+        Assert.Multiple(documents.Select(json => (Action)(() =>
+        {
+            var error = Assert.Throws<AdminFault>(() => FcmCredentialRules.ReadServiceAccount(json));
+            Assert.Equal("FCM_SERVICE_ACCOUNT_INVALID", error.Code);
+        })).ToArray());
     }
     [Fact]
     public void Invalid_keys_and_identity_are_rejected()

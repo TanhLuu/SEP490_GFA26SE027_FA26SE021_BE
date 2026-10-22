@@ -33,13 +33,13 @@ public sealed class VenueCodeTests
         Assert.False(VenueCodes.Verify(Key, code[..^1] + last, Tenant, Event, Now));
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("ceci1.00")]
-    [InlineData("cevq1.not-a-guid.x.1.ab")]
-    public void MalformedCodeIsABadRequest(string? code) =>
-        Assert.Throws<ArgumentException>(() => VenueCodes.Verify(Key, code, Tenant, Event, Now));
+    [Fact]
+    public void MalformedCodeIsABadRequest()
+    {
+        string?[] codes = [null, "", "ceci1.00", "cevq1.not-a-guid.x.1.ab"];
+        Assert.Multiple(codes.Select(code => (Action)(() =>
+            Assert.Throws<ArgumentException>(() => VenueCodes.Verify(Key, code, Tenant, Event, Now)))).ToArray());
+    }
 
     [Fact]
     public void CodeIsNeverLoggedThroughToString()

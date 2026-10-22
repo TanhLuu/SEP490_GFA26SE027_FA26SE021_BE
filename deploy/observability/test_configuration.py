@@ -17,3 +17,4 @@ def test_metrics_receivers_are_private_and_grafana_has_no_default_or_anonymous_p
     dashboard = json.loads((ROOT / 'deploy/observability/grafana/dashboards/bizconnect.json').read_text())
     assert len(dashboard['panels']) == 4
     assert all(panel['datasource']['uid'] == 'bizconnect-prometheus' for panel in dashboard['panels'])
+
