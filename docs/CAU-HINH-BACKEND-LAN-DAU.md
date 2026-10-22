@@ -98,6 +98,43 @@ try {
 
 **User DB riêng:** script bước 3 lấy login Platform để tạo URL AI. Sửa `ConnectionStrings__DefaultConnection` trong `ai.environment.json` thành `postgresql+asyncpg://ai_user:<PASSWORD_DA_URL_ENCODE>@127.0.0.1:5432/ai_db` trước khi migrate/chạy AI.
 
+## 4b. Schema riêng theo hiệp hội
+
+Dữ liệu của mỗi hiệp hội nằm trong **schema riêng `t_<mã hiệp hội bỏ gạch>`** trong 4 DB: `community_event_db`, `company_membership_db`, `ai_db`, `notification_db`. Không tạo DB mới cho từng hiệp hội. Các DB còn lại (b2b, billing, platform, insights) dùng bảng chung có cột `tenant_id` và RLS; `iam_db` không chia theo hiệp hội.
+
+**Bước 3 đã bật sẵn chế độ này:** `TenantSchemas:Mode = Isolated` cho Community, Company, Notification; `AI_TENANT_SCHEMAS_MODE = Isolated` cho AI; Platform tin cậy và được bật quyền tạo schema (`PlatformIntegration:*Storage:Enabled`). Nếu máy bạn đã chạy bước 3 **trước khi** pull phần này, chạy lại bước 3 rồi restart toàn bộ service, kể cả AI. Giá trị `TenantSchemas:Mode` đã đặt sẵn trên máy (ví dụ `Shared`) được giữ nguyên.
+
+**Schema được tạo khi nào:** không phải lúc gửi đơn đăng ký, mà khi hiệp hội được **kích hoạt** (SA duyệt → thanh toán gói nền tảng → Platform kích hoạt). Trước khi kích hoạt, Platform gọi `POST api/internal/tenant-storage/{tenantId}` tới 4 service; mỗi service tạo schema, chạy migration của schema và ghi trạng thái **READY**. Hiệp hội chỉ chuyển ACTIVE khi cả 4 nơi READY. Kích hoạt sau thanh toán cần RabbitMQ cho luồng Billing → Platform (mục 7).
+
+**Hiệp hội đã có từ trước (tạo khi còn chế độ `Shared`):** dữ liệu đang ở schema `public`. Sau khi bật `Isolated`, chuyển dữ liệu sang schema riêng bằng lệnh `cutover` của từng service. **Sao lưu DB trước**, chạy lúc không có người thao tác, xem trước bằng `--dry-run`. Lệnh chép dữ liệu, không xóa bản trong `public`.
+
+```powershell
+foreach ($s in @(@('company-membership','CompanyMembership'), @('community-event','CommunityEvent'), @('notification','Notification'))) {
+    $api = "services/$($s[0])-service/src/BizConnect.$($s[1]).API"
+    dotnet run --project $api --launch-profile https -- tenant-schemas status
+    dotnet run --project $api --launch-profile https -- tenant-schemas cutover --dry-run
+    # Kiểm tra kết quả dry-run rồi mới chạy thật:
+    # dotnet run --project $api --launch-profile https -- tenant-schemas cutover
+}
+# AI: nạp cấu hình AI rồi chạy cùng các lệnh (status | cutover [--dry-run] | upgrade).
+$cfg = Get-Content (Join-Path $env:LOCALAPPDATA 'BizConnect/DevelopmentInfrastructure/ai.environment.json') -Raw | ConvertFrom-Json
+$cfg.PSObject.Properties | ForEach-Object { Set-Item "Env:$($_.Name)" ([string]$_.Value) }
+Push-Location services/ai-service
+try { ./.venv/Scripts/python.exe -m app.db.tenant_storage status; ./.venv/Scripts/python.exe -m app.db.tenant_storage cutover --dry-run }
+finally { Pop-Location; $cfg.PSObject.Properties | ForEach-Object { Remove-Item "Env:$($_.Name)" -ErrorAction SilentlyContinue }; $cfg = $null }
+```
+
+`tenant-schemas upgrade` áp migration mới của schema hiệp hội cho mọi hiệp hội đã READY; chạy sau khi pull có migration mới trong `AssociationMigrations` (hoặc `app/migrations_association` của AI).
+
+**Kiểm tra:** SA mở chi tiết hiệp hội → panel **"Lưu trữ"** xem trạng thái từng service và bấm tạo lại nếu lỗi. Hoặc truy vấn sổ đăng ký, ví dụ trong `company_membership_db`:
+
+```sql
+SELECT tenant_id, schema_name, status FROM public.membership_tenant_schemas;
+-- community_event_db: community_tenant_schemas; ai_db: ai_tenant_schemas; notification_db: notification_tenant_schemas
+```
+
+Bảng không tồn tại: chưa áp migration bước 4. Bảng rỗng: đang `Shared` hoặc chưa có hiệp hội ACTIVE.
+
 ## 5. Cấu hình bổ sung AI khi dùng matching/API key
 
 Bootstrap hiện **chưa tự tạo** signer B2B → AI và khóa mã hóa API key AI. Đoạn sau bổ sung trên máy local, giữ khóa cũ; không in secret. Chạy tại Backend root sau bước 4:
@@ -189,5 +226,7 @@ Chạy IAM trước, tiếp theo các service nghiệp vụ/AI, rồi Gateway. *
 | `address already in use` | Stop instance cũ của đúng service; không đổi port ngẫu nhiên. |
 | AI admin 503 / matching chưa cấu hình | AI đã chạy bằng `Start-Ai.ps1`, migration đã áp; matching cần bước 5. |
 | Service chạy nhưng dependency 503 | Kiểm tra service đích đã chạy, HTTPS certificate và host/port ở bảng trên. |
+| Tạo hiệp hội mới nhưng không có schema `t_...` | Hiệp hội chưa ACTIVE (chờ SA duyệt/thanh toán), hoặc máy còn chế độ `Shared`; xem mục 4b, chạy lại bước 3 và restart. |
+| `503 TENANT_STORAGE_UNAVAILABLE` sau khi bật `Isolated` | Hiệp hội cũ chưa chuyển dữ liệu; chạy `tenant-schemas cutover` (mục 4b) hoặc bấm tạo lại ở panel "Lưu trữ". |
 
 Kiểm tra `/health/ready` trên từng service (AI: `http://localhost:5901/health/ready`). `200` xác nhận readiness theo các dependency được service kiểm tra, không thay cho test toàn bộ luồng nghiệp vụ. Chỉ dùng `/health` chưa đủ xác nhận DB sẵn sàng.

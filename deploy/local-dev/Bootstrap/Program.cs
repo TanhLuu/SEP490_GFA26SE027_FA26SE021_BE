@@ -54,6 +54,14 @@ try
     var platformMachine = Key(platform, "PlatformServiceCredentials", "platform-machine", true);
     Trust(iam, "PlatformServiceAuthentication", platformMachine);
     Trust(billing, "BillingPlatformServiceAuthentication", platformMachine);
+    // Per-association schemas: Platform provisions t_<tenant> in Community, Company, Notification and AI with its machine
+    // key before activation. An explicit TenantSchemas:Mode already on this machine (e.g. Shared) is kept.
+    var storageServices = new[] { community, company, notification };
+    foreach (var target in storageServices)
+    {
+        Trust(target, "PlatformServiceAuthentication", platformMachine);
+        target.Set("TenantSchemas:Mode", target.Get("TenantSchemas:Mode") ?? "Isolated");
+    }
     var companyIam = Key(company, "IamCompanyServiceAuthentication", "company-iam");
     company.Set("IamOwnerProvisioning:Enabled", company.Get("IamOwnerProvisioning:Enabled") ?? "true");
     Trust(iam, "CompanyServiceAuthentication", companyIam);
@@ -116,6 +124,10 @@ try
     aiSettings["AI_GRPC_ENABLED"] = "true"; aiSettings["AI_GRPC_PORT"] = "5900";
     aiSettings["AI_GRPC_ALLOW_DEVELOPMENT_HTTP"] = "true";
     aiSettings["DevelopmentSeed__Enabled"] = "false";
+    aiSettings["AI_TENANT_SCHEMAS_MODE"] = aiSettings.GetValueOrDefault("AI_TENANT_SCHEMAS_MODE") is { Length: > 0 } mode ? mode : "Isolated";
+    aiSettings["AI_PLATFORM_STORAGE_ISSUER"] = platformMachine.Issuer;
+    aiSettings["AI_PLATFORM_STORAGE_KEY_ID"] = platformMachine.Kid;
+    aiSettings["AI_PLATFORM_STORAGE_PUBLIC_KEY_PATH"] = platformMachine.PublicPath;
     if (!aiSettings.ContainsKey("ConnectionStrings__DefaultConnection"))
     {
         // Reuse the configured local PostgreSQL login; do not create a DB or invent a password.
@@ -142,6 +154,11 @@ try
     platform.Set("PlatformIntegration:BillingBaseUrl", "https://localhost:5600/");
     platform.Set("PlatformIntegration:CompanyBaseUrl", "https://localhost:5300/");
     platform.Set("PlatformIntegration:Enabled", "true");
+    platform.Set("PlatformIntegration:CommunityBaseUrl", "https://localhost:5400/");
+    platform.Set("PlatformIntegration:NotificationBaseUrl", "https://localhost:5700/");
+    platform.Set("PlatformIntegration:AiBaseUrl", "http://localhost:5901/");
+    foreach (var storage in new[] { "Community", "Company", "Notification", "Ai" })
+        platform.Set($"PlatformIntegration:{storage}Storage:Enabled", "true");
     platform.Set("OutboxProcessor:Enabled", "true");
 
     ConfigureEmail(iam, "NotificationEmail", notification, "InternalEmail", "development-iam");
@@ -183,12 +200,14 @@ try
         (companyIam, iam, "CompanyServiceAuthentication"), (companyBilling, billing, "BillingServiceAuthentication"),
         (companyIam, platform, "CompanyQuotaAuthentication")
     };
+    foreach (var target in storageServices) edges.Add((platformMachine, target, "PlatformServiceAuthentication"));
     foreach (var target in new[] { platform, company }) edges.Add((communityMachine, target, "CommunityLookupAuthentication"));
     edges.Add((communityMachine, billing, "BillingCommunityServiceAuthentication"));
     foreach (var target in new[] { platform, company }) edges.Add((b2bMachine, target, "B2BLookupAuthentication"));
     foreach (var target in new[] { iam, platform, company, community, b2b, billing }) edges.Add((insightsMachine, target, "InsightsReadAuthentication"));
     foreach (var (signer, target, prefix) in edges) signer.Verify(target.Get(prefix + ":PublicKeyPem")!);
     foreach (var key in aiKeys) key.Verify(File.ReadAllText(key.PublicPath));
+    platformMachine.Verify(File.ReadAllText(platformMachine.PublicPath));
     foreach (var target in new[] { company, community, b2b, billing, insights })
     {
         var prefix = target == company ? "CompanyUserAuthentication" : target == community ? "Jwt" : target == b2b ? "B2BUserAuthentication"
@@ -198,7 +217,8 @@ try
     foreach (var store in stores.Values) store.Save();
     Files.Save(aiSettingsPath, aiSettings);
     Console.WriteLine("Development configuration saved: 8 .NET user-secrets stores; AI process configuration outside Git.");
-    Console.WriteLine($"RSA verification: {edges.Count + aiKeys.Length} S2S trust edges; 5 IAM static public trusts plus Platform JWKS configured.");
+    Console.WriteLine($"RSA verification: {edges.Count + aiKeys.Length + 1} S2S trust edges; 5 IAM static public trusts plus Platform JWKS configured.");
+    Console.WriteLine("Per-association schemas: Community/Company/Notification TenantSchemas:Mode and AI_TENANT_SCHEMAS_MODE set (existing values kept); Platform storage provisioning enabled.");
     Console.WriteLine("Existing key/encryption material was preserved; missing development keys were generated. No database access or schema changes.");
     Console.WriteLine("No service was started. Restart existing Development processes; use deploy/local-dev/Start-Ai.ps1 for AI.");
     return 0;

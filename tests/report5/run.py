@@ -9,7 +9,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,15 +17,15 @@ import xml.etree.ElementTree as ET
 from catalog import CASES
 
 BE = Path(__file__).resolve().parents[2]
-REPOS = {"be": BE, "web": BE.parent / "SEP490_GFA26SE027_FA26SE021_FE_WEB",
-         "mobile": BE.parent / "SEP490_GFA26SE027_FA26SE021_FE_MOBILE"}
 VN = timezone(timedelta(hours=7))
 NS = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
 LABELS = {"Passed": "Đạt", "Failed": "Không đạt", "Pending": "Chưa chạy"}
 
 
 def source_path(item):
-    root = REPOS[item["repo"]].resolve()
+    if item["repo"] != "be":
+        raise ValueError("Nguồn Report 5 phải thuộc repo BE.")
+    root = BE.resolve()
     path = (root / item["source"]).resolve()
     if not path.is_relative_to(root):
         raise ValueError("Đường dẫn test vượt ra ngoài repo.")
@@ -41,6 +40,18 @@ def method_name(item):
     return f"{namespace[1]}.{source_path(item).stem}.{item['selector']}"
 
 
+def dotnet_project(item):
+    for directory in source_path(item).parents:
+        if not directory.is_relative_to(BE):
+            break
+        projects = list(directory.glob("*.csproj"))
+        if len(projects) == 1:
+            return projects[0]
+        if projects:
+            raise ValueError("Không xác định duy nhất project test.")
+    raise ValueError("Không tìm thấy project test trong repo BE.")
+
+
 def validate(cases):
     ids, selectors = set(), set()
     required = {"id", "module", "level", "kind", "condition", "procedure", "expected", "target", "title", "report", "repo", "runner", "source", "selector"}
@@ -48,7 +59,7 @@ def validate(cases):
         if not required <= item.keys() or item["id"] in ids:
             raise ValueError("Ca thiếu trường hoặc trùng mã.")
         ids.add(item["id"])
-        if item["runner"] not in {"dotnet", "pytest", "vitest", "flutter", "manual"} or item["repo"] not in REPOS:
+        if item["runner"] not in {"dotnet", "pytest", "manual"} or item["repo"] != "be":
             raise ValueError("Runner hoặc repo không hợp lệ.")
         if not all(item[k].strip() for k in ["title", "condition", "procedure", "expected", "target"]):
             raise ValueError("Ca thiếu điều kiện, thao tác hoặc kết quả.")
@@ -64,16 +75,12 @@ def validate(cases):
         selectors.add(key)
         if item["runner"] == "dotnet":
             # Chỉ dùng Fact, tránh một Theory sinh nhiều ca mà thống kê thành một.
-            pattern = r"\[Fact(?P<options>[^\]]*)\]\s*public\s+(?:async\s+)?(?:void|Task)\s+" + re.escape(item["selector"]) + r"\("
+            pattern = r"\[Fact(?P<options>[^\]]*)\](?:\s*\[(?!Fact\b|Theory\b)[^\]]+\])*\s*public\s+(?:async\s+)?(?:void|Task)\s+" + re.escape(item["selector"]) + r"\("
             fact = re.search(pattern, text)
             if not fact or "Skip" in fact["options"]:
                 raise ValueError(f"{item['id']}: cần Fact không Skip, chạy đúng một ca.")
             method_name(item)
 
-
-def title_pattern(items):
-    # Match kết thúc tên, giữ được tiền tố describe/group; escape toàn bộ ký tự regex.
-    return "(?:^| )(?:" + "|".join(re.escape(c["selector"]) for c in items) + ")$"
 
 
 def match_outcomes(items, observations, exit_code):
@@ -121,67 +128,10 @@ def parse_pytest(path, items):
     return observations
 
 
-def parse_vitest(path, items):
-    document = json.loads(path.read_text(encoding="utf-8-sig"))
-    observations = []
-    for file in document.get("testResults", []):
-        for row in file.get("assertionResults", []):
-            matches = [c for c in items if Path(file["name"]).resolve() == source_path(c) and row.get("title") == c["selector"]]
-            if not matches:
-                if row.get("status") not in {"pending", "skipped", "todo", "disabled"}:
-                    raise ValueError("Vitest thực thi ca ngoài danh sách đã chọn.")
-                continue
-            status = "Passed" if row.get("status") == "passed" else "Failed"
-            observations.append((matches[0]["id"], status))
-    return observations
-
-
-def parse_flutter(path, items):
-    tests, suites, observations = {}, {}, []
-    for line in path.read_text(encoding="utf-8-sig").splitlines():
-        try:
-            event = json.loads(line)
-        except ValueError:
-            continue  # flutter emits tool diagnostics before its machine protocol.
-        if not isinstance(event, dict):
-            continue
-        if event.get("type") == "suite":
-            suites[event["suite"]["id"]] = event["suite"]["path"]
-        if event.get("type") == "testStart":
-            test = event["test"]
-            tests[test["id"]] = test
-        if event.get("type") == "testDone":
-            test = tests.get(event["testID"], {})
-            matches = [c for c in items if test.get("name", "").endswith(c["selector"]) and
-                       Path(suites.get(test.get("suiteID"), "")).resolve() == source_path(c)]
-            suite_path = suites.get(test.get("suiteID"), "")
-            is_loader = (test.get("name", "").replace("\\", "/") == "loading " + suite_path.replace("\\", "/")
-                         and not test.get("groupIDs") and test.get("line") is None)
-            if not matches and test and not test.get("hidden", False) and not is_loader:
-                raise ValueError("Flutter thực thi ca ngoài danh sách đã chọn.")
-            for item in matches:
-                observations.append((item["id"], "Passed" if event.get("result") == "success" and not event.get("skipped") else "Failed"))
-    return observations
-
-
-def find_flutter():
-    executable = shutil.which("flutter")
-    if executable:
-        return executable
-    properties = REPOS["mobile"] / "android/local.properties"
-    if properties.exists():
-        match = re.search(r"^flutter\.sdk=(.+)$", properties.read_text(encoding="utf-8-sig"), re.M)
-        if match:
-            sdk = match[1].strip().replace("\\\\", "\\").replace("\\:", ":")
-            executable = Path(sdk) / "bin" / ("flutter.bat" if os.name == "nt" else "flutter")
-            if executable.is_file():
-                return str(executable)
-    raise FileNotFoundError("Chưa tìm thấy Flutter SDK.")
-
 
 def command_for(runner, items, directory):
     if runner == "dotnet":
-        project = next(source_path(items[0]).parent.glob("*.csproj"))
+        project = dotnet_project(items[0])
         names = "|".join("FullyQualifiedName=" + method_name(c) for c in items)
         return ["dotnet", "test", str(project), "--configuration", "Release", "--filter", names,
                 "--logger", "trx;LogFileName=results.trx", "--results-directory", str(directory), "--verbosity", "quiet", "--nologo"], BE, directory / "results.trx", parse_trx
@@ -190,12 +140,7 @@ def command_for(runner, items, directory):
         python = root / (".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python")
         nodes = [str(source_path(c).relative_to(root)) + "::" + c["selector"] for c in items]
         return [str(python), "-m", "pytest", *nodes, "-q", "--junitxml=" + str(directory / "results.xml")], root, directory / "results.xml", parse_pytest
-    files = sorted(set(c["source"] for c in items))
-    if runner == "vitest":
-        executable = "npx.cmd" if os.name == "nt" else "npx"
-        return [executable, "--no-install", "vitest", "run", *files, "--maxWorkers=1", "--testNamePattern", title_pattern(items),
-                "--reporter=json", "--outputFile", str(directory / "results.json")], REPOS["web"], directory / "results.json", parse_vitest
-    return [find_flutter(), "test", *files, "--concurrency=1", "--name", title_pattern(items), "--machine"], REPOS["mobile"], directory / "runner.private.log", parse_flutter
+    raise ValueError("Report 5 chỉ chạy test BE bằng dotnet hoặc pytest.")
 
 
 def execute(items, output):
@@ -203,7 +148,7 @@ def execute(items, output):
     for item in items:
         if item["runner"] == "manual":
             continue
-        project = str(source_path(item).parent) if item["runner"] == "dotnet" else ""
+        project = str(dotnet_project(item)) if item["runner"] == "dotnet" else ""
         groups[(item["runner"], project)].append(item)
     results = {}
     for index, ((runner, _), group) in enumerate(groups.items(), 1):
@@ -266,12 +211,12 @@ def export(output, cases, results, suite):
     (output / "ket-qua.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (output / "Test-Documentation.md").write_text("\n".join([
         "# Nội dung dùng cho Report 5 Test Documentation", "",
-        "## 1. Phạm vi", "Bộ ca đại diện: Unit và Integration/System trong hai CSV. Đây là phạm vi báo cáo đã tuyển chọn, không phải toàn bộ bộ hồi quy hay cam kết đã bao phủ mọi yêu cầu Report 2.",
+        "## 1. Phạm vi", "Chỉ kiểm thử Backend: 20 Unit, 8 tích hợp HTTP/API và 8 System/phi chức năng. Không đưa test Web/mobile vào ba mẫu Report 5. Đây là bộ ca đã tuyển chọn, không phải toàn bộ bộ hồi quy hay cam kết đã bao phủ mọi yêu cầu Report 2.",
         "Cần đối chiếu mã yêu cầu chính thức của đồ án trước khi nộp; mã nhóm nghiệp vụ trong catalog không thay cho mã yêu cầu đó.", "",
-        "## 2. Chiến lược", "Dùng phân lớp tương đương, giá trị biên, chuyển trạng thái và kiểm tra quyền. Unit: hàm/quy tắc và mock có kiểm soát. Component: Vitest/Flutter với API giả. API B2B: WebApplicationFactory, SQLite bộ nhớ và IAM kiểm soát. Các ca này không chứng minh RLS trên PostgreSQL, model AI thật hay PayOS thật.",
+        "## 2. Chiến lược", "Dùng phân lớp tương đương, giá trị biên, chuyển trạng thái và kiểm tra quyền. Unit: hàm/quy tắc và mock có kiểm soát. Tích hợp: controller/MVC, HTTP API với SQLite hoặc PostgreSQL test; ghi rõ phần mediator, IAM, PayOS được kiểm soát ở từng ca. Không suy kết quả fixture thành RLS toàn hệ thống, model AI thật hay PayOS thật.",
         "System/phi chức năng được ghi riêng ST-01 đến ST-08 và phải có bằng chứng môi trường thật trước khi ghi đạt. Dữ liệu mẫu AI không chứng minh độ chính xác vận hành.", "",
-        "## 3. Kế hoạch và môi trường", "Công cụ: dotnet test/xUnit, pytest, Vitest/Testing Library, flutter test. Điền phiên bản máy, phần mềm, người thực hiện và lịch chạy thực tế của nhóm. Không điền tên người hoặc ngày thực hiện giả.",
-        "Môi trường tự động không cần DB/container mới; API test dùng SQLite bộ nhớ. Không thay cấu hình hoặc dữ liệu ứng dụng đang chạy. Ca hệ thống chỉ dùng dữ liệu/môi trường test đã được cho phép.", "",
+        "## 3. Kế hoạch và môi trường", "Công cụ: dotnet test/xUnit, pytest; k6 và công cụ vận hành cho ca hệ thống. Điền phiên bản máy, phần mềm, người thực hiện và lịch chạy thực tế của nhóm. Không điền tên người hoặc ngày thực hiện giả.",
+        "IT-02 và IT-03 tạo/dọn container PostgreSQL và DB biệt lập bằng fixture đã được người dùng cho phép; cần Docker và image pgvector/pgvector:pg18. Các ca còn lại dùng test host, fixture/mocks hoặc SQLite bộ nhớ. Không thay cấu hình hay dữ liệu ứng dụng đang chạy. Ca hệ thống chỉ dùng môi trường test đã được cho phép.", "",
         "## 4. Test cases", "Unit-Test.csv dùng cho Report5_Unit Test.xls; Test-Report.csv dùng cho Report5_Test Report.xlsx. Một ca nguồn được chọn đúng một lần. Các giá trị cùng quy tắc trong một Fact là bộ dữ liệu của ca, không cộng thành nhiều ca để tăng số lượng.", "",
         "## 5. Kết quả", f"Lượt này: {summary['passed']} đạt; {summary['failed']} không đạt; {summary['pending']} chưa chạy; tổng {len(rows)} ca.",
         "Thống kê thực hiện/đạt chỉ áp dụng bộ đại diện; không gọi đó là code coverage. Chỉ ghi các vòng thực sự chạy. Bộ hồi quy đầy đủ vẫn giữ riêng, không nhập nhầm tổng test của nó vào thống kê bộ đại diện.",

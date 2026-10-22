@@ -1,6 +1,5 @@
 """Kiểm tra runner không báo đạt nhầm, không phải ca nghiệp vụ Report 5."""
 import csv
-import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -13,8 +12,11 @@ class ReportRunnerTests(unittest.TestCase):
     def test_catalog_has_unique_real_selectors_and_correct_report_split(self):
         run.validate(run.CASES)
         self.assertEqual(20, sum(c["level"] == "Unit" for c in run.CASES))
-        self.assertEqual(22, sum(c["level"] != "Unit" and c["runner"] != "manual" for c in run.CASES))
+        self.assertEqual(8, sum(c["level"] != "Unit" and c["runner"] != "manual" for c in run.CASES))
         self.assertEqual(8, sum(c["runner"] == "manual" for c in run.CASES))
+        self.assertTrue(all(c["repo"] == "be" for c in run.CASES))
+        nested = next(c for c in run.CASES if c["id"] == "IT-01")
+        self.assertEqual("BizConnect.IAM.IntegrationTests.csproj", run.dotnet_project(nested).name)
 
     def test_duplicate_ids_and_source_selection_are_rejected(self):
         first = run.CASES[0]
@@ -62,54 +64,21 @@ class ReportRunnerTests(unittest.TestCase):
             path.write_text(text, encoding="utf-8")
             self.assertEqual([(item["id"], "Failed")], run.parse_pytest(path, [item]))
 
-    def test_vitest_uses_file_and_title_and_checks_filtered_cases(self):
-        item = next(c for c in run.CASES if c["runner"] == "vitest")
-        document = {"testResults": [{"name": str(run.source_path(item)), "assertionResults": [
-            {"title": item["selector"], "status": "passed"}, {"title": "Not selected", "status": "pending"}]}]}
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "results.json"
-            path.write_text(json.dumps(document), encoding="utf-8")
-            self.assertEqual([(item["id"], "Passed")], run.parse_vitest(path, [item]))
-            document["testResults"][0]["assertionResults"][1]["status"] = "passed"
-            path.write_text(json.dumps(document), encoding="utf-8")
-            with self.assertRaises(ValueError):
-                run.parse_vitest(path, [item])
-
-    def test_flutter_uses_completed_case_and_rejects_missing_completion(self):
-        item = next(c for c in run.CASES if c["runner"] == "flutter")
-        events = [{"type": "suite", "suite": {"id": 1, "path": str(run.source_path(item))}},
-            {"type": "testStart", "test": {"id": 0, "suiteID": 1, "name": "loading " + str(run.source_path(item)), "groupIDs": [], "line": None}},
-            {"type": "testDone", "testID": 0, "result": "success", "skipped": False},
-            {"type": "testStart", "test": {"id": 2, "suiteID": 1, "name": item["selector"], "hidden": False}},
-            {"type": "testDone", "testID": 2, "result": "success", "skipped": False}]
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "results.log"
-            path.write_text("[]\n" + "\n".join(json.dumps(e) for e in events), encoding="utf-8")
-            self.assertEqual([(item["id"], "Passed")], run.parse_flutter(path, [item]))
-            path.write_text("\n".join(json.dumps(e) for e in events[:-1]), encoding="utf-8")
-            self.assertEqual([], run.parse_flutter(path, [item]))
-            events[1]["test"]["name"] = "Unselected business test"
-            path.write_text("\n".join(json.dumps(e) for e in events), encoding="utf-8")
-            with self.assertRaises(ValueError):
-                run.parse_flutter(path, [item])
-
-    def test_title_regex_is_literal_and_matches_describe_prefix(self):
-        item = dict(run.CASES[0], selector="Question (1) + reply?")
-        import re
-        regex = re.compile(run.title_pattern([item]))
-        self.assertIsNotNone(regex.search("Group Question (1) + reply?"))
-        self.assertIsNone(regex.search("Group Question (1) + reply? later"))
+    def test_frontend_sources_and_runners_are_rejected(self):
+        for repo, runner in [("web", "vitest"), ("mobile", "flutter"), ("be", "vitest")]:
+            with self.subTest(repo=repo, runner=runner), self.assertRaises(ValueError):
+                run.validate([dict(run.CASES[0], repo=repo, runner=runner)])
 
     def test_exports_keep_manual_and_unexecuted_cases_pending(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
             summary = run.export(path, run.CASES, {"UT-01": dict(status="Passed", note="", evidence="proof")}, "unit")
-            self.assertEqual((1, 0, 49), (summary["passed"], summary["failed"], summary["pending"]))
+            self.assertEqual((1, 0, 35), (summary["passed"], summary["failed"], summary["pending"]))
             with (path / "Unit-Test.csv").open(encoding="utf-8-sig", newline="") as stream:
                 self.assertEqual(20, len(list(csv.DictReader(stream))))
             with (path / "Test-Report.csv").open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(csv.DictReader(stream))
-                self.assertEqual(30, len(rows))
+                self.assertEqual(16, len(rows))
                 self.assertTrue(all(r["Kết quả chạy"] == "Chưa chạy" for r in rows))
             with (path / "Functions.csv").open(encoding="utf-8-sig", newline="") as stream:
                 functions = list(csv.DictReader(stream))

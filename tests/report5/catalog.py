@@ -80,69 +80,53 @@ for code, source, selector, target, title, kind, condition, expected in [
          condition, "Đưa câu hỏi và bằng chứng fixture vào hàm xử lý; không gọi model thật.", expected)
 
 
-def web(code, module, filename, selector, title, condition, procedure, expected):
-    case(code, module, "vitest", "tests/" + filename, selector, "Web component + API adapter", title, "N",
-         condition, procedure, expected, level="Component integration", repo="web")
-
-
-web("IT-01", "IAM", "features/auth/loginSession.test.tsx", "completes the MFA challenge and routes a SUPER_ADMIN to the platform surface",
-    "Đăng nhập SA qua MFA", "IAM giả lập yêu cầu MFA.", "Nhập đăng nhập, hoàn thành mã MFA hợp lệ.", "Đi tới giao diện SA sau khi xác thực đủ.")
-web("IT-02", "IAM", "features/auth/loginSession.test.tsx", "shows the IAM credential error and stays on the login page",
-    "Đăng nhập sai", "IAM giả lập trả lỗi thông tin đăng nhập.", "Gửi biểu mẫu đăng nhập.", "Hiện lỗi và giữ trang đăng nhập.")
-web("IT-03", "CompanyMembership", "features/companyMembership.test.tsx", "verified applicant creates a draft without BUSINESS_OWNER authority",
-    "Tạo hồ sơ doanh nghiệp", "Tài khoản đã xác minh, chưa có vai trò chủ doanh nghiệp.", "Điền hồ sơ và lưu nháp.", "Lưu hồ sơ theo quyền nộp hồ sơ; không tự cấp quyền doanh nghiệp.")
-web("IT-04", "CompanyMembership", "features/companyMembership.test.tsx", "AA approval waits for owner package selection without accepting a price or due date",
-    "AA duyệt gia nhập", "Có đơn gia nhập chờ AA duyệt.", "AA duyệt bằng phiên bản hiện tại.", "Chờ doanh nghiệp chọn gói; không nhập giá và hạn thanh toán tùy ý.")
-web("IT-05", "CompanyMembership", "features/companyMembership.test.tsx", "creates a purchase with only immutable version and idempotency key, then offers payment",
-    "Mua gói hội viên", "Có phiên bản gói được API cung cấp.", "Chọn gói và xác nhận mua.", "Gửi phiên bản gói và mã chống trùng; có thao tác thanh toán từ kết quả API.")
-web("IT-06", "PlatformTenant", "features/platformOverview.test.tsx", "hiện số liệu và biểu đồ từ API, cùng quota hiệp hội được chọn",
-    "Dashboard SA dùng dữ liệu API", "API giả lập có số liệu nền tảng và quota.", "Mở dashboard SA và xem hiệp hội được chọn.", "Số liệu, biểu đồ và quota lấy từ API.")
-web("IT-07", "CommunityEvent", "features/newsCompletion.test.tsx", "renders supported formatting while keeping HTML, script links and external images inert",
-    "Đọc bài viết an toàn", "Bài viết có định dạng hỗ trợ và nội dung không an toàn.", "Hiển thị nội dung bài viết.", "Giữ định dạng hợp lệ; không chạy HTML/script hoặc tải ảnh ngoài không được phép.")
-web("IT-08", "CommunityEvent", "features/eventFee.test.tsx", "revalidates the same checkout when reopened and reports success after a check",
-    "Tiếp tục thanh toán sự kiện", "Có phiên thanh toán và phản hồi kiểm tra trạng thái giả lập.", "Mở lại thanh toán, kiểm tra kết quả.", "Dùng lại checkout; chỉ báo thành công sau kiểm tra trạng thái.")
-web("IT-09", "CommunityEvent", "features/community.test.tsx", "validates required survey answers and submits typed answers",
-    "Trả lời khảo sát", "Khảo sát có câu bắt buộc và các loại câu hỏi.", "Thử thiếu câu bắt buộc; bổ sung rồi gửi.", "Chặn thiếu dữ liệu; gửi câu trả lời đúng kiểu.")
-web("IT-10", "CommunityEvent", "features/community.test.tsx", "casts one vote with the chosen option only and shows the voted state",
-    "Tham gia biểu quyết", "Doanh nghiệp đủ điều kiện, chưa bỏ phiếu.", "Chọn phương án và gửi phiếu.", "Gửi đúng phương án và hiện trạng thái đã bỏ phiếu.")
-web("IT-11", "B2BNetworking", "features/b2bNetworking.test.tsx", "lets only the recipient accept a pending connection, sending the current version",
-    "Chấp nhận kết nối", "Doanh nghiệp đang nhận lời mời.", "Mở lời mời và chấp nhận.", "Gửi phiên bản hiện tại; chỉ bên nhận có thao tác chấp nhận.")
-web("IT-12", "B2BNetworking", "features/b2bNetworking.test.tsx", "sends on Enter, keeps Shift+Enter and composition, and retains a failed draft",
-    "Soạn và gửi chat", "Có cuộc trò chuyện gửi được; có lần API gửi lỗi.", "Thử Enter, Shift+Enter, bộ gõ và gửi lỗi.", "Gửi đúng thao tác; xuống dòng/IME không gửi nhầm; lỗi giữ bản nháp.")
-web("IT-13", "B2BNetworking", "features/b2bNetworking.test.tsx", "shows the stored suggestions of an active need, marks new ones seen and refreshes on demand",
-    "Xem gợi ý đối tác", "Bài B2B đang hoạt động và có gợi ý được lưu.", "Mở gợi ý và yêu cầu làm mới.", "Đọc đúng gợi ý của bài; cập nhật đã xem và làm mới theo thao tác.")
-web("IT-14", "AI", "features/aiAssistant.test.tsx", "aborts the old request and ignores its late deltas and answer after switching associations",
-    "Đổi hiệp hội khi AI đang trả lời", "Hai hiệp hội; câu trả lời cũ chưa hoàn tất.", "Gửi câu hỏi rồi đổi hiệp hội trước khi nhận xong.", "Hủy yêu cầu cũ và không đưa nội dung cũ sang hiệp hội mới.")
-web("IT-15", "AI", "features/associationKnowledge.test.tsx", "deletes a document permanently only after confirmation and frees its place",
-    "Xóa tài liệu AI có xác nhận", "AA có tài liệu đã tải lên trong API giả lập.", "Mở xóa, xác nhận và đợi kết quả API.", "Chỉ xóa sau xác nhận; cập nhật lại chỗ tải tài liệu khi thành công.")
-web("IT-16", "Notification", "features/notificationInbox.test.tsx", "lists the inbox, marks one read and reloads, and marks all read",
-    "Đọc thông báo", "Hộp thư có thông báo chưa đọc.", "Đọc một thông báo, tải lại rồi đánh dấu tất cả đã đọc.", "Danh sách và trạng thái đọc cập nhật theo API.")
-for code, filename, selector, title, condition, procedure, expected in [
-    ("IT-17", "features/auth/auth_bloc_test.dart", "restores a stored session on start, then signs out through the gateway", "Mobile khôi phục phiên và đăng xuất", "Session gateway giả lập có phiên Business.", "Khởi động AuthBloc rồi đăng xuất.", "Khôi phục đúng vai trò Business; gọi đăng xuất và kết thúc phiên."),
-    ("IT-18", "features/networking/networking_test.dart", "mobile inbox opens conversations directly and fits a narrow screen", "Mobile mở hộp thư trên màn hình nhỏ", "Fixture Business có cuộc trò chuyện.", "Mở hộp thư và cuộc trò chuyện trong kích thước màn hình nhỏ.", "Mở đúng chat; không tràn bố cục theo phép kiểm tra widget."),
-    ("IT-19", "features/membership/package_purchase_test.dart", "ambiguous purchase failure retries with the same idempotency key", "Mobile thử lại giao dịch không tạo trùng", "Lần mua đầu lỗi chưa rõ kết quả.", "Gửi lại thao tác mua gói.", "Giữ cùng mã chống trùng khi thử lại."),
-    ("IT-20", "features/ai_assistant_test.dart", "assistant follows selected association and clears its previous draft", "Mobile đổi hiệp hội trong chat AI", "Có hiệp hội đang chọn và bản nháp câu hỏi.", "Đổi hiệp hội trong màn chat.", "Theo đúng hiệp hội mới và bỏ bản nháp cũ."),
+# Tích hợp BE: tái sử dụng test có sẵn, không cần Vitest hoặc Flutter.
+for code, service, area, filename, selector, title, condition, procedure, expected, level in [
+    ("IT-01", "iam-service", "IAM", "Administration/AccountStateContractTests.cs", "State_changes_are_never_anonymous",
+     "API quản trị từ chối người chưa đăng nhập", "MVC TestServer và mediator ghi nhận; không có danh tính đăng nhập.",
+     "Gửi các lệnh thay đổi trạng thái tài khoản qua HTTP.", "Trả 401; không chuyển lệnh trái quyền tới mediator.", "HTTP contract integration (controlled mediator)"),
+    ("IT-02", "company-membership-service", "CompanyMembership", "CommunityLookupTests.cs", "PrivateLookup_ValidatesTenantStatusUnknownTargets_AndFrozenMembershipIdentity",
+     "Tra cứu gói và tư cách hội viên đúng hiệp hội", "PostgreSQL trong container do fixture sở hữu; chữ ký service và IAM được kiểm soát.",
+     "Kiểm tra gói đang bán, ngừng bán, khác hiệp hội và không tồn tại; thay đổi trạng thái hội viên rồi đọc lại.",
+     "Nhận đúng đối tượng của hiệp hội; gói ngừng bán vẫn hợp lệ cho hội viên cũ; snapshot cũ giữ nguyên.", "API integration (isolated PostgreSQL)"),
+    ("IT-03", "billing-payment-service", "BillingPayment", "AssociationReconciliationTests.cs", "Aa_reconciles_only_own_payos_invoices_and_resynchronization_never_calls_provider_for_another_owner",
+     "AA chỉ đối soát hóa đơn thuộc hiệp hội mình", "PostgreSQL trong container fixture; bộ đồng bộ PayOS được kiểm soát, không gọi nhà cung cấp thật.",
+     "AA xem và đồng bộ lại giao dịch của mình; thử hóa đơn hiệp hội khác và hóa đơn nền tảng.",
+     "Đúng phạm vi và quyền; không gọi đồng bộ nhà cung cấp cho hóa đơn của bên khác.", "API integration (isolated PostgreSQL, controlled PayOS)"),
+    ("IT-04", "community-event-service", "CommunityEvent", "ContentApiTests.cs", "AuthorAndTenantCannotBeSpoofedAndIdsDoNotLeakAcrossRoutes",
+     "API bài viết không tin tác giả và hiệp hội từ client", "HTTP host test với dữ liệu SQLite bộ nhớ và danh tính được kiểm soát.",
+     "Tạo bài với trường giả mạo; dùng danh tính hiệp hội khác đọc lại theo các route.",
+     "BE gán tác giả, hiệp hội và trạng thái chuẩn; không lộ bài qua route khác hiệp hội.", "API integration (SQLite, controlled identity)"),
+    ("IT-05", "b2b-networking-service", "B2BNetworking", "TradeCatalogTests.cs", "ServerGeneratesDistinctCodesAndRejectsClientAssignedCodes",
+     "API tự sinh mã đơn vị", "WebApplicationFactory B2B; SQLite bộ nhớ; IAM được kiểm soát.",
+     "SA tạo hai đơn vị; gửi thêm yêu cầu tự gán mã.", "Mã do server sinh và khác nhau; từ chối mã tự gán.", "API integration (SQLite, controlled IAM)"),
+    ("IT-06", "b2b-networking-service", "B2BNetworking", "ConnectionBlockPrivacyTests.cs", "OnlyUnblockerCanInviteImmediatelyAndChatWaitsForNewAcceptance",
+     "API bỏ chặn và kết nối lại đúng quyền", "Hai doanh nghiệp trong fixture API; có lịch sử chặn.",
+     "Bên chặn bỏ chặn; hai bên thử mời lại; thử chat trước và sau chấp nhận.",
+     "Chỉ bên bỏ chặn được mời ngay; chỉ chat sau khi kết nối mới được chấp nhận.", "API integration (SQLite, controlled IAM)"),
+    ("IT-07", "platform-tenant-service", "PlatformTenant", "AuthenticationTests.cs", "ProtectedSystemEndpoint_RejectsUnauthenticatedRequest",
+     "API nền tảng yêu cầu xác thực", "WebApplicationFactory với cấu hình test; request không có phiên hợp lệ.",
+     "Gọi GET /api/system/info.", "Trả HTTP 401.", "API integration (test host)"),
+    ("IT-08", "notification-service", "Notification", "TemplateApiContractTests.cs", "Real_controller_accepts_content_without_locale_and_still_rejects_missing_subject",
+     "API mẫu thông báo kiểm tra nội dung bắt buộc", "MVC TestServer và mediator được kiểm soát; không gửi email thật và không đọc DB.",
+     "Tạo phiên bản với tiêu đề/nội dung hợp lệ; gửi lại thiếu tiêu đề.",
+     "Trả 201 cho dữ liệu hợp lệ, 400 khi thiếu tiêu đề; lệnh sai không được chuyển tiếp.", "HTTP contract integration (controlled mediator)"),
 ]:
-    case(code, "Mobile Business", "flutter", "test/" + filename, selector, "Flutter BLoC/widget + adapter",
-         title, "N", condition, procedure, expected, level="Component integration", repo="mobile")
-for code, cls, selector, title, condition, procedure, expected in [
-    ("IT-21", "TradeCatalogTests", "ServerGeneratesDistinctCodesAndRejectsClientAssignedCodes", "API tự sinh mã đơn vị", "WebApplicationFactory B2B; SQLite bộ nhớ; IAM được kiểm soát.", "SA tạo hai đơn vị; gửi thêm lần yêu cầu tự gán mã.", "Mã do server sinh và khác nhau; từ chối mã tự gán."),
-    ("IT-22", "ConnectionBlockPrivacyTests", "OnlyUnblockerCanInviteImmediatelyAndChatWaitsForNewAcceptance", "API bỏ chặn và kết nối lại đúng quyền", "Hai doanh nghiệp trong fixture API; có lịch sử chặn.", "Bên chặn bỏ chặn; hai bên thử mời lại; thử chat trước/sau chấp nhận.", "Chỉ bên bỏ chặn được mời ngay; chỉ chat sau khi kết nối mới được chấp nhận."),
-]:
-    case(code, "B2BNetworking", "dotnet", f"services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/{cls}.cs",
-         selector, "B2B HTTP API", title, "N", condition, procedure, expected, level="API integration (SQLite, controlled IAM)")
+    case(code, area, "dotnet", f"services/{service}/tests/BizConnect.{area}.IntegrationTests/{filename}",
+         selector, f"{area} HTTP API", title, "N", condition, procedure, expected, level=level)
+
 
 # Chỉ chạy người dùng xác nhận/môi trường thật: không tự đánh Passed từ test giả lập.
 for code, module, title, condition, procedure, expected in [
-    ("ST-01", "End-to-end", "Luồng đăng ký đến mua gói trên hệ thống thật", "Tài khoản và dữ liệu test; Web AA/SA, mobile Business; PayOS dev/sandbox được xác nhận.", "Nộp hồ sơ, SA duyệt, xin gia nhập, AA duyệt, Business mua gói và thanh toán; mở lại ứng dụng.", "Quyền/trạng thái chỉ đổi sau bằng chứng BE hợp lệ; Web và mobile đọc cùng kết quả."),
+    ("ST-01", "Backend end-to-end", "Luồng API đăng ký đến mua gói", "Tài khoản SA/AA có MFA, bộ gọi API và dữ liệu test; PayOS dev/sandbox được xác nhận.", "Đăng nhập SA/AA qua MFA; gọi API nộp hồ sơ, SA duyệt, xin gia nhập, AA duyệt, mua gói và xác nhận thanh toán; đọc lại trạng thái qua API.", "Chỉ có phiên quản trị sau khi đủ MFA; quyền và trạng thái BE chỉ đổi sau bằng chứng thanh toán hợp lệ; đọc lại cho cùng kết quả."),
     ("ST-02", "Tenant isolation", "Cô lập API và schema hai hiệp hội", "Hai hiệp hội test riêng, role DB không đặc quyền; fixture được phép.", "Thử truy cập chéo tenant qua route/query/body/Host; đối chiếu dữ liệu schema và RLS.", "Từ chối truy cập trái phép; không lộ hoặc sửa dữ liệu hiệp hội khác."),
-    ("ST-03", "AI", "Đối chiếu câu trả lời từ model thật", "Tài liệu test có đáp án chuẩn; có câu hỏi thiếu thông tin và câu nối tiếp.", "Hỏi trên ứng dụng thật; lưu câu hỏi, đáp án nguồn, câu trả lời và thời gian; chấm từng câu.", "Đúng nguồn và điều kiện; thiếu thông tin phải nói rõ; không suy diễn dữ liệu cá nhân."),
-    ("ST-04", "Performance", "Đo tải nghiệp vụ và AI riêng", "Gateway và fixture test đã xác nhận; k6; ghi rõ VU, dữ liệu và máy chạy.", "Chạy tests/load/business.js với cấu hình được duyệt; tách chỉ số AI và nghiệp vụ.", "Báo số mẫu, lỗi và P95; so nghiệp vụ với 500 ms; không kết luận từ dữ liệu thiếu."),
+    ("ST-03", "AI", "Đối chiếu câu trả lời từ model thật", "Tài liệu test có đáp án chuẩn; có câu hỏi thiếu thông tin và câu nối tiếp.", "Gọi API trợ lý AI đang chạy; lưu câu hỏi, đáp án nguồn, câu trả lời và thời gian; chấm từng câu.", "Đúng nguồn và điều kiện; thiếu thông tin phải nói rõ; không suy diễn dữ liệu cá nhân."),
+    ("ST-04", "Performance", "Đo tải nghiệp vụ và AI riêng", "Gateway và fixture test đã xác nhận; k6; ghi rõ VU, dữ liệu và máy chạy.", "Chạy tests/load/business.js với cấu hình được duyệt; tách chỉ số AI và nghiệp vụ.", "Báo số mẫu, lỗi, trung bình và P95; đối chiếu yêu cầu thời gian API trung bình dưới 500 ms; không kết luận từ dữ liệu thiếu."),
     ("ST-05", "Backup", "Khôi phục riêng schema hiệp hội", "Archive đã kiểm tra; DB tạm trống được người dùng cho phép.", "Dump schema hiệp hội và restore vào DB tạm theo runbook; đối chiếu số dòng.", "Khôi phục đủ dữ liệu và ràng buộc; không ghi đè DB ứng dụng."),
     ("ST-06", "Messaging infrastructure", "Broker ngừng và hoạt động lại", "Broker/DB test riêng; sự kiện thông báo có tenant và mã chống trùng.", "Ngừng broker test, phát sự kiện, bật lại rồi gửi lặp sự kiện.", "Outbox giữ để gửi lại; chỉ một thông báo đúng hiệp hội; không mất sự kiện."),
     ("ST-07", "Redis", "Cache dùng chung và hết hiệu lực đúng phạm vi", "Redis test riêng; hai tenant; bật cache theo cấu hình test.", "Đọc lặp cùng dữ liệu; thay đổi nguồn; đọc lại và thử từ hiệp hội khác.", "Có cache hit khi hợp lệ; dữ liệu đổi làm mất hiệu lực; không dùng chéo tenant."),
     ("ST-08", "Deployment", "Chuyển phiên bản và quay lui", "Traefik local, hai gateway khỏe; tải test đang chạy.", "Chuyển dần sang gateway mới rồi quay lui; lưu kết quả HTTP và số request mỗi bản.", "Chỉ chuyển khi health đạt; rollback hoạt động; báo tỷ lệ lỗi thực tế."),
 ]:
-    case(code, module, "manual", "", "", "Ứng dụng và hạ tầng thật", title, "N", condition, procedure, expected, level="System / non-functional")
+    case(code, module, "manual", "", "", "Backend và hạ tầng thật", title, "N", condition, procedure, expected, level="System / non-functional")
 
-assert len(CASES) == 50
+assert len(CASES) == 36

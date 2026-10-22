@@ -1,15 +1,15 @@
 # Bộ test tối giản dùng cho Report 5
 
-Đây là điểm bắt đầu khi làm báo cáo. Bộ đại diện có **50 ca**, dùng lại test đang có:
+Theo phạm vi người dùng chốt, **ba mẫu Report 5 chỉ lấy test Backend**. Bộ đại diện có **36 ca**, dùng lại test đang có; không đưa test giao diện Web/mobile vào báo cáo:
 
 | File báo cáo | Danh sách | Cách chạy | Số ca |
 |---|---|---|---:|
 | `Report5_Unit Test.xls` | UT-01 đến UT-20 | Tự động | 20 |
-| `Report5_Test Report.xlsx` | IT-01 đến IT-22 | Tự động | 22 |
+| `Report5_Test Report.xlsx` | IT-01 đến IT-08 | Tự động | 8 |
 | `Report5_Test Report.xlsx` | ST-01 đến ST-08 | Thực hiện trên môi trường thật | 8 |
 | `Report5_Test Documentation.docx` | Phạm vi, chiến lược, môi trường, kế hoạch, kết quả của các nhóm trên | Tổng hợp từ kết quả thực tế | Không cộng thêm ca |
 
-**Không xem 50 ca là mức tối thiểu do trường quy định hay tuyên bố bao phủ mọi yêu cầu.** Trước khi nộp, đối chiếu danh sách với phạm vi chương trình và mã yêu cầu chính thức của nhóm. Các yêu cầu có rủi ro khác nhau có thể cần thêm ca riêng.
+**Không xem 36 ca là số lượng do trường quy định hay tuyên bố bao phủ mọi yêu cầu.** Trước khi nộp, đối chiếu danh sách với phạm vi Backend và mã yêu cầu chính thức của nhóm. Các yêu cầu có rủi ro khác nhau có thể cần thêm ca riêng.
 
 ## Một lệnh chạy
 
@@ -46,8 +46,9 @@ Mỗi lượt có thư mục mới trong `.artifacts/report5/`; không ghi đè 
 ## Phạm vi và kết quả cần hiểu đúng
 
 - Unit dùng quy tắc thật với fixture/mocks đã kiểm soát. Một Fact có thể kiểm tra một bộ giá trị cùng quy tắc; không cộng mỗi assertion thành một test riêng.
-- Vitest/Flutter kiểm tra component/BLoC với API giả; không ghi các ca này là E2E trên hệ thống thật.
-- Hai ca API B2B chạy HTTP trong `WebApplicationFactory`, SQLite bộ nhớ và IAM được kiểm soát. Không dùng chúng để kết luận PostgreSQL/RLS đã đạt.
+- Chỉ chạy `dotnet test` và `pytest`; đã bỏ lựa chọn Web/mobile và phần chạy/đọc kết quả Vitest/Flutter khỏi công cụ Report 5.
+- Tám ca tích hợp BE kiểm tra IAM, Company, Billing, Community, B2B, Platform và Notification. Ghi rõ SQLite, PostgreSQL, mediator, IAM và PayOS được kiểm soát trong từng ca; không dùng chúng để kết luận toàn bộ RLS hoặc nhà cung cấp thật đã đạt.
+- IT-02/IT-03 dùng fixture tạo/dọn container PostgreSQL và DB test riêng đã được người dùng cho phép. Cần Docker đang chạy và image `pgvector/pgvector:pg18`; không chạm DB ứng dụng. Các ca còn lại dùng test host/fixture được kiểm soát, không cần cài Web hoặc Flutter.
 - ST-01 đến ST-08 bao gồm luồng thật, cô lập tenant, model AI thật, hiệu năng, backup/restore, broker, Redis và chuyển phiên bản. Chưa có bằng chứng thì giữ **Chưa chạy**. Runner không tự bật/tắt container hoặc tác động dữ liệu ứng dụng cho các ca này.
 - Mã thoát 0 nghĩa là các ca tự động được chọn đã đạt. Nó không biến ca thủ công thành Đạt. Lượt `unit` hay `other` chỉ ghi kết quả của phần được chạy; phần còn lại giữ Chưa chạy.
 - Thiếu kết quả, sai selector, trùng kết quả, Skip hoặc runner lỗi đều không được tính Đạt. Không dùng kết quả cũ để bù cho lượt lỗi.
@@ -55,9 +56,9 @@ Mỗi lượt có thư mục mới trong `.artifacts/report5/`; không ghi đè 
 
 ## Những gì đã rút gọn
 
-Chọn đại diện theo quy tắc thay vì chép mọi biến thể validation. Các nhánh UI/API đã có ca đại diện không cần diễn giải lại mọi test chi tiết trong Excel. Không chọn các kiểm tra chi tiết triển khai, migration hoặc hợp đồng lặp lại làm ca báo cáo riêng.
+Chọn đại diện theo quy tắc thay vì chép mọi biến thể validation. Chỉ mô tả hành vi BE và hạ tầng trong Excel; không đưa kiểm tra layout, widget, BLoC hoặc component giao diện vào các mẫu này. Không chọn các kiểm tra chi tiết triển khai, migration hoặc hợp đồng lặp lại làm ca báo cáo riêng.
 
-Bộ hồi quy đầy đủ tiếp tục bảo vệ chương trình, gồm cả kiểm tra ngăn chức năng cũ quay lại. Đợt [rà soát toàn bộ nguồn test ngày 22/10](../TEST-SIMPLIFICATION.md) đã gộp một số bảng dữ liệu cùng quy tắc trong test hiện có và hợp nhất kiểm tra loại tệp bị lặp; giữ các giá trị thử. Không có căn cứ gọi tất cả test ngoài bộ 50 ca là test trùng hoặc code chết; không xóa test có mục đích chỉ để số lượng khớp Excel. Không thay default CI thành chỉ chạy bộ nhỏ này.
+Bộ hồi quy tiếp tục bảo vệ chương trình. Đợt [rà soát nguồn test ngày 22/10](../TEST-SIMPLIFICATION.md) đã gộp các bảng dữ liệu cùng quy tắc và hợp nhất kiểm tra loại tệp bị lặp; giữ các giá trị thử. Web/mobile chỉ cần kiểm tra gọn các luồng chính và lỗi ảnh hưởng trực tiếp người dùng khi có thay đổi; không mở rộng số test để điền báo cáo BE. Không xóa kiểm tra độc lập có ích hoặc đổi CI mặc định chỉ để giảm số lượng.
 
 ## Lưu ý với ba mẫu gốc
 
