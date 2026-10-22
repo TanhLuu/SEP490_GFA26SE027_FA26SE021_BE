@@ -88,7 +88,11 @@ public sealed class PlatformMachineClient(HttpClient http, IConfiguration config
     public Uri GetEndpoint(string destination)
     {
         var root = configuration[$"PlatformIntegration:{destination}BaseUrl"];
-        if (!Uri.TryCreate(root, UriKind.Absolute, out var address) || address.Scheme != "https"
+        // The local AI service is plain HTTP on loopback; the same opt-in as the other AI clients applies.
+        var localAi = destination == "Ai" && configuration.GetValue("AiEntitlement:AllowLocalHttp", false)
+            && configuration["ASPNETCORE_ENVIRONMENT"] == "Development";
+        if (!Uri.TryCreate(root, UriKind.Absolute, out var address)
+            || (address.Scheme != "https" && !(address.Scheme == "http" && localAi && address.IsLoopback))
             || address.AbsolutePath != "/" || address.Query.Length != 0 || address.Fragment.Length != 0 || address.UserInfo.Length != 0)
             throw new HttpRequestException("Service transport is not configured.", null, HttpStatusCode.ServiceUnavailable);
         return address;
@@ -120,6 +124,10 @@ public sealed class PlatformMachineClient(HttpClient http, IConfiguration config
         {
             "Iam" => "iam-service",
             "Billing" => "billing-payment-service",
+            "Community" => "community-event-service",
+            "Company" => "company-membership-service",
+            "Ai" => "ai-service",
+            "Notification" => "notification-service",
             _ => destination
         };
         var token = new JwtSecurityToken(issuer, audience, claims, now, now.AddMinutes(2), new SigningCredentials(key, SecurityAlgorithms.RsaSha256));
@@ -133,7 +141,7 @@ public sealed class PlatformMachineClient(HttpClient http, IConfiguration config
     private async Task<JsonElement> SendCoreAsync(HttpClient transport, string destination, HttpMethod method, string path, Guid tenantId,
         string scope, object? body, CancellationToken ct)
     {
-        if (tenantId == Guid.Empty || destination is not ("Iam" or "Billing")) throw new InvalidOperationException("Invalid service destination.");
+        if (tenantId == Guid.Empty || destination is not ("Iam" or "Billing" or "Community" or "Company" or "Ai" or "Notification")) throw new InvalidOperationException("Invalid service destination.");
         var address = GetEndpoint(destination);
         var tokenString = await CreateTokenAsync(destination, tenantId, scope, ct);
 

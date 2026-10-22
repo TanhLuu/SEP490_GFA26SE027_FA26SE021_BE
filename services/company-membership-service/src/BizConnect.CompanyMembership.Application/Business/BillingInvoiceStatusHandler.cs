@@ -224,6 +224,14 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
         var start = member.EndsAt is { } end && end > now ? end : now;
         term.StartsAt = start; term.EndsAt = PackageTermRules.End(start, offer.BillingCycle); term.Status = "PAID";
         var from = member.Status;
+        if (start > now && member.Status == MembershipStatus.ACTIVE)
+        {
+            // Payment extends continuous membership coverage, but it cannot
+            // switch the package or current invoice before the next term starts.
+            member.EndsAt = term.EndsAt; member.UpdatedAt = now; store.Touch(member);
+            store.Add(MembershipBillingRules.History(member, "PACKAGE_PAID", from, null, now, "PREPAID_NEXT_TERM"));
+            return null;
+        }
         member.Status = MembershipStatus.ACTIVE; member.PackageId = offer.PackageId;
         member.StartsAt ??= start; member.EndsAt = term.EndsAt; member.ActivatedAt ??= now;
         member.BillingInvoiceId = invoiceId; member.UpdatedAt = now; store.Touch(member);
@@ -232,4 +240,27 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
             new { member.MembershipId, member.TenantId, member.CompanyId, member.PackageId, term.SubscriptionId, term.PackageVersionId, member.EndsAt }, now));
         return null;
     }
+
+    /// <summary>Applies a previously verified paid term at its persisted start,
+    /// without another charge or extending the term when this operation is retried.</summary>
+    public Task<bool> AdvanceScheduledAsync(Guid membershipId, Guid tenantId, CancellationToken ct) =>
+        store.SerializedAsync(tenantId, async () =>
+        {
+            var member = await store.LockMembershipAsync(membershipId, tenantId, ct);
+            if (member?.Status != MembershipStatus.ACTIVE) return false;
+            var now = clock.GetUtcNow();
+            var terms = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == membershipId
+                && x.Status == "PAID" && x.StartsAt <= now && x.EndsAt > now && x.BillingInvoiceId != null, ct);
+            var term = terms.OrderByDescending(x => x.StartsAt).ThenBy(x => x.SubscriptionId).FirstOrDefault();
+            if (term is null || member.BillingInvoiceId == term.BillingInvoiceId) return false;
+            var offer = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == term.PackageVersionId, ct)
+                ?? throw new BusinessException(409, "PACKAGE_VERSION_MISSING");
+            member.PackageId = offer.PackageId; member.BillingInvoiceId = term.BillingInvoiceId;
+            member.UpdatedAt = now; store.Touch(member);
+            store.Add(MembershipBillingRules.History(member, "PACKAGE_TERM_STARTED", member.Status, null, now, "PREPAID_NEXT_TERM"));
+            store.Add(MembershipBillingRules.Fact(member, "company.membership.activated.v1",
+                new { member.MembershipId, member.TenantId, member.CompanyId, member.PackageId, term.SubscriptionId, term.PackageVersionId, member.EndsAt }, now));
+            await store.SaveAsync(ct);
+            return true;
+        }, ct);
 }

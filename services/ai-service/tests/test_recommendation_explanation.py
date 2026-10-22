@@ -8,10 +8,10 @@ from sqlalchemy import func, select, text
 
 from app.core.config import Settings
 from app.db.session import Database
-from app.models import AiExecution, AiRecommendationExplanation, AiRecommendationResult, AiMatchCandidate
+from app.models import AiExecution, AiRecommendationExplanation, AiRecommendationResult, AiMatchCandidate, AiMatchUnit
 from app.prompts.registry import PROMPTS
 from app.schemas.advisory import ExplanationRequest
-from app.schemas.matching import CandidateProjectionRequest, MatchRequest
+from app.schemas.matching import CandidatePostProjection, CandidateProjectionRequest, MatchRequest
 from app.services.advisory_support import sha
 from app.services.candidate_projection import CandidateProjectionService
 from app.services.errors import ErrorCode, ExecutionError
@@ -35,14 +35,19 @@ async def test_recommendation_explanation_preserves_ranking_and_idempotency_work
     monkeypatch.setenv("AI_CONTROLLED_TEST_SECRET", secret)
     try:
         candidate = await CandidateProjectionService(database, settings).ingest(CandidateProjectionRequest(
-            tenant_id=tenant, external_candidate_id="company-symbol", source_version="v1", profile_text=profile, display_name="Reference"))
+            tenant_id=tenant, external_candidate_id="company-symbol", source_version="v1", profile_text=profile, display_name="Reference",
+            # B2B only explains results matched to a concrete post (MatchingEvidence.ExactPost), so the candidate has one.
+            posts=[CandidatePostProjection(external_post_id=uuid4(), direction="SELL", post_version=1, content=profile)]))
         recommendation = await RecommendationService(database, settings).recommend(MatchRequest(tenant_id=tenant,
-            subject_type="NEED", external_subject_id="need-symbol", subject_version="v1", query_text=subject))
+            subject_type="NEED", external_subject_id="need-symbol", subject_version="v1", query_text=subject, subject_direction="BUY"))
         async with database.sessions() as session:
             result = await session.scalar(select(AiRecommendationResult).where(AiRecommendationResult.recommendation_run_id == recommendation.recommendation_run_id))
             before = (result.rank, result.score, result.score_kind, result.reason_code)
+            unit = await session.get(AiMatchUnit, result.matched_unit_id)
+        assert unit.external_post_id is not None
         request = ExplanationRequest(tenant_id=tenant, recommendation_run_id=recommendation.recommendation_run_id,
-            recommendation_result_id=result.id, subject_text="\r\n"+subject+"\r\n", correlation_id="explanation-test", idempotency_key="first")
+            recommendation_result_id=result.id, subject_text="\r\n"+subject+"\r\n", correlation_id="explanation-test", idempotency_key="first",
+            matched_post_id=unit.external_post_id, matched_post_version=unit.post_version)
         with controlled_provider("  Nội dung doanh nghiệp có từ khóa liên quan đến bài đăng.\r\n", secret) as server:
             await configure_provider(database, server, tenant, api_key=secret)
             service = create_recommendation_explanation_service(database, settings)

@@ -11,13 +11,14 @@ namespace BizConnect.InsightsAudit.IntegrationTests;
 [Collection("PostgreSQL")]
 public sealed class PersistenceWorkflows(DatabaseFixture f)
 {
-    [Fact] public async Task Migration_OwnsEightTablesEightySixColumnsAndAppendOnlyEvidence()
+    [Fact] public async Task Migration_MatchesCurrentModelAndKeepsAppendOnlyEvidence()
     {
         await using var db=f.Open();
-        var shape=await db.Database.SqlQueryRaw<int>("SELECT COUNT(*)::int AS \"Value\" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory'").SingleAsync();Assert.Equal(86,shape);
+        var expected=db.Model.GetRelationalModel().Tables.SelectMany(t=>t.Columns.Select(c=>t.Name+"."+c.Name)).Order().ToArray();
+        var shape=await db.Database.SqlQueryRaw<string>("SELECT table_name||'.'||column_name AS \"Value\" FROM information_schema.columns WHERE table_schema='public' AND table_name <> '__EFMigrationsHistory' ORDER BY table_name||'.'||column_name").ToArrayAsync();Assert.Equal(expected,shape);
         await f.Store(db).SeedCatalogAsync(default);await f.Store(db).SeedCatalogAsync(default);
-        Assert.Equal(20,await db.MetricDefinitions.CountAsync());
-        Assert.Equal(8,db.Model.GetEntityTypes().Count());Assert.Single(await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());
+        Assert.Equal(ReportingCatalog.Definitions.Select(x=>x.Code).Order(),await db.MetricDefinitions.OrderBy(x=>x.Code).Select(x=>x.Code).ToArrayAsync());
+        Assert.Equal(db.Database.GetMigrations(),await db.Database.GetAppliedMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());
         Assert.False(await db.Database.SqlQueryRaw<bool>("SELECT rolsuper AS \"Value\" FROM pg_roles WHERE rolname=current_user").SingleAsync());
         var e=f.Evidence(Guid.NewGuid());await f.Store(db).IngestAsync(e,default);
         foreach(var sql in new[]{"UPDATE \"AuditEvent\" SET result='FAILURE' WHERE audit_event_id={0}","DELETE FROM \"AuditEvent\" WHERE audit_event_id={0}"})
@@ -62,7 +63,8 @@ public sealed class PersistenceWorkflows(DatabaseFixture f)
         Assert.Empty((await store.RisksAsync(Guid.NewGuid(),1,50,default)).Items);
         Assert.Single((await store.RisksAsync(fact.TenantId,1,50,default,"HIGH")).Items);
         Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,"LOW")).Items);
-        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,"UNKNOWN"));
+        Assert.Empty((await store.RisksAsync(fact.TenantId,1,50,default,"UNKNOWN")).Items);
+        await Assert.ThrowsAsync<InsightsFailure>(()=>store.RisksAsync(fact.TenantId,1,50,default,"INVALID"));
     }
     [Fact] public async Task AuditSearch_FiltersTenantCorrelationAndRecordsOneBoundedPrivilegedAction()
     {

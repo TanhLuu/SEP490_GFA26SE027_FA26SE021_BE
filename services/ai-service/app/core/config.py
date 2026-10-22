@@ -26,6 +26,15 @@ class Settings(BaseSettings):
     connection_string: SecretStr | None = Field(
         default=None, validation_alias="ConnectionStrings__DefaultConnection"
     )
+    # Shared: association rows in public under row-level security. Isolated: each READY association in schema t_<id>.
+    tenant_schemas_mode: Literal["Shared", "Isolated"] = Field(default="Shared", validation_alias="AI_TENANT_SCHEMAS_MODE")
+    # Platform machine trust, only for POST /api/internal/tenant-storage/{tenant_id} (audience ai-service).
+    platform_storage_issuer: str | None = Field(default=None, max_length=2048, validation_alias="AI_PLATFORM_STORAGE_ISSUER")
+    platform_storage_key_id: str | None = Field(default=None, max_length=128, validation_alias="AI_PLATFORM_STORAGE_KEY_ID")
+    platform_storage_public_key_path: str | None = Field(default=None, max_length=4096, repr=False, validation_alias="AI_PLATFORM_STORAGE_PUBLIC_KEY_PATH")
+    # LangChain adapters (I2), kept only where the 60-question evaluation shows no loss; "native" is the default pipeline.
+    context_splitter: Literal["native", "langchain"] = Field(default="native", validation_alias="AI_CONTEXT_SPLITTER")
+    chat_engine: Literal["native", "langchain"] = Field(default="native", validation_alias="AI_CHAT_ENGINE")
     grpc_enabled: bool = Field(default=False, validation_alias="AI_GRPC_ENABLED")
     redis_cache_enabled: bool = Field(default=False, validation_alias="AI_REDIS_CACHE_ENABLED")
     redis_cache_url: SecretStr | None = Field(default=None, repr=False, validation_alias="AI_REDIS_CACHE_URL")

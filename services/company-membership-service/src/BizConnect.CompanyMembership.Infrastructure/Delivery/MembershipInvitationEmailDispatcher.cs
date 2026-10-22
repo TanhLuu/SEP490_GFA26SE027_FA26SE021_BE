@@ -8,10 +8,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using BizConnect.Tenancy;
 
 namespace BizConnect.CompanyMembership.Infrastructure.Delivery;
 
-public sealed class MembershipInvitationEmailDispatcher(CompanyMembershipDbContext db, ICompanyOwnerLookup owners, IMembershipInvitationEmail email, TimeProvider clock) : IMembershipInvitationDelivery
+public sealed class MembershipInvitationEmailDispatcher(CompanyMembershipDbContext db, ICompanyOwnerLookup owners, IMembershipInvitationEmail email, TimeProvider clock,
+    TenantFanOut tenants) : IMembershipInvitationDelivery
 {
     public async Task DeliverAsync(Guid invitationId, CancellationToken ct) => await DispatchOneAsync(ct, invitationId);
     public async Task<bool> DispatchOneAsync(CancellationToken ct, Guid? invitationId = null)
@@ -22,7 +24,7 @@ public sealed class MembershipInvitationEmailDispatcher(CompanyMembershipDbConte
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             message = await db.OutboxMessages.FromSqlInterpolated($"""
-                SELECT * FROM "OutboxMessage" WHERE event_type = 'company.membership.invitation_email_requested.v1'
+                SELECT * FROM public."OutboxMessage" WHERE event_type = 'company.membership.invitation_email_requested.v1'
                 AND (CAST({invitationId} AS uuid) IS NULL OR aggregate_id = CAST({invitationId} AS uuid))
                 AND (status = 'PENDING' OR (status = 'FAILED' AND next_attempt_at <= {now}))
                 AND (lease_until IS NULL OR lease_until <= {now})
@@ -39,6 +41,9 @@ public sealed class MembershipInvitationEmailDispatcher(CompanyMembershipDbConte
         {
             if (message.PayloadVersion != 1 || message.AggregateType != "MembershipInvitation" || message.AggregateId is not { } id)
                 throw new BusinessException(400, "INVALID_INVITATION_EMAIL_INTENT");
+            // The invitation lives with its association; read it there.
+            using var association = TenantData.ForTenantOrCurrent(await tenants.MessageTenantAsync(message.Payload,
+                token => db.MembershipInvitations.AnyAsync(x => x.InvitationId == id, token), ct));
             var invitation = await db.MembershipInvitations.AsNoTracking().SingleOrDefaultAsync(x => x.InvitationId == id, ct);
             var company = invitation is null ? null : await db.Companies.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == invitation.CompanyId, ct);
             if (invitation is null || company is null) throw new BusinessException(400, "INVALID_INVITATION_EMAIL_INTENT");
@@ -53,6 +58,7 @@ public sealed class MembershipInvitationEmailDispatcher(CompanyMembershipDbConte
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (BusinessException failure) { error = failure.Code; terminal = failure.Status == 400; }
         catch (JsonException) { error = "INVALID_INVITATION_EMAIL_INTENT"; terminal = true; }
+        catch (NotificationBrokerUnavailableException) { error = "NOTIFICATION_BROKER_UNAVAILABLE"; }
         catch (Exception) { error = "MEMBERSHIP_EMAIL_DELIVERY_FAILED"; }
         // Compare ownership after I/O. A restarted worker may already own an expired lease.
         var doneAt = clock.GetUtcNow();

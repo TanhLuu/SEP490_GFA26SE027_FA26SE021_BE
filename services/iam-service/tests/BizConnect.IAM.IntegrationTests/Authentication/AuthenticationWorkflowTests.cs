@@ -23,6 +23,8 @@ public sealed class AuthenticationWorkflowTests(PostgresFixture fixture) : IClas
 {
     private const string Password = "ExamplePass42!";
     private const string NewPassword = "ReplacementPass43!";
+    // Same enum-as-string contract as the API (Program.cs JsonStringEnumConverter).
+    private static readonly JsonSerializerOptions ApiJson = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
     private static async Task<RegisteredAccount> Account(AccountApiFactory api, bool active = true)
     {
         await using var scope = api.Services.CreateAsyncScope();
@@ -270,22 +272,22 @@ public sealed class AuthenticationWorkflowTests(PostgresFixture fixture) : IClas
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         var pair = (await login.Content.ReadFromJsonAsync<TokenPair>())!;
         client.DefaultRequestHeaders.Authorization = new("Bearer", pair.AccessToken);
-        var profile = await client.GetFromJsonAsync<AccountProfile>("/api/accounts/me");
+        var profile = await client.GetFromJsonAsync<AccountProfile>("/api/accounts/me", ApiJson);
         Assert.Equal(account.AccountId, profile!.AccountId);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PatchAsJsonAsync("/api/accounts/me", new { accountId = Guid.NewGuid(), displayName = "Injected" })).StatusCode);
-        var patch = await client.PatchAsJsonAsync("/api/accounts/me", new { displayName = "Updated", phone = "123" });
-        Assert.Equal("Updated", (await patch.Content.ReadFromJsonAsync<AccountProfile>())!.DisplayName);
-        var boundary = await client.PatchAsJsonAsync("/api/accounts/me", new { displayName = new string('n', 150), phone = new string('1', 30) });
+        var patch = await client.PatchAsJsonAsync("/api/accounts/me", new { displayName = "Updated", phone = "0901234567" });
+        Assert.Equal("Updated", (await patch.Content.ReadFromJsonAsync<AccountProfile>(ApiJson))!.DisplayName);
+        var boundary = await client.PatchAsJsonAsync("/api/accounts/me", new { displayName = new string('n', 150), phone = "0912345678" });  // Phones are 10-digit Vietnamese numbers.
         Assert.Equal(HttpStatusCode.OK, boundary.StatusCode);
-        var boundedProfile = (await boundary.Content.ReadFromJsonAsync<AccountProfile>())!;
+        var boundedProfile = (await boundary.Content.ReadFromJsonAsync<AccountProfile>(ApiJson))!;
         Assert.Equal(150, boundedProfile.DisplayName.Length);
-        Assert.Equal(30, boundedProfile.Phone!.Length);
-        foreach (var invalid in new[] { new { displayName = new string('n', 151), phone = "123" }, new { displayName = "Name", phone = new string('1', 31) }, new { displayName = " ", phone = "123" } })
+        Assert.Equal("0912345678", boundedProfile.Phone);
+        foreach (var invalid in new[] { new { displayName = new string('n', 151), phone = "0901234567" }, new { displayName = "Name", phone = "123" }, new { displayName = "Name", phone = "1901234567" }, new { displayName = " ", phone = "0901234567" } })
             Assert.Equal(HttpStatusCode.BadRequest, (await client.PatchAsJsonAsync("/api/accounts/me", invalid)).StatusCode);
-        Assert.Equal(boundedProfile, await client.GetFromJsonAsync<AccountProfile>("/api/accounts/me"));
+        Assert.Equal(boundedProfile, await client.GetFromJsonAsync<AccountProfile>("/api/accounts/me", ApiJson));
         var normalized = await client.PatchAsJsonAsync("/api/accounts/me", new { displayName = " Updated ", phone = " " });
         Assert.Equal(HttpStatusCode.OK, normalized.StatusCode);
-        var normalizedProfile = (await normalized.Content.ReadFromJsonAsync<AccountProfile>())!;
+        var normalizedProfile = (await normalized.Content.ReadFromJsonAsync<AccountProfile>(ApiJson))!;
         Assert.Equal("Updated", normalizedProfile.DisplayName);
         Assert.Null(normalizedProfile.Phone);
         var changed = await client.PostAsJsonAsync("/api/accounts/me/change-password", new { currentPassword = Password, newPassword = NewPassword });

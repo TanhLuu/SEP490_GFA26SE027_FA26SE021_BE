@@ -18,8 +18,14 @@ def connection_url() -> str:
     return configured.get_secret_value()
 
 
+def include_object(item, name, kind, reflected, compare_to):
+    # The association-schema registry is written as SQL by its migration, not mapped by the ORM.
+    return not (kind == "table" and name == "ai_tenant_schemas")
+
+
 def run_migrations(connection):
-    context.configure(connection=connection, target_metadata=target_metadata, compare_type=True, compare_server_default=True)
+    context.configure(connection=connection, target_metadata=target_metadata, compare_type=True, compare_server_default=True,
+                      include_object=include_object)
     with context.begin_transaction():
         context.run_migrations()
 

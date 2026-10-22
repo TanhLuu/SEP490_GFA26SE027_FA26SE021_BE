@@ -21,12 +21,21 @@ public static class BillingBrokerContract
             using var document = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 24 });
             if (document.RootElement.ValueKind != JsonValueKind.Object || !UniqueNames(document.RootElement) || document.RootElement.EnumerateObject().Count() != 8) return null;
             var envelope = JsonSerializer.Deserialize<Envelope>(body.Span, Json);
-            if (envelope is null || envelope.EventId == Guid.Empty || envelope.EventType != RabbitMqOptions.EventType ||
+            if (envelope is null || envelope.EventId == Guid.Empty || envelope.EventType is not (RabbitMqOptions.EventType or BillingInvoiceIssuedHandler.EventType) ||
                 envelope.PayloadVersion != 1 || envelope.ProducerService != "billing-payment-service" ||
                 envelope.OccurredAt == default || envelope.OccurredAt.Offset != TimeSpan.Zero || envelope.AggregateType != "Invoice" ||
                 envelope.AggregateId is null || envelope.AggregateId == Guid.Empty || properties.MessageId != envelope.EventId.ToString("D") ||
-                properties.Type != envelope.EventType || routingKey != envelope.EventType || envelope.Payload.ValueKind != JsonValueKind.Object ||
-                envelope.Payload.EnumerateObject().Count() != 11) return null;
+                properties.Type != envelope.EventType || routingKey != envelope.EventType || envelope.Payload.ValueKind != JsonValueKind.Object) return null;
+            if (envelope.EventType == BillingInvoiceIssuedHandler.EventType)
+            {
+                if (envelope.Payload.EnumerateObject().Count()!=9) return null;
+                var issued=envelope.Payload.Deserialize<MembershipInvoiceIssuedV1>(Json);
+                if (issued is null || issued.InvoiceId != envelope.AggregateId || issued.TenantId==Guid.Empty || issued.CompanyId==Guid.Empty ||
+                    issued.MembershipFeeObligationId==Guid.Empty || issued.Status!="ISSUED" || issued.TotalAmount<0 ||
+                    issued.IssuedAt.Offset!=TimeSpan.Zero || !MembershipBillingRules.SamePersistedInstant(issued.IssuedAt,envelope.OccurredAt)) return null;
+                return new(envelope.EventId,envelope.EventType,1,envelope.Payload.GetRawText(),envelope.OccurredAt);
+            }
+            if (envelope.Payload.EnumerateObject().Count()!=11) return null;
             var payload = envelope.Payload.Deserialize<InvoiceStatusChangedV1>(Json);
             if (payload is null || payload.InvoiceId != envelope.AggregateId || payload.InvoiceId == Guid.Empty ||
                 payload.SourceId == Guid.Empty || payload.TenantId == Guid.Empty || payload.PayerId == Guid.Empty ||

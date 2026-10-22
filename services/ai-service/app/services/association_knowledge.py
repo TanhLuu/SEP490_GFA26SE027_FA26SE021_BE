@@ -1,5 +1,6 @@
 """Platform-owned, monotonic public association profile projection into RAG."""
 from datetime import timedelta
+from hashlib import sha256
 import json
 
 from app.schemas.association_knowledge import AssociationProfile
@@ -21,9 +22,11 @@ class AssociationKnowledge:
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.CONTEXT_PERSISTENCE_UNAVAILABLE)
         identity, source_type = str(body.tenant_id), "ASSOCIATION_PROFILE"
-        version = f"at:{body.tenant_version}:{body.profile_version}"
         content = json.dumps(body.model_dump(mode="json", exclude={"tenant_version", "profile_version"}),
                              ensure_ascii=False, sort_keys=True)
+        # The content digest keeps a payload-shape change at the same Platform versions from
+        # conflicting forever (and letting the profile expire); ordering still uses the two numbers.
+        version = f"at:{body.tenant_version}:{body.profile_version}:{sha256(content.encode('utf-8')).hexdigest()[:16]}"
         try:
             async with self.database.sessions.begin() as session:
                 await session.execute(select(func.pg_advisory_xact_lock(candidate_lock_key(body.tenant_id, source_type, identity))))
@@ -33,7 +36,7 @@ class AssociationKnowledge:
                     previous = await session.scalar(select(AiContextDocument.source_version).where(AiContextDocument.source_id == source.id)
                         .order_by(cast(func.split_part(AiContextDocument.source_version, ":", 2), BigInteger).desc(),
                                   cast(func.split_part(AiContextDocument.source_version, ":", 3), BigInteger).desc()).limit(1))
-                    if previous and any(n < o for n, o in zip((body.tenant_version, body.profile_version), map(int, previous.split(":")[1:]))):
+                    if previous and any(n < o for n, o in zip((body.tenant_version, body.profile_version), map(int, previous.split(":")[1:3]))):
                         return {"status": "STALE_IGNORED"}
                 expires = utc_now() + timedelta(minutes=5)
                 result = await ContextIngestionService(self.database, self.settings).ingest_in_session(session,

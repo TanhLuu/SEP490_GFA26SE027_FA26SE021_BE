@@ -25,6 +25,8 @@ public sealed class IamAuthentication(IOptionsMonitor<AuthenticationSchemeOption
                 new Claim("cm_verified_email", account.EmailVerified ? "true" : "false") };
             return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name));
         }
+        // IAM being unavailable is not an invalid credential: answer 503 (exception handler) so clients keep the session.
+        catch (BusinessException error) when (error.Status >= 500) { throw; }
         catch (BusinessException error) { return AuthenticateResult.Fail(error.Message ?? "Invalid authentication."); }
         catch (Exception ex) when (ex is not OperationCanceledException) { return AuthenticateResult.Fail("Invalid authentication."); }
     }

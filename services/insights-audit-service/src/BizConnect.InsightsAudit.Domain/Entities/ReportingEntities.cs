@@ -50,6 +50,9 @@ public sealed class EngagementRiskProjection
     public Guid CompanyId { get; set; }
     public Guid? MembershipId { get; set; }
     public decimal? Score { get; set; }
+    public decimal? RiskProbability { get; set; }
+    public string? MlModelVersion { get; set; }
+    public string? MlStatus { get; set; }
     public decimal AvailablePoints { get; set; }
     public string RenewalStatus { get; set; } = "NONE";
     public DateTimeOffset? MembershipEndsAt { get; set; }

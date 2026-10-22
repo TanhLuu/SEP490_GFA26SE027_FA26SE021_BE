@@ -1,13 +1,17 @@
-using BizConnect.Notification.Application.Administration;
+﻿using BizConnect.Notification.Application.Administration;
 using BizConnect.Notification.Application.EmailDelivery;
 using BizConnect.Notification.Domain.Entities;
 using BizConnect.Notification.Domain.Enums;
 using BizConnect.Notification.Infrastructure.Persistence;
+using BizConnect.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using NotificationRecord = BizConnect.Notification.Domain.Entities.Notification;
 
 namespace BizConnect.Notification.Infrastructure.EmailDelivery;
 
+/// <summary>Deliveries follow the ambient data scope: platform e-mails (IAM, callers without an association) stay in
+/// public; one made inside an association scope (e.g. a Company renewal relayed by the broker) is recorded in that
+/// association's schema with its TenantId. Catalog, templates and SMTP configuration are shared public tables.</summary>
 public sealed class PostgresEmailDeliveryStore(NotificationDbContext db, TimeProvider clock) : IEmailDeliveryStore
 {
     private const string Source = "Notification.EmailDelivery";
@@ -59,7 +63,8 @@ public sealed class PostgresEmailDeliveryStore(NotificationDbContext db, TimePro
         var now = clock.GetUtcNow();
         var notification = new NotificationRecord { NotificationId = Guid.NewGuid(), NotificationTopicId = claim.TopicId,
             TemplateCode = claim.TemplateCode, SourceService = Source, SourceEventId = claim.RequestId,
-            SourceObjectType = "EmailTemplateVersion", SourceObjectId = claim.TemplateVersionId, CreatedAt = now };
+            SourceObjectType = "EmailTemplateVersion", SourceObjectId = claim.TemplateVersionId, CreatedAt = now,
+            TenantId = TenantData.Current.System ? null : TenantData.Current.TenantId };
         // AccountId is caller-supplied logical identity, never a fabricated account or an IAM lookup. No address/body is stored.
         var recipient = new NotificationRecipient { NotificationRecipientId = Guid.NewGuid(), NotificationId = notification.NotificationId,
             AccountId = claim.RecipientAccountId ?? throw new InvalidOperationException("Recipient account is required."), CreatedAt = now };

@@ -8,6 +8,7 @@ using BizConnect.CommunityEvent.Application.Events;
 using BizConnect.CommunityEvent.Domain.Integration;
 using BizConnect.CommunityEvent.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using BizConnect.Tenancy;
 
 namespace BizConnect.CommunityEvent.API.Integration;
 
@@ -17,7 +18,7 @@ namespace BizConnect.CommunityEvent.API.Integration;
 /// by a deterministic event id, so a retry after an uncertain response never notifies twice.
 /// </summary>
 public sealed class EventAnnouncementDispatcher(CommunityEventDbContext db, CommunityPrivateClient tokens,
-    IHttpClientFactory clients, IConfiguration config, IHostEnvironment environment, TimeProvider clock)
+    IHttpClientFactory clients, IConfiguration config, IHostEnvironment environment, TimeProvider clock, NotificationBrokerPublisher? broker = null)
 {
     public const int MaxAttempts = 8;
     private const int BatchSize = 1000;
@@ -29,8 +30,10 @@ public sealed class EventAnnouncementDispatcher(CommunityEventDbContext db, Comm
         // Cumulative backoff from creation: attempt n waits 10s * (2^n - 1). The row lock spans the delivery.
         var message = await db.OutboxMessages.FromSqlInterpolated($"""
             SELECT * FROM outbox_messages WHERE event_type = {EventAnnouncements.Published}
-            AND (status = 'PENDING' OR (status = 'FAILED' AND retry_count < {MaxAttempts}
-                 AND occurred_at + make_interval(secs => 10 * (power(2, retry_count) - 1)) <= {now}))
+            AND (status = 'PENDING' OR (status = 'FAILED' AND (
+                 (last_error = 'NOTIFICATION_BROKER_UNAVAILABLE' AND next_attempt_at <= {now}) OR
+                 (last_error IS DISTINCT FROM 'NOTIFICATION_BROKER_UNAVAILABLE' AND retry_count < {MaxAttempts}
+                 AND occurred_at + make_interval(secs => 10 * (power(2, retry_count) - 1)) <= {now}))))
             ORDER BY occurred_at, event_id LIMIT 1 FOR UPDATE SKIP LOCKED
             """).SingleOrDefaultAsync(ct);
         if (message is null) return false;
@@ -40,6 +43,7 @@ public sealed class EventAnnouncementDispatcher(CommunityEventDbContext db, Comm
             message.MarkPublished(clock.GetUtcNow());
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (NotificationBrokerUnavailableException) { message.ScheduleRetry("NOTIFICATION_BROKER_UNAVAILABLE", clock.GetUtcNow()); }
         catch (Exception error) { message.MarkFailed(error is AnnouncementFailure failure ? failure.Code : "EVENT_ANNOUNCEMENT_FAILED"); }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -88,6 +92,9 @@ public sealed class EventAnnouncementDispatcher(CommunityEventDbContext db, Comm
 
     private async Task NotifyAsync(Guid eventId, EventAnnouncements.PublishedFact fact, string title, string body, Guid[] recipients, CancellationToken ct)
     {
+        if (broker is not null && await broker.TryPublishAsync(eventId,fact.TenantId,"IN_APP",new {
+            eventId,topicCode="EVENT_PUBLISHED",tenantId=fact.TenantId,title,body,
+            objectType="EVENT",objectId=fact.EventId,recipientAccountIds=recipients },ct)) return;
         var key = config["NotificationInApp:KeyId"]; var credential = config["NotificationInApp:Credential"];
         var authority = config["NotificationInApp:AllowedAuthority"];
         if (string.IsNullOrWhiteSpace(authority) || !Uri.TryCreate(config["NotificationInApp:BaseUrl"], UriKind.Absolute, out var uri) ||
@@ -121,22 +128,25 @@ public sealed class EventAnnouncementDispatcher(CommunityEventDbContext db, Comm
     private static string Clip(string value, int max) => value.Length <= max ? value : value[..(max - 1)] + "…";
 }
 
-public sealed class EventAnnouncementWorker(IServiceScopeFactory scopes, IConfiguration configuration,
+public sealed class EventAnnouncementWorker(IServiceScopeFactory scopes, IConfiguration configuration, TenantWorkScopes tenants,
     ILogger<EventAnnouncementWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // Runs only when the Community → Notification producer edge is configured.
-        if (string.IsNullOrWhiteSpace(configuration["NotificationInApp:BaseUrl"])) return;
+        if (string.IsNullOrWhiteSpace(configuration["NotificationInApp:BaseUrl"]) && !configuration.GetValue("NotificationBroker:Enabled",false)) return;
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                for (var i = 0; i < 20; i++)
+                await tenants.ForEachAsync(async _ =>
                 {
-                    await using var scope = scopes.CreateAsyncScope();
-                    if (!await scope.ServiceProvider.GetRequiredService<EventAnnouncementDispatcher>().DispatchOneAsync(stoppingToken)) break;
-                }
+                    for (var i = 0; i < 20; i++)
+                    {
+                        await using var scope = scopes.CreateAsyncScope();
+                        if (!await scope.ServiceProvider.GetRequiredService<EventAnnouncementDispatcher>().DispatchOneAsync(stoppingToken)) break;
+                    }
+                }, () => logger.LogWarning("Event announcement cycle failed for one association; durable outbox delivery will retry."), stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception) { logger.LogWarning("Event announcement cycle failed; durable outbox delivery will retry."); }

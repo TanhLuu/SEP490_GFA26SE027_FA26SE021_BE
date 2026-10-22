@@ -49,13 +49,20 @@ public sealed class PackageAccessTests
         }).Build();
         var upstream = new Platform(enabled); using var http = new HttpClient(upstream);
         var connection = Connection.Request(owner, peer, DateTimeOffset.UtcNow);
+        connection.Transition(peer, "CONNECTED", 0, DateTimeOffset.UtcNow);
+        var conversation = Conversation.Open(connection, owner, DateTimeOffset.UtcNow);
         var authority = new Authority();
         await host.InspectAsync(async db => {
             db.Connections.Add(connection);
+            db.Conversations.Add(conversation);
             db.ConnectionContexts.Add(ConnectionContext.Create(connection.ConnectionId, disabled, "DIRECT", null, DateTimeOffset.UtcNow));
             await db.SaveChangesAsync();
             var policy = new B2BPackageAccess(db, new PrivateAuthorityClient(http, config), new Actor(owner), authority);
-            Assert.Equal(403, (await Assert.ThrowsAsync<RequestFailure>(() => policy.RequireAsync(new GetConnectionQuery(owner, connection.ConnectionId), default))).Status);
+            // Relationship metadata remains visible after losing package access; messages
+            // still resolve the connection's own tenant and require its live entitlement.
+            await policy.RequireAsync(new GetConnectionQuery(owner, connection.ConnectionId), default);
+            Assert.Empty(upstream.Tenants);
+            Assert.Equal(403, (await Assert.ThrowsAsync<RequestFailure>(() => policy.RequireConversationAsync(owner, conversation.ConversationId, default))).Status);
             Assert.Equal([disabled], upstream.Tenants);
             upstream.Tenants.Clear();
             await policy.RequireAsync(new RequestConnectionCommand(owner, peer, enabled, "DIRECT"), default);

@@ -24,7 +24,9 @@ public sealed class GrpcCompanyMembershipContextService(IMediator mediator) : Co
             throw new RpcException(new Status(StatusCode.PermissionDenied, "SERVICE_TENANT_SCOPE_MISMATCH"));
         }
 
-        var result = await mediator.Send(new GetCommunityMembershipQuery(tenantId, companyId), context.CancellationToken);
+        BizConnect.CompanyMembership.Application.Features.Community.Queries.MembershipContext result;
+        using (BizConnect.Tenancy.TenantData.ForTenant(tenantId))
+            result = await mediator.Send(new GetCommunityMembershipQuery(tenantId, companyId), context.CancellationToken);
         var response = new MembershipContextResponse
         {
             TenantId = result.TenantId.ToString("D"),
@@ -51,7 +53,9 @@ public sealed class GrpcCompanyMembershipContextService(IMediator mediator) : Co
             .Select(t => new TypedTarget(t.Type, Guid.TryParse(t.Id, out var g) ? g : Guid.Empty))
             .ToList();
 
-        var result = await mediator.Send(new ValidateCommunityTargetsQuery(tenantId, targets), context.CancellationToken);
+        BizConnect.CompanyMembership.Application.Features.Community.Queries.TargetValidationResult result;
+        using (BizConnect.Tenancy.TenantData.ForTenant(tenantId))
+            result = await mediator.Send(new ValidateCommunityTargetsQuery(tenantId, targets), context.CancellationToken);
         var response = new ValidateMembershipTargetsResponse
         {
             TenantId = result.TenantId.ToString("D")
@@ -76,7 +80,9 @@ public sealed class GrpcCompanyMembershipContextService(IMediator mediator) : Co
         }
 
         var input = new EligibilityInput();
-        var result = await mediator.Send(new GetCommunityEligibilityQuery(tenantId, input), context.CancellationToken);
+        BizConnect.CompanyMembership.Application.Features.Community.Queries.EligibilityResult result;
+        using (BizConnect.Tenancy.TenantData.ForTenant(tenantId))
+            result = await mediator.Send(new GetCommunityEligibilityQuery(tenantId, input), context.CancellationToken);
 
         var response = new VotingEligibilityResponse
         {

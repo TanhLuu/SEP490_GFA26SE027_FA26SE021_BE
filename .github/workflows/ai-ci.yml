@@ -4,7 +4,7 @@ name: AI CI/CD
 # disposable ai_test_<workflow> PostgreSQL databases owned by the non-superuser ai_user.
 on:
   push:
-    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final"]
+    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final", "feature/capstone-completion"]
     paths:
       - "services/ai-service/**"
       - "deploy/postgres/init/**"
@@ -29,7 +29,7 @@ defaults:
 
 jobs:
   test:
-    name: Install and test
+    name: Install, lint and test
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -46,6 +46,13 @@ jobs:
 
       - name: Check installed dependencies
         run: uv pip check
+
+      - name: Check Python correctness
+        run: uvx ruff check . --select E9,F63,F7,F82 --output-format github
+
+      - name: Check Python style (legacy advisory)
+        continue-on-error: true
+        run: uvx ruff check . --output-format github
 
       - name: Start disposable PostgreSQL 18
         # Repository init script creates ai_user; ephemeral passwords are masked in logs.
@@ -124,11 +131,11 @@ jobs:
             type=sha,format=long
 
       - name: Build production image (push only on main)
-        # Build context: services/ai-service (same as deploy/docker-compose*.yml).
         uses: docker/build-push-action@v6
         with:
           context: services/ai-service
           file: services/ai-service/Dockerfile
+          platforms: linux/amd64,linux/arm64
           push: ${{ env.PUBLISH == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

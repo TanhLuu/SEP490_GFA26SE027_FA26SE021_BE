@@ -4,11 +4,13 @@ name: Notification CI/CD
 # and are never skipped. SMTP uses controlled in-process sessions; no external mail server is contacted.
 on:
   push:
-    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final"]
+    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final", "feature/capstone-completion"]
     paths:
       - "services/notification-service/**"
       - "deploy/postgres/init/**"
       - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "building-blocks/**"
       - ".dockerignore"
       - ".github/workflows/notification-ci.yml"
   pull_request:
@@ -16,6 +18,8 @@ on:
       - "services/notification-service/**"
       - "deploy/postgres/init/**"
       - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "building-blocks/**"
       - ".dockerignore"
       - ".github/workflows/notification-ci.yml"
   workflow_dispatch:
@@ -46,6 +50,10 @@ jobs:
 
       - name: Restore
         run: dotnet restore "$SOLUTION"
+
+      - name: Check formatting (legacy style advisory)
+        continue-on-error: true
+        run: dotnet format "$SOLUTION" --verify-no-changes
 
       - name: Build
         run: dotnet build "$SOLUTION" --configuration Release --no-restore
@@ -121,6 +129,7 @@ jobs:
         with:
           context: .
           file: services/notification-service/Dockerfile
+          platforms: linux/amd64,linux/arm64
           push: ${{ env.PUBLISH == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

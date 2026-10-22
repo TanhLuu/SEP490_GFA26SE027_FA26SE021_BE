@@ -31,7 +31,7 @@ public sealed class AccountWorkflowTests(PostgresFixture fixture) : IClassFixtur
         await work(scope.ServiceProvider.GetRequiredService<AccountLifecycleService>());
     }
 
-    private static Task<RegisteredAccount> Register(AccountApiFactory api, string? email = null) => Use(api, service => service.RegisterAsync(new() { Email = email ?? Email(), Password = Original, DisplayName = " Test User ", Phone = " 123 " }));
+    private static Task<RegisteredAccount> Register(AccountApiFactory api, string? email = null) => Use(api, service => service.RegisterAsync(new() { Email = email ?? Email(), Password = Original, DisplayName = " Test User ", Phone = " 0901234567 " }));
     private static async Task<RegisteredAccount> Active(AccountApiFactory api)
     {
         var account = await Register(api);
@@ -58,7 +58,7 @@ public sealed class AccountWorkflowTests(PostgresFixture fixture) : IClassFixtur
         var account = await db.Accounts.SingleAsync(x => x.AccountId == result.AccountId);
         Assert.Equal(email, account.Email);
         Assert.Equal("Test User", account.DisplayName);
-        Assert.Equal("123", account.Phone);
+        Assert.Equal("0901234567", account.Phone);
         Assert.Equal(AccountStatus.PENDING_VERIFICATION, account.Status);
         Assert.Equal(AccountCreationSource.SELF_REGISTRATION, account.CreationSource);
         Assert.Null(account.EmailVerifiedAt);

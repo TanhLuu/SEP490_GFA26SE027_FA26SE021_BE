@@ -1,3 +1,4 @@
+using BizConnect.Tenancy;
 using BizConnect.Caching;
 using BizConnect.Notification.Application;
 using BizConnect.Notification.Infrastructure;
@@ -11,6 +12,8 @@ using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddBizConnectRedis();
+BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "notification-service");
+builder.Services.AddHostedService<BizConnect.Notification.API.Broker.NotificationBrokerWorker>();
 
 builder.Services.AddGrpc();
 
@@ -87,7 +90,14 @@ builder.Services.AddSingleton<RedisRateSelector>(_ => context =>
         EmailConfigurationTestRateLimit.Policy => new(policy, caller, EmailConfigurationTestRateLimit.PermitLimit, 60),
         MobilePushRateLimit.Policy => new(policy, caller, MobilePushRateLimit.PermitLimit, 60), _ => null };
 });
+builder.Services.AddPlatformStorageAuthentication("notification-service", "notification.tenant-storage.manage");
 var app = builder.Build();
+
+if (args is ["tenant-schemas", ..])
+{
+    Environment.ExitCode = await TenantSchemaHttp.RunCommandAsync(app.Services, args[1..], Console.Out, CancellationToken.None);
+    return;
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -105,10 +115,12 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 }
 
 app.UseAuthentication();
+app.UseTenantDataScope();
 app.UseAuthorization();
 app.UseBizConnectRedis();
 app.UseRateLimiter();
 app.MapControllers();
+app.MapTenantStorage();
 app.MapHub<BizConnect.Notification.API.Realtime.NotificationsHub>(IamNotificationIdentity.NotificationsHubPath,
     options => options.CloseOnAuthenticationExpiration = true);
 app.MapGrpcService<BizConnect.Notification.API.GrpcServices.GrpcNotificationEmailService>();

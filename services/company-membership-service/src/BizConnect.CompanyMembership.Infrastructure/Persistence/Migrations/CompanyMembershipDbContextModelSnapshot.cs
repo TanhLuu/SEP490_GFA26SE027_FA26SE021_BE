@@ -59,13 +59,13 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("AssociationAiPolicy", (string)null);
+                    b.ToTable("AssociationAiPolicy", "public");
 
                     b.HasData(
                         new
                         {
                             ScopeKey = "PLATFORM",
-                            Disclaimer = "Thông tin do trợ lý AI cung cấp chỉ để tham khảo. Vui lòng đối chiếu tài liệu chính thức và liên hệ hiệp hội khi cần xác nhận.",
+                            Disclaimer = "Thông tin do trợ lý AI cung cấp chỉ để tham khảo, không phải tư vấn pháp lý. Vui lòng đối chiếu tài liệu chính thức và liên hệ hiệp hội khi cần xác nhận.",
                             NoEvidenceMessage = "Không tìm thấy thông tin phù hợp trong tài liệu của hiệp hội. Vui lòng liên hệ hiệp hội để được hướng dẫn.",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Version = 0L
@@ -212,7 +212,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CompanyId");
 
-                    b.ToTable("BusinessRegistration", null, t =>
+                    b.ToTable("BusinessRegistration", "public", t =>
                         {
                             t.HasCheckConstraint("CK_BusinessRegistration_status", "\"status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED')");
                         });
@@ -268,7 +268,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("RegistrationId");
 
-                    b.ToTable("BusinessRegistrationDocument", (string)null);
+                    b.ToTable("BusinessRegistrationDocument", "public");
                 });
 
             modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.BusinessRegistrationHistory", b =>
@@ -308,7 +308,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("RegistrationId", "ChangedAt");
 
-                    b.ToTable("BusinessRegistrationHistory", null, t =>
+                    b.ToTable("BusinessRegistrationHistory", "public", t =>
                         {
                             t.HasCheckConstraint("CK_BusinessRegistrationHistory_from_status", "\"from_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED')");
 
@@ -342,9 +342,10 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .HasColumnName("display_name");
 
                     b.Property<string>("Email")
-                        .HasMaxLength(320)
-                        .HasColumnType("varchar(320)")
-                        .HasColumnName("email");
+                        .HasMaxLength(1024)
+                        .HasColumnType("varchar(1024)")
+                        .HasColumnName("email")
+                        .HasAnnotation("BizConnect:PersonalData", "company.email");
 
                     b.Property<DateOnly?>("FoundedDate")
                         .HasColumnType("date")
@@ -362,9 +363,10 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .HasColumnName("logo_object_key");
 
                     b.Property<string>("Phone")
-                        .HasMaxLength(50)
-                        .HasColumnType("varchar(50)")
-                        .HasColumnName("phone");
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)")
+                        .HasColumnName("phone")
+                        .HasAnnotation("BizConnect:PersonalData", "company.phone");
 
                     b.Property<bool>("PublicShowAddress")
                         .ValueGeneratedOnAdd()
@@ -423,9 +425,16 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("TaxId")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("varchar(50)")
-                        .HasColumnName("tax_id");
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)")
+                        .HasColumnName("tax_id")
+                        .HasAnnotation("BizConnect:PersonalData", "company.tax_id");
+
+                    b.Property<string>("TaxIdIndex")
+                        .HasMaxLength(64)
+                        .HasColumnType("char(64)")
+                        .HasColumnName("tax_id_index")
+                        .IsFixedLength();
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamptz")
@@ -444,17 +453,15 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.HasKey("CompanyId");
 
-                    b.HasIndex("TaxId")
+                    b.HasIndex("TaxIdIndex")
                         .IsUnique();
 
-                    b.ToTable("Company", null, t =>
+                    b.ToTable("Company", "public", t =>
                         {
-                            t.HasCheckConstraint("CK_Company_phone_format", "phone IS NULL OR (length(phone) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(phone,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = '' AND phone LIKE '0%')");
-
                             t.HasCheckConstraint("CK_Company_status", "\"status\" IN ('PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED')");
-
-                            t.HasCheckConstraint("CK_Company_tax_format", "length(tax_id) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(tax_id,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = ''");
                         });
+
+                    b.HasAnnotation("BizConnect:BlindIndex:TaxIdIndex", "TaxId\ncompany.tax_id");
                 });
 
             modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.CompanyIndustry", b =>
@@ -471,7 +478,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("IndustryId");
 
-                    b.ToTable("CompanyIndustry", (string)null);
+                    b.ToTable("CompanyIndustry", "public");
                 });
 
             modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.InboxMessage", b =>
@@ -540,7 +547,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status", "ReceivedAt");
 
-                    b.ToTable("InboxMessage", null, t =>
+                    b.ToTable("InboxMessage", "public", t =>
                         {
                             t.HasCheckConstraint("CK_InboxMessage_status", "\"status\" IN ('PENDING', 'PROCESSED', 'FAILED')");
                         });
@@ -575,7 +582,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.ToTable("Industry", null, t =>
+                    b.ToTable("Industry", "public", t =>
                         {
                             t.HasCheckConstraint("CK_Industry_status", "\"status\" IN ('ACTIVE', 'INACTIVE')");
                         });
@@ -810,7 +817,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Code");
 
-                    b.ToTable("MembershipBenefitDefinition", (string)null);
+                    b.ToTable("MembershipBenefitDefinition", "public");
 
                     b.HasData(
                         new
@@ -1471,6 +1478,38 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.MembershipReminderPolicy", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int[]>("DaysBefore")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("days_before");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_account_id");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("TenantId");
+
+                    b.ToTable("MembershipReminderPolicy", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MembershipReminderPolicy_days", "cardinality(days_before) <= 6 AND 1 <= ALL(days_before) AND 60 >= ALL(days_before)");
+                        });
+                });
+
             modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.OutboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -1539,7 +1578,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status", "OccurredAt");
 
-                    b.ToTable("OutboxMessage", null, t =>
+                    b.ToTable("OutboxMessage", "public", t =>
                         {
                             t.HasCheckConstraint("CK_OutboxMessage_status", "\"status\" IN ('PENDING', 'PUBLISHED', 'FAILED')");
                         });
@@ -1585,7 +1624,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.HasKey("DocumentTypeId");
 
-                    b.ToTable("RegistrationDocumentType", null, t =>
+                    b.ToTable("RegistrationDocumentType", "public", t =>
                         {
                             t.HasCheckConstraint("CK_RegistrationDocumentType_name", "length(trim(\"name\")) > 0");
 

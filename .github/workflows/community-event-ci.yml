@@ -2,16 +2,20 @@ name: Community & Event CI
 
 on:
   push:
-    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final"]
+    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final", "feature/capstone-completion"]
     paths:
       - "services/community-event-service/**"
       - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "building-blocks/**"
       - ".dockerignore"
       - ".github/workflows/community-event-ci.yml"
   pull_request:
     paths:
       - "services/community-event-service/**"
       - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "building-blocks/**"
       - ".dockerignore"
       - ".github/workflows/community-event-ci.yml"
   workflow_dispatch:
@@ -55,6 +59,10 @@ jobs:
       - name: Restore
         run: dotnet restore "$SOLUTION"
 
+      - name: Check formatting (legacy style advisory)
+        continue-on-error: true
+        run: dotnet format "$SOLUTION" --verify-no-changes
+
       - name: Build Release
         run: dotnet build "$SOLUTION" --configuration Release --no-restore
 
@@ -76,15 +84,49 @@ jobs:
         run: dotnet test "$SOLUTION" --configuration Release --no-build --no-restore
 
   image:
-    name: Validate production Docker image
+    name: Validate and push production Docker image
     needs: build-test
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Resolve image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bizconnect-community-event" >> "$GITHUB_OUTPUT"
+
       - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+
+      - name: Log in to GHCR
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=long
+
+      - name: Build and push production image
+        uses: docker/build-push-action@v6
         with:
           context: .
           file: services/community-event-service/Dockerfile
-          push: false
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=bizconnect-community-event
+          cache-to: type=gha,mode=max,scope=bizconnect-community-event

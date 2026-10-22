@@ -19,7 +19,8 @@ from app.services.errors import ErrorCode, ExecutionError
 from app.services.execution_service import create_execution_service
 from app.services.token_budget import TokenBudget, lock_tenant, period_windows
 from app.services.token_estimation import fallback_estimate
-from advisory_helpers import configure_provider, rows_json
+from advisory_helpers import configure_provider, pin_retrieval_text, rows_json
+from app.prompts.registry import PROMPTS
 from conftest import migrate, test_database_url as database_url
 from controlled_provider import controlled_provider
 from service_tokens import ADMIN_PATHS, ServiceTokens
@@ -140,13 +141,16 @@ async def test_token_budget_reservation_reconciliation_and_period_workflow(monke
             state = await budget.usage(tenant)
             assert state["daily"]["used_tokens"] == state["monthly"]["used_tokens"] == 12 and state["daily"]["reserved_tokens"] == 0
             # Daily-only, monthly-only and tighter remaining period. Existing output
-            # cap stays part of the minimum. Each successful operation costs 12.
-            for daily, monthly, expected in ((100,None,76), (None,80,44), (100,70,22)):
+            # cap stays part of the minimum. Each successful operation costs 12 (provider usage);
+            # the reservation subtracts the conservative input estimate.
+            estimated = fallback_estimate(command(tenant).messages)
+            for used, (daily, monthly) in zip((12, 24, 36), ((100,None), (None,80), (100,90))):
                 await limits(database, tenant,daily,monthly)
                 result = await service.execute(command(tenant,uuid4().hex))
                 saved = await reservation(database, result.execution_id)
-                assert saved.reserved_output_tokens == expected
-                assert saved.estimated_input_tokens == 12 and saved.final_accounted_tokens == 12
+                expected = min([100] + [limit - used - estimated for limit in (daily, monthly) if limit is not None])
+                assert saved.reserved_output_tokens == expected > 0
+                assert saved.estimated_input_tokens == estimated and saved.final_accounted_tokens == 12
                 assert saved.reserved_total_tokens > 12
             await limits(database, tenant,49,1000)
             calls = len(server.calls)
@@ -160,7 +164,7 @@ async def test_token_budget_reservation_reconciliation_and_period_workflow(monke
             missing = await service.execute(command(tenant,"missing"))
             saved = await reservation(database, missing.execution_id)
             assert missing.input_tokens is missing.output_tokens is missing.total_tokens is None
-            assert saved.accounting_source == "ESTIMATED_RESERVATION" and saved.final_accounted_tokens == saved.reserved_total_tokens == 42
+            assert saved.accounting_source == "ESTIMATED_RESERVATION" and saved.final_accounted_tokens == saved.reserved_total_tokens == estimated + 30
             server.mode = "success"; server.usage = {"prompt_tokens":5,"completion_tokens":7,"total_tokens":1}
             contradictory = await service.execute(command(tenant,"contradictory-usage"))
             assert contradictory.input_tokens is contradictory.output_tokens is contradictory.total_tokens is None
@@ -195,13 +199,14 @@ async def test_token_budget_reservation_reconciliation_and_period_workflow(monke
     finally: await database.close()
 
 
-async def test_token_budget_idempotency_concurrency_and_recovery_workflow(tmp_path):
+async def test_token_budget_idempotency_concurrency_and_recovery_workflow(tmp_path, monkeypatch):
+    pin_retrieval_text(monkeypatch, "solar")
     url = database_url("budget_recovery"); migrate(url,"downgrade","base"); migrate(url)
     database = Database(url); tenant,other = uuid4(),uuid4()
     settings = Settings(AI_ENVIRONMENT="Test",AI_PROVIDER_TIMEOUT_SECONDS=5)
     budget = TokenBudget(database,settings)
     try:
-        with controlled_provider("safe answer","synthetic-error") as server:
+        with controlled_provider("Câu trả lời an toàn.","synthetic-error") as server:
             await configure_provider(database,server,tenant,other)
             await limits(database,tenant,112,1000)
             service = create_execution_service(database,settings)
@@ -257,7 +262,7 @@ async def test_token_budget_idempotency_concurrency_and_recovery_workflow(tmp_pa
             assert await asyncio.wait_for(budget.recover_stale(),3) == 3
             assert await budget.recover_stale() == 0
             rows=[await reservation(database,identity) for identity in identities]
-            assert [(r.status,r.accounting_source,r.final_accounted_tokens) for r in rows] == [("FINALIZED","ACTUAL_PROVIDER_USAGE",9),("RELEASED",None,0),("FINALIZED","ESTIMATED_RESERVATION",32)]
+            assert [(r.status,r.accounting_source,r.final_accounted_tokens) for r in rows] == [("FINALIZED","ACTUAL_PROVIDER_USAGE",9),("RELEASED",None,0),("FINALIZED","ESTIMATED_RESERVATION",fallback_estimate(request.messages)+20)]
             assert (await budget.usage(tenant))["daily"]["reserved_tokens"] == 0
             with pytest.raises(IntegrityError):
                 async with database.sessions.begin() as session:
@@ -274,13 +279,13 @@ async def test_token_budget_idempotency_concurrency_and_recovery_workflow(tmp_pa
                 async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url="http://test") as client:
                     context = dict(tenant_id=str(tenant), source_type="APPROVED", external_source_id="budget-source",
                         external_document_id="budget-doc", source_version="v1", content="solar evidence for the budget conversation workflow")
-                    assert (await client.put("/internal/ai/context/documents",json=context,headers=headers)).status_code == 200
+                    assert (await client.put("/internal/ai/context/documents",json=context,headers={**headers,"Authorization":"Bearer "+keys.tenant_token(tenant)})).status_code == 200
                     body={"tenant_id":str(tenant),"external_actor_id":"actor"}
                     conversation=(await client.post("/internal/ai/conversations",json=body,headers=headers)).json()
                     turn={**body,"conversation_id":conversation["conversation_id"],"retrieval_query":"solar","user_message":"Remember code BLUE-17."}
                     one=await asyncio.wait_for(client.post("/internal/ai/assistant/answer",json=turn,headers={**headers,"Idempotency-Key":"turn-one"}),4)
                     assert one.status_code == 200,one.text
-                    two=await asyncio.wait_for(client.post("/internal/ai/assistant/answer",json={**turn,"user_message":"What code?"},headers={**headers,"Idempotency-Key":"turn-two"}),4)
+                    two=await asyncio.wait_for(client.post("/internal/ai/assistant/answer",json={**turn,"user_message":"còn mã đó?"},headers={**headers,"Idempotency-Key":"turn-two"}),4)
                     assert two.status_code == 200 and two.json()["history_message_count_used"] == 2
                     from uuid import UUID
                     r1=await reservation(database,UUID(one.json()["execution_id"]));r2=await reservation(database,UUID(two.json()["execution_id"]))
@@ -289,7 +294,7 @@ async def test_token_budget_idempotency_concurrency_and_recovery_workflow(tmp_pa
                     assert (await client.post("/internal/ai/assistant/answer",json=turn,headers={**headers,"Idempotency-Key":"turn-one"})).json()["duplicate"]
                     assert len(server.calls)==calls and await budget.usage(tenant)==state
                     stateless={k:v for k,v in turn.items() if k not in {"conversation_id","external_actor_id"}}
-                    assert (await client.post("/internal/ai/assistant/answer",json=stateless,headers=headers)).json()["prompt_version"] == "v1"
+                    assert (await client.post("/internal/ai/assistant/answer",json=stateless,headers=headers)).json()["prompt_version"] == PROMPTS["assistant.grounded.v3"].version
             async with database.sessions() as session:
                 assert await session.scalar(select(func.count()).select_from(AiTokenUsagePeriod).where((AiTokenUsagePeriod.used_tokens<0)|(AiTokenUsagePeriod.reserved_tokens<0))) == 0
     finally:await database.close()

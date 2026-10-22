@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
@@ -61,6 +61,9 @@ public interface ICompanyStore
     Task<MembershipInvitation?> LockInvitationAsync(Guid id, Guid? tenantId, Guid? companyId, CancellationToken ct);
     Task<MembershipPage<MembershipInvitation>> InvitationsAsync(Guid? tenantId, Guid? companyId, MembershipInvitationStatus? status, int page, int pageSize, DateTimeOffset now, CancellationToken ct);
     Task<T?> FindAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class;
+    /// <summary>Whether another company already has this (normalized) tax id. Tax ids are encrypted: never compare them in a query.</summary>
+    async Task<bool> TaxIdInUseAsync(string taxId, Guid? exceptCompanyId, CancellationToken ct) =>
+        await FindAsync<Company>(x => x.TaxId == taxId && (exceptCompanyId == null || x.CompanyId != exceptCompanyId), ct) is not null;
     Task<IReadOnlyList<T>> ListAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class;
     async Task<IReadOnlyList<KnowledgeDocumentView>> KnowledgeDocumentsAsync(Guid tenant, CancellationToken ct) =>
         (await ListAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant, ct)).Select(KnowledgeDocumentView.From).ToArray();

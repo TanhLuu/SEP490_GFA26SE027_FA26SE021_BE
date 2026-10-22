@@ -1,0 +1,122 @@
+name: Insights & Audit CI/CD
+
+on:
+  push:
+    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final", "feature/capstone-completion"]
+    paths:
+      - "services/insights-audit-service/**"
+      - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "building-blocks/**"
+      - ".dockerignore"
+      - ".github/workflows/insights-audit-ci.yml"
+  pull_request:
+    paths:
+      - "services/insights-audit-service/**"
+      - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "building-blocks/**"
+      - ".dockerignore"
+      - ".github/workflows/insights-audit-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: insights-audit-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  SOLUTION: services/insights-audit-service/BizConnect.InsightsAudit.sln
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+
+      - name: Check formatting (legacy style advisory)
+        continue-on-error: true
+        run: dotnet format "$SOLUTION" --verify-no-changes
+
+      - name: Build
+        run: dotnet build "$SOLUTION" --configuration Release --no-restore
+
+      - name: Start disposable PostgreSQL 18
+        run: |
+          set -euo pipefail
+          docker run --detach --name ci-postgres --publish 127.0.0.1:5432:5432 \
+            --env POSTGRES_PASSWORD=ci-disposable-admin postgres:18
+          for _ in $(seq 1 60); do
+            docker exec ci-postgres pg_isready --host 127.0.0.1 --username postgres --quiet && break
+            sleep 2
+          done
+          docker exec ci-postgres psql -U postgres -v ON_ERROR_STOP=1 --quiet \
+            --command "CREATE ROLE insights_ci LOGIN PASSWORD 'ci-disposable-role' NOSUPERUSER NOCREATEDB NOCREATEROLE" \
+            --command "CREATE DATABASE insights_audit_db OWNER insights_ci" \
+            --command "REVOKE ALL ON DATABASE insights_audit_db FROM PUBLIC"
+          echo "INSIGHTS_TEST_DB_CONNECTION=Host=127.0.0.1;Port=5432;Database=insights_audit_db;Username=insights_ci;Password=ci-disposable-role" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: dotnet test "$SOLUTION" --configuration Release --no-build --no-restore
+
+  image:
+    name: Docker image
+    needs: build-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bizconnect-insights-audit" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=long
+
+      - name: Build production image (push only on main)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/insights-audit-service/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=bizconnect-insights-audit
+          cache-to: type=gha,mode=max,scope=bizconnect-insights-audit
+

@@ -64,9 +64,9 @@ async def test_service_authentication_and_internal_api_contract_workflow(tmp_pat
                         assert result.json()["correlation_id"] == "auth-test"
                         assert not token or token not in result.text
                 assert await rows_json(application.state.database) == initial and len(provider.calls) == 0
-                valid=keys.token();tokens.append(valid)
+                tenant=uuid4();valid=keys.tenant_token(tenant);tokens.append(valid)
                 headers={"Authorization":"Bearer "+valid,"X-Correlation-Id":"valid-test"}
-                body={"tenant_id":str(uuid4()),"source_type":"APPROVED","external_source_id":"source",
+                body={"tenant_id":str(tenant),"source_type":"APPROVED","external_source_id":"source",
                     "external_document_id":"document","source_version":"v1","content":"approved foundation text"}
                 assert (await client.put('/internal/ai/context/documents',headers=headers,json=body)).status_code==200
                 # Auth is enforced even before malformed JSON is parsed.
@@ -75,9 +75,11 @@ async def test_service_authentication_and_internal_api_contract_workflow(tmp_pat
                                {"Idempotency-Key":""},{"Idempotency-Key":"x"*129},{"Idempotency-Key":"bad value"}):
                     assert (await client.put('/internal/ai/context/documents',headers={**headers,**change},json=body)).status_code==400
                 assert (await client.put('/internal/ai/context/documents',headers={"Authorization":"Bearer "+valid},json=body)).status_code==400
-                assert (await client.put('/internal/ai/context/documents',headers=headers,content='{}')).status_code==415
+                # Context writes bind the body's tenant to the token before media-type checks: an unbound body is refused.
+                assert (await client.put('/internal/ai/context/documents',headers=headers,content='{}')).status_code==403
+                assert (await client.put('/internal/ai/context/documents',headers=headers,content=json.dumps(body))).status_code==415
                 malformed=await client.put('/internal/ai/context/documents',headers={**headers,"Content-Type":"application/json"},content='{')
-                assert malformed.status_code==422 and set(malformed.json())=={"code","message","correlation_id"}
+                assert malformed.status_code==403 and set(malformed.json())=={"code","message","correlation_id"}  # Unparseable body cannot be tenant-bound.
                 secret_marker="synthetic-input-"+uuid4().hex
                 result=await client.put('/internal/ai/context/documents',headers=headers,json={**body,"source_url":secret_marker})
                 assert result.status_code==422 and secret_marker not in result.text
@@ -103,9 +105,10 @@ async def test_service_authentication_and_internal_api_contract_workflow(tmp_pat
     rotated = create_app(rotated_settings)
     async with rotated.router.lifespan_context(rotated):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=rotated),base_url='http://test') as client:
-            for token in (keys.token(),second.token()):
+            rotation_tenant=uuid4()
+            for token in (keys.tenant_token(rotation_tenant),second.tenant_token(rotation_tenant)):
                 tokens.append(token)
-                result=await client.post('/internal/ai/context/sources/deactivate',json={'tenant_id':str(uuid4()),'source_type':'APPROVED','external_source_id':'none'},
+                result=await client.post('/internal/ai/context/sources/deactivate',json={'tenant_id':str(rotation_tenant),'source_type':'APPROVED','external_source_id':'none'},
                     headers={'Authorization':'Bearer '+token,'X-Correlation-Id':'rotation-test'})
                 assert result.status_code==200 and result.headers['Cache-Control']=='no-store'
             for token in (keys.token(headers={'kid':'unknown'}),keys.token(signer=second.key)):

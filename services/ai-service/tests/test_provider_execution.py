@@ -13,7 +13,7 @@ from app.models import AiExecution, AiModel, AiProvider
 from app.schemas.execution import ExecutionRequest, Message
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.execution_service import create_execution_service
-from conftest import migrate, test_database_url as database_url
+from conftest import migrate, reset_schema, test_database_url as database_url
 from controlled_provider import controlled_provider
 from advisory_helpers import seal_api_key
 
@@ -21,7 +21,8 @@ from advisory_helpers import seal_api_key
 async def test_provider_execution_idempotency_and_failure_workflow(monkeypatch, caplog):
     caplog.set_level(logging.DEBUG)
     url = database_url("execution")
-    migrate(url)
+    # Disposable DB: start empty so rows left by an older run cannot trip migration guards.
+    await reset_schema(url); migrate(url)
     database = Database(url)
     input_marker, output_marker, secret_marker = ("synthetic-transient-"+uuid4().hex for _ in range(3))
     monkeypatch.setenv("AI_CONTROLLED_TEST_SECRET", secret_marker)

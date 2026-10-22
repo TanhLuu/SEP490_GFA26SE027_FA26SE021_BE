@@ -109,7 +109,7 @@ public sealed class AdministrationApiTests
         Assert.NotNull(versions.Single(v=>v.TemplateVersionId==original.TemplateVersionId).ActivatedAt);
         Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync($"/api/admin/email-templates/{Guid.NewGuid()}")).StatusCode);
         var missing=await client.PostAsJsonAsync($"{path}/versions/{Guid.NewGuid()}/activate",new ActivateTemplateVersion(created.TemplateVersionId),Json); Assert.Equal(HttpStatusCode.NotFound,missing.StatusCode);
-        var swagger=JsonDocument.Parse(await client.GetStringAsync("/swagger/v1/swagger.json")); Assert.Equal(9,swagger.RootElement.GetProperty("paths").EnumerateObject().Count());
+        var swagger=JsonDocument.Parse(await client.GetStringAsync("/swagger/v1/swagger.json")); Assert.Equal(ApiSurface.Expected,ApiSurface.Of(swagger));
         Assert.True(swagger.RootElement.GetProperty("components").GetProperty("securitySchemes").TryGetProperty("Bearer",out _));
     }
     private static async Task<T> Read<T>(HttpResponseMessage response)

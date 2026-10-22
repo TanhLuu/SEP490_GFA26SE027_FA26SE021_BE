@@ -15,6 +15,20 @@ VERSION = "engagement-risk-v3"
 EXPLANATION_LIMIT = 512
 
 
+def calculate_probability(body: EngagementRiskV2Body):
+    """ML estimate for the next 30 days; rule score is independent explanatory data.
+
+    Transport/persistence integration is coordinated with the schema owner before
+    exposing new response fields. This function never mutates business data.
+    """
+    from datetime import timedelta
+    from app.services.engagement_ml import predict, RiskPrediction
+    if body.window_end-body.window_start != timedelta(days=30):
+        return RiskPrediction(None, None, 'RULES_ONLY')
+    return predict(body.signals, window_end=body.window_end, membership_ends_at=body.membership_ends_at,
+                   membership_already_renewed=body.membership_already_renewed)
+
+
 def _number(value: Decimal) -> str:
     text = format(value.normalize(), "f")
     return text.rstrip("0").rstrip(".") if "." in text else text
@@ -63,6 +77,10 @@ class EngagementRiskResult:
     analysis_id: UUID
     duplicate: bool
     available_points: Decimal
+    # ML estimate stored with the analysis; NULL for rows made before the model existed.
+    risk_probability: Decimal | None = None
+    model_version: str | None = None
+    model_status: str | None = None
 
 
 @dataclass(frozen=True)
@@ -78,17 +96,22 @@ class EngagementRiskService:
     @staticmethod
     def result(row, duplicate, version=VERSION):
         return EngagementRiskResult(row.tenant_id, UUID(row.external_subject_id), row.membership_id,
-            row.numeric_score, row.risk_level, row.rationale_text, row.created_at, version, row.id, duplicate, row.available_points)
+            row.numeric_score, row.risk_level, row.rationale_text, row.created_at, version, row.id, duplicate, row.available_points,
+            row.risk_probability, row.ml_model_version, row.ml_status)
 
     async def analyze_v2(self, body: EngagementRiskV2Body, correlation_id: str, key: str):
         calculation = calculate_v2(body)
-        result = await self._analyze(body, correlation_id, key, VERSION, lambda: (calculation[0], calculation[1], calculation[2], calculation[4]))
+        # Local artifact only, no network: safe to evaluate before taking the company lock.
+        prediction = calculate_probability(body)
+        result = await self._analyze(body, correlation_id, key, VERSION, lambda: (calculation[0], calculation[1], calculation[2], calculation[4]),
+            prediction)
         return EngagementRiskV2Result(**result.__dict__, contributions=calculation[3])
 
-    async def _analyze(self, body, correlation_id: str, key: str, version: str, scorer):
+    async def _analyze(self, body, correlation_id: str, key: str, version: str, scorer, prediction=None):
         """Preserve idempotent replies and reject older owner windows without overwriting newer facts."""
         scoped_key = hash_json([version, key])
-        fingerprint = hash_json({"version": version, **body.model_dump(mode="json")})
+        payload = body.fingerprint_payload()
+        fingerprint = hash_json({"version": version, **payload})
         try:
             async with self.database.sessions() as session, session.begin():
                 # Serialize per company before reading/replay/clock allocation. No network under lock.
@@ -122,7 +145,10 @@ class EngagementRiskService:
                     context_fingerprint=fingerprint, retrieved_chunk_count=0, prompt_key=version, prompt_version=version.rsplit("-", 1)[-1],
                     engagement_level={"LOW":"HIGH", "MEDIUM":"MEDIUM", "HIGH":"LOW", "UNKNOWN":"UNKNOWN"}[risk],
                     rationale_text=explanation, rationale_sha256=sha(explanation), created_at=now,
-                    membership_id=body.membership_id, numeric_score=score, risk_level=risk, available_points=maximum)
+                    membership_id=body.membership_id, numeric_score=score, risk_level=risk, available_points=maximum,
+                    risk_probability=None if prediction is None or prediction.probability is None else Decimal(str(prediction.probability)),
+                    ml_model_version=None if prediction is None else prediction.model_version,
+                    ml_status=None if prediction is None else prediction.status)
                 session.add(row)
                 await session.flush()
                 return self.result(row, False, version)

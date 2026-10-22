@@ -1,0 +1,14 @@
+# Offline-registry fallback: build context contains only the checksum-verified
+# official Linux release binary and public CA certificates from the host trust store.
+# No application code, credential, shell or Docker socket is included.
+FROM postgres:18 AS layout
+RUN mkdir -p /out/etc/ssl/certs /out/etc/traefik /out/var/lib/traefik \
+    && chmod 0755 /out /out/etc /out/etc/ssl /out/etc/ssl/certs /out/etc/traefik /out/var /out/var/lib /out/var/lib/traefik
+COPY --chmod=0644 ca-certificates.crt /out/etc/ssl/certs/ca-certificates.crt
+
+FROM scratch
+COPY --from=layout /out/ /
+COPY --chmod=0755 traefik /usr/local/bin/traefik
+USER 65532:65532
+EXPOSE 8080 8443
+ENTRYPOINT ["/usr/local/bin/traefik"]

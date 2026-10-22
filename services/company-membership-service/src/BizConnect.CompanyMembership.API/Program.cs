@@ -1,4 +1,5 @@
 using BizConnect.Caching;
+using BizConnect.Tenancy;
 using BizConnect.CompanyMembership.Application;
 using BizConnect.CompanyMembership.Infrastructure;
 using BizConnect.CompanyMembership.API.Security;
@@ -11,6 +12,7 @@ using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args.Where(x => x != "--sync-ai-context").ToArray());
 builder.Services.AddBizConnectRedis();
+BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "company-membership-service");
 // APIs accept document metadata, never binary uploads. Bound JSON intake before model binding.
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1024 * 1024);
 
@@ -47,7 +49,23 @@ builder.Services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, Memb
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.CompanyMembership.API.Security.BillingActivityAuthentication>("BillingActivity", _ => { });
 builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 
+builder.Services.AddPlatformStorageAuthentication("company-membership-service", "company.tenant-storage.manage");
 var app = builder.Build();
+
+if (args is ["personal-data", ..])
+{
+    using var scope = app.Services.CreateScope();
+    Environment.ExitCode = await BizConnect.Protection.PersonalDataCommand.RunAsync(
+        scope.ServiceProvider.GetRequiredService<BizConnect.CompanyMembership.Infrastructure.Persistence.CompanyMembershipDbContext>(),
+        args[1..], Console.Out, CancellationToken.None);
+    return;
+}
+
+if (args is ["tenant-schemas", ..])
+{
+    Environment.ExitCode = await TenantSchemaHttp.RunCommandAsync(app.Services, args[1..], Console.Out, CancellationToken.None);
+    return;
+}
 
 // Operator-only bootstrap/reconciliation mode. No HTTP export endpoint or end-user auth bypass.
 if (args.Contains("--sync-ai-context", StringComparer.Ordinal))
@@ -84,9 +102,13 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 }
 
 app.UseAuthentication();
+// Association routes run in their association's storage (schema and row-level security). The administrator workspace
+// names it in ?tenantId= (authorized per route); other calls resolve it through the store.
+app.UseTenantDataScope("/api/association");
 app.UseAuthorization();
 app.UseBizConnectRedis();
 app.MapControllers();
+app.MapTenantStorage();
 app.MapGrpcService<BizConnect.CompanyMembership.API.GrpcServices.GrpcCompanyMembershipContextService>();
 app.MapGrpcService<BizConnect.CompanyMembership.API.GrpcServices.GrpcCompanyB2BDirectoryService>();
 app.MapGrpcService<BizConnect.CompanyMembership.API.GrpcServices.GrpcInsightsSyncService>();

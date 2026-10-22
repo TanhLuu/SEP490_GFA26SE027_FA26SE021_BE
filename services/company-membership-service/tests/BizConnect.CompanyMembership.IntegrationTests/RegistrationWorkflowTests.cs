@@ -59,7 +59,7 @@ public sealed class RegistrationWorkflowTests(PostgreSqlFixture fixture)
         view = JsonSerializer.Deserialize<RegistrationView>(await api.SendAsync(HttpMethod.Put, path, new RegistrationInput { Email = "business@example.test", Phone = "0901234567", Address = "Registered address", FoundedDate = new DateOnly(2019, 1, 1), Description = "Business introduction", TaxId = "0123456781",
             LegalName = "Corrected legal", DisplayName = "Corrected profile",
             Version = view.Registration.Version, CompanyVersion = view.Company.Version }, applicant, HttpStatusCode.OK), BusinessApi.Json)!;
-        await api.SendDocumentAsync(HttpMethod.Post, path + "/documents", new { version = view.Registration.Version, documentType = "CORRECTION",
+        await api.SendDocumentAsync(HttpMethod.Post, path + "/documents", new { version = view.Registration.Version, documentType = "EVIDENCE",
             fileName = "new.pdf", objectKey = "proof/new", contentType = "application/pdf", checksumSha256 = new string('b', 64) }, applicant, HttpStatusCode.Created);
         view = await api.GetAsync<RegistrationView>(path, applicant);
         view = await api.PostAsync<RegistrationView>(path + "/resubmit", new { version = view.Registration.Version }, applicant);

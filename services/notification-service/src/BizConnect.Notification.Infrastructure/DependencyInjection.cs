@@ -1,3 +1,4 @@
+﻿using BizConnect.Tenancy;
 using BizConnect.Caching;
 using BizConnect.Notification.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,19 @@ using BizConnect.Notification.Infrastructure.EmailDelivery;
 
 namespace BizConnect.Notification.Infrastructure;
 
+public static class NotificationTenantCutover
+{
+    /// <summary>Notifications, recipients and delivery attempts of an association move to its schema; notifications
+    /// without an association and every platform-wide table (outbox included) stay in public.</summary>
+    public static TenantCutoverModel Model()
+    {
+        using var db = new NotificationDbContext(new DbContextOptionsBuilder<NotificationDbContext>().UseNpgsql().Options);
+        var tables = db.Model.GetEntityTypes().Where(e => !NotificationDbContext.SharedEntities.Contains(e.ClrType))
+            .Select(e => e.GetTableName()!).Distinct().ToArray();
+        return new(tables, [], KeepsPlatformRows: true);
+    }
+}
+
 public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(
@@ -25,7 +39,23 @@ public static class DependencyInjection
         var connection = new NpgsqlConnectionStringBuilder(connectionString);
         //if (connection.Database != "notification_db" || connection.Username != "notification_user")
         //    throw new InvalidOperationException("Notification requires its own notification_db/notification_user connection.");
-        services.AddDbContext<NotificationDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp));
+        var storage = new TenantSchemaSettings(TenantSchemaNames.Mode(configuration));
+        services.AddSingleton(storage);
+        // Registry reads use their own small pool: they run while EF opens a connection and must not recurse into it.
+        services.AddSingleton(sp => TenantSchemaRegistry.Create(connectionString, sp.GetService<TimeProvider>() ?? TimeProvider.System,
+            "public.notification_tenant_schemas", "notification-tenant-registry"));
+        services.AddSingleton<ITenantSchemaLookup>(sp => sp.GetRequiredService<TenantSchemaRegistry>());
+        // Service-wide work stays on public: notifications without an association (platform e-mail) live there.
+        services.AddSingleton<ITenantSearchPath>(sp => new SchemaTenantSearchPath(storage.Mode, sp.GetRequiredService<TenantSchemaRegistry>(), "public"));
+        services.AddSingleton(sp => new TenantSchemaProvisioner(connectionString, sp.GetRequiredService<TenantSchemaRegistry>(),
+            (connection, schema) => new NotificationAssociationDbContext(TenantSchemaProvisioner.Options<NotificationAssociationDbContext>(connection, schema)),
+            "notification-tenant-schema"));
+        services.AddSingleton(sp => new TenantSchemaCutover(sp.GetRequiredService<TenantSchemaRegistry>(), sp.GetRequiredService<TenantSchemaProvisioner>(),
+            NotificationTenantCutover.Model()));
+        services.AddSingleton<TenantWorkScopes>();
+        services.AddSingleton<TenantFanOut>();
+        services.AddTenantSession();
+        services.AddDbContext<NotificationDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp).UseTenantSession(sp));
         services.AddSingleton(TimeProvider.System);
         services.Configure<FcmOptions>(configuration.GetSection(FcmOptions.Section));
         var pushKeys = services.AddDataProtection().SetApplicationName("BizConnect.Notification.Push");

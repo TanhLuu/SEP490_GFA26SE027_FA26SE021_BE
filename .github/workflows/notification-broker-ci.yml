@@ -1,0 +1,29 @@
+name: Notification durable broker delivery
+on:
+  push:
+    branches: [main, develop, "feature/capstone-completion"]
+    paths: ["services/notification-service/**", "services/company-membership-service/**", "deploy/ci/**", "building-blocks/**", "Directory.Build.targets", ".github/workflows/notification-broker-ci.yml"]
+  pull_request:
+    paths: ["services/notification-service/**", "services/company-membership-service/**", "deploy/ci/**", "building-blocks/**", "Directory.Build.targets", ".github/workflows/notification-broker-ci.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Durable outbox, broker restart, deduplication and tenant schemas
+        run: python deploy/ci/run_notification_broker_tests.py --authorized
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: notification-broker-results
+          path: .artifacts/codex-g4/n8-notification/*.trx

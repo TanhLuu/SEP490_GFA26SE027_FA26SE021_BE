@@ -157,6 +157,47 @@ public sealed class RedisRuntime : IReadCache, IAsyncDisposable
         catch (Exception e) when (DependencyFailure(e, ct)) { Failed("rate-limit"); return (false, 0, 0); }
     }
 
+    /// <summary>Short-lived, authoritative-source-backed state (IAM session validation) on the control connection.
+    /// Enabled by <c>Redis:Sessions:Enabled</c>; every failure reports "unavailable" so callers use PostgreSQL.</summary>
+    public bool SessionsEnabled => ControlEnabled && config.GetValue("Redis:Sessions:Enabled", false);
+
+    /// <summary>The values of <paramref name="keys"/> (relative to this service's prefix), or null when unavailable.</summary>
+    public async Task<string?[]?> StateGetAsync(IReadOnlyList<string> keys, CancellationToken ct)
+    {
+        if (!SessionsEnabled || CoolingDown) return null;
+        try
+        {
+            var database = await Database(control, ct);
+            var values = await database!.StringGetAsync(keys.Select(k => (RedisKey)(Prefix + ":state:" + k)).ToArray()).WaitAsync(ct);
+            return values.Select(v => v.HasValue ? (string?)v.ToString() : null).ToArray();
+        }
+        catch (Exception e) when (DependencyFailure(e, ct)) { Failed("state-get"); return null; }
+    }
+
+    public async Task StateSetAsync(string key, string value, TimeSpan ttl, CancellationToken ct)
+    {
+        if (!SessionsEnabled || CoolingDown || ttl <= TimeSpan.Zero) return;
+        try
+        {
+            var database = await Database(control, ct);
+            await database!.StringSetAsync(Prefix + ":state:" + key, value, ttl).WaitAsync(ct);
+        }
+        catch (Exception e) when (DependencyFailure(e, ct)) { Failed("state-set"); }
+    }
+
+    /// <summary>Replaces a generation value so state cached under the old one is ignored. False when Redis was not reached.</summary>
+    public async Task<bool> StateBumpAsync(string key, CancellationToken ct)
+    {
+        if (!SessionsEnabled) return true;
+        try
+        {
+            var database = await Database(control, ct);
+            await database!.StringSetAsync(Prefix + ":state:" + key, Guid.NewGuid().ToString("N")).WaitAsync(ct);
+            return true;
+        }
+        catch (Exception e) when (DependencyFailure(e, ct)) { Failed("state-bump"); return false; }
+    }
+
     private static bool DependencyFailure(Exception e, CancellationToken ct) =>
         e is RedisException or TimeoutException or IOException || e is OperationCanceledException && !ct.IsCancellationRequested;
 

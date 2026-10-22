@@ -73,12 +73,18 @@ public sealed class NetworkingTests
         await f.InspectAsync(async db =>
         {
             Assert.Equal(5, await db.ConnectionHistories.CountAsync());
-            Assert.Equal(8, await db.Outbox.CountAsync()); Assert.Empty(await db.Conversations.ToListAsync());
+            // Two introduction events, five connection transitions, and creation
+            // plus publication of the business post each remain in the outbox.
+            Assert.Equal(9, await db.Outbox.CountAsync());
+            Assert.Single(await db.Outbox.Where(x => x.EventType == "BizConnect.B2BNetworking.BusinessNeedCreated.v1").ToListAsync());
+            Assert.Single(await db.Outbox.Where(x => x.EventType == "BizConnect.B2BNetworking.BusinessNeedActivated.v1").ToListAsync());
+            Assert.Empty(await db.Conversations.ToListAsync());
         });
     }
 
 
-    private static FoundationFactory Factory(bool feature = false, bool events = false) => new(new Clock(), memberReferralEnabled: feature, eventVerificationEnabled: events);
+    private static FoundationFactory Factory(bool feature = false, bool events = false) => new(new Clock(), memberReferralEnabled: feature,
+        eventVerificationEnabled: events, memberBenefits: new RecordingMemberBenefits());
     private static async Task Seed(FoundationFactory f, Guid tenant, params Guid[] companies)
     { foreach (var c in companies) { await f.SendAsync(FoundationFactory.Company(c)); await f.SendAsync(FoundationFactory.Membership(tenant, c)); } }
     private static HttpClient Business(FoundationFactory f, Guid company)

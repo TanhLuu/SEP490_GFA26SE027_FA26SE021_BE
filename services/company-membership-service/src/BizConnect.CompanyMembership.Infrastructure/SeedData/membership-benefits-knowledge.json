@@ -65,7 +65,7 @@
     {
       "scopeKey": "PLATFORM",
       "tenantId": null,
-      "disclaimer": "Thông tin do trợ lý AI cung cấp chỉ để tham khảo. Vui lòng đối chiếu tài liệu chính thức và liên hệ hiệp hội khi cần xác nhận.",
+      "disclaimer": "Thông tin do trợ lý AI cung cấp chỉ để tham khảo, không phải tư vấn pháp lý. Vui lòng đối chiếu tài liệu chính thức và liên hệ hiệp hội khi cần xác nhận.",
       "noEvidenceMessage": "Không tìm thấy thông tin phù hợp trong tài liệu của hiệp hội. Vui lòng liên hệ hiệp hội để được hướng dẫn.",
       "updatedAt": "2026-10-14T00:00:00Z",
       "version": 0

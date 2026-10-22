@@ -22,11 +22,15 @@ public sealed class BillingContractTests
         {
             Assert.Equal("/api/internal/billing/membership-fee-invoices", call.Path);
             using var json = JsonDocument.Parse(call.Json!);
-            Assert.Equal(new[] { "companyId", "dueAt", "membershipFeeObligationId", "membershipPackageId", "tenantId" }, json.RootElement.EnumerateObject().Select(x => x.Name).Order().ToArray());
+            // Exactly the V1 contract record (pricing fields were added for Billing to compute the amount), camelCase on the wire.
+            var contract = typeof(MembershipFeeInvoiceRequestV1).GetProperties().Select(p => char.ToLowerInvariant(p.Name[0]) + p.Name[1..]).Order().ToArray();
+            Assert.Equal(contract, json.RootElement.EnumerateObject().Select(x => x.Name).Order().ToArray());
             Assert.Equal(request.MembershipFeeObligationId, json.RootElement.GetProperty("membershipFeeObligationId").GetGuid());
         }
-        Assert.Equal(2, handler.Auth.Calls.Count(x => x.Purpose == BillingCredentialPurpose.ServiceInvoiceCreate));
-        Assert.Equal(2, handler.Auth.Calls.Count(x => x.Purpose == BillingCredentialPurpose.ServiceInvoiceRead));
+        // Two operations each; every operation asks for a purpose-bound credential for the gRPC attempt and again for the
+        // REST fallback (this controlled Billing serves REST only). Purposes are never shared between create and read.
+        Assert.Equal(2 * 2, handler.Auth.Calls.Count(x => x.Purpose == BillingCredentialPurpose.ServiceInvoiceCreate));
+        Assert.Equal(2 * 2, handler.Auth.Calls.Count(x => x.Purpose == BillingCredentialPurpose.ServiceInvoiceRead));
         Assert.DoesNotContain(handler.Calls, x => x.Path.Contains("charge-rules", StringComparison.Ordinal));
         Assert.All(handler.Auth.Calls, x => Assert.Equal(request.TenantId, x.Tenant));
     }

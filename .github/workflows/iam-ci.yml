@@ -1,21 +1,23 @@
 name: IAM CI/CD
 
-# Persistence tests require IAM_TEST_DB_CONNECTION (iam_db) and are never skipped, so a disposable
-# PostgreSQL 18 is provisioned with the repository's own init script (non-superuser iam_user owner).
+# Cryptographic token validation uses ephemeral test-generated RSA keys; never production secrets.
+# Integration tests create an isolated non-admin IAM user and dedicated database per run.
 on:
   push:
-    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final"]
+    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final", "feature/capstone-completion"]
     paths:
       - "services/iam-service/**"
-      - "deploy/postgres/init/**"
       - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "building-blocks/**"
       - ".dockerignore"
       - ".github/workflows/iam-ci.yml"
   pull_request:
     paths:
       - "services/iam-service/**"
-      - "deploy/postgres/init/**"
       - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "building-blocks/**"
       - ".dockerignore"
       - ".github/workflows/iam-ci.yml"
   workflow_dispatch:
@@ -46,6 +48,10 @@ jobs:
 
       - name: Restore
         run: dotnet restore "$SOLUTION"
+
+      - name: Check formatting (legacy style advisory)
+        continue-on-error: true
+        run: dotnet format "$SOLUTION" --verify-no-changes
 
       - name: Build
         run: dotnet build "$SOLUTION" --configuration Release --no-restore
@@ -121,6 +127,7 @@ jobs:
         with:
           context: .
           file: services/iam-service/Dockerfile
+          platforms: linux/amd64,linux/arm64
           push: ${{ env.PUBLISH == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

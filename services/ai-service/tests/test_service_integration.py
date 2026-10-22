@@ -29,9 +29,11 @@ async def test_authenticated_projection_and_ai_capability_integration_workflow(t
                 responses=[]
                 async def call(method,path,body,key=None,expected=200):
                     scoped_headers = headers
+                    if path.startswith('/context/'):
+                        scoped_headers = {**headers, "Authorization": "Bearer " + keys.tenant_token(body['tenant_id'])}
                     if path == '/engagement/analyze':
                         scoped_headers = {**headers, "Authorization": "Bearer " + keys.token(changes={
-                            "sub":"insights-audit-service", "service":"insights-audit-service", "tenant_id":body['tenant_id'], "scope":"ai.engagement.analyze"})}
+                            "sub":"insights-audit-service", "service":"insights-audit-service", "tenant":body['tenant_id'], "scope":"ai.engagement.analyze"})}
                     r=await client.request(method,'/internal/ai'+path,json=body,headers={**scoped_headers,**({'Idempotency-Key':key} if key else {})})
                     assert r.status_code==expected,r.text
                     assert r.headers.get('X-Correlation-Id')=='integration-test'
@@ -49,9 +51,12 @@ async def test_authenticated_projection_and_ai_capability_integration_workflow(t
                 assert 'profile_text' not in first_candidate
                 assert (await call('PUT','/match-candidates',candidate))['duplicate']
                 await call('PUT','/match-candidates',{**candidate,'profile_text':'different'},expected=409)
-                await call('PUT','/match-candidates',{**candidate,'source_version':'v2','profile_text':'solar solar solar updated profile'})
-                await call('PUT','/match-candidates',{**candidate,'tenant_id':str(other),'external_candidate_id':'other-company','profile_text':'solar solar solar solar tenant B profile'})
-                query={'tenant_id':str(tenant),'subject_type':'NEED','external_subject_id':'need-symbol','subject_version':'v1','query_text':'solar'}
+                # B2B only explains results matched to a concrete post, so the current version carries one.
+                post={'external_post_id':str(uuid4()),'direction':'SELL','post_version':1,'content':'solar solar solar updated profile'}
+                await call('PUT','/match-candidates',{**candidate,'source_version':'v2','profile_text':'solar solar solar updated profile','posts':[post]})
+                await call('PUT','/match-candidates',{**candidate,'tenant_id':str(other),'external_candidate_id':'other-company','profile_text':'solar solar solar solar tenant B profile',
+                    'posts':[{**post,'external_post_id':str(uuid4()),'content':'solar solar solar solar tenant B profile'}]})
+                query={'tenant_id':str(tenant),'subject_type':'NEED','external_subject_id':'need-symbol','subject_version':'v1','query_text':'solar','subject_direction':'BUY'}
                 recommendation=await call('POST','/recommendations',query,'recommend')
                 selected=recommendation['recommendations'][0]
                 assert recommendation['candidate_count']==1 and selected['external_candidate_id']=='company-symbol' and selected['source_version']=='v2'
@@ -59,7 +64,9 @@ async def test_authenticated_projection_and_ai_capability_integration_workflow(t
                 assert (await call('POST','/recommendations',query,'recommend'))['duplicate'] and len(provider.calls)==0
                 await call('POST','/recommendations',{**query,'query_text':'changed'},'recommend',409)
                 explain={'tenant_id':str(tenant),'recommendation_run_id':recommendation['recommendation_run_id'],
-                    'recommendation_result_id':selected['recommendation_result_id'],'subject_text':'solar'}
+                    'recommendation_result_id':selected['recommendation_result_id'],'subject_text':'solar',
+                    'matched_post_id':selected['matched_post_id'],'matched_post_version':selected['matched_post_version']}
+                assert selected['matched_post_id']==post['external_post_id']
                 original=(selected['rank'],selected['score'],selected['score_kind'],selected['reason_code'])
                 explanation=await call('POST','/recommendations/explain',explain,'explain')
                 assert explanation['prompt_key']=='recommendation.explanation'
@@ -69,7 +76,7 @@ async def test_authenticated_projection_and_ai_capability_integration_workflow(t
                     from uuid import UUID
                     row=await session.get(AiRecommendationResult,UUID(selected['recommendation_result_id']))
                     assert (row.rank,row.score,row.score_kind,row.reason_code)==original
-                provider.output='Grounded tenant A answer.'
+                provider.output='Câu trả lời dựa trên tài liệu của hiệp hội A.'  # Vietnamese prose is required.
                 assistant={'tenant_id':str(tenant),'user_message':'Explain solar evidence','retrieval_query':'solar'}
                 answer=await call('POST','/assistant/answer',assistant,'assistant')
                 assert answer['content']==provider.output and answer['retrieved_chunk_count']>=1
@@ -88,7 +95,8 @@ async def test_authenticated_projection_and_ai_capability_integration_workflow(t
                 for path,body,override in (('/match-candidates',candidate,{'candidate_type':'OTHER'}),
                     ('/recommendations',query,{'rank':1}),('/assistant/answer',assistant,{'system_prompt':'override'}),
                     ('/engagement/analyze',engagement,{'prompt_key':'override'})):
-                    await call('PUT' if path=='/match-candidates' else 'POST',path,{**body,**override},expected=422)
+                    # Engagement requires an Idempotency-Key before body validation.
+                    await call('PUT' if path=='/match-candidates' else 'POST',path,{**body,**override},'override' if path=='/engagement/analyze' else None,expected=422)
                 await call('PUT','/context/documents',{**context,'source_version':'large','content':'x'*501},expected=413)
                 await call('PUT','/match-candidates',{**candidate,'source_version':'large','profile_text':'x'*501},expected=413)
                 # Provider failures are safe at the actual HTTP boundary.
@@ -96,7 +104,8 @@ async def test_authenticated_projection_and_ai_capability_integration_workflow(t
                     provider.mode=mode
                     await call('POST','/assistant/answer',assistant,'failure-'+mode,status)
                 provider.mode='success';provider.output='unstructured invalid'
-                await call('POST','/engagement/analyze',engagement,'invalid-output',502)
+                # Distinct input: identical inputs are served from the engagement result cache.
+                await call('POST','/engagement/analyze',{**engagement,'interaction_summary':'Different limited interaction'},'invalid-output',502)
                 snapshot=await rows_json(database);calls=len(provider.calls)
                 for bad in ('malformed',keys.token(changes={'sub':'forbidden','service':'forbidden'})):
                     result=await client.put('/internal/ai/context/documents',headers={**headers,'Authorization':'Bearer '+bad},json={**context,'source_version':'forbidden'})

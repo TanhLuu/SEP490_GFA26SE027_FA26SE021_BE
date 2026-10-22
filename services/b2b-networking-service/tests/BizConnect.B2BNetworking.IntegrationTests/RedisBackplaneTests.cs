@@ -29,6 +29,10 @@ public sealed class RedisBackplaneTests
     {
         var secrets = File.ReadAllLines(Environment.GetEnvironmentVariable("BIZCONNECT_REDIS_TEST_ENV")!)
             .Where(x => x.Contains('=')).Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x[1]);
+        // The runner provisions a disposable instance on a random loopback port.
+        // Never silently fall back to the application's Redis control instance.
+        var port = int.Parse(secrets["REDIS_CONTROL_PORT"], System.Globalization.CultureInfo.InvariantCulture);
+        Assert.InRange(port, 1024, 65535);
         var prefix = "backplane-test-" + Guid.NewGuid().ToString("N");
         async Task<WebApplication> Server()
         {
@@ -37,7 +41,7 @@ public sealed class RedisBackplaneTests
             builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> {
                 ["Redis:SignalR:Enabled"] = "true", ["Redis:Control:Enabled"] = "true", ["Redis:KeyPrefix"] = prefix,
-                ["Redis:Control:Connection"] = "127.0.0.1:6380,password=" + secrets["REDIS_CONTROL_PASSWORD"] });
+                ["Redis:Control:Connection"] = $"127.0.0.1:{port},password=" + secrets["REDIS_CONTROL_PASSWORD"] });
             builder.Services.AddBizConnectRedisBackplane(builder.Configuration, "Test", "test-hub");
             var app = builder.Build(); app.MapHub<RedisTestHub>("/hub"); await app.StartAsync(); return app;
         }

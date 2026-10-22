@@ -2,6 +2,7 @@ using System.Text.Json;
 using BizConnect.Notification.Application.Push;
 using BizConnect.Notification.Domain.Enums;
 using BizConnect.Notification.Infrastructure.Persistence;
+using BizConnect.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -21,12 +22,15 @@ public sealed class MobilePushDispatcher(NotificationDbContext db, PushTokenProt
         var limit = config.Value.AttemptLimit;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var job = await db.OutboxMessages.FromSqlInterpolated($"""
-            SELECT * FROM outbox_message WHERE event_type = {FcmOptions.EventType}
+            SELECT * FROM public.outbox_message WHERE event_type = {FcmOptions.EventType}
             AND (status = 'PENDING' OR (status = 'FAILED' AND retry_count < {limit}
                 AND occurred_at + make_interval(secs => LEAST(3600, 10 * power(2, LEAST(retry_count, 8)))) <= {now}))
             ORDER BY occurred_at,event_id LIMIT 1 FOR UPDATE SKIP LOCKED
             """).SingleOrDefaultAsync(ct);
         if (job is null) return false;
+        // The recipient lives with its notification: in the association's schema when storage is isolated (jobs written
+        // before tenancy carry no association and read public). Outbox and device tokens are platform-wide (public).
+        using var association = TenantData.ForMessage(job.Payload.RootElement.GetRawText());
         string? skipped = null;
         if (job.OccurredAt + config.Value.Lifetime <= now) skipped = "PUSH_EXPIRED";
         try
@@ -36,7 +40,7 @@ public sealed class MobilePushDispatcher(NotificationDbContext db, PushTokenProt
             var recipientId = job.Payload.RootElement.GetProperty("recipientId").GetGuid();
             var deviceId = job.Payload.RootElement.GetProperty("deviceId").GetGuid();
             // Row lock serializes account reassignment/revocation with delivery to a shared installation.
-            var device = await db.DeviceTokens.FromSqlInterpolated($"SELECT * FROM device_token WHERE device_token_id = {deviceId} FOR UPDATE")
+            var device = await db.DeviceTokens.FromSqlInterpolated($"SELECT * FROM public.device_token WHERE device_token_id = {deviceId} FOR UPDATE")
                 .SingleOrDefaultAsync(ct);
             var recipient = await db.NotificationRecipients.AsNoTracking().SingleOrDefaultAsync(x => x.NotificationRecipientId == recipientId, ct);
             var notification = recipient is null ? null : await db.Notifications.AsNoTracking().SingleOrDefaultAsync(x => x.NotificationId == recipient.NotificationId, ct);

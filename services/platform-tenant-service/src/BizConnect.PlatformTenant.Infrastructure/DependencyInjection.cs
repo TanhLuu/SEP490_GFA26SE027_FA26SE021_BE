@@ -1,3 +1,4 @@
+﻿using BizConnect.Tenancy;
 using BizConnect.Caching;
 using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Infrastructure.Persistence;
@@ -18,7 +19,10 @@ public static class DependencyInjection
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
-        services.AddDbContext<PlatformTenantDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp));
+        // Encryption keys of personal data (phone, contact e-mail); Production refuses to start without them.
+        services.AddSingleton(BizConnect.Protection.PersonalData.Configure(configuration));
+        services.AddTenantSession();
+        services.AddDbContext<PlatformTenantDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp).UseTenantSession(sp));
         services.AddScoped<IPlatformCatalogRepository, PlatformCatalogRepository>();
         services.AddScoped<BizConnect.PlatformTenant.Application.AiAdministration.IAiAdministrationDeletionGuard, AiAdministrationDeletionGuard>();
         services.AddScoped<IAssociationRegistrationRepository, AssociationRegistrationRepository>();
@@ -85,10 +89,15 @@ public static class DependencyInjection
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
             .RemoveAllLoggers();
         services.AddScoped<IIamTenantAccessService>(provider => provider.GetRequiredService<PlatformMachineClient>());
+        services.AddScoped<BizConnect.PlatformTenant.Application.Integration.ITenantStorageProvisioner, ServiceTenantStorage>();
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Integration.ISubscriptionInvoiceCancellation, SubscriptionInvoiceCancellation>();
         services.AddScoped<IPlatformListQueries, PlatformListQueries>();
+        services.AddScoped<IPlatformOverviewReader, PlatformOverviewReader>();
+        services.AddHttpClient<ISystemHealthReader, PrometheusHealthReader>(client => {
+            client.Timeout = TimeSpan.FromSeconds(3); client.MaxResponseContentBufferSize = 262144;
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         services.AddScoped<BizConnect.PlatformTenant.Application.Support.IAssociationSupportInbox, AssociationSupportInbox>();
         services.AddScoped<ITenantActivationRepository, TenantActivationRepository>();
         services.AddScoped<ITenantWorkspaceRepository, TenantWorkspaceRepository>();

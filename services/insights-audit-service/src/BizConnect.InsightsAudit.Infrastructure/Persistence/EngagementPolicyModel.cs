@@ -81,6 +81,10 @@ public static class EngagementPolicyModel
         weight.HasOne<EngagementSignalDefinition>().WithMany().HasForeignKey(x => x.SignalCode).HasPrincipalKey(x => x.Code).OnDelete(DeleteBehavior.Restrict);
 
         var risk = m.Entity<EngagementRiskProjection>();
+        risk.Property(x => x.RiskProbability).HasColumnName("risk_probability").HasPrecision(9, 8);
+        risk.Property(x => x.MlModelVersion).HasColumnName("ml_model_version").HasMaxLength(128);
+        risk.Property(x => x.MlStatus).HasColumnName("ml_status").HasMaxLength(32);
+        risk.ToTable("EngagementRiskProjection", t => t.HasCheckConstraint("ck_engagement_ml_probability", EngagementMlRules.CheckSql));
         risk.Property(x => x.AvailablePoints).HasColumnName("available_points").HasPrecision(12, 2);
         risk.Property(x => x.RenewalStatus).HasColumnName("renewal_status").HasMaxLength(16).HasDefaultValue("NONE");
         risk.Property(x => x.MembershipEndsAt).HasColumnName("membership_ends_at");

@@ -29,7 +29,7 @@ public sealed class PostgresMobilePushDeviceStore(NotificationDbContext db, Push
         var accountLock = SHA256.HashData(Encoding.UTF8.GetBytes("push-account:" + account.ToString("D")));
         foreach (var key in new[] {BinaryPrimitives.ReadInt64BigEndian(hash), BinaryPrimitives.ReadInt64BigEndian(accountLock)}.Distinct().Order())
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({key})", ct);
-        var device = await db.DeviceTokens.FromSqlInterpolated($"SELECT * FROM device_token WHERE token_hash = {hash} FOR UPDATE")
+        var device = await db.DeviceTokens.FromSqlInterpolated($"SELECT * FROM public.device_token WHERE token_hash = {hash} FOR UPDATE")
             .SingleOrDefaultAsync(ct);
         if (device is null)
         {

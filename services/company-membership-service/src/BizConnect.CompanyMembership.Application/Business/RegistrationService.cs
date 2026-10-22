@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 
@@ -16,7 +16,7 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
                 409, "REGISTRATION_ALREADY_EXISTS");
             CompanyProfileRules.Validate(input, clock);
             var taxId = CompanyProfileRules.TaxId(input.TaxId);
-            Rules.Require(await store.FindAsync<Company>(x => x.TaxId == taxId, ct) is null,
+            Rules.Require(!await store.TaxIdInUseAsync(taxId, null, ct),
                 409, "COMPANY_TAX_ID_IN_USE");
             var now = clock.GetUtcNow();
             var company = new Company { CompanyId = Guid.NewGuid(), TaxId = taxId, LegalName = input.LegalName.Trim(),
@@ -69,7 +69,7 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
             Rules.Require(company.Status == CompanyStatus.PENDING_VERIFICATION, 409, "LEGAL_IDENTITY_LOCKED");
             CompanyProfileRules.Validate(input, clock);
             var taxId = CompanyProfileRules.TaxId(input.TaxId);
-            Rules.Require(await store.FindAsync<Company>(x => x.CompanyId != company.CompanyId && x.TaxId == taxId, ct) is null,
+            Rules.Require(!await store.TaxIdInUseAsync(taxId, company.CompanyId, ct),
                 409, "COMPANY_TAX_ID_IN_USE");
             // A no-op save must not qualify as a correction after a review decision.
             var industryChanged = await ApplyIndustriesAsync(company.CompanyId, input.IndustryIds, ct);

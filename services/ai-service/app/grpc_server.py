@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from app.auth.service_jwt import AuthError, ServiceJwtVerifier
 from app.core.config import Settings
 from app.db.session import Database
+from app.db.tenancy import tenant_scope
 from app.grpc_gen import ai_service_pb2, ai_service_pb2_grpc
 from app.application.features.integration.commands import (
     SyncEntitlementCommand,
@@ -100,7 +101,8 @@ class AiInternalServicer(ai_service_pb2_grpc.AiInternalServiceServicer):
                 ai_models=json.loads(request.ai_models_json) if request.HasField("ai_models_json") else None,
                 ai_token_policy=json.loads(request.ai_token_policy_json) if request.HasField("ai_token_policy_json") else None,
             )
-            await SyncEntitlementCommandHandler(self.database, self.settings).handle(SyncEntitlementCommand(snapshot))
+            with tenant_scope(snapshot.tenant_id):
+                await SyncEntitlementCommandHandler(self.database, self.settings).handle(SyncEntitlementCommand(snapshot))
             return ai_service_pb2.SyncEntitlementsResponse(success=True, message="Entitlements synchronized successfully", model_policy_applied=request.HasField("ai_models_json"), token_policy_applied=request.HasField("ai_token_policy_json"))
         except grpc.RpcError:
             raise
@@ -133,7 +135,8 @@ class AiInternalServicer(ai_service_pb2_grpc.AiInternalServiceServicer):
                 industries=list(request.industries),
 
             )
-            await SyncCompanyMembershipCommandHandler(self.database, self.settings).handle(SyncCompanyMembershipCommand(snapshot))
+            with tenant_scope(snapshot.tenant_id):
+                await SyncCompanyMembershipCommandHandler(self.database, self.settings).handle(SyncCompanyMembershipCommand(snapshot))
             return ai_service_pb2.SyncCompanyMembershipResponse(success=True, message="Membership synchronized successfully")
         except grpc.RpcError:
             raise

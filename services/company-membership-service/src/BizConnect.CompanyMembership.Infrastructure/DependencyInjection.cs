@@ -1,10 +1,23 @@
-using BizConnect.Caching;
+﻿using BizConnect.Caching;
+using BizConnect.Tenancy;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BizConnect.CompanyMembership.Infrastructure;
+
+public static class MembershipTenantCutover
+{
+    /// <summary>Association tables move to the association schema; platform-wide tables and messages stay in public.</summary>
+    public static TenantCutoverModel Model()
+    {
+        using var db = new CompanyMembershipDbContext(new DbContextOptionsBuilder<CompanyMembershipDbContext>().UseNpgsql().Options);
+        var tables = db.Model.GetEntityTypes().Where(e => !CompanyMembershipDbContext.SharedEntities.Contains(e.ClrType))
+            .Select(e => e.GetTableName()!).Distinct().ToArray();
+        return new(tables, []);
+    }
+}
 
 public static class DependencyInjection
 {
@@ -13,7 +26,26 @@ public static class DependencyInjection
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
-        services.AddDbContext<CompanyMembershipDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp));
+        // Encryption keys of personal data (tax id, contact e-mail, phone); Production refuses to start without them.
+        services.AddSingleton(BizConnect.Protection.PersonalData.Configure(configuration));
+        var storage = new TenantSchemaSettings(TenantSchemaNames.Mode(configuration));
+        services.AddSingleton(storage);
+        // Registry reads use their own small pool: they run while EF opens a connection and must not recurse into it.
+        services.AddSingleton(sp => TenantSchemaRegistry.Create(connectionString, sp.GetService<TimeProvider>() ?? TimeProvider.System,
+            "public.membership_tenant_schemas", "membership-tenant-registry"));
+        services.AddSingleton<ITenantSchemaLookup>(sp => sp.GetRequiredService<TenantSchemaRegistry>());
+        // Platform-wide tables are schema-qualified; service-wide work cannot reach association tables without a scope.
+        services.AddSingleton<ITenantSearchPath>(sp => new SchemaTenantSearchPath(storage.Mode, sp.GetRequiredService<TenantSchemaRegistry>(), "pg_catalog"));
+        services.AddSingleton(sp => new TenantSchemaProvisioner(connectionString, sp.GetRequiredService<TenantSchemaRegistry>(),
+            (connection, schema) => new CompanyMembershipAssociationDbContext(TenantSchemaProvisioner.Options<CompanyMembershipAssociationDbContext>(connection, schema)),
+            "membership-tenant-schema"));
+        services.AddSingleton(sp => new TenantSchemaCutover(sp.GetRequiredService<TenantSchemaRegistry>(), sp.GetRequiredService<TenantSchemaProvisioner>(),
+            MembershipTenantCutover.Model()));
+        services.AddSingleton<TenantWorkScopes>();
+        services.AddSingleton<TenantFanOut>();
+        services.AddTenantSession();
+        services.AddDbContext<CompanyMembershipDbContext>((sp, options) =>
+            options.UseNpgsql(connectionString).WithRedisInvalidation(sp).UseTenantSession(sp));
         services.AddScoped<Application.Business.ICompanyStore, Business.CompanyStore>();
         services.AddSingleton(new Application.Business.MembershipBenefitClock(TimeZoneInfo.FindSystemTimeZoneById(
             configuration["MembershipBenefits:TimeZone"] ?? throw new InvalidOperationException("MembershipBenefits:TimeZone must be configured."))));
@@ -65,6 +97,7 @@ public static class DependencyInjection
                 provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton(Delivery.RabbitMqOptions.Read(configuration));
         services.AddSingleton<Delivery.RabbitMqConnection>();
+        services.AddSingleton<Delivery.NotificationBrokerPublisher>();
         services.AddSingleton<Delivery.BillingInboxConsumer>();
         services.AddHostedService<Delivery.BillingInboxWorker>();
         services.AddSingleton<Business.JwtIamCompanyOwnerCredentials>();
@@ -83,7 +116,8 @@ public static class DependencyInjection
         services.AddScoped<Application.Business.IMembershipInvitationEmail>(provider =>
             new Business.NotificationMembershipInvitationClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 16384 }, configuration,
-                provider.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>()));
+                provider.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>(),
+                provider.GetRequiredService<Delivery.NotificationBrokerPublisher>()));
         services.AddScoped<Delivery.MembershipInvitationEmailDispatcher>();
         services.AddScoped<Application.Business.IMembershipInvitationDelivery>(provider => provider.GetRequiredService<Delivery.MembershipInvitationEmailDispatcher>());
         services.AddHostedService<Delivery.MembershipInvitationEmailWorker>();
@@ -91,7 +125,8 @@ public static class DependencyInjection
         services.AddScoped<Application.Business.IMembershipNotificationSender>(provider =>
             new Business.NotificationMembershipEventsClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 16384 }, configuration,
-                provider.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>()));
+                provider.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>(),
+                provider.GetRequiredService<Delivery.NotificationBrokerPublisher>()));
         services.AddScoped<Delivery.MembershipNotificationDispatcher>();
         services.AddScoped<Delivery.MembershipRenewalReminderScanner>();
         services.AddHostedService<Delivery.MembershipNotificationWorker>();

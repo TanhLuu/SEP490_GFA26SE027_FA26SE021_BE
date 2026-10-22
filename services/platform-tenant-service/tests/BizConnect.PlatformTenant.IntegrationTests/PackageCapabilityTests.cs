@@ -75,7 +75,9 @@ public sealed class PackageCapabilityTests
         using var machine = host.CreateClient();
         machine.DefaultRequestHeaders.Authorization = new("Bearer", Token("community.lookup.read"));
         Assert.True((await machine.GetFromJsonAsync<PackageCapability>($"{prefix}/SURVEYS"))!.IsEnabled);
-        Assert.False((await machine.GetFromJsonAsync<PackageCapability>($"{prefix}/AI_ACCESS"))!.IsEnabled);
+        // Allowed for Community but not in this plan; capabilities outside Community's allowlist are never read.
+        Assert.False((await machine.GetFromJsonAsync<PackageCapability>($"{prefix}/VOTING"))!.IsEnabled);
+        Assert.Equal(HttpStatusCode.Forbidden, (await machine.GetAsync($"{prefix}/AI_ACCESS")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await machine.GetAsync($"{prefix}/B2B_NETWORKING")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await machine.GetAsync($"/api/internal/package-capabilities/tenants/{Guid.NewGuid():D}/SURVEYS")).StatusCode);
         machine.DefaultRequestHeaders.Authorization = new("Bearer", Token("wrong.scope"));

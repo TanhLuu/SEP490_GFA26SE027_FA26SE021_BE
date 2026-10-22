@@ -1,0 +1,117 @@
+name: B2B Networking CI/CD
+
+on:
+  push:
+    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final", "feature/capstone-completion"]
+    paths:
+      - "services/b2b-networking-service/**"
+      - "deploy/ci/**"
+      - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "building-blocks/**"
+      - ".dockerignore"
+      - ".github/workflows/b2b-networking-ci.yml"
+  pull_request:
+    paths:
+      - "services/b2b-networking-service/**"
+      - "deploy/ci/**"
+      - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "building-blocks/**"
+      - ".dockerignore"
+      - ".github/workflows/b2b-networking-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: b2b-networking-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  SOLUTION: services/b2b-networking-service/BizConnect.B2BNetworking.sln
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+
+      - name: Check formatting (legacy style advisory)
+        continue-on-error: true
+        run: dotnet format "$SOLUTION" --verify-no-changes
+
+      - name: Build
+        run: dotnet build "$SOLUTION" --configuration Release --no-restore
+
+      - name: Test with isolated PostgreSQL and Redis
+        run: python3 deploy/ci/run_b2b_tests.py --authorized
+
+      - name: Preserve test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b2b-test-results
+          path: .artifacts/codex-g1/b2b-postgres/*.trx
+          if-no-files-found: ignore
+
+  image:
+    name: Docker image
+    needs: build-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bizconnect-b2b-networking" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=long
+
+      - name: Build production image (push only on main)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/b2b-networking-service/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=bizconnect-b2b-networking
+          cache-to: type=gha,mode=max,scope=bizconnect-b2b-networking
+

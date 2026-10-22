@@ -1,4 +1,5 @@
 using BizConnect.Caching;
+using BizConnect.Tenancy;
 using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Infrastructure;
 using BizConnect.B2BNetworking.API.Errors;
@@ -8,6 +9,7 @@ using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddBizConnectRedis();
+BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "b2b-networking-service");
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -74,6 +76,8 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 }
 
 app.UseAuthentication();
+// Association routes run with row-level security scoped to their association.
+app.UseTenantDataScope();
 app.UseAuthorization();
 app.UseBizConnectRedis();
 app.MapGrpcService<BizConnect.B2BNetworking.API.GrpcServices.GrpcInsightsSyncService>();

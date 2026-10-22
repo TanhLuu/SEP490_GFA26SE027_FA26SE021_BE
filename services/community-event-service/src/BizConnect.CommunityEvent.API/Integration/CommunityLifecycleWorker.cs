@@ -6,11 +6,12 @@ using BizConnect.CommunityEvent.Application.Events;
 using BizConnect.CommunityEvent.Application.Voting;
 using BizConnect.CommunityEvent.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using BizConnect.Tenancy;
 
 namespace BizConnect.CommunityEvent.API.Integration;
 
 public sealed class CommunityLifecycleDispatcher(CommunityEventDbContext db, CommunityParticipantNames names,
-    IHttpClientFactory clients, IConfiguration config, TimeProvider clock)
+    IHttpClientFactory clients, IConfiguration config, TimeProvider clock, NotificationBrokerPublisher? broker = null)
 {
     public async Task<bool> DispatchOneAsync(CancellationToken ct)
     {
@@ -58,16 +59,18 @@ public sealed class CommunityLifecycleDispatcher(CommunityEventDbContext db, Com
 
     private async Task NotifyAsync(Guid id, CommunityLifecycleNotice notice, Guid[] recipients, CancellationToken ct)
     {
-        if (!Uri.TryCreate(config["NotificationInApp:BaseUrl"], UriKind.Absolute, out var endpoint) || endpoint.Scheme != "https" ||
-            endpoint.AbsolutePath != "/" || endpoint.UserInfo.Length > 0 || endpoint.Query.Length > 0 || endpoint.Fragment.Length > 0 ||
-            !string.Equals(endpoint.Authority, config["NotificationInApp:AllowedAuthority"], StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException();
         var title = notice.TopicCode switch
         {
             "VOTING_OPENED" => "Mời tham gia biểu quyết",
             "VOTING_RESULTS_PUBLISHED" => "Đã công bố kết quả biểu quyết",
             _ => "Đăng ký sự kiện đã được cập nhật"
         };
+        if (broker is not null && await broker.TryPublishAsync(id,notice.TenantId,"IN_APP",new {
+            eventId=id,notice.TopicCode,notice.TenantId,title,body=notice.Title,notice.ObjectType,notice.ObjectId,recipientAccountIds=recipients },ct)) return;
+        if (!Uri.TryCreate(config["NotificationInApp:BaseUrl"], UriKind.Absolute, out var endpoint) || endpoint.Scheme != "https" ||
+            endpoint.AbsolutePath != "/" || endpoint.UserInfo.Length > 0 || endpoint.Query.Length > 0 || endpoint.Fragment.Length > 0 ||
+            !string.Equals(endpoint.Authority, config["NotificationInApp:AllowedAuthority"], StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException();
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(endpoint, "api/internal/notifications/in-app"));
         request.Headers.Add("X-Community-Delivery-KeyId", config["NotificationInApp:KeyId"]);
         request.Headers.Add("X-Community-Delivery-Credential", config["NotificationInApp:Credential"]);
@@ -79,7 +82,7 @@ public sealed class CommunityLifecycleDispatcher(CommunityEventDbContext db, Com
 }
 
 public sealed class CommunityLifecycleWorker(IServiceScopeFactory scopes, IConfiguration config, TimeProvider clock,
-    ILogger<CommunityLifecycleWorker> logger) : BackgroundService
+    TenantWorkScopes tenants, ILogger<CommunityLifecycleWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -87,60 +90,63 @@ public sealed class CommunityLifecycleWorker(IServiceScopeFactory scopes, IConfi
         {
             try
             {
-                await using var scope = scopes.CreateAsyncScope();
-                var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
-                var now = clock.GetUtcNow();
-                var voting = await db.VotingSessions.AsNoTracking().Where(s => s.Status == "OPEN" && s.ClosesAt <= now)
-                    .OrderBy(s => s.ClosesAt).Take(100).Select(s => new { s.TenantId, s.VotingSessionId }).ToArrayAsync(ct);
-                foreach (var s in voting)
-                    await scope.ServiceProvider.GetRequiredService<IVotingRepository>().WithLockedAsync(s.TenantId, s.VotingSessionId, session =>
-                    { if (session.Status == "OPEN" && session.ClosesAt <= now) session.Close(now); return Task.FromResult(true); }, ct);
-                var events = await db.Events.AsNoTracking().Where(e => e.Status == "OPEN" && (e.StartsAt <= now || e.RegistrationClosesAt <= now ||
-                    (e.Capacity == null || db.EventRegistrations.Count(r => r.EventId == e.EventId && (r.Status == "CONFIRMED" || r.Status == "PENDING_PAYMENT")) < e.Capacity) &&
-                    db.EventRegistrations.Any(r => r.EventId == e.EventId && r.Status == "WAITLISTED")) ||
-                    e.Status != "CANCELLED" && e.Status != "COMPLETED" && db.EventRegistrations.Any(r => r.EventId == e.EventId &&
-                        r.Status == "PENDING_PAYMENT" && (r.HoldExpiresAt ?? r.RegisteredAt.AddMinutes(15)) <= now))
-                    .OrderBy(e => e.UpdatedAt).Take(100).Select(e => new { e.TenantId, e.EventId }).ToArrayAsync(ct);
-                foreach (var item in events)
+                await tenants.ForEachAsync(async _ =>
                 {
-                    try
+                    await using var scope = scopes.CreateAsyncScope();
+                    var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+                    var now = clock.GetUtcNow();
+                    var voting = await db.VotingSessions.AsNoTracking().Where(s => s.Status == "OPEN" && s.ClosesAt <= now)
+                        .OrderBy(s => s.ClosesAt).Take(100).Select(s => new { s.TenantId, s.VotingSessionId }).ToArrayAsync(ct);
+                    foreach (var s in voting)
+                        await scope.ServiceProvider.GetRequiredService<IVotingRepository>().WithLockedAsync(s.TenantId, s.VotingSessionId, session =>
+                        { if (session.Status == "OPEN" && session.ClosesAt <= now) session.Close(now); return Task.FromResult(true); }, ct);
+                    var events = await db.Events.AsNoTracking().Where(e => e.Status == "OPEN" && (e.StartsAt <= now || e.RegistrationClosesAt <= now ||
+                        (e.Capacity == null || db.EventRegistrations.Count(r => r.EventId == e.EventId && (r.Status == "CONFIRMED" || r.Status == "PENDING_PAYMENT")) < e.Capacity) &&
+                        db.EventRegistrations.Any(r => r.EventId == e.EventId && r.Status == "WAITLISTED")) ||
+                        e.Status != "CANCELLED" && e.Status != "COMPLETED" && db.EventRegistrations.Any(r => r.EventId == e.EventId &&
+                            r.Status == "PENDING_PAYMENT" && (r.HoldExpiresAt ?? r.RegisteredAt.AddMinutes(15)) <= now))
+                        .OrderBy(e => e.UpdatedAt).Take(100).Select(e => new { e.TenantId, e.EventId }).ToArrayAsync(ct);
+                    foreach (var item in events)
                     {
-                        await using var eventScope = scopes.CreateAsyncScope();
-                        var services = eventScope.ServiceProvider;
-                        var repository = services.GetRequiredService<IEventRepository>();
-                        var billing = services.GetRequiredService<BillingEventFeeClient>();
-                        await repository.WithLockedAsync(item.TenantId, item.EventId, async e =>
+                        try
                         {
-                            if (e.Status == "OPEN" && (now >= e.StartsAt || e.RegistrationClosesAt <= now))
-                            { e.Transition("close", now); repository.MarkEventChanged(e); }
-                            foreach (var r in (await repository.LifecycleRegistrationsAsync(e.EventId, ct)).Where(r =>
-                                r.Status == "PENDING_PAYMENT" && (r.HoldExpiresAt ?? r.RegisteredAt.AddMinutes(15)) <= now))
+                            await using var eventScope = scopes.CreateAsyncScope();
+                            var services = eventScope.ServiceProvider;
+                            var repository = services.GetRequiredService<IEventRepository>();
+                            var billing = services.GetRequiredService<BillingEventFeeClient>();
+                            await repository.WithLockedAsync(item.TenantId, item.EventId, async e =>
                             {
-                                try
+                                if (e.Status == "OPEN" && (now >= e.StartsAt || e.RegistrationClosesAt <= now))
+                                { e.Transition("close", now); repository.MarkEventChanged(e); }
+                                foreach (var r in (await repository.LifecycleRegistrationsAsync(e.EventId, ct)).Where(r =>
+                                    r.Status == "PENDING_PAYMENT" && (r.HoldExpiresAt ?? r.RegisteredAt.AddMinutes(15)) <= now))
                                 {
-                                    if (r.BillingInvoiceId is not null)
+                                    try
                                     {
-                                        var invoice = await billing.InvoiceAsync(e.TenantId, r.RegistrationId, ct);
-                                        if (invoice?.Status == "PAID")
-                                        { r.ConfirmVerifiedPayment(e, invoice.InvoiceId, await repository.OccupiedAsync(e.EventId, ct)); continue; }
+                                        if (r.BillingInvoiceId is not null)
+                                        {
+                                            var invoice = await billing.InvoiceAsync(e.TenantId, r.RegistrationId, ct);
+                                            if (invoice?.Status == "PAID")
+                                            { r.ConfirmVerifiedPayment(e, invoice.InvoiceId, await repository.OccupiedAsync(e.EventId, ct)); continue; }
+                                        }
+                                        await billing.CancelUnpaidAsync(e.TenantId, r.RegistrationId, [r.RegistrationId], ct);
+                                        r.CancelFailedPayment(now);
                                     }
-                                    await billing.CancelUnpaidAsync(e.TenantId, r.RegistrationId, [r.RegistrationId], ct);
-                                    r.CancelFailedPayment(now);
+                                    catch (EventPaymentConflictException) { /* Money collected or provider still processing: keep the reserved seat. */ }
                                 }
-                                catch (EventPaymentConflictException) { /* Money collected or provider still processing: keep the reserved seat. */ }
-                            }
-                            return true;
-                        }, ct);
+                                return true;
+                            }, ct);
+                        }
+                        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                        catch { logger.LogWarning("An event lifecycle update failed; its payment holds remain reserved and other events continue."); }
                     }
-                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-                    catch { logger.LogWarning("An event lifecycle update failed; its payment holds remain reserved and other events continue."); }
-                }
-                if (!string.IsNullOrWhiteSpace(config["NotificationInApp:BaseUrl"]))
-                    for (var i = 0; i < 20; i++)
-                    {
-                        await using var delivery = scopes.CreateAsyncScope();
-                        if (!await delivery.ServiceProvider.GetRequiredService<CommunityLifecycleDispatcher>().DispatchOneAsync(ct)) break;
-                    }
+                    if (!string.IsNullOrWhiteSpace(config["NotificationInApp:BaseUrl"]) || config.GetValue("NotificationBroker:Enabled",false))
+                        for (var i = 0; i < 20; i++)
+                        {
+                            await using var delivery = scopes.CreateAsyncScope();
+                            if (!await delivery.ServiceProvider.GetRequiredService<CommunityLifecycleDispatcher>().DispatchOneAsync(ct)) break;
+                        }
+                }, () => logger.LogWarning("Community lifecycle cycle failed for one association; payment holds and notifications will retry safely."), ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch { logger.LogWarning("Community lifecycle cycle failed; payment holds and notifications will retry safely."); }

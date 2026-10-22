@@ -1,3 +1,4 @@
+using BizConnect.Tenancy;
 using BizConnect.Caching;
 using BizConnect.InsightsAudit.Application;
 using BizConnect.InsightsAudit.Infrastructure.Persistence;
@@ -12,7 +13,8 @@ public static class DependencyInjection
     {
         var connection=config.GetConnectionString("DefaultConnection")??throw new InvalidOperationException("Owned database connection must be configured.");
         if(new Npgsql.NpgsqlConnectionStringBuilder(connection).Database!="insights_audit_db")throw new InvalidOperationException("Insights must use its owned insights_audit_db.");
-        services.AddDbContext<InsightsAuditDbContext>((sp, options) => options.UseNpgsql(connection).WithRedisInvalidation(sp));
+        services.AddTenantSession();
+        services.AddDbContext<InsightsAuditDbContext>((sp, options) => options.UseNpgsql(connection).WithRedisInvalidation(sp).UseTenantSession(sp));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IExportFiles>(_=>new LocalExportFiles(config["Exports:Root"]??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BizConnect","InsightsExports")));
         services.AddScoped<IReportingStore,ReportingStore>();

@@ -39,6 +39,9 @@ class EngagementRiskV2Body(BaseModel):
     low_threshold: Decimal = Field(ge=0, le=100, max_digits=7, decimal_places=4)
     medium_threshold: Decimal = Field(ge=0, le=100, max_digits=7, decimal_places=4)
     signals: list[EngagementSignalInput] = Field(min_length=1, max_length=5)
+    # Optional Company renewal facts relayed by Insights (A7). Older clients omit them.
+    membership_ends_at: datetime | None = None
+    membership_already_renewed: StrictBool = False
 
     @field_validator("tenant_id", "company_id", "membership_id")
     @classmethod
@@ -47,9 +50,11 @@ class EngagementRiskV2Body(BaseModel):
             raise ValueError("Invalid identity")
         return value
 
-    @field_validator("window_start", "window_end", "captured_at")
+    @field_validator("window_start", "window_end", "captured_at", "membership_ends_at")
     @classmethod
     def utc(cls, value):
+        if value is None:
+            return value
         if value.utcoffset() != timedelta(0):
             raise ValueError("UTC required")
         return value.astimezone(timezone.utc)
@@ -66,3 +71,11 @@ class EngagementRiskV2Body(BaseModel):
         if len({s.code for s in self.signals}) != len(self.signals):
             raise ValueError("Duplicate signal")
         return self
+
+    def fingerprint_payload(self) -> dict:
+        """Renewal facts count only when the client sent them, so legacy replays keep their fingerprint."""
+        omitted = {name for name in RENEWAL_FIELDS if name not in self.model_fields_set}
+        return self.model_dump(mode="json", exclude=omitted)
+
+
+RENEWAL_FIELDS = ("membership_ends_at", "membership_already_renewed")

@@ -46,7 +46,8 @@ public sealed record OwnerMetric(string Producer, string Code, Guid? TenantId, s
     DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd, DateTimeOffset CapturedAt);
 public sealed record AiRiskFact(Guid TenantId, Guid CompanyId, Guid? MembershipId, decimal? Score,
     string RiskLevel, string? ExplanationSummary, DateTimeOffset SourceCalculatedAt,
-    RiskPolicyFact? Policy = null, MembershipRenewalFact? Renewal = null);
+    RiskPolicyFact? Policy = null, MembershipRenewalFact? Renewal = null,
+    decimal? RiskProbability = null, string? MlModelVersion = null, string? MlStatus = null);
 public sealed record MembershipRenewalFact(string Status, DateTimeOffset? EndsAt, bool Renewed);
 /// <summary>Policy behind a policy-scored fact: its own thresholds replace the legacy fixed bands.</summary>
 public sealed record RiskPolicyFact(string Version, int WindowDays, decimal LowThreshold, decimal MediumThreshold, string ContributionsJson, decimal AvailablePoints = 100);

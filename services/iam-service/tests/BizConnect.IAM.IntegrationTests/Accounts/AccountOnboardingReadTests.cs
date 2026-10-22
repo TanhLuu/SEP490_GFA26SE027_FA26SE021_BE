@@ -15,6 +15,11 @@ public sealed class AccountOnboardingReadTests
     {
         var connection = Environment.GetEnvironmentVariable("IAM_READONLY_DB_CONNECTION")
             ?? throw new InvalidOperationException("Set IAM_READONLY_DB_CONNECTION for this read-only integration check.");
+        // Rows of that database are protected with its PersonalData:* key ring, supplied like the connection (environment).
+        var keyRing = Environment.GetEnvironmentVariables().Keys.Cast<string>().Where(k => k.StartsWith("PersonalData__", StringComparison.Ordinal))
+            .ToDictionary(k => k.Replace("__", ":"), k => Environment.GetEnvironmentVariable(k));
+        BizConnect.Protection.PersonalData.Configure(Microsoft.Extensions.Configuration.MemoryConfigurationBuilderExtensions
+            .AddInMemoryCollection(new Microsoft.Extensions.Configuration.ConfigurationBuilder(), keyRing).Build());
         var settings = new NpgsqlConnectionStringBuilder(connection) { SearchPath = "public",
             Options = "-c default_transaction_read_only=on" };
         Assert.Equal("iam_db", settings.Database);

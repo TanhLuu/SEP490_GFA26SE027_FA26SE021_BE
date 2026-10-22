@@ -4,7 +4,8 @@ using BizConnect.BillingPayment.Domain.Enums;
 
 namespace BizConnect.BillingPayment.Application.Invoices;
 
-// v1 source obligation contract. No amount, role, credentials, or arbitrary invoice parties from caller.
+// Service-only obligation contract: optional immutable package-version price snapshot from Company;
+// without that version Billing resolves its owned charge rule. Never accepts end-user parties or credentials.
 public sealed class MembershipFeeInvoiceRequestV1
 {
     public Guid MembershipFeeObligationId { get; init; }

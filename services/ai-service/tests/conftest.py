@@ -45,3 +45,21 @@ def migrate(url: str, operation: str = "upgrade", revision: str = "head") -> Non
     )
     # Do not interpolate connection strings or raw migration errors into reports.
     assert completed.returncode == 0, "Alembic operation failed on the isolated test database"
+
+
+
+async def reset_schema(url: str) -> None:
+    """Empty a disposable ai_test_* database so stale rows from older runs cannot trip migration guards."""
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import create_async_engine
+    if make_url(url).database.split("_", 2)[:2] != ["ai", "test"]:
+        raise RuntimeError("Only disposable ai_test_* databases may be reset")
+    engine = create_async_engine(url)
+    try:
+        async with engine.begin() as connection:
+            for schema in (await connection.scalars(text("SELECT nspname FROM pg_namespace WHERE nspname ~ '^t_[0-9a-f]{32}$'"))).all():
+                await connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
+            await connection.execute(text("DROP SCHEMA public CASCADE"))
+            await connection.execute(text("CREATE SCHEMA public"))
+    finally:
+        await engine.dispose()

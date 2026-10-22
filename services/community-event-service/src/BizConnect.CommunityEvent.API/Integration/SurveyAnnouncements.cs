@@ -9,6 +9,7 @@ using BizConnect.CommunityEvent.Domain.Integration;
 using BizConnect.CommunityEvent.Domain.Surveys;
 using BizConnect.CommunityEvent.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using BizConnect.Tenancy;
 
 namespace BizConnect.CommunityEvent.API.Integration;
 
@@ -67,7 +68,7 @@ public sealed class SurveyAudienceDirectory(IHttpClientFactory clients, Communit
 }
 
 public sealed class SurveyAnnouncementDispatcher(CommunityEventDbContext db, SurveyAudienceDirectory members,
-    IHttpClientFactory clients, IConfiguration config, TimeProvider clock)
+    IHttpClientFactory clients, IConfiguration config, TimeProvider clock, NotificationBrokerPublisher? broker = null)
 {
     public async Task<bool> DispatchOneAsync(CancellationToken ct)
     {
@@ -117,6 +118,9 @@ public sealed class SurveyAnnouncementDispatcher(CommunityEventDbContext db, Sur
 
     private async Task NotifyAsync(Guid eventId, Survey survey, Guid[] recipients, CancellationToken ct)
     {
+        if (broker is not null && await broker.TryPublishAsync(eventId,survey.TenantId,"IN_APP",new {
+            eventId, topicCode="SURVEY_OPENED", survey.TenantId, title="Khảo sát mới của hiệp hội", body=$"Mời doanh nghiệp tham gia khảo sát: {survey.Title}",
+            objectType="SURVEY", objectId=survey.SurveyId, recipientAccountIds=recipients },ct)) return;
         if (!Uri.TryCreate(config["NotificationInApp:BaseUrl"], UriKind.Absolute, out var endpoint) || endpoint.Scheme != "https" ||
             endpoint.AbsolutePath != "/" || endpoint.UserInfo.Length > 0 || endpoint.Query.Length > 0 || endpoint.Fragment.Length > 0 ||
             !string.Equals(endpoint.Authority, config["NotificationInApp:AllowedAuthority"], StringComparison.OrdinalIgnoreCase))
@@ -135,7 +139,7 @@ public sealed class SurveyAnnouncementDispatcher(CommunityEventDbContext db, Sur
         new(SHA256.HashData(Encoding.UTF8.GetBytes($"community-survey:{original:D}:{page}")).AsSpan(0, 16));
 }
 
-public sealed class SurveyLifecycleWorker(IServiceScopeFactory scopes, IConfiguration config, TimeProvider clock,
+public sealed class SurveyLifecycleWorker(IServiceScopeFactory scopes, IConfiguration config, TimeProvider clock, TenantWorkScopes tenants,
     ILogger<SurveyLifecycleWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
@@ -144,17 +148,20 @@ public sealed class SurveyLifecycleWorker(IServiceScopeFactory scopes, IConfigur
         {
             try
             {
-                await using var scope = scopes.CreateAsyncScope();
-                var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
-                var now = clock.GetUtcNow();
-                await db.Surveys.Where(s => s.Status == "OPEN" && s.ClosesAt <= now)
-                    .ExecuteUpdateAsync(update => update.SetProperty(s => s.Status, "CLOSED"), ct);
-                if (!string.IsNullOrWhiteSpace(config["NotificationInApp:BaseUrl"]))
-                    for (var i = 0; i < 20; i++)
-                    {
-                        await using var delivery = scopes.CreateAsyncScope();
-                        if (!await delivery.ServiceProvider.GetRequiredService<SurveyAnnouncementDispatcher>().DispatchOneAsync(ct)) break;
-                    }
+                await tenants.ForEachAsync(async _ =>
+                {
+                    await using var scope = scopes.CreateAsyncScope();
+                    var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+                    var now = clock.GetUtcNow();
+                    await db.Surveys.Where(s => s.Status == "OPEN" && s.ClosesAt <= now)
+                        .ExecuteUpdateAsync(update => update.SetProperty(s => s.Status, "CLOSED"), ct);
+                    if (!string.IsNullOrWhiteSpace(config["NotificationInApp:BaseUrl"]) || config.GetValue("NotificationBroker:Enabled",false))
+                        for (var i = 0; i < 20; i++)
+                        {
+                            await using var delivery = scopes.CreateAsyncScope();
+                            if (!await delivery.ServiceProvider.GetRequiredService<SurveyAnnouncementDispatcher>().DispatchOneAsync(ct)) break;
+                        }
+                }, () => logger.LogWarning("Survey lifecycle cycle failed for one association; pending notification delivery will retry."), ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch { logger.LogWarning("Survey lifecycle cycle failed; pending notification delivery will retry."); }

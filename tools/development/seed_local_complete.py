@@ -3,10 +3,11 @@
 Run from the Backend root with the existing AI virtualenv:
   $env:BIZCONNECT_ENVIRONMENT = 'Development'
   $env:BIZCONNECT_LOCAL_PG_PASSWORD = '12345'
-  services/ai-service/.venv/Scripts/python.exe tools/development/seed_local_complete.py --apply
+  services/ai-service/.venv/Scripts/python.exe tools/development/seed_local_complete.py --storage-review <private-handoff.json> --apply
 
 Default is a full INSERT/constraint validation followed by ROLLBACK.
-Exactly the nine named LOCAL databases/public schema; no DDL, migration,
+Exactly the nine named LOCAL databases; Community uses its READY tenant schema.
+Company/AI/Notification require Claude's reviewed storage handoff. No DDL, migration,
 TRUNCATE, HTTP/provider/email calls, generated live sessions or MFA secrets.
 Deterministic identities, INSERT-only for new data; existing rows are not updated.
 Existing accounts, passwords, Super Admin and real SMTP credentials are preserved.
@@ -28,6 +29,7 @@ import re
 import subprocess
 import uuid
 import asyncpg
+from tenant_seed_storage import community_schema, reviewed_shared_services
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / '.artifacts/local-full-seed'
@@ -57,8 +59,10 @@ async def connect(db):
         password=os.environ['BIZCONNECT_LOCAL_PG_PASSWORD'], database=db, timeout=15,
         server_settings={'application_name':'bizconnect-local-complete-seed', 'search_path':'public'})
 
-def iam_hash():
+def iam_hash(count=None):
     """Execute the actual IAM AccountPasswordHasher; never print password/hash."""
+    count=len(ACCOUNTS) if count is None else count
+    if not isinstance(count,int) or not 1<=count<=1000:raise RuntimeError('Invalid demo account count.')
     folder = OUT / 'password-hasher'
     folder.mkdir(parents=True, exist_ok=True)
     project = ROOT / 'services/iam-service/src/BizConnect.IAM.Infrastructure/BizConnect.IAM.Infrastructure.csproj'
@@ -70,12 +74,14 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 var password = Console.ReadLine() ?? throw new InvalidOperationException();
 var hasher = new AccountPasswordHasher(Options.Create(new PasswordHasherOptions { IterationCount = 210000 }));
-var hashes = Enumerable.Range(0, 7).Select(_ => hasher.HashPassword(password)).ToArray();
+var count = int.Parse(Console.ReadLine() ?? throw new InvalidOperationException());
+if (count is < 1 or > 1000) throw new InvalidOperationException();
+var hashes = Enumerable.Range(0, count).Select(_ => hasher.HashPassword(password)).ToArray();
 if (hashes.Any(hash => hasher.Verify(hash, password) == BizConnect.IAM.Application.Abstractions.PasswordVerification.Failed)) throw new InvalidOperationException();
 Console.WriteLine("SEED_HASH:" + System.Text.Json.JsonSerializer.Serialize(hashes));
 ''', encoding='utf-8')
     process = subprocess.run(['dotnet','run','--project',str(folder/'Hasher.csproj'),'-c','Release'],
-        input=PASSWORD+'\n', capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=ROOT)
+        input=PASSWORD+'\n'+str(count)+'\n', capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=ROOT)
     hashes = [x.removeprefix('SEED_HASH:') for x in process.stdout.splitlines() if x.startswith('SEED_HASH:')]
     if process.returncode or len(hashes) != 1:
         # Build errors are safe; stdout may contain a hash, so never echo it.
@@ -120,17 +126,19 @@ class Plan:
         self.files[key]=data
         return key,hashlib.sha256(data).hexdigest()
 
-async def inspect(connections):
+async def inspect(connections, tenant_id=None):
     schema={}
     for db,c in connections.items():
-        tables=await c.fetch("SELECT tablename FROM pg_tables WHERE schemaname='public'")
+        if db=='community_event_db' and tenant_id is None:raise RuntimeError('Community seed requires an explicit tenant.')
+        namespace=await community_schema(c,tenant_id) if db=='community_event_db' else 'public'
+        tables=await c.fetch("SELECT tablename FROM pg_tables WHERE schemaname=$1",namespace)
         schema[db]={}
         for row in tables:
             table=row['tablename']
-            columns=await c.fetch("SELECT column_name,udt_name,is_nullable,column_default,character_maximum_length,is_generated FROM information_schema.columns WHERE table_schema='public' AND table_name=$1 ORDER BY ordinal_position",table)
-            pk=await c.fetchval("SELECT array_agg(a.attname ORDER BY k.ord) FROM pg_constraint co JOIN pg_class cl ON cl.oid=co.conrelid JOIN pg_namespace n ON n.oid=cl.relnamespace CROSS JOIN LATERAL unnest(co.conkey) WITH ORDINALITY k(num,ord) JOIN pg_attribute a ON a.attrelid=cl.oid AND a.attnum=k.num WHERE n.nspname='public' AND cl.relname=$1 AND co.contype='p'",table)
-            dependencies=await c.fetch("SELECT DISTINCT r.relname FROM pg_constraint co JOIN pg_class cl ON cl.oid=co.conrelid JOIN pg_namespace n ON n.oid=cl.relnamespace JOIN pg_class r ON r.oid=co.confrelid WHERE n.nspname='public' AND cl.relname=$1 AND co.contype='f'",table)
-            schema[db][table]={'columns':[dict(x) for x in columns],'pk':pk or [],'dependencies':[r['relname'] for r in dependencies if r['relname']!=table]}
+            columns=await c.fetch("SELECT column_name,udt_name,is_nullable,column_default,character_maximum_length,is_generated FROM information_schema.columns WHERE table_schema=$1 AND table_name=$2 ORDER BY ordinal_position",namespace,table)
+            pk=await c.fetchval("SELECT array_agg(a.attname ORDER BY k.ord) FROM pg_constraint co JOIN pg_class cl ON cl.oid=co.conrelid JOIN pg_namespace n ON n.oid=cl.relnamespace CROSS JOIN LATERAL unnest(co.conkey) WITH ORDINALITY k(num,ord) JOIN pg_attribute a ON a.attrelid=cl.oid AND a.attnum=k.num WHERE n.nspname=$1 AND cl.relname=$2 AND co.contype='p'",namespace,table)
+            dependencies=await c.fetch("SELECT DISTINCT r.relname FROM pg_constraint co JOIN pg_class cl ON cl.oid=co.conrelid JOIN pg_namespace n ON n.oid=cl.relnamespace JOIN pg_class r ON r.oid=co.confrelid WHERE n.nspname=$1 AND cl.relname=$2 AND co.contype='f'",namespace,table)
+            schema[db][table]={'namespace':namespace,'columns':[dict(x) for x in columns],'pk':pk or [],'dependencies':[r['relname'] for r in dependencies if r['relname']!=table]}
     return schema
 
 async def build(connections, schema, password_hash, now):
@@ -419,7 +427,7 @@ async def execute(plan,connections):
             v=values[name];col=next(c for c in meta['columns'] if c['column_name']==name)
             if col['udt_name'] in ('json','jsonb') and not isinstance(v,str):v=dumps(v)
             args.append(v)
-        sql=f'INSERT INTO public.{q(table)} ({",".join(map(q,names))}) VALUES ({",".join("$"+str(i+1) for i in range(len(names)))}) ON CONFLICT ({",".join(map(q,pk))}) DO NOTHING'
+        sql=f'INSERT INTO {q(meta["namespace"])}.{q(table)} ({",".join(map(q,names))}) VALUES ({",".join("$"+str(i+1) for i in range(len(names)))}) ON CONFLICT ({",".join(map(q,pk))}) DO NOTHING'
         try: result=await connections[db].execute(sql,*args)
         except Exception as error:
             # Never print parameters/password/ciphertext or server DETAIL.
@@ -468,66 +476,50 @@ async def metrics(connections,plan,x,now):
         for scope in (None,tenant):await save(code,scope,today,today+timedelta(days=1),await platform_db.fetchval(query,scope))
     return inserted
 
-async def remove_old(connections,plan):
-    """Remove ONLY prior demo owners with exact known ID/code ownership."""
-    removed=Counter()
-    iam=connections['iam_db']
-    # The retired IAM fixtures were BOOTSTRAP accounts with these exact IDs/emails.
-    # Reject removal if a role/MFA/session was subsequently granted by a user.
-    emails=['dev.active1@example.test','dev.active2@example.test','dev.pending@example.test','dev.locked@example.test','dev.suspended@example.test','dev.deactivated@example.test']
-    for i,email in enumerate(emails,1):
-        account=uuid.UUID(f'10000000-0000-0000-0000-{i:012}')
-        exists=await iam.fetchval("SELECT EXISTS(SELECT 1 FROM account WHERE account_id=$1 AND email=$2 AND creation_source='BOOTSTRAP')",account,email)
-        if not exists:continue
-        linked=await iam.fetchval('SELECT EXISTS(SELECT 1 FROM account_role_assignment WHERE account_id=$1) OR EXISTS(SELECT 1 FROM session WHERE account_id=$1) OR EXISTS(SELECT 1 FROM mfa_factor WHERE account_id=$1)',account)
-        if linked:raise RuntimeError('Old IAM demo fixture was used after seeding; preserved, manual review required.')
-        for table in ['password_credential','account_security_state','account']:
-            result=await iam.execute(f'DELETE FROM {q(table)} WHERE account_id=$1',account);removed['iam_db.'+table]+=int(result.rsplit(' ',1)[-1])
-    # Old Billing fixture identity owns only its dedicated fictitious tenant.
-    bill=connections['billing_payment_db'];tenant=uuid.UUID('51050000-0000-0000-0000-000000001001')
-    for table in ['ChargeRule','TenantPaymentConfiguration']:
-        for row in await bill.fetch(f'SELECT * FROM {q(table)} WHERE tenant_id=$1',tenant):
-            expected={'51050000-0000-0000-0000-000000004001','51050000-0000-0000-0000-000000004002','51050000-0000-0000-0000-000000005001'}
-            pk='charge_rule_id' if table=='ChargeRule' else 'tenant_payment_configuration_id'
-            if str(row[pk]) not in expected:continue
-            if await bill.fetchval('SELECT EXISTS(SELECT 1 FROM "Invoice" WHERE tenant_id=$1)',tenant):raise RuntimeError('Old Billing fixtures have real invoice dependencies; preserved.')
-            result=await bill.execute(f'DELETE FROM {q(table)} WHERE {q(pk)}=$1',row[pk]);removed['billing_payment_db.'+table]+=int(result.rsplit(' ',1)[-1])
-    return removed
+def write_engagement_history(path,companies=400,windows=6,seed=20261021):
+    """Add a new explicitly synthetic cohort, never alter application data or old files."""
+    import csv
+    import random
+    codes=('OWNER_SIGNED_IN','EVENTS_ATTENDED','COMMUNITY_PARTICIPATIONS','B2B_POSTS_PUBLISHED','B2B_CONNECTIONS_MADE')
+    rng=random.Random(seed)
+    now=datetime.now(timezone.utc).replace(microsecond=0)
+    path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
+    fields=['company_key','window_end','label_observed_at','future_meaningful_count','future_opportunities','synthetic',*codes,*[code+'_available' for code in codes]]
+    with path.open('x',encoding='utf8',newline='') as output:
+        writer=csv.DictWriter(output,fieldnames=fields);writer.writeheader()
+        for company in range(companies):
+            propensity=rng.betavariate(1.3,1.3)
+            history=[]
+            for window in range(windows+1):
+                propensity=max(.01,min(.99,.86*propensity+.14*rng.random()+rng.gauss(0,.035)))
+                active=rng.random()<(.06+.9*propensity)
+                values=[int(rng.random()<(.3+.65*propensity))]
+                values += [rng.randint(1,cap) if active and rng.random()<(.15+.8*propensity) else 0 for cap in (4,6,5,4)]
+                history.append(values)
+            for window in range(windows):
+                end=now-timedelta(days=30*(windows-window))
+                row=dict(company_key=f'synthetic-company-{company:04d}',window_end=end.isoformat(),
+                    label_observed_at=(end+timedelta(days=30)).isoformat(),future_meaningful_count=sum(history[window+1][1:]),
+                    future_opportunities=20,synthetic='true')
+                row.update(zip(codes,history[window]));row.update({code+'_available':'true' for code in codes})
+                writer.writerow(row)
+    print(dumps({'mode':'SYNTHETIC_DEMO_ONLY','companies':companies,'rows':companies*windows,'database_writes':0}))
 
-
-async def normalize_demo_order_codes(connections,plan):
-    """Repair only untouched demo order codes; never delete invoices or payment evidence."""
-    bill=connections['billing_payment_db'];changed=0
-    invoices={v['invoice_id']:v for db,table,v in plan.rows if db=='billing_payment_db' and table=='Invoice'}
-    transactions={v['payment_transaction_id']:v for db,table,v in plan.rows if db=='billing_payment_db' and table=='PaymentTransaction'}
-    for db,table,values in plan.rows:
-        if db!='billing_payment_db' or table!='PaymentIntent':continue
-        existing=await bill.fetchrow('SELECT i.provider_reference,i.destination_reference_snapshot,i.invoice_id,c.provider_code,'
-            'v.invoice_number FROM "PaymentIntent" i JOIN "Invoice" v ON v.invoice_id=i.invoice_id '
-            'JOIN "PaymentChannel" c ON c.payment_channel_id=i.payment_channel_id WHERE i.payment_intent_id=$1',values['payment_intent_id'])
-        if existing is None or existing['provider_reference']==values['provider_reference']:continue
-        invoice=invoices[values['invoice_id']]
-        index=int(invoice['invoice_number'].rsplit('-',1)[-1])-1
-        if (existing['invoice_id']!=values['invoice_id'] or existing['invoice_number']!=invoice['invoice_number']
-            or existing['provider_code']!='PAYOS' or existing['destination_reference_snapshot']!='DEMO-NOT-A-REAL-MERCHANT'
-            or existing['provider_reference']!=f'DEMO-PAYMENT-{index}'):
-            raise RuntimeError('Seed payment ownership changed; preserved, manual review required.')
-        rows=await bill.fetch('SELECT payment_transaction_id,provider_transaction_id FROM "PaymentTransaction" '
-            'WHERE payment_intent_id=$1',values['payment_intent_id'])
-        for row in rows:
-            expected=transactions.get(row['payment_transaction_id'])
-            if expected is None or row['provider_transaction_id']!=expected['provider_transaction_id']:
-                raise RuntimeError('Seed payment has non-demo transaction evidence; preserved, manual review required.')
-        changed+=int((await bill.execute('UPDATE "PaymentIntent" SET provider_reference=$1 '
-            'WHERE payment_intent_id=$2',values['provider_reference'],values['payment_intent_id'])).rsplit(' ',1)[-1])
-    return changed
 
 async def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--engagement-history-csv',type=Path,help='Write synthetic engagement history only; no database access.')
+    parser.add_argument('--storage-review',type=Path,help='Private storage handoff from Claude during G2.')
     parser.add_argument('--apply',action='store_true',help='Commit into the existing LOCAL databases.')
     options=parser.parse_args()
+    if options.engagement_history_csv:
+        if options.apply:raise RuntimeError('History CSV mode never applies database changes.')
+        write_engagement_history(options.engagement_history_csv)
+        return
     if os.environ.get('BIZCONNECT_ENVIRONMENT')!='Development':raise RuntimeError('Set BIZCONNECT_ENVIRONMENT=Development explicitly.')
     if not os.environ.get('BIZCONNECT_LOCAL_PG_PASSWORD'):raise RuntimeError('Set BIZCONNECT_LOCAL_PG_PASSWORD.')
+    if not options.storage_review:raise RuntimeError('Storage handoff from Claude is required before database seeding during G2.')
+    reviewed_shared_services(json.loads(options.storage_review.read_text(encoding='utf8')),uid('tenant:hoabinh'))
     OUT.mkdir(parents=True,exist_ok=True)
     anchor_file=OUT/'anchor.json'
     if anchor_file.exists():now=datetime.fromisoformat(json.loads(anchor_file.read_text())['anchor'])
@@ -542,10 +534,8 @@ async def main():
             tx=c.transaction();await tx.start();transactions[db]=tx
             await c.execute("SET LOCAL lock_timeout='10s'")
             await c.execute('SELECT pg_advisory_xact_lock(13102026,1)')
-        schema=await inspect(connections)
+        schema=await inspect(connections,uid('tenant:hoabinh'))
         plan,x=await build(connections,schema,hashed,now)
-        removed=await remove_old(connections,plan)
-        normalized=await normalize_demo_order_codes(connections,plan)
         inserted=await execute(plan,connections)
         inserted['insights_audit_db.MetricSnapshot']=await metrics(connections,plan,x,now)
         manifest=[{'database':db,'table':table,'pk':{k:str(values[k]) for k in schema[db][table]['pk']}} for db,table,values in plan.rows]
@@ -578,7 +568,7 @@ async def main():
             for table in sorted(tables):
                 reason='SEEDED' if table in touched else 'PRESERVED REFERENCE/REAL CONFIG' if table in ('permission','permission_scope','role_permission','notification_provider','email_configuration','MetricDefinition') else 'MIGRATION HISTORY' if table in ('__EFMigrationsHistory','alembic_version') else 'SECURITY/RUNTIME/LEGACY - NOT FABRICATED' if table in EXCLUSIONS.get(db,set()) or 'inbox' in table.lower() or 'outbox' in table.lower() else 'SOURCE SYNC / EXISTING DATA'
                 coverage.append({'database':db,'table':table,'status':reason})
-        report={'mode':'APPLIED' if options.apply else 'ROLLBACK VALIDATED','dataset':MARK,'new_rows':dict(inserted),'old_demo_rows_deleted':dict(removed),'demo_order_codes_normalized':normalized,'accounts':[{'role':r,'email':e,'password':PASSWORD,'accountId':str(x['accounts'][k])} for k,e,_,r in ACCOUNTS],'tenantId':str(x['tenant']),'schemaChanged':False,'mailSent':False,'realProviderCalled':False,'demoProviderEnabled':False,'coverage':coverage,'committedDatabases':committed}
+        report={'mode':'APPLIED' if options.apply else 'ROLLBACK VALIDATED','dataset':MARK,'new_rows':dict(inserted),'accounts':[{'role':r,'email':e,'accountId':str(x['accounts'][k])} for k,e,_,r in ACCOUNTS],'tenantId':str(x['tenant']),'schemaChanged':False,'mailSent':False,'realProviderCalled':False,'demoProviderEnabled':False,'coverage':coverage,'committedDatabases':committed}
         (OUT/'report.json').write_text(dumps(report),encoding='utf-8')
         print(report['mode'],sum(inserted.values()),'insertions;',len({(db,t) for db,t,_ in plan.rows}),'tables in 9 databases; no mail/DDL.')
     except Exception:

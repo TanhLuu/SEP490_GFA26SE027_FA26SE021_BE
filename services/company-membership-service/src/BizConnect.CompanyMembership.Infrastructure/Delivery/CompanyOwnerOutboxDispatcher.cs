@@ -25,7 +25,7 @@ public sealed class CompanyOwnerOutboxDispatcher(CompanyMembershipDbContext db, 
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             message = await db.OutboxMessages.FromSqlInterpolated($"""
-                SELECT * FROM "OutboxMessage" WHERE event_type = 'BusinessRegistrationApproved'
+                SELECT * FROM public."OutboxMessage" WHERE event_type = 'BusinessRegistrationApproved'
                 AND (status = 'PENDING' OR (status = 'FAILED' AND next_attempt_at <= {now}))
                 AND (lease_until IS NULL OR lease_until <= {now})
                 ORDER BY occurred_at, event_id LIMIT 1 FOR UPDATE SKIP LOCKED

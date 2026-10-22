@@ -19,7 +19,7 @@ public sealed class ConfigurationWorkflowTests(PostgreSqlFixture fixture)
     private static string Rules=>"/api/billing/charge-rules";
     private static string Configurations=>"/api/billing/tenant-payment-configurations";
     private static string Scoped(string path,Guid? tenant=null)=>path+"?tenantId="+(tenant ?? BillingApi.TenantA);
-    private static object RuleInput(Guid source,string type="MEMBERSHIP_FEE",decimal amount=100m,DateTimeOffset? from=null,DateTimeOffset? to=null,Guid? tenant=null) =>
+    private static object RuleInput(Guid source,string type="MEMBERSHIP_FEE",decimal amount=1000m,DateTimeOffset? from=null,DateTimeOffset? to=null,Guid? tenant=null) =>
         new { tenantId=tenant ?? BillingApi.TenantA,sourceRefId=source,chargeType=type,amount,billingCycle="ONE_TIME",
             effectiveFrom=from ?? DateTimeOffset.UtcNow.AddDays(10),effectiveTo=to };
     private static object ConfigurationInput(Guid? tenant=null,Guid? channel=null,string destination="MERCHANT_ACCOUNT",string verification="WEBHOOK",string? reference="secret://tests/never-return-pointer") =>
@@ -43,12 +43,15 @@ public sealed class ConfigurationWorkflowTests(PostgreSqlFixture fixture)
         {
             var seeder=new BillingTestData(db);
             await seeder.SeedAsync(false,true,default);await seeder.SeedAsync(true,false,default);
-            Assert.Equal(0,await db.PaymentChannels.CountAsync());
+            // The migration owns the canonical PayOS channel even when demo seeding is disabled.
+            Assert.Equal(BillingTestData.ChannelId,(await db.PaymentChannels.SingleAsync()).PaymentChannelId);
+            Assert.Empty(await db.ChargeRules.ToArrayAsync());
+            Assert.Empty(await db.TenantPaymentConfigurations.ToArrayAsync());
             await seeder.SeedAsync(true,true,default);await seeder.SeedAsync(true,true,default);
             Assert.Equal(BillingTestData.ChannelId,(await db.PaymentChannels.SingleAsync()).PaymentChannelId);
             Assert.Equal(2,await db.ChargeRules.CountAsync());Assert.Equal(1,await db.TenantPaymentConfigurations.CountAsync());
             var channel=await db.PaymentChannels.SingleAsync();channel.DisplayName="Admin-edited";channel.Status=ActiveStatus.INACTIVE;
-            var rule=await db.ChargeRules.SingleAsync(x=>x.ChargeRuleId==BillingTestData.MembershipRuleId);rule.Amount=777m;
+            var rule=await db.ChargeRules.SingleAsync(x=>x.ChargeRuleId==BillingTestData.MembershipRuleId);rule.Amount=777000m;
             var config=await db.TenantPaymentConfigurations.SingleAsync();config.DestinationReference="admin-edited-merchant";config.SecretReference=null;
             await db.SaveChangesAsync();
         }
@@ -59,26 +62,26 @@ public sealed class ConfigurationWorkflowTests(PostgreSqlFixture fixture)
             Assert.Equal(1,await db.PaymentChannels.CountAsync());Assert.Equal(2,await db.ChargeRules.CountAsync());Assert.Equal(1,await db.TenantPaymentConfigurations.CountAsync());
             Assert.Equal("Admin-edited",(await db.PaymentChannels.SingleAsync()).DisplayName);
             Assert.Equal(ActiveStatus.INACTIVE,(await db.PaymentChannels.SingleAsync()).Status);
-            Assert.Equal(777m,(await db.ChargeRules.SingleAsync(x=>x.ChargeRuleId==BillingTestData.MembershipRuleId)).Amount);
+            Assert.Equal(777000m,(await db.ChargeRules.SingleAsync(x=>x.ChargeRuleId==BillingTestData.MembershipRuleId)).Amount);
             Assert.Null((await db.TenantPaymentConfigurations.SingleAsync()).SecretReference);Assert.Equal(0,await db.Invoices.CountAsync());
-            Assert.False(db.Database.HasPendingModelChanges());Assert.Single(await db.Database.GetAppliedMigrationsAsync());
+            Assert.False(db.Database.HasPendingModelChanges());Assert.Equal(db.Database.GetMigrations(),await db.Database.GetAppliedMigrationsAsync());
         }
         await using var empty=await fixture.CreateDatabaseAsync();
         await using(var production=new BillingApi(empty,environment:"Production",seed:true))
         {
             using var client=production.Client();Assert.Equal(HttpStatusCode.OK,(await client.GetAsync("/health")).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync("/api/billing/payment-channels")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK,(await client.GetAsync("/api/billing/payment-channels")).StatusCode);
         }
         await using(var development=new BillingApi(empty,environment:"Development",seed:false))
         {
             using var client=development.Client();Assert.Equal(HttpStatusCode.OK,(await client.GetAsync("/health")).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync("/api/billing/payment-channels")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK,(await client.GetAsync("/api/billing/payment-channels")).StatusCode);
         }
         await using(var development=new BillingApi(empty,environment:"Development",seed:true))
         {
-            using var client=development.Client();await Body(await client.GetAsync("/api/billing/payment-channels"),HttpStatusCode.NotFound);
+            using var client=development.Client();await Body(await client.GetAsync("/api/billing/payment-channels"),HttpStatusCode.OK);
         }
-        await using var inspect=empty.OpenContext();Assert.Equal(0,await inspect.PaymentChannels.CountAsync());Assert.Equal(0,await inspect.ChargeRules.CountAsync());
+        await using var inspect=empty.OpenContext();Assert.Equal(1,await inspect.PaymentChannels.CountAsync());Assert.Equal(0,await inspect.ChargeRules.CountAsync());
     }
 
     /* Named assertion step retained by RiskWorkflows.cs. */
@@ -96,7 +99,7 @@ public sealed class ConfigurationWorkflowTests(PostgreSqlFixture fixture)
         var page=await Body(await client.GetAsync(Scoped(Rules)+"&chargeType=MEMBERSHIP_FEE&sourceRefId="+source+"&status=ACTIVE&effectiveAt="+Uri.EscapeDataString(from.AddDays(1).ToString("O"))),HttpStatusCode.OK);
         Assert.Equal(1,page.GetProperty("total").GetInt32());
         await Body(await client.GetAsync(Scoped(Rules+"/"+id)),HttpStatusCode.OK);
-        await Body(await client.PutAsJsonAsync(Scoped(Rules+"/"+id),new { amount=120m,effectiveTo=from.AddDays(10) }),HttpStatusCode.OK);
+        await Body(await client.PutAsJsonAsync(Scoped(Rules+"/"+id),new { amount=1200m,effectiveTo=from.AddDays(10) }),HttpStatusCode.OK);
         await Body(await client.PostAsync(Scoped(Rules+"/"+id+"/deactivate"),null),HttpStatusCode.OK);
         await Body(await client.PostAsJsonAsync(Rules,RuleInput(source,from:from)),HttpStatusCode.Created);
         await Body(await client.PostAsync(Scoped(Rules+"/"+id+"/activate"),null),HttpStatusCode.Conflict);
@@ -141,7 +144,7 @@ public sealed class ConfigurationWorkflowTests(PostgreSqlFixture fixture)
         await Body(await client.PutAsJsonAsync(Scoped(Configurations+"/"+id),new {destinationReference="updated-merchant",verificationMethod="WEBHOOK",clearSecretReference=true}),HttpStatusCode.OK);
         fresh=await Body(await client.GetAsync(Scoped(Configurations+"/"+id)),HttpStatusCode.OK);Assert.False(fresh.GetProperty("secretReferenceConfigured").GetBoolean());
         await Body(await client.PostAsync(Scoped(Configurations+"/"+id+"/default"),null),HttpStatusCode.UnprocessableEntity);
-        await Body(await client.PutAsJsonAsync(Scoped(Configurations+"/"+id),new {destinationReference="updated-merchant",verificationMethod="WEBHOOK",secretReference="secret://tests/never-return-pointer"}),HttpStatusCode.OK);
+        await Body(await client.PutAsJsonAsync(Scoped(Configurations+"/"+id),new {destinationReference="dev-merchant-reference",verificationMethod="WEBHOOK",secretReference="secret://tests/never-return-pointer"}),HttpStatusCode.OK);
         await Body(await client.PutAsJsonAsync(Scoped(Configurations+"/"+id),new {destinationReference="""{"secretKey":"fake-marker"}""",verificationMethod="WEBHOOK"}),HttpStatusCode.BadRequest);
         var race=await Task.WhenAll(client.PostAsync(Scoped(Configurations+"/"+id+"/default"),null),client.PostAsync(Scoped(Configurations+"/"+secondId+"/default"),null));
         Assert.All(race,x=>Assert.Equal(HttpStatusCode.OK,x.StatusCode));

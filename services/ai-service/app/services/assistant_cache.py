@@ -7,6 +7,7 @@ from datetime import timedelta
 from sqlalchemy import delete, select, func, cast, Text
 from sqlalchemy.dialects.postgresql import insert
 from app.db.base import utc_now
+from app.db.tenancy import each_scope
 from app.models.usage_policy import AiSharedAnswer
 from app.models import AiContextSource
 from app.schemas.execution import ContextCitation
@@ -226,7 +227,7 @@ async def answer_cache_expiry_loop(database):
     while True:
         await asyncio.sleep(60)
         try:
-            await AssistantAnswerCache.expire(database)
+            await each_scope(database, lambda: AssistantAnswerCache.expire(database), lambda tenant: None)
             now = time.monotonic()
             for key, (expires, _) in list(AssistantAnswerCache._entries.items()):
                 if expires <= now:

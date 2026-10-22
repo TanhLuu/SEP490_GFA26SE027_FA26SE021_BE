@@ -40,7 +40,7 @@ def controlled_provider(output_marker: str, failure_marker: str):
                 status, document = 302, {"error": failure_marker}
             elif mode == "missing": document = {"choices": []}
             else:
-                document = {"choices": [{"message": {"content": state.output}}]}
+                document = {"choices": [{"message": {"role": "assistant", "content": state.output}}]}
                 if mode != "no-usage": document["usage"] = dict(state.usage)
                 if mode == "usage-invalid": document["usage"]["total_tokens"] = -1
             body = (failure_marker if mode == "malformed" else json.dumps(document)).encode()

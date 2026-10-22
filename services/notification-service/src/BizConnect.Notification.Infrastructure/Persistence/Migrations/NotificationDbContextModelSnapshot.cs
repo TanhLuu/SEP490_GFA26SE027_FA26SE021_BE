@@ -134,7 +134,7 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("AccountId", "Status");
 
-                    b.ToTable("device_token", null, t =>
+                    b.ToTable("device_token", "public", t =>
                         {
                             t.HasCheckConstraint("ck_device_token_platform", "platform IN ('ANDROID','IOS','WEB')");
 
@@ -253,7 +253,7 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status", "IsDefault");
 
-                    b.ToTable("email_configuration", null, t =>
+                    b.ToTable("email_configuration", "public", t =>
                         {
                             t.HasTrigger("tr_email_provider_channel");
 
@@ -333,7 +333,7 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
 
                     b.HasKey("FcmConfigurationId");
 
-                    b.ToTable("fcm_configuration", null, t =>
+                    b.ToTable("fcm_configuration", "public", t =>
                         {
                             t.HasCheckConstraint("ck_fcm_configuration_clientemail_text", "length(btrim(client_email)) > 0");
 
@@ -449,7 +449,7 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
                     b.HasIndex("AccountId", "NotificationTopicId", "Channel")
                         .IsUnique();
 
-                    b.ToTable("notification_preference", null, t =>
+                    b.ToTable("notification_preference", "public", t =>
                         {
                             t.HasCheckConstraint("ck_notification_preference_channel", "channel IN ('IN_APP','EMAIL','PUSH')");
                         });
@@ -490,7 +490,7 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProviderCode")
                         .IsUnique();
 
-                    b.ToTable("notification_provider", null, t =>
+                    b.ToTable("notification_provider", "public", t =>
                         {
                             t.HasTrigger("tr_provider_email_channel");
 
@@ -584,7 +584,7 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("NotificationTopicId");
 
-                    b.ToTable("notification_template", null, t =>
+                    b.ToTable("notification_template", "public", t =>
                         {
                             t.HasCheckConstraint("ck_notification_template_code_text", "length(btrim(code)) > 0");
 
@@ -645,7 +645,7 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
                     b.HasIndex("NotificationTemplateId", "VersionNo", "Channel")
                         .IsUnique();
 
-                    b.ToTable("notification_template_version", null, t =>
+                    b.ToTable("notification_template_version", "public", t =>
                         {
                             t.HasTrigger("tr_template_version_history");
 
@@ -692,7 +692,7 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.ToTable("notification_topic", null, t =>
+                    b.ToTable("notification_topic", "public", t =>
                         {
                             t.HasCheckConstraint("ck_notification_topic_code_text", "length(btrim(code)) > 0");
 
@@ -758,7 +758,7 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status", "OccurredAt");
 
-                    b.ToTable("outbox_message", null, t =>
+                    b.ToTable("outbox_message", "public", t =>
                         {
                             t.HasCheckConstraint("ck_outbox_message_eventtype_text", "length(btrim(event_type)) > 0");
 

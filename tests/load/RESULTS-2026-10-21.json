@@ -1,0 +1,69 @@
+{
+  "gateway": "HTTP localhost:5001 via Docker host mapping",
+  "image": "grafana/k6:2.3.0",
+  "isolated_k6_containers_removed": true,
+  "application_data_mutated_by_business_scenario": false,
+  "authentication_sessions_created_and_logged_out": true,
+  "payment_measured": false,
+  "ai_measured": false,
+  "rows": [
+    {
+      "run": "1vu-30s",
+      "metric": "login_latency",
+      "samples": 2,
+      "p95_ms": 225.8,
+      "under_500ms": true
+    },
+    {
+      "run": "1vu-30s",
+      "metric": "feed_latency",
+      "samples": 22,
+      "p95_ms": 105.1,
+      "under_500ms": true
+    },
+    {
+      "run": "1vu-30s",
+      "metric": "b2b_latency",
+      "samples": 22,
+      "p95_ms": 318.36,
+      "under_500ms": true
+    },
+    {
+      "run": "1vu-30s",
+      "metric": "recommendations_latency",
+      "samples": 22,
+      "p95_ms": 222.49,
+      "under_500ms": true
+    },
+    {
+      "run": "5vu-2m",
+      "metric": "login_latency",
+      "samples": 2,
+      "p95_ms": 310.8,
+      "under_500ms": true
+    },
+    {
+      "run": "5vu-2m",
+      "metric": "feed_latency",
+      "samples": 429,
+      "p95_ms": 204.93,
+      "under_500ms": true
+    },
+    {
+      "run": "5vu-2m",
+      "metric": "b2b_latency",
+      "samples": 429,
+      "p95_ms": 323.8,
+      "under_500ms": true
+    },
+    {
+      "run": "5vu-2m",
+      "metric": "recommendations_latency",
+      "samples": 429,
+      "p95_ms": 274.12,
+      "under_500ms": true
+    }
+  ],
+  "1vu-30s_success": 1,
+  "5vu-2m_success": 1
+}

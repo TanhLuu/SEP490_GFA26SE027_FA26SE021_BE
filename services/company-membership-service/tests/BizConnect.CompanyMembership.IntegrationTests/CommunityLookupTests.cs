@@ -28,7 +28,8 @@ public sealed class CommunityLookupTests(PostgreSqlFixture fixture)
         TypedTarget[] targets=[new("MEMBERSHIP_PACKAGE",package.PackageId),new("MEMBERSHIP_PACKAGE",other.PackageId),new("MEMBERSHIP_PACKAGE",inactive.PackageId),new("MEMBERSHIP_PACKAGE",Guid.NewGuid()),new("COMPANY",company.CompanyId)];
         var response=await api.Client.PostAsJsonAsync(route+"/targets/validate",targets);Assert.Equal(HttpStatusCode.OK,response.StatusCode);
         var result=(await response.Content.ReadFromJsonAsync<TargetValidationResult>())!;
-        Assert.Equal(new[]{true,false,false,false,true},result.Targets.Select(x=>x.IsValid));
+        // A package that is no longer sold (INACTIVE) still has members, so it stays a valid audience; foreign/unknown ones do not.
+        Assert.Equal(new[]{true,false,true,false,true},result.Targets.Select(x=>x.IsValid));
         var ctx=(await api.Client.GetFromJsonAsync<MembershipContext>(route+$"/companies/{company.CompanyId}/membership-context"))!;
         Assert.True(ctx.ActiveMembership);Assert.Equal(new[]{package.PackageId},ctx.MembershipPackageIds);
         async Task<EligibilityResult> Eligible()

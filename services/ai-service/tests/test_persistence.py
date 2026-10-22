@@ -3,6 +3,8 @@ from uuid import uuid4
 
 import pytest
 from alembic.autogenerate import compare_metadata
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from alembic.migration import MigrationContext
 from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import IntegrityError
@@ -10,7 +12,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.db.base import Base
 from app.models import AiExecution, AiModel, AiProvider
-from conftest import migrate, test_database_url as database_url
+from conftest import SERVICE_ROOT, migrate, test_database_url as database_url
 
 
 async def test_persistence_migration_workflow():
@@ -37,7 +39,7 @@ async def test_persistence_migration_workflow():
         async with engine.connect() as connection:
             def phase3_inventory(sync):
                 inspector = inspect(sync)
-                tables = set(inspector.get_table_names()) - {"alembic_version"}
+                tables = set(inspector.get_table_names()) - {"alembic_version", "ai_tenant_schemas"}  # registry: SQL-only, not ORM-mapped
                 assert len(tables) == 7
                 assert sum(len(inspector.get_columns(table)) for table in tables) == 75
                 assert sum(len(inspector.get_foreign_keys(table)) for table in tables) == 7
@@ -49,7 +51,7 @@ async def test_persistence_migration_workflow():
         async with engine.connect() as connection:
             def phase4_inventory(sync):
                 inspector = inspect(sync)
-                tables = set(inspector.get_table_names()) - {"alembic_version"}
+                tables = set(inspector.get_table_names()) - {"alembic_version", "ai_tenant_schemas"}  # registry: SQL-only, not ORM-mapped
                 assert len(tables) == 10
                 assert sum(len(inspector.get_columns(table)) for table in tables) == 113
                 assert sum(len(inspector.get_foreign_keys(table)) for table in tables) == 9
@@ -62,13 +64,17 @@ async def test_persistence_migration_workflow():
         async with engine.connect() as connection:
             def inventory(sync):
                 inspector = inspect(sync)
-                tables = set(inspector.get_table_names()) - {"alembic_version"}
+                tables = set(inspector.get_table_names()) - {"alembic_version", "ai_tenant_schemas"}  # registry: SQL-only, not ORM-mapped
                 assert tables == set(Base.metadata.tables)
-                assert len(tables) == 17
-                assert sum(len(inspector.get_columns(table)) for table in tables) == 201
+                # Head grows with each feature; the inventory must match the ORM exactly instead of a pinned count.
+                assert sum(len(inspector.get_columns(table)) for table in tables) == sum(len(t.columns) for t in Base.metadata.tables.values())
                 foreign_keys = [fk for table in tables for fk in inspector.get_foreign_keys(table)]
                 assert len(foreign_keys) == sum(len(t.foreign_keys) for t in Base.metadata.tables.values())
-                assert all(fk["referred_table"] in tables and fk["options"]["ondelete"] == "RESTRICT" for fk in foreign_keys)
+                # RESTRICT everywhere except derived rows (embeddings, match units) that the ORM declares explicitly.
+                declared = {(t.name, fk.parent.name): (fk.ondelete or "RESTRICT").upper() for t in Base.metadata.tables.values() for fk in t.foreign_keys}
+                actual = {(table, fk["constrained_columns"][0]): fk["options"].get("ondelete", "NO ACTION").upper()
+                          for table in tables for fk in inspector.get_foreign_keys(table) if fk["referred_table"] in tables}
+                assert actual == declared and sum(v != "RESTRICT" for v in declared.values()) == 4
                 assert sum(len(inspector.get_check_constraints(table)) for table in tables) == sum(sum(type(c).__name__ == "CheckConstraint" for c in t.constraints) for t in Base.metadata.tables.values())
                 # Provider keys are sealed in the row; environment references are retired.
                 provider_columns = {c["name"] for c in inspector.get_columns("ai_providers")}
@@ -92,9 +98,11 @@ async def test_persistence_migration_workflow():
                 partial = next(index for index in inspector.get_indexes("ai_executions") if index["name"] == "uq_ai_executions_tenant_capability_idempotency")
                 assert partial["unique"] and partial["column_names"] == ["tenant_id", "capability", "idempotency_key"]
                 assert "idempotency_key IS NOT NULL" in str(partial["dialect_options"]["postgresql_where"])
-                assert compare_metadata(MigrationContext.configure(sync, opts={"compare_server_default": True}), Base.metadata) == []
+                # Same filter as app/migrations/env.py: the registry is SQL-only.
+                registry = lambda item, name, kind, reflected, compare_to: not (kind == "table" and name == "ai_tenant_schemas")
+                assert compare_metadata(MigrationContext.configure(sync, opts={"compare_server_default": True, "include_object": registry}), Base.metadata) == []
             await connection.run_sync(inventory)
-            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "7c84d2a109ef"
+            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == ScriptDirectory.from_config(Config(str(SERVICE_ROOT / "alembic.ini"))).get_current_head()
 
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         async with sessions.begin() as session:

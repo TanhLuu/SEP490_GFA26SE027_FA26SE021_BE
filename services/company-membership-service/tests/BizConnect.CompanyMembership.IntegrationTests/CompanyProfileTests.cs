@@ -40,7 +40,8 @@ public sealed class CompanyProfileTests(PostgreSqlFixture fixture)
         await api.SendAsync(HttpMethod.Put, path + "/industries/" + industry.IndustryId, new { version = await Version(api, path, owner) }, owner, HttpStatusCode.OK);
         Assert.Single((await api.GetAsync<OwnerProfile>(path, owner)).Industries);
         Assert.Single(await api.GetAsync<Industry[]>("/api/industries?search=Fixture", owner));
-        await api.SendAsync(HttpMethod.Post, "/api/industries", new { code = "NO", name = "No admin API" }, owner, HttpStatusCode.MethodNotAllowed);
+        // The catalog is written only through the SA API (api/admin/industries); the public route has no write endpoint.
+        await api.SendAsync(HttpMethod.Post, "/api/industries", new { code = "NO", name = "No admin API" }, owner, HttpStatusCode.NotFound);
         await api.SendAsync(HttpMethod.Delete, path + "/industries/" + industry.IndustryId, new { version = await Version(api, path, owner) }, owner, HttpStatusCode.NoContent);
         var final = await api.GetAsync<OwnerProfile>(path, owner);
         Assert.Equal("owner-tax", final.Company.TaxId); Assert.Equal("Immutable legal", final.Company.LegalName);

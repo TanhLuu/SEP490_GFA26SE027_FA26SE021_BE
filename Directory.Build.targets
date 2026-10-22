@@ -1,4 +1,4 @@
-<Project>
+﻿<Project>
   <!-- Source-linked infrastructure only: no shared business models or cross-service ProjectReference. -->
   <PropertyGroup>
     <RedisApplicationProject>$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.Application'))</RedisApplicationProject>
@@ -18,6 +18,26 @@
   </ItemGroup>
   <ItemGroup Condition="'$(RedisApiProject)' == 'True' Or '$(MSBuildProjectName)' == 'BizConnect.Gateway'">
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisHttp.cs" Link="Caching/RedisHttp.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Observability/Observability.cs" Link="Observability/Observability.cs" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.20.1" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.20.1" />
+  </ItemGroup>
+  <!-- Association data scope: PostgreSQL session settings (row-level security, per-association schema). -->
+  <ItemGroup Condition="'$(RedisInfrastructureProject)' == 'True'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Tenancy/TenantData.cs" Link="Tenancy/TenantData.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Tenancy/TenantSchemas.cs" Link="Tenancy/TenantSchemas.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Tenancy/TenantSchemaCutover.cs" Link="Tenancy/TenantSchemaCutover.cs" />
+  </ItemGroup>
+  <!-- Field encryption of personal data (phone, contact e-mail, tax id) with blind indexes. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.IAM.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Infrastructure'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Protection/PersonalData.cs" Link="Protection/PersonalData.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(RedisApiProject)' == 'True'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Tenancy/TenantDataHttp.cs" Link="Tenancy/TenantDataHttp.cs" />
+  </ItemGroup>
+  <!-- Per-association schema endpoints/commands: only APIs that store association data in their own schemas. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.API' Or '$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.API' Or '$(MSBuildProjectName)' == 'BizConnect.Notification.API'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Tenancy/TenantSchemaHttp.cs" Link="Tenancy/TenantSchemaHttp.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.B2BNetworking.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.Notification.Infrastructure'">
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisSignalR.cs" Link="Caching/RedisSignalR.cs" />

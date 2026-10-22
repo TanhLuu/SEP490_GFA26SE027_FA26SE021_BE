@@ -52,3 +52,10 @@ async def rows_json(database, tables=None):
         for table in (tables if tables is not None else Base.metadata.tables):
             rows.extend((await session.scalars(text(f'SELECT row_to_json(t)::text FROM "{table}" t'))).all())
         return "\n".join(rows)
+
+
+def pin_retrieval_text(monkeypatch, text):
+    """Conversation turns search with the user's own question (`followup_query`, covered by
+    test_assistant_memory/grounding). Integration tests that verify persistence, isolation or
+    budgets pin the search text so keyword-only retrieval (no embedding model) is deterministic."""
+    monkeypatch.setattr("app.services.conversations.followup_query", lambda message, history: text)

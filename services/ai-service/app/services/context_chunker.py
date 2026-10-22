@@ -86,11 +86,9 @@ def _pieces(paragraph: str, budget: int) -> list[str]:
     return [piece for piece in pieces if piece]
 
 
-def chunk_structured(normalized: str, title: str | None, settings: Settings) -> tuple[Chunk, ...]:
-    """Association documents: chunks never cross a Phần/Chương/Mục/Điều boundary, and each starts with its place in
-    the document ("[Quy chế hội viên › Chương II › Điều 5. Phí hội viên]"), so search, ranking and the model always
-    know which document and article a passage belongs to. Long sections split between paragraphs/sentences."""
-    size, overlap = settings.context_chunk_size_chars, settings.context_chunk_overlap_chars
+def structured_sections(normalized: str, title: str | None) -> list[tuple[str, list[str]]]:
+    """The document as (chunk prefix, body lines) per Phần/Chương/Mục/Điều section; the prefix names the document and
+    its section path, e.g. "[Quy chế hội viên › Chương II › Điều 5. Phí hội viên]" and a newline."""
     name = " ".join((title or "").split())[:_PATH_LABEL_CHARS]
     sections, path, body = [], [], []
     for raw in normalized.split("\n"):
@@ -116,18 +114,34 @@ def chunk_structured(normalized: str, title: str | None, settings: Settings) -> 
     if not sections and path:
         # A document made only of headings is still searchable by those headings.
         sections.append(((), [label for _, label in path]))
+    result = []
+    for labels, lines in sections:
+        trail = " › ".join(value for value in (name, *labels) if value)
+        result.append((f"[{trail}]\n" if trail else "", lines))
+    return result
 
+
+def make_chunk(content: str, chunks: list) -> None:
+    if len(chunks) >= 4096:
+        raise ExecutionError(ErrorCode.CONTEXT_INVALID_INPUT)
+    chunks.append(Chunk(content, sha256(content.encode("utf-8")).hexdigest(), len(content), (len(content) + 3) // 4))
+
+
+def chunk_structured(normalized: str, title: str | None, settings: Settings) -> tuple[Chunk, ...]:
+    """Association documents: chunks never cross a Phần/Chương/Mục/Điều boundary, and each starts with its place in
+    the document ("[Quy chế hội viên › Chương II › Điều 5. Phí hội viên]"), so search, ranking and the model always
+    know which document and article a passage belongs to. Long sections split between paragraphs/sentences.
+    AI_CONTEXT_SPLITTER=langchain splits the same sections with LangChain (app.services.langchain_adapters)."""
+    if settings.context_splitter == "langchain":
+        from app.services.langchain_adapters import chunk_structured_langchain
+        return chunk_structured_langchain(normalized, title, settings)
+    size, overlap = settings.context_chunk_size_chars, settings.context_chunk_overlap_chars
     chunks = []
 
     def emit(prefix, text):
-        content = prefix + text
-        if len(chunks) >= 4096:
-            raise ExecutionError(ErrorCode.CONTEXT_INVALID_INPUT)
-        chunks.append(Chunk(content, sha256(content.encode("utf-8")).hexdigest(), len(content), (len(content) + 3) // 4))
+        make_chunk(prefix + text, chunks)
 
-    for labels, lines in sections:
-        trail = " › ".join(value for value in (name, *labels) if value)
-        prefix = f"[{trail}]\n" if trail else ""
+    for prefix, lines in structured_sections(normalized, title):
         budget = max(400, size - len(prefix))
         current = ""
         for paragraph in lines:

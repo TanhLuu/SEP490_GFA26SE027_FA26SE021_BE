@@ -1,3 +1,4 @@
+using BizConnect.Tenancy;
 using BizConnect.Caching;
 using BizConnect.IAM.Application;
 using BizConnect.IAM.Infrastructure;
@@ -23,6 +24,7 @@ if (args.Contains("--bootstrap-super-admin", StringComparer.Ordinal))
 var bootstrapCommand = args is ["--bootstrap-super-admin"];
 var builder = WebApplication.CreateBuilder(bootstrapCommand ? Array.Empty<string>() : args);
 builder.Services.AddBizConnectRedis();
+BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "iam-service");
 
 builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.IAM.API.GrpcServices.GrpcFaultInterceptor>());
 
@@ -106,6 +108,14 @@ builder.Services.AddSingleton<RedisRateSelector>(sp => context =>
         "iam-mfa" => new(policy, caller, mfa.PermitLimit, mfa.WindowSeconds), _ => null };
 });
 var app = builder.Build();
+
+if (args is ["personal-data", ..])
+{
+    using var scope = app.Services.CreateScope();
+    Environment.ExitCode = await BizConnect.Protection.PersonalDataCommand.RunAsync(
+        scope.ServiceProvider.GetRequiredService<BizConnect.IAM.Infrastructure.Persistence.IAMDbContext>(), args[1..], Console.Out, CancellationToken.None);
+    return;
+}
 if (bootstrapCommand)
 {
     Environment.ExitCode = await BizConnect.IAM.API.Administration.SuperAdminBootstrapCommand.RunAsync(app.Services);
@@ -122,6 +132,7 @@ app.UseCors("iam");
 app.UseBizConnectRedis();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseTenantDataScope();
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())

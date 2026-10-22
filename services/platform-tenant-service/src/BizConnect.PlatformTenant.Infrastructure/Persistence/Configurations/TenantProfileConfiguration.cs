@@ -1,3 +1,4 @@
+﻿using BizConnect.Protection;
 using BizConnect.PlatformTenant.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -10,7 +11,7 @@ public sealed class TenantProfileConfiguration : IEntityTypeConfiguration<Tenant
     {
         builder.ToTable("tenant_profiles");
         builder.ToTable("tenant_profiles", t => {
-            t.HasCheckConstraint("ck_tenant_profiles_phone_format", "contact_phone IS NULL OR (length(contact_phone) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(contact_phone,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = '' AND contact_phone LIKE '0%')");
+            // contact_phone is encrypted personal data; its format is validated by the application.
             t.HasCheckConstraint("ck_tenant_profiles_address_length", "address_text IS NULL OR length(address_text) <= 500");
             t.HasCheckConstraint("ck_tenant_profiles_description_length", "description IS NULL OR length(description) <= 4000");
         });
@@ -29,10 +30,10 @@ public sealed class TenantProfileConfiguration : IEntityTypeConfiguration<Tenant
         builder.Property(profile => profile.Description).HasColumnName("description");
         builder.Property(profile => profile.ContactEmail)
             .HasColumnName("contact_email")
-            .HasMaxLength(320);
+            .HasMaxLength(1024).IsPersonalData("platform.tenant.contact_email");
         builder.Property(profile => profile.ContactPhone)
             .HasColumnName("contact_phone")
-            .HasMaxLength(30);
+            .HasMaxLength(256).IsPersonalData("platform.tenant.contact_phone");
         builder.Property(profile => profile.AddressText).HasColumnName("address_text");
         builder.Property(profile => profile.UpdatedAt)
             .HasColumnName("updated_at")

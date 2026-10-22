@@ -1,4 +1,5 @@
-using BizConnect.CompanyMembership.Domain.Entities;
+﻿using BizConnect.CompanyMembership.Domain.Entities;
+using BizConnect.Protection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -13,16 +14,16 @@ public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
             table.HasCheckConstraint("CK_Company_status", "\"status\" IN ('PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED')");
         });
         builder.HasKey(entity => entity.CompanyId);
-        builder.ToTable("Company", t => {
-            t.HasCheckConstraint("CK_Company_tax_format", "length(tax_id) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(tax_id,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = ''");
-            t.HasCheckConstraint("CK_Company_phone_format", "phone IS NULL OR (length(phone) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(phone,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = '' AND phone LIKE '0%')");
-        });
+        // Tax id, e-mail and phone are encrypted (personal data); their formats are validated by CompanyProfileRules.
         builder.Property(entity => entity.CompanyId).HasColumnName("company_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();
-        builder.Property(entity => entity.TaxId).HasColumnName("tax_id").HasColumnType("varchar(50)").IsRequired().HasMaxLength(50);
+        builder.Property(entity => entity.TaxId).HasColumnName("tax_id").HasColumnType("varchar(256)").IsRequired().HasMaxLength(256)
+            .IsPersonalData(CompanyPersonalData.TaxId);
         builder.Property(entity => entity.LegalName).HasColumnName("legal_name").HasColumnType("varchar(255)").IsRequired().HasMaxLength(255);
         builder.Property(entity => entity.DisplayName).HasColumnName("display_name").HasColumnType("varchar(255)").IsRequired().HasMaxLength(255);
-        builder.Property(entity => entity.Email).HasColumnName("email").HasColumnType("varchar(320)").HasMaxLength(320);
-        builder.Property(entity => entity.Phone).HasColumnName("phone").HasColumnType("varchar(50)").HasMaxLength(50);
+        builder.Property(entity => entity.Email).HasColumnName("email").HasColumnType("varchar(1024)").HasMaxLength(1024)
+            .IsPersonalData(CompanyPersonalData.Email);
+        builder.Property(entity => entity.Phone).HasColumnName("phone").HasColumnType("varchar(256)").HasMaxLength(256)
+            .IsPersonalData(CompanyPersonalData.Phone);
         builder.Property(entity => entity.Address).HasColumnName("address").HasColumnType("varchar(500)").HasMaxLength(500);
         builder.Property(entity => entity.Status).HasColumnName("status").HasColumnType("varchar(30)").HasConversion<string>().IsRequired().HasMaxLength(30);
         builder.Property(entity => entity.FoundedDate).HasColumnName("founded_date").HasColumnType("date");
@@ -41,6 +42,16 @@ public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").HasColumnType("timestamptz").IsRequired();
         builder.Property(entity => entity.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamptz").IsRequired();
         builder.Property(entity => entity.Version).HasColumnName("version").HasColumnType("bigint").IsRequired().HasDefaultValue(0L).IsConcurrencyToken();
-        builder.HasIndex(entity => entity.TaxId).IsUnique();
+        builder.HasBlindIndex(nameof(Company.TaxId), CompanyPersonalData.TaxIdIndex, "tax_id_index", CompanyPersonalData.TaxId);
+        builder.HasIndex(CompanyPersonalData.TaxIdIndex).IsUnique();
     }
+}
+
+/// <summary>Purposes (key binding) of the company's encrypted columns, and the tax id's blind index (duplicate check and
+/// exact search; a tax id can no longer be searched by part).</summary>
+public static class CompanyPersonalData
+{
+    public const string TaxId = "company.tax_id", Email = "company.email", Phone = "company.phone";
+    public const string TaxIdIndex = "TaxIdIndex";
+    public static string Index(string normalizedTaxId) => PersonalData.Index(TaxId, normalizedTaxId);
 }

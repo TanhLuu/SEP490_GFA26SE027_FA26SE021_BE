@@ -10,7 +10,8 @@ namespace BizConnect.CompanyMembership.Infrastructure.Business;
 /// Company → Notification producer client (in-app notifications, renewal reminder email). Uses the same
 /// externally provisioned Company delivery key as membership invitation email; never an end-user token.
 /// </summary>
-public sealed class NotificationMembershipEventsClient(HttpClient client, IConfiguration config, IHostEnvironment environment)
+public sealed class NotificationMembershipEventsClient(HttpClient client, IConfiguration config, IHostEnvironment environment,
+    Delivery.NotificationBrokerPublisher? broker = null)
     : IMembershipNotificationSender, IDisposable
 {
     private (Uri Notification, Uri Web, string Key, string Credential) Settings()
@@ -50,11 +51,13 @@ public sealed class NotificationMembershipEventsClient(HttpClient client, IConfi
 
     public async Task SendInAppAsync(InAppNotice notice, CancellationToken ct)
     {
-        using var json = await PostAsync("/api/internal/notifications/in-app", new
+        var payload = new
         {
             eventId = notice.EventId, topicCode = notice.TopicCode, tenantId = notice.TenantId, title = notice.Title, body = notice.Body,
             objectType = notice.ObjectType, objectId = notice.ObjectId, recipientAccountIds = notice.RecipientAccountIds
-        }, notice.EventId.ToString("D"), ct);
+        };
+        if (broker is not null && await broker.TryPublishAsync(notice.EventId, notice.TenantId, "IN_APP", payload, ct)) return;
+        using var json = await PostAsync("/api/internal/notifications/in-app", payload, notice.EventId.ToString("D"), ct);
         Rules.Require(json.RootElement.TryGetProperty("notificationId", out var id) && id.TryGetGuid(out var created) && created != Guid.Empty,
             503, "MEMBERSHIP_NOTIFICATION_INVALID_RESPONSE");
     }
@@ -62,7 +65,7 @@ public sealed class NotificationMembershipEventsClient(HttpClient client, IConfi
     public async Task SendRenewalEmailAsync(Guid requestId, CompanyOwnerRecipient owner, string companyName, DateTimeOffset endsAt, CancellationToken ct)
     {
         var web = Settings().Web;
-        using var json = await PostAsync("/api/internal/company/membership-invitation-email", new
+        var payload = new
         {
             requestId, templateCode = "MEMBERSHIP_RENEWAL_REMINDER", recipientAccountId = owner.AccountId,
             recipientEmail = owner.Email, recipientDisplayName = owner.DisplayName, correlationId = requestId.ToString("D"),
@@ -72,7 +75,10 @@ public sealed class NotificationMembershipEventsClient(HttpClient client, IConfi
                 new { name = "expiresAt", value = MembershipNotifications.Display(endsAt) },
                 new { name = "actionUrl", value = new Uri(web, "business/memberships").AbsoluteUri }
             }
-        }, requestId.ToString("D"), ct);
+        };
+        if (broker is not null && await broker.TryPublishAsync(requestId, BizConnect.Tenancy.TenantData.Current.TenantId,
+            "COMPANY_EMAIL", payload, ct)) return;
+        using var json = await PostAsync("/api/internal/company/membership-invitation-email", payload, requestId.ToString("D"), ct);
         Rules.Require(json.RootElement.TryGetProperty("deliveryAttemptId", out var attempt) && attempt.TryGetGuid(out var value) && value != Guid.Empty,
             503, "MEMBERSHIP_NOTIFICATION_INVALID_RESPONSE");
     }

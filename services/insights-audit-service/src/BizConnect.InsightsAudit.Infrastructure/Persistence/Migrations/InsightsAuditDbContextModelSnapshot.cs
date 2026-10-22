@@ -485,6 +485,16 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("membership_id");
 
+                    b.Property<string>("MlModelVersion")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("ml_model_version");
+
+                    b.Property<string>("MlStatus")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("ml_status");
+
                     b.Property<string>("PolicyVersion")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -507,6 +517,11 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("risk_level");
+
+                    b.Property<decimal?>("RiskProbability")
+                        .HasPrecision(9, 8)
+                        .HasColumnType("numeric(9,8)")
+                        .HasColumnName("risk_probability");
 
                     b.Property<decimal?>("Score")
                         .HasPrecision(10, 4)
@@ -536,6 +551,8 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
 
                     b.ToTable("EngagementRiskProjection", null, t =>
                         {
+                            t.HasCheckConstraint("ck_engagement_ml_probability", "(risk_probability IS NULL AND ml_model_version IS NULL AND (ml_status IS NULL OR ml_status IN ('RULES_ONLY','MODEL_UNAVAILABLE','INSUFFICIENT_DATA'))) OR (risk_probability IS NOT NULL AND risk_probability BETWEEN 0 AND 1 AND ml_model_version IS NOT NULL AND btrim(ml_model_version) <> '' AND ml_status IS NOT NULL AND ml_status IN ('PREDICTED','DEMO_PREDICTED'))");
+
                             t.HasCheckConstraint("ck_risk_level", "(score IS NULL AND risk_level = 'UNKNOWN') OR (score BETWEEN 0 AND 100 AND score IS NOT NULL AND risk_level IN ('LOW','MEDIUM','HIGH'))");
                         });
                 });

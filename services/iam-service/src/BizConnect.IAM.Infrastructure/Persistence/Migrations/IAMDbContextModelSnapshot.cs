@@ -61,9 +61,10 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
                         .HasColumnName("email_verified_at");
 
                     b.Property<string>("Phone")
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("phone");
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("phone")
+                        .HasAnnotation("BizConnect:PersonalData", "iam.account.phone");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -109,8 +110,6 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
                     b.ToTable("account", null, t =>
                         {
                             t.HasCheckConstraint("ck_account_creation_source", "creation_source IN ('SELF_REGISTRATION', 'INVITATION', 'BOOTSTRAP')");
-
-                            t.HasCheckConstraint("ck_account_phone_format", "phone IS NULL OR (length(phone) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(phone,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = '' AND phone LIKE '0%')");
 
                             t.HasCheckConstraint("ck_account_status", "status IN ('PENDING_VERIFICATION', 'ACTIVE', 'LOCKED', 'SUSPENDED', 'DEACTIVATED')");
                         });

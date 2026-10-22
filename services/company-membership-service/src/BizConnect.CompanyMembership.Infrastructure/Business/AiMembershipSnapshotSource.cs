@@ -3,7 +3,7 @@ using BizConnect.CompanyMembership.Application.Business;
 using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-
+using BizConnect.Tenancy;
 namespace BizConnect.CompanyMembership.Infrastructure.Business;
 
 public sealed class AiMembershipSnapshotSource(CompanyMembershipDbContext db) : IAiMembershipSnapshotSource
@@ -13,6 +13,8 @@ public sealed class AiMembershipSnapshotSource(CompanyMembershipDbContext db) : 
     {
         Rules.Require(tenantId != Guid.Empty, 400, "AI_SYNC_INVALID_INPUT"); Rules.Page(page, size);
         // Bounded, consistent source snapshot. Commit before network I/O; never hold a DB transaction during AI calls.
+        // The association's memberships are read in its own storage.
+        using var association = TenantData.ForTenant(tenantId);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         var memberships = await db.Memberships.AsNoTracking().Where(x => x.TenantId == tenantId)
             .OrderBy(x => x.MembershipId).Skip((page - 1) * size).Take(size).ToListAsync(ct);

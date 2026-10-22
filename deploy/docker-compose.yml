@@ -2,6 +2,7 @@
 services:
   postgres:
     image: postgres:18
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -30,6 +31,7 @@ services:
   rabbitmq:
     image: rabbitmq:4.3.4-management@sha256:cfba143b43318e968df9ddb1fc60c5cc5bab43eb056816ca5ac72b1b0d95172a
     hostname: rabbitmq
+    restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Inject an external Development broker username}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Inject an external Development broker password}
@@ -46,10 +48,45 @@ services:
       retries: 30
       start_period: 10s
 
+  redis-cache:
+    image: redis:8.2-alpine@sha256:b51665e66f00759be7c3152ad5ac3c66fb2f619c13ef62dea7cc1f9914524635
+    command: ["sh", "-ec", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory "$${REDIS_MEMORY:-256mb}" --maxmemory-policy allkeys-lru --save "" --appendonly no']
+    environment:
+      REDIS_PASSWORD: ${REDIS_CACHE_PASSWORD:-redis_cache_dev_password}
+      REDIS_MEMORY: ${REDIS_CACHE_MEMORY:-256mb}
+    ports:
+      - "127.0.0.1:${REDIS_CACHE_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+
+  redis-control:
+    image: redis:8.2-alpine@sha256:b51665e66f00759be7c3152ad5ac3c66fb2f619c13ef62dea7cc1f9914524635
+    command: ["sh", "-ec", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory "$${REDIS_MEMORY:-128mb}" --maxmemory-policy noeviction --appendonly yes --appendfsync everysec']
+    environment:
+      REDIS_PASSWORD: ${REDIS_CONTROL_PASSWORD:-redis_control_dev_password}
+      REDIS_MEMORY: ${REDIS_CONTROL_MEMORY:-128mb}
+    ports:
+      - "127.0.0.1:${REDIS_CONTROL_PORT:-6380}:6379"
+    volumes:
+      - redis-control-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+
   gateway:
     build:
       context: ..
       dockerfile: gateway/src/BizConnect.Gateway/Dockerfile
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Routes__0__DownstreamScheme: http
@@ -78,17 +115,35 @@ services:
       Routes__7__DownstreamHostAndPorts__0__Port: "8080"
     ports:
       - "5001:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
-      - iam-service
-      - platform-tenant-service
-      - company-membership-service
-      - billing-payment-service
-      - notification-service
+      iam-service:
+        condition: service_healthy
+      platform-tenant-service:
+        condition: service_healthy
+      company-membership-service:
+        condition: service_healthy
+      community-event-service:
+        condition: service_healthy
+      b2b-networking-service:
+        condition: service_healthy
+      billing-payment-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+      insights-audit-service:
+        condition: service_healthy
 
   iam-service:
     build:
       context: ..
       dockerfile: services/iam-service/Dockerfile
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=iam_db;Username=iam_user;Password=${IAM_DB_PASSWORD:-iam_dev_password}"
@@ -97,6 +152,12 @@ services:
       CommunityLookupAuthentication__PublicKeyPem: "${COMMUNITY_LOOKUP_PUBLIC_KEY_PEM:-}"
     ports:
       - "5101:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       postgres:
         condition: service_healthy
@@ -105,6 +166,7 @@ services:
     build:
       context: ..
       dockerfile: services/platform-tenant-service/Dockerfile
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=platform_tenant_db;Username=platform_tenant_user;Password=${PLATFORM_TENANT_DB_PASSWORD:-platform_tenant_dev_password}"
@@ -118,6 +180,12 @@ services:
       Jwt__IamBaseUrl: "${IAM_HTTPS_BASE_URL:-}"
     ports:
       - "5201:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       postgres:
         condition: service_healthy
@@ -126,6 +194,7 @@ services:
     build:
       context: ..
       dockerfile: services/company-membership-service/Dockerfile
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=company_membership_db;Username=company_membership_user;Password=${COMPANY_MEMBERSHIP_DB_PASSWORD:-company_membership_dev_password}"
@@ -142,6 +211,12 @@ services:
       RabbitMQ__TlsEnabled: "false"
     ports:
       - "5301:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -152,6 +227,7 @@ services:
     build:
       context: ..
       dockerfile: services/community-event-service/Dockerfile
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=community_event_db;Username=community_event_user;Password=${COMMUNITY_EVENT_DB_PASSWORD:-community_event_dev_password}"
@@ -171,6 +247,12 @@ services:
       CompanyMembership__AllowLocalHttp: "${COMMUNITY_ALLOW_LOCAL_HTTP:-false}"
     ports:
       - "5401:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       postgres:
         condition: service_healthy
@@ -179,6 +261,7 @@ services:
     build:
       context: ..
       dockerfile: services/b2b-networking-service/Dockerfile
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=b2b_networking_db;Username=b2b_networking_user;Password=${B2B_NETWORKING_DB_PASSWORD:-b2b_networking_dev_password}"
@@ -186,6 +269,12 @@ services:
       - b2b-message-files:/app/App_Data/PrivateMessageFiles
     ports:
       - "5501:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       postgres:
         condition: service_healthy
@@ -194,6 +283,7 @@ services:
     build:
       context: ..
       dockerfile: services/billing-payment-service/Dockerfile
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       RabbitMQ__Enabled: ${BILLING_RABBITMQ_ENABLED:-false}
@@ -208,6 +298,12 @@ services:
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=billing_payment_db;Username=billing_payment_user;Password=${BILLING_PAYMENT_DB_PASSWORD:-billing_payment_dev_password}"
     ports:
       - "5601:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -218,11 +314,18 @@ services:
     build:
       context: ..
       dockerfile: services/notification-service/Dockerfile
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=notification_db;Username=notification_user;Password=${NOTIFICATION_DB_PASSWORD:-notification_dev_password}"
     ports:
       - "5701:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       postgres:
         condition: service_healthy
@@ -231,11 +334,44 @@ services:
     build:
       context: ..
       dockerfile: services/insights-audit-service/Dockerfile
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=insights_audit_db;Username=insights_audit_user;Password=${INSIGHTS_AUDIT_DB_PASSWORD:-insights_audit_dev_password}"
     ports:
       - "5801:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ai-service:
+    build:
+      context: ../services/ai-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      AI_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "postgresql+asyncpg://ai_user:${AI_DB_PASSWORD:-ai_dev_password}@postgres:5432/ai_db"
+      AI_IAM_ISSUER: "${AI_IAM_ISSUER:-https://bizconnect.local/development-services}"
+      AI_IAM_AUDIENCE: "${AI_IAM_AUDIENCE:-ai-service}"
+      AI_GRPC_ENABLED: "true"
+      AI_GRPC_PORT: "5900"
+      AI_GRPC_ALLOW_DEVELOPMENT_HTTP: "true"
+    ports:
+      - "5901:8080"
+      - "5900:5900"
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8080/health/ready\")' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       postgres:
         condition: service_healthy
@@ -244,3 +380,4 @@ volumes:
   b2b-message-files:
   postgres18-data:
   rabbitmq-data:
+  redis-control-data:

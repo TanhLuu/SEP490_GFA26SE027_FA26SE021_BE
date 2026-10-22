@@ -88,8 +88,9 @@ async def test_recommendation_ranking_idempotency_and_concurrency_workflow(monke
         empty = await service.recommend(request.model_copy(update={"query_text":"noeligiblematch"+uuid4().hex,"idempotency_key":"empty"}))
         assert empty.status=="SUCCEEDED" and empty.candidate_count==0 and empty.recommendations==()
         assert (await service.recommend(request.model_copy(update={"query_text":"solar","idempotency_key":None,"top_k":1}))).candidate_count==1
-        for changes in ({"query_text":" "},{"query_text":"x"*4001},{"top_k":4},{"subject_type":"EVENT"},{"subject_type":"OPPORTUNITY"}):
-            with pytest.raises(ExecutionError) as invalid: await service.recommend(request.model_copy(update=changes))
+        # Fresh keys: a reused key is answered by the replay/conflict check before input validation.
+        for index, changes in enumerate(({"query_text":" "},{"query_text":"x"*(settings.match_max_query_chars+1)},{"top_k":4},{"subject_type":"EVENT"},{"subject_type":"OPPORTUNITY"})):
+            with pytest.raises(ExecutionError) as invalid: await service.recommend(request.model_copy(update={**changes, "idempotency_key":f"invalid-{index}"}))
             assert invalid.value.code==ErrorCode.MATCH_INVALID_INPUT
         # A real result UNIQUE violation proves run/result atomic rollback and
         # SQL/provider content is not leaked through the application error.

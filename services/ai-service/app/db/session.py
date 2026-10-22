@@ -4,9 +4,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from app.db.tenancy import TenantSchemas, TenantSession
+
 
 class Database:
-    def __init__(self, connection_string: str | None):
+    def __init__(self, connection_string: str | None, tenant_schemas_mode: str = "Shared"):
+        self.schemas = TenantSchemas(tenant_schemas_mode)
         self.redis_cache = None
         self.provider_capacity = None  # Shared by factories; never one gate per HTTP request.
         # Engine construction is lazy: it does not open a connection.
@@ -15,7 +18,9 @@ class Database:
             connect_args={"timeout": 3, "command_timeout": 3},
             hide_parameters=True,
         ) if connection_string else None
-        self.sessions = async_sessionmaker(self.engine, expire_on_commit=False) if self.engine else None
+        # Every transaction carries the association scope (row-level security, association schema); see app.db.tenancy.
+        self.sessions = async_sessionmaker(self.engine, expire_on_commit=False, sync_session_class=TenantSession,
+            info={"tenant_schemas": self.schemas}) if self.engine else None
         # Session advisory locks need a dedicated connection across the provider
         # call. Never consume the normal ORM pool or return a locked session to it.
         self.conversation_locks = create_async_engine(connection_string, poolclass=NullPool,

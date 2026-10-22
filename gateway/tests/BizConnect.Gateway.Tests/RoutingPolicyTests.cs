@@ -124,7 +124,10 @@ public sealed class RoutingPolicyTests
         }
         Assert.Contains("\"5001:8080\"", compose);
         Assert.Contains("\"5701:8080\"", compose);
-        Assert.DoesNotContain("  ai-service:", compose);
+        // AI now runs inside Compose, but remains an internal dependency, never
+        // a browser-facing Gateway route.
+        Assert.Contains("  ai-service:", compose);
+        Assert.DoesNotContain(routes, r => r.GetProperty("UpstreamPathTemplate").GetString()!.StartsWith("/ai/", StringComparison.Ordinal));
         Assert.Contains("ENV ASPNETCORE_HTTP_PORTS=8080", RepositoryFiles.Read("gateway/src/BizConnect.Gateway/Dockerfile"));
     }
 

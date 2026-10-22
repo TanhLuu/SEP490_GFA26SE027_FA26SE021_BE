@@ -6,6 +6,7 @@ from app.api.dependencies.service_auth import BoundaryError
 from app.models.usage_policy import AiSharedAnswer
 from app.models.cache_reset import AiCacheReset
 from app.db.base import utc_now
+from app.db.tenancy import across_associations
 from app.services.usage_policy import persistence_boundary
 from app.services.assistant_cache import AssistantAnswerCache
 from app.services.hybrid_context_retriever import QueryEmbeddingCache
@@ -41,7 +42,7 @@ class CacheAdministration:
             statement = delete(AiSharedAnswer)
             if body.tenant_id is not None:
                 statement = statement.where(AiSharedAnswer.tenant_id == body.tenant_id)
-            await session.execute(statement)
+            await across_associations(session, lambda: session.execute(statement), include_public=True)
             session.add(AiCacheReset(id=body.request_id, tenant_id=body.tenant_id,
                                     actor_account_id=body.actor_account_id, created_at=utc_now()))
         AssistantAnswerCache.clear()

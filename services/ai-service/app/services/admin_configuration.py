@@ -3,6 +3,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.api.dependencies.service_auth import BoundaryError
 from app.db.base import utc_now
+from app.db.tenancy import across_associations
 from app.models.entitlement import AiEntitlementProjection
 from app.models import AiExecution, AiModel, AiProvider
 from app.providers.registry import descriptor, list_descriptors
@@ -20,6 +21,11 @@ def metadata(row):
         return {**{key: getattr(row, key) for key in fields}, "credential_configured": row.credential_ciphertext is not None}
     fields = ("id", "provider_id", "code", "display_name", "provider_model_name", "model_kind", "context_window", "max_output_tokens", "is_enabled", "created_at", "updated_at")
     return {key: getattr(row, key) for key in fields}
+
+
+async def used_anywhere(session, condition) -> bool:
+    """Execution history in any association (and in public, kept from before a cutover)."""
+    return any(await across_associations(session, lambda: session.scalar(select(exists().where(condition))), include_public=True))
 
 
 def connection_target(row: AiProvider) -> dict:
@@ -50,14 +56,14 @@ class AdminConfiguration:
                     referenced = await session.scalar(select(exists().where(AiModel.provider_id == provider.id)))
                     if referenced:
                         raise BoundaryError("AI_ADMIN_PROVIDER_HAS_MODELS", 409)
-                    historical = exists().where(AiExecution.provider_id == provider.id)
+                    historical = AiExecution.provider_id == provider.id
                 else:
                     row = await session.scalar(select(AiModel).where(AiModel.provider_id == provider.id, AiModel.code == model_code).with_for_update())
                     if row is None:
                         raise BoundaryError("AI_ADMIN_MODEL_NOT_FOUND", 404)
                     policy["model_code"] = model_code
-                    historical = exists().where(AiExecution.model_id == row.id)
-                if await session.scalar(select(historical)):
+                    historical = AiExecution.model_id == row.id
+                if await used_anywhere(session, historical):
                     raise BoundaryError("AI_ADMIN_RESOURCE_IN_USE", 409)
                 if await session.scalar(select(exists().where(AiEntitlementProjection.ai_models.contains([policy])))):
                     raise BoundaryError("AI_ADMIN_PACKAGE_REFERENCE", 409)
@@ -112,7 +118,7 @@ class AdminConfiguration:
                     row = AiProvider(code=code)
                     session.add(row)
                 elif row.provider_kind != body.provider_kind or row.adapter_type != body.adapter_type:
-                    if await session.scalar(select(exists().where(AiExecution.provider_id == row.id))):
+                    if await used_anywhere(session, AiExecution.provider_id == row.id):
                         raise BoundaryError("AI_ADMIN_HISTORICAL_IDENTITY_CONFLICT", 409)
                     adapter_changed = row.adapter_type != body.adapter_type
                 for key, value in body.model_dump(exclude={"api_key", "clear_api_key"}).items():
@@ -169,7 +175,7 @@ class AdminConfiguration:
                     row = AiModel(code=code, provider_id=provider.id)
                     session.add(row)
                 elif row.provider_model_name != body.provider_model_name or row.model_kind != body.model_kind:
-                    if await session.scalar(select(exists().where(AiExecution.model_id == row.id))):
+                    if await used_anywhere(session, AiExecution.model_id == row.id):
                         raise BoundaryError("AI_ADMIN_HISTORICAL_IDENTITY_CONFLICT", 409)
                 for key, value in body.model_dump(exclude={"provider_code"}).items():
                     setattr(row, key, value)

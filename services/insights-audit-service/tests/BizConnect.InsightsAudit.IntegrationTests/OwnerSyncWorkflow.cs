@@ -19,6 +19,9 @@ public sealed class OwnerSyncWorkflow(DatabaseFixture f)
         public int Calls;
         public bool UnknownField;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct){
+            // The real adapter tries gRPC first. This fixture explicitly models an older REST-only owner.
+            if(request.Content?.Headers.ContentType?.MediaType=="application/grpc")
+                return Reconciliation.Wire.Rpc(code:Grpc.Core.StatusCode.Unimplemented);
             Calls++;Assert.Equal(HttpMethod.Get,request.Method);
             Assert.Equal("localhost",request.RequestUri!.Host);
             Correlations.Add(request.Headers.GetValues("X-Correlation-Id").Single());
@@ -47,7 +50,9 @@ public sealed class OwnerSyncWorkflow(DatabaseFixture f)
             using var handler=new OwnerHandler(publicKey,metric,evidence);using var http=new HttpClient(handler);
             await using var db=f.Open();var sync=new OwnerProjectionSync(http,config,f.Store(db),TimeProvider.System);
             var first=await sync.RunAsync(metric.Producer,tenant,metric.PeriodStart,metric.PeriodEnd,10,default);
-            Assert.Equal(1,first.Snapshots);Assert.Equal(1,first.Evidence);Assert.Single(handler.Correlations);
+            Assert.Equal(1,first.Snapshots);Assert.Equal(1,first.Evidence);
+            // Evidence and metric reconciliation are independently retriable operations.
+            Assert.Equal(2,handler.Correlations.Count);Assert.All(handler.Correlations,x=>Assert.True(Guid.TryParse(x,out _)));
             Assert.Equal(0,(await sync.RunAsync(metric.Producer,tenant,metric.PeriodStart,metric.PeriodEnd,10,default)).Evidence);
             Assert.Equal(1,await db.AuditEvents.CountAsync(x=>x.AuditEventId==evidence.EventId));
             var calls=handler.Calls;await Assert.ThrowsAsync<InsightsFailure>(()=>sync.RunAsync(metric.Producer,null,metric.PeriodStart,metric.PeriodEnd,10,default));Assert.Equal(calls,handler.Calls);

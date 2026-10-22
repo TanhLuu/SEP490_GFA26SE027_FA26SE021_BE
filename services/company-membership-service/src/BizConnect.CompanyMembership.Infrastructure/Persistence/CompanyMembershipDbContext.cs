@@ -1,10 +1,24 @@
+﻿using BizConnect.Protection;
 using BizConnect.CompanyMembership.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence;
 
-public sealed class CompanyMembershipDbContext(DbContextOptions<CompanyMembershipDbContext> options) : DbContext(options)
+public class CompanyMembershipDbContext : DbContext
 {
+    /// <summary>Platform-wide tables: one company profile for every association, the reference catalogues, the
+    /// platform-default AI policy and the integration messages. They always live in <c>public</c> and are
+    /// schema-qualified, so an association session (search_path = its own schema) still reaches them.</summary>
+    public static readonly Type[] SharedEntities =
+    [
+        typeof(Company), typeof(CompanyIndustry), typeof(Industry), typeof(BusinessRegistration), typeof(BusinessRegistrationDocument),
+        typeof(BusinessRegistrationHistory), typeof(RegistrationDocumentType), typeof(MembershipBenefitDefinition),
+        typeof(AssociationAiPolicy), typeof(InboxMessage), typeof(OutboxMessage)
+    ];
+
+    public CompanyMembershipDbContext(DbContextOptions<CompanyMembershipDbContext> options) : base(options) { }
+    protected CompanyMembershipDbContext(DbContextOptions options) : base(options) { }
+
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<RegistrationDocumentType> RegistrationDocumentTypes => Set<RegistrationDocumentType>();
     public DbSet<Industry> Industries => Set<Industry>();
@@ -22,16 +36,24 @@ public sealed class CompanyMembershipDbContext(DbContextOptions<CompanyMembershi
     public DbSet<MembershipPackageVersionBenefit> MembershipPackageVersionBenefits => Set<MembershipPackageVersionBenefit>();
     public DbSet<MembershipBenefitUsage> MembershipBenefitUsages => Set<MembershipBenefitUsage>();
     public DbSet<AssociationKnowledgeDocument> AssociationKnowledgeDocuments => Set<AssociationKnowledgeDocument>();
+    public DbSet<MembershipReminderPolicy> MembershipReminderPolicies => Set<MembershipReminderPolicy>();
     public DbSet<AssociationAiPolicy> AssociationAiPolicies => Set<AssociationAiPolicy>();
     public DbSet<MembershipHistory> MembershipHistories => Set<MembershipHistory>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<MembershipPackagePromotion> MembershipPackagePromotions => Set<MembershipPackagePromotion>();
 
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) => optionsBuilder.UsePersonalDataIndexes();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CompanyMembershipDbContext).Assembly);
+        foreach (var type in SharedEntities)
+        {
+            var entity = modelBuilder.Entity(type);
+            entity.ToTable(entity.Metadata.GetTableName()!, "public");
+        }
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
@@ -59,3 +81,14 @@ public sealed class CompanyMembershipDbContext(DbContextOptions<CompanyMembershi
     }
 }
 
+/// <summary>Builds and upgrades an association schema: the same model, with the platform-wide tables excluded from its
+/// migrations (they stay in public and association tables reference them there). Never used to serve requests.</summary>
+public sealed class CompanyMembershipAssociationDbContext(DbContextOptions<CompanyMembershipAssociationDbContext> options)
+    : CompanyMembershipDbContext(options)
+{
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        foreach (var type in SharedEntities) modelBuilder.Entity(type).Metadata.SetIsTableExcludedFromMigrations(true);
+    }
+}

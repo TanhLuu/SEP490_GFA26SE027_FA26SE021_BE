@@ -21,10 +21,13 @@ public sealed class BusinessHardeningTests(PostgreSqlFixture fixture)
         view=await api.LegalAsync(view,owner); var document=Assert.Single(await api.GetAsync<BizConnect.CompanyMembership.Domain.Entities.BusinessRegistrationDocument[]>(path+"/documents",owner));
         await api.SendAsync(HttpMethod.Get,path+$"/documents/{document.DocumentId}/download",null,other,HttpStatusCode.Forbidden);
         Assert.StartsWith("%PDF-",await api.SendAsync(HttpMethod.Get,path+$"/documents/{document.DocumentId}/download",null,owner,HttpStatusCode.OK));
-        Assert.StartsWith("%PDF-",await api.SendAsync(HttpMethod.Get,admin+$"/documents/{document.DocumentId}/download",null,sa,HttpStatusCode.OK));
+        // SA previews evidence inline (/view); the binary download route is owner-only.
+        Assert.StartsWith("%PDF-",await api.SendAsync(HttpMethod.Get,admin+$"/documents/{document.DocumentId}/view",null,sa,HttpStatusCode.OK));
         view=await api.PostAsync<RegistrationView>(path+"/submit",new {version=view.Registration.Version},owner);
         view=await api.PostAsync<RegistrationView>(admin+"/start-review",new {version=view.Registration.Version},sa);
-        await TestDocuments.Shared.DeleteAsync("registration",id,document.ObjectKey,default);
+        // The API view never exposes storage keys; the test removes the stored binary by the key held in the database.
+        string objectKey; await using(var keys=database.OpenContext()) objectKey=(await keys.Set<BizConnect.CompanyMembership.Domain.Entities.BusinessRegistrationDocument>().SingleAsync(x=>x.DocumentId==document.DocumentId)).ObjectKey;
+        await TestDocuments.Shared.DeleteAsync("registration",id,objectKey,default);
         Assert.Contains("DOCUMENT_BINARY_MISSING",await api.SendAsync(HttpMethod.Post,admin+"/approve",new {version=view.Registration.Version},sa,HttpStatusCode.Conflict));
         await using var verify=database.OpenContext(); Assert.Equal(CompanyStatus.PENDING_VERIFICATION,(await verify.Companies.SingleAsync()).Status);
     }
@@ -33,10 +36,11 @@ public sealed class BusinessHardeningTests(PostgreSqlFixture fixture)
     {
         await using var database=await fixture.CreateDatabaseAsync(); await using var api=new BusinessApi(database,invitationDelivery:new FailedDelivery());
         var s=new MembershipScenario(); await s.SeedAsync(database,api);
-        await using(var db=database.OpenContext()) { var c=await db.Companies.SingleAsync(x=>x.CompanyId==s.Company.CompanyId); c.TaxId="tax-only-search-991199"; await db.SaveChangesAsync(); }
+        await using(var db=database.OpenContext()) { var c=await db.Companies.SingleAsync(x=>x.CompanyId==s.Company.CompanyId); c.TaxId="tax-only-search-991199"; c.DisplayName="Lookup target company"; await db.SaveChangesAsync(); }
+        // Both scenario companies have live owners; a distinct name makes the name search target exactly one.
         var lookup=s.Catalog+"/company-lookup?search="; var email=$"owner-{s.ApplicantId:N}@example.test";
         Assert.Equal(s.Company.CompanyId,Assert.Single((await api.GetAsync<MembershipPage<CompanyLookupItem>>(lookup+email,s.Admin)).Items).CompanyId);
-        Assert.Equal(s.Company.CompanyId,Assert.Single((await api.GetAsync<MembershipPage<CompanyLookupItem>>(lookup+Uri.EscapeDataString(s.Company.DisplayName),s.Admin)).Items).CompanyId);
+        Assert.Equal(s.Company.CompanyId,Assert.Single((await api.GetAsync<MembershipPage<CompanyLookupItem>>(lookup+Uri.EscapeDataString("Lookup target company"),s.Admin)).Items).CompanyId);
         Assert.Empty((await api.GetAsync<MembershipPage<CompanyLookupItem>>(lookup+"tax-only-search-991199",s.Admin)).Items);
         var requestId=Guid.NewGuid(); var path=s.Catalog+"/membership-invitations"; var input=new {companyId=s.Company.CompanyId,clientRequestId=requestId};
         var first=await api.PostAsync<MembershipInvitationView>(path,input,s.Admin,HttpStatusCode.Created);

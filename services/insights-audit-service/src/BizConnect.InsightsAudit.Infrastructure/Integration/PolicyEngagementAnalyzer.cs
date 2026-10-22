@@ -35,7 +35,10 @@ public sealed class PolicyEngagementAnalyzer(HttpClient http, OwnerProjectionSyn
         [property: JsonPropertyName("calculation_version"), JsonRequired] string Version,
         [property: JsonPropertyName("analysis_id"), JsonRequired] Guid Id,
         [property: JsonPropertyName("duplicate"), JsonRequired] bool Duplicate,
-        [property: JsonPropertyName("contributions"), JsonRequired] Contribution[] Contributions);
+        [property: JsonPropertyName("contributions"), JsonRequired] Contribution[] Contributions,
+        [property: JsonPropertyName("risk_probability")] decimal? RiskProbability = null,
+        [property: JsonPropertyName("model_version")] string? ModelVersion = null,
+        [property: JsonPropertyName("model_status")] string? ModelStatus = null);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, MaxDepth = 8 };
 
     public async Task<AiRiskFact> AnalyzeAsync(Guid tenant, Guid company, Guid correlation, CancellationToken ct)
@@ -114,6 +117,7 @@ public sealed class PolicyEngagementAnalyzer(HttpClient http, OwnerProjectionSyn
             tenant_id = tenant, company_id = company, membership_id = membership, window_start = start, window_end = end,
             captured_at = replies.Append(member).Min(x => x.CapturedAt) < end ? end : replies.Append(member).Min(x => x.CapturedAt),
             policy_version = policy.PolicyVersion, base_score = policy.BaseScore, low_threshold = policy.LowThreshold, medium_threshold = policy.MediumThreshold,
+            membership_ends_at = member.Renewal!.EndsAt?.ToUniversalTime(), membership_already_renewed = member.Renewal.Renewed,
             signals = policy.Signals.Select(s => new { code = s.Code, label = s.Name, value = values[s.Code], weight = s.Weight, cap = caps[s.Code] > 0 ? caps[s.Code] : s.Cap, direction = s.Direction, available = available[s.Code] }).ToArray()
         };
         var idempotency = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(body))).ToLowerInvariant();
@@ -153,8 +157,10 @@ public sealed class PolicyEngagementAnalyzer(HttpClient http, OwnerProjectionSyn
         var expectedRisk = expectedScore is null ? "UNKNOWN" : expectedScore >= policy.LowThreshold ? "LOW"
             : expectedScore >= policy.MediumThreshold ? "MEDIUM" : "HIGH";
         ReportingRules.Require(result.Score == expectedScore && result.Risk == expectedRisk, "AI_CONTRACT_INVALID", 503);
+        ReportingRules.Require(EngagementMlRules.Valid(result.RiskProbability, result.ModelVersion, result.ModelStatus), "AI_CONTRACT_INVALID", 503);
         var contributions = JsonSerializer.Serialize(result.Contributions.Select(c => new { code = c.Code, value = c.Value, points = c.Points, available = c.Available }));
         return new(tenant, company, membership, result.Score, result.Risk, result.Explanation, result.At,
-            new RiskPolicyFact(policy.PolicyVersion, policy.WindowDays, policy.LowThreshold, policy.MediumThreshold, contributions, result.AvailablePoints), member.Renewal);
+            new RiskPolicyFact(policy.PolicyVersion, policy.WindowDays, policy.LowThreshold, policy.MediumThreshold, contributions, result.AvailablePoints), member.Renewal,
+            result.RiskProbability, result.ModelVersion, result.ModelStatus);
     }
 }

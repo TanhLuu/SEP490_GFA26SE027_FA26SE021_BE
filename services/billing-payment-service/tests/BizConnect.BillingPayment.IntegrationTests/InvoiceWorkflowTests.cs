@@ -11,6 +11,9 @@ using BizConnect.BillingPayment.Infrastructure.Persistence;
 using BizConnect.BillingPayment.IntegrationTests.Fixtures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using BizConnect.BillingPayment.Application.Payments;
+using BizConnect.BillingPayment.Infrastructure.Payments;
+using System.Reflection;
 using Xunit;
 
 namespace BizConnect.BillingPayment.IntegrationTests;
@@ -37,7 +40,18 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
     {
         var user = new BillingActor(); user.SetVerifiedIdentity(new(Guid.NewGuid(), "ASSOCIATION_ADMIN", "SYSTEM", "TENANT", BillingApi.TenantA));
         var caller = new BillingServiceActor(); caller.SetVerifiedIdentity(new("company-membership-service", null, ["billing.membership-fee.create", "billing.membership-fee.read"]));
-        return new(new InvoiceStore(db), user, caller, TimeProvider.System);
+        // Cancellation now closes receivable payment attempts in the same transaction.
+        // This rollback fixture has no attempts; any accidental provider call must fail.
+        var payments = new PaymentService(new PaymentStore(db), user,
+            DispatchProxy.Create<IPayOsRuntime, RejectProviderCall>(),
+            DispatchProxy.Create<IPayOsClient, RejectProviderCall>(), TimeProvider.System);
+        return new(new InvoiceStore(db), user, caller, TimeProvider.System, payments);
+    }
+
+    public class RejectProviderCall : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            throw new InvalidOperationException("This fixture must not call a payment provider.");
     }
 
     /* Named assertion step retained by RiskWorkflows.cs. */
@@ -202,7 +216,8 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
         var futureId = future.GetProperty("invoiceId").GetGuid();
         await using (var db = database.OpenContext())
         {
-            var paid = await db.Invoices.SingleAsync(x => x.InvoiceId == futureId); paid.PaidAmount = 1; await db.SaveChangesAsync();
+            // Current persistence allows only full settlement, never a fabricated partial payment.
+            var paid = await db.Invoices.SingleAsync(x => x.InvoiceId == futureId); paid.PaidAmount = paid.TotalAmount; paid.Status = InvoiceStatus.PAID; paid.PaidAt = DateTimeOffset.UtcNow; await db.SaveChangesAsync();
         }
         await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + futureId + "/void"), new { version = 1 }), HttpStatusCode.Conflict);
         // Stale direct EF writer remains protected independently of the application advisory lock.
@@ -253,7 +268,10 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
             await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + id + "/void"), new { version = 0, status = "PAID" }), HttpStatusCode.BadRequest);
             var arbitrary = await aa.PatchAsync(Scope(Invoices + "/" + id), JsonContent.Create(new { status = "PAID" })); Assert.Equal(HttpStatusCode.MethodNotAllowed, arbitrary.StatusCode);
         }
-        await Body(await caller.PostAsJsonAsync(Internal, new { request.MembershipFeeObligationId, request.TenantId, request.CompanyId, request.MembershipPackageId, request.DueAt, amount = 1 }), HttpStatusCode.BadRequest);
+        // Legacy price is owner-resolved; an amount without a package-version snapshot cannot override it.
+        var immutable = await Body(await caller.PostAsJsonAsync(Internal, new { request.MembershipFeeObligationId, request.TenantId, request.CompanyId, request.MembershipPackageId, request.DueAt, amount = 1 }), HttpStatusCode.OK);
+        Assert.Equal(500000m,immutable.GetProperty("totalAmount").GetDecimal());
+        await Body(await caller.PostAsJsonAsync(Internal, new { request.MembershipFeeObligationId, request.TenantId, request.CompanyId, request.MembershipPackageId, request.DueAt, payeeType = "PLATFORM" }), HttpStatusCode.BadRequest);
         await Body(await caller.PostAsJsonAsync(Internal, Request(source: Guid.Empty)), HttpStatusCode.BadRequest);
         await using var runtime = new BillingApi(database, controlledIdentity: false); using var unconfigured = runtime.Client("opaque-service-token-must-not-leak");
         var blocked = await Body(await unconfigured.PostAsJsonAsync(Internal, request), HttpStatusCode.ServiceUnavailable);
@@ -277,14 +295,16 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
                 [new("Platform subscription snapshot", 1, 200, "PLATFORM_SUBSCRIPTION", Guid.NewGuid())], null, DateTimeOffset.UtcNow, ActorType.SYSTEM, null);
             foreach (var draft in new[] { membership, platform })
             { db.Invoices.Add(draft.Invoice); db.InvoiceLines.AddRange(draft.Lines); db.InvoiceStatusHistories.Add(draft.InitialHistory); }
-            membership.Invoice.TotalAmount = 1; await db.SaveChangesAsync();
+            // Keep the header's discount invariant valid while making it disagree with its line sum.
+            membership.Invoice.Subtotal = membership.Invoice.TotalAmount = 1; await db.SaveChangesAsync();
         }
         await using var api = new BillingApi(database); using var aa = api.Client();
         await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + membership.Invoice.InvoiceId + "/issue"), new { version = 0 }), HttpStatusCode.Conflict);
         await using (var db = database.OpenContext())
         {
             Assert.Equal(0, await db.OutboxMessages.CountAsync()); Assert.Equal(2, await db.InvoiceStatusHistories.CountAsync());
-            var draft = await db.Invoices.SingleAsync(x => x.InvoiceId == membership.Invoice.InvoiceId); draft.TotalAmount = draft.Subtotal; await db.SaveChangesAsync();
+            var draft = await db.Invoices.SingleAsync(x => x.InvoiceId == membership.Invoice.InvoiceId);
+            draft.TotalAmount = draft.Subtotal = await db.InvoiceLines.Where(x=>x.InvoiceId==draft.InvoiceId).SumAsync(x=>x.Amount); await db.SaveChangesAsync();
         }
         await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + membership.Invoice.InvoiceId + "/issue"), new { version = 1 }), HttpStatusCode.OK);
         await Body(await aa.PostAsJsonAsync(Scope(Invoices + "/" + membership.Invoice.InvoiceId + "/issue"), new { version = 2 }), HttpStatusCode.Conflict);

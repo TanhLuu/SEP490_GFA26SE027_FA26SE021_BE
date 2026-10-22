@@ -90,7 +90,8 @@ public sealed class BusinessCardAndInteractionTests
 
     private sealed class Clock : IClock { public DateTimeOffset UtcNow { get; set; } = new(2026, 10, 7, 12, 0, 0, TimeSpan.Zero); }
     private sealed record Pair(Guid A, Guid B, Guid Tenant, Guid OwnerA, Guid OwnerB, Guid? Connection);
-    private static FoundationFactory Factory(Clock? clock = null) => new(clock ?? new Clock(), verifiedMeetingAccounts: true);
+    private static FoundationFactory Factory(Clock? clock = null) => new(clock ?? new Clock(), verifiedMeetingAccounts: true,
+        memberBenefits: new RecordingMemberBenefits());
     private static async Task<Pair> Setup(FoundationFactory f, bool connected = true)
     {
         var a = Guid.NewGuid(); var b = Guid.NewGuid(); var tenant = Guid.NewGuid(); var ownerA = Guid.NewGuid(); var ownerB = Guid.NewGuid();

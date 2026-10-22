@@ -40,7 +40,8 @@ public sealed class AuthorizationTests(PostgreSqlFixture fixture)
         api.Client.DefaultRequestHeaders.Add("X-Connected", "true");
         await api.SendAsync(HttpMethod.Post, "/api/business-registrations", new { taxId = "anon", legalName = "x", displayName = "x" }, null, HttpStatusCode.Unauthorized);
         await api.SendAsync(HttpMethod.Post, "/api/business-registrations", new { taxId = "invalid", legalName = "x", displayName = "x" }, "controlled-invalid", HttpStatusCode.Unauthorized);
-        await api.SendAsync(HttpMethod.Post, "/api/business-registrations", new { taxId = "unverified", legalName = "x", displayName = "x" }, unverified, HttpStatusCode.Forbidden);
+        // A complete, valid body: the unverified-email refusal is checked after model validation.
+        await api.SendAsync(HttpMethod.Post, "/api/business-registrations", new { taxId = "0123456789", legalName = "Legal x", displayName = "Display x", email = "business@example.test", phone = "0901234567", address = "Registered address", foundedDate = "2019-01-01", description = "Business introduction" }, unverified, HttpStatusCode.Forbidden);
         await api.GetAsync<RegistrationPage>("/api/admin/business-registrations", admin);
         foreach (var token in new[] { owner, aa, custom, applicant })
         {
@@ -63,7 +64,8 @@ public sealed class AuthorizationTests(PostgreSqlFixture fixture)
         await api.SendAsync(HttpMethod.Get,path,null,revoked,HttpStatusCode.Unauthorized); // Live revocation, no authority cache.
         await api.SendAsync(HttpMethod.Get, "/api/companies/" + otherId, null, owner, HttpStatusCode.Forbidden);
         foreach (var token in new[] { admin, aa, custom, applicant })
-            await api.SendAsync(HttpMethod.Put, path, new { version = 0, displayName = "Denied" }, token, HttpStatusCode.Forbidden);
+            // A complete, valid profile: the ownership refusal is decided after model validation.
+            await api.SendAsync(HttpMethod.Put, path, new { version = 0, displayName = "Denied", email = "business@example.test", phone = "0901234567", address = "Registered address", foundedDate = "2019-01-01", description = "Business introduction" }, token, HttpStatusCode.Forbidden);
         Assert.Contains(api.Iam.Calls, c => c == "/api/accounts/me/permissions?scopeType=COMPANY&scopeId=" + companyId);
         Assert.Contains(api.Iam.Calls, c => c == "/api/accounts/me/permissions?scopeType=PLATFORM");
         api.Iam.InvalidScope = true;
@@ -114,12 +116,15 @@ public sealed class AuthorizationTests(PostgreSqlFixture fixture)
         using var swagger = JsonDocument.Parse(await api.SendAsync(HttpMethod.Get, "/swagger/v1/swagger.json", null, null, HttpStatusCode.OK));
         var paths = swagger.RootElement.GetProperty("paths");
         Assert.True(paths.EnumerateObject().Count() > 69);
-        foreach (var feature in new[] { "/membership-promotions", "/contacts", "/suspend", "/restore", "/leave", "/cancel" })
+        // Membership contacts were removed with the MembershipContact table (16/10); the remaining lifecycle routes stay documented.
+        foreach (var feature in new[] { "/membership-promotions", "/suspend", "/restore", "/leave", "/cancel" })
             Assert.Contains(paths.EnumerateObject(), p => p.Name.Contains(feature, StringComparison.Ordinal));
         foreach (var path in paths.EnumerateObject())
         {
-            foreach (var deferred in new[] { "/payments", "/invoices", "/webhook" })
-                Assert.DoesNotContain(deferred, path.Name, StringComparison.OrdinalIgnoreCase);
+            // Payments stay in Billing. The only exception is Billing's own read-only company check (BillingActivityAuthentication).
+            if (path.Name != "/api/internal/payments/companies/{id}/activity")
+                foreach (var deferred in new[] { "/payments", "/invoices", "/webhook" })
+                    Assert.DoesNotContain(deferred, path.Name, StringComparison.OrdinalIgnoreCase);
             Assert.False(path.Name.Contains("membership-applications", StringComparison.Ordinal) &&
                 path.Name.EndsWith("/withdraw", StringComparison.Ordinal));
             Assert.DoesNotContain("outbox", path.Name, StringComparison.OrdinalIgnoreCase);

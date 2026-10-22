@@ -69,7 +69,7 @@ async def test_security_reliability_and_maintenance_hardening_workflow(tmp_path,
                 ingestion=ContextIngestionService(db,settings)
                 context=ContextIngestionRequest(tenant_id=tenant,source_type='APPROVED',external_source_id='source',external_document_id='doc',source_version='v1',content='solar approved hardening evidence')
                 current=await ingestion.ingest(context)
-                token=keys.token();headers={'Authorization':'Bearer '+token,'X-Correlation-Id':'hardening'}
+                token=keys.tenant_token(tenant);headers={'Authorization':'Bearer '+token,'X-Correlation-Id':'hardening'}
                 async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url='http://test') as client:
                     snapshot=await rows_json(db);calls=len(provider.calls)
                     raw=json.dumps({**context.model_dump(mode='json'),'content':'oversized-sensitive-'+'x'*3000}).encode()

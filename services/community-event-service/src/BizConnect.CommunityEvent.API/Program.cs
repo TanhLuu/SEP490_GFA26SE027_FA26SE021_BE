@@ -3,11 +3,14 @@ using BizConnect.CommunityEvent.Application;
 using BizConnect.CommunityEvent.Infrastructure;
 using BizConnect.CommunityEvent.API;
 using BizConnect.CommunityEvent.API.Integration;
+using BizConnect.Tenancy;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddBizConnectRedis();
+BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "community-event-service");
+builder.Services.AddSingleton<BizConnect.CommunityEvent.API.Integration.NotificationBrokerPublisher>();
 // Private engagement reads carry at most 16 KiB of membership-period JSON before URL encoding.
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestLineSize = 64 * 1024);
 // Framework exception logging includes raw exception messages; our handler logs only status/trace.
@@ -41,7 +44,14 @@ builder.Services.AddCommunityIntegrations();
 
 builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.CommunityEvent.API.GrpcServices.GrpcFaultInterceptor>());
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,BizConnect.CommunityEvent.API.Security.InsightsReadAuthentication>("InsightsRead",_=>{});
+builder.Services.AddPlatformStorageAuthentication("community-event-service", "community.tenant-storage.manage");
 var app = builder.Build();
+
+if (args is ["tenant-schemas", ..])
+{
+    Environment.ExitCode = await TenantSchemaHttp.RunCommandAsync(app.Services, args[1..], Console.Out, CancellationToken.None);
+    return;
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -59,6 +69,8 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 }
 
 app.UseAuthentication();
+// Every Community query of an association request runs in that association's storage (schema or row scope).
+app.UseTenantDataScope();
 app.Use(async (context, next) =>
 {
     var actor = context.RequestServices.GetRequiredService<BizConnect.CommunityEvent.Application.Security.ICurrentActor>();
@@ -72,6 +84,7 @@ app.UseAuthorization();
 app.UseBizConnectRedis();
 app.MapGrpcService<BizConnect.CommunityEvent.API.GrpcServices.GrpcInsightsSyncService>();
 app.MapControllers();
+app.MapTenantStorage();
 app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
 app.Run();

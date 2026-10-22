@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 
 from app import __version__
-from app.api.routes import health, system, integration, admin
+from app.api.routes import health, system, integration, admin, tenant_storage
 from app.auth.service_jwt import AuthError, ServiceJwtVerifier
 from app.api.dependencies.service_auth import BoundaryError, bearer, require_service_call
 from app.api.errors import safe_error, domain_status
@@ -15,6 +15,9 @@ from app.services.errors import ExecutionError
 from app.core.config import Settings
 from app.core.logging import configure_logging
 from app.db.session import Database
+from app.db import tenancy
+from app.db.tenancy import each_scope
+from app.api.tenant_scope import request_tenant
 from app.api.middleware import InternalBodyLimitMiddleware
 from app.providers.capacity import ProviderCapacity
 from app.services.execution_recovery import ExecutionRecovery
@@ -23,6 +26,7 @@ from app.services.maintenance import maintenance_loop
 from app.services.assistant_cache import answer_cache_expiry_loop
 from app.documents.models import DocumentError
 from app.services.redis_cache import RedisCache
+from app import observability
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -32,7 +36,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
-        database = Database(settings.connection_string.get_secret_value() if settings.connection_string else None)
+        database = Database(settings.connection_string.get_secret_value() if settings.connection_string else None,
+                            settings.tenant_schemas_mode)
         application.state.database = database
         database.redis_cache = RedisCache(settings)
         database.provider_capacity = ProviderCapacity(settings)
@@ -40,8 +45,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         cache_expiry_task = asyncio.create_task(answer_cache_expiry_loop(database)) if database.sessions else None
         try:
             try:
-                recovered = await ExecutionRecovery(database, settings).recover_stale()
-                await TokenBudget(database, settings).recover_stale()
+                # Once per association schema when isolated; one association failing does not stop the others.
+                failed = lambda tenant: logger.warning("startup_recovery_failed tenant=%s", tenant)
+                recovered = sum(await each_scope(database, ExecutionRecovery(database, settings).recover_stale, failed))
+                await each_scope(database, TokenBudget(database, settings).recover_stale, failed)
                 logger.info("startup_recovery_completed recovered=%d", recovered)
             except Exception:
                 logger.warning("startup_recovery_failed")
@@ -75,6 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     pass
             await database.redis_cache.close()
             await database.close()
+            await asyncio.to_thread(observability.shutdown, application)
             logger.info("service_stopped")
 
     docs_enabled = settings.environment in {"Development", "Test"}
@@ -85,12 +93,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     application.state.settings = settings
+    observability.configure(application)
     application.state.service_verifier = verifier
     application.state.document_extraction_limiter = anyio.CapacityLimiter(2)
     application.include_router(health.router)
     application.include_router(system.router)
     application.include_router(integration.router)
     application.include_router(admin.router)
+    application.include_router(tenant_storage.router)
 
     @application.middleware("http")
     async def internal_boundary(request: Request, call_next):
@@ -103,6 +113,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     await admin.require_admin_call(request, request.state.service_call)
             except (AuthError, BoundaryError) as failure:
                 return safe_error(request, failure.code, failure.status)
+            # The handler runs in a task that copies this context, so its transactions carry the association scope.
+            scope = tenancy.enter(await request_tenant(request, request.state.service_call))
+            try:
+                return await call_next(request)
+            finally:
+                tenancy.leave(scope)
         return await call_next(request)
 
     @application.exception_handler(AuthError)

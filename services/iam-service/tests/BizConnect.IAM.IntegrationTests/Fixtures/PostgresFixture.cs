@@ -10,6 +10,11 @@ namespace BizConnect.IAM.IntegrationTests.Fixtures;
 // A run owns only this random schema; public and other schemas are never modified.
 public sealed class PostgresFixture : IAsyncLifetime
 {
+    private bool _migrate = true;
+
+    /// <summary>Schema only; the caller applies migrations itself (upgrade-path tests).</summary>
+    public static PostgresFixture Unmigrated() => new() { _migrate = false };
+
     public string Schema { get; } = "iam_test_" + Guid.NewGuid().ToString("N");
     private string _connectionString = null!;
     private bool _created;
@@ -47,6 +52,7 @@ public sealed class PostgresFixture : IAsyncLifetime
             await command.ExecuteNonQueryAsync();
             _created = true;
             await using var context = CreateContext();
+            if (!_migrate) return;
             // Npgsql's migration existence probe opens an unpooled socket even when this fixture uses pooling.
             // Retry only Windows address-in-use during setup; SQL/authentication and all test assertions still fail normally.
             await RetryLocalSocketAsync(() => context.Database.MigrateAsync());

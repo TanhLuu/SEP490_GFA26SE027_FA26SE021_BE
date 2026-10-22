@@ -78,7 +78,7 @@ async def test_authenticated_document_upload_and_rag_workflow(tmp_path, monkeypa
         await original_close(upload); closed.append(upload.file.closed)
     monkeypatch.setattr(UploadFile, "close", close)
     tenant, other = uuid4(), uuid4()
-    headers = {"Authorization":"Bearer "+keys.token(), "X-Correlation-Id":"upload-test"}
+    headers = {"Authorization":"Bearer "+keys.tenant_token(tenant), "X-Correlation-Id":"upload-test"}
     metadata = {"tenant_id":str(tenant), "source_type":"APPROVED_UPLOAD", "external_source_id":"files",
                 "external_document_id":"txt", "source_version":"v1", "title":"Approved synthetic document"}
     files = (("txt", b"solar evidence ORANGE-COMET-7421 "+b"solar collaboration details "*12),
@@ -116,11 +116,12 @@ async def test_authenticated_document_upload_and_rag_workflow(tmp_path, monkeypa
                 chunks = (await session.scalars(select(AiContextChunk))).all()
                 assert all(chunk.search_vector and chunk.character_count <= 120 for chunk in chunks)
                 assert all(chunk.token_estimate == (chunk.character_count+3)//4 for chunk in chunks)
-            with controlled_provider("Grounded synthetic answer", "synthetic-only") as provider:
+            # Assistant answers are Vietnamese prose without numbers absent from the evidence.
+            with controlled_provider("Tài liệu tinh vân nêu bằng chứng tham khảo.", "synthetic-only") as provider:
                 await configure_provider(database, provider, tenant, other)
                 answer_body = {"tenant_id":str(tenant), "user_message":"What does the nebula document say?", "retrieval_query":"nebula"}
                 answered = await client.post("/internal/ai/assistant/answer", headers=headers, json=answer_body)
-                assert answered.status_code == 200 and answered.json()["content"] == "Grounded synthetic answer"
+                assert answered.status_code == 200 and answered.json()["content"] == "Tài liệu tinh vân nêu bằng chứng tham khảo."
                 assert "PDF-NEBULA-3819" in json.dumps(provider.calls[0]["payload"]) and "TABLE-VEGA-6382" not in json.dumps(provider.calls[0]["payload"])
                 isolated = await client.post("/internal/ai/assistant/answer", headers=headers, json={**answer_body,"tenant_id":str(other)})
                 assert isolated.status_code == 404 and len(provider.calls) == 1

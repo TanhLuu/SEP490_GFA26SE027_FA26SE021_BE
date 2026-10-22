@@ -31,7 +31,8 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
     {
-        var (status, title) = exception switch
+        var storageUnavailable = BizConnect.Tenancy.TenantStorageUnavailableException.IsCause(exception);
+        var (status, title) = storageUnavailable ? (503, "TENANT_STORAGE_UNAVAILABLE") : exception switch
         {
             Domain.InputValidationException validation => (400, validation.Code),
             ArgumentException or System.Text.Json.JsonException => (400, "Invalid request"),
@@ -55,9 +56,11 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
         {
             HttpContext = context,
             ProblemDetails = new ProblemDetails { Status = status, Title = title,
-                Detail = exception is Application.Events.EventPaymentConflictException { Code: "EVENT_PAYMENT_ALREADY_COLLECTED" }
+                Detail = storageUnavailable ? "Dữ liệu của hiệp hội đang được khởi tạo hoặc bảo trì. Vui lòng thử lại sau."
+                    : exception is Application.Events.EventPaymentConflictException { Code: "EVENT_PAYMENT_ALREADY_COLLECTED" }
                     ? "Sự kiện đã có khoản phí được thanh toán nên không thể hủy." : null,
-                Extensions = exception is Domain.InputValidationException invalid
+                Extensions = storageUnavailable ? new Dictionary<string, object?> { ["code"] = "TENANT_STORAGE_UNAVAILABLE" }
+                    : exception is Domain.InputValidationException invalid
                     ? new Dictionary<string, object?> { ["code"] = invalid.Code, ["field"] = invalid.Field }
                     : exception is Application.Events.EventQuotaExceededException
                     ? new Dictionary<string, object?> { ["code"] = "EVENT_QUOTA_EXCEEDED" }
@@ -67,8 +70,10 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
     }
 }
 
-public sealed class DatabaseReadiness(CommunityEventDbContext db) : IHealthCheck
+public sealed class DatabaseReadiness(CommunityEventDbContext db, BizConnect.Tenancy.TenantSchemaSettings storage,
+    BizConnect.Tenancy.TenantSchemaRegistry registry, BizConnect.Tenancy.TenantSchemaProvisioner provisioner) : IHealthCheck
 {
+
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         try
@@ -76,6 +81,9 @@ public sealed class DatabaseReadiness(CommunityEventDbContext db) : IHealthCheck
             // Verify the Phase 1 schema is accessible, not merely an open TCP connection.
             await db.InboxMessages.AsNoTracking().Select(x => x.EventId).Take(1).ToListAsync(cancellationToken);
             await db.OutboxMessages.AsNoTracking().Select(x => x.EventId).Take(1).ToListAsync(cancellationToken);
+            // A READY association schema missing a migration of this build would fail its requests: report it.
+            if (await BizConnect.Tenancy.TenantSchemaHealth.BehindAsync(storage, registry, provisioner, cancellationToken) is { } behind)
+                return HealthCheckResult.Unhealthy(behind);
             return HealthCheckResult.Healthy();
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)

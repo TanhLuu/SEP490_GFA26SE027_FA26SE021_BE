@@ -36,6 +36,8 @@ internal sealed class TrustedBillingHost : IDisposable
     internal BillingMembershipFeeClient Client() => new(Http(), new JwtBillingCallCredentials(Configuration(), TimeProvider.System), "https://localhost:5600");
     private async Task Handle(HttpContext context)
     {
+        // REST-only host: a gRPC call finds no endpoint (Unimplemented), so the production client uses its REST fallback.
+        if (context.Request.ContentType?.StartsWith("application/grpc", StringComparison.Ordinal) == true) { context.Response.StatusCode = 404; return; }
         var bearer = context.Request.Headers.Authorization.ToString();
         if (!bearer.StartsWith("Bearer ", StringComparison.Ordinal)) { context.Response.StatusCode = 401; return; }
         var validation = await new JsonWebTokenHandler { MaximumTokenSizeInBytes = 8192 }.ValidateTokenAsync(bearer[7..], new TokenValidationParameters

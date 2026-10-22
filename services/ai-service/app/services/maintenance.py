@@ -7,6 +7,7 @@ from sqlalchemy import BigInteger, and_, case, cast, delete, exists, func, or_, 
 from sqlalchemy.orm import aliased
 
 from app.db.base import utc_now
+from app.db.tenancy import each_scope
 from app.models import AiContextChunk, AiContextDocument, AiMatchCandidate, AiRecommendationResult
 from app.models import AiConversation, AiConversationMessage
 from app.services.context_ingestion import PURGED_VERSION
@@ -100,9 +101,12 @@ async def maintenance_loop(database, settings, logger):
         try:
             # Sequential cycles cannot overlap within this process. Row locks and
             # SKIP LOCKED protect explicitly enabled maintenance on other replicas.
-            recovered = await recovery.recover_stale()
-            await TokenBudget(database, settings).recover_stale()
-            counts = await purge.purge_obsolete()
+            # One pass per association schema when isolated (service-wide when shared).
+            failed = lambda tenant: logger.warning("maintenance_failed tenant=%s", tenant)
+            recovered = sum(await each_scope(database, recovery.recover_stale, failed))
+            await each_scope(database, TokenBudget(database, settings).recover_stale, failed)
+            parts = await each_scope(database, purge.purge_obsolete, failed)
+            counts = PurgeCounts(*(sum(getattr(part, name) for part in parts) for name in PurgeCounts.__dataclass_fields__))
             logger.info("maintenance_completed recovered=%d documents=%d chunks=%d candidates=%d conversations=%d messages=%d",
                 recovered, counts.context_documents_deleted, counts.context_chunks_deleted, counts.candidates_deleted,
                 counts.conversations_deleted, counts.conversation_messages_deleted)

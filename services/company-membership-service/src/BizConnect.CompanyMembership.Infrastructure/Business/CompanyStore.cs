@@ -1,24 +1,68 @@
-using System.Data;
+﻿using System.Data;
 using System.Linq.Expressions;
 using BizConnect.CompanyMembership.Application.Business;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using BizConnect.CompanyMembership.Infrastructure.Persistence.Configurations;
+using BizConnect.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace BizConnect.CompanyMembership.Infrastructure.Business;
 
-public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
+/// <summary>Data access for company-membership. With per-association schemas (Isolated storage) it also resolves which
+/// association a request touches when the route names none (company-wide business routes, service work):
+/// a lookup by key finds the owning schema and keeps it for the rest of the request, lists span every READY schema,
+/// and writes always run in the owner's schema. Once a request belongs to an association it stays there (other
+/// associations' rows are not visible to it), and new rows for a different association are refused.</summary>
+public sealed class CompanyStore(CompanyMembershipDbContext db, TenantFanOut? fanOut = null) : ICompanyStore
 {
-    public async Task<IReadOnlyList<KnowledgeDocumentView>> KnowledgeDocumentsAsync(Guid tenant, CancellationToken ct) =>
-        await db.AssociationKnowledgeDocuments.AsNoTracking().Where(x => x.TenantId == tenant)
+    private Guid? _owner;
+
+    private static bool Association(Type type) => !CompanyMembershipDbContext.SharedEntities.Contains(type);
+    private static bool Association<T>() => Association(typeof(T));
+    /// <summary>Isolated storage and no association scope yet: association tables are unreachable until one is chosen.</summary>
+    private bool Unscoped => fanOut is { Isolated: true } && TenantData.Current.TenantId is null;
+
+    private void Own(Guid tenant)
+    {
+        if (_owner is { } owner && owner != tenant) throw new InvalidOperationException("A request cannot span associations.");
+        _owner = tenant;
+    }
+
+    private async Task<T> InOwner<T>(Func<Task<T>> operation)
+    {
+        if (!Unscoped || _owner is not { } owner) return await operation();
+        using (TenantData.ForTenant(owner)) return await operation();
+    }
+
+    private async Task<T> InTenant<T>(Guid tenant, Func<Task<T>> operation)
+    {
+        if (!Unscoped) return await operation();
+        Own(tenant);
+        using (TenantData.ForTenant(tenant)) return await operation();
+    }
+
+    private Task<IReadOnlyList<Guid>> TenantsAsync(CancellationToken ct) =>
+        (fanOut ?? throw new InvalidOperationException("Association storage is not configured.")).ReadyTenantsAsync(ct);
+
+    // PostgreSQL orders uuid by its canonical bytes, which is the ordinal order of the canonical text.
+    private static string Key(Guid value) => value.ToString("D");
+
+    public async Task<IReadOnlyList<KnowledgeDocumentView>> KnowledgeDocumentsAsync(Guid tenant, CancellationToken ct) => await InTenant(tenant, async () =>
+        (IReadOnlyList<KnowledgeDocumentView>)await db.AssociationKnowledgeDocuments.AsNoTracking().Where(x => x.TenantId == tenant)
             .Select(x => new KnowledgeDocumentView(x.DocumentId, x.TenantId, x.Title, x.OriginalFileName,
                 x.DetectedFileType, x.CharacterCount, x.PageCount, x.SourceVersion, x.Status, x.FailureCode,
-                x.UploadedBy, x.CreatedAt, x.UpdatedAt, x.Version, x.OriginalFileContent != null)).ToArrayAsync(ct);
-    public Task<long> CountAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class =>
-        db.Set<T>().LongCountAsync(predicate, ct);
+                x.UploadedBy, x.CreatedAt, x.UpdatedAt, x.Version, x.OriginalFileContent != null)).ToArrayAsync(ct));
+    public async Task<long> CountAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class
+    {
+        if (!Association<T>() || !Unscoped || _owner is not null) return await InOwner(() => db.Set<T>().LongCountAsync(predicate, ct));
+        long total = 0;
+        foreach (var tenant in await TenantsAsync(ct))
+            using (TenantData.ForTenant(tenant)) total += await db.Set<T>().LongCountAsync(predicate, ct);
+        return total;
+    }
     public async Task<T> SerializedAsync<T>(Guid key, Func<Task<T>> operation, CancellationToken ct)
     {
         // Database-scoped serialization, never a process-local lock. READ COMMITTED gives
@@ -36,21 +80,31 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException postgres) { throw Map(postgres); }
         catch (PostgresException postgres) { throw Map(postgres); }
     }
-    public async Task<Membership?> LockMembershipAsync(Guid id, Guid tenantId, CancellationToken ct)
+    public Task<Membership?> LockMembershipAsync(Guid id, Guid tenantId, CancellationToken ct) => InTenant(tenantId, async () =>
     {
         var row = await db.Memberships.FromSqlInterpolated($"SELECT * FROM \"Membership\" WHERE membership_id = {id} AND tenant_id = {tenantId} FOR UPDATE").SingleOrDefaultAsync(ct);
         // Provisioning may have read the row before the HTTP call in this same request scope.
         // Refresh tracked values under the row lock rather than using stale identity-map data.
         if (row is not null) await db.Entry(row).ReloadAsync(ct);
         return row;
-    }
+    });
     public async Task<MembershipPackageSubscription?> LockPackageSubscriptionAsync(Guid id, CancellationToken ct)
     {
-        var row = await db.MembershipPackageSubscriptions.FromSqlInterpolated($"SELECT * FROM \"MembershipPackageSubscription\" WHERE subscription_id = {id} FOR UPDATE").SingleOrDefaultAsync(ct);
-        if (row is not null) await db.Entry(row).ReloadAsync(ct);
-        return row;
+        if (!await LocateAsync<MembershipPackageSubscription>(x => x.SubscriptionId == id, ct)) return null;
+        return await InOwner(async () =>
+        {
+            var row = await db.MembershipPackageSubscriptions.FromSqlInterpolated($"SELECT * FROM \"MembershipPackageSubscription\" WHERE subscription_id = {id} FOR UPDATE").SingleOrDefaultAsync(ct);
+            if (row is not null) await db.Entry(row).ReloadAsync(ct);
+            return row;
+        });
     }
-    public Task<MembershipInvitation?> LockInvitationAsync(Guid id, Guid? tenantId, Guid? companyId, CancellationToken ct)
+    public async Task<MembershipInvitation?> LockInvitationAsync(Guid id, Guid? tenantId, Guid? companyId, CancellationToken ct)
+    {
+        if (tenantId is { } scoped) return await InTenant(scoped, () => LockInvitationCoreAsync(id, tenantId, companyId, ct));
+        if (!await LocateAsync<MembershipInvitation>(x => x.InvitationId == id, ct)) return null;
+        return await InOwner(() => LockInvitationCoreAsync(id, tenantId, companyId, ct));
+    }
+    private Task<MembershipInvitation?> LockInvitationCoreAsync(Guid id, Guid? tenantId, Guid? companyId, CancellationToken ct)
     {
         // Invitations have no version column. Lock the scoped row inside the existing transaction
         // for ALL mutations so accept/cancel/decline cannot overwrite each other's terminal states.
@@ -62,6 +116,24 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
         return query.SingleOrDefaultAsync(ct);
     }
     public async Task<MembershipPage<MembershipInvitation>> InvitationsAsync(Guid? tenantId, Guid? companyId, MembershipInvitationStatus? status, int page, int pageSize, DateTimeOffset now, CancellationToken ct)
+    {
+        if (tenantId is { } scoped) return await InTenant(scoped, () => InvitationsCoreAsync(tenantId, companyId, status, page, pageSize, now, ct));
+        if (!Unscoped || _owner is not null) return await InOwner(() => InvitationsCoreAsync(tenantId, companyId, status, page, pageSize, now, ct));
+        // One company's invitations from every association, merged in the listing order before paging.
+        var items = new List<MembershipInvitation>();
+        var total = 0;
+        foreach (var tenant in await TenantsAsync(ct))
+            using (TenantData.ForTenant(tenant))
+            {
+                var part = await InvitationsCoreAsync(tenantId, companyId, status, 1, page * pageSize, now, ct);
+                items.AddRange(part.Items);
+                total += part.Total;
+            }
+        return new(items.OrderByDescending(x => x.CreatedAt).ThenBy(x => Key(x.InvitationId), StringComparer.Ordinal)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToArray(), page, pageSize, total);
+    }
+    private async Task<MembershipPage<MembershipInvitation>> InvitationsCoreAsync(Guid? tenantId, Guid? companyId, MembershipInvitationStatus? status,
+        int page, int pageSize, DateTimeOffset now, CancellationToken ct)
     {
         var query = db.MembershipInvitations.AsNoTracking().AsQueryable();
         if (tenantId is not null) query = query.Where(x => x.TenantId == tenantId);
@@ -76,18 +148,74 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
         return new(await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.InvitationId)
             .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct), page, pageSize, total);
     }
-    public Task<T?> FindAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class => db.Set<T>().SingleOrDefaultAsync(predicate, ct);
-    public async Task<IReadOnlyList<T>> ListAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class => await db.Set<T>().AsNoTracking().Where(predicate).ToArrayAsync(ct);
+    /// <summary>Finds the association schema holding a matching row and keeps it as this request's owner.</summary>
+    private async Task<bool> LocateAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class
+    {
+        if (!Unscoped || _owner is not null) return true;
+        foreach (var tenant in await TenantsAsync(ct))
+            using (TenantData.ForTenant(tenant))
+                if (await db.Set<T>().AnyAsync(predicate, ct)) { Own(tenant); return true; }
+        return false;
+    }
+
+    public async Task<T?> FindAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class
+    {
+        if (Association<T>() && !await LocateAsync(predicate, ct)) return null;
+        return await InOwner(() => db.Set<T>().SingleOrDefaultAsync(predicate, ct));
+    }
+    public async Task<IReadOnlyList<T>> ListAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class
+    {
+        if (!Association<T>() || !Unscoped || _owner is not null)
+            return await InOwner(async () => (IReadOnlyList<T>)await db.Set<T>().AsNoTracking().Where(predicate).ToArrayAsync(ct));
+        var rows = new List<T>();
+        foreach (var tenant in await TenantsAsync(ct))
+            using (TenantData.ForTenant(tenant)) rows.AddRange(await db.Set<T>().AsNoTracking().Where(predicate).ToArrayAsync(ct));
+        return rows;
+    }
     public async Task<MembershipPage<T>> PageAsync<T>(Expression<Func<T, bool>> predicate, Expression<Func<T, Guid>> order, int page, int size, CancellationToken ct) where T : class
     {
         Rules.Page(page, size);
-        var query = db.Set<T>().AsNoTracking().Where(predicate);
-        return new(await query.OrderBy(order).Skip((page - 1) * size).Take(size).ToArrayAsync(ct), page, size, await query.CountAsync(ct));
+        if (!Association<T>() || !Unscoped || _owner is not null) return await InOwner(async () =>
+        {
+            var query = db.Set<T>().AsNoTracking().Where(predicate);
+            return new MembershipPage<T>(await query.OrderBy(order).Skip((page - 1) * size).Take(size).ToArrayAsync(ct), page, size, await query.CountAsync(ct));
+        });
+        // The first page * size rows of every association contain the requested page of the merged order.
+        var key = order.Compile();
+        var rows = new List<T>();
+        var total = 0;
+        foreach (var tenant in await TenantsAsync(ct))
+            using (TenantData.ForTenant(tenant))
+            {
+                var query = db.Set<T>().AsNoTracking().Where(predicate);
+                rows.AddRange(await query.OrderBy(order).Take(page * size).ToArrayAsync(ct));
+                total += await query.CountAsync(ct);
+            }
+        return new(rows.OrderBy(x => Key(key(x)), StringComparer.Ordinal).Skip((page - 1) * size).Take(size).ToArray(), page, size, total);
     }
     public void Add<T>(T entity) where T : class => db.Add(entity);
     public void Remove<T>(T entity) where T : class => db.Remove(entity);
     public void Touch(IVersionedEntity entity) => db.Entry(entity).Property(nameof(IVersionedEntity.Version)).IsModified = true;
-    public async Task SaveAsync(CancellationToken ct) => await db.SaveChangesAsync(ct);
+    public async Task SaveAsync(CancellationToken ct)
+    {
+        ResolveWriteOwner();
+        await InOwner(() => db.SaveChangesAsync(ct));
+    }
+
+    /// <summary>Pending association writes run in their association's schema: the one already resolved, or the tenant of
+    /// the new rows. Writes that would land in two associations are refused rather than split.</summary>
+    private void ResolveWriteOwner()
+    {
+        if (!Unscoped) return;
+        var pending = db.ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
+            && Association(e.Metadata.ClrType)).ToArray();
+        if (pending.Length == 0) return;
+        foreach (var entry in pending.Where(e => e.State == EntityState.Added))
+            if (entry.Metadata.FindProperty("TenantId") is not null && entry.Property("TenantId").CurrentValue is Guid tenant && tenant != Guid.Empty)
+                Own(tenant);
+        if (_owner is null) throw new InvalidOperationException("Association writes require a resolved association.");
+    }
+
     public async Task<T> TransactionAsync<T>(Func<Task<T>> operation, CancellationToken ct)
     {
         // Repeatable read also keeps public projections in one visibility snapshot.
@@ -127,8 +255,11 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
             || x.Status == BusinessRegistrationStatus.UNDER_REVIEW
             || x.Status == BusinessRegistrationStatus.NEED_MORE_INFO);
         if (!string.IsNullOrWhiteSpace(search))
+        {
+            var taxIndex = CompanyPersonalData.Index(search.Trim());
             query = query.Where(x => db.Companies.Any(c => c.CompanyId == x.CompanyId &&
-                (c.TaxId.Contains(search) || c.LegalName.Contains(search) || c.DisplayName.Contains(search))));
+                (EF.Property<string>(c, CompanyPersonalData.TaxIdIndex) == taxIndex || c.LegalName.Contains(search) || c.DisplayName.Contains(search))));
+        }
         var total = await query.CountAsync(ct);
         var items = await (from registration in query
                            join company in db.Companies.AsNoTracking() on registration.CompanyId equals company.CompanyId
@@ -138,6 +269,13 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
             .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct);
         return new(items, page, pageSize, total);
     }
+    public Task<bool> TaxIdInUseAsync(string taxId, Guid? exceptCompanyId, CancellationToken ct)
+    {
+        var index = CompanyPersonalData.Index(taxId);
+        return db.Companies.AnyAsync(c => EF.Property<string>(c, CompanyPersonalData.TaxIdIndex) == index
+            && (exceptCompanyId == null || c.CompanyId != exceptCompanyId), ct);
+    }
+
     public async Task<AdminCompanyPage> VerifiedCompaniesAsync(CompanyStatus? status, string? search, int page, int pageSize, CancellationToken ct)
     {
         Rules.Require(status is null || (Enum.IsDefined(status.Value) && status != CompanyStatus.PENDING_VERIFICATION), 400, "INVALID_STATUS");
@@ -146,16 +284,29 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
         if (!string.IsNullOrWhiteSpace(search))
         {
             var pattern = "%" + search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
-            query = query.Where(c => EF.Functions.ILike(c.TaxId, pattern, "\\") || EF.Functions.ILike(c.LegalName, pattern, "\\")
+            var taxIndex = CompanyPersonalData.Index(search.Trim());
+            query = query.Where(c => EF.Property<string>(c, CompanyPersonalData.TaxIdIndex) == taxIndex || EF.Functions.ILike(c.LegalName, pattern, "\\")
                 || EF.Functions.ILike(c.DisplayName, pattern, "\\"));
         }
         var total = await query.CountAsync(ct);
         var items = await query.OrderByDescending(x => x.VerifiedAt).ThenBy(x => x.CompanyId)
             .Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(c => new AdminCompanyItem(c.CompanyId, c.TaxId, c.LegalName, c.DisplayName, c.Status, c.VerifiedAt, c.CreatedAt,
-                db.Memberships.Count(m => m.CompanyId == c.CompanyId && m.Status == MembershipStatus.ACTIVE)))
+            .Select(c => new AdminCompanyItem(c.CompanyId, c.TaxId, c.LegalName, c.DisplayName, c.Status, c.VerifiedAt, c.CreatedAt, 0))
             .ToArrayAsync(ct);
-        return new(items, page, pageSize, total);
+        // Active memberships live with each association; count them where they are.
+        var ids = items.Select(x => x.CompanyId).ToArray();
+        var counts = new Dictionary<Guid, int>();
+        async Task CountActiveAsync()
+        {
+            foreach (var row in await db.Memberships.AsNoTracking().Where(m => ids.Contains(m.CompanyId) && m.Status == MembershipStatus.ACTIVE)
+                         .GroupBy(m => m.CompanyId).Select(g => new { g.Key, Count = g.Count() }).ToArrayAsync(ct))
+                counts[row.Key] = counts.GetValueOrDefault(row.Key) + row.Count;
+        }
+        if (Unscoped)
+            foreach (var tenant in await TenantsAsync(ct))
+                using (TenantData.ForTenant(tenant)) await CountActiveAsync();
+        else await CountActiveAsync();
+        return new(items.Select(x => x with { ActiveMemberships = counts.GetValueOrDefault(x.CompanyId) }).ToArray(), page, pageSize, total);
     }
     public async Task<MyRegistrationPage> MyRegistrationsAsync(Guid applicantAccountId, BusinessRegistrationStatus? status, int page, int pageSize, CancellationToken ct)
     {
@@ -178,20 +329,27 @@ public sealed class CompanyStore(CompanyMembershipDbContext db) : ICompanyStore
         if (!string.IsNullOrWhiteSpace(search)) query = query.Where(x => x.Name.ToLower().Contains(search.ToLower()) || x.Code.ToLower().Contains(search.ToLower()));
         return await query.OrderBy(x => x.Code).ThenBy(x => x.IndustryId).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct);
     }
-    public async Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct)
+    public Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct) =>
+        InTenant(tenantId, () => PackagesCoreAsync(tenantId, status, page, pageSize, ct));
+    private async Task<MembershipPage<MembershipPackage>> PackagesCoreAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct)
     {
         var query = db.MembershipPackages.AsNoTracking().Where(x => x.TenantId == tenantId);
         if (status is not null) query = query.Where(x => x.Status == status);
         var total = await query.CountAsync(ct);
         return new(await query.OrderBy(x => x.Code).ThenBy(x => x.PackageId).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct), page, pageSize, total);
     }
-    public async Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenantId, MembershipApplicationStatus? status, string? search, int page, int pageSize, CancellationToken ct)
+    public Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenantId, MembershipApplicationStatus? status, string? search, int page, int pageSize, CancellationToken ct) =>
+        InTenant(tenantId, () => ApplicationsCoreAsync(tenantId, status, search, page, pageSize, ct));
+    private async Task<MembershipPage<MembershipApplication>> ApplicationsCoreAsync(Guid tenantId, MembershipApplicationStatus? status, string? search, int page, int pageSize, CancellationToken ct)
     {
         var query = db.MembershipApplications.AsNoTracking().Where(x => x.TenantId == tenantId);
         if (status is not null) query = query.Where(x => x.Status == status);
         if (!string.IsNullOrWhiteSpace(search))
+        {
+            var taxIndex = CompanyPersonalData.Index(search.Trim());
             query = query.Where(x => db.Companies.Any(c => c.CompanyId == x.CompanyId &&
-                (c.TaxId.Contains(search) || c.LegalName.Contains(search) || c.DisplayName.Contains(search))));
+                (EF.Property<string>(c, CompanyPersonalData.TaxIdIndex) == taxIndex || c.LegalName.Contains(search) || c.DisplayName.Contains(search))));
+        }
         var total = await query.CountAsync(ct);
         return new(await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.ApplicationId)
             .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct), page, pageSize, total);

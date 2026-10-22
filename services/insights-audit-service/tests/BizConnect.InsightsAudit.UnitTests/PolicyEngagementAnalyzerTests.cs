@@ -198,11 +198,13 @@ public sealed class PolicyEngagementAnalyzerTests
     }
 
     [Fact]
-    public async Task RenewalIsSeparateFromScoringAndNoBillingOrPrivateCommunicationsAreRequested()
+    public async Task RenewalMetadataIsSeparateFromActivitySignalsAndNoBillingOrPrivateCommunicationsAreRequested()
     {
         using var f = new Fixture();
         var fact = await f.Run();
         Assert.Equal(f.Replies.Renewal, fact.Renewal);
+        Assert.Equal(f.Replies.Renewal.EndsAt, f.Replies.Body.GetProperty("membership_ends_at").GetDateTimeOffset());
+        Assert.Equal(f.Replies.Renewal.Renewed, f.Replies.Body.GetProperty("membership_already_renewed").GetBoolean());
         var codes = f.Replies.Body.GetProperty("signals").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToArray();
         Assert.Equal(Signals.Select(x => x.Code), codes);
         var json = f.Replies.Body.GetRawText();
@@ -212,6 +214,19 @@ public sealed class PolicyEngagementAnalyzerTests
         Assert.DoesNotContain("meetings", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("MEMBERSHIP_ACTIVE", json);
         Assert.DoesNotContain("billing-payment-service", f.Replies.Sources);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RenewalMetadataPreservesMissingTermAndPrepaidFlag(bool renewed)
+    {
+        using var f = new Fixture();
+        f.Replies.Renewal = new("NONE", null, renewed);
+        var fact = await f.Run();
+        Assert.Equal(JsonValueKind.Null, f.Replies.Body.GetProperty("membership_ends_at").ValueKind);
+        Assert.Equal(renewed, f.Replies.Body.GetProperty("membership_already_renewed").GetBoolean());
+        Assert.Equal(f.Replies.Renewal, fact.Renewal);
     }
 
     [Theory]
@@ -423,5 +438,54 @@ public sealed class PolicyEngagementAnalyzerTests
         };
         var error = await Assert.ThrowsAsync<InsightsFailure>(f.Run);
         Assert.Equal("AI_CONTRACT_INVALID", error.Code);
+    }
+
+    [Theory]
+    [InlineData("PREDICTED")]
+    [InlineData("DEMO_PREDICTED")]
+    public async Task MlEstimateIsSeparateFromRuleScore(string status)
+    {
+        using var f = new Fixture();
+        f.Replies.ChangeAi = body => {
+            body["risk_probability"] = .91234567m;
+            body["model_version"] = "engagement-ml-test-rf";
+            body["model_status"] = status;
+        };
+        var fact = await f.Run();
+        Assert.Equal(.91234567m, fact.RiskProbability);
+        Assert.Equal("engagement-ml-test-rf", fact.MlModelVersion);
+        Assert.Equal(status, fact.MlStatus);
+        Assert.NotEqual(91.234567m, fact.Score);
+    }
+
+    [Theory]
+    [InlineData(-.1, "model", "PREDICTED")]
+    [InlineData(1.1, "model", "PREDICTED")]
+    [InlineData(.5, null, "PREDICTED")]
+    [InlineData(.5, "model", null)]
+    [InlineData(.5, "model", "RULES_ONLY")]
+    [InlineData(.5, "", "PREDICTED")]
+    [InlineData(.123456789, "model", "PREDICTED")]
+    public async Task InvalidMlMetadataCannotReachPersistence(double probability, string? version, string? status)
+    {
+        using var f = new Fixture();
+        f.Replies.ChangeAi = body => {
+            body["risk_probability"] = (decimal)probability;
+            body["model_version"] = version; body["model_status"] = status;
+        };
+        Assert.Equal("AI_CONTRACT_INVALID", (await Assert.ThrowsAsync<InsightsFailure>(f.Run)).Code);
+    }
+
+    [Theory]
+    [InlineData("RULES_ONLY")]
+    [InlineData("MODEL_UNAVAILABLE")]
+    [InlineData("INSUFFICIENT_DATA")]
+    public async Task MissingModelPreservesRuleScore(string status)
+    {
+        using var f = new Fixture();
+        f.Replies.ChangeAi = body => body["model_status"] = status;
+        var fact = await f.Run();
+        Assert.NotNull(fact.Score); Assert.Null(fact.RiskProbability);
+        Assert.Null(fact.MlModelVersion); Assert.Equal(status, fact.MlStatus);
     }
 }

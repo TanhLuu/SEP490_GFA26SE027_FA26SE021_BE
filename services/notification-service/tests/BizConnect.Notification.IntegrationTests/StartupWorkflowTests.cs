@@ -43,19 +43,20 @@ public sealed class StartupWorkflowTests
             Assert.Equal("SMTP_TRANSPORT_IMPLEMENTED", info.RootElement.GetProperty("emailDelivery").GetString());
             Assert.Equal("NOT_VERIFIED", info.RootElement.GetProperty("externalSmtpVerification").GetString());
             var swagger = JsonDocument.Parse(await client.GetStringAsync("/swagger/v1/swagger.json"));
-            Assert.Equal(10, swagger.RootElement.GetProperty("paths").EnumerateObject().Count());
+            Assert.Equal(ApiSurface.Expected, ApiSurface.Of(swagger));
             Assert.True(swagger.RootElement.GetProperty("paths").TryGetProperty("/api/system/info", out _));
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/swagger/index.html")).StatusCode);
             var missing = await client.GetAsync("/api/email-configurations"); Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
             var problem = JsonDocument.Parse(await missing.Content.ReadAsStringAsync()); Assert.Equal(404, problem.RootElement.GetProperty("status").GetInt32());
             await using var db = fixture.Context();
-            Assert.Equal(5, await db.NotificationTopics.CountAsync()); Assert.Equal(5, await db.NotificationTemplates.CountAsync());
-            Assert.Equal(6, await db.NotificationTemplateVersions.CountAsync()); Assert.Single(await db.NotificationProviders.ToListAsync());
+            Assert.Equal(ReferenceCatalog.Topics, await db.NotificationTopics.CountAsync()); Assert.Equal(ReferenceCatalog.TemplateCount, await db.NotificationTemplates.CountAsync());
+            Assert.Equal(ReferenceCatalog.Versions, await db.NotificationTemplateVersions.CountAsync()); Assert.Single(await db.NotificationProviders.ToListAsync());
             Assert.Empty(await db.EmailConfigurations.ToListAsync()); Assert.Empty(await db.DeliveryAttempts.ToListAsync());
             Assert.All(await db.NotificationProviders.ToListAsync(), p => Assert.Equal(CatalogStatus.INACTIVE, p.Status));
-            var version = await db.NotificationTemplateVersions.FirstAsync();
-            if (start == 0) { version.BodyTemplate = "Administrator edit survives host restart"; await db.SaveChangesAsync(); }
-            else Assert.Contains(await db.NotificationTemplateVersions.ToListAsync(), v => v.BodyTemplate == "Administrator edit survives host restart");
+            // Activated version content is immutable (edits create a new version); a renamed template is an admin edit the seed must keep.
+            var template = await db.NotificationTemplates.OrderBy(t => t.Code).FirstAsync();
+            if (start == 0) { template.Name = "Administrator edit survives host restart"; await db.SaveChangesAsync(); }
+            else Assert.Contains(await db.NotificationTemplates.ToListAsync(), t => t.Name == "Administrator edit survives host restart");
         }
     }
 }

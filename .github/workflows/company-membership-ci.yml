@@ -1,24 +1,25 @@
 name: Company & Membership CI/CD
 
-# Regression fixtures own disposable PostgreSQL; no real-broker workflow prerequisites.
+# Persistence tests create isolated disposable databases using the non-admin company_membership_user.
+# Multi-tenant and enterprise features are tested against disposable PostgreSQL and RabbitMQ test instances.
 on:
   push:
-    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final"]
+    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final", "feature/capstone-completion"]
     paths:
       - "services/company-membership-service/**"
-      - "services/billing-payment-service/**"
-      - "deploy/docker-compose.yml"
       - "deploy/postgres/init/**"
       - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "building-blocks/**"
       - ".dockerignore"
       - ".github/workflows/company-membership-ci.yml"
   pull_request:
     paths:
       - "services/company-membership-service/**"
-      - "services/billing-payment-service/**"
-      - "deploy/docker-compose.yml"
       - "deploy/postgres/init/**"
       - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "building-blocks/**"
       - ".dockerignore"
       - ".github/workflows/company-membership-ci.yml"
   workflow_dispatch:
@@ -39,7 +40,7 @@ jobs:
   build-test:
     name: Build and test
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -50,8 +51,35 @@ jobs:
       - name: Restore
         run: dotnet restore "$SOLUTION"
 
-      - name: Build Release
+      - name: Check formatting (legacy style advisory)
+        continue-on-error: true
+        run: dotnet format "$SOLUTION" --verify-no-changes
+
+      - name: Build
         run: dotnet build "$SOLUTION" --configuration Release --no-restore
+
+      - name: Start disposable PostgreSQL 18
+        # Ephemeral per-run passwords, masked in logs; nothing is stored in the repository or secrets.
+        run: |
+          set -euo pipefail
+          env_file="$RUNNER_TEMP/postgres.env"
+          install -m 600 /dev/null "$env_file"
+          for name in POSTGRES_PASSWORD IAM_DB_PASSWORD PLATFORM_TENANT_DB_PASSWORD COMPANY_MEMBERSHIP_DB_PASSWORD \
+                      COMMUNITY_EVENT_DB_PASSWORD B2B_NETWORKING_DB_PASSWORD BILLING_PAYMENT_DB_PASSWORD \
+                      NOTIFICATION_DB_PASSWORD INSIGHTS_AUDIT_DB_PASSWORD AI_DB_PASSWORD; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$env_file"
+          done
+          docker run --detach --name ci-postgres --publish 127.0.0.1:5432:5432 --env-file "$env_file" \
+            --volume "$GITHUB_WORKSPACE/deploy/postgres/init:/docker-entrypoint-initdb.d:ro" postgres:18
+          for _ in $(seq 1 60); do
+            docker exec ci-postgres pg_isready --host 127.0.0.1 --username postgres --quiet && break
+            sleep 2
+          done
+          docker exec ci-postgres psql --username postgres --dbname company_membership_db -v ON_ERROR_STOP=1 --quiet --command "SELECT 1" > /dev/null
+          password="$(grep '^COMPANY_MEMBERSHIP_DB_PASSWORD=' "$env_file" | cut -d= -f2-)"
+          echo "ConnectionStrings__DefaultConnection=Host=127.0.0.1;Port=5432;Database=company_membership_db;Username=company_membership_user;Password=$password" >> "$GITHUB_ENV"
 
       - name: Test
         run: dotnet test "$SOLUTION" --configuration Release --no-build --no-restore
@@ -101,6 +129,7 @@ jobs:
         with:
           context: .
           file: services/company-membership-service/Dockerfile
+          platforms: linux/amd64,linux/arm64
           push: ${{ env.PUBLISH == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

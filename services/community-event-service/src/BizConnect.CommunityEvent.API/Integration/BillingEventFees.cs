@@ -12,6 +12,7 @@ using BizConnect.CommunityEvent.Domain.Integration;
 using BizConnect.CommunityEvent.Infrastructure.Persistence;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using BizConnect.Tenancy;
 
 namespace BizConnect.CommunityEvent.API.Integration;
 
@@ -234,7 +235,8 @@ public sealed class EventFeeDispatcher(CommunityEventDbContext db, BillingEventF
     }
 }
 
-public sealed class EventFeeWorker(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<EventFeeWorker> logger) : BackgroundService
+public sealed class EventFeeWorker(IServiceScopeFactory scopes, IConfiguration configuration, TenantWorkScopes tenants,
+    ILogger<EventFeeWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -245,10 +247,14 @@ public sealed class EventFeeWorker(IServiceScopeFactory scopes, IConfiguration c
         {
             try
             {
-                await using var scope = scopes.CreateAsyncScope();
-                var dispatcher = scope.ServiceProvider.GetRequiredService<EventFeeDispatcher>();
-                for (var i = 0; i < 20 && await dispatcher.DispatchOneAsync(stoppingToken); i++) { }
-                if (cycle++ % 4 == 0) await dispatcher.SettlePendingAsync(50, stoppingToken);
+                var settle = cycle++ % 4 == 0;
+                await tenants.ForEachAsync(async _ =>
+                {
+                    await using var scope = scopes.CreateAsyncScope();
+                    var dispatcher = scope.ServiceProvider.GetRequiredService<EventFeeDispatcher>();
+                    for (var i = 0; i < 20 && await dispatcher.DispatchOneAsync(stoppingToken); i++) { }
+                    if (settle) await dispatcher.SettlePendingAsync(50, stoppingToken);
+                }, () => logger.LogWarning("Event fee cycle failed for one association; the outbox and pending registrations are retried."), stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception) { logger.LogWarning("Event fee cycle failed; the outbox and pending registrations are retried."); }

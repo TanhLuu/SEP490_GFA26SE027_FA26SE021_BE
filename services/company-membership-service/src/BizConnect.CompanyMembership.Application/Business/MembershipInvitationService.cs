@@ -117,7 +117,7 @@ public sealed class MembershipInvitationService(ICompanyStore store, IBusinessAc
         store.Add(invitation);
         store.Add(new OutboxMessage { EventId = invitation.InvitationId, EventType = MembershipInvitationDelivery.EventType,
             AggregateType = "MembershipInvitation", AggregateId = invitation.InvitationId, PayloadVersion = 1,
-            Payload = System.Text.Json.JsonSerializer.Serialize(new { invitationId = invitation.InvitationId }), OccurredAt = now, Status = OutboxStatus.PENDING });
+            Payload = System.Text.Json.JsonSerializer.Serialize(new { invitationId = invitation.InvitationId, tenantId = invitation.TenantId }), OccurredAt = now, Status = OutboxStatus.PENDING });
         await store.SaveAsync(ct); return View(invitation);
         }, ct);
         // Invitation is durable before any delivery. Failed delivery leaves it discoverable.

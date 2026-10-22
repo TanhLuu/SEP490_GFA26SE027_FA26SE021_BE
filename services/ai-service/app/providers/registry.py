@@ -34,6 +34,10 @@ class AdapterRegistry:
         self._adapters: dict[str, ProviderAdapter] = {
             adapter.descriptor.code: adapter(settings, capacity) for adapter in ADAPTER_TYPES
         }
+        if settings.chat_engine == "langchain":
+            # Same protocol code: chat goes through LangChain, embeddings/structured output stay native.
+            from app.services.langchain_adapters import LangChainOpenAiTransport
+            self._adapters[OpenAiCompatibleTransport.descriptor.code] = LangChainOpenAiTransport(settings, capacity)
 
     def get(self, code: str) -> ProviderAdapter:
         try:

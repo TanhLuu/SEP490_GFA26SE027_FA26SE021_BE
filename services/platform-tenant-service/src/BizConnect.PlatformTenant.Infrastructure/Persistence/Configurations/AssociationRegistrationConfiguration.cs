@@ -1,3 +1,4 @@
+﻿using BizConnect.Protection;
 using BizConnect.PlatformTenant.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -11,7 +12,7 @@ public sealed class AssociationRegistrationConfiguration
     {
         builder.ToTable("association_registrations");
         builder.ToTable("association_registrations", t => {
-            t.HasCheckConstraint("ck_association_registrations_phone_format", "contact_phone IS NULL OR (length(contact_phone) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(contact_phone,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = '' AND contact_phone LIKE '0%')");
+            // contact_phone is encrypted personal data; its format is validated by the application.
             t.HasCheckConstraint("ck_association_registrations_address_length", "address_text IS NULL OR length(address_text) <= 500");
         });
         builder.HasKey(registration => registration.AssociationRegistrationId);
@@ -31,11 +32,11 @@ public sealed class AssociationRegistrationConfiguration
             .HasMaxLength(100);
         builder.Property(registration => registration.ContactEmail)
             .HasColumnName("contact_email")
-            .HasMaxLength(320)
+            .HasMaxLength(1024).IsPersonalData("platform.registration.contact_email")
             .IsRequired();
         builder.Property(registration => registration.ContactPhone)
             .HasColumnName("contact_phone")
-            .HasMaxLength(30);
+            .HasMaxLength(256).IsPersonalData("platform.registration.contact_phone");
         builder.Property(registration => registration.AddressText)
             .HasColumnName("address_text");
         builder.Property(registration => registration.RepresentativeName)
@@ -44,7 +45,7 @@ public sealed class AssociationRegistrationConfiguration
             .IsRequired();
         builder.Property(registration => registration.RepresentativeEmail)
             .HasColumnName("representative_email")
-            .HasMaxLength(320)
+            .HasMaxLength(1024).IsPersonalData("platform.registration.representative_email")
             .IsRequired();
         builder.Property(registration => registration.RequestedPlanVersionId)
             .HasColumnName("requested_plan_version_id");

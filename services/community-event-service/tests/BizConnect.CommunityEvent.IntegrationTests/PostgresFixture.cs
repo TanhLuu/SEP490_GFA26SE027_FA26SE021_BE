@@ -51,6 +51,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         Migrations = db.Database.GetMigrations().ToArray();
         await db.Database.MigrateAsync();
     }
+    public string Connection => _connection;
     public CommunityEventDbContext NewDb(params IInterceptor[] interceptors) =>
         new(new DbContextOptionsBuilder<CommunityEventDbContext>().UseNpgsql(_connection).AddInterceptors(interceptors).Options);
     internal ContentTestHost Host(TimeProvider? clock = null, params IInterceptor[] interceptors) =>

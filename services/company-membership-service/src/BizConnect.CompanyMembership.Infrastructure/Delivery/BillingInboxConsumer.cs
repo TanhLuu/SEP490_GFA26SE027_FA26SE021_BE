@@ -24,6 +24,7 @@ public sealed class BillingInboxConsumer(IServiceScopeFactory scopes, RabbitMqOp
         await channel.QueueDeclareAsync(options.Queue, true, false, false, new Dictionary<string, object?>
         { ["x-dead-letter-exchange"] = options.DeadLetterExchange, ["x-dead-letter-routing-key"] = options.Queue }, cancellationToken: ct);
         await channel.QueueBindAsync(options.Queue, options.Exchange, RabbitMqOptions.EventType, cancellationToken: ct);
+        await channel.QueueBindAsync(options.Queue, options.Exchange, BillingInvoiceIssuedHandler.EventType, cancellationToken: ct);
         await channel.BasicQosAsync(0, options.Prefetch, false, ct);
         var consumer = new AsyncEventingBasicConsumer(channel);
         consumer.ReceivedAsync += async (_, args) =>
@@ -44,9 +45,25 @@ public sealed class BillingInboxConsumer(IServiceScopeFactory scopes, RabbitMqOp
         try
         {
             await using var scope = scopes.CreateAsyncScope();
-            result = await scope.ServiceProvider.GetRequiredService<BillingInvoiceStatusHandler>().HandleVerifiedBillingAsync(message, ct);
+            using var data = BizConnect.Tenancy.TenantData.ForMessage(message.Payload);
+            if (scope.ServiceProvider.GetService<BizConnect.Tenancy.TenantSchemaSettings>()?.Mode == BizConnect.Tenancy.TenantStorageMode.Isolated)
+            {
+                var tenant = BizConnect.Tenancy.TenantData.Current.TenantId;
+                if (tenant is null || await scope.ServiceProvider.GetRequiredService<BizConnect.Tenancy.ITenantSchemaLookup>()
+                    .ReadySchemaAsync(tenant.Value, ct) is null)
+                    throw new BizConnect.Tenancy.TenantStorageUnavailableException(tenant ?? Guid.Empty);
+            }
+            result = message.EventType == BillingInvoiceIssuedHandler.EventType
+                ? await scope.ServiceProvider.GetRequiredService<BillingInvoiceIssuedHandler>().HandleAsync(message, ct)
+                : await scope.ServiceProvider.GetRequiredService<BillingInvoiceStatusHandler>().HandleVerifiedBillingAsync(message, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception error) when (BizConnect.Tenancy.TenantStorageUnavailableException.IsCause(error))
+        {
+            // Provisioning can take longer than one redelivery. Keep the original event retryable until READY.
+            await Task.Delay(TimeSpan.FromSeconds(2), ct);
+            await channel.BasicNackAsync(tag, false, true, ct); return;
+        }
         catch (Exception)
         {
             logger.LogWarning("Billing intake deferred. EventId={EventId}; Category={Category}", message.EventId, "INBOX_NOT_DURABLE");

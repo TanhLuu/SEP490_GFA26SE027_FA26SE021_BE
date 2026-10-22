@@ -63,16 +63,17 @@ public sealed class PaymentWorkflowTests(PostgreSqlFixture fixture)
     public async Task PaymentLaunch_PreservesUnpaidInvoiceUsesSnapshotAndIdempotentRequestAcrossHosts()
     {
         await using var database = await fixture.CreateDatabaseAsync(); var invoice = await Arrange(database);
-        using var transport = new PayOsFixture(); await using var one = new PaymentApi(database, transport); await using var two = new PaymentApi(database, transport);
+        using var transport = new PayOsFixture { QueryStatus = "PENDING" }; await using var one = new PaymentApi(database, transport); await using var two = new PaymentApi(database, transport);
         using var a = one.Client(); using var b = two.Client(); var request = Guid.NewGuid();
         var results = await Task.WhenAll(Enumerable.Range(0, 10).Select(i => (i % 2 == 0 ? a : b).PostAsJsonAsync(CreatePath(invoice.InvoiceId), new { clientRequestId = request })));
         Assert.All(results, x => Assert.Equal(HttpStatusCode.OK, x.StatusCode));
         var bodies = await Task.WhenAll(results.Select(x => Body(x, HttpStatusCode.OK)));
         Assert.Single(bodies.Select(x => x.GetProperty("intent").GetProperty("paymentIntentId").GetGuid()).Distinct());
-        Assert.Single(transport.Requests);
+        var createRequest = Assert.Single(transport.Requests.Where(x=>x.Kind=="create"));
+        Assert.All(transport.Requests.Where(x=>x.Kind=="query"),x=>Assert.Equal(createRequest.OrderCode,x.OrderCode));
         await using var db = database.OpenContext(); var intent = Assert.Single(await db.PaymentIntents.ToArrayAsync());
         Assert.Equal(PayOsFixture.Client, intent.DestinationReferenceSnapshot); Assert.Equal(BillingTestData.ConfigurationId, intent.TenantPaymentConfigurationId);
-        Assert.Equal(transport.Requests.Single().OrderCode.ToString(CultureInfo.InvariantCulture), intent.ProviderReference);
+        Assert.Equal(createRequest.OrderCode.ToString(CultureInfo.InvariantCulture), intent.ProviderReference);
         Assert.Equal(500000, intent.RequestedAmount); Assert.Equal(request, intent.ClientRequestId);
         var unpaid = await db.Invoices.SingleAsync(); Assert.Equal(0, unpaid.PaidAmount); Assert.Equal(InvoiceStatus.ISSUED, unpaid.Status);
         Assert.Equal(0, await db.PaymentTransactions.CountAsync()); Assert.Equal(0, await db.PaymentAllocations.CountAsync());
@@ -98,19 +99,28 @@ public sealed class PaymentWorkflowTests(PostgreSqlFixture fixture)
         await Body(await payer.PostAsJsonAsync(CreatePath(invoice.InvoiceId), new { clientRequestId = Guid.NewGuid() }), HttpStatusCode.UnprocessableEntity);
         foreach (var status in new[] { InvoiceStatus.DRAFT, InvoiceStatus.VOID, InvoiceStatus.PAID })
         {
-            await using var change = database.OpenContext(); var row = await change.Invoices.SingleAsync(); row.Status = status; await change.SaveChangesAsync();
+            await using var change = database.OpenContext(); var row = await change.Invoices.SingleAsync(); row.Status = status;
+            row.PaidAmount = status == InvoiceStatus.PAID ? row.TotalAmount : 0;
+            row.PaidAt = status == InvoiceStatus.PAID ? DateTimeOffset.UtcNow : null;
+            await change.SaveChangesAsync();
             await Body(await payer.PostAsJsonAsync(CreatePath(invoice.InvoiceId), new { clientRequestId = Guid.NewGuid() }), HttpStatusCode.Conflict);
         }
         await using (var change = database.OpenContext())
         {
-            var row = await change.Invoices.SingleAsync(); row.Status = InvoiceStatus.ISSUED;
+            var row = await change.Invoices.SingleAsync(); row.Status = InvoiceStatus.ISSUED; row.PaidAmount = 0; row.PaidAt = null;
             var config = await change.TenantPaymentConfigurations.SingleAsync(); config.Status = ActiveStatus.ACTIVE; config.IsDefault = true;
-            config.DestinationReference = PayOsFixture.Client; config.SecretReference = "secret://fixture/payos";
-            var channel = await change.PaymentChannels.SingleAsync(); channel.Code = "OTHER_PAYOS"; await change.SaveChangesAsync();
+            config.DestinationReference = PayOsFixture.Client; config.SecretReference = null;
+            await change.SaveChangesAsync();
         }
         await Body(await payer.PostAsJsonAsync(CreatePath(invoice.InvoiceId), new { clientRequestId = Guid.NewGuid() }), HttpStatusCode.UnprocessableEntity);
         await using (var change = database.OpenContext())
-        { var channel = await change.PaymentChannels.SingleAsync(); channel.Code = "PAYOS"; channel.Status = ActiveStatus.INACTIVE; await change.SaveChangesAsync(); }
+        {
+            var configuration = await change.TenantPaymentConfigurations.SingleAsync();
+            configuration.SecretReference = "secret://fixture/payos";
+            // Channel.Status selects the platform's provider; it does not disable an association's own merchant.
+            // The association's configuration status is the authoritative switch for this payment.
+            configuration.Status = ActiveStatus.INACTIVE; configuration.IsDefault = false; await change.SaveChangesAsync();
+        }
         await Body(await payer.PostAsJsonAsync(CreatePath(invoice.InvoiceId), new { clientRequestId = Guid.NewGuid() }), HttpStatusCode.UnprocessableEntity);
         Assert.Empty(transport.Requests); await using var db = database.OpenContext(); Assert.Empty(await db.PaymentIntents.ToArrayAsync());
     }
@@ -219,7 +229,9 @@ public sealed class PaymentWorkflowTests(PostgreSqlFixture fixture)
         await using var db = database.OpenContext(); var stored = await db.PaymentIntents.SingleAsync(); Assert.Equal(PaymentIntentStatus.CREATED, stored.Status);
         transport.Failure = null; transport.QueryStatus = "PENDING";
         var retry = await Body(await client.PostAsJsonAsync(CreatePath(invoice.InvoiceId), new { clientRequestId = request }), HttpStatusCode.OK);
-        Assert.Equal(stored.PaymentIntentId, retry.GetProperty("intent").GetProperty("paymentIntentId").GetGuid()); Assert.Empty(transport.Requests);
+        Assert.Equal(stored.PaymentIntentId, retry.GetProperty("intent").GetProperty("paymentIntentId").GetGuid());
+        Assert.NotEmpty(transport.Requests);
+        Assert.All(transport.Requests,x=>{Assert.Equal("query",x.Kind);Assert.Equal(stored.ProviderReference,x.OrderCode.ToString(CultureInfo.InvariantCulture));});
         var pending = await Body(await client.PostAsync(IntentPath(stored.PaymentIntentId) + "/refresh", null), HttpStatusCode.OK);
         Assert.Equal("PENDING", pending.GetProperty("status").GetString()); Assert.Equal(0, (await db.Invoices.SingleAsync()).PaidAmount);
         transport.QueryStatus = "PAID";
@@ -277,14 +289,19 @@ public sealed class PaymentWorkflowTests(PostgreSqlFixture fixture)
     public async Task DuplicateProviderTransaction_OnDifferentIntentAndOverpaymentNeverDoubleAllocates()
     {
         await using var database = await fixture.CreateDatabaseAsync(); var invoice = await Arrange(database);
-        using var transport = new PayOsFixture { Reference = "FT-SAME-TRANSFER" }; await using var api = new PaymentApi(database, transport);
+        using var transport = new PayOsFixture { Reference = "FT-SAME-TRANSFER", QueryStatus = "PENDING" }; await using var api = new PaymentApi(database, transport);
         using var client = api.Client(); using var provider = api.Client(null);
-        var one = await Create(client, invoice.InvoiceId, Guid.NewGuid()); var two = await Create(client, invoice.InvoiceId, Guid.NewGuid());
+        var one = await Create(client, invoice.InvoiceId, Guid.NewGuid());
+        var otherInvoice = await Arrange(database);
+        var two = await Create(client, otherInvoice.InvoiceId, Guid.NewGuid());
+        transport.QueryStatus = "PAID";
         Assert.Equal(HttpStatusCode.OK, (await provider.PostAsJsonAsync(WebhookPath, PayOsFixture.Webhook(await OrderCode(database, one)))).StatusCode);
         await Body(await provider.PostAsJsonAsync(WebhookPath, PayOsFixture.Webhook(await OrderCode(database, two))), HttpStatusCode.Conflict);
         transport.Reference = "FT-OTHER-TRANSFER";
-        await Body(await provider.PostAsJsonAsync(WebhookPath, PayOsFixture.Webhook(await OrderCode(database, two))), HttpStatusCode.Conflict);
-        await AssertOneSettlement(database);
+        await Body(await provider.PostAsJsonAsync(WebhookPath, PayOsFixture.Webhook(await OrderCode(database, one))), HttpStatusCode.Conflict);
+        await AssertOneSettlement(database, invoice.InvoiceId);
+        await using var check = database.OpenContext();
+        Assert.Equal(0,(await check.Invoices.SingleAsync(x=>x.InvoiceId==otherInvoice.InvoiceId)).PaidAmount);
     }
 
     /* Named assertion step retained by RiskWorkflows.cs. */
@@ -355,11 +372,11 @@ public sealed class PaymentWorkflowTests(PostgreSqlFixture fixture)
         Assert.Equal(2, transport.Requests.Count); Assert.Contains(transport.Requests, x => x.ClientId == PayOsFixture.PlatformClient);
     }
 
-    private static async Task AssertOneSettlement(TestDatabase database)
+    private static async Task AssertOneSettlement(TestDatabase database, Guid? invoiceId = null)
     {
         await using var db = database.OpenContext();
         Assert.Single(await db.PaymentTransactions.ToArrayAsync()); Assert.Single(await db.PaymentAllocations.ToArrayAsync());
-        Assert.Single(await db.PaymentWebhookEvents.ToArrayAsync()); Assert.Equal(500000, (await db.Invoices.SingleAsync()).PaidAmount);
+        Assert.Single(await db.PaymentWebhookEvents.ToArrayAsync()); Assert.Equal(500000, (await db.Invoices.SingleAsync(x=>invoiceId==null || x.InvoiceId==invoiceId)).PaidAmount);
         Assert.Equal(1, await db.InvoiceStatusHistories.CountAsync(x => x.ToStatus == InvoiceStatus.PAID));
         Assert.Equal(1, await db.OutboxMessages.CountAsync(x => x.EventType == InvoiceEvents.StatusChanged));
     }

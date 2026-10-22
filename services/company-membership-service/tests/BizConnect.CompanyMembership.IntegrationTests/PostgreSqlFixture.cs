@@ -50,7 +50,8 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
         }
     }
 
-    public async Task<TestDatabase> CreateDatabaseAsync()
+    /// <summary>A test-owned database; <paramref name="migrate"/> false leaves it empty for upgrade-path tests.</summary>
+    public async Task<TestDatabase> CreateDatabaseAsync(bool migrate = true)
     {
         var name = "cm_test_" + Guid.NewGuid().ToString("N");
         await ExecuteAdmin($"CREATE DATABASE {name}");
@@ -58,7 +59,7 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
         try
         {
             await using var db = database.OpenContext();
-            await db.Database.MigrateAsync();
+            if (migrate) await db.Database.MigrateAsync();
             return database;
         }
         catch { await database.DisposeAsync(); throw; }
@@ -97,6 +98,7 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
 
 public sealed class TestDatabase(PostgreSqlFixture fixture, string name, string connection) : IAsyncDisposable
 {
+    public string Connection => connection;
     public CompanyMembershipDbContext OpenContext() => new(new DbContextOptionsBuilder<CompanyMembershipDbContext>().UseNpgsql(connection).Options);
 
     public async Task<T> ScalarAsync<T>(string sql)

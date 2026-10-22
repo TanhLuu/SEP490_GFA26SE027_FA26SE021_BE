@@ -1,3 +1,4 @@
+using BizConnect.Tenancy;
 using BizConnect.Caching;
 using System.Text.Json.Serialization;
 using BizConnect.PlatformTenant.API.ErrorHandling;
@@ -7,6 +8,7 @@ using BizConnect.PlatformTenant.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args.Where(x => x != "--sync-ai-entitlements").ToArray());
 builder.Services.AddBizConnectRedis();
+BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "platform-tenant-service");
 builder.Services.AddAuditForwarding(builder.Configuration);
 
 builder.Services
@@ -36,6 +38,14 @@ builder.Services.AddHttpClient<BizConnect.PlatformTenant.Application.Support.ICo
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
 builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 var app = builder.Build();
+
+if (args is ["personal-data", ..])
+{
+    using var scope = app.Services.CreateScope();
+    Environment.ExitCode = await BizConnect.Protection.PersonalDataCommand.RunAsync(
+        scope.ServiceProvider.GetRequiredService<BizConnect.PlatformTenant.Infrastructure.Persistence.PlatformTenantDbContext>(), args[1..], Console.Out, CancellationToken.None);
+    return;
+}
 
 // Operator mode only: no listener, no caller-supplied claims, no hosted workers.
 if (args.Contains("--sync-ai-entitlements", StringComparer.Ordinal))
@@ -72,6 +82,7 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 }
 
 app.UseAuthentication();
+app.UseTenantDataScope();
 app.UseAuthorization();
 app.UseBizConnectRedis();
 app.MapControllers();

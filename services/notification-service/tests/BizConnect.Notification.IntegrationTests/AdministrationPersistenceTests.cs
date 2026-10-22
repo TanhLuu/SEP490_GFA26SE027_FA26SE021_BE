@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using BizConnect.Notification.Application.Administration;
 using BizConnect.Notification.Application.EmailDelivery;
@@ -90,6 +90,7 @@ public sealed class AdministrationPersistenceTests
         var cipher=new CredentialCipher(new Keys()); await using var inspect=fixture.Context();
         var template=await inspect.NotificationTemplates.FirstAsync(t=>t.Code=="EMAIL_VERIFICATION_EMAIL");
         var original=await inspect.NotificationTemplateVersions.AsNoTracking().SingleAsync(v=>v.NotificationTemplateId==template.NotificationTemplateId);
+        var seeded=await inspect.NotificationTemplateVersions.CountAsync(); // Catalog size is owned by the seed, not this test.
         var content=new NewTemplateVersion("Updated subject","Hello {{displayName}} {{actionUrl}} {{expiresAt}}");
         var versions=await Task.WhenAll(Run(fixture,cipher,s=>s.CreateTemplateVersion(template.NotificationTemplateId,content,default)),
             Run(fixture,cipher,s=>s.CreateTemplateVersion(template.NotificationTemplateId,content with {SubjectTemplate="Another subject"},default)));
@@ -106,6 +107,6 @@ public sealed class AdministrationPersistenceTests
         exception=await Assert.ThrowsAsync<PostgresException>(()=>fixture.SqlAsync("UPDATE notification_template_version SET is_active=true WHERE template_version_id=$1",first.TemplateVersionId)); Assert.Equal("23505",exception.SqlState);
         await Seed(fixture); var after=await Run(fixture,cipher,s=>s.GetTemplate(template.NotificationTemplateId,default));
         Assert.Equal(all.Versions,after.Versions); Assert.Equal(original.BodyTemplate,historical.BodyTemplate);
-        Assert.Equal(10,await inspect.NotificationTemplateVersions.CountAsync()); Assert.Empty(await inspect.DeliveryAttempts.ToListAsync());
+        Assert.Equal(seeded+2,await inspect.NotificationTemplateVersions.CountAsync()); Assert.Empty(await inspect.DeliveryAttempts.ToListAsync());
     }
 }

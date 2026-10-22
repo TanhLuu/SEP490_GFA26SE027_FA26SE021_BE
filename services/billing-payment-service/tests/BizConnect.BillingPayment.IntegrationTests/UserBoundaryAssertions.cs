@@ -57,6 +57,12 @@ public sealed class UserBoundaryAssertions(PostgreSqlFixture fixture)
         public int Calls;public string Role="ASSOCIATION_ADMIN",Kind="SYSTEM";public HttpStatusCode Status=HttpStatusCode.OK;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
         {
+            if(request.Content?.Headers.ContentType?.MediaType=="application/grpc")
+            {
+                var response=new HttpResponseMessage(HttpStatusCode.OK){Version=HttpVersion.Version20,Content=new ByteArrayContent([])};
+                response.Content.Headers.ContentType=new("application/grpc");response.TrailingHeaders.Add("grpc-status","12");
+                return Task.FromResult(response); // Explicitly exercise the real verifier's REST fallback.
+            }
             Calls++;object payload=request.RequestUri!.AbsolutePath.EndsWith("permissions",StringComparison.Ordinal)
                 ?new{scopeType="TENANT",scopeId=tenant,roles=new[]{new{code=Role,type=Kind}},permissions=Array.Empty<string>(),mfaVerified=true}
                 :new{accountId=account,status="ACTIVE",emailVerifiedAt=DateTimeOffset.UtcNow};

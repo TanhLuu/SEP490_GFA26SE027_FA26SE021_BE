@@ -1,3 +1,4 @@
+using BizConnect.Tenancy;
 using BizConnect.Caching;
 using BizConnect.BillingPayment.Application.Configuration;
 using BizConnect.BillingPayment.Application.Invoices;
@@ -17,7 +18,8 @@ public static class DependencyInjection
     {
         var connectionString=configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
-        services.AddDbContext<BillingPaymentDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp));
+        services.AddTenantSession();
+        services.AddDbContext<BillingPaymentDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp).UseTenantSession(sp));
         services.AddScoped<IBillingConfigurationStore,BillingConfigurationStore>();
         services.AddScoped<IPaymentChannelAdministrationStore,PaymentChannelAdministrationStore>();
         services.AddScoped<IMerchantStore,MerchantStore>();
@@ -31,6 +33,9 @@ public static class DependencyInjection
             .RedactLoggedHeaders(["x-api-key", "x-client-id"]);
         services.AddScoped<IInvoiceStore,InvoiceStore>();
         services.AddScoped<IAssociationRevenueStore,AssociationRevenueStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Finance.IPaymentAdministrationStore,PaymentAdministrationStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Finance.IAssociationReconciliationStore,AssociationReconciliationStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Finance.IAssociationPaymentSynchronization,AssociationPaymentSynchronization>();
         services.AddSingleton<IBillingServiceIdentityVerifier,JwtBillingServiceIdentityVerifier>();
         services.AddScoped<BizConnect.BillingPayment.Application.Payments.IPaymentStore,BizConnect.BillingPayment.Infrastructure.Payments.PaymentStore>();
         // SA selects the active channel; `Payments:Provider` is the compatibility fallback.

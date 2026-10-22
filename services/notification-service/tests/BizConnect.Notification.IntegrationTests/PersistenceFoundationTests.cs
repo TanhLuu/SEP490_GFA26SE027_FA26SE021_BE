@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using BizConnect.Notification.Domain.Entities;
 using BizConnect.Notification.Domain.Enums;
 using BizConnect.Notification.Infrastructure.Persistence;
@@ -27,10 +27,10 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
         Assert.Equal(0L, await fixture.SqlAsync("SELECT count(*) FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='notification_template_version' AND column_name='locale'"));
         var expected = new[] { "delivery_attempt", "device_token", "email_configuration", "fcm_configuration", "notification",
             "notification_preference", "notification_provider", "notification_recipient", "notification_template",
-            "notification_template_version", "notification_topic", "outbox_message" };
+            "notification_template_version", "notification_tenant_schemas", "notification_topic", "outbox_message" };
         var actual = await db.Database.SqlQueryRaw<string>("SELECT tablename AS \"Value\" FROM pg_tables WHERE schemaname=current_schema() AND tablename <> '__EFMigrationsHistory'").ToListAsync();
         Assert.Equal(expected, actual.Order().ToArray());
-        Assert.Equal(12L, await fixture.SqlAsync("SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace JOIN pg_class r ON r.oid=c.conrelid WHERE n.nspname=current_schema() AND contype='p' AND r.relname <> '__EFMigrationsHistory'"));
+        Assert.Equal(13L, await fixture.SqlAsync("SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace JOIN pg_class r ON r.oid=c.conrelid WHERE n.nspname=current_schema() AND contype='p' AND r.relname <> '__EFMigrationsHistory'"));
         Assert.Equal(8L, await fixture.SqlAsync("SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname=current_schema() AND contype='f'"));
         Assert.Equal(0L, await fixture.SqlAsync("SELECT count(*) FROM pg_constraint c JOIN pg_class r ON r.oid=c.confrelid JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname=current_schema() AND contype='f' AND r.relnamespace <> c.connamespace"));
         Assert.Equal(1L, await fixture.SqlAsync("SELECT count(*) FROM information_schema.columns WHERE table_schema=current_schema() AND data_type='jsonb'"));
@@ -87,17 +87,18 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
             await using var guarded = fixture.Context();
             var seed = Seed(guarded, environment, false, true);
             await seed.SeedReferenceAsync();
-            Assert.Empty(await guarded.NotificationTopics.ToListAsync());
+            // Only the migration-owned system topic (20261015020523_AddStaffWelcomeTemplate) exists; the guarded seed adds none.
+            Assert.All(await guarded.NotificationTopics.ToListAsync(), t => Assert.Equal(MigrationCatalog.Topic, t.Code));
         }
         await using (var disabled = fixture.Context())
-        { await Seed(disabled, "Development", false, false).SeedReferenceAsync(); Assert.Empty(await disabled.NotificationTopics.ToListAsync()); }
+        { await Seed(disabled, "Development", false, false).SeedReferenceAsync(); Assert.All(await disabled.NotificationTopics.ToListAsync(), t => Assert.Equal(MigrationCatalog.Topic, t.Code)); }
         async Task RunReference()
         { await using var db = fixture.Context(); await Seed(db, "Production", true, false).SeedReferenceAsync(); }
         await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => RunReference()));
         await using (var reference = fixture.Context())
         {
-            Assert.Equal(5, await reference.NotificationTopics.CountAsync()); Assert.Equal(5, await reference.NotificationTemplates.CountAsync());
-            Assert.Equal(6, await reference.NotificationTemplateVersions.CountAsync()); Assert.Single(await reference.NotificationProviders.ToListAsync());
+            Assert.Equal(ReferenceCatalog.Topics, await reference.NotificationTopics.CountAsync()); Assert.Equal(ReferenceCatalog.TemplateCount, await reference.NotificationTemplates.CountAsync());
+            Assert.Equal(ReferenceCatalog.Versions, await reference.NotificationTemplateVersions.CountAsync()); Assert.Single(await reference.NotificationProviders.ToListAsync());
             await Seed(reference, "Development", true, true).SeedReferenceAsync();
         }
         await using (var edited = fixture.Context())
@@ -117,8 +118,8 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
         { await using var db = fixture.Context(); var seed = Seed(db, "Development", true, true); await seed.SeedReferenceAsync(); }
         await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Restart()));
         await using var after = fixture.Context();
-        Assert.Equal(5, await after.NotificationTopics.CountAsync()); Assert.Equal(5, await after.NotificationTemplates.CountAsync());
-        Assert.Equal(7, await after.NotificationTemplateVersions.CountAsync()); Assert.Single(await after.NotificationProviders.ToListAsync());
+        Assert.Equal(ReferenceCatalog.Topics, await after.NotificationTopics.CountAsync()); Assert.Equal(ReferenceCatalog.TemplateCount, await after.NotificationTemplates.CountAsync());
+        Assert.Equal(ReferenceCatalog.Versions + 1, await after.NotificationTemplateVersions.CountAsync()); Assert.Single(await after.NotificationProviders.ToListAsync());
         Assert.Equal("Admin body", (await after.NotificationTemplateVersions.SingleAsync(v => v.VersionNo == 1 && v.TemplateVersionId == Guid.Parse("64000000-0000-4000-8000-000000000001"))).BodyTemplate);
         Assert.Equal("Admin template", (await after.NotificationTemplates.SingleAsync(t => t.Code == "EMAIL_VERIFICATION_EMAIL")).Name);
         Assert.Equal(CatalogStatus.INACTIVE, (await after.NotificationTopics.SingleAsync(t => t.Code == "EMAIL_VERIFICATION")).Status);
@@ -140,7 +141,9 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
             collision.NotificationProviders.Add(new() { NotificationProviderId = Guid.Parse("61000000-0000-4000-8000-000000000001"), ProviderCode = "OPERATOR_PROVIDER",
                 Name = "Existing operator row", Channel = NotificationChannel.EMAIL }); await collision.SaveChangesAsync(); collision.ChangeTracker.Clear();
             await Assert.ThrowsAsync<DbUpdateException>(() => Seed(collision, "Development", true, true).SeedReferenceAsync());
-            Assert.Empty(await collision.NotificationTopics.ToListAsync()); Assert.Empty(await collision.NotificationTemplates.ToListAsync());
+            // The failed seed rolled back; only the migration-owned staff topic/template remain.
+            Assert.All(await collision.NotificationTopics.ToListAsync(), t => Assert.Equal(MigrationCatalog.Topic, t.Code));
+            Assert.All(await collision.NotificationTemplates.ToListAsync(), t => Assert.Equal(MigrationCatalog.Topic + "_EMAIL", t.Code));
             Assert.Single(await collision.NotificationProviders.ToListAsync());
         }
     }

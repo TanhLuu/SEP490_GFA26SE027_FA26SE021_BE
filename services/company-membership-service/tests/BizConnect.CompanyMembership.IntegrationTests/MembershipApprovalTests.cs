@@ -64,9 +64,8 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
         Assert.Equal(MembershipStatus.PENDING_FEE, result.Membership.Status); Assert.Null(result.Membership.PackageId); Assert.Null(result.Membership.BillingInvoiceId);
         Assert.Empty(handler.Requests); Assert.Empty(handler.Calls);
         await api.SendAsync(HttpMethod.Post, s.Review(app.Application.ApplicationId) + "/approve", Input(package, app.Application), s.Admin, HttpStatusCode.Conflict);
-        var second = await s.CreateAsync(api);
-        second = await api.PostAsync<MembershipApplicationView>(MembershipScenario.Application(second.Application.ApplicationId) + "/submit", new { version = 0 }, s.Owner);
-        Assert.Contains("MEMBERSHIP_ALREADY_EXISTS", await api.SendAsync(HttpMethod.Post, s.Review(second.Application.ApplicationId) + "/approve", Input(package, second.Application), s.Admin, HttpStatusCode.Conflict));
+        // A second application for a company that already holds a membership is refused at intake, before any review.
+        Assert.Contains("MEMBERSHIP_ALREADY_EXISTS", await api.SendAsync(HttpMethod.Post, s.Intake, new { tenantId = s.Tenant }, s.Owner, HttpStatusCode.Conflict));
     }
     // Assertion step composed by a named risk workflow; not independently discovered.
     public async Task OwnerPurchase_UsesSeparateObligationAndImmutablePrice_WithoutActivation()
@@ -161,7 +160,8 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
         var invitation = await api.PostAsync<MembershipInvitationView>(s.Catalog + "/membership-invitations", new { companyId = s.Company.CompanyId, proposedPackageId = package.PackageId }, s.Admin, HttpStatusCode.Created);
         var accepted = await api.PostAsync<InvitationAcceptanceView>("/api/companies/" + s.Company.CompanyId + "/membership-invitations/" + invitation.Invitation.InvitationId + "/accept", new { }, s.Owner);
         await using (var verify = db.OpenContext()) Assert.Empty(await verify.Memberships.ToArrayAsync());
-        var app = await api.PostAsync<MembershipApplicationView>(MembershipScenario.Application(accepted.Application.Application.ApplicationId) + "/submit", new { version = 0 }, s.Owner);
+        // Accepting an invitation creates the application already SUBMITTED; it goes straight to review.
+        var app = accepted.Application; Assert.Equal(MembershipApplicationStatus.SUBMITTED, app.Application.Status);
         var result = await Approve(api, s, package, app.Application, DateTimeOffset.UtcNow.AddDays(2));
         Assert.Equal(invitation.Invitation.InvitationId, result.Application.InvitationId); Assert.Equal(MembershipSourceType.APPLICATION, result.Membership.SourceType);
         Assert.Equal(result.Application.ApplicationId, result.Membership.SourceId); Assert.Empty(handler.Requests);

@@ -6,11 +6,12 @@ using System.Text.Json;
 using BizConnect.CommunityEvent.Infrastructure.Persistence;
 using BizConnect.CommunityEvent.Domain.Integration;
 using Microsoft.EntityFrameworkCore;
+using BizConnect.Tenancy;
 
 namespace BizConnect.CommunityEvent.API.Integration;
 
 public sealed class ArticleAnnouncementDispatcher(CommunityEventDbContext db, CommunityPrivateClient tokens,
-    IHttpClientFactory clients, IConfiguration config, IHostEnvironment environment, TimeProvider clock)
+    IHttpClientFactory clients, IConfiguration config, IHostEnvironment environment, TimeProvider clock, NotificationBrokerPublisher? broker = null)
 {
     public async Task<bool> DispatchOneAsync(CancellationToken ct)
     {
@@ -37,7 +38,7 @@ public sealed class ArticleAnnouncementDispatcher(CommunityEventDbContext db, Co
             if (article is not null && article.Status == "PUBLISHED")
             {
                 var company = CommunityHttp.Endpoint(config,environment,"CompanyMembership");
-                var notification = NotificationEndpoint();
+                var notification = broker?.Enabled == true ? null : NotificationEndpoint();
                 {
                     using var request = new HttpRequestMessage(HttpMethod.Get,new Uri(company,$"api/internal/community/tenants/{tenant:D}/member-owner-accounts?page={page}"));
                     request.Headers.Authorization = new AuthenticationHeaderValue("Bearer",tokens.CreateMachineToken(tenant,"company-membership-service"));
@@ -46,9 +47,12 @@ public sealed class ArticleAnnouncementDispatcher(CommunityEventDbContext db, Co
                     if (json.RootElement.GetProperty("tenantId").GetGuid() != tenant) throw new HttpRequestException();
                     var ids = json.RootElement.GetProperty("accountIds").EnumerateArray().Select(x=>x.GetGuid()).Distinct().ToArray();
                     if (ids.Length > 1000 || ids.Any(x=>x == Guid.Empty)) throw new HttpRequestException();
-                    if (ids.Length > 0)
+                    if (ids.Length > 0 && !(broker is not null && await broker.TryPublishAsync(BatchId(original,page), tenant, "IN_APP", new {
+                        EventId=BatchId(original,page), TopicCode="ARTICLE_PUBLISHED", TenantId=tenant,
+                        Title="Hiệp hội có tin tức mới", Body="Mở tin tức để xem bài viết mới của hiệp hội.",
+                        ObjectType="ARTICLE", ObjectId=articleId, RecipientAccountIds=ids },ct)))
                     {
-                        using var send = new HttpRequestMessage(HttpMethod.Post,new Uri(notification,"api/internal/notifications/in-app"));
+                        using var send = new HttpRequestMessage(HttpMethod.Post,new Uri(notification!,"api/internal/notifications/in-app"));
                         send.Headers.Add("X-Community-Delivery-KeyId",config["NotificationInApp:KeyId"]);
                         send.Headers.Add("X-Community-Delivery-Credential",config["NotificationInApp:Credential"]);
                         send.Content = JsonContent.Create(new { EventId=BatchId(original,page), TopicCode="ARTICLE_PUBLISHED", TenantId=tenant,
@@ -84,20 +88,24 @@ public sealed class ArticleAnnouncementDispatcher(CommunityEventDbContext db, Co
     public static Guid BatchId(Guid eventId, int page) => new(SHA256.HashData(Encoding.UTF8.GetBytes($"community-article:{eventId:D}:{page}")).AsSpan(0,16));
 }
 
-public sealed class ArticleAnnouncementWorker(IServiceScopeFactory scopes, IConfiguration config, ILogger<ArticleAnnouncementWorker> logger) : BackgroundService
+public sealed class ArticleAnnouncementWorker(IServiceScopeFactory scopes, IConfiguration config, TenantWorkScopes tenants,
+    ILogger<ArticleAnnouncementWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(config["NotificationInApp:BaseUrl"])) return;
+        if (string.IsNullOrWhiteSpace(config["NotificationInApp:BaseUrl"]) && !config.GetValue("NotificationBroker:Enabled",false)) return;
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                for(var i=0;i<20;i++)
+                await tenants.ForEachAsync(async _ =>
                 {
-                    using var scope = scopes.CreateScope();
-                    if(!await scope.ServiceProvider.GetRequiredService<ArticleAnnouncementDispatcher>().DispatchOneAsync(ct)) break;
-                }
+                    for(var i=0;i<20;i++)
+                    {
+                        using var scope = scopes.CreateScope();
+                        if(!await scope.ServiceProvider.GetRequiredService<ArticleAnnouncementDispatcher>().DispatchOneAsync(ct)) break;
+                    }
+                }, () => logger.LogWarning("Article notification cycle failed for one association; pending delivery remains durable."), ct);
             }
             catch (OperationCanceledException) when(ct.IsCancellationRequested) { return; }
             catch { logger.LogWarning("Article notification cycle failed; pending delivery remains durable."); }

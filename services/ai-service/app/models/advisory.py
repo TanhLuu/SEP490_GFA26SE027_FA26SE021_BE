@@ -51,6 +51,7 @@ class AiEngagementAnalysis(Base):
         CheckConstraint("prompt_key ~ '[^[:space:]]' AND prompt_version ~ '[^[:space:]]'", name="ck_ai_engagement_analyses_prompt"),
         CheckConstraint("engagement_level IN ('LOW','MEDIUM','HIGH','UNKNOWN')", name="ck_ai_engagement_analyses_level"),
         CheckConstraint("rationale_text ~ '[^[:space:]]' AND char_length(rationale_text) <= 8000", name="ck_ai_engagement_analyses_text"),
+        CheckConstraint("(risk_probability IS NULL AND ml_model_version IS NULL AND (ml_status IS NULL OR ml_status IN ('RULES_ONLY','MODEL_UNAVAILABLE','INSUFFICIENT_DATA'))) OR (risk_probability IS NOT NULL AND risk_probability BETWEEN 0 AND 1 AND ml_model_version IS NOT NULL AND btrim(ml_model_version) <> '' AND ml_status IN ('PREDICTED','DEMO_PREDICTED'))", name="ck_ai_engagement_analyses_ml"),
     )
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
     tenant_id: Mapped[UUID] = mapped_column(Uuid)
@@ -75,3 +76,7 @@ class AiEngagementAnalysis(Base):
     request_fingerprint: Mapped[str | None] = mapped_column(CHAR(64))
     cache_fingerprint: Mapped[str | None] = mapped_column(CHAR(64))
     cache_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # ML estimate made with this analysis (engagement-risk only); replays return it unchanged.
+    risk_probability: Mapped[Decimal | None] = mapped_column(Numeric(9, 8))
+    ml_model_version: Mapped[str | None] = mapped_column(String(128))
+    ml_status: Mapped[str | None] = mapped_column(String(32))

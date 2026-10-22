@@ -29,12 +29,14 @@ public static class PostgresCases
         var need = BusinessNeed.Create(a, accountA, new("Verification Need", "Subject context", "BUY"), [tenant], Now); need.Activate(0, Now, 30);
         var cn = Connection.Request(a, b, Now); if (connected) cn.Transition(b, "CONNECTED", 0, Now);
         db.BusinessNeeds.Add(need); db.Connections.Add(cn);
+        if (connected) db.ConnectionContexts.Add(ConnectionContext.Create(cn.ConnectionId, tenant, "DIRECT", null, Now));
         await db.SaveChangesAsync(); return new(a, b, other, tenant, accountA, accountB, need, cn);
     }
     public static FoundationFactory Factory(PostgresDatabase database, World world, IInterceptor? interceptor = null, Clock? clock = null)
     {
         var f = new FoundationFactory(clock ?? new Clock(), verifiedMeetingAccounts: true,
-            postgresConnectionString: database.ConnectionString, postgresInterceptors: interceptor is null ? [] : [interceptor]);
+            postgresConnectionString: database.ConnectionString, postgresInterceptors: interceptor is null ? [] : [interceptor],
+            memberBenefits: new RecordingMemberBenefits());
         f.Meetings.Accounts[world.AccountA] = world.A; f.Meetings.Accounts[world.AccountB] = world.B; return f;
     }
     public static HttpClient Client(FoundationFactory f, Guid company, Guid account, Guid? tenant = null, string role = "BUSINESS_OWNER")

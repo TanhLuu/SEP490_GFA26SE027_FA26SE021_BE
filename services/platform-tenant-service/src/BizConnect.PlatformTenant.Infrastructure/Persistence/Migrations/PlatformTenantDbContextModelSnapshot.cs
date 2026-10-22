@@ -40,14 +40,16 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("ContactEmail")
                         .IsRequired()
-                        .HasMaxLength(320)
-                        .HasColumnType("character varying(320)")
-                        .HasColumnName("contact_email");
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("contact_email")
+                        .HasAnnotation("BizConnect:PersonalData", "platform.registration.contact_email");
 
                     b.Property<string>("ContactPhone")
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("contact_phone");
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("contact_phone")
+                        .HasAnnotation("BizConnect:PersonalData", "platform.registration.contact_phone");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -69,9 +71,10 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("RepresentativeEmail")
                         .IsRequired()
-                        .HasMaxLength(320)
-                        .HasColumnType("character varying(320)")
-                        .HasColumnName("representative_email");
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("representative_email")
+                        .HasAnnotation("BizConnect:PersonalData", "platform.registration.representative_email");
 
                     b.Property<string>("RepresentativeName")
                         .IsRequired()
@@ -122,8 +125,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.ToTable("association_registrations", null, t =>
                         {
                             t.HasCheckConstraint("ck_association_registrations_address_length", "address_text IS NULL OR length(address_text) <= 500");
-
-                            t.HasCheckConstraint("ck_association_registrations_phone_format", "contact_phone IS NULL OR (length(contact_phone) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(contact_phone,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = '' AND contact_phone LIKE '0%')");
                         });
                 });
 
@@ -954,14 +955,16 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnName("address_text");
 
                     b.Property<string>("ContactEmail")
-                        .HasMaxLength(320)
-                        .HasColumnType("character varying(320)")
-                        .HasColumnName("contact_email");
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("contact_email")
+                        .HasAnnotation("BizConnect:PersonalData", "platform.tenant.contact_email");
 
                     b.Property<string>("ContactPhone")
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("contact_phone");
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("contact_phone")
+                        .HasAnnotation("BizConnect:PersonalData", "platform.tenant.contact_phone");
 
                     b.Property<string>("Description")
                         .HasColumnType("text")
@@ -989,8 +992,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_tenant_profiles_address_length", "address_text IS NULL OR length(address_text) <= 500");
 
                             t.HasCheckConstraint("ck_tenant_profiles_description_length", "description IS NULL OR length(description) <= 4000");
-
-                            t.HasCheckConstraint("ck_tenant_profiles_phone_format", "contact_phone IS NULL OR (length(contact_phone) = 10 AND replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(contact_phone,'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9','') = '' AND contact_phone LIKE '0%')");
                         });
                 });
 

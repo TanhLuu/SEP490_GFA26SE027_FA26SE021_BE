@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 
 namespace BizConnect.B2BNetworking.IntegrationTests;
@@ -72,11 +73,24 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
             ["Logging:LogLevel:Default"] = "Warning",
             // Tests drive recommendation refresh explicitly (RecommendationMaintenance/RecommendationRefresher).
             ["PartnerRecommendations:Enabled"] = "false",
+            // Request/concurrency tests own their writes; background quota reconciliation
+            // is tested separately and must not race against fixture setup or HTTP requests.
+            ["MembershipBenefits:BaselineWorkerEnabled"] = "false",
+            ["MembershipBenefits:ReleaseWorkerEnabled"] = "false",
+            // Outbox delivery is exercised explicitly; do not let Development
+            // user secrets start a real notifier during mutation/concurrency tests.
+            ["NotificationInApp:BaseUrl"] = "",
             ["Messaging:AttachmentStoragePath"] = AttachmentStoragePath
         }) builder.UseSetting(pair.Key, pair.Value);
         if (verifiedMatching) builder.UseSetting("Matching:TimeoutSeconds", "1");
         builder.ConfigureServices(services =>
         {
+            // Lifecycle tests invoke maintenance explicitly with their fake clock.
+            // Its scheduled initial sweep would otherwise add a third DB transaction
+            // to tests synchronizing exactly two concurrent HTTP mutations.
+            foreach (var worker in services.Where(x => x.ServiceType == typeof(IHostedService)
+                && x.ImplementationType == typeof(Infrastructure.Integration.B2BLifecycleWorker)).ToArray())
+                services.Remove(worker);
             services.AddHttpClient<BizConnect.B2BNetworking.API.Security.IamUserAuthority>()
                 .ConfigurePrimaryHttpMessageHandler(() => Iam);
             services.RemoveAll<IB2BPackageAccess>();

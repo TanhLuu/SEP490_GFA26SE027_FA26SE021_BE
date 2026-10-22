@@ -5,6 +5,7 @@ using BizConnect.Gateway.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddBizConnectRedis();
+BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "gateway");
 builder.Services.AddSingleton<RedisRateSelector>(sp => context =>
 {
     var policy = sp.GetRequiredService<GatewayTrafficPolicy>();
@@ -17,6 +18,13 @@ builder.Configuration
     .AddEnvironmentVariables()
     .AddCommandLine(args);
 builder.Services.AddOcelot(builder.Configuration);
+builder.Services.AddHttpClient("tenant-site-lookup", client =>
+    { client.Timeout = TimeSpan.FromSeconds(3); client.MaxResponseContentBufferSize = 65536; })
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+    .RemoveAllLoggers();
+builder.Services.AddSingleton(sp => new TenantHostBoundary(
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient("tenant-site-lookup"),
+    sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<IWebHostEnvironment>()));
 builder.Services.AddHealthChecks();
 builder.Services.AddProblemDetails();
 builder.Services.AddCors(options => options.AddPolicy(GatewayCorsPolicy.Name,
@@ -81,6 +89,8 @@ app.UseHealthChecks("/health/ready");
 app.UseBizConnectRedis();
 if (trafficPolicy.RateLimitingEnabled)
     app.UseWhen(context => trafficPolicy.IsProxyRequest(context.Request.Path), branch => branch.UseRateLimiter());
+// Apply existing proxy rate limits before making any additional IAM/site lookup.
+app.Use((context, next) => app.Services.GetRequiredService<TenantHostBoundary>().InvokeAsync(context, next));
 await app.UseOcelot();
 await app.RunAsync();
 

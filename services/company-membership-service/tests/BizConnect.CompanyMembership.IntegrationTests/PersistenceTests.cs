@@ -18,8 +18,9 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
     {
         await using var database = await fixture.CreateDatabaseAsync();
         await using var db = database.OpenContext();
-        var expected = new[] { "AssociationAiPolicy", "AssociationKnowledgeDocument", "MembershipBenefitDefinition", "MembershipBenefitUsage", "MembershipPackageVersionBenefit", "BusinessRegistration", "BusinessRegistrationDocument", "BusinessRegistrationHistory", "Company", "CompanyIndustry", "InboxMessage", "Industry", "Membership", "MembershipApplication", "MembershipHistory", "MembershipInvitation", "MembershipPackage", "MembershipPackagePromotion", "MembershipPackageVersion", "MembershipPackageSubscription", "OutboxMessage" }.Order().ToArray();
-        var actual = await database.StringsAsync("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' AND table_name<>'__EFMigrationsHistory' ORDER BY table_name");
+        // Every mapped table and nothing else; new features add tables through the model, not this list.
+        var expected = db.Model.GetEntityTypes().Select(t => t.GetTableName()).OfType<string>().Distinct().Order().ToArray();
+        var actual = await database.StringsAsync("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' AND table_name NOT IN ('__EFMigrationsHistory','membership_tenant_schemas') ORDER BY table_name");
         Assert.Equal(expected, actual);
         Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
         Assert.False(db.Database.HasPendingModelChanges());
@@ -133,7 +134,7 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
         await using var db = database.OpenContext();
         var company = Company();
         var registration = Registration(company);
-        var document = new BusinessRegistrationDocument { DocumentId=Guid.NewGuid(), RegistrationId=registration.RegistrationId, DocumentType="REGISTRATION", FileName="legal.pdf", ObjectKey="documents/legal.pdf", ContentType="application/pdf", ChecksumSha256=new string('a',64), UploadedAt=Now };
+        var document = new BusinessRegistrationDocument { DocumentId=Guid.NewGuid(), RegistrationId=registration.RegistrationId, DocumentType="BUSINESS_REGISTRATION_CERTIFICATE", FileName="legal.pdf", ObjectKey="documents/legal.pdf", ContentType="application/pdf", ChecksumSha256=new string('a',64), UploadedAt=Now };
         var history = new BusinessRegistrationHistory { HistoryId=Guid.NewGuid(), RegistrationId=registration.RegistrationId, ToStatus=BusinessRegistrationStatus.DRAFT, ChangedByAccountId=Guid.NewGuid(), ChangedAt=Now };
         var inbox = new InboxMessage { EventId=Guid.NewGuid(), EventType="Example", ProducerService="controlled-test", PayloadVersion=1, Payload="{\"test\":true}", OccurredAt=Now, ReceivedAt=Now, Status=InboxStatus.PENDING };
         var outbox = new OutboxMessage { EventId=Guid.NewGuid(), EventType="Example", PayloadVersion=1, Payload="{\"test\":true}", OccurredAt=Now, Status=OutboxStatus.PENDING };

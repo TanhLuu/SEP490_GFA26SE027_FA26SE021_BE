@@ -1,3 +1,4 @@
+﻿using BizConnect.Tenancy;
 using BizConnect.Caching;
 using BizConnect.IAM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +26,14 @@ public static class DependencyInjection
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
-        services.AddDbContext<IAMDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp));
+        // Encryption keys of personal data (phone, contact e-mail); Production refuses to start without them.
+        services.AddSingleton(BizConnect.Protection.PersonalData.Configure(configuration));
+        services.AddTenantSession();
+        // Session validation state in Redis (Redis:Sessions:Enabled); every security-relevant write invalidates it.
+        services.AddSingleton<Security.SessionStateCache>();
+        services.AddSingleton<Security.SessionStateInvalidation>();
+        services.AddDbContext<IAMDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp).UseTenantSession(sp)
+            .AddInterceptors(sp.GetRequiredService<Security.SessionStateInvalidation>()));
         services.TryAddSingleton(TimeProvider.System);
         services.AddOptions<PasswordPolicyOptions>().Bind(configuration.GetSection("PasswordPolicy"))
             .Validate(x => x.MinimumLength >= 8 && x.MaximumLength >= x.MinimumLength && x.MaximumLength <= 128

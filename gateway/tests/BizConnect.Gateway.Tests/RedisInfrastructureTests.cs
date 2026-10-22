@@ -36,8 +36,11 @@ public sealed class RedisInfrastructureTests
         {
             var secrets = File.ReadAllLines(Environment.GetEnvironmentVariable("BIZCONNECT_REDIS_TEST_ENV")!)
                 .Where(x => x.Contains('=')).Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x[1]);
-            values["Redis:Cache:Connection"] = "127.0.0.1:6379,password=" + secrets["REDIS_CACHE_PASSWORD"];
-            values["Redis:Control:Connection"] = "127.0.0.1:6380,password=" + secrets["REDIS_CONTROL_PASSWORD"];
+            var cachePort = int.Parse(secrets["REDIS_CACHE_PORT"], System.Globalization.CultureInfo.InvariantCulture);
+            var controlPort = int.Parse(secrets["REDIS_CONTROL_PORT"], System.Globalization.CultureInfo.InvariantCulture);
+            Assert.InRange(cachePort, 1024, 65535); Assert.InRange(controlPort, 1024, 65535);
+            values["Redis:Cache:Connection"] = $"127.0.0.1:{cachePort},password=" + secrets["REDIS_CACHE_PASSWORD"];
+            values["Redis:Control:Connection"] = $"127.0.0.1:{controlPort},password=" + secrets["REDIS_CONTROL_PASSWORD"];
         }
         return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
     }

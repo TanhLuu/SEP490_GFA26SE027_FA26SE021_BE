@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<ISubscriptionTermTransitionService>(provider => provider.GetRequiredService<SubscriptionService>());
         services.AddScoped<IPlatformSubscriptionPaymentHandler, PlatformSubscriptionPaymentHandler>();
         services.AddScoped<ITenantProvisioningService, TenantProvisioningService>();
+        services.TryAddScoped<ITenantStorageProvisioner, SharedTenantStorage>();
         services.AddScoped<ITenantAccessAuthorizer, TenantAccessAuthorizer>();
         services.AddScoped<ITenantWorkspaceService, TenantWorkspaceService>();
         services.AddScoped<TenantOperationsService>();

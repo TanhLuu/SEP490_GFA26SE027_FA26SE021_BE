@@ -27,7 +27,9 @@ async def test_engagement_analysis_structured_output_and_tenant_safety_workflow(
     migrate(url, "downgrade", "base")
     migrate(url)
     database, tenant, other, empty = Database(url), uuid4(), uuid4(), uuid4()
-    settings = Settings(AI_ENVIRONMENT="Test", AI_PROVIDER_TIMEOUT_SECONDS=5, AI_ENGAGEMENT_MAX_INPUT_CHARS=200, AI_ENGAGEMENT_MAX_RATIONALE_CHARS=80)
+    # Result reuse is covered by test_engagement_cache_fast; here every new key must reach the provider.
+    settings = Settings(AI_ENVIRONMENT="Test", AI_PROVIDER_TIMEOUT_SECONDS=5, AI_ENGAGEMENT_MAX_INPUT_CHARS=200, AI_ENGAGEMENT_MAX_RATIONALE_CHARS=80,
+                        AI_ENGAGEMENT_CACHE_SECONDS=0)
     summary, other_marker = ("synthetic-"+uuid4().hex for _ in range(2))
     source = ContextIngestionRequest(tenant_id=tenant, source_type="APPROVED", external_source_id="evidence",
         external_document_id="document", source_version="v1", content="solar approved engagement evidence")
@@ -40,17 +42,18 @@ async def test_engagement_analysis_structured_output_and_tenant_safety_workflow(
             correlation_id="engagement-test", idempotency_key="first")
         envelope = json.dumps({"engagement_level":"LOW", "rationale":"  Dữ liệu được cung cấp còn hạn chế.\r\n"})
         with controlled_provider(envelope, summary) as server:
-            await configure_provider(database, server, tenant, other)
+            # `empty` is entitled but has no context; an unentitled tenant is refused before retrieval.
+            await configure_provider(database, server, tenant, other, empty)
             service = create_engagement_analysis_service(database, settings)
             result = await service.analyze(request)
             assert result.engagement_level == "LOW" and result.rationale_sha256 == sha(result.rationale_text)
             assert result.context_fingerprint and result.retrieved_chunk_count >= 1
             async with database.sessions() as session:
                 execution = await session.get(AiExecution, result.execution_id)
-                assert execution.status == "SUCCEEDED" and execution.prompt_key == "engagement.analysis" and execution.prompt_version == "v1"
+                assert execution.status == "SUCCEEDED" and execution.prompt_key == "engagement.analysis" and execution.prompt_version == PROMPTS["engagement.analysis"].version
                 assert execution.context_fingerprint == result.context_fingerprint
                 saved = await session.get(AiEngagementAnalysis, result.analysis_id)
-                assert saved.prompt_version == "v1" and saved.input_fingerprint
+                assert saved.prompt_version == PROMPTS["engagement.analysis"].version and saved.input_fingerprint
             messages = server.calls[0]["payload"]["messages"]
             assert messages[0]["content"] == PROMPTS["engagement.analysis"].instruction
             assert other_marker not in json.dumps(messages) and summary not in messages[0]["content"]
@@ -66,6 +69,9 @@ async def test_engagement_analysis_structured_output_and_tenant_safety_workflow(
             with pytest.raises(ExecutionError) as failed:
                 await service.analyze(request.model_copy(update={"tenant_id":empty}))
             assert failed.value.code == ErrorCode.CONTEXT_NOT_FOUND and len(server.calls) == 1
+            with pytest.raises(ExecutionError) as failed:
+                await service.analyze(request.model_copy(update={"tenant_id":uuid4()}))
+            assert failed.value.code == ErrorCode.ENTITLEMENT_DENIED and len(server.calls) == 1
             # All label outcomes are advisory, never probabilities/state changes.
             for label in ("MEDIUM", "HIGH", "UNKNOWN"):
                 server.output = json.dumps({"engagement_level":label, "rationale":"Chỉ dựa trên dữ liệu được cung cấp."})
@@ -102,13 +108,17 @@ async def test_engagement_analysis_structured_output_and_tenant_safety_workflow(
             assert len({r.analysis_id for r in results}) == 1 and sum(not r.duplicate for r in results) == 1
             assert len(server.calls) == previous + 1
             await ingestion.ingest(source.model_copy(update={"source_version":"v2", "content":"solar updated evidence"}))
-            with pytest.raises(ExecutionError) as failed:
-                await service.analyze(request)
-            assert failed.value.code == ErrorCode.ENGAGEMENT_IDEMPOTENCY_CONFLICT and len(server.calls) == previous + 1
+            # A retry of the same request replays its stored result even after the context changed;
+            # a new key is analysed against the new context.
+            replayed = await service.analyze(request)
+            assert replayed.duplicate and replayed.analysis_id == result.analysis_id and len(server.calls) == previous + 1
+            updated = await service.analyze(request.model_copy(update={"idempotency_key":"after-update"}))
+            assert not updated.duplicate and updated.context_fingerprint != result.context_fingerprint
+            previous = len(server.calls)
             for bad in (" ", "bad\x00text", "x"*201):
                 with pytest.raises(ExecutionError) as failed:
                     await service.analyze(request.model_copy(update={"interaction_summary":bad}))
-                assert failed.value.code == ErrorCode.ENGAGEMENT_INVALID_INPUT and len(server.calls) == previous + 1
+                assert failed.value.code == ErrorCode.ENGAGEMENT_INVALID_INPUT and len(server.calls) == previous
             assert await rows_json(database, ["ai_recommendation_runs", "ai_recommendation_results"]) == ""
             assert summary not in caplog.text and other_marker not in caplog.text and "Dữ liệu được cung cấp còn hạn chế." not in caplog.text
     finally:

@@ -16,12 +16,17 @@ namespace BizConnect.B2BNetworking.IntegrationTests;
 
 public sealed class MeetingTests
 {
-    [Fact]
-    public async Task Meeting_FullLifecycle_CreateAcceptRescheduleComplete()
+    [Theory]
+    [InlineData(2020)]
+    [InlineData(2040)]
+    public async Task Meeting_FullLifecycle_CreateAcceptRescheduleComplete(int year)
     {
-        var clock = new Clock(); await using var f = Factory(clock); await f.InitializeAsync(); var p = await Connected(f);
+        var clock = new Clock(new(year, 1, 15, 12, 0, 0, TimeSpan.Zero));
+        var benefits = new MeetingBenefits();
+        await using var f = new FoundationFactory(clock, verifiedMeetingAccounts: true, memberBenefits: benefits);
+        await f.InitializeAsync(); var p = await Connected(f, clock.GetUtcNow());
         using var a = Client(f, p.A, p.Creator); using var b = Client(f, p.B, p.Other);
-        var meeting = await Create(a, p);
+        var meeting = await Create(a, p, clock.GetUtcNow());
         var detail = await Detail(a, p.A, meeting.MeetingId);
         Assert.Equal("PROPOSED", meeting.Status); Assert.Equal(0, meeting.Version);
         Assert.Equal("ACCEPTED", Assert.Single(detail.Participants, x => x.AccountId == p.Creator).ResponseStatus);
@@ -57,6 +62,10 @@ public sealed class MeetingTests
         Assert.Equal(5, history.Count); Assert.Equal(2, history.Count(x => x.EventType == "CONFIRMED"));
         Assert.Single(history, x => x.EventType == "RESCHEDULED"); Assert.Single(history, x => x.EventType == "COMPLETED");
         Assert.All(history, x => Assert.DoesNotContain("private-description-marker", x.Details!));
+        var consumed = Assert.Single(benefits.Consumed);
+        Assert.Equal(p.Tenant, consumed.TenantId); Assert.Equal(p.A, consumed.CompanyId);
+        Assert.Equal("B2B_MEETING_REQUEST", consumed.BenefitCode); Assert.Equal(1, consumed.Quantity);
+        Assert.Empty(benefits.Released);
         await f.InspectAsync(async db =>
         {
             Assert.Equal("CONNECTED", (await db.Connections.SingleAsync()).Status);
@@ -64,19 +73,38 @@ public sealed class MeetingTests
         });
     }
 
-    private sealed class Clock : IClock
+    private sealed class Clock(DateTimeOffset now) : TimeProvider, IClock
     {
-        public DateTimeOffset UtcNow { get; set; } = new(2026, 10, 7, 12, 0, 0, TimeSpan.Zero);
+        public DateTimeOffset UtcNow { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => UtcNow;
     }
-    private sealed record Pair(Guid A, Guid B, Guid Creator, Guid Other, Guid Connection);
-    private static FoundationFactory Factory(Clock? clock = null) => new(clock ?? new Clock(), verifiedMeetingAccounts: true);
-    private static async Task<Pair> Connected(FoundationFactory f)
+    private sealed class MeetingBenefits : Application.MembershipBenefits.IMemberBenefitBoundary
+    {
+        public List<Application.MembershipBenefits.MemberBenefitRequest> Consumed { get; } = [];
+        public List<Application.MembershipBenefits.MemberBenefitRequest> Released { get; } = [];
+        public Task<Application.MembershipBenefits.MemberBenefitResult> ConsumeAsync(Application.MembershipBenefits.MemberBenefitRequest request, CancellationToken ct)
+        {
+            Consumed.Add(request);
+            return Task.FromResult(new Application.MembershipBenefits.MemberBenefitResult(true, null, 0, null, null));
+        }
+        public Task ReleaseAsync(Application.MembershipBenefits.MemberBenefitRequest request, CancellationToken ct)
+        { Released.Add(request); return Task.CompletedTask; }
+        public Task RegisterExistingAsync(Guid tenant, Guid company, string code, IReadOnlyList<string> references, CancellationToken ct) =>
+            throw new InvalidOperationException("Meeting creation must consume its own reservation.");
+    }
+    private sealed record Pair(Guid A, Guid B, Guid Creator, Guid Other, Guid Connection, Guid Tenant);
+    private static async Task<Pair> Connected(FoundationFactory f, DateTimeOffset now)
     {
         var a = Guid.NewGuid(); var b = Guid.NewGuid(); var creator = Guid.NewGuid(); var other = Guid.NewGuid();
         f.Meetings.Accounts[creator] = a; f.Meetings.Accounts[other] = b;
-        var c = Connection.Request(a, b, DateTimeOffset.UtcNow); c.Transition(b, "CONNECTED", 0, DateTimeOffset.UtcNow);
-        await f.InspectAsync(async db => { db.Connections.Add(c); await db.SaveChangesAsync(); });
-        return new(a, b, creator, other, c.ConnectionId);
+        var tenant = Guid.NewGuid();
+        var c = Connection.Request(a, b, now); c.Transition(b, "CONNECTED", 0, now);
+        await f.InspectAsync(async db => {
+            db.Connections.Add(c);
+            db.ConnectionContexts.Add(ConnectionContext.Create(c.ConnectionId, tenant, "DIRECT", null, now));
+            await db.SaveChangesAsync();
+        });
+        return new(a, b, creator, other, c.ConnectionId, tenant);
     }
     private static HttpClient Client(FoundationFactory f, Guid company, Guid account, string role = "BUSINESS_OWNER")
     {
@@ -85,18 +113,18 @@ public sealed class MeetingTests
         return c;
     }
     private static string Root(Guid company) => $"/api/companies/{company}/b2b";
-    private static object Input(Pair p, params ParticipantIdentity[] extras) => new
+    private static object Input(Pair p, DateTimeOffset now, params ParticipantIdentity[] extras) => new
     {
         title = "Private coordination",
         description = "private-description-marker",
         meetingType = "ONLINE",
         meetingUrl = "https://meeting.test/?token=private-url-marker",
-        startsAt = new DateTimeOffset(2026, 10, 7, 13, 0, 0, TimeSpan.Zero),
-        endsAt = new DateTimeOffset(2026, 10, 7, 14, 0, 0, TimeSpan.Zero),
+        startsAt = now.AddHours(1),
+        endsAt = now.AddHours(2),
         invitedParticipants = new[] { new ParticipantIdentity(p.B, p.Other) }.Concat(extras).ToArray()
     };
-    private static async Task<MeetingView> Create(HttpClient client, Pair p, params ParticipantIdentity[] extras) =>
-        await Post(client, $"{Root(p.A)}/connections/{p.Connection}/meetings", Input(p, extras), HttpStatusCode.Created);
+    private static async Task<MeetingView> Create(HttpClient client, Pair p, DateTimeOffset now, params ParticipantIdentity[] extras) =>
+        await Post(client, $"{Root(p.A)}/connections/{p.Connection}/meetings", Input(p, now, extras), HttpStatusCode.Created);
     private static async Task<MeetingView> Post(HttpClient client, string path, object? body = null, HttpStatusCode status = HttpStatusCode.OK)
     {
         using var response = await client.PostAsJsonAsync(path, body ?? new { });

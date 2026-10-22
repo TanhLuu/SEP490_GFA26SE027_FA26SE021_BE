@@ -59,10 +59,16 @@ class ServiceTokens:
         self.public_path.write_bytes(self.key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
 
     def settings(self, environment="Test", connection=None, **extra):
+        # Context writes also need a tenant_id claim matching the body (see tenant_token).
+        extra.setdefault("AI_CONTEXT_WRITER_SERVICE_SUBJECTS", self.subject)
         return Settings(_env_file=None, AI_ENVIRONMENT=environment, ConnectionStrings__DefaultConnection=connection,
             AI_IAM_ISSUER="https://localhost:5100", AI_IAM_AUDIENCE="bizconnect.local",
             AI_IAM_EXPECTED_KID=self.kid, AI_IAM_PUBLIC_KEY_PATH=str(self.public_path),
             AI_ALLOWED_SERVICE_SUBJECTS=extra.pop("AI_ALLOWED_SERVICE_SUBJECTS", self.subject), **extra)
+
+    def tenant_token(self, tenant, **changes):
+        """Service token bound to one tenant, as required for /internal/ai/context/* writes."""
+        return self.token(changes={"tenant_id": str(tenant), **changes})
 
     def token(self, *, changes=None, headers=None, omit=(), signer=None, algorithm="RS256"):
         now=int(time())

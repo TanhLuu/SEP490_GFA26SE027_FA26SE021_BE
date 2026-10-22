@@ -6,8 +6,20 @@ using NotificationRecord = BizConnect.Notification.Domain.Entities.Notification;
 
 namespace BizConnect.Notification.Infrastructure.Persistence;
 
-public sealed class NotificationDbContext(DbContextOptions<NotificationDbContext> options) : DbContext(options)
+public class NotificationDbContext : DbContext
 {
+    /// <summary>Platform-wide tables: always in public (schema-qualified). Notifications, their recipients and delivery
+    /// attempts are association data: in the association's schema when storage is isolated; notifications without an
+    /// association (platform e-mail, platform announcements) stay in public.</summary>
+    public static readonly Type[] SharedEntities =
+    [
+        typeof(NotificationTopic), typeof(NotificationTemplate), typeof(NotificationTemplateVersion), typeof(NotificationPreference),
+        typeof(DeviceToken), typeof(NotificationProvider), typeof(EmailConfiguration), typeof(FcmConfiguration), typeof(OutboxMessage)
+    ];
+
+    public NotificationDbContext(DbContextOptions<NotificationDbContext> options) : base(options) { }
+    protected NotificationDbContext(DbContextOptions options) : base(options) { }
+
     public DbSet<NotificationTopic> NotificationTopics => Set<NotificationTopic>();
     public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();
     public DbSet<NotificationTemplateVersion> NotificationTemplateVersions => Set<NotificationTemplateVersion>();
@@ -25,6 +37,11 @@ public sealed class NotificationDbContext(DbContextOptions<NotificationDbContext
     {
         base.OnModelCreating(modelBuilder);
         NotificationModel.Configure(modelBuilder);
+        foreach (var type in SharedEntities)
+        {
+            var entity = modelBuilder.Entity(type);
+            entity.ToTable(entity.Metadata.GetTableName()!, "public");
+        }
         foreach (var entity in modelBuilder.Model.GetEntityTypes())
             foreach (var property in entity.GetProperties())
             {
@@ -63,3 +80,13 @@ public sealed class NotificationDbContext(DbContextOptions<NotificationDbContext
     }
 }
 
+/// <summary>Builds and upgrades an association schema: the same model, with the platform-wide tables excluded from its
+/// migrations (they stay in public and association tables reference them there). Never used to serve requests.</summary>
+public sealed class NotificationAssociationDbContext(DbContextOptions<NotificationAssociationDbContext> options) : NotificationDbContext(options)
+{
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        foreach (var type in SharedEntities) modelBuilder.Entity(type).Metadata.SetIsTableExcludedFromMigrations(true);
+    }
+}

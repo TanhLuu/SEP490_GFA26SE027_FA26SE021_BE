@@ -9,6 +9,7 @@ from uuid import UUID
 
 from sqlalchemy import select, text, func, case
 
+from app.db.tenancy import across_associations
 from app.db.base import utc_now
 from app.models import AiExecution, AiModel, AiProvider, AiTokenBudgetReservation, AiTokenUsagePeriod
 from app.models.entitlement import AiEntitlementProjection
@@ -191,7 +192,7 @@ class TokenBudget:
 
     async def statistics(self):
         async with self.database.sessions() as session:
-            return await self._statistics(session)
+            return merge_statistics(await across_associations(session, lambda: self._statistics(session), include_public=False))
 
     async def _statistics(self, session, tenant=None):
         # Execution tokens describe the final recorded provider result. Unknown failed
@@ -226,3 +227,32 @@ class TokenBudget:
             truncated=r[4], failed=r[5], input_tokens=r[6], output_tokens=r[7], average_latency_ms=round(float(r[8])),
             provider_attempts=r[9]) for r in measurements]
         return {"models": models, "accounted_tokens_all_time": accounted, 'capabilities': capabilities}
+
+
+MODEL_TOTALS = ("requests", "succeeded", "failed", "input_tokens", "output_tokens", "total_tokens")
+CAPABILITY_TOTALS = ("requests", "cache_hits", "evidence_answers", "truncated", "failed", "input_tokens", "output_tokens", "provider_attempts")
+
+
+def merge_statistics(parts):
+    """Adds per-association statistics (same shape as TokenBudget._statistics); latency is request-weighted."""
+    if len(parts) == 1:
+        return parts[0]
+    models, capabilities, accounted = {}, {}, 0
+    for part in parts:
+        accounted += part["accounted_tokens_all_time"]
+        for row in part["models"]:
+            into = models.setdefault((row["provider_code"], row["model_code"]), {**row, **{k: 0 for k in MODEL_TOTALS}})
+            for key in MODEL_TOTALS:
+                into[key] += row[key]
+        for row in part["capabilities"]:
+            into = capabilities.setdefault(row["capability"], {**row, **{k: 0 for k in CAPABILITY_TOTALS}, "latency_total": 0})
+            for key in CAPABILITY_TOTALS:
+                into[key] += row[key]
+            into["latency_total"] += row["average_latency_ms"] * row["requests"]
+    merged = []
+    for key in sorted(capabilities):
+        row = capabilities[key]
+        latency = row.pop("latency_total")
+        row["average_latency_ms"] = round(latency / row["requests"]) if row["requests"] else 0
+        merged.append(row)
+    return {"models": [models[key] for key in sorted(models)], "accounted_tokens_all_time": accounted, "capabilities": merged}

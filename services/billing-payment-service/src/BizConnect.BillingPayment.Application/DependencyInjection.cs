@@ -19,6 +19,8 @@ public static class DependencyInjection
         services.AddScoped<BizConnect.BillingPayment.Application.Payments.PaymentService>();
         services.AddScoped<BizConnect.BillingPayment.Application.Finance.ReceiptService>();
         services.AddScoped<BizConnect.BillingPayment.Application.Finance.FinancialHistoryService>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Finance.PaymentAdministrationService>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Finance.AssociationPaymentReconciliation>();
         services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
         services.AddTransient(typeof(MediatR.IPipelineBehavior<,>), typeof(Payments.TenantActivityBehavior<,>));
         return services;

@@ -33,9 +33,9 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         Assert.Equal(13, fixture.Migrations.Length);
         Assert.Equal(fixture.Migrations, await db.Database.GetAppliedMigrationsAsync());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
-        var tables = (await fixture.Query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '__EFMigrationsHistory' ORDER BY tablename")).Select(r => r[0]).ToArray();
+        var tables = (await fixture.Query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('__EFMigrationsHistory', 'community_tenant_schemas') ORDER BY tablename")).Select(r => r[0]).ToArray();
         Assert.Equal(27, tables.Length);
-        Assert.Equal("197", (await fixture.Query("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name <> '__EFMigrationsHistory'"))[0][0]);
+        Assert.Equal("197", (await fixture.Query("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name NOT IN ('__EFMigrationsHistory', 'community_tenant_schemas')"))[0][0]);
         Assert.Equal(db.Model.GetEntityTypes().Select(e => e.GetTableName()!).Order(), tables);
         var keys = await fixture.Query("""
             SELECT c.conname, n.nspname, s.relname, nt.nspname, t.relname, c.confdeltype::text

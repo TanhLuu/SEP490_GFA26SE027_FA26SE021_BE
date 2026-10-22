@@ -44,7 +44,8 @@ public async Task Migration_creates_exact_schema_and_physical_constraints()
             JOIN pg_class p ON p.oid = c.confrelid JOIN pg_namespace pn ON pn.oid = p.relnamespace
             WHERE c.contype = 'f' AND n.nspname = current_schema()
             """).ToListAsync();
-    Assert.Equal(20, fks.Count);
+    // Exactly the model's relationships; HasPendingModelChanges above guarantees the migration matches it.
+    Assert.Equal(db.Model.GetEntityTypes().Sum(t => t.GetDeclaredForeignKeys().Count()), fks.Count);
     Assert.All(fks, fk =>
     {
         Assert.Equal(fixture.Schema, fk.PrincipalSchema);
@@ -79,32 +80,36 @@ public async Task Migration_creates_exact_schema_and_physical_constraints()
 
     private static async Task VerifyUpgradeAndConflictGuard()
     {
-        var isolated = new PostgresFixture();
+        // RetireEventAiPlanningPermission cannot be reverted (restore the reviewed backup instead),
+        // so the upgrade path starts from an empty schema at the first migration rather than downgrading.
+        var isolated = PostgresFixture.Unmigrated();
         await isolated.InitializeAsync();
         try
         {
             await using var db = isolated.CreateContext();
-            await new AuthorizationSeeder(db, TimeProvider.System).SeedAsync();
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync("20260930083758_InitialIamSchema");
-            var business = await db.Roles.SingleAsync(r => r.Code == "BUSINESS_OWNER");
-            Assert.Equal(8, await db.RolePermissions.CountAsync(p => p.RoleId == business.RoleId));
+            // The current model has columns the first schema lacks, so the old-schema rows are written as SQL.
             var account = TestData.Account(); var custom = TestData.Role();
-            db.Accounts.Add(account); db.Roles.Add(custom);
             var first = TestData.Assignment(account.AccountId, custom.RoleId);
             var second = TestData.Assignment(account.AccountId, custom.RoleId);
-            db.AccountRoleAssignments.AddRange(first, second);
-            await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlInterpolatedAsync($@"INSERT INTO account (account_id, email, display_name, status, creation_source, status_changed_at, created_at, updated_at)
+                VALUES ({account.AccountId}, {account.Email}, {account.DisplayName}, {account.Status.ToString()}, {account.CreationSource.ToString()}, {account.StatusChangedAt}, {account.CreatedAt}, {account.UpdatedAt})");
+            await db.Database.ExecuteSqlInterpolatedAsync($@"INSERT INTO role (role_id, code, name, role_type, owner_scope_type, owner_scope_id, status, created_at, updated_at)
+                VALUES ({custom.RoleId}, {custom.Code}, {custom.Name}, {custom.RoleType.ToString()}, {custom.OwnerScopeType.ToString()}, {custom.OwnerScopeId}, {custom.Status.ToString()}, {custom.CreatedAt}, {custom.UpdatedAt})");
+            foreach (var assignment in new[] { first, second })
+                await db.Database.ExecuteSqlInterpolatedAsync($@"INSERT INTO account_role_assignment (assignment_id, account_id, role_id, target_scope_type, target_scope_id, status, grant_source_type, effective_from, created_at)
+                    VALUES ({assignment.AssignmentId}, {assignment.AccountId}, {assignment.RoleId}, {assignment.TargetScopeType.ToString()}, {assignment.TargetScopeId}, {assignment.Status.ToString()}, {assignment.GrantSourceType.ToString()}, {assignment.EffectiveFrom}, {assignment.CreatedAt})");
             var blocked = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync());
             Assert.Equal("P0001", blocked.SqlState);
             Assert.Single(await db.Database.GetAppliedMigrationsAsync());
             Assert.Equal(2, await db.AccountRoleAssignments.CountAsync(a => a.AccountId == account.AccountId && a.Status == RoleAssignmentStatus.ACTIVE));
             // Explicit fixture-only reconciliation preserves both rows; real migration must never select this winner.
-            second.Status = RoleAssignmentStatus.REVOKED; second.RevokedAt = TestData.Now;
-            await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE account_role_assignment SET status = 'REVOKED', revoked_at = {TestData.Now} WHERE assignment_id = {second.AssignmentId}");
             await migrator.MigrateAsync();
             await new AuthorizationSeeder(db, TimeProvider.System).SeedAsync();
             Assert.Equal(db.Database.GetMigrations().Count(), (await db.Database.GetAppliedMigrationsAsync()).Count());
+            var business = await db.Roles.SingleAsync(r => r.Code == "BUSINESS_OWNER");
             Assert.Equal(3, await db.RolePermissions.CountAsync(p => p.RoleId == business.RoleId));
             Assert.Equal(2, await db.AccountRoleAssignments.CountAsync(a => a.AccountId == account.AccountId));
             Assert.False(db.Database.HasPendingModelChanges());

@@ -10,7 +10,8 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 namespace BizConnect.CompanyMembership.Infrastructure.Business;
-public sealed class NotificationMembershipInvitationClient(HttpClient client, IConfiguration config, IHostEnvironment environment) : IMembershipInvitationEmail, IDisposable
+public sealed class NotificationMembershipInvitationClient(HttpClient client, IConfiguration config, IHostEnvironment environment,
+    Delivery.NotificationBrokerPublisher? broker = null) : IMembershipInvitationEmail, IDisposable
 {
     public async Task SendAsync(MembershipInvitation invitation, Company company, IReadOnlyList<CompanyOwnerRecipient> owners, CancellationToken ct)
     {
@@ -29,6 +30,13 @@ public sealed class NotificationMembershipInvitationClient(HttpClient client, IC
         {
             var bytes = SHA256.HashData(Encoding.UTF8.GetBytes($"membership-email:{invitation.InvitationId:D}:{owner.AccountId:D}"));
             var requestId = new Guid(bytes.AsSpan(0, 16));
+            if (broker is not null && await broker.TryPublishAsync(requestId, invitation.TenantId, "COMPANY_EMAIL", new {
+                requestId, templateCode = "MEMBERSHIP_INVITATION", recipientAccountId = owner.AccountId,
+                recipientEmail = owner.Email, recipientDisplayName = owner.DisplayName,
+                correlationId = invitation.InvitationId.ToString("D"), templateVariables = new[] {
+                    new { name = "displayName", value = owner.DisplayName }, new { name = "companyName", value = company.DisplayName },
+                    new { name = "actionUrl", value = new Uri(web, "business/membership-invitations").AbsoluteUri } }
+            }, ct)) continue;
             try
             {
                 using var channel = GrpcChannel.ForAddress(uri, new GrpcChannelOptions { HttpClient = client, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(client.MaxResponseContentBufferSize, 1048576) });

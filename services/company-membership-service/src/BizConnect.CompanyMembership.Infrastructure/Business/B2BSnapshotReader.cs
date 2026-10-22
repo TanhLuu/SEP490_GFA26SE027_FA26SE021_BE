@@ -4,9 +4,10 @@ using BizConnect.CompanyMembership.Application.Features.B2B;
 using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using BizConnect.Tenancy;
 namespace BizConnect.CompanyMembership.Infrastructure.Business;
 // Read-only owner snapshot. Profile children share Company.Version; memberships retain their own versions.
-public sealed class B2BSnapshotReader(CompanyMembershipDbContext db) : IB2BSnapshotReader
+public sealed class B2BSnapshotReader(CompanyMembershipDbContext db, TenantFanOut? associations = null) : IB2BSnapshotReader
 {
     public async Task<IReadOnlyList<B2BCompanySnapshot>> PageAsync(Guid? after, int size, CancellationToken ct)
     {
@@ -21,7 +22,11 @@ public sealed class B2BSnapshotReader(CompanyMembershipDbContext db) : IB2BSnaps
         var rows = await companies.ToArrayAsync(ct); var ids = rows.Select(x => x.CompanyId).ToArray();
         var industries = await (from link in db.CompanyIndustrys.AsNoTracking() join i in db.Industries.AsNoTracking() on link.IndustryId equals i.IndustryId
             where ids.Contains(link.CompanyId) orderby link.CompanyId, i.IndustryId select new { link.CompanyId, Item = new B2BIndustry(i.IndustryId, i.Name) }).Take(10001).ToArrayAsync(ct);
-        var memberships = await db.Memberships.AsNoTracking().Where(x => ids.Contains(x.CompanyId)).OrderBy(x => x.CompanyId).ThenBy(x => x.MembershipId).Take(100001).ToArrayAsync(ct);
+        // A company's memberships live with each of its associations.
+        async Task<IEnumerable<BizConnect.CompanyMembership.Domain.Entities.Membership>> MembershipsAsync(CancellationToken token) =>
+            await db.Memberships.AsNoTracking().Where(x => ids.Contains(x.CompanyId)).OrderBy(x => x.CompanyId).ThenBy(x => x.MembershipId).Take(100001).ToArrayAsync(token);
+        var memberships = (associations is null ? [.. await MembershipsAsync(ct)] : await associations.CollectAsync(MembershipsAsync, ct))
+            .OrderBy(x => x.CompanyId.ToString("D"), StringComparer.Ordinal).ThenBy(x => x.MembershipId.ToString("D"), StringComparer.Ordinal).ToArray();
         if (industries.Length > 10000 || memberships.Length > 100000) throw new BusinessException(503, "B2B_SNAPSHOT_TOO_LARGE");
         var result = rows.Select(c =>
         {

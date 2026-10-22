@@ -94,6 +94,8 @@ public sealed class BusinessApi : IAsyncDisposable
         factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Development");
+            // Tests own their storage mode: a developer's user-secrets (e.g. TenantSchemas:Mode=Isolated) must not leak in.
+            builder.UseSetting("TenantSchemas:Mode", "Shared");
             if (settings is not null) foreach (var x in settings) builder.UseSetting(x.Key,x.Value);
             builder.UseSetting("ConnectionStrings:DefaultConnection", connection);
             builder.ConfigureLogging(logs => logs.ClearProviders());
@@ -128,7 +130,7 @@ public sealed class BusinessApi : IAsyncDisposable
         if (input is not null) request.Content = JsonContent.Create(input, options: Json);
         using var response = await Client.SendAsync(request);
         var body = await response.Content.ReadAsStringAsync();
-        Xunit.Assert.Equal(status, response.StatusCode);
+        Xunit.Assert.True(response.StatusCode == status, $"{method} {path}: expected {status}, got {response.StatusCode}: {body}");
         return body;
     }
     public async Task<T> GetAsync<T>(string path, string? token = null) =>

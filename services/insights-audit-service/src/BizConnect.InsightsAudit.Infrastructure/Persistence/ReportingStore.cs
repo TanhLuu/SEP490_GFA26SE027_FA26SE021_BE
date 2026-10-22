@@ -94,6 +94,7 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
         ReportingRules.Require(f.Policy is null || f.Policy.Version.Length is >0 and <=64 && f.Policy.WindowDays is >=1 and <=366 && medium<=low && f.Policy.ContributionsJson.Length<=16384,"AI_RISK_CONTRACT_INVALID");
         ReportingRules.Require(f.Score is null ? f.RiskLevel == "UNKNOWN" : f.Score>=low?f.RiskLevel=="LOW":f.Score>=medium?f.RiskLevel=="MEDIUM":f.RiskLevel=="HIGH","AI_RISK_CONTRACT_INVALID");
         ReportingRules.Require(f.RiskLevel is "LOW" or "MEDIUM" or "HIGH" or "UNKNOWN");
+        ReportingRules.Require(EngagementMlRules.Valid(f.RiskProbability, f.MlModelVersion, f.MlStatus), "AI_ML_CONTRACT_INVALID");
         ReportingRules.Require(f.ExplanationSummary is null || f.ExplanationSummary.Length<=3000);
         ReportingRules.Require(f.SourceCalculatedAt.Offset==TimeSpan.Zero && f.SourceCalculatedAt<=Now.AddSeconds(30));
         ReportingRules.Require(f.Renewal is null || f.Renewal.Status is "ACTIVE" or "EXPIRING" or "EXPIRED" or "NONE", "SOURCE_CONTRACT_INVALID", 503);
@@ -102,13 +103,14 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
         var row=await db.EngagementRisks.SingleOrDefaultAsync(x=>x.TenantId==f.TenantId && x.CompanyId==f.CompanyId,ct);
         bool Pending(EngagementRiskProjection r)=>r.RiskLevel=="HIGH" && r.HighRiskNotifiedAt is null;
         if(row is not null && row.SourceCalculatedAt>f.SourceCalculatedAt){await tx.CommitAsync(ct);return new("STALE",Pending(row));}
-        if(row is not null && row.SourceCalculatedAt==f.SourceCalculatedAt){ReportingRules.Require(row.Score==f.Score && row.RiskLevel==f.RiskLevel && row.MembershipId==f.MembershipId && row.ExplanationSummary==f.ExplanationSummary,"RISK_REPLAY_CONFLICT",409);await tx.CommitAsync(ct);return new("REPLAY",Pending(row));}
+        if(row is not null && row.SourceCalculatedAt==f.SourceCalculatedAt){ReportingRules.Require(row.Score==f.Score && row.RiskLevel==f.RiskLevel && row.MembershipId==f.MembershipId && row.ExplanationSummary==f.ExplanationSummary && row.RiskProbability==f.RiskProbability && row.MlModelVersion==f.MlModelVersion && row.MlStatus==f.MlStatus,"RISK_REPLAY_CONFLICT",409);await tx.CommitAsync(ct);return new("REPLAY",Pending(row));}
         if(row is null){row=new(){EngagementRiskProjectionId=ReportingRules.StableId($"risk:{f.TenantId}:{f.CompanyId}"),TenantId=f.TenantId,CompanyId=f.CompanyId};db.EngagementRisks.Add(row);}
         // Staying HIGH keeps the earlier notice; leaving HIGH re-arms it for the next time the member becomes HIGH.
         if(f.RiskLevel!="HIGH")row.HighRiskNotifiedAt=null;
         row.MembershipId=f.MembershipId;row.Score=f.Score;row.RiskLevel=f.RiskLevel;row.ExplanationSummary=f.ExplanationSummary;row.SourceCalculatedAt=f.SourceCalculatedAt;row.UpdatedAt=Now;
         row.AvailablePoints=f.Policy?.AvailablePoints??100;row.RenewalStatus=f.Renewal?.Status??"NONE";row.MembershipEndsAt=f.Renewal?.EndsAt;row.Renewed=f.Renewal?.Renewed??false;
         row.PolicyVersion=f.Policy?.Version;row.WindowDays=f.Policy?.WindowDays;row.ContributionsJson=f.Policy?.ContributionsJson;
+        row.RiskProbability=f.RiskProbability;row.MlModelVersion=f.MlModelVersion;row.MlStatus=f.MlStatus;
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new("APPLIED",Pending(row));
     }
     public async Task MarkHighRiskNotifiedAsync(Guid tenant,Guid company,DateTimeOffset sourceCalculatedAt,CancellationToken ct)

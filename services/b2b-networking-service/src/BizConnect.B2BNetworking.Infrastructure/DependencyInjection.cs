@@ -1,4 +1,5 @@
 using BizConnect.Caching;
+using BizConnect.Tenancy;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
 using BizConnect.B2BNetworking.Application;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,9 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         if (new NpgsqlConnectionStringBuilder(connectionString).Database != "b2b_networking_db")
             throw new InvalidOperationException("B2B must use its exclusively owned b2b_networking_db.");
-        services.AddDbContext<B2BNetworkingDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp));
+        services.AddTenantSession();
+        services.AddDbContext<B2BNetworkingDbContext>((sp, options) =>
+            options.UseNpgsql(connectionString).WithRedisInvalidation(sp).UseTenantSession(sp));
         services.AddSingleton<IClock, SystemClock>();
         var retryCooldown = configuration.GetValue<int?>("Networking:RetryCooldownSeconds") ?? 86400;
         if (retryCooldown is < 1 or > 604800) throw new InvalidOperationException("Networking retry cooldown must be between 1 and 604800 seconds.");
@@ -34,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IIntegrationEventProcessor, IntegrationEventProcessor>();
         services.AddScoped<ICompanyDirectoryRepository, CompanyDirectoryRepository>();
         services.AddScoped<IOutboxRepository, OutboxRepository>();
+        services.AddScoped<Application.Catalog.ICompanyCatalogStore, CompanyCatalogStore>();
         services.AddScoped<Application.BusinessNeeds.IBusinessNeedRepository, BusinessNeedRepository>();
         services.AddScoped<Application.BusinessNeeds.IMeasurementUnitRepository, MeasurementUnitRepository>();
         services.AddScoped<Application.BusinessNeeds.IBusinessPostPolicyRepository, BusinessPostPolicyRepository>();

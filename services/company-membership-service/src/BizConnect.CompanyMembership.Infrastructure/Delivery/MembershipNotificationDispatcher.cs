@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using BizConnect.Tenancy;
 
 namespace BizConnect.CompanyMembership.Infrastructure.Delivery;
 
@@ -27,7 +28,7 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             message = await db.OutboxMessages.FromSqlInterpolated($"""
-                SELECT * FROM "OutboxMessage" WHERE event_type = ANY({types})
+                SELECT * FROM public."OutboxMessage" WHERE event_type = ANY({types})
                 AND (status = 'PENDING' OR (status = 'FAILED' AND next_attempt_at <= {now}))
                 AND (lease_until IS NULL OR lease_until <= {now})
                 ORDER BY occurred_at, event_id LIMIT 1 FOR UPDATE SKIP LOCKED
@@ -38,10 +39,15 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
         }
         var claim = message.ClaimToken;
         string? error = null; var terminal = false;
-        try { await DeliverAsync(message, ct); }
+        try
+        {
+            // Membership facts belong to one association (tenantId in the payload); company status facts are platform-wide.
+            using (TenantData.ForMessage(message.Payload)) await DeliverAsync(message, ct);
+        }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (BusinessException failure) { error = failure.Code; terminal = failure.Status == 400; }
         catch (JsonException) { error = "INVALID_MEMBERSHIP_NOTIFICATION_FACT"; terminal = true; }
+        catch (NotificationBrokerUnavailableException) { error = "NOTIFICATION_BROKER_UNAVAILABLE"; }
         catch (Exception) { error = "MEMBERSHIP_NOTIFICATION_FAILED"; }
         var doneAt = clock.GetUtcNow();
         var rows = db.OutboxMessages.Where(x => x.EventId == message.EventId && x.ClaimToken == claim && x.LeaseUntil > doneAt);
@@ -53,7 +59,7 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
         else
         {
             // Bounded backoff: after 10 failures the fact stays FAILED for operator inspection.
-            DateTimeOffset? next = terminal || message.RetryCount >= 9 ? null
+            DateTimeOffset? next = terminal || message.RetryCount >= 9 && error != "NOTIFICATION_BROKER_UNAVAILABLE" ? null
                 : doneAt.AddSeconds(Math.Min(900, 5 * Math.Pow(2, Math.Min(message.RetryCount, 8))));
             await rows.ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, OutboxStatus.FAILED)
                 .SetProperty(x => x.RetryCount, x => x.RetryCount + 1).SetProperty(x => x.LastError, error)
@@ -146,6 +152,11 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
             case MembershipNotifications.RenewalDue when membership is not null && fact.EndsAt is { } endsAt:
                 // Skip if the term was already extended (paid renewal) or the membership is no longer active.
                 if (membership.Status != MembershipStatus.ACTIVE || membership.EndsAt != endsAt) return;
+                var reminderPolicy = await db.MembershipReminderPolicies.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == membership.TenantId, ct);
+                var activeDays = reminderPolicy?.DaysBefore ?? MembershipReminderService.DefaultDaysBefore;
+                // Disabling/changing the policy also stops not-yet-delivered reminders
+                // queued under an old threshold. Already delivered mail is not resent.
+                if (!activeDays.Any(day => MembershipNotifications.RenewalReminder(membership, TimeSpan.FromDays(day), clock.GetUtcNow()).EventId == message.EventId)) return;
                 (topic, title, objectType, objectId) = ("MEMBERSHIP_RENEWAL_DUE", "Gói hội viên sắp hết hạn", "MEMBERSHIP", membership.MembershipId);
                 body = $"Gói hội viên của {company.DisplayName} sẽ hết hạn lúc {MembershipNotifications.Display(endsAt)}. Gia hạn trước hạn để không gián đoạn quyền hội viên.";
                 break;
@@ -174,13 +185,15 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
     private static string Clip(string value, int max) => value.Length <= max ? value : value[..max] + "…";
 }
 
-/// <summary>Queues renewal reminders (7 days and 1 day before a paid term ends). Idempotent per term and threshold.</summary>
+/// <summary>Queues each association's configured reminders. Idempotent per term and threshold.</summary>
 public sealed class MembershipRenewalReminderScanner(CompanyMembershipDbContext db, TimeProvider clock)
 {
     public async Task<int> ScanAsync(CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        var horizon = now + MembershipNotifications.RenewalReminders.Max();
+        var policies = await db.MembershipReminderPolicies.AsNoTracking().ToDictionaryAsync(x => x.TenantId, x => x.DaysBefore, ct);
+        var days = policies.Values.SelectMany(x => x).Concat(MembershipReminderService.DefaultDaysBefore).ToArray();
+        var horizon = now.AddDays(days.Max());
         var due = await db.Memberships.AsNoTracking()
             .Where(x => x.Status == MembershipStatus.ACTIVE && x.EndsAt != null && x.EndsAt > now && x.EndsAt <= horizon)
             .OrderBy(x => x.EndsAt).Take(500).ToListAsync(ct);
@@ -188,10 +201,13 @@ public sealed class MembershipRenewalReminderScanner(CompanyMembershipDbContext 
         foreach (var member in due)
         {
             // Only the narrowest threshold reached is queued; a wider one that was missed is not back-filled.
-            var threshold = MembershipNotifications.RenewalReminders.Where(t => member.EndsAt!.Value - now <= t).Min();
+            var configured = policies.GetValueOrDefault(member.TenantId) ?? MembershipReminderService.DefaultDaysBefore;
+            var reached = configured.Where(day => member.EndsAt!.Value - now <= TimeSpan.FromDays(day)).ToArray();
+            if (reached.Length == 0) continue;
+            var threshold = TimeSpan.FromDays(reached.Min());
             var fact = MembershipNotifications.RenewalReminder(member, threshold, now);
             queued += await db.Database.ExecuteSqlInterpolatedAsync($"""
-                    INSERT INTO "OutboxMessage" (event_id, event_type, aggregate_type, aggregate_id, payload_version, payload, occurred_at, status, retry_count)
+                    INSERT INTO public."OutboxMessage" (event_id, event_type, aggregate_type, aggregate_id, payload_version, payload, occurred_at, status, retry_count)
                     VALUES ({fact.EventId}, {fact.EventType}, {fact.AggregateType}, {fact.AggregateId}, 1, CAST({fact.Payload} AS jsonb), {now}, 'PENDING', 0)
                     ON CONFLICT (event_id) DO NOTHING
                     """, ct);
@@ -200,13 +216,13 @@ public sealed class MembershipRenewalReminderScanner(CompanyMembershipDbContext 
     }
 }
 
-public sealed class MembershipNotificationWorker(IServiceScopeFactory scopes, IConfiguration configuration,
+public sealed class MembershipNotificationWorker(IServiceScopeFactory scopes, IConfiguration configuration, TenantWorkScopes tenants,
     ILogger<MembershipNotificationWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // Runs only when the Company → Notification producer edge is configured (local bootstrap sets it).
-        if (string.IsNullOrWhiteSpace(configuration["NotificationMembership:BaseUrl"]) ||
+        if (string.IsNullOrWhiteSpace(configuration["NotificationMembership:BaseUrl"]) && !configuration.GetValue("NotificationBroker:Enabled",false) ||
             !configuration.GetValue("NotificationMembership:InAppEnabled", true)) return;
         var lastScan = DateTimeOffset.MinValue;
         while (!stoppingToken.IsCancellationRequested)
@@ -215,8 +231,12 @@ public sealed class MembershipNotificationWorker(IServiceScopeFactory scopes, IC
             {
                 if (DateTimeOffset.UtcNow - lastScan >= TimeSpan.FromMinutes(30))
                 {
-                    await using var scanScope = scopes.CreateAsyncScope();
-                    await scanScope.ServiceProvider.GetRequiredService<MembershipRenewalReminderScanner>().ScanAsync(stoppingToken);
+                    // Memberships live with each association: scan every association; reminders go to the shared outbox.
+                    await tenants.ForEachAsync(async _ =>
+                    {
+                        await using var scanScope = scopes.CreateAsyncScope();
+                        await scanScope.ServiceProvider.GetRequiredService<MembershipRenewalReminderScanner>().ScanAsync(stoppingToken);
+                    }, () => logger.LogWarning("Renewal reminder scan failed for one association; the next scan retries."), stoppingToken);
                     lastScan = DateTimeOffset.UtcNow;
                 }
                 for (var i = 0; i < 20; i++)

@@ -5,11 +5,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using BizConnect.Tenancy;
 
 namespace BizConnect.CompanyMembership.Infrastructure.Business;
 
 /// <summary>Refresh public owner projections, including revoked/inactive memberships.</summary>
-public sealed class AiMembershipSyncWorker(IServiceScopeFactory scopes, IConfiguration config,
+public sealed class AiMembershipSyncWorker(IServiceScopeFactory scopes, TenantWorkScopes tenants, IConfiguration config,
     ILogger<AiMembershipSyncWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -19,31 +20,34 @@ public sealed class AiMembershipSyncWorker(IServiceScopeFactory scopes, IConfigu
         {
             try
             {
-                Guid? after = null;
-                while (!stoppingToken.IsCancellationRequested)
+                await tenants.ForEachAsync(async _ =>
                 {
-                    using var scope = scopes.CreateScope();
-                    var db = scope.ServiceProvider.GetRequiredService<CompanyMembershipDbContext>();
-                    var tenants = await db.Memberships.AsNoTracking().Select(x => x.TenantId).Distinct()
-                        .Where(x => after == null || x.CompareTo(after.Value) > 0).OrderBy(x => x).Take(50).ToArrayAsync(stoppingToken);
-                    if (tenants.Length == 0) break;
-                    foreach (var tenant in tenants)
+                    Guid? after = null;
+                    while (!stoppingToken.IsCancellationRequested)
                     {
-                        try
+                        using var scope = scopes.CreateScope();
+                        var db = scope.ServiceProvider.GetRequiredService<CompanyMembershipDbContext>();
+                        var tenants = await db.Memberships.AsNoTracking().Select(x => x.TenantId).Distinct()
+                            .Where(x => after == null || x.CompareTo(after.Value) > 0).OrderBy(x => x).Take(50).ToArrayAsync(stoppingToken);
+                        if (tenants.Length == 0) break;
+                        foreach (var tenant in tenants)
                         {
-                            int? page = 1;
-                            do
+                            try
                             {
-                                var result = await scope.ServiceProvider.GetRequiredService<AiContextSync>()
-                                    .RunAsync(tenant, page.Value, 50, 1, stoppingToken);
-                                page = result.NextPage;
-                            } while (page is not null && !stoppingToken.IsCancellationRequested);
+                                int? page = 1;
+                                do
+                                {
+                                    var result = await scope.ServiceProvider.GetRequiredService<AiContextSync>()
+                                        .RunAsync(tenant, page.Value, 50, 1, stoppingToken);
+                                    page = result.NextPage;
+                                } while (page is not null && !stoppingToken.IsCancellationRequested);
+                            }
+                            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { throw; }
+                            catch (Exception) { logger.LogWarning("AI public membership sync failed for tenant {TenantId}; next cycle retries.", tenant); }
                         }
-                        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { throw; }
-                        catch (Exception) { logger.LogWarning("AI public membership sync failed for tenant {TenantId}; next cycle retries.", tenant); }
+                        after = tenants[^1];
                     }
-                    after = tenants[^1];
-                }
+                }, () => logger.LogWarning("AiMembershipSyncWorker cycle failed for one association; the next cycle retries."), stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception) { logger.LogWarning("AI membership projection cycle unavailable; next cycle retries."); }

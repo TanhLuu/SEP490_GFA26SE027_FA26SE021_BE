@@ -17,13 +17,15 @@ from app.services.conversations import ConversationService
 from app.services.errors import ExecutionError, ErrorCode
 from app.services.grounded_assistant import create_grounded_assistant_service
 from app.services.maintenance import ProjectionMaintenance
-from advisory_helpers import configure_provider, rows_json
+from app.prompts.registry import PROMPTS
+from advisory_helpers import configure_provider, pin_retrieval_text, rows_json
 from conftest import migrate, test_database_url as database_url
 from controlled_provider import controlled_provider
 from service_tokens import ServiceTokens
 
 
-async def test_conversation_memory_persistence_and_isolation_workflow(tmp_path, caplog):
+async def test_conversation_memory_persistence_and_isolation_workflow(tmp_path, caplog, monkeypatch):
+    pin_retrieval_text(monkeypatch, "solar")
     url = database_url("conversations"); migrate(url, "downgrade", "base"); migrate(url)
     keys = ServiceTokens(tmp_path / "public.pem")
     settings = keys.settings(connection=url).model_copy(update={"allowed_service_subjects": keys.subject + ",other-service"})
@@ -33,7 +35,7 @@ async def test_conversation_memory_persistence_and_isolation_workflow(tmp_path, 
     headers = {"Authorization": "Bearer " + token, "X-Correlation-Id": "conversation-test"}
     async with app.router.lifespan_context(app):
         database = app.state.database
-        with controlled_provider("Conversation answer.", "synthetic-secret") as provider:
+        with controlled_provider("Đây là câu trả lời cho cuộc hội thoại.", "synthetic-secret") as provider:
             await configure_provider(database, provider, tenant, other)
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
                 async def post(path, body, status=200, extra=None):
@@ -53,11 +55,15 @@ async def test_conversation_memory_persistence_and_isolation_workflow(tmp_path, 
                     assert row.owner_service_subject == keys.subject and row.expires_at > utc_now()
                 context = dict(tenant_id=str(tenant), source_type="APPROVED", external_source_id="source", external_document_id="doc", source_version="v1", content="solar fresh RAG evidence")
                 for context_tenant, content in ((tenant, context["content"]), (other, "solar other-tenant RAG marker")):
-                    r = await client.put("/internal/ai/context/documents", headers=headers, json={**context, "tenant_id": str(context_tenant), "content": content})
+                    r = await client.put("/internal/ai/context/documents", headers={**headers, "Authorization": "Bearer " + keys.tenant_token(context_tenant)}, json={**context, "tenant_id": str(context_tenant), "content": content})
                     assert r.status_code == 200
                 turn = {**identity, "conversation_id": str(conversation_id), "retrieval_query": "solar", "user_message": "My temporary code is SAFE-9182."}
                 one = await post("/assistant/answer", turn, extra={"Idempotency-Key": "first"})
-                assert one["prompt_version"] == "v2" and one["history_message_count_used"] == 0
+                # The execution records the configured assistant prompt; the answer DTO reports the
+                # fixed "assistant.grounded.v3" contract version (answer_payload).
+                prompt = PROMPTS["assistant.grounded." + settings.assistant_prompt_version]
+                reported = PROMPTS["assistant.grounded.v3"].version
+                assert one["prompt_version"] == reported and one["history_message_count_used"] == 0
                 follow = await post("/assistant/answer", {**turn, "user_message": "What code did I give you?"})
                 assert follow["history_message_count_used"] == 2
                 messages = provider.calls[-1]["payload"]["messages"]
@@ -71,7 +77,7 @@ async def test_conversation_memory_persistence_and_isolation_workflow(tmp_path, 
                     assert rows[0].execution_id == rows[1].execution_id == UUID(one["execution_id"])
                     assert all(m.content_sha256 == hashlib.sha256(m.content.encode()).hexdigest() for m in rows)
                     assert all("CONTEXT" not in m.content and token not in m.content and '"choices"' not in m.content for m in rows)
-                    assert (await session.get(AiExecution, rows[0].execution_id)).prompt_version == "v2"
+                    assert (await session.get(AiExecution, rows[0].execution_id)).prompt_version == prompt.version
                 prior = len(provider.calls)
                 for override, extra in (({"tenant_id": str(other)}, {}), ({"external_actor_id": "actor-2"}, {}),
                     ({}, {"Authorization": "Bearer " + keys.token(changes={"sub":"other-service", "service":"other-service"})})):
@@ -83,7 +89,7 @@ async def test_conversation_memory_persistence_and_isolation_workflow(tmp_path, 
                 assert fresh["history_message_count_used"] == 0 and "SAFE-9182" not in json.dumps(provider.calls[-1])
                 stateless = {k:v for k,v in turn.items() if k not in {"conversation_id", "external_actor_id"}}
                 result = await post("/assistant/answer", stateless)
-                assert result["prompt_version"] == "v1" and len(provider.calls[-1]["payload"]["messages"]) == 3
+                assert result["prompt_version"] == reported and len(provider.calls[-1]["payload"]["messages"]) == 3
                 await post("/assistant/answer", {k:v for k,v in turn.items() if k != "external_actor_id"}, 400)
                 for _ in range(2):
                     assert not (await post(f"/conversations/{conversation_id}/deactivate", identity))["is_active"]
@@ -96,7 +102,8 @@ async def test_conversation_memory_persistence_and_isolation_workflow(tmp_path, 
                 assert turn["user_message"] not in caplog.text and provider.output not in caplog.text
 
 
-async def test_conversation_history_limits_idempotency_and_concurrency_workflow(tmp_path):
+async def test_conversation_history_limits_idempotency_and_concurrency_workflow(tmp_path, monkeypatch):
+    pin_retrieval_text(monkeypatch, "solar")
     url = database_url("conversation_limits"); migrate(url,"downgrade","base"); migrate(url)
     keys = ServiceTokens(tmp_path/"public.pem")
     settings = keys.settings(connection=url, AI_CONVERSATION_MESSAGE_MAX_CHARS=100,
@@ -105,7 +112,8 @@ async def test_conversation_history_limits_idempotency_and_concurrency_workflow(
     app = create_app(settings); tenant = uuid4()
     async with app.router.lifespan_context(app):
         database = app.state.database
-        with controlled_provider("answer", "provider-failure") as provider:
+        # Short Vietnamese answer: history-size limits below count it with the user turns.
+        with controlled_provider("Có ạ.", "provider-failure") as provider:
             await configure_provider(database, provider, tenant)
             from app.schemas.context import ContextIngestionRequest
             from app.services.context_ingestion import ContextIngestionService
@@ -142,11 +150,13 @@ async def test_conversation_history_limits_idempotency_and_concurrency_workflow(
             assert provider.calls[-1]["payload"]["messages"][2]["content"] == "còn 4"
             tiny = create_grounded_assistant_service(database, settings.model_copy(update={"conversation_history_max_chars": 1}))
             assert (await answer(request(),tiny)).history_message_count_used == 0
-            # Combined system/RAG/history/current-message character ceiling.
-            combined = create_grounded_assistant_service(database, settings.model_copy(update={"conversation_input_max_chars": 1024}))
+            # Combined system/RAG/history/current-message character ceiling: room for the
+            # configured system prompt plus a small RAG bundle, but not a large one.
+            ceiling = len(PROMPTS["assistant.grounded." + settings.assistant_prompt_version].instruction) + 600
+            combined = create_grounded_assistant_service(database, settings.model_copy(update={"conversation_input_max_chars": ceiling}))
             result = await answer(request(),combined)
-            assert sum(len(m["content"]) for m in provider.calls[-1]["payload"]["messages"]) <= 1024
-            # Real, valid 1024-character configuration with a larger fresh RAG
+            assert sum(len(m["content"]) for m in provider.calls[-1]["payload"]["messages"]) <= ceiling
+            # Same valid configuration with a larger fresh RAG
             # bundle fails before network work rather than silently dropping RAG.
             await ContextIngestionService(database,settings).ingest(ContextIngestionRequest(tenant_id=tenant,
                 source_type="APPROVED", external_source_id="s",external_document_id="d",source_version="v2",content="solar " + "reference "*140))
@@ -172,7 +182,7 @@ async def test_conversation_history_limits_idempotency_and_concurrency_workflow(
             provider.output="x"*101
             with pytest.raises(ExecutionError): await answer(request())
             assert len(await rows())==original
-            provider.output="answer"
+            provider.output="Có ạ."
             # DB writer failure rolls both messages and SUCCEEDED state back.
             from unittest.mock import patch
             original_flush = __import__('sqlalchemy.ext.asyncio',fromlist=['AsyncSession']).AsyncSession.flush
@@ -199,7 +209,8 @@ async def test_conversation_history_limits_idempotency_and_concurrency_workflow(
                         await asyncio.sleep(.01)
                 provider.mode="delay"; provider.delay_seconds=.07; provider.max_active=0
                 start=len(provider.calls); start_rows=len(await rows())
-                await asyncio.gather(answer(request(message="parallel-a")), answer(request(message="parallel-b"),second_service))
+                # Follow-up phrasing ("còn ...") is what makes a turn use the conversation history.
+                await asyncio.gather(answer(request(message="còn phần a")), answer(request(message="còn phần b"),second_service))
                 assert provider.max_active==1 and len(await rows())==start_rows+4
                 assert len(provider.calls[start+1]["payload"]["messages"]) >= 5
                 other = await conversations.create(tenant, keys.subject,"actor")

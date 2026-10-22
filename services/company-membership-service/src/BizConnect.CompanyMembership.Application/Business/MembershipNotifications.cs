@@ -30,9 +30,6 @@ public static class MembershipNotifications
         Payload = JsonSerializer.Serialize(new { company.CompanyId, Status = company.Status.ToString(), Reason = company.StatusReason }, Json)
     };
 
-    /// <summary>Reminder thresholds before a paid term ends.</summary>
-    public static readonly TimeSpan[] RenewalReminders = [TimeSpan.FromDays(7), TimeSpan.FromDays(1)];
-
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
 

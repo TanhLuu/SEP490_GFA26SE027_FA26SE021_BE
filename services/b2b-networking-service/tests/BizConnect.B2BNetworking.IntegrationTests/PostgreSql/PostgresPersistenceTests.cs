@@ -363,6 +363,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
                 using var meeting = await a.PostAsJsonAsync($"{Root(w.A)}/connections/{w.Connection.ConnectionId}/meetings", new
                 {
                     title = "Verification meeting",
+                    tenantId = w.Tenant,
                     meetingType = "OFFLINE",
                     locationText = "Test room",
                     startsAt = Now.AddDays(1),

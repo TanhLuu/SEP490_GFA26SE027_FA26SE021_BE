@@ -13,7 +13,8 @@ public sealed class BusinessPostTests
     [InlineData("SELL")]
     public async Task OnlyTheBusinessOwnerMayPublishAndChangeItsPost(string direction)
     {
-        await using var f = new FoundationFactory(); await f.InitializeAsync();
+        var benefits = new RecordingMemberBenefits();
+        await using var f = new FoundationFactory(memberBenefits: benefits); await f.InitializeAsync();
         var tenant = Guid.NewGuid(); var a = Guid.NewGuid(); var b = Guid.NewGuid();
         foreach (var id in new[] { a, b }) { await f.SendAsync(FoundationFactory.Company(id)); await f.SendAsync(FoundationFactory.Membership(tenant, id)); }
         using var owner = Client(a); using var other = Client(b); using var admin = Client(a, "ASSOCIATION_ADMIN");
@@ -27,6 +28,10 @@ public sealed class BusinessPostTests
         var publish = root + $"/{post.BusinessNeedId}/activate";
         Assert.Equal(HttpStatusCode.Forbidden, (await other.PostAsJsonAsync(publish, new BusinessNeedVersionInput(post.Version))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await owner.PostAsJsonAsync(publish, new BusinessNeedVersionInput(post.Version))).StatusCode);
+        var reservation = Assert.Single(benefits.Consumed);
+        Assert.Equal(tenant, reservation.TenantId); Assert.Equal(a, reservation.CompanyId);
+        Assert.Equal("B2B_ACTIVE_BUSINESS_NEED", reservation.BenefitCode); Assert.Equal(1, reservation.Quantity);
+        Assert.Empty(benefits.Released);
         var visible = await other.GetFromJsonAsync<PagedResult<BusinessNeedView>>($"/api/tenants/{tenant}/b2b/needs");
         Assert.Contains(visible!.Items, x => x.BusinessNeedId == post.BusinessNeedId);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsJsonAsync($"/api/tenants/{tenant}/b2b/opportunities", new {})).StatusCode);

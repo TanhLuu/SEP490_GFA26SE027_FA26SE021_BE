@@ -18,6 +18,8 @@ public sealed class HttpBoundaryTests(DatabaseFixture f)
         public bool Allowed=true;public bool Offline;public int Calls;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
         {
+            if(request.Content?.Headers.ContentType?.MediaType=="application/grpc")
+                return Task.FromResult(Reconciliation.Wire.Rpc(code:Grpc.Core.StatusCode.Unimplemented));
             Calls++;if(Offline)throw new HttpRequestException("Dependency unavailable.");
             Assert.NotNull(request.Headers.Authorization);Assert.True(request.Headers.Contains("X-Correlation-Id"));
             object data=request.RequestUri!.AbsolutePath.EndsWith("/me",StringComparison.Ordinal)?new{accountId=account,status="ACTIVE",emailVerifiedAt=DateTimeOffset.UtcNow}:
@@ -26,7 +28,9 @@ public sealed class HttpBoundaryTests(DatabaseFixture f)
         }
     }
     private WebApplicationFactory<Program> Factory(string environment,Dictionary<string,string?>? extra=null,LiveIam? iam=null)=>new WebApplicationFactory<Program>().WithWebHostBuilder(b=>{
-        b.UseEnvironment(environment);var settings=new Dictionary<string,string?>{{"ConnectionStrings:DefaultConnection",f.Connection},{"Exports:WorkerEnabled","false"},{"Exports:Root",f.Root}};
+        b.UseEnvironment(environment);var settings=new Dictionary<string,string?>{{"ConnectionStrings:DefaultConnection",f.Connection},{"TenantSchemas:Mode","Shared"},{"Exports:WorkerEnabled","false"},{"Exports:Root",f.Root},
+            {"EngagementAutomation:Enabled","false"},{"OwnerSync:Schedule:Enabled","false"},
+            {"OwnerSync:iam-service:BaseUrl",null},{"OwnerSync:platform-tenant-service:BaseUrl",null}};
         if(extra is not null)foreach(var value in extra)settings[value.Key]=value.Value;
         foreach(var setting in settings)b.UseSetting(setting.Key,setting.Value);
         b.ConfigureAppConfiguration((_,c)=>c.AddInMemoryCollection(settings));

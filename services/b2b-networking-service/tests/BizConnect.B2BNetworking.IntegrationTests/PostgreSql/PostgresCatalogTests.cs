@@ -33,7 +33,9 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
             """);
         var expected = new[] {
             "BusinessIntroduction.BusinessNeedId>BusinessNeed.BusinessNeedId",
+            "BusinessNeed.UnitId>MeasurementUnit.MeasurementUnitId",
             "BusinessNeedScope.BusinessNeedId>BusinessNeed.BusinessNeedId", "ConnectionContext.ConnectionId>Connection.ConnectionId",
+            "CompanyCatalogItem.UnitId>MeasurementUnit.MeasurementUnitId",
             "ConnectionHistory.ConnectionId>Connection.ConnectionId", "Conversation.ConnectionId>Connection.ConnectionId", "Meeting.ConnectionId>Connection.ConnectionId",
             "MeetingHistory.MeetingId>Meeting.MeetingId", "MeetingParticipant.MeetingId>Meeting.MeetingId",
             "Message.ConversationId>Conversation.ConversationId", "Message.ReplyToMessageId>Message.MessageId",
@@ -98,16 +100,19 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
             JsonSerializer.Serialize(new { columns, indexes }, new JsonSerializerOptions { WriteIndented = true }));
     }
 
-    internal static readonly string[] Tables = ["AiCandidateSync", "BusinessCard", "BusinessIntroduction", "BusinessNeed", "BusinessNeedScope",
-        "CompanyIndustryProjection", "CompanyMembershipProjection", "CompanySearchProjection",
-        "Connection", "ConnectionContext", "ConnectionHistory", "Conversation", "InboxMessage", "Meeting",
+    internal static readonly string[] Tables = ["AiCandidateSync", "BusinessCard", "BusinessIntroduction", "BusinessNeed", "BusinessNeedScope", "BusinessPostPolicy",
+        "CompanyCatalogItem", "CompanyIndustryProjection", "CompanyMembershipProjection", "CompanySearchProjection",
+        "Connection", "ConnectionContext", "ConnectionHistory", "Conversation", "InboxMessage", "MeasurementUnit", "Meeting",
         "MeetingHistory", "MeetingParticipant", "Message", "MessageAttachment", "MessageReceipt",
         "NeedRecommendationFeedback", "NeedRecommendationItem", "NeedRecommendationSet",
         "OutboxMessage", "SavedPost"];
     internal static readonly string[] DerivedTables = ["NeedRecommendationFeedback", "NeedRecommendationItem", "NeedRecommendationSet", "SavedPost"];
     internal static readonly string[] Migrations = ["20261007071147_InitialB2BNetworkingFoundation", "20261007073454_AddBusinessNeeds",
         "20261007075901_AddTradeOpportunities", "20261007082539_AddIntroductionsAndConnections", "20261007085428_AddB2BMessaging",
-        "20261007092037_AddB2BMeetings", "20261007101307_AddOutcomesAndBusinessCards", "20261012143805_AddPartnerRecommendations", "20261012150105_AddRecommendationSeenAt", "20261012173929_AddRecommendationScoreKind", "20261013020501_MembershipPackagesCompatibility", "20261014184121_UnifyBusinessB2BPosts", "20261015030120_TrackBusinessNeedFirstPublication", "20261015032719_ExcludePrivateBusinessNeedPublication", "20261016053926_RemoveCompanyCapabilitiesAndPrimaryIndustry", "20261016075053_RemoveCompanyProfileVisibility", "20261017074438_AssociationOnlyBusinessPostsAndDelivery"];
+        "20261007092037_AddB2BMeetings", "20261007101307_AddOutcomesAndBusinessCards", "20261012143805_AddPartnerRecommendations", "20261012150105_AddRecommendationSeenAt", "20261012173929_AddRecommendationScoreKind", "20261013020501_MembershipPackagesCompatibility", "20261014184121_UnifyBusinessB2BPosts", "20261015030120_TrackBusinessNeedFirstPublication", "20261015032719_ExcludePrivateBusinessNeedPublication", "20261016053926_RemoveCompanyCapabilitiesAndPrimaryIndustry", "20261016075053_RemoveCompanyProfileVisibility", "20261017074438_AssociationOnlyBusinessPostsAndDelivery",
+        "20261018085808_RemoveConnectionOutcomes", "20261018164845_AddBusinessNeedTradeDetailsAndMeasurementUnits",
+        "20261019005338_SimplifyBusinessNeedForm", "20261019013601_AddBusinessPostExpiryPolicy",
+        "20261020042857_PersistMatchedPostEvidence", "20261021110000_EnableTenantRowSecurity", "20261022041330_AddCompanyCatalog"];
     internal static async Task<List<string[]>> Query(PostgresDatabase database, string sql)
     {
         await using var c = await database.OpenAsync(); await using var cmd = new NpgsqlCommand(sql, c);

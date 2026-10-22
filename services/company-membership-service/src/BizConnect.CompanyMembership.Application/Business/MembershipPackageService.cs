@@ -77,8 +77,11 @@ public sealed class MembershipPackageService(ICompanyStore store, IBusinessActor
             Rules.Require(member.Status != MembershipStatus.PENDING_FEE || member.BillingInvoiceId is null ||
                 await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.BillingInvoiceId == member.BillingInvoiceId, ct) is not null,
                 409, "EXISTING_MEMBERSHIP_INVOICE_REQUIRES_PAYMENT");
-            // Switching packages is scheduled only after the existing paid period ends.
-            Rules.Require(member.EndsAt is null || member.EndsAt <= clock.GetUtcNow() || member.PackageId == offer.PackageId, 409, "PACKAGE_CHANGE_REQUIRES_TERM_END");
+            // A prepaid next term occupies the next slot. It must start before
+            // another purchase can be queued, regardless of the target package.
+            var evaluatedAt = clock.GetUtcNow();
+            Rules.Require(await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId
+                && x.Status == "PAID" && x.StartsAt > evaluatedAt, ct) is null, 409, "SCHEDULED_PACKAGE_PURCHASE_EXISTS");
             if (member.Status == MembershipStatus.EXPIRED) await quota.EnsureAvailableAsync(member.TenantId, ct);
             // Persist and send identical PostgreSQL microsecond precision for invoice correlation.
             var clockNow = clock.GetUtcNow();

@@ -537,11 +537,27 @@ public sealed class MembershipPackageTests
         Assert.Empty(f.Data.OfType<MembershipPackageSubscription>()); Assert.Equal(0, f.Billing.Creates);
     }
     [Fact]
-    public async Task AnotherPackageCannotReplaceAnUnexpiredPaidTerm()
+    public async Task DifferentPackageCanBePaidAheadButOnlySwitchesAtItsScheduledStart()
     {
         var f = new Fixture(); f.Member.Status = MembershipStatus.ACTIVE; f.Member.PackageId = Guid.NewGuid(); f.Member.EndsAt = f.Now.AddDays(10);
-        Assert.Equal("PACKAGE_CHANGE_REQUIRES_TERM_END", (await Assert.ThrowsAsync<BusinessException>(() => f.Packages.PurchaseAsync(f.Member.CompanyId, f.Member.MembershipId, f.Request(), default))).Code);
-        Assert.Empty(f.Data.OfType<MembershipPackageSubscription>()); Assert.Equal(0, f.Billing.Creates);
+        var currentPackage = f.Member.PackageId; var end = f.Member.EndsAt!.Value; var invoice = Guid.NewGuid(); f.Member.BillingInvoiceId = invoice;
+        var purchase = await f.Packages.PurchaseAsync(f.Member.CompanyId, f.Member.MembershipId, f.Request(), default);
+        f.Billing.Status = "PAID";
+        Assert.True((await f.Pay(purchase.Purchase.Subscription, "PAID")).Processed);
+        var term = purchase.Purchase.Subscription;
+        Assert.Equal(end, term.StartsAt); Assert.Equal(end.AddMonths(1), term.EndsAt);
+        Assert.Equal(currentPackage, f.Member.PackageId); Assert.Equal(invoice, f.Member.BillingInvoiceId);
+        Assert.Equal(term.EndsAt, f.Member.EndsAt); // Continuous paid coverage, with current benefits preserved.
+        var handler = new BillingInvoiceStatusHandler(f.Store, f.Clock, f.Billing);
+        Assert.False(await handler.AdvanceScheduledAsync(f.Member.MembershipId, f.Member.TenantId, default));
+        Assert.Equal("SCHEDULED_PACKAGE_PURCHASE_EXISTS", (await Assert.ThrowsAsync<BusinessException>(() =>
+            f.Packages.PurchaseAsync(f.Member.CompanyId, f.Member.MembershipId, f.Request(), default))).Code);
+        f.Clock.Now = end;
+        Assert.True(await handler.AdvanceScheduledAsync(f.Member.MembershipId, f.Member.TenantId, default));
+        Assert.Equal(f.Package.PackageId, f.Member.PackageId); Assert.Equal(term.BillingInvoiceId, f.Member.BillingInvoiceId);
+        Assert.False(await handler.AdvanceScheduledAsync(f.Member.MembershipId, f.Member.TenantId, default));
+        Assert.Equal(end.AddMonths(1), f.Member.EndsAt);
+        Assert.Single(f.Data.OfType<MembershipHistory>(), x => x.EventType == "PACKAGE_TERM_STARTED");
     }
     [Fact]
     public async Task InvoiceDueDateUsesPersistedPostgresPrecision()

@@ -29,26 +29,32 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
         Assert.Equal("billing_persistence_test", await database.ScalarAsync<string>("SELECT current_user"));
         var tables = await database.StringsAsync("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' AND table_name<>'__EFMigrationsHistory' ORDER BY table_name");
         Assert.Equal(Tables.OrderBy(x => x), tables);
-        Assert.Equal(144L, await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name<>'__EFMigrationsHistory'"));
+        var expectedColumns = db.Model.GetRelationalModel().Tables.SelectMany(t=>t.Columns.Select(c=>t.Name+"."+c.Name)).Order().ToArray();
+        var actualColumns = await database.StringsAsync("SELECT table_name||'.'||column_name FROM information_schema.columns WHERE table_schema='public' AND table_name<>'__EFMigrationsHistory' ORDER BY table_name||'.'||column_name");
+        Assert.Equal(expectedColumns,actualColumns);
         Assert.Equal(15L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_constraint WHERE contype='f' AND connamespace='public'::regnamespace"));
         Assert.Equal(15L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_constraint WHERE contype='f' AND connamespace='public'::regnamespace AND confdeltype='r'"));
-        Assert.Equal(35L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_constraint WHERE contype='c' AND connamespace='public'::regnamespace"));
+        Assert.Equal(37L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_constraint WHERE contype='c' AND connamespace='public'::regnamespace"));
         Assert.Equal(10L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_index i JOIN pg_class t ON t.oid=i.indrelid WHERE t.relnamespace='public'::regnamespace AND t.relname<>'__EFMigrationsHistory' AND i.indisunique AND NOT i.indisprimary"));
         Assert.Equal(4L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_index i JOIN pg_class t ON t.oid=i.indrelid WHERE t.relnamespace='public'::regnamespace AND i.indisunique AND i.indpred IS NOT NULL"));
-        Assert.Equal(3L, await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type='jsonb'"));
+        Assert.Equal(4L, await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type='jsonb'"));
         Assert.Equal(0L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_type WHERE typnamespace='public'::regnamespace AND typtype='e'"));
         Assert.Equal(0L, await database.ScalarAsync<long>("SELECT count(*) FROM pg_constraint c JOIN unnest(c.conkey) k(attnum) ON TRUE JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.attnum WHERE c.contype='f' AND c.connamespace='public'::regnamespace AND a.attname IN ('tenant_id','payer_id','payee_id','source_id','source_ref_id','requested_by_account_id','changed_by_id','aggregate_id')"));
         Assert.False(db.Database.HasPendingModelChanges());
         var migrations = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
         Assert.EndsWith("_InitialBillingPaymentSchema", migrations.First());
         var migration = migrations.Last();
-        Assert.EndsWith("_RetireInvoiceOverdueAndReminders", migration);
+        Assert.Equal(db.Database.GetMigrations(), migrations);
         var migrator = db.GetService<IMigrator>();
-        await migrator.MigrateAsync("0");
-        Assert.Equal(0L, await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' AND table_name<>'__EFMigrationsHistory'"));
+        // The retired-provider migration deliberately cannot reconstruct deleted data.
+        // Verify every newer reversible Down, and verify that the irreversible boundary refuses a destructive rollback.
+        var boundary=migrations.Single(x=>x.EndsWith("_PayOsOnlyProvider",StringComparison.Ordinal));
+        await migrator.MigrateAsync(boundary);
+        await Assert.ThrowsAsync<NotSupportedException>(()=>migrator.MigrateAsync("0"));
+        Assert.Equal(boundary,(await db.Database.GetAppliedMigrationsAsync()).Last());
         await migrator.MigrateAsync(migration);
         Assert.Equal(14L, await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' AND table_name<>'__EFMigrationsHistory'"));
-        Assert.Equal(144L, await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name<>'__EFMigrationsHistory'"));
+        Assert.Equal(expectedColumns,await database.StringsAsync("SELECT table_name||'.'||column_name FROM information_schema.columns WHERE table_schema='public' AND table_name<>'__EFMigrationsHistory' ORDER BY table_name||'.'||column_name"));
     }
 
     /* Named assertion step retained by RiskWorkflows.cs. */
@@ -76,7 +82,7 @@ public sealed class PersistenceTests(PostgreSqlFixture fixture)
         await database.ExecuteAsync("""UPDATE "Invoice" SET source_type='MEMBERSHIP_FEE'""");
         await using var db = database.OpenContext();
         db.ChargeRules.Add(new ChargeRule { ChargeRuleId=Guid.NewGuid(), TenantId=seed.TenantId, ChargeType=ChargeType.MEMBERSHIP_FEE,
-            SourceRefId=Guid.NewGuid(), Amount=10m, BillingCycle=BillingCycle.ONE_TIME, Status=ActiveStatus.ACTIVE, EffectiveFrom=DateTimeOffset.UtcNow, CreatedAt=DateTimeOffset.UtcNow });
+            SourceRefId=Guid.NewGuid(), Amount=1000m, BillingCycle=BillingCycle.ONE_TIME, Status=ActiveStatus.ACTIVE, EffectiveFrom=DateTimeOffset.UtcNow, CreatedAt=DateTimeOffset.UtcNow });
         await db.SaveChangesAsync();
         await Rejected(database, """UPDATE "ChargeRule" SET amount=0""", PostgresErrorCodes.CheckViolation);
         await Rejected(database, """UPDATE "ChargeRule" SET effective_to=effective_from""", PostgresErrorCodes.CheckViolation);

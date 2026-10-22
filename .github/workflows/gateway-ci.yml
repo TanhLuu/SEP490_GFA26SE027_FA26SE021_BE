@@ -1,18 +1,23 @@
 name: Gateway CI/CD
 
-# Ocelot API Gateway. Tests use controlled in-process downstreams; no database or broker is required.
+# Unit and pipeline tests only. Development doc endpoints are never published in Production.
+# Ocelot configuration is validated on startup and in GatewayConfigTests.
 on:
   push:
-    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final"]
+    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final", "feature/capstone-completion"]
     paths:
       - "gateway/**"
       - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "building-blocks/**"
       - ".dockerignore"
       - ".github/workflows/gateway-ci.yml"
   pull_request:
     paths:
       - "gateway/**"
       - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "building-blocks/**"
       - ".dockerignore"
       - ".github/workflows/gateway-ci.yml"
   workflow_dispatch:
@@ -33,7 +38,7 @@ jobs:
   build-test:
     name: Build and test
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -43,6 +48,10 @@ jobs:
 
       - name: Restore
         run: dotnet restore "$SOLUTION"
+
+      - name: Check formatting (legacy style advisory)
+        continue-on-error: true
+        run: dotnet format "$SOLUTION" --verify-no-changes
 
       - name: Build
         run: dotnet build "$SOLUTION" --configuration Release --no-restore
@@ -95,6 +104,7 @@ jobs:
         with:
           context: .
           file: gateway/src/BizConnect.Gateway/Dockerfile
+          platforms: linux/amd64,linux/arm64
           push: ${{ env.PUBLISH == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

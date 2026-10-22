@@ -20,6 +20,8 @@ public sealed class PaymentApi(TestDatabase database, PayOsFixture transport, Se
         builder.ConfigureAppConfiguration((_, config) =>
         {
             var values = tokens?.Settings ?? new Dictionary<string, string?>();
+            values["Payments:Synchronization:Enabled"] = "false";
+            values["TenantSchemas:Mode"] = "Shared";
             values["PayOS:ReturnUrl"] = "https://example.invalid/return"; values["PayOS:CancelUrl"] = "https://example.invalid/cancel";
             values["PayOSCredentials:FixtureOwnership:Reference"] = "secret://fixture/payos";
             values["PayOSCredentials:FixtureOwnership:TenantId"] = BillingApi.TenantA.ToString("D");

@@ -21,7 +21,9 @@ public sealed class BillingApi(TestDatabase database,bool controlledIdentity=tru
         builder.UseEnvironment(environment);
         builder.UseSetting("ConnectionStrings:DefaultConnection",database.ConnectionString);
         builder.UseSetting("DevelopmentSeed:Enabled",seed.ToString());
-        if(settings is not null)builder.ConfigureAppConfiguration((_,configuration)=>configuration.AddInMemoryCollection(settings));
+        builder.ConfigureAppConfiguration((_,configuration)=>configuration.AddInMemoryCollection(
+            new Dictionary<string,string?> { ["Payments:Synchronization:Enabled"]="false", ["TenantSchemas:Mode"]="Shared" }
+                .Concat(settings ?? new Dictionary<string,string?>()).GroupBy(x=>x.Key).ToDictionary(x=>x.Key,x=>x.Last().Value)));
         if(controlledIdentity)builder.ConfigureServices(services =>
         {
             services.RemoveAll<BizConnect.BillingPayment.Application.Payments.ITenantActivityGuard>();

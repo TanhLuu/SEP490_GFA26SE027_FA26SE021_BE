@@ -97,7 +97,8 @@ public sealed class FinancialLifecycleTests(PostgreSqlFixture fixture)
         }
         foreach(var path in new[]{"/api/billing/receipts/"+Guid.NewGuid()}){
             await Expect(await anonymous.GetAsync(path),HttpStatusCode.Unauthorized);
-            using var unconfigured=api.Client("opaque-runtime-probe");await Expect(await unconfigured.GetAsync(path),HttpStatusCode.ServiceUnavailable);
+            // A malformed non-JWT is rejected before any IAM dependency is consulted.
+            using var unconfigured=api.Client("opaque-runtime-probe");await Expect(await unconfigured.GetAsync(path),HttpStatusCode.Unauthorized);
         }
     }
 }
