@@ -193,6 +193,14 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IPa
             var destination = await PayOsDestination(intent, ct);
             PayOsPaymentState state;
             try { state = await payOs.QueryAsync(destination, OrderCode(intent), ct); }
+            catch (BillingException missing) when (missing.Code == "PAYOS_ORDER_NOT_FOUND"
+                && intent.Status == PaymentIntentStatus.CREATED && string.IsNullOrWhiteSpace(intent.CheckoutUrl)
+                && intent.ProviderSyncedAt is null && intent.ProviderAmountPaid is null or 0)
+            {
+                // The reservation survived an interrupted/failed create, but PayOS has no such order.
+                // Retry the same order under the invoice lock; never allocate a second payable order.
+                return await LaunchCreatedAsync(invoiceId, intent, destination, request, platformSource is not null, ct);
+            }
             catch (BillingException unreachable) when (!string.IsNullOrWhiteSpace(intent.CheckoutUrl) && (unreachable.Status == 503
                 || unreachable.Code is "PAYOS_UNAVAILABLE" or "PAYOS_TIMEOUT" or "PAYOS_HTTP_ERROR"))
             {
@@ -215,19 +223,31 @@ public sealed class PaymentService(IPaymentStore store, IBillingActor actor, IPa
             intent = (await store.ByRequestAsync(intent.ClientRequestId, ct))!;
             return new(PaymentRules.View(intent), intent.Status is PaymentIntentStatus.CREATED or PaymentIntentStatus.PENDING ? intent.CheckoutUrl : null);
         }
+        return await LaunchCreatedAsync(invoiceId, prepared.Intent, prepared.Destination!, request, platformSource is not null, ct);
+    }
+
+    private async Task<PaymentLaunch> LaunchCreatedAsync(Guid invoiceId, PaymentIntent intent, PayOsDestination destination,
+        CreatePaymentIntent request, bool initial, CancellationToken ct)
+    {
         string? payUrl = null;
-        var view = await store.InRequestAsync(request.ClientRequestId, async () =>
+        var view = await store.InRequestAsync(intent.ClientRequestId, async () =>
         {
             await store.LockInvoiceAsync(invoiceId, ct);
             var invoice = await Invoice(invoiceId, ct);
             BillingActor.Require(PaymentRules.Collectible(invoice.Status), 409, "INVOICE_NOT_PAYABLE");
             BillingActor.Require(invoice.SourceType != InvoiceSourceType.EVENT_FEE || invoice.DueAt is null || invoice.DueAt > Now,
                 409, "EVENT_PAYMENT_HOLD_EXPIRED");
-            var current = (await store.ByRequestAsync(request.ClientRequestId, ct))!;
-            if (current.Status != PaymentIntentStatus.CREATED) return PaymentRules.View(current);
+            var current = (await store.ByRequestAsync(intent.ClientRequestId, ct))!;
+            if (current.Status != PaymentIntentStatus.CREATED)
+            {
+                payUrl = current.CheckoutUrl;
+                return PaymentRules.View(current);
+            }
             BillingActor.Require(invoice.DueAt is null || invoice.DueAt > Now, 409, "PAYMENT_DEADLINE_EXPIRED");
+            if (activity is null) throw new BillingException(503, "PAYMENT_ACTIVITY_UNAVAILABLE");
+            await activity.EnsureAsync(invoice, ct);
             // The invoice lock serializes checkout creation against cancellation; an ambiguous I/O failure leaves CREATED persisted.
-            var created = await payOs.CreateAsync(BrowserDestination(prepared.Destination!, current.PaymentIntentId, request, platformSource is not null), PayOsOrderOf(current, invoice), ct);
+            var created = await payOs.CreateAsync(BrowserDestination(destination, current.PaymentIntentId, request, initial), PayOsOrderOf(current, invoice), ct);
             payUrl = created.CheckoutUrl;
             current.CheckoutUrl = created.Accepted ? created.CheckoutUrl : null;
             if (created.Details is not null) CaptureDetails(current, created.Details);

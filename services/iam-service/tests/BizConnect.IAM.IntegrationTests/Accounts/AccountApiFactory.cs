@@ -63,6 +63,7 @@ public sealed class AccountApiFactory(PostgresFixture fixture, int permitLimit =
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        builder.UseSetting("PersonalData:AllowEphemeralTestKeys", "true");
         if (settings is not null) foreach (var setting in settings) builder.UseSetting(setting.Key, setting.Value);
         // Tests explicitly opt into ordinary Development fixtures; no implicit administrator seeder exists.
         builder.UseSetting("DevelopmentSeed:Enabled", developmentDataSeed.ToString());

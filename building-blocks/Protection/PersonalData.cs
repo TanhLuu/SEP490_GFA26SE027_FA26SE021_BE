@@ -100,14 +100,16 @@ public static class PersonalData
     private static PersonalDataProtector? configured;
     private static readonly Lazy<PersonalDataProtector> ephemeral = new(PersonalDataProtector.CreateEphemeral);
 
-    /// <summary>Uses the configured key ring. Without one, Production stops; other environments (tests) get a process-only
-    /// key, so their data is unreadable after a restart: local runtimes configure <c>PersonalData:*</c>.</summary>
+    /// <summary>Requires persistent keys in Development and Production. Controlled Development test hosts can opt into
+    /// process-only keys explicitly; Production never accepts that opt-in.</summary>
     public static PersonalDataProtector Configure(IConfiguration configuration)
     {
         var protector = PersonalDataProtector.FromConfiguration(configuration);
         var environment = configuration["ASPNETCORE_ENVIRONMENT"] ?? configuration["DOTNET_ENVIRONMENT"] ?? configuration["environment"];
-        if (protector is null && string.Equals(environment, "Production", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("PersonalData:* keys are required in Production.");
+        if (protector is null && (string.Equals(environment, "Production", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(environment, "Development", StringComparison.OrdinalIgnoreCase) &&
+            !configuration.GetValue<bool>("PersonalData:AllowEphemeralTestKeys")))
+            throw new InvalidOperationException("Persistent PersonalData:* keys are required in Development and Production. Run Configure-LocalDevelopment.ps1 for local setup.");
         if (protector is not null) configured = protector;
         return Protector;
     }

@@ -197,6 +197,7 @@ try
     PreserveEncryption(iam, "MfaEncryption", "ActiveKeyVersion");
     PreserveEncryption(notification, "CredentialEncryption", "CurrentKeyVersion");
     PreserveEncryption(billing, "CredentialEncryption", "CurrentKeyVersion");
+    foreach (var store in new[] { iam, platform, company }) PreservePersonalData(store);
 
     // Cryptographic checks of every planned trust edge, before updating user-secrets.
     var edges = new List<(SigningKey Signer, SettingsStore Target, string Prefix)> {
@@ -254,6 +255,24 @@ static void PreserveEncryption(SettingsStore store, string section, string versi
     var key = store.Get(section + ":Keys:" + version);
     if (key is null || Convert.FromBase64String(key).Length != 32)
         throw new InvalidOperationException("Existing encryption version must have its original AES-256 key.");
+}
+static void PreservePersonalData(SettingsStore store)
+{
+    const string section = "PersonalData";
+    var version = store.Get(section + ":CurrentKeyVersion");
+    if (version is null)
+    {
+        if (store.HasPrefix(section + ":Keys:") || store.Get(section + ":IndexKey") is not null)
+            throw new InvalidOperationException("Existing personal data keys require their original complete configuration.");
+        version = "development-v1";
+        store.Set(section + ":CurrentKeyVersion", version);
+        store.Set(section + ":Keys:" + version, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+        store.Set(section + ":IndexKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+    }
+    var key = store.Get(section + ":Keys:" + version);
+    var index = store.Get(section + ":IndexKey");
+    if (key is null || index is null || Convert.FromBase64String(key).Length != 32 || Convert.FromBase64String(index).Length < 32)
+        throw new InvalidOperationException("Existing personal data encryption and index keys must be preserved and valid.");
 }
 static void ConfigureEmail(SettingsStore caller, string prefix, SettingsStore notification, string trustPrefix, string defaultKid)
 {

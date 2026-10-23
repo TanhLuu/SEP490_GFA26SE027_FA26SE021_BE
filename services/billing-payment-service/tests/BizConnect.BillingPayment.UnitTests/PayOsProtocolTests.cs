@@ -79,6 +79,17 @@ public sealed class PayOsProtocolTests
         Assert.Equal("PAYOS_RESPONSE_SIGNATURE_INVALID", error.Code);
     }
 
+    [Theory]
+    [InlineData("101", "PAYOS_ORDER_NOT_FOUND")]
+    [InlineData("20", "PAYOS_QUERY_FAILED")]
+    public async Task QueryDistinguishesMissingOrdersFromOtherProviderErrors(string code, string expected)
+    {
+        var handler = new Handler { ResponseCode = code };
+        var client = new PayOsClient(new HttpClient(handler), new Credentials());
+        var error = await Assert.ThrowsAsync<BillingException>(() => client.QueryAsync(Destination, Order.OrderCode, default));
+        Assert.Equal(expected, error.Code);
+    }
+
     [Fact]
     public async Task CancellationUsesDocumentedPostAndRequeriesTheSignedState()
     {
@@ -207,6 +218,7 @@ public sealed class PayOsProtocolTests
         public bool TamperSignature { get; set; }
         public string SignatureMode { get; set; } = "valid";
         public string? QueryData { get; set; }
+        public string ResponseCode { get; set; } = "00";
         private bool cancelled;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -227,7 +239,7 @@ public sealed class PayOsProtocolTests
             };
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent($$"""{"code":"00","desc":"success","data":{{data}}{{signatureProperty}}}""", Encoding.UTF8, "application/json")
+                Content = new StringContent($$"""{"code":"{{ResponseCode}}","desc":"success","data":{{data}}{{signatureProperty}}}""", Encoding.UTF8, "application/json")
             };
         }
     }

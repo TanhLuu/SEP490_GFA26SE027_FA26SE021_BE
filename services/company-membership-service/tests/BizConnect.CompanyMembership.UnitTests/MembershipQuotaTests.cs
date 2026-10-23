@@ -52,11 +52,13 @@ public sealed class MembershipQuotaTests
     private sealed class Http : HttpMessageHandler
     {
         public Guid Tenant; public string? Token; public string? Path; public bool Expired; public bool Operational = true;
+        public string Code = "ACTIVE_MEMBERS"; public decimal? Limit = 5;
+        public HttpStatusCode Status = HttpStatusCode.OK;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             Token = request.Headers.Authorization!.Parameter; Path = request.RequestUri!.AbsolutePath;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new
-            { tenantId = Tenant, code = "ACTIVE_MEMBERS", operational = Operational, limitValue = (decimal?)5,
+            return Task.FromResult(new HttpResponseMessage(Status) { Content = JsonContent.Create(new
+            { tenantId = Tenant, code = Code, operational = Operational, limitValue = Limit,
               evaluatedAt = DateTimeOffset.UtcNow.AddSeconds(-1), validUntil = DateTimeOffset.UtcNow.AddSeconds(Expired ? -1 : 5) }) });
         }
     }
@@ -81,6 +83,26 @@ public sealed class MembershipQuotaTests
         handler.Tenant = tenant; handler.Expired = true; Assert.Equal(503, (await Assert.ThrowsAsync<BusinessException>(() => client.LimitAsync(tenant, default))).Status);
         handler.Expired = false; handler.Operational = false; Assert.Equal(403, (await Assert.ThrowsAsync<BusinessException>(() => client.LimitAsync(tenant, default))).Status);
     }
+    [Fact]
+    public async Task MissingAiAllowanceDisablesQuestionsWhileOtherQuotasKeepTheirUnlimitedMeaning()
+    {
+        using var rsa = RSA.Create(2048); var tenant = Guid.NewGuid();
+        var handler = new Http { Tenant = tenant, Code = "AI_QUESTIONS_PER_MEMBER_MONTH", Limit = null };
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        { ["PlatformQuotas:BaseUrl"] = "http://localhost:5201/", ["IamCompanyServiceAuthentication:Issuer"] = "issuer",
+          ["IamCompanyServiceAuthentication:KeyId"] = "company-key", ["IamCompanyServiceAuthentication:PrivateKeyPem"] = rsa.ExportPkcs8PrivateKeyPem() }).Build();
+        using var client = new PlatformMembershipQuotaClient(new HttpClient(handler), config, new Env(), TimeProvider.System);
+        Assert.Equal(0, await client.AiQuestionsAsync(tenant, default));
+        handler.Limit = 12; Assert.Equal(12, await client.AiQuestionsAsync(tenant, default));
+        handler.Operational = false; Assert.Equal(0, await client.AiQuestionsAsync(tenant, default));
+        handler.Operational = true; handler.Status = HttpStatusCode.ServiceUnavailable;
+        Assert.Equal("PLATFORM_QUOTA_UNAVAILABLE", (await Assert.ThrowsAsync<BusinessException>(() => client.AiQuestionsAsync(tenant, default))).Code);
+        handler.Status = HttpStatusCode.OK; handler.Expired = true;
+        Assert.Equal("PLATFORM_QUOTA_UNAVAILABLE", (await Assert.ThrowsAsync<BusinessException>(() => client.AiQuestionsAsync(tenant, default))).Code);
+        handler.Expired = false; handler.Code = "ACTIVE_MEMBERS"; handler.Limit = null;
+        Assert.Null(await client.LimitAsync(tenant, default));
+    }
+
     private sealed class MemoryStore : ICompanyStore
     {
         public List<object> Entities { get; } = [];

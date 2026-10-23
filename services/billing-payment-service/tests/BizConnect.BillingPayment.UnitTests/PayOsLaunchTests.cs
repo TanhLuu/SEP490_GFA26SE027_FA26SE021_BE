@@ -200,6 +200,44 @@ public sealed class PayOsLaunchTests
         Assert.Equal("https://pay.payos.vn/web/recovered", recovered.PayUrl);
         Assert.Equal(1, payos.Creates);
     }
+    [Fact]
+    public async Task InterruptedCreationRetriesTheSameReservedOrderOnlyAfterProviderReportsItMissing()
+    {
+        var store = new Store(); store.Invoice.PayeeId = store.Invoice.TenantId;
+        var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(), "BUSINESS_OWNER", "SYSTEM", "COMPANY", store.Invoice.PayerId));
+        var payos = new PayOs { CreateError = "PAYOS_UNAVAILABLE" };
+        var service = new PaymentService(store, actor, payos, payos, TimeProvider.System, activity: store);
+        await Assert.ThrowsAsync<BillingException>(() => service.CreateAsync(store.Invoice.InvoiceId, new(Guid.NewGuid()), default));
+        var original = store.Intent!; var order = payos.Order!.OrderCode;
+        Assert.Equal(PaymentIntentStatus.CREATED, original.Status); Assert.Null(original.CheckoutUrl);
+        payos.CreateError = null; payos.QueryError = "PAYOS_ORDER_NOT_FOUND";
+        var recovered = await service.CreateAsync(store.Invoice.InvoiceId, new(Guid.NewGuid()), default);
+        Assert.Equal(original.PaymentIntentId, recovered.Intent.PaymentIntentId);
+        Assert.Equal(order, payos.Order.OrderCode); Assert.Equal(2, payos.Creates);
+        Assert.Equal(PaymentIntentStatus.PENDING, recovered.Intent.Status); Assert.NotNull(recovered.PayUrl);
+        Assert.Equal(InvoiceStatus.ISSUED, store.Invoice.Status); Assert.Empty(store.Transactions);
+    }
+
+    [Theory]
+    [InlineData("PAYOS_QUERY_FAILED", PaymentIntentStatus.CREATED, false, false)]
+    [InlineData("PAYOS_ORDER_NOT_FOUND", PaymentIntentStatus.PENDING, false, false)]
+    [InlineData("PAYOS_ORDER_NOT_FOUND", PaymentIntentStatus.CREATED, true, false)]
+    [InlineData("PAYOS_ORDER_NOT_FOUND", PaymentIntentStatus.CREATED, false, true)]
+    public async Task MissingOrderRecoveryDoesNotReplaceKnownLinksOrCollectedMoney(string error, PaymentIntentStatus status, bool linked, bool collected)
+    {
+        var store = new Store(); store.Invoice.PayeeId = store.Invoice.TenantId;
+        var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(), "BUSINESS_OWNER", "SYSTEM", "COMPANY", store.Invoice.PayerId));
+        var payos = new PayOs { CreateError = "PAYOS_UNAVAILABLE" };
+        var service = new PaymentService(store, actor, payos, payos, TimeProvider.System, activity: store);
+        var request = new CreatePaymentIntent(Guid.NewGuid());
+        await Assert.ThrowsAsync<BillingException>(() => service.CreateAsync(store.Invoice.InvoiceId, request, default));
+        store.Intent!.Status = status; store.Intent.CheckoutUrl = linked ? "https://pay.payos.vn/web/test" : null;
+        store.Intent.ProviderAmountPaid = collected ? 100 : null;
+        payos.CreateError = null; payos.QueryError = error;
+        Assert.Equal(error, (await Assert.ThrowsAsync<BillingException>(() => service.CreateAsync(store.Invoice.InvoiceId, request, default))).Code);
+        Assert.Equal(1, payos.Creates);
+    }
+
     [Theory]
     [InlineData("CANCELLED", PaymentIntentStatus.CANCELLED, 0)]
     [InlineData("EXPIRED", PaymentIntentStatus.EXPIRED, 0)]
@@ -797,6 +835,8 @@ public sealed class PayOsLaunchTests
         public int Cancels { get; private set; }
         public Dictionary<long, PayOsPaymentState> States { get; } = [];
         public string? QueryStatus { get; set; }
+        public string? QueryError { get; set; }
+        public string? CreateError { get; set; }
         public long AmountPaid { get; set; }
         public DateTimeOffset? PaidAt { get; set; }
         public long PaidOnCancellation { get; set; }
@@ -804,8 +844,11 @@ public sealed class PayOsLaunchTests
         public string PlatformReference { get; set; } = "secret://test/payos";
         public Task<PayOsDestination> PlatformAsync(CancellationToken ct) => DestinationAsync(PlatformClient, PlatformReference, ct);
         public Task<PayOsDestination> DestinationAsync(string clientId, string reference, CancellationToken ct) => Task.FromResult(new PayOsDestination(clientId, reference, new("https://api-merchant.payos.vn/"), new("https://web.example/payment/return"), new("https://web.example/payment/cancel")));
-        public Task<PayOsCreateResult> CreateAsync(PayOsDestination destination, PayOsOrder order, CancellationToken ct) { Creates++; Order = order; Destination = destination; return Task.FromResult(new PayOsCreateResult(true,"https://pay.payos.vn/web/test")); }
+        public Task<PayOsCreateResult> CreateAsync(PayOsDestination destination, PayOsOrder order, CancellationToken ct) { Creates++; Order = order; Destination = destination;
+            if (CreateError is not null) throw new BillingException(502, CreateError);
+            return Task.FromResult(new PayOsCreateResult(true,"https://pay.payos.vn/web/test")); }
         public Task<PayOsPaymentState> QueryAsync(PayOsDestination destination, long orderCode, CancellationToken ct) { Destination = destination;
+            if (QueryError is not null) throw new BillingException(502, QueryError);
             if (States.TryGetValue(orderCode, out var state)) return Task.FromResult(state);
             if (QueryStatus is null) throw new BillingException(503,"CONTROLLED_QUERY");
             return Task.FromResult(new PayOsPaymentState(orderCode, Order!.Amount, AmountPaid, QueryStatus, "ref", PaidAt, "https://pay.payos.vn/web/recovered")); }

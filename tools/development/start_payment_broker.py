@@ -97,7 +97,7 @@ def main():
     api("permissions/bizconnect-local/" + company["user"], {
         "configure": resources, "write": r"^(bizconnect\.dlx\.v1|" + queue + ")$", "read": resources})
     api("topic-permissions/bizconnect-local/" + company["user"], {
-        "exchange": "bizconnect.events.v1", "write": "^$", "read": r"^billing\.invoice\.status_changed\.v1$"})
+        "exchange": "bizconnect.events.v1", "write": "^$", "read": r"^billing\.(invoice\.status_changed|membership_fee\.invoice_issued)\.v1$"})
     project = ROOT / "services/company-membership-service/src/BizConnect.CompanyMembership.API/BizConnect.CompanyMembership.API.csproj"
     user_secrets_id = ET.parse(project).findtext(".//UserSecretsId")
     if not user_secrets_id:

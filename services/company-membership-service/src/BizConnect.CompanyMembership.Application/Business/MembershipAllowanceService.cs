@@ -213,6 +213,7 @@ public sealed class MembershipAllowanceService(ICompanyStore store, IBusinessAct
                 limit is { } maximum ? Math.Max(0, maximum - used) : null, period.End);
         }).ToArray();
         return new(tenant, company, member.MembershipId, term.SubscriptionId, views,
-            assistant is not null ? await assistant.MaxQuestionCharsAsync(tenant, ct) : null);
+            assistant is not null && questionCap > 0 && version.AiQuestionsPerMonth is not 0
+                ? await assistant.MaxQuestionCharsAsync(tenant, ct) : null);
     }
 }

@@ -14,8 +14,10 @@ public sealed class PlatformMembershipQuotaClient(HttpClient http, IConfiguratio
 {
     public Task<decimal?> LimitAsync(Guid tenant, CancellationToken ct) => ReadAsync(tenant, "ACTIVE_MEMBERS", ct);
     public async Task<long> AiQuestionsAsync(Guid tenant, CancellationToken ct) =>
+        // Older plans may have no question allowance after the token-quota cutover.
+        // As in Platform's AI entitlement resolver, absence grants no AI usage.
         checked((long)(await ReadAsync(tenant, "AI_QUESTIONS_PER_MEMBER_MONTH", ct)
-            ?? throw new BusinessException(503, "AI_USAGE_LIMIT_NOT_CONFIGURED")));
+            ?? 0));
     private async Task<decimal?> ReadAsync(Guid tenant, string code, CancellationToken ct)
     {
         try

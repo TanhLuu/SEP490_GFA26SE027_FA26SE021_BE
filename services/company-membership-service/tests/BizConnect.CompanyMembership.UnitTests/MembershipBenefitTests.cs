@@ -158,6 +158,33 @@ public sealed class MembershipBenefitTests
         Assert.Equal(0, (await f.Service.ReleaseAsync(f.Input("release", "resource"), default)).Used);
         Assert.Equal(TargetTenantState.ACTIVE, await MembershipRules.TenantAsync(f.Tenant, Guid.NewGuid(), default));
     }
+    [Theory]
+    [InlineData(0, null, false)]
+    [InlineData(10, 0L, false)]
+    [InlineData(10, 1L, true)]
+    public async Task AllowanceOverviewNeedsAiPolicyOnlyWhenQuestionsAreGranted(long platformCap, long? packageCap, bool enabled)
+    {
+        var f = new Fixture(); f.Version.AiQuestionsPerMonth = packageCap;
+        var ai = new LimitsClient { Unavailable = !enabled };
+        var service = new MembershipAllowanceService(f.Store, new Actor(), f.Clock, f.Tenant, new AiUsageFixture(platformCap), ai);
+        var view = await service.ReadUsageAsync(f.Member.TenantId, f.Member.CompanyId, default);
+        Assert.NotEmpty(view.Allowances);
+        Assert.Equal(enabled ? 1 : 0, ai.Calls);
+        Assert.Equal(enabled ? 8000 : (int?)null, view.MaxQuestionChars);
+    }
+    private sealed class LimitsClient : IAiAssistantClient
+    {
+        public bool Unavailable; public int Calls;
+        public Task<int> MaxQuestionCharsAsync(Guid tenant, CancellationToken ct)
+        {
+            Calls++;
+            if (Unavailable) throw new BusinessException(503, "AI_USAGE_POLICY_NOT_CONFIGURED");
+            return Task.FromResult(8000);
+        }
+        public Task<object> SendAsync(AiAssistantOperation operation, Guid tenant, Guid actor, Guid? conversation,
+            AiAssistantInput? input, CancellationToken ct, AiAnswerDeltaSink? onDelta = null, AiAssistantOwnerScope? ownerScope = null) => throw new NotSupportedException();
+    }
+
     public sealed class ActiveTenant : ITargetTenantValidation
     {
         public Guid? Suspended;

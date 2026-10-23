@@ -65,4 +65,39 @@ public sealed class PersonalDataProtectorTests
         var production = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["environment"] = "Production" }).Build();
         Assert.Throws<InvalidOperationException>(() => PersonalData.Configure(production));
     }
+
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public void Application_hosts_cannot_encrypt_database_values_with_process_only_keys(string environment)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        { ["ASPNETCORE_ENVIRONMENT"] = environment }).Build();
+        Assert.Throws<InvalidOperationException>(() => PersonalData.Configure(config));
+    }
+
+    [Fact]
+    public void Production_cannot_opt_into_ephemeral_test_keys()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        { ["ASPNETCORE_ENVIRONMENT"] = "Production", ["PersonalData:AllowEphemeralTestKeys"] = "true" }).Build();
+        Assert.Throws<InvalidOperationException>(() => PersonalData.Configure(config));
+    }
+
+    [Fact]
+    public void Persisted_key_configuration_decrypts_values_in_a_fresh_protector_instance()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["PersonalData:CurrentKeyVersion"] = "v1",
+            ["PersonalData:Keys:v1"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+            ["PersonalData:IndexKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+        }).Build();
+        var beforeRestart = PersonalDataProtector.FromConfiguration(config)!;
+        var stored = beforeRestart.Protect("platform.tenant.contact_email", "contact@example.test");
+        var afterRestart = PersonalDataProtector.FromConfiguration(config)!;
+        Assert.Equal("contact@example.test", afterRestart.Unprotect("platform.tenant.contact_email", stored));
+        Assert.Equal(beforeRestart.Index("company.tax_id", "0312345678"), afterRestart.Index("company.tax_id", "0312345678"));
+        Assert.False(afterRestart.Ephemeral);
+    }
 }

@@ -94,6 +94,7 @@ public sealed class BusinessApi : IAsyncDisposable
         factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Development");
+            builder.UseSetting("PersonalData:AllowEphemeralTestKeys", "true");
             // Tests own their storage mode: a developer's user-secrets (e.g. TenantSchemas:Mode=Isolated) must not leak in.
             builder.UseSetting("TenantSchemas:Mode", "Shared");
             if (settings is not null) foreach (var x in settings) builder.UseSetting(x.Key,x.Value);

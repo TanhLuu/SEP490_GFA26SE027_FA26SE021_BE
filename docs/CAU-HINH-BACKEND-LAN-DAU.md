@@ -256,7 +256,9 @@ Khóa nằm ở `%LOCALAPPDATA%\BizConnect\DevelopmentInfrastructure\keys` và `
 
 ### 5.2 Khóa mã hóa dữ liệu cá nhân (bắt buộc)
 
-Company, IAM và Platform mã hóa SĐT, email liên hệ, mã số thuế. Thiếu khóa này, service dùng khóa tạm theo tiến trình, và **dữ liệu đã lưu sẽ không đọc lại được sau khi restart**. Chạy một lần. Đoạn dưới chỉ tạo khóa khi máy chưa có, không bao giờ tạo lại:
+Company, IAM và Platform mã hóa SĐT, email liên hệ, mã số thuế. `Configure-LocalDevelopment.ps1` ở mục 5.1 tự tạo khóa cố định khi máy chưa có và giữ nguyên khóa đã có. Service từ chối khởi động ở Development/Production nếu thiếu khóa, để tránh ghi dữ liệu bằng khóa tạm rồi mất khả năng giải mã sau restart. Không xóa hoặc tạo lại khóa khi đã có dữ liệu mã hóa.
+
+Nếu cấu hình riêng qua secret provider, đoạn dưới chỉ tạo khóa khi máy chưa có:
 
 ```powershell
 foreach ($key in 'company-membership', 'iam', 'platform-tenant') {
@@ -616,7 +618,7 @@ try {
 | `Your startup project ... doesn't reference Microsoft.EntityFrameworkCore.Design` / `More than one DbContext was found` | Gọi `dotnet-ef` sai project khởi động hoặc thiếu `--context`. Dùng đúng bảng `$efTargets` ở mục 7. |
 | `extension "vector" is not available` / AI migration lỗi | Không dùng image `pgvector/pgvector:pg18`, hoặc chưa `CREATE EXTENSION vector` trong `ai_db` (mục 3.2). |
 | RSA/public key thiếu, MFA/SMTP encryption unavailable | Chạy lại mục 5.1 ở môi trường Development rồi restart service. Không xóa khóa cũ. |
-| Dữ liệu SĐT/email/mã số thuế không đọc được sau restart | Thiếu khóa `PersonalData:*` (mục 5.2), nên service đã dùng khóa tạm. |
+| Dữ liệu SĐT/email/mã số thuế cũ không đọc được sau restart | Kiểm tra khóa `PersonalData:*` gốc (mục 5.2). Dữ liệu từng được ghi bằng khóa tạm của tiến trình cũ cần khôi phục từ nguồn gốc; tạo khóa mới không giải mã được dữ liệu cũ. |
 | `address already in use` | Đang có instance khác chạy cùng service. Dừng instance cũ, không đổi cổng. |
 | Thanh toán gói xong mà hiệp hội không ACTIVE | RabbitMQ hoặc cấu hình Billing → Platform chưa có (mục 9.2). Kiểm tra `Workers:Outbox:Enabled` của Billing. |
 | Hiệp hội mới không có schema `t_...` | Hiệp hội chưa ACTIVE, hoặc máy đang chế độ `Shared` (mục 8, chạy lại 5.1). |

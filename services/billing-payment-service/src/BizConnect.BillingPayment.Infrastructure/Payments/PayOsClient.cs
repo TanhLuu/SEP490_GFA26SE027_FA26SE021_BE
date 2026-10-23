@@ -51,7 +51,9 @@ public sealed class PayOsClient(HttpClient http, IPayOsSecretResolver resolver) 
         using var request = new HttpRequestMessage(HttpMethod.Get,
             new Uri(destination.Endpoint, "v2/payment-requests/" + orderCode.ToString(CultureInfo.InvariantCulture)));
         using var response = await Send(request, credential, ct);
-        if (Text(response.RootElement, "code", 10) != "00") throw new BillingException(502, "PAYOS_QUERY_FAILED");
+        var code = Text(response.RootElement, "code", 10);
+        if (code == "101") throw new BillingException(502, "PAYOS_ORDER_NOT_FOUND");
+        if (code != "00") throw new BillingException(502, "PAYOS_QUERY_FAILED");
         var data = Data(response.RootElement, credential);
         if (Long(data, "orderCode") != orderCode) throw new BillingException(502, "PAYOS_RESULT_MISMATCH");
         var details = Details(data);
