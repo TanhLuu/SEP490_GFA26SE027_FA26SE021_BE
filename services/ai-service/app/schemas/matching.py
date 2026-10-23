@@ -50,6 +50,7 @@ class CandidateProjectionRequest(BaseModel):
 
 
 class MatchRequest(BaseModel):
+    owner_company_id: UUID
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
     tenant_id: UUID
     subject_type: Literal["NEED"]

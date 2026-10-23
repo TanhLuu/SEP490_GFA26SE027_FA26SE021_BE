@@ -1,5 +1,4 @@
 """Versioned cache lookup before semantic retrieval. Stores hashes, never prompts or credentials."""
-from datetime import timedelta
 from uuid import uuid4
 
 from sqlalchemy import select
@@ -12,7 +11,8 @@ from app.services.advisory_support import scoped_execution_key
 from app.services.entitlement import require_entitlement
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.recommendation_service import hash_json
-from app.services.token_budget import lock_tenant
+from app.services.tenant_lock import lock_tenant
+from app.services.feature_scope import ANALYSIS, scoped_feature
 
 
 def request_identity(request, summary, prompt, settings):
@@ -49,6 +49,7 @@ class EngagementResultCache:
             return row
         return None  # Historical rows retain the previous context-aware replay path.
 
+    @scoped_feature(ANALYSIS)
     async def replay(self, request, request_hash):
         if request.idempotency_key is None:
             return None
@@ -62,6 +63,7 @@ class EngagementResultCache:
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE) from None
 
+    @scoped_feature(ANALYSIS)
     async def fingerprint(self, request, summary, prompt):
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE)
@@ -82,6 +84,7 @@ class EngagementResultCache:
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE) from None
 
+    @scoped_feature(ANALYSIS)
     async def find(self, request, fingerprint):
         if fingerprint is None or self.settings.engagement_cache_seconds == 0:
             return None
@@ -93,15 +96,14 @@ class EngagementResultCache:
                     AiEngagementAnalysis.tenant_id == request.tenant_id,
                     AiEngagementAnalysis.subject_type == request.subject_type,
                     AiEngagementAnalysis.external_subject_id == request.external_subject_id,
-                    AiEngagementAnalysis.cache_fingerprint == fingerprint,
-                    AiEngagementAnalysis.cache_expires_at > utc_now(),
-                    AiEngagementAnalysis.created_at >= utc_now() - timedelta(seconds=self.settings.engagement_cache_seconds))
+                    AiEngagementAnalysis.cache_fingerprint == fingerprint)
                     .order_by(AiEngagementAnalysis.created_at.desc()).limit(1))
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE) from None
 
+    @scoped_feature(ANALYSIS)
     async def bind(self, request, cached, request_hash, prompt):
-        """Bind each caller key without another provider call or token reservation."""
+        """Bind each caller key without another provider call or analysis charge."""
         if request.idempotency_key is None:
             return cached
         try:
@@ -128,14 +130,12 @@ class EngagementResultCache:
                         raise ExecutionError(ErrorCode(execution.error_code), execution.id)
                     raise ExecutionError(ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE, execution.id)
                 now, identity = utc_now(), uuid4()
-                if cached.cache_expires_at is None or cached.cache_expires_at <= now:
-                    return None
                 session.add(AiExecution(id=identity, tenant_id=request.tenant_id, capability=prompt.key,
                     provider_id=None, model_id=None, correlation_id=request.correlation_id, idempotency_key=key,
                     request_fingerprint=request_hash, context_fingerprint=cached.context_fingerprint,
                     retrieved_chunk_count=cached.retrieved_chunk_count, prompt_key=prompt.key, prompt_version=prompt.version,
-                    status="SUCCEEDED", started_at=now, completed_at=now, input_tokens=0, output_tokens=0, total_tokens=0,
-                    resolution_kind='CACHE',provider_attempts=0,policy_version=getattr(self.settings,'usage_policy_version',0)))
+                    status="SUCCEEDED", started_at=now, completed_at=now,
+                    resolution_kind='CACHE'))
                 await session.flush()
                 row = AiEngagementAnalysis(id=uuid4(), tenant_id=request.tenant_id,
                     subject_type=request.subject_type, external_subject_id=request.external_subject_id,

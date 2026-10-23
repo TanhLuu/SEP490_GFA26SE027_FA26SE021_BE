@@ -62,13 +62,7 @@ public sealed class TenantOperationsApiTests
             $"/api/tenants/{setup.TenantId}/entitlements");
         Assert.Equal(HttpStatusCode.Forbidden, wrongTenantRead.StatusCode);
 
-        await using (var usageScope = factory.Services.CreateAsyncScope())
-        {
-            await usageScope.ServiceProvider.GetRequiredService<ITenantUsageRecorder>().RecordAsync(
-                new RecordTenantUsageSnapshot(
-                    setup.TenantId, setup.QuotaId, 150m, Now.AddDays(-1), Now, Now),
-                CancellationToken.None);
-        }
+        TestLiveUsage.ForTenant(factory, setup.TenantId, 150);
         var usage = await tenantAdmin.GetFromJsonAsync<TenantUsageResponse[]>(
             $"/api/tenants/{setup.TenantId}/usage?quotaId={setup.QuotaId}", JsonOptions);
         Assert.Equal(150m, Assert.Single(usage!).PercentageUsed);
@@ -132,7 +126,6 @@ public sealed class TenantOperationsApiTests
 
         await using var verificationScope = factory.Services.CreateAsyncScope();
         var db = verificationScope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-        Assert.Equal(1, await db.TenantUsageSnapshots.CountAsync());
         Assert.Equal(1, await db.SupportRequests.CountAsync());
         Assert.Equal(1, await db.SupportAccessGrants.CountAsync());
     }

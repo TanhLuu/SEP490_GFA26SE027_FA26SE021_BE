@@ -3,7 +3,8 @@ using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 namespace BizConnect.CompanyMembership.Application.Business;
 
-public interface IPlatformMembershipQuota { Task<decimal?> LimitAsync(Guid tenant, CancellationToken ct); }
+public interface IPlatformMembershipQuota { Task<decimal?> LimitAsync(Guid tenant, CancellationToken ct);
+    Task<long> AiQuestionsAsync(Guid tenant, CancellationToken ct) => throw new BusinessException(503, "PLATFORM_QUOTA_UNAVAILABLE"); }
 public sealed class MembershipQuotaGuard(ICompanyStore store, IPlatformMembershipQuota policy)
 {
     // Called inside the tenant advisory transaction BEFORE persisting an approval/reactivation.

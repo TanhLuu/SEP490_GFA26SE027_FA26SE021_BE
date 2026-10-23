@@ -14,6 +14,7 @@ from app.services.execution_service import ExecutionService, create_execution_se
 from app.services.matching_validation import normalize_match_text
 from app.services.output_validation import RecommendationExplanationOutputValidator
 from app.services.recommendation_service import hash_json
+from app.services.feature_scope import MATCHING, scoped_feature
 
 
 async def explanation_execution_key(database, request, fingerprint, capability):
@@ -46,6 +47,7 @@ class RecommendationExplanationService:
     def __init__(self, database: Database, execution: ExecutionService, settings: Settings):
         self.database, self.execution, self.settings = database, execution, settings
 
+    @scoped_feature(MATCHING)
     async def explain(self, request: ExplanationRequest) -> ExplanationResult:
         request = validate_request(request, ExplanationRequest, ErrorCode.EXPLANATION_INVALID_INPUT)
         try:
@@ -56,6 +58,8 @@ class RecommendationExplanationService:
             raise ExecutionError(ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE)
         try:
             async with self.database.sessions() as session:
+                from app.services.entitlement import require_entitlement
+                await require_entitlement(session, request.tenant_id)
                 snapshot = (await session.execute(select(AiRecommendationRun, AiRecommendationResult, AiMatchCandidate)
                     .join(AiRecommendationResult, AiRecommendationResult.recommendation_run_id == AiRecommendationRun.id)
                     .join(AiMatchCandidate, AiMatchCandidate.id == AiRecommendationResult.candidate_id).where(

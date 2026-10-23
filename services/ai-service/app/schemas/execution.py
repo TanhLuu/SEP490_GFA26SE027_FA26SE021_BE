@@ -56,9 +56,6 @@ class ExecutionResult:
     model_id: UUID | None
     duplicate: bool = False
     content: str | None = field(default=None, repr=False)
-    input_tokens: int | None = None
-    output_tokens: int | None = None
-    total_tokens: int | None = None
     error_code: str | None = None
     retrieved_chunk_count: int | None = None
     history_message_count_used: int | None = None

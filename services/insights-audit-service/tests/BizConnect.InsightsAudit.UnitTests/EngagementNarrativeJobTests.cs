@@ -120,7 +120,7 @@ public sealed class EngagementNarrativeJobTests
     {
         var job=Job(); var store=new Jobs(); var policy=new Policy(); var narrative=new Narrative();
         await new EngagementNarrativeJobRunner(store,policy,narrative).RunAsync(job,Guid.NewGuid(),default);
-        Assert.Equal(["ADVANCED_ANALYTICS","AI_ACCESS"],policy.Calls);
+        Assert.Equal(["ADVANCED_ANALYTICS"],policy.Calls);
         Assert.Equal(1,store.Preparations); Assert.Equal(store.Prepared,narrative.Received);
         Assert.Equal(job.JobId,narrative.RequestId); Assert.NotEqual(job.ClientRequestId,narrative.RequestId);
         Assert.Equal(narrative.View,store.Result); Assert.Null(store.Error);
@@ -139,7 +139,6 @@ public sealed class EngagementNarrativeJobTests
 
     [Theory]
     [InlineData("ADVANCED_ANALYTICS")]
-    [InlineData("AI_ACCESS")]
     public async Task RevokedPackageNeverPreparesFactsOrExecutesProvider(string denied)
     {
         var store=new Jobs(); var narrative=new Narrative();
@@ -157,7 +156,7 @@ public sealed class EngagementNarrativeJobTests
 
     [Theory]
     [InlineData("AI_PROVIDER_TIMEOUT","AI_PROVIDER_TIMEOUT")]
-    [InlineData("AI_TOKEN_BUDGET_EXCEEDED","AI_TOKEN_BUDGET_EXCEEDED")]
+    [InlineData("AI_ANALYSIS_LIMIT_REACHED","AI_ANALYSIS_LIMIT_REACHED")]
     [InlineData("sensitive provider exception with token","AI_DEPENDENCY_UNAVAILABLE")]
     public async Task WorkerPersistsOnlyAllowlistedErrorCodes(string failure,string expected)
     {
@@ -169,7 +168,7 @@ public sealed class EngagementNarrativeJobTests
     [Theory]
     [InlineData("AI_ENGAGEMENT_INVALID_RESPONSE", true)]
     [InlineData("AI_PROVIDER_TIMEOUT", true)]
-    [InlineData("AI_TOKEN_BUDGET_EXCEEDED", false)]
+    [InlineData("AI_ANALYSIS_LIMIT_REACHED", false)]
     [InlineData("AI_ENTITLEMENT_DENIED", false)]
     public async Task ModelFailureShowsTheScoringSummaryButPackageRefusalsStayErrors(string failure, bool fallback)
     {
@@ -199,12 +198,12 @@ public sealed class EngagementNarrativeJobTests
     {
         var job=Job(); var actor=new Actor(Guid.NewGuid(),job.TenantId,"ASSOCIATION_ADMIN",new HashSet<string>{"INSIGHTS_REPORT_READ"});
         var store=new Jobs{Stored=new(job.JobId,job.TenantId,job.CompanyId,"SUCCEEDED",DateTimeOffset.UtcNow,null,DateTimeOffset.UtcNow,0,new(Guid.NewGuid(),"HIGH","Stored result",false),null)};
-        var policy=new Policy("AI_ACCESS"); var handler=new EngagementNarrativeJobHandler(actor,store,policy);
+        var policy=new Policy("ADVANCED_ANALYTICS"); var handler=new EngagementNarrativeJobHandler(actor,store,policy);
         var error=replay
             ? await Assert.ThrowsAsync<InsightsFailure>(()=>handler.Handle(new QueueEngagementNarrative(job.TenantId,job.CompanyId,job.ClientRequestId),default))
             : await Assert.ThrowsAsync<InsightsFailure>(()=>handler.Handle(new GetEngagementNarrativeJob(job.TenantId,job.JobId),default));
         Assert.Equal("PACKAGE_CAPABILITY_DISABLED",error.Code);
-        Assert.Equal(["ADVANCED_ANALYTICS","AI_ACCESS"],policy.Calls);
+        Assert.Equal(["ADVANCED_ANALYTICS"],policy.Calls);
     }
 
     [Theory]

@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select, text, update
 
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.db.base import utc_now
 from app.db.session import Database
 from app.models import AiContextDocument, AiExecution, AiModel, AiProvider
@@ -70,7 +70,7 @@ async def test_context_retrieval_and_grounded_execution_workflow(caplog):
 
         with controlled_provider(output_marker,context_marker) as provider_server:
             async with database.sessions.begin() as session:
-                provider = AiProvider(code="grounded-"+uuid4().hex, display_name="Controlled RAG", provider_kind="LOCAL", base_url=provider_server.base_url, is_enabled=True)
+                provider = AiProvider(code="grounded-"+uuid4().hex, display_name="Controlled RAG", base_url=provider_server.base_url, is_enabled=True)
                 session.add(provider)
                 await session.flush()
                 model = AiModel(provider_id=provider.id,code="controlled",display_name="Controlled",provider_model_name="controlled-model",model_kind="CHAT",is_enabled=True)

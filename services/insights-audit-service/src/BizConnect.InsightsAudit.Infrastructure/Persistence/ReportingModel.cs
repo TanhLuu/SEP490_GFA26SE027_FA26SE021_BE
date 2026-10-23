@@ -27,11 +27,8 @@ public static class ReportingModel
         metricDefinition.HasKey(x => x.MetricDefinitionId);
         metricDefinition.Property(x => x.MetricDefinitionId).HasColumnName("metric_definition_id");
         metricDefinition.Property(x => x.Code).HasColumnName("code").HasMaxLength(200).IsRequired();
-        metricDefinition.Property(x => x.Name).HasColumnName("name").HasMaxLength(200).IsRequired();
-        metricDefinition.Property(x => x.Domain).HasColumnName("domain").HasMaxLength(200).IsRequired();
         metricDefinition.Property(x => x.Unit).HasColumnName("unit").HasMaxLength(200).IsRequired();
         metricDefinition.Property(x => x.Description).HasColumnName("description").HasMaxLength(3000);
-        metricDefinition.Property(x => x.Status).HasColumnName("status").HasMaxLength(200).IsRequired();
         var metricSnapshot = m.Entity<MetricSnapshot>();
         metricSnapshot.ToTable("MetricSnapshot");
         metricSnapshot.HasKey(x => x.MetricSnapshotId);

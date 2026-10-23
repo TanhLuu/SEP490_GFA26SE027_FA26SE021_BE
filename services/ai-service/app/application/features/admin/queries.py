@@ -12,15 +12,6 @@ class ListModelsQuery:
     pass
 
 
-@dataclass(frozen=True, slots=True)
-class GetTenantModelPolicyQuery:
-    tenant_id: UUID
-
-
-@dataclass(frozen=True, slots=True)
-class GetTokenUsageQuery:
-    tenant_id: UUID
-
 
 @dataclass(frozen=True, slots=True)
 class GetStatisticsQuery:
@@ -28,10 +19,10 @@ class GetStatisticsQuery:
 
 
 @dataclass(frozen=True, slots=True)
-class ListAdaptersQuery:
-    pass
+class AvailableModelsQuery:
+    provider_code: str
 
 
 @dataclass(frozen=True, slots=True)
-class AvailableModelsQuery:
-    provider_code: str
+class GetTenantUsageQuery:
+    tenant_id: UUID

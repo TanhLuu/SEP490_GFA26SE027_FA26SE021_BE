@@ -10,8 +10,12 @@ class ErrorCode(StrEnum):
     ENTITLEMENT_DENIED = "AI_ENTITLEMENT_DENIED"
     ENTITLEMENT_SOURCE_CONFLICT = "AI_ENTITLEMENT_SOURCE_CONFLICT"
     ENTITLEMENT_INVALID_INPUT = "AI_ENTITLEMENT_INVALID_INPUT"
-    TOKEN_BUDGET_EXCEEDED = "AI_TOKEN_BUDGET_EXCEEDED"
-    TOKEN_RESET_CONFLICT = "AI_TOKEN_RESET_CONFLICT"
+    ANALYSIS_LIMIT_REACHED = "AI_ANALYSIS_LIMIT_REACHED"
+    QUESTION_TOO_LONG = "AI_QUESTION_TOO_LONG"
+    RATE_LIMITED = "AI_RATE_LIMITED"
+    BUSY = "AI_BUSY"
+    POLICY_NOT_CONFIGURED = "AI_USAGE_POLICY_NOT_CONFIGURED"
+    USAGE_LIMIT_NOT_CONFIGURED = "AI_USAGE_LIMIT_NOT_CONFIGURED"
     CONVERSATION_NOT_FOUND = "AI_CONVERSATION_NOT_FOUND"
     CONVERSATION_INACTIVE = "AI_CONVERSATION_INACTIVE"
     CONVERSATION_EXPIRED = "AI_CONVERSATION_EXPIRED"
@@ -25,9 +29,7 @@ class ErrorCode(StrEnum):
     MODEL_DISABLED = "AI_MODEL_DISABLED"
     MODEL_UNSUPPORTED_KIND = "AI_MODEL_UNSUPPORTED_KIND"
     PROVIDER_DISABLED = "AI_PROVIDER_DISABLED"
-    UNSUPPORTED_ADAPTER = "AI_UNSUPPORTED_ADAPTER"
     CONFIGURATION_INVALID = "AI_PROVIDER_CONFIGURATION_INVALID"
-    SECRET_UNAVAILABLE = "AI_PROVIDER_SECRET_UNAVAILABLE"
     TIMEOUT = "AI_PROVIDER_TIMEOUT"
     UNAVAILABLE = "AI_PROVIDER_UNAVAILABLE"
     REJECTED = "AI_PROVIDER_REJECTED"
@@ -36,7 +38,6 @@ class ErrorCode(StrEnum):
     IDEMPOTENCY_CONFLICT = "AI_IDEMPOTENCY_CONFLICT"
     PERSISTENCE_UNAVAILABLE = "AI_PERSISTENCE_UNAVAILABLE"
     CANCELLED = "AI_EXECUTION_CANCELLED"
-    CAPACITY_EXCEEDED = "AI_PROVIDER_CAPACITY_EXCEEDED"
     STALE_RECOVERED = "AI_EXECUTION_STALE_RECOVERED"
     CONTEXT_INVALID_INPUT = "AI_CONTEXT_INVALID_INPUT"
     CONTEXT_DOCUMENT_TOO_LARGE = "AI_CONTEXT_DOCUMENT_TOO_LARGE"
@@ -65,10 +66,10 @@ class ErrorCode(StrEnum):
 
 class ExecutionError(Exception):
     """Only allowlisted codes and optional safe execution identity, never raw errors."""
-    def __init__(self, code: ErrorCode, execution_id: UUID | None = None, *, provider_retryable: bool | None = None, usage_uncertain: bool | None = None, completion: "ProviderCompletion | None" = None):
+    def __init__(self, code: ErrorCode, execution_id: UUID | None = None, *, provider_retryable: bool | None = None, completion: "ProviderCompletion | None" = None, max_question_chars: int | None = None):
+        self.max_question_chars = max_question_chars
         self.code = ErrorCode(code)
         self.execution_id = execution_id
         self.completion = completion
         self.provider_retryable = self.code in {ErrorCode.TIMEOUT, ErrorCode.UNAVAILABLE} if provider_retryable is None else provider_retryable
-        self.usage_uncertain = self.code in {ErrorCode.TIMEOUT, ErrorCode.UNAVAILABLE, ErrorCode.INVALID_RESPONSE} if usage_uncertain is None else usage_uncertain
         super().__init__(self.code.value)

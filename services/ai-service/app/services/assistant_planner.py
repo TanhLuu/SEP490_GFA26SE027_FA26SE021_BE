@@ -30,7 +30,7 @@ PLAN_PROMPT = PromptContract('assistant.understanding', 'v10',
     'Hiệp hội không nêu tên trong câu hỏi nghĩa là hiệp hội ĐANG CHỌN. Hỏi tổng quan/danh sách vẫn SEARCH; '
     'không bắt người dùng biết tên tài liệu/chương trình và không đoán có hay không có dữ liệu trước khi tìm. '
     'subject là một cụm LIÊN TIẾP chép nguyên văn từ tin/ngữ cảnh thật, có trong query; có thể là chủ đề chung như chương trình hoặc hội viên, không cần tên riêng. '
-    'READ_MY_ACCOUNT: trạng thái của CHÍNH người hỏi; field=FEE (đã đóng chưa), PACKAGE (tên gói), PACKAGE_EXPIRY (hạn gói đang dùng), EXPIRY (hạn tư cách hội viên), OVERVIEW (tổng quan). Quy định gói chung thì tìm tài liệu. '
+    'READ_MY_ACCOUNT: trạng thái của CHÍNH người hỏi; field=FEE (đã đóng chưa), PACKAGE (tên gói), PACKAGE_EXPIRY (hạn gói đang dùng), EXPIRY (hạn tư cách hội viên), OVERVIEW (tổng quan). PACKAGES là các gói hội viên đang bán của hiệp hội; COMPARE_PACKAGES là so sánh các gói đang bán với gói đang dùng. Giá, kỳ hạn và quyền lợi đang bán phải đọc công cụ này, không tìm tài liệu. '
     'ANSWER_DIRECTLY: chỉ xã giao hoặc giới thiệu phạm vi; act=GREETING/ACK/CLOSE/HELP/IDENTITY. '
     'HELP khi hỏi bạn có tư vấn hiệp hội không hoặc giúp được gì; IDENTITY khi hỏi tên/hiệp hội hiện tại, kể cả không nói bạn đang tư vấn. '
     'OUT_OF_SCOPE: kiến thức chung, tạo/thành lập/quản trị hiệp hội, tư vấn kinh doanh ngoài tài liệu, viết bản mẫu không có nguồn, '
@@ -52,7 +52,7 @@ def _branch(mode, **properties):
 
 PLAN_SCHEMA={'oneOf':[
     _branch('SEARCH_ASSOCIATION_DOCUMENTS',query={'type':'string'},subject={'type':'string'}),
-    _branch('READ_MY_ACCOUNT',field={'type':'string','enum':['FEE','PACKAGE','PACKAGE_EXPIRY','EXPIRY','OVERVIEW']}),
+    _branch('READ_MY_ACCOUNT',field={'type':'string','enum':['FEE','PACKAGE','PACKAGE_EXPIRY','EXPIRY','OVERVIEW','PACKAGES','COMPARE_PACKAGES']}),
     _branch('OUT_OF_SCOPE'),
     _branch('ANSWER_DIRECTLY',act={'type':'string','enum':['GREETING','ACK','CLOSE','HELP','IDENTITY']}),
     _branch('ASK_CLARIFICATION'),
@@ -60,7 +60,7 @@ PLAN_SCHEMA={'oneOf':[
 
 REFERENCE_PLAN_PROMPT = PromptContract(PLAN_PROMPT.key, 'v11', PLAN_PROMPT.instruction +
     ' LƯỢT TRƯỚC CÓ NGUỒN LÀ TÀI LIỆU, không phải tài khoản. Câu hỏi tiếp về hạn/phí/quy trình của chủ thể đó phải SEARCH_ASSOCIATION_DOCUMENTS. '
-    'Chỉ chuyển sang READ_MY_ACCOUNT khi lời nhắn hiện tại nói rõ thông tin riêng của tôi/mình/doanh nghiệp tôi. '
+    'Chỉ đọc trường cá nhân khi lời nhắn nói rõ của tôi/mình/doanh nghiệp tôi; PACKAGES/COMPARE_PACKAGES vẫn được đọc để tư vấn các gói hiện hành. '
     ' previous_grounded_reply là chủ thể của lượt có nguồn gần nhất. Nếu người dùng nói "chi tiết"/"nói rõ hơn" '
     'và chỉ có một chủ thể rõ ràng thì tìm lại tài liệu cho chủ thể đó. Nếu có nhiều chủ thể ngang nhau thì hỏi chọn. '
     'Đây chỉ là tham chiếu chủ đề, không phải bằng chứng trả lời; phải tìm lại tài liệu hiện hành. '
@@ -88,7 +88,7 @@ def parse_plan(value):
                 'ASK_CLARIFICATION', 'OUT_OF_SCOPE'}:
             raise ValueError
         if mode == 'READ_MY_ACCOUNT':
-            if set(data) != {'mode','field'} or data['field'] not in {'FEE', 'PACKAGE', 'PACKAGE_EXPIRY', 'EXPIRY', 'OVERVIEW'}:
+            if set(data) != {'mode','field'} or data['field'] not in {'FEE', 'PACKAGE', 'PACKAGE_EXPIRY', 'EXPIRY', 'OVERVIEW', 'PACKAGES', 'COMPARE_PACKAGES'}:
                 raise ValueError
             return TurnPlan(mode, account_field=data['field'])
         if mode == 'ANSWER_DIRECTLY':
@@ -125,7 +125,7 @@ class PlanValidator:
 
     def validate(self, value):
         plan = parse_plan(value)
-        if plan.mode=='READ_MY_ACCOUNT' and not account_tool_allowed(self.source_text):
+        if plan.mode=='READ_MY_ACCOUNT' and plan.account_field not in {'PACKAGES', 'COMPARE_PACKAGES'} and not account_tool_allowed(self.source_text):
             reject_output(self.failure_code,'ACCOUNT_NOT_REQUESTED_IN_DOCUMENT_CONTEXT')
         if not evidence_numbers('\n'.join(plan.queries)) <= self.allowed_numbers:
             raise ExecutionError(self.failure_code)
@@ -219,8 +219,9 @@ def account_tool_allowed(state):
 def planning_schema(state):
     if account_tool_allowed(state):
         return PLAN_SCHEMA
-    return {'oneOf':[branch for branch in PLAN_SCHEMA['oneOf']
-        if branch['properties']['mode']['const']!='READ_MY_ACCOUNT']}
+    return {'oneOf': [branch if branch['properties']['mode']['const'] != 'READ_MY_ACCOUNT'
+        else _branch('READ_MY_ACCOUNT', field={'type':'string', 'enum':['PACKAGES','COMPARE_PACKAGES']})
+        for branch in PLAN_SCHEMA['oneOf']]}
 
 
 def planner_prefix(reference=False,allow_account=True):
@@ -261,7 +262,7 @@ def planner_prefix(reference=False,allow_account=True):
             examples.append(('Lượt có nguồn giới thiệu chương trình Kết nối mùa thu.',current,
                 {'mode':'SEARCH_ASSOCIATION_DOCUMENTS','subject':'Kết nối mùa thu','query':query}))
     for context,current,fields in examples:
-        if fields['mode']=='READ_MY_ACCOUNT' and not allow_account:
+        if fields['mode']=='READ_MY_ACCOUNT' and fields.get('field') not in {'PACKAGES','COMPARE_PACKAGES'} and not allow_account:
             continue
         messages.extend((Message(role='user',content=json.dumps({'context':context,'current_message':current},ensure_ascii=False)),
             Message(role='assistant',content=json.dumps(fields,ensure_ascii=False,separators=(',',':')))))

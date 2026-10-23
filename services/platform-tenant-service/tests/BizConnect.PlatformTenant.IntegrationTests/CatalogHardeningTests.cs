@@ -25,7 +25,7 @@ public sealed class CatalogHardeningTests
         Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/admin/platform/catalog-capabilities")).StatusCode);
         var catalog = await sa.GetFromJsonAsync<ImplementedCatalogResponse>("/api/admin/platform/catalog-capabilities", Json);
         Assert.Equal(new[] { "ADVANCED_ANALYTICS", "AI_ACCESS", "B2B_NETWORKING", "EVENT_CREATION", "MEMBERSHIP_ACTIVATION", "REPORT_EXPORT", "SURVEYS", "VOTING" }, catalog!.Features.Select(x => x.Code).Order(StringComparer.Ordinal));
-        Assert.Equal(new[] { "ACTIVE_MEMBERS", "EVENTS_PER_MONTH", "AI_OUTPUT_TOKENS", "AI_TOKENS_PER_DAY", "AI_TOKENS_PER_MONTH" }, catalog.Quotas.Select(x => x.Code));
+        Assert.Equal(new[] { "ACTIVE_MEMBERS", "EVENTS_PER_MONTH", "AI_QUESTIONS_PER_MEMBER_MONTH", "AI_ANALYSES_PER_MONTH" }, catalog.Quotas.Select(x => x.Code));
         Assert.Equal(new[] { BillingPeriod.MONTHLY, BillingPeriod.YEARLY }, catalog.BillingPeriods.Select(period => period.Code));
         Assert.Equal(HttpStatusCode.BadRequest, (await sa.PostAsJsonAsync("/api/admin/platform/features", new CreateFeatureDefinitionRequest("FAKE", "Fake", null, CatalogStatus.ACTIVE), Json)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await sa.PostAsJsonAsync("/api/admin/platform/quotas", new CreateQuotaDefinitionRequest("FAKE", "Fake", "x", null), Json)).StatusCode);

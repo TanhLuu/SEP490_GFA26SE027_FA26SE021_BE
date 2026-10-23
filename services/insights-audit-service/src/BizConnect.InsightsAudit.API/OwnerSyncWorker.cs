@@ -1,3 +1,4 @@
+using BizConnect.InsightsAudit.Application;
 using BizConnect.InsightsAudit.Infrastructure.Integration;
 
 namespace BizConnect.InsightsAudit.API;
@@ -20,7 +21,7 @@ public sealed class OwnerSyncWorker(IServiceScopeFactory scopes, IConfiguration 
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(seconds));
         do
         {
-            var today = new DateTimeOffset(clock.GetUtcNow().UtcDateTime.Date, TimeSpan.Zero);
+            var today = BizConnect.Time.VietnamTime.DayStart(clock.GetUtcNow());
             // Platform's authenticated global lifecycle evidence includes newly provisioned tenants.
             // Replayed evidence must discover them too; schedule configuration may contain old seed IDs.
             try
@@ -34,7 +35,9 @@ public sealed class OwnerSyncWorker(IServiceScopeFactory scopes, IConfiguration 
             catch { log.LogWarning("Insights tenant discovery failed; retained tenant scopes will be retried"); }
             foreach (var producer in OwnerProjectionSync.Channels.Keys)
             {
-                Guid?[] targets = producer is "platform-tenant-service" or "iam-service"
+                // Platform evidence was synchronized by tenant discovery above; Platform publishes no snapshots.
+                if (producer == "platform-tenant-service") continue;
+                Guid?[] targets = producer == "iam-service"
                     ? [null, .. tenants.Select(x => (Guid?)x)]
                     : tenants.Select(x => (Guid?)x).ToArray();
                 foreach (var tenant in targets)
@@ -43,14 +46,14 @@ public sealed class OwnerSyncWorker(IServiceScopeFactory scopes, IConfiguration 
                     // cannot prevent audit ingestion, and an audit rejection cannot suppress metrics.
                     foreach (var projection in new[] { "evidence", "snapshots" })
                     {
-                        if (producer == "platform-tenant-service" && projection == "evidence") continue;
+                        if (projection == "snapshots" && (tenant is null || !ReportingCatalog.SnapshotProducers.Contains(producer))) continue;
                         try
                         {
                             using var scope = scopes.CreateScope();
                             var sync = scope.ServiceProvider.GetRequiredService<OwnerProjectionSync>();
                             var count = projection == "evidence"
                                 ? await sync.SyncEvidenceAsync(producer, tenant, pages, ct)
-                                : await sync.SyncSnapshotsAsync(producer, tenant, today.AddDays(1 - days), today.AddDays(1), ct);
+                                : await sync.SyncSnapshotsAsync(producer, tenant!.Value, today.AddDays(1 - days), today.AddDays(1), ct);
                             log.LogInformation("Insights sync {Producer} {Tenant}: {Count} {Projection}", producer, tenant, count, projection);
                         }
                         catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }

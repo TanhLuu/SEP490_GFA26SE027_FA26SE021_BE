@@ -139,7 +139,7 @@ def dialogue_command(request, message, settings, *, route=None, history=()):
     messages.append(Message(role='user', content=message))
     command = ExecutionRequest(tenant_id=request.tenant_id, capability=prompt.key,
         correlation_id=request.correlation_id, idempotency_key=request.idempotency_key,
-        requested_max_output_tokens=min(96, settings.assistant_max_output_tokens),
+        requested_max_output_tokens=settings.dialogue_output_tokens,
         # Roles already separate trusted instructions from this social-only input;
         # no RAG block/delimiter is needed or echoed by a small local model.
         messages=tuple(messages))

@@ -24,7 +24,7 @@ async def test_authenticated_projection_and_ai_capability_integration_workflow(t
     async with app.router.lifespan_context(app):
         database=app.state.database
         with controlled_provider('Nội dung doanh nghiệp có từ khóa liên quan đến bài đăng.',provider_secret) as provider:
-            await configure_provider(database,provider,tenant,other,api_key=provider_secret)
+            await configure_provider(database,provider,tenant,other)
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url='http://test') as client:
                 responses=[]
                 async def call(method,path,body,key=None,expected=200):

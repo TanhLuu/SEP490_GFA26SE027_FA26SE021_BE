@@ -8,11 +8,10 @@ from sqlalchemy import delete, func, select
 
 from app.db.base import utc_now
 from app.main import create_app
-from app.models import AiExecution, AiTokenBudgetReservation
+from app.models import AiExecution
 from app.models.entitlement import AiEntitlementProjection
 from app.schemas.entitlement import EntitlementSnapshot
 from app.services.entitlement import EntitlementProjection
-from app.services.token_budget import TokenBudget
 from advisory_helpers import configure_provider
 from conftest import migrate, test_database_url as database_url
 from controlled_provider import controlled_provider
@@ -34,7 +33,7 @@ def snapshot(tenant, revision=1, entitled=True, **changes):
     return EntitlementSnapshot(tenant_id=tenant, capability_code="AI_ACCESS", is_entitled=entitled,
         source_revision=revision, effective_from=at, effective_until=at+timedelta(minutes=2),
         source_subscription_id=uuid4(), source_plan_version_id=uuid4(), source_evaluated_at=at, **{
-            "ai_models": [dict(provider_code="local", model_code="controlled")], "ai_token_policy": {}, **changes})
+            "ai_models": [dict(provider_code="local", model_code="controlled")], "ai_usage_limits": {}, **changes})
 
 
 def setup(tmp_path, workflow):
@@ -65,7 +64,7 @@ async def test_projection_authenticated_insert_replay_and_tenant_isolation(tmp_p
             assert response.status_code == 200 and response.json()["status"] == "APPLIED"
             assert response.headers["X-Correlation-Id"] == "entitlement-test"
             async with app.state.database.sessions() as session:
-                before = await session.get(AiEntitlementProjection, (tenant, "AI_ACCESS")); synced = before.synced_at
+                before = await session.get(AiEntitlementProjection, (tenant, "AI_ACCESS")); revision = before.source_revision
             assert (await client.put(PATH, json=body, headers=headers(keys))).json()["status"] == "REPLAY"
             assert (await client.put(PATH, json=snapshot(other, entitled=False).model_dump(mode="json"), headers=headers(keys))).status_code == 200
             for invalid in ({"source_revision":True}, {"source_revision":0}, {"capability_code":"PREMIUM"},
@@ -79,10 +78,9 @@ async def test_projection_authenticated_insert_replay_and_tenant_isolation(tmp_p
             wrong_key = keys.token(headers={"kid":"other-service-key"})
             assert (await client.put(PATH, json=body, headers={**headers(keys),"Authorization":"Bearer "+wrong_key})).status_code == 403
             async with app.state.database.sessions() as session:
-                assert (await session.get(AiEntitlementProjection, (tenant,"AI_ACCESS"))).synced_at == synced
+                assert (await session.get(AiEntitlementProjection, (tenant,"AI_ACCESS"))).source_revision == revision
                 assert not (await session.get(AiEntitlementProjection, (other,"AI_ACCESS"))).is_entitled
                 assert await session.scalar(select(func.count()).select_from(AiExecution)) == 0
-                assert await session.scalar(select(func.count()).select_from(AiTokenBudgetReservation)) == 0
 
 
 async def test_projection_stale_disable_conflict_and_concurrent_ordering(tmp_path):
@@ -105,7 +103,7 @@ async def test_projection_stale_disable_conflict_and_concurrent_ordering(tmp_pat
             assert row.source_revision == 20 and not row.is_entitled
 
 
-async def test_missing_false_expired_and_future_denied_before_reservation_provider(tmp_path, monkeypatch):
+async def test_missing_false_expired_and_future_denied_before_provider(tmp_path, monkeypatch):
     keys, app = setup(tmp_path, "entitlement_gate")
     tenant = uuid4()
     with controlled_provider("Không được gọi provider", "must-not-call") as server:
@@ -114,20 +112,14 @@ async def test_missing_false_expired_and_future_denied_before_reservation_provid
             await configure_provider(db, server, tenant)
             async with db.sessions.begin() as session:
                 await session.execute(delete(AiEntitlementProjection))
-            budget = TokenBudget(db, app.state.settings)
-            # Token counters only: ingesting a package policy legitimately flips policy_configured.
-            async def counters():
-                return {k: v for k, v in (await budget.usage(tenant)).items() if k != "policy_configured"}
-            before = await counters()
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
                 async def denied():
                     with pytest.raises(ExecutionError) as denied_error:
                         await create_execution_service(db, app.state.settings).execute(request(tenant))
                     assert denied_error.value.code == ErrorCode.ENTITLEMENT_DENIED
-                    assert not server.calls and await counters() == before
+                    assert not server.calls
                     async with db.sessions() as session:
                         assert await session.scalar(select(func.count()).select_from(AiExecution)) == 0
-                        assert await session.scalar(select(func.count()).select_from(AiTokenBudgetReservation)) == 0
                 await denied()
                 value = snapshot(tenant, entitled=False)
                 project = EntitlementProjection(db); await project.ingest(value); await denied()
@@ -139,40 +131,26 @@ async def test_missing_false_expired_and_future_denied_before_reservation_provid
                 await denied()
 
 
-async def test_entitled_execution_preserves_usage_across_package_updates(tmp_path):
+async def test_completed_executions_survive_entitlement_changes_without_provider_replay(tmp_path):
     keys, app = setup(tmp_path, "entitlement_usage")
     tenant, other = uuid4(), uuid4()
     with controlled_provider("Thông tin đã được cung cấp.", "synthetic") as server:
         async with app.router.lifespan_context(app):
             db = app.state.database
             await configure_provider(db, server, tenant)
-            project = EntitlementProjection(db); budget = TokenBudget(db, app.state.settings)
+            project = EntitlementProjection(db)
             async with db.sessions() as session:
                 row = await session.get(AiEntitlementProjection, (tenant, "AI_ACCESS"))
                 value = EntitlementSnapshot(**{key: getattr(row, key) for key in EntitlementSnapshot.model_fields})
             execution = create_execution_service(db, app.state.settings)
             result = await execution.execute(request(tenant))
             assert result.status == "SUCCEEDED" and len(server.calls) == 1
-            before = await budget.usage(tenant)
-            assert before["daily"]["used_tokens"] == 12 and before["daily"]["reserved_tokens"] == 0
             await project.ingest(value.model_copy(update={"source_revision": 2, "is_entitled": False}))
-            with pytest.raises(ExecutionError) as error:
-                await execution.execute(request(tenant))
-            assert error.value.code == ErrorCode.ENTITLEMENT_DENIED
-            assert await budget.usage(tenant) == before
-            await project.ingest(value.model_copy(update={"source_revision": 3, "source_subscription_id": uuid4(), "source_plan_version_id": uuid4()}))
-            assert await budget.usage(tenant) == before
-            async with db.sessions.begin() as session:
-                config = await session.get(AiEntitlementProjection, (tenant, "AI_ACCESS"))
-                config.ai_token_policy = dict(daily_total_token_budget=1)
-            with pytest.raises(ExecutionError) as error:
-                await execution.execute(request(tenant))
-            assert error.value.code == ErrorCode.TOKEN_BUDGET_EXCEEDED
-            with pytest.raises(ExecutionError) as error:
-                await execution.execute(request(other))
-            assert error.value.code == ErrorCode.ENTITLEMENT_DENIED
-            final = await budget.usage(tenant)
+            for denied in (tenant, other):
+                with pytest.raises(ExecutionError) as error:
+                    await execution.execute(request(denied))
+                assert error.value.code == ErrorCode.ENTITLEMENT_DENIED
+            async with db.sessions() as session:
+                saved = await session.get(AiExecution, result.execution_id)
+                assert saved.status == "SUCCEEDED" and saved.tenant_id == tenant
             assert len(server.calls) == 1
-            for period in ("daily", "monthly"):
-                assert final[period]["used_tokens"] == before[period]["used_tokens"]
-                assert final[period]["reserved_tokens"] == before[period]["reserved_tokens"] == 0

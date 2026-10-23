@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.db.base import utc_now
 from app.db.session import Database
 from app.models import AiContextChunk, AiContextDocument, AiContextSource

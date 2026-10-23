@@ -44,16 +44,7 @@ public sealed record EffectiveQuotasResponse(
     DateTimeOffset EvaluatedAt,
     IReadOnlyCollection<EffectiveQuotaResponse> Quotas);
 
-public sealed record RecordTenantUsageSnapshot(
-    Guid TenantId,
-    Guid QuotaId,
-    decimal UsageValue,
-    DateTimeOffset PeriodStart,
-    DateTimeOffset PeriodEnd,
-    DateTimeOffset CapturedAt);
-
 public sealed record TenantUsageResponse(
-    Guid UsageSnapshotId,
     QuotaSummaryResponse Quota,
     decimal UsageValue,
     decimal? EffectiveLimit,

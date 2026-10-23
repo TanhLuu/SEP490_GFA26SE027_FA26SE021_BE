@@ -5,9 +5,8 @@ using MediatR;
 
 namespace BizConnect.PlatformTenant.Application.Tenants;
 
-public sealed record TenantStatusCount(string Status, int Count);
-public sealed record PlatformOverview(DateTimeOffset GeneratedAt, int TotalTenants, int ActiveTenants,
-    int ExpiringWithin30Days, int ProvisioningTenants, IReadOnlyList<TenantStatusCount> StatusCounts);
+public sealed record PlatformOverview(int TotalTenants, int ActiveTenants, int ExpiringWithin30Days,
+    int ProvisioningTenants, int SuspendedTenants);
 public interface IPlatformOverviewReader
 {
     Task<PlatformOverview> ReadAsync(CancellationToken ct);

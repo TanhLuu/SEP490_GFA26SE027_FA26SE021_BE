@@ -3,7 +3,7 @@ from types import SimpleNamespace as Row
 from uuid import uuid4
 import httpx
 import pytest
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.db.base import utc_now
 from app.schemas.advisory import AssistantRequest
 from app.schemas.assistant_account import AssistantAccountContext, AssistantAccountGrant

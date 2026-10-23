@@ -1,4 +1,4 @@
-"""An immutable snapshot per call. Package, model and remaining budget always remain upper bounds."""
+"""One DB policy revision per logical request; model capabilities remain upper bounds."""
 from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from functools import wraps
@@ -20,21 +20,38 @@ def persistence_boundary(operation):
     return guarded
 
 
-def defaults(settings):
-    return UsageConfiguration(chat_output_tokens=max(128, settings.assistant_max_output_tokens),
-        summary_output_tokens=max(128, settings.assistant_max_output_tokens, settings.assistant_summary_max_output_tokens),
-        engagement_output_tokens=max(128, settings.engagement_max_output_tokens),
-        context_max_chars=min(settings.assistant_context_max_chars, 12000),
-        history_max_chars=min(settings.assistant_history_max_chars, 8000),
-        cache_enabled=settings.assistant_cache_seconds > 0,
-        cache_seconds=max(30, min(settings.assistant_cache_seconds, 2592000)))
+
+def configuration(row):
+    from pydantic import ValidationError
+    if row is None:
+        raise ExecutionError(ErrorCode.POLICY_NOT_CONFIGURED)
+    try:
+        return UsageConfiguration.model_validate(row.configuration)
+    except ValidationError:
+        raise ExecutionError(ErrorCode.POLICY_NOT_CONFIGURED) from None
 
 
-def view(row, settings):
-    return dict(version=row.version if row else 0,
-        configuration=row.configuration if row else defaults(settings).model_dump(),
-        actor_account_id=row.actor_account_id if row else None,
-        created_at=row.created_at if row else None, restored_from=row.restored_from if row else None)
+def view(row, settings=None):
+    config = configuration(row)
+    return dict(version=row.version, configuration=config.model_dump(),
+        actor_account_id=row.actor_account_id, created_at=row.created_at)
+
+
+async def validate_models(session, config):
+    from app.models import AiModel, AiProvider
+    models = (await session.scalars(select(AiModel).join(AiProvider).where(
+        AiModel.is_enabled.is_(True), AiProvider.is_enabled.is_(True), AiModel.model_kind != 'EMBEDDING'))).all()
+    if not models:
+        raise BoundaryError('AI_MODEL_NOT_CONFIGURED', 422)
+    output = max(config.chat_output_tokens, config.summary_output_tokens,
+        config.matching_output_tokens, config.engagement_output_tokens)
+    for model in models:
+        if model.max_output_tokens is None or output > model.max_output_tokens:
+            raise BoundaryError('AI_USAGE_POLICY_OUTPUT_EXCEEDS_MODEL', 422)
+        if model.context_window is None or output + config.question_max_chars > model.context_window:
+            raise BoundaryError('AI_USAGE_POLICY_INPUT_EXCEEDS_MODEL', 422)
+    # The prompt assembler trims history/documents to each selected model's window.
+
 
 
 class UsagePolicyService:
@@ -46,12 +63,10 @@ class UsagePolicyService:
     @persistence_boundary
     async def get(self):
         async with self.database.sessions() as session:
-            rows = (await session.scalars(select(AiUsagePolicyRevision).order_by(
-                AiUsagePolicyRevision.version.desc()).limit(20))).all()
-        return dict(current=view(rows[0] if rows else None, self.settings),
-            history=[view(row, self.settings) for row in rows],
-            limit_rule='MIN_SYSTEM_FUNCTION_PACKAGE_MODEL_REMAINING_BUDGET',
-            source='ADMIN_POLICY' if rows else 'DEPLOYMENT_DEFAULTS')
+            row = await session.scalar(select(AiUsagePolicyRevision).order_by(
+                AiUsagePolicyRevision.version.desc()).limit(1))
+        return dict(current=view(row, self.settings),
+            limit_rule='MIN_FUNCTION_MODEL', source='ADMIN_POLICY')
 
     @persistence_boundary
     async def change(self, body):
@@ -60,21 +75,16 @@ class UsagePolicyService:
             old = await session.get(AiUsagePolicyRevision, body.request_id)
             current = await session.scalar(select(AiUsagePolicyRevision).order_by(AiUsagePolicyRevision.version.desc()).limit(1))
             if old:
-                if old.actor_account_id != body.actor_account_id or old.restored_from != body.restore_version or old.version != body.expected_version + 1 or (
-                        body.configuration is not None and old.configuration != body.configuration.model_dump()):
+                if old.actor_account_id != body.actor_account_id or old.version != body.expected_version + 1 or (
+                        old.configuration != body.configuration.model_dump()):
                     raise BoundaryError('AI_USAGE_POLICY_CONFLICT', 409)
                 return dict(current=view(current, self.settings), duplicate=True)
             if (current.version if current else 0) != body.expected_version:
                 raise BoundaryError('AI_USAGE_POLICY_CONFLICT', 409)
-            configuration = body.configuration
-            if body.restore_version is not None:
-                source = await session.scalar(select(AiUsagePolicyRevision).where(AiUsagePolicyRevision.version == body.restore_version))
-                if source is None:
-                    raise BoundaryError('AI_USAGE_POLICY_NOT_FOUND', 404)
-                configuration = UsageConfiguration.model_validate(source.configuration)
+            await validate_models(session, body.configuration)
             row = AiUsagePolicyRevision(id=body.request_id, version=body.expected_version + 1,
-                actor_account_id=body.actor_account_id, restored_from=body.restore_version,
-                configuration=configuration.model_dump(), created_at=utc_now())
+                actor_account_id=body.actor_account_id,
+                configuration=body.configuration.model_dump(), created_at=utc_now())
             session.add(row)
             await session.flush()
             return dict(current=view(row, self.settings), duplicate=False)
@@ -83,17 +93,27 @@ class UsagePolicyService:
 async def effective_settings(database, settings):
     if getattr(settings, 'usage_policy_version', None) is not None:
         return settings  # Already pinned for this logical request, including embedding calls.
+    if database.sessions is None:
+        raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)
     try:
         async with database.sessions() as session:
             row = await session.scalar(select(AiUsagePolicyRevision).order_by(AiUsagePolicyRevision.version.desc()).limit(1))
-        config = UsageConfiguration.model_validate(row.configuration) if row else defaults(settings)
-        return apply_configuration(settings, config, row.version if row else 0)
+        config = configuration(row)
+        return apply_configuration(settings, config, row.version)
     except SQLAlchemyError:
         raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None
 
 
-def apply_configuration(settings, config, version=0):
+def apply_configuration(settings, config, version):
     return settings.model_copy(update=dict(usage_policy_version=version,
+            assistant_max_input_chars=config.question_max_chars,
+            conversation_message_max_chars=max(config.question_max_chars, settings.assistant_max_output_chars),
+            conversation_history_max_chars=config.history_max_chars,
+            dialogue_output_tokens=config.dialogue_output_tokens,
+            planning_output_tokens=config.planning_output_tokens,
+            clarification_output_tokens=config.clarification_output_tokens,
+            matching_requests_per_company_minute=config.matching_requests_per_company_minute,
+            model_max_concurrency=config.model_max_concurrency,
             assistant_max_output_tokens=config.chat_output_tokens,
             assistant_summary_max_output_tokens=config.summary_output_tokens,
             matching_max_output_tokens=config.matching_output_tokens,
@@ -107,11 +127,11 @@ def function_output_limit(capability, requested, settings):
     if capability == 'embedding.generate':
         return requested
     if 'explanation' in capability:
-        cap = getattr(settings, 'matching_max_output_tokens', 512)
+        cap = settings.matching_max_output_tokens
     elif 'engagement' in capability:
         cap = settings.engagement_max_output_tokens
     elif capability in {'assistant.grounded', 'assistant.understanding', 'assistant.intent'}:
         cap = settings.assistant_summary_max_output_tokens
     else:
-        cap = settings.token_reservation_default_output_tokens
+        cap = settings.assistant_max_output_tokens
     return min(requested, cap) if requested is not None else cap

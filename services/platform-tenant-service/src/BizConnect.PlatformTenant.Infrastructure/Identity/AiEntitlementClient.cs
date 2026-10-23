@@ -80,7 +80,7 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
             var correlation = Guid.NewGuid().ToString("D");
             async Task KnowledgeAsync()
             {
-                if (tenants is null) return;
+                if (tenants is null || snapshot.CapabilityCode != AiEntitlementSync.FeatureCode) return;
                 var result = await tenants.GetDetailsAsync(snapshot.TenantId, ct);
                 if (result is null) return;
                 var tenant = result.Tenant;
@@ -128,8 +128,8 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
 
             if (snapshot.AiModels is not null)
                 request.AiModelsJson = JsonSerializer.Serialize(snapshot.AiModels, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower });
-            if (snapshot.AiTokenPolicy is not null)
-                request.AiTokenPolicyJson = JsonSerializer.Serialize(snapshot.AiTokenPolicy, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower });
+            if (snapshot.AiUsageLimits is not null)
+                request.AiUsageLimitsJson = JsonSerializer.Serialize(snapshot.AiUsageLimits, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower });
             try
             {
             var response = await aiClient.SyncEntitlementsAsync(request, headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);
@@ -138,7 +138,7 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
                 throw new InvalidOperationException("AI_SYNC_REJECTED");
             }
             // Older gRPC servers ignore unknown fields; require acknowledgement before trusting a policy sync.
-            if ((snapshot.AiModels is not null && !response.ModelPolicyApplied) || (snapshot.AiTokenPolicy is not null && !response.TokenPolicyApplied)) { await RestAsync(correlation); }
+            if ((snapshot.AiModels is not null && !response.ModelPolicyApplied) || (snapshot.AiUsageLimits is not null && !response.UsageLimitsApplied)) { await RestAsync(correlation); }
             }
             catch (RpcException error) when (error.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
             {

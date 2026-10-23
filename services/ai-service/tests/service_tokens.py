@@ -7,7 +7,7 @@ import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 
 INTERNAL_PATHS = {
     "/internal/ai/association-profiles":"put",
@@ -24,27 +24,23 @@ INTERNAL_PATHS = {
     "/internal/ai/match-candidates/deactivate":"post",
     "/internal/ai/recommendations":"post",
     "/internal/ai/recommendations/explain":"post",
+    "/internal/ai/assistant/limits":"post",
     "/internal/ai/assistant/answer":"post", "/internal/ai/assistant/answer/stream":"post",
     "/internal/ai/engagement/analyze":"post",
     "/internal/ai/engagement/risk/v2":"post",
 }
 
 ADMIN_PATHS = {
-    '/internal/ai/admin/cache': ('get',),
-    '/internal/ai/admin/cache/reset': ('post',),
     '/internal/ai/admin/usage-policy': ('get', 'put'),
-    "/internal/ai/admin/token-usage/reset": ("post",),
     "/internal/ai/admin/providers/{provider_code}/available-models": ("get",),
     "/internal/ai/admin/statistics": ("get",),
-    "/internal/ai/admin/tenants/{tenant_id}/model-policy": ("get",),
     "/internal/ai/admin/providers/{provider_code}/test": ("post",),
     "/internal/ai/admin/models/{model_code}/test": ("post",),
-    "/internal/ai/admin/adapters": ("get",),
     "/internal/ai/admin/providers": ("get",),
     "/internal/ai/admin/providers/{provider_code}": ("put", "delete"),
     "/internal/ai/admin/models": ("get",),
     "/internal/ai/admin/models/{model_code}": ("put", "delete"),
-    "/internal/ai/admin/tenants/{tenant_id}/token-usage": ("get",),
+    "/internal/ai/admin/tenants/{tenant_id}/usage": ("get",),
 }
 
 

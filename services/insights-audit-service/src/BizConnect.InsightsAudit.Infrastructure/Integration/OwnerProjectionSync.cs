@@ -100,7 +100,7 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new InsightsFailure(503, "SOURCE_DEPENDENCY_UNAVAILABLE"); }
     }
 
-    internal async Task<OwnerMetric[]> GetSnapshotsGrpcAsync(string producer, Guid? tenant, DateTimeOffset day, Guid correlation, CancellationToken ct)
+    internal async Task<OwnerMetric[]> GetSnapshotsGrpcAsync(string producer, Guid tenant, DateTimeOffset day, Guid correlation, CancellationToken ct)
     {
         try
         {
@@ -115,7 +115,7 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
 
             var req = new GetDailySnapshotsRequest
             {
-                TenantId = tenant?.ToString("D") ?? "PLATFORM",
+                TenantId = tenant.ToString("D"),
                 Start = day.ToString("O", CultureInfo.InvariantCulture),
                 End = day.AddDays(1).ToString("O", CultureInfo.InvariantCulture)
             };
@@ -124,7 +124,7 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
             return res.Metrics.Select(m => new OwnerMetric(
                 m.Producer,
                 m.Code,
-                string.IsNullOrWhiteSpace(m.TenantId) ? null : Guid.Parse(m.TenantId),
+                Guid.Parse(m.TenantId),
                 m.DimensionType,
                 string.IsNullOrWhiteSpace(m.DimensionId) ? null : Guid.Parse(m.DimensionId),
                 string.IsNullOrEmpty(m.DimensionLabel) ? null : m.DimensionLabel,
@@ -136,8 +136,7 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
         }
         catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
         {
-            var scope = tenant is null ? "" : "tenantId=" + tenant.Value.ToString("D") + "&";
-            var path = "api/internal/insights/snapshot?" + scope + "start=" + Uri.EscapeDataString(day.ToString("O", CultureInfo.InvariantCulture)) + "&end=" + Uri.EscapeDataString(day.AddDays(1).ToString("O", CultureInfo.InvariantCulture));
+            var path = "api/internal/insights/snapshot?tenantId=" + tenant.ToString("D") + "&start=" + Uri.EscapeDataString(day.ToString("O", CultureInfo.InvariantCulture)) + "&end=" + Uri.EscapeDataString(day.AddDays(1).ToString("O", CultureInfo.InvariantCulture));
             return await GetAsync<OwnerMetric[]>(producer, tenant, path, correlation, ct);
         }
         catch (RpcException error) { throw new InsightsFailure(error.StatusCode == StatusCode.Unauthenticated ? 401 : error.StatusCode == StatusCode.PermissionDenied ? 403 : 503, "GRPC_AUTHORITY_REJECTED"); }
@@ -198,20 +197,20 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
     {
         ReportingRules.Require(Channels.ContainsKey(producer) && maxPages is >= 1 and <= 10000, "INVALID_SYNC_SOURCE");
         ReportingRules.Period(start, end);
-        ReportingRules.Require(start.TimeOfDay == TimeSpan.Zero && end.TimeOfDay == TimeSpan.Zero && tenant != Guid.Empty);
+        ReportingRules.Require(BizConnect.Time.VietnamTime.IsDayStart(start) && BizConnect.Time.VietnamTime.IsDayStart(end) && tenant != Guid.Empty);
         ReportingRules.Require(tenant is not null || producer is "platform-tenant-service" or "iam-service", "TENANT_SCOPE_REQUIRED");
         // Audit evidence is independent of daily statistics. A metric outage must not lose audit freshness.
         var evidence = await SyncEvidenceAsync(producer, tenant, maxPages, ct);
-        var snapshots = await SyncSnapshotsAsync(producer, tenant, start, end, ct);
+        var snapshots = tenant is { } scope && ReportingCatalog.SnapshotProducers.Contains(producer)
+            ? await SyncSnapshotsAsync(producer, scope, start, end, ct) : 0;
         return new(snapshots, evidence);
     }
 
-    public async Task<int> SyncSnapshotsAsync(string producer, Guid? tenant, DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
+    public async Task<int> SyncSnapshotsAsync(string producer, Guid tenant, DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
     {
-        ReportingRules.Require(Channels.ContainsKey(producer), "INVALID_SYNC_SOURCE");
+        ReportingRules.Require(ReportingCatalog.SnapshotProducers.Contains(producer), "INVALID_SYNC_SOURCE");
         ReportingRules.Period(start, end);
-        ReportingRules.Require(start.TimeOfDay == TimeSpan.Zero && end.TimeOfDay == TimeSpan.Zero && tenant != Guid.Empty);
-        ReportingRules.Require(tenant is not null || producer is "platform-tenant-service" or "iam-service", "TENANT_SCOPE_REQUIRED");
+        ReportingRules.Require(BizConnect.Time.VietnamTime.IsDayStart(start) && BizConnect.Time.VietnamTime.IsDayStart(end) && tenant != Guid.Empty);
         var correlation = Guid.NewGuid();
         var snapshots = 0;
 

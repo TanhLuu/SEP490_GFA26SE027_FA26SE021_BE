@@ -55,7 +55,7 @@ public sealed class EngagementNarrativeTests
 
     [Theory]
     [InlineData("AI_CONTEXT_NOT_FOUND", 422)]
-    [InlineData("AI_TOKEN_BUDGET_EXCEEDED", 422)]
+    [InlineData("AI_ANALYSIS_LIMIT_REACHED", 422)]
     [InlineData("AI_PROVIDER_TIMEOUT", 504)]
     [InlineData("AI_MODEL_NOT_CONFIGURED", 503)]
     [InlineData("AI_CONTEXT_PERSISTENCE_UNAVAILABLE", 503)]

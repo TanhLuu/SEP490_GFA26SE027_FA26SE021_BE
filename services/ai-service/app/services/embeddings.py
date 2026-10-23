@@ -1,12 +1,12 @@
-"""Bounded embeddings under the package, token and failover policy."""
+"""Bounded embeddings under the model availability, load and failover policy."""
 import json
 import math
-import hashlib
 from uuid import uuid4
 
 from app.schemas.execution import ExecutionRequest, Message
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.execution_service import create_execution_service
+from app.services.model_selector import embedding_identity
 
 
 def cosine(left, right):
@@ -50,10 +50,9 @@ class EmbeddingService:
             selected = await self.execution.selector.select(request, ai_models=entitlement.ai_models)
             if entitlement.ai_models is not None:
                 require_selected_model(entitlement, selected)
-            expected_identity = hashlib.sha256(json.dumps(dict(model=str(selected.model_id),
-                provider=str(selected.provider_id), name=selected.provider_model_name,
-                endpoint=selected.base_url, adapter=selected.adapter_type), sort_keys=True).encode()).hexdigest()
-            ticket = await cache.ticket(tenant, 'embedding', dict(identity=expected_identity, texts=texts,
+            expected_identity = embedding_identity(selected)
+            from app.services.feature_scope import current_feature
+            ticket = await cache.ticket(tenant, 'embedding', dict(feature=current_feature(), identity=expected_identity, texts=texts,
                 policy=entitlement.ai_models, subscription=entitlement.source_subscription_id,
                 plan=entitlement.source_plan_version_id))
             cached = await cache.get(ticket)

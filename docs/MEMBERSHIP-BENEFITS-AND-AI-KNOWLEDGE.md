@@ -1,10 +1,12 @@
 # Hạn mức gói hội viên và tài liệu trợ lý AI
 
+> Tài liệu lịch sử triển khai 14/10. Phần danh mục quyền lợi bên dưới đã được thay bằng bốn hạn mức trên phiên bản gói; hợp đồng hiện tại: [membership-benefits-knowledge.md](../contracts/openapi/membership-benefits-knowledge.md). Không dùng mô tả danh mục/route/DB cũ để triển khai mới.
+
 Báo cáo triển khai ban đầu. Xem kết quả tiếp nối và kiểm chứng ngày 14/10/2026 tại [SA-COMPANIES-AND-MOBILE-BUSINESS.md](SA-COMPANIES-AND-MOBILE-BUSINESS.md). Lượt tiếp nối không ghi DB, không apply migration, không commit/push.
 
 ## 1. Hạn mức theo gói hội viên
 
-Company là nguồn sự thật. Đây là hạn mức của doanh nghiệp mua gói hội viên, khác với gói nền tảng mà hiệp hội mua từ SA; các kiểm tra quyền lợi/ngân sách AI của gói nền tảng vẫn giữ nguyên.
+Company là nguồn sự thật. Đây là hạn mức của doanh nghiệp mua gói hội viên, khác với gói nền tảng mà hiệp hội mua từ SA; lượt hỏi mỗi hội viên bị giới hạn thêm bởi trần SaaS hiện hành, theo tháng Việt Nam.
 
 - SA quản lý phần hiển thị của danh mục quyền lợi dùng chung (tên, mô tả, đơn vị, thứ tự) và ngừng bán/mở bán lại. Mã, cách đếm, kỳ đặt lại, service thực thi và mặc định khi gói chưa khai báo đi cùng code kiểm hạn mức, chỉ thêm/đổi qua seed + migration.
 - AA chọn quyền lợi và hạn mức ngay trong form tạo/sửa gói hội viên.
@@ -32,7 +34,7 @@ Tên, đơn vị, cấu hình đếm, mặc định và hạn mức không đư�
 Company sở hữu metadata vì Company đang xác thực owner/membership và là caller của assistant. AI giữ nội dung trích xuất, chunks và vector; không giữ file gốc.
 
 - Chỉ AA quản lý tài liệu và thông báo AI của hiệp hội mình. Tài liệu chỉ gồm tên và file (không phân loại). Thông báo mặc định là dữ liệu tham chiếu hệ thống; không có trang/API quản lý ở SA.
-- AA tải TXT/DOCX theo giới hạn API: mặc định 1 tài liệu ACTIVE/PROCESSING cho mỗi hiệp hội, tối đa 15 trang; thay thế tăng sourceVersion; bật/tắt từng tài liệu. Không tắt cả nguồn của hiệp hội khi tắt một file.
+- AA tải TXT/DOC/DOCX theo giới hạn API: 1 tài liệu lưu cho mỗi hiệp hội, tối đa 25 trang; thay thế tăng sourceVersion; bật/tắt từng tài liệu. Không tắt cả nguồn của hiệp hội khi tắt một file.
 - AA có thể đặt thông báo riêng cho hiệp hội hoặc quay về mặc định hệ thống.
 - Company stream multipart sang AI bằng khóa máy riêng. Tenant trong JWT phải khớp body; source của tài liệu phải thuộc tenant đó.
 - Retrieval chỉ lấy tài liệu ACTIVE được Company cho phép, trong đúng tenant. Các caller cũ không mặc nhiên lấy tài liệu upload nếu thiếu allowlist.
@@ -40,7 +42,7 @@ Company sở hữu metadata vì Company đang xác thực owner/membership và l
 - Gói chỉ có CHAT giữ tìm kiếm lexical, không gọi một embedding model ngoài gói.
 - Citations lấy từ đúng chunks đã chọn, có title/excerpt/score/sourceVersion; không lấy tên nguồn do model tự bịa. Prompt v3 đánh dấu [1], [2]; số nguồn không hợp lệ bị từ chối.
 - Citations lưu cùng message để replay câu trả lời giữ bằng chứng cũ. Company chỉ map metadata của đúng tenant.
-- Không có bằng chứng: trả thông báo từ DB, không gọi model chat/không trừ câu hỏi. Tìm kiếm embedding, nếu đã cần thực hiện, vẫn tuân thủ ngân sách token nền tảng.
+- Không có bằng chứng: trả thông báo từ DB, không gọi model chat/không trừ câu hỏi. Tìm kiếm embedding không tính lượt hỏi hoặc phân tích, nhưng vẫn chịu giới hạn tải model.
 - Web/Mobile hiển thị thông báo đầu trang và dưới câu trả lời; bấm nguồn để đọc đoạn trích. Nội dung render dưới dạng text, không HTML.
 
 ## 3. Màn hình
@@ -79,7 +81,7 @@ Máy teammate cần áp dụng migration còn thiếu theo lịch sử DB của 
 
 | Section/key | Ý nghĩa |
 |---|---|
-| Company MembershipBenefits:TimeZone | Múi giờ tính tháng, example UTC |
+| Company MembershipBenefits:TimeZone | Múi giờ tính tháng: Asia/Ho_Chi_Minh |
 | Company AssociationKnowledge:MaxFileBytes | Dung lượng file; example 10485760 |
 | Company AssociationKnowledge:MaxDocumentsPerTenant | Số tài liệu lưu mỗi hiệp hội (mọi trạng thái); hiện đặt 5 |
 | Company AssociationKnowledge:AllowedFileTypes | Danh sách từ config; mặc định .txt,.docx |

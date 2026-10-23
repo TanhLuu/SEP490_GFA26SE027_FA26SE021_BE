@@ -21,7 +21,6 @@ from app.api.tenant_scope import request_tenant
 from app.api.middleware import InternalBodyLimitMiddleware
 from app.providers.capacity import ProviderCapacity
 from app.services.execution_recovery import ExecutionRecovery
-from app.services.token_budget import TokenBudget
 from app.services.maintenance import maintenance_loop
 from app.services.assistant_cache import answer_cache_expiry_loop
 from app.documents.models import DocumentError
@@ -40,7 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             settings.tenant_schemas_mode)
         application.state.database = database
         database.redis_cache = RedisCache(settings)
-        database.provider_capacity = ProviderCapacity(settings)
+        database.provider_capacity = ProviderCapacity(settings, database)
         application.state.maintenance_task = None
         cache_expiry_task = asyncio.create_task(answer_cache_expiry_loop(database)) if database.sessions else None
         try:
@@ -48,7 +47,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 # Once per association schema when isolated; one association failing does not stop the others.
                 failed = lambda tenant: logger.warning("startup_recovery_failed tenant=%s", tenant)
                 recovered = sum(await each_scope(database, ExecutionRecovery(database, settings).recover_stale, failed))
-                await each_scope(database, TokenBudget(database, settings).recover_stale, failed)
                 logger.info("startup_recovery_completed recovered=%d", recovered)
             except Exception:
                 logger.warning("startup_recovery_failed")
@@ -128,7 +126,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @application.exception_handler(ExecutionError)
     async def execution_error(request: Request, exception: ExecutionError) -> JSONResponse:
-        return safe_error(request, exception.code.value, domain_status(exception.code))
+        return safe_error(request, exception.code.value, domain_status(exception.code), max_question_chars=exception.max_question_chars)
 
     @application.exception_handler(DocumentError)
     async def document_error(request: Request, exception: DocumentError) -> JSONResponse:

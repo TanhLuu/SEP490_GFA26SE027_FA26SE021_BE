@@ -27,6 +27,26 @@ def account_response(context, field):
     package_expiry=('Gói hội viên đang dùng có thời hạn đến '+context.package_ends_at.astimezone(
         timezone(timedelta(hours=7))).strftime('%H:%M ngày %d/%m/%Y')+' (giờ Việt Nam).') if context.package_ends_at else (
         'Hiện chưa kiểm tra được ngày kết thúc gói đang dùng; không thể dùng ngày hết hạn tư cách hội viên để suy ra.')
+    if field in {'PACKAGES', 'COMPARE_PACKAGES'}:
+        if not context.packages:
+            return 'Hiệp hội hiện chưa có gói hội viên đang bán.', False
+        rows = ['Các gói hội viên đang bán của hiệp hội:']
+        for offer in context.packages:
+            title = escape(offer.name)
+            cycle = {'MONTHLY': 'tháng', 'YEARLY': 'năm'}[offer.billing_cycle]
+            whole, _, fraction = format(offer.price, 'f').partition('.')
+            price = format(int(whole), ',').replace(',', '.') + (',' + fraction.rstrip('0') if fraction.rstrip('0') else '')
+            current = ' (gói bạn đang dùng)' if offer.name == context.package_name else ''
+            rows.append(f'**{title}{current}**: {price} đồng/{cycle}.')
+            for benefit in offer.benefits:
+                if not benefit.included:
+                    continue
+                value = 'không giới hạn' if benefit.limit is None else str(benefit.limit)
+                rows.append(f'- {escape(benefit.name)}: {value} {escape(benefit.unit)}.')
+        if field == 'COMPARE_PACKAGES':
+            rows.extend(('', package, package_expiry,
+                'Bạn có thể đối chiếu từng quyền lợi ở trên để chọn gói phù hợp nhu cầu.'))
+        return '\n'.join(rows), False
     if field == 'PACKAGE_EXPIRY': return package_expiry, context.package_ends_at is None
     if field == 'FEE': return fee, context.membership_fee_status is None
     if field == 'PACKAGE': return package, not bool(name)

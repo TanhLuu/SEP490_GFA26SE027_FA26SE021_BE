@@ -166,7 +166,6 @@ def answer_payload(body: AssistantBody, result) -> dict:
     prompt = PROMPTS["assistant.grounded.v3"]
     return {"execution_id":result.execution_id, "duplicate":result.duplicate,
         "status":result.status, "content":result.content, "prompt_key":prompt.key, "prompt_version":prompt.version,
-        "input_tokens":result.input_tokens, "output_tokens":result.output_tokens, "total_tokens":result.total_tokens,
         "retrieved_chunk_count":result.retrieved_chunk_count,
         "citations": jsonable_encoder(result.citations), "no_evidence": result.no_evidence,
         **({"conversation_id": body.conversation_id, "history_message_count_used": result.history_message_count_used} if body.conversation_id else {})}
@@ -213,7 +212,7 @@ async def answer_stream(body: AssistantBody, request: Request, call: Call):
                 kind, value = item
                 if kind == "error":
                     code = value.code.value if isinstance(value, ExecutionError) else getattr(value, "code", "INTERNAL_ERROR")
-                    yield sse("error", {"code": code})
+                    yield sse("error", {"code": code, **({"max_question_chars": value.max_question_chars} if isinstance(value, ExecutionError) and value.max_question_chars is not None else {})})
                     return
                 yield sse(kind, value)
                 if kind == "done":
@@ -257,3 +256,12 @@ async def analyze_risk_v2(body: EngagementRiskV2Body, request: Request, call: Ca
     result = await AnalyzeRiskCommandHandler(request.app.state.database, request.app.state.settings).handle(
         AnalyzeRiskCommand(body, call.correlation_id, call.idempotency_key))
     return response(request, call, result)
+
+
+@router.post('/assistant/limits')
+async def assistant_limits(request: Request, call: Call):
+    if call.subject != 'company-membership-service':
+        raise BoundaryError('AI_AUTH_CALLER_FORBIDDEN', 403)
+    from app.services.usage_policy import effective_settings
+    settings = await effective_settings(request.app.state.database, request.app.state.settings)
+    return response(request, call, dict(max_question_chars=settings.assistant_max_input_chars))

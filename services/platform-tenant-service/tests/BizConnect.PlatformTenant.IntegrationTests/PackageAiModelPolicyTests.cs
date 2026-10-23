@@ -26,7 +26,7 @@ public sealed class PackageAiModelPolicyTests
         using var sa = host.CreateAuthenticatedClient(superAdmin: true);
         var policy = new PlanAiModel[] { new("local", "chat1"), new("local", "chat2") };
         var config = new PlanConfigurationRequest(120000, BillingPeriod.YEARLY, host.Clock.GetUtcNow().AddDays(-1),
-            null, [new("AI_ACCESS", [new("AI_TOKENS_PER_DAY", 1000), new("AI_TOKENS_PER_MONTH", 10000), new("AI_OUTPUT_TOKENS", 256)])], AiModels: policy);
+            null, [new("AI_ACCESS", [new("AI_QUESTIONS_PER_MEMBER_MONTH", 1000)]),new("ADVANCED_ANALYTICS", [new("AI_ANALYSES_PER_MONTH", 10000)])], AiModels: policy);
         const string route = "/api/admin/platform/plans";
         foreach (var invalid in new[] { Array.Empty<PlanAiModel>(), new[] { policy[0], policy[0] },
                      new[] { new PlanAiModel("local", "embedding") }, new[] { new PlanAiModel("missing", "chat1") } })
@@ -43,8 +43,8 @@ public sealed class PackageAiModelPolicyTests
         Assert.Equal(HttpStatusCode.Created, create.StatusCode);
         var plan = (await create.Content.ReadFromJsonAsync<PlatformPlanResponse>(Json))!;
         Assert.Equal(policy, plan.Configuration!.AiModels);
-        Assert.Equal(1000, plan.Configuration.Quotas.Single(q => q.Code == "AI_TOKENS_PER_DAY").LimitValue);
-        Assert.Equal(256, plan.Configuration.Quotas.Single(q => q.Code == "AI_OUTPUT_TOKENS").LimitValue);
+        Assert.Equal(1000, plan.Configuration.Quotas.Single(q => q.Code == "AI_QUESTIONS_PER_MEMBER_MONTH").LimitValue);
+        Assert.Equal(10000, plan.Configuration.Quotas.Single(q => q.Code == "AI_ANALYSES_PER_MONTH").LimitValue);
         var reversed = policy.Reverse().ToArray();
         var update = config with { AiModels = reversed, EffectiveFrom = null, ExpectedPlanVersionId = plan.Configuration.PlanVersionId };
         using var response = await sa.PutAsJsonAsync(route + $"/{plan.PlanId}",
@@ -56,7 +56,7 @@ public sealed class PackageAiModelPolicyTests
         var detail = (await sa.GetFromJsonAsync<PlatformPlanDetailResponse>(route + $"/{plan.PlanId}", Json))!;
         Assert.Equal(policy, detail.Versions.Single(v => v.PlanVersionId == plan.Configuration.PlanVersionId).AiModels);
         Assert.Equal(2, detail.Versions.Count);
-        Assert.All(detail.Versions, v => Assert.Equal(10000, v.Quotas.Single(q => q.Code == "AI_TOKENS_PER_MONTH").LimitValue));
+        Assert.All(detail.Versions, v => Assert.Equal(10000, v.Quotas.Single(q => q.Code == "AI_ANALYSES_PER_MONTH").LimitValue));
         ((Catalog)host.Services.GetRequiredService<IAiAdministrationClient>()).Enabled = false;
         using var invalidAfterDisable = await sa.PutAsJsonAsync(route + $"/{plan.PlanId}",
             new UpdatePlatformPlanRequest("Rejected", null, CatalogStatus.ACTIVE,
@@ -77,7 +77,7 @@ public sealed class PackageAiModelPolicyTests
         {
             var now = DateTimeOffset.UtcNow;
             object result = operation == AiAdminOperation.Providers
-                ? new[] { new AiProviderResponse(_provider, "local", "Local", "LOCAL", "OPENAI_COMPATIBLE", "http://localhost:11434", false, null, Enabled, now, now) }
+                ? new[] { new AiProviderResponse(_provider, "local", "Local", "http://localhost:11434", Enabled, now, now) }
                 : new[] { Model("chat1", "CHAT"), Model("chat2", "CHAT"), Model("embedding", "EMBEDDING") };
             return Task.FromResult(result);
         }

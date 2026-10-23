@@ -11,17 +11,15 @@ class PlanModelReference(BaseModel):
     model_code: str = Field(pattern=r"^[A-Za-z0-9._:-]{1,64}$")
 
 
-class PackageTokenPolicy(BaseModel):
+class PackageUsageLimits(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
-    max_output_tokens: int | None = Field(default=None, ge=0, le=2147483647, strict=True)
-    daily_total_token_budget: int | None = Field(default=None, ge=0, le=9007199254740991, strict=True)
-    monthly_total_token_budget: int | None = Field(default=None, ge=0, le=9007199254740991, strict=True)
+    analyses_per_month: int = Field(ge=0, le=9007199254740991, strict=True)
 
 
 class EntitlementSnapshot(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
     tenant_id: UUID
-    capability_code: Literal["AI_ACCESS"]
+    capability_code: Literal["AI_ACCESS", "B2B_NETWORKING", "ADVANCED_ANALYTICS"]
     is_entitled: StrictBool
     effective_from: datetime | None = None
     effective_until: datetime | None = None
@@ -29,7 +27,7 @@ class EntitlementSnapshot(BaseModel):
     source_plan_version_id: UUID | None = None
     source_revision: int = Field(gt=0, le=9223372036854775807, strict=True)
     ai_models: list[PlanModelReference] | None = Field(default=None, max_length=8)
-    ai_token_policy: PackageTokenPolicy | None = None
+    ai_usage_limits: PackageUsageLimits | None = None
     source_evaluated_at: datetime
 
     @field_validator("tenant_id", "source_subscription_id", "source_plan_version_id")

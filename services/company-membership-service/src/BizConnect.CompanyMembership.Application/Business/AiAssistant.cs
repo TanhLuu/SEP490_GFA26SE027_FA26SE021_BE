@@ -6,13 +6,13 @@ using MediatR;
 namespace BizConnect.CompanyMembership.Application.Business;
 
 public sealed record AiAssistantInput(
-    [Required, StringLength(8000, MinimumLength = 1)] string Message,
+    [Required, MinLength(1)] string Message,
     [Required] Guid ClientRequestId);
 public sealed record AiConversationView(Guid ConversationId, bool IsActive, DateTimeOffset? ExpiresAt = null);
 public sealed record AiCitationView(string SourceType, string ExternalSourceId, string ExternalDocumentId,
     string? Title, string Excerpt, double Score, string SourceVersion);
 public sealed record AiAnswerView(Guid? ExecutionId, string Status, string? Content, bool Duplicate,
-    int? InputTokens, int? OutputTokens, int? TotalTokens, int? RetrievedChunkCount,
+    int? RetrievedChunkCount,
     IReadOnlyList<AiCitationView>? Citations = null, string? Disclaimer = null, bool NoEvidence = false);
 public enum AiAssistantOperation { Create, Answer, Deactivate }
 // Internal only. Created AFTER OwnerAsync and active membership checks, never HTTP input.
@@ -21,13 +21,14 @@ public sealed record AiAssistantOwnerScope(Guid CompanyId);
 public delegate Task AiAnswerDeltaSink(string text, CancellationToken ct);
 public interface IAiAssistantClient
 {
+    Task<int> MaxQuestionCharsAsync(Guid tenant, CancellationToken ct) => throw new BusinessException(503, "AI_USAGE_POLICY_NOT_CONFIGURED");
     Task<object> SendAsync(AiAssistantOperation operation, Guid tenant, Guid actor, Guid? conversation,
         AiAssistantInput? input, CancellationToken ct, AiAnswerDeltaSink? onDelta = null, AiAssistantOwnerScope? ownerScope = null);
 }
 public sealed record AiAssistantCommand(AiAssistantOperation Operation, Guid TenantId, Guid CompanyId,
     Guid? ConversationId, AiAssistantInput? Input, AiAnswerDeltaSink? OnDelta = null) : IRequest<object>;
 
-public sealed class AiAssistantHandler(IBusinessActor actor, ICompanyStore store, IAiAssistantClient client, TimeProvider? time = null, MembershipBenefitService? benefits = null)
+public sealed class AiAssistantHandler(IBusinessActor actor, ICompanyStore store, IAiAssistantClient client, TimeProvider? time = null, MembershipAllowanceService? benefits = null)
     : IRequestHandler<AiAssistantCommand, object>
 {
     public async Task<object> Handle(AiAssistantCommand command, CancellationToken ct)
@@ -45,12 +46,14 @@ public sealed class AiAssistantHandler(IBusinessActor actor, ICompanyStore store
             Rules.Require(command.ConversationId is { } id && id != Guid.Empty, 400, "AI_CONVERSATION_REQUIRED");
         if (command.Operation == AiAssistantOperation.Answer)
             Rules.Require(command.Input is { ClientRequestId: var requestId, Message: var message }
-                && requestId != Guid.Empty && !string.IsNullOrWhiteSpace(message) && message.Length <= 8000,
+                && requestId != Guid.Empty && !string.IsNullOrWhiteSpace(message),
                 400, "AI_INVALID_REQUEST");
-        BenefitConsumeInput? reservation = null;
-        BenefitDecision? decision = null;
+        AllowanceConsumeInput? reservation = null;
+        AllowanceDecision? decision = null;
         if (command.Operation == AiAssistantOperation.Answer)
         {
+            var maximum = await client.MaxQuestionCharsAsync(command.TenantId, ct);
+            if (command.Input!.Message.Length > maximum) throw new BusinessException(422, "AI_QUESTION_TOO_LONG", maximum);
             Rules.Require(benefits is not null, 503, "MEMBERSHIP_BENEFIT_NOT_CONFIGURED");
             var reference = $"assistant:{actor.AccountId:D}:{command.Input!.ClientRequestId:D}";
             reservation = new(command.TenantId, company, "AI_ASSISTANT_QUESTION", 1, reference,

@@ -13,8 +13,3 @@ public interface ITenantOperationsService
     Task<TenantLifecycleResponse> StartClosingAsync(Guid tenantId, CancellationToken cancellationToken);
     Task<TenantLifecycleResponse> CloseAsync(Guid tenantId, CancellationToken cancellationToken);
 }
-
-public interface ITenantUsageRecorder
-{
-    Task<TenantUsageResponse> RecordAsync(RecordTenantUsageSnapshot snapshot, CancellationToken cancellationToken);
-}

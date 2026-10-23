@@ -3,7 +3,7 @@ using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Business;
 
 public sealed class MembershipCatalogService(ICompanyStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenantValidation,
-    MembershipPromotionService promotions)
+    MembershipPromotionService promotions, IPlatformMembershipQuota? platformQuota = null)
 {
     private async Task<MembershipPackage> PackageAsync(Guid tenantId, Guid id, CancellationToken ct)
     {
@@ -44,44 +44,24 @@ public sealed class MembershipCatalogService(ICompanyStore store, IBusinessActor
             Rules.Require(open.All(x => PromotionRules.Payable(input.Price - PromotionRules.Discount(x, input.Price))),
                 400, "PROMOTION_PRICE_OUT_OF_RANGE");
         }
+        Rules.Require(PackageAllowances.Rules.All(rule => rule.Limit(input) is null or >= 0), 400, "INVALID_PACKAGE_ALLOWANCE");
+        if (input.AiQuestionsPerMonth is > 0)
+        {
+            Rules.Require(platformQuota is not null, 503, "PLATFORM_QUOTA_UNAVAILABLE");
+            var ceiling = await platformQuota!.AiQuestionsAsync(tenantId, ct);
+            if (input.AiQuestionsPerMonth > ceiling)
+                throw new BusinessException(422, "AI_QUESTIONS_EXCEED_SAAS_LIMIT");
+        }
         package.Price = input.Price; package.BillingCycle = input.BillingCycle;
         package.CurrentVersion++;
         var offer = new MembershipPackageVersion { PackageVersionId = Guid.NewGuid(), PackageId = package.PackageId,
             Version = package.CurrentVersion, Name = input.Name, Description = input.Description,
             Price = input.Price, BillingCycle = input.BillingCycle, CreatedAt = now };
-        var previousVersion = package.CurrentVersionId;
-        var definitions = await store.ListAsync<MembershipBenefitDefinition>(_ => true, ct);
-        var supplied = input.BenefitLimits;
-        Rules.Require(supplied is null || supplied.All(x => x is not null), 400, "INVALID_PACKAGE_BENEFIT");
-        Rules.Require(supplied is null || supplied.Select(x => x.BenefitCode).Distinct().Count() == supplied.Count,
-            400, "DUPLICATE_PACKAGE_BENEFIT");
-        var inherited = previousVersion is { } previous
-            ? await store.ListAsync<MembershipPackageVersionBenefit>(x => x.PackageVersionId == previous, ct) : [];
-        // A benefit SA no longer offers (INACTIVE) is frozen: a new package version keeps exactly what the previous
-        // version had (or the catalog default), so associations neither add it nor silently change members' access.
-        bool Frozen(MembershipBenefitDefinition d) => d.Status != ActiveStatus.ACTIVE;
-        (bool Included, long? Limit) Kept(MembershipBenefitDefinition d) =>
-            inherited.SingleOrDefault(x => x.BenefitCode == d.Code) is { } kept ? (kept.Included, kept.LimitValue)
-                : (d.DefaultWhenUnset == BenefitDefaultWhenUnset.UNLIMITED, null);
-        if (supplied is not null)
-            foreach (var item in supplied)
-            {
-                var definition = definitions.SingleOrDefault(x => x.Code == item.BenefitCode);
-                Rules.Require(definition is not null && item.LimitValue is null or >= 0, 400, "INVALID_PACKAGE_BENEFIT");
-                Rules.Require(!Frozen(definition!) || (item.Included, item.LimitValue) == Kept(definition!),
-                    409, "PACKAGE_BENEFIT_NOT_OFFERED");
-            }
-        var limits = definitions.Select(d =>
-        {
-            var selected = Frozen(d) ? null : supplied?.SingleOrDefault(x => x.BenefitCode == d.Code);
-            var old = supplied is null || Frozen(d) ? inherited.SingleOrDefault(x => x.BenefitCode == d.Code) : null;
-            return new MembershipPackageVersionBenefit { PackageVersionId = offer.PackageVersionId, BenefitCode = d.Code,
-                Included = selected?.Included ?? old?.Included ?? d.DefaultWhenUnset == BenefitDefaultWhenUnset.UNLIMITED,
-                LimitValue = selected?.LimitValue ?? (selected is null ? old?.LimitValue : null),
-                MeasureKind = old?.MeasureKind ?? d.MeasureKind, ResetPeriod = old?.ResetPeriod ?? d.ResetPeriod };
-        }).ToArray();
-        foreach (var item in limits) store.Add(item);
-        offer.BenefitLimits = limits; package.BenefitLimits = limits;
+        offer.AiQuestionsPerMonth = input.AiQuestionsPerMonth;
+        offer.ConnectionRequestsPerMonth = input.ConnectionRequestsPerMonth;
+        offer.MeetingRequestsPerMonth = input.MeetingRequestsPerMonth;
+        offer.MaxOpenBusinessNeeds = input.MaxOpenBusinessNeeds;
+        ApplyAllowances(package, offer);
         package.CurrentVersionId = offer.PackageVersionId; store.Add(offer);
         package.Code = input.Code; package.Name = input.Name; package.Description = input.Description; package.UpdatedAt = now;
         if (id is null) store.Add(package);
@@ -105,13 +85,21 @@ public sealed class MembershipCatalogService(ICompanyStore store, IBusinessActor
         // Missing authoritative Billing data is not a zero fee or a FREE package.
         return new MembershipOptions(packages, "PACKAGE_VERSION_PRICE", state.ToString());
     }, ct);
+    private static void ApplyAllowances(MembershipPackage package, MembershipPackageVersion version)
+    {
+        package.AiQuestionsPerMonth = version.AiQuestionsPerMonth;
+        package.ConnectionRequestsPerMonth = version.ConnectionRequestsPerMonth;
+        package.MeetingRequestsPerMonth = version.MeetingRequestsPerMonth;
+        package.MaxOpenBusinessNeeds = version.MaxOpenBusinessNeeds;
+    }
     private async Task HydrateAsync(IReadOnlyList<MembershipPackage> packages, CancellationToken ct)
     {
         var ids = packages.Where(x => x.CurrentVersionId != null).Select(x => x.CurrentVersionId!.Value).ToArray();
         if (ids.Length == 0) return;
-        var limits = await store.ListAsync<MembershipPackageVersionBenefit>(x => ids.Contains(x.PackageVersionId), ct);
+        var versions = await store.ListAsync<MembershipPackageVersion>(x => ids.Contains(x.PackageVersionId), ct);
         foreach (var package in packages)
-            package.BenefitLimits = limits.Where(x => x.PackageVersionId == package.CurrentVersionId).ToArray();
+            if (versions.SingleOrDefault(x => x.PackageVersionId == package.CurrentVersionId) is { } version)
+                ApplyAllowances(package, version);
         await promotions.HydrateAsync(packages, ct);
     }
 }

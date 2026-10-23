@@ -22,8 +22,6 @@ _FORBIDDEN = re.compile(
 class Chunk:
     content: str = field(repr=False)
     content_sha256: str
-    character_count: int
-    token_estimate: int
 
 
 def normalize_content(content: str, settings: Settings) -> str:
@@ -124,7 +122,7 @@ def structured_sections(normalized: str, title: str | None) -> list[tuple[str, l
 def make_chunk(content: str, chunks: list) -> None:
     if len(chunks) >= 4096:
         raise ExecutionError(ErrorCode.CONTEXT_INVALID_INPUT)
-    chunks.append(Chunk(content, sha256(content.encode("utf-8")).hexdigest(), len(content), (len(content) + 3) // 4))
+    chunks.append(Chunk(content, sha256(content.encode("utf-8")).hexdigest()))
 
 
 def chunk_structured(normalized: str, title: str | None, settings: Settings) -> tuple[Chunk, ...]:
@@ -174,7 +172,7 @@ def chunk_content(normalized: str, settings: Settings) -> tuple[Chunk, ...]:
         if content.strip():
             if len(chunks) >= 4096:
                 raise ExecutionError(ErrorCode.CONTEXT_INVALID_INPUT)
-            chunks.append(Chunk(content, sha256(content.encode("utf-8")).hexdigest(), len(content), (len(content) + 3) // 4))
+            chunks.append(Chunk(content, sha256(content.encode("utf-8")).hexdigest()))
         if end == len(normalized):
             break
         start = end - overlap

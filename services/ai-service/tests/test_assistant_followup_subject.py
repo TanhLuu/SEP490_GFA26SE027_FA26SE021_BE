@@ -1,7 +1,7 @@
 """Resolve omitted subjects from grounded turns, without treating old prose as facts."""
 import json
 import pytest
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.services.assistant_turn import planning_command
 from app.services.assistant_planner import PlanValidator
 from app.services.output_validation import evidence_numbers

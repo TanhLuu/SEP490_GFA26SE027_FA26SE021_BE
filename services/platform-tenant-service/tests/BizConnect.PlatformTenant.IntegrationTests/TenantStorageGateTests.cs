@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Application.Integration;
 using BizConnect.PlatformTenant.Infrastructure.Identity;
@@ -122,10 +122,8 @@ public sealed class TenantStorageGateTests
             using var http = new HttpClient(services);
             var states = await new ServiceTenantStorage(new PlatformMachineClient(http, configuration), configuration).StatusAsync(Guid.NewGuid(), default);
             Assert.Equal(
-                [("Community", "READY", "17", (string?)null), ("Company", "UNREACHABLE", null, "HTTP_503"), ("Ai", "MISSING", null, null), ("Notification", "DISABLED", null, null)],
-                states.Select(s => (s.Service, s.Status, s.SchemaVersion, s.FailureCode)).ToArray());
-            Assert.Equal("a1c0de5e0001", states[2].LatestVersion);
-            Assert.NotNull(states[0].UpdatedAt);
+                [("Community", "READY", (string?)null), ("Company", "UNREACHABLE", "HTTP_503"), ("Ai", "MISSING", null), ("Notification", "DISABLED", null)],
+                states.Select(s => (s.Service, s.Status, s.FailureCode)).ToArray());
             // Reading never provisions: only GET requests, and none to a disabled service.
             Assert.All(services.Requests, r => Assert.Equal(HttpMethod.Get, r.Method));
             Assert.Equal(3, services.Requests.Count);

@@ -51,7 +51,7 @@ public sealed class MemberBenefitClient(HttpClient http, IConfiguration config, 
                     ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") },
                 SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid,
                     CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256) });
-            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(root, "api/internal/membership-benefits/" + action));
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(root, "api/internal/membership-allowances/" + action));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token); request.Content = JsonContent.Create(body);
             using var response = await http.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)

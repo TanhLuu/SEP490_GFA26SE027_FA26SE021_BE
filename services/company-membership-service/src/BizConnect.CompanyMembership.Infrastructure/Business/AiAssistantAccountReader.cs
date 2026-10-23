@@ -6,10 +6,14 @@ namespace BizConnect.CompanyMembership.Infrastructure.Business;
 
 public sealed record AiAssistantAccountSnapshot(Guid TenantId, string ExternalActorId, Guid CompanyId,
     DateTimeOffset ObservedAt, string MembershipStatus, DateTimeOffset? MembershipEndsAt,
-    string? PackageName, string? MembershipFeeStatus, DateTimeOffset? PackageEndsAt = null);
+    string? PackageName, string? MembershipFeeStatus, DateTimeOffset? PackageEndsAt = null,
+    IReadOnlyList<AiAssistantPackageOffer>? Packages = null);
+public sealed record AiAssistantPackageBenefit(string Code, string Name, string Unit, bool Included, long? Limit);
+public sealed record AiAssistantPackageOffer(string Name, decimal Price, string BillingCycle,
+    IReadOnlyList<AiAssistantPackageBenefit> Benefits);
 
 /// <summary>Read only, bounded, fresh owner facts. No contact data, payment links or mutation tools.</summary>
-public sealed class AiAssistantAccountReader(ICompanyStore store, TimeProvider clock, IBillingMembershipFeeClient? billing)
+public sealed class AiAssistantAccountReader(ICompanyStore store, TimeProvider clock, IBillingMembershipFeeClient? billing, IPlatformMembershipQuota? platformQuota = null)
 {
     public async Task<AiAssistantAccountSnapshot> ReadAsync(Guid tenant, Guid actor, AiAssistantOwnerScope scope, CancellationToken ct)
     {
@@ -46,6 +50,20 @@ public sealed class AiAssistantAccountReader(ICompanyStore store, TimeProvider c
         }
         var name = version?.Name;
         if (name?.Length > 200) name = name[..200];
-        return new(tenant, actor.ToString("D"), scope.CompanyId, now, "ACTIVE", member.EndsAt, name, status, active?.EndsAt);
+        var offers = new List<AiAssistantPackageOffer>();
+        if (platformQuota is null) throw new BusinessException(503, "PLATFORM_QUOTA_UNAVAILABLE");
+        var ceiling = await platformQuota.AiQuestionsAsync(tenant, ct);
+        var packages = await store.ListAsync<MembershipPackage>(x => x.TenantId == tenant && x.Status == ActiveStatus.ACTIVE, ct);
+        foreach (var package in packages.OrderBy(x => x.Name))
+        {
+            var offer = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == package.CurrentVersionId, ct);
+            if (offer is null) continue;
+            offers.Add(new(offer.Name, offer.Price, offer.BillingCycle, PackageAllowances.Rules.Select(rule =>
+            {
+                var limit = rule.Code == PackageAllowances.AiQuestions ? Math.Min(offer.AiQuestionsPerMonth ?? ceiling, ceiling) : rule.Limit(offer);
+                return new AiAssistantPackageBenefit(rule.Code, rule.Name, rule.Unit, limit != 0, limit);
+            }).ToArray()));
+        }
+        return new(tenant, actor.ToString("D"), scope.CompanyId, now, "ACTIVE", member.EndsAt, name, status, active?.EndsAt, offers);
     }
 }

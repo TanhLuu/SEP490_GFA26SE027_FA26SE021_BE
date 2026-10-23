@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app.auth.service_jwt import AuthError
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.main import create_app
 from advisory_helpers import rows_json
 from conftest import migrate, test_database_url as database_url

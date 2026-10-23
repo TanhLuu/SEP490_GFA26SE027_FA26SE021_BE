@@ -14,6 +14,7 @@ from app.schemas.matching import MatchRequest, PreparedMatch, RankedCandidate, R
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.matching_service import MatchingService
 from app.services.matching_validation import prepare_match
+from app.services.feature_scope import MATCHING, scoped_feature
 
 
 def hash_json(value) -> str:
@@ -47,7 +48,16 @@ class RecommendationService:
         self.database, self.settings = database, settings
         self.matching = MatchingService(database, settings)
 
+    @scoped_feature(MATCHING)
     async def recommend(self, request: MatchRequest) -> RecommendationResponse:
+        from app.services.usage_policy import effective_settings
+        from app.services.matching_rate import admit
+        runtime = await effective_settings(self.database, self.settings)
+        if request.owner_company_id.int == 0:
+            raise ExecutionError(ErrorCode.MATCH_INVALID_INPUT)
+        await admit(self.database, request.tenant_id, request.owner_company_id, runtime.matching_requests_per_company_minute)
+        self.settings = runtime
+        self.matching = MatchingService(self.database, runtime)
         prepared = prepare_match(request, self.settings)
         request = prepared.request
         if self.database.sessions is None:

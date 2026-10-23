@@ -89,9 +89,7 @@ public sealed class SubscriptionApiTests
                 Quotas = [new(quota.QuotaId, 10m)]
             }, HttpStatusCode.Created);
             targetVersion = version.PlanVersionId;
-            await using var usageScope = factory.Services.CreateAsyncScope();
-            await usageScope.ServiceProvider.GetRequiredService<ITenantUsageRecorder>().RecordAsync(
-                new RecordTenantUsageSnapshot(id, quota.QuotaId, 50m, Now.AddDays(-1), Now, Now), default);
+            TestLiveUsage.ForTenant(factory, id, 50);
         }
         var route = $"/api/tenants/{id}/subscriptions/{(changePlan ? "change-plan" : "renew")}";
         var created = await Post<SubscriptionChangeResponse>(tenant, route, new RenewSubscriptionRequest(targetVersion), HttpStatusCode.Created);

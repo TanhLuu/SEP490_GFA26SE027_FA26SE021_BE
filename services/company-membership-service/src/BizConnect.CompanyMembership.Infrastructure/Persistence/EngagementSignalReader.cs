@@ -17,17 +17,14 @@ public sealed class EngagementSignalReader(CompanyMembershipDbContext db,TenantF
   var overlapping=terms.Where(x=>EngagementMembershipFacts.Overlaps(x,r.Start,r.End)).ToArray();
   if(overlapping.Length>64)throw new BizConnect.CompanyMembership.Application.Business.BusinessException(503,"ENGAGEMENT_MEMBERSHIP_PERIOD_LIMIT");
   var versionIds=overlapping.Select(x=>x.PackageVersionId).Distinct().ToArray();
-  var versions=await db.MembershipPackageVersions.AsNoTracking().Where(x=>versionIds.Contains(x.PackageVersionId)).Select(x=>new{x.PackageVersionId,x.PackageId}).ToDictionaryAsync(x=>x.PackageVersionId,ct);
+  var versions=await db.MembershipPackageVersions.AsNoTracking().Where(x=>versionIds.Contains(x.PackageVersionId)).ToDictionaryAsync(x=>x.PackageVersionId,ct);
   var periods=overlapping.Select(t=>new EngagementMembershipPeriod(t.StartsAt!.Value<r.Start?r.Start:t.StartsAt.Value,
    t.EndsAt!.Value>r.End?r.End:t.EndsAt.Value,versions[t.PackageVersionId].PackageId)).ToArray();
-  var definitions=await db.MembershipBenefitDefinitions.AsNoTracking().Where(x=>x.Code=="B2B_ACTIVE_BUSINESS_NEED").ToArrayAsync(ct);
-  var offers=await db.MembershipPackageVersionBenefits.AsNoTracking().Where(x=>versionIds.Contains(x.PackageVersionId)).ToArrayAsync(ct);
-  bool Included(string code)=>definitions.SingleOrDefault(x=>x.Code==code) is {} definition&&overlapping.Any(t=>
-   EngagementMembershipFacts.Includes(definition,offers.SingleOrDefault(x=>x.PackageVersionId==t.PackageVersionId&&x.BenefitCode==code)));
+  var mayPublish=overlapping.Any(term=>EngagementMembershipFacts.Includes(versions[term.PackageVersionId]));
   // An incoming connection can be accepted even when the outgoing request quota is zero.
   var availability=new Dictionary<string,bool>(StringComparer.Ordinal){
    ["EVENTS_ATTENDED"]=overlapping.Length>0,["COMMUNITY_PARTICIPATIONS"]=overlapping.Length>0,
-   ["B2B_POSTS_PUBLISHED"]=Included("B2B_ACTIVE_BUSINESS_NEED"),["B2B_CONNECTIONS_MADE"]=overlapping.Length>0
+   ["B2B_POSTS_PUBLISHED"]=mayPublish,["B2B_CONNECTIONS_MADE"]=overlapping.Length>0
   };
   var renewal=EngagementMembershipFacts.Renewal(terms,captured,r.ExpiringWithinDays);
   await tx.CommitAsync(ct);

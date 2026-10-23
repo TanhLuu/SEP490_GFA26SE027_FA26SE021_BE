@@ -63,7 +63,7 @@ public interface ITenantSchemaLookup
 }
 
 public sealed record TenantSchemaState(Guid TenantId, string SchemaName, string Status, int AppliedMigrations,
-    string? FailureCode, DateTimeOffset UpdatedAt);
+    string? FailureCode);
 
 /// <summary>Reads the service's registry table (<c>public.&lt;name&gt;</c>) on its own small pool, outside EF and the
 /// tenant session, so it can run while EF opens a connection.</summary>
@@ -116,7 +116,7 @@ public sealed class TenantSchemaRegistry(NpgsqlDataSource data, TimeProvider clo
     {
         await using var connection = await data.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand($"""
-            SELECT tenant_id, schema_name, status, applied_migrations, failure_code, updated_at
+            SELECT tenant_id, schema_name, status, applied_migrations, failure_code
             FROM {_table} ORDER BY tenant_id
             """, connection);
         var states = new List<TenantSchemaState>();
@@ -128,7 +128,7 @@ public sealed class TenantSchemaRegistry(NpgsqlDataSource data, TimeProvider clo
     internal async Task<TenantSchemaState?> FindAsync(NpgsqlConnection connection, Guid tenantId, CancellationToken ct)
     {
         await using var command = new NpgsqlCommand($"""
-            SELECT tenant_id, schema_name, status, applied_migrations, failure_code, updated_at
+            SELECT tenant_id, schema_name, status, applied_migrations, failure_code
             FROM {_table} WHERE tenant_id = $1
             """, connection) { Parameters = { new() { Value = tenantId } } };
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -138,16 +138,16 @@ public sealed class TenantSchemaRegistry(NpgsqlDataSource data, TimeProvider clo
     internal async Task SetAsync(NpgsqlConnection connection, Guid tenantId, string status, int applied, string? failure, CancellationToken ct)
     {
         await using var command = new NpgsqlCommand($"""
-            INSERT INTO {_table} (tenant_id, schema_name, status, applied_migrations, failure_code, created_at, updated_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $6)
+            INSERT INTO {_table} (tenant_id, schema_name, status, applied_migrations, failure_code)
+            VALUES ($1, $2, $3, $4, $5)
             ON CONFLICT (tenant_id) DO UPDATE SET status = EXCLUDED.status, applied_migrations = EXCLUDED.applied_migrations,
-                failure_code = EXCLUDED.failure_code, updated_at = EXCLUDED.updated_at
+                failure_code = EXCLUDED.failure_code
             """, connection)
         {
             Parameters =
             {
                 new() { Value = tenantId }, new() { Value = TenantSchemaNames.For(tenantId) }, new() { Value = status },
-                new() { Value = applied }, new() { Value = (object?)failure ?? DBNull.Value }, new() { Value = clock.GetUtcNow() }
+                new() { Value = applied }, new() { Value = (object?)failure ?? DBNull.Value }
             }
         };
         await command.ExecuteNonQueryAsync(ct);
@@ -157,7 +157,7 @@ public sealed class TenantSchemaRegistry(NpgsqlDataSource data, TimeProvider clo
     public void Invalidate(Guid tenantId) => _cache.TryRemove(tenantId, out _);
 
     private static TenantSchemaState Read(NpgsqlDataReader reader) => new(reader.GetGuid(0), reader.GetString(1), reader.GetString(2),
-        reader.GetInt32(3), reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetFieldValue<DateTimeOffset>(5));
+        reader.GetInt32(3), reader.IsDBNull(4) ? null : reader.GetString(4));
 
     private NpgsqlCommand ReadyCommand(NpgsqlConnection connection, Guid tenantId) =>
         new($"SELECT schema_name FROM {_table} WHERE tenant_id = $1 AND status = 'READY'", connection)
@@ -278,7 +278,8 @@ public static class TenantSchemaHealth
 /// <param name="migrationContext">Creates the DbContext whose migrations build an association schema, for a connection
 /// string whose search_path is that schema and with the history table pinned to it (see <see cref="Options{T}"/>).</param>
 public sealed class TenantSchemaProvisioner(string connectionString, TenantSchemaRegistry registry,
-    Func<string, string, DbContext> migrationContext, string lockName)
+    Func<string, string, DbContext> migrationContext, string lockName,
+    Func<DbContext, string, CancellationToken, Task>? initializeFresh = null)
 {
     public static DbContextOptions<T> Options<T>(string connection, string schema) where T : DbContext =>
         new DbContextOptionsBuilder<T>()
@@ -336,7 +337,10 @@ public sealed class TenantSchemaProvisioner(string connectionString, TenantSchem
         var connection = new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = schema }.ConnectionString;
         await using var db = migrationContext(connection, schema);
         await db.Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS {TenantSchemaNames.Quote(schema)}", ct);
-        await db.Database.MigrateAsync(ct);
+        if (initializeFresh is not null && !(await db.Database.GetAppliedMigrationsAsync(ct)).Any())
+            await initializeFresh(db, schema, ct);
+        else
+            await db.Database.MigrateAsync(ct);
         var applied = (await db.Database.GetAppliedMigrationsAsync(ct)).Count();
         if (applied != db.Database.GetMigrations().Count()) throw new InvalidOperationException("Tenant schema migrations are incomplete.");
         return applied;

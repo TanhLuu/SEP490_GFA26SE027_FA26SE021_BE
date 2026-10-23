@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select, text
 
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.db.session import Database
 from app.models import AiExecution, AiModel, AiProvider
 from app.schemas.execution import ExecutionRequest, Message
@@ -15,7 +15,6 @@ from app.services.errors import ErrorCode, ExecutionError
 from app.services.execution_service import create_execution_service
 from conftest import migrate, reset_schema, test_database_url as database_url
 from controlled_provider import controlled_provider
-from advisory_helpers import seal_api_key
 
 
 async def test_provider_execution_idempotency_and_failure_workflow(monkeypatch, caplog):
@@ -30,10 +29,9 @@ async def test_provider_execution_idempotency_and_failure_workflow(monkeypatch, 
     try:
         with controlled_provider(output_marker, input_marker+secret_marker) as provider_server:
             async with database.sessions.begin() as session:
-                provider = AiProvider(code="controlled-"+uuid4().hex, display_name="Controlled HTTP", provider_kind="LOCAL", adapter_type="OPENAI_COMPATIBLE", base_url=provider_server.base_url, is_enabled=True)
+                provider = AiProvider(code="controlled-"+uuid4().hex, display_name="Controlled HTTP", base_url=provider_server.base_url, is_enabled=True)
                 session.add(provider)
                 await session.flush()
-                seal_api_key(provider, secret_marker)
                 model = AiModel(provider_id=provider.id, code="controlled", display_name="Controlled model", provider_model_name="controlled-model", model_kind="CHAT", max_output_tokens=60, is_enabled=True)
                 session.add(model)
                 await session.flush()
@@ -44,15 +42,13 @@ async def test_provider_execution_idempotency_and_failure_workflow(monkeypatch, 
             result = await service.execute(request)
             assert result.status == "SUCCEEDED" and result.content == output_marker and not result.duplicate
             assert result.provider_id == provider.id and result.model_id == model.id
-            assert (result.input_tokens, result.output_tokens, result.total_tokens) == (5, 7, 12)
             assert len(provider_server.calls) == 1
             call = provider_server.calls[0]
-            assert call["path"] == "/v1/chat/completions" and call["payload"] == {"model":"controlled-model", "messages":[{"role":"user","content":input_marker}], "max_tokens":40}
-            assert call["authorization"] == "Bearer " + secret_marker
+            assert call["path"] == "/v1/chat/completions" and call["payload"] == {"model":"controlled-model", "messages":[{"role":"user","content":input_marker}], "max_tokens":60}
+            assert call["authorization"] is None
             async with database.sessions() as session:
                 row = await session.get(AiExecution, result.execution_id)
                 assert row.status == "SUCCEEDED" and row.completed_at >= row.started_at and row.error_code is None
-                assert (row.input_tokens, row.output_tokens, row.total_tokens) == (5, 7, 12)
             duplicate = await service.execute(request)
             assert duplicate.duplicate and duplicate.execution_id == result.execution_id and duplicate.status == "SUCCEEDED" and duplicate.content is None
             with pytest.raises(ExecutionError) as conflict:
@@ -80,16 +76,7 @@ async def test_provider_execution_idempotency_and_failure_workflow(monkeypatch, 
             other_capability = await service.execute(request.model_copy(update={"capability":"test.other"}))
             assert not other_capability.duplicate and len(provider_server.calls) == 3
 
-            # No credential configured: local HTTP must omit Authorization.
-            async with database.sessions.begin() as session:
-                saved = await session.get(AiProvider, provider.id)
-                seal_api_key(saved, None)
-            provider_server.mode = "no-usage"
-            no_usage = await service.execute(request.model_copy(update={"idempotency_key":"no-usage"}))
-            assert no_usage.content == output_marker and no_usage.input_tokens is no_usage.output_tokens is no_usage.total_tokens is None
-            assert provider_server.calls[-1]["authorization"] is None
-
-            for mode, expected in (("reject",ErrorCode.REJECTED), ("redirect",ErrorCode.REJECTED), ("malformed",ErrorCode.INVALID_RESPONSE), ("missing",ErrorCode.INVALID_RESPONSE), ("usage-invalid",ErrorCode.INVALID_RESPONSE), ("timeout",ErrorCode.TIMEOUT)):
+            for mode, expected in (("reject",ErrorCode.REJECTED), ("redirect",ErrorCode.REJECTED), ("malformed",ErrorCode.INVALID_RESPONSE), ("missing",ErrorCode.INVALID_RESPONSE), ("timeout",ErrorCode.TIMEOUT)):
                 provider_server.mode = mode
                 previous_calls = len(provider_server.calls)
                 with pytest.raises(ExecutionError) as failure:
@@ -127,16 +114,6 @@ async def test_provider_execution_idempotency_and_failure_workflow(monkeypatch, 
             async with database.sessions.begin() as session:
                 saved = await session.get(AiProvider, provider.id)
                 saved.base_url = provider_server.base_url
-                # A stored key that no longer authenticates (rotated envelope key, tampering).
-                saved.credential_ciphertext, saved.credential_key_version = bytes([1]) + bytes(40), "test-v1"
-            previous_calls = len(provider_server.calls)
-            with pytest.raises(ExecutionError) as secret_failure:
-                await service.execute(request.model_copy(update={"idempotency_key":"secret-failure"}))
-            assert secret_failure.value.code == ErrorCode.SECRET_UNAVAILABLE and len(provider_server.calls) == previous_calls
-
-            async with database.sessions.begin() as session:
-                saved = await session.get(AiProvider, provider.id)
-                seal_api_key(saved, None)
             provider_server.mode = "blocked"
             provider_server.started.clear(); provider_server.release.clear()
             cancellation_request = request.model_copy(update={"idempotency_key":"cancelled"})

@@ -1,4 +1,4 @@
-﻿using BizConnect.Protection;
+using BizConnect.Protection;
 using BizConnect.CompanyMembership.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +12,7 @@ public class CompanyMembershipDbContext : DbContext
     public static readonly Type[] SharedEntities =
     [
         typeof(Company), typeof(CompanyIndustry), typeof(Industry), typeof(BusinessRegistration), typeof(BusinessRegistrationDocument),
-        typeof(BusinessRegistrationHistory), typeof(RegistrationDocumentType), typeof(MembershipBenefitDefinition),
+        typeof(BusinessRegistrationHistory), typeof(RegistrationDocumentType), 
         typeof(AssociationAiPolicy), typeof(InboxMessage), typeof(OutboxMessage)
     ];
 
@@ -32,9 +32,7 @@ public class CompanyMembershipDbContext : DbContext
     public DbSet<MembershipApplication> MembershipApplications => Set<MembershipApplication>();
     public DbSet<MembershipInvitation> MembershipInvitations => Set<MembershipInvitation>();
     public DbSet<Membership> Memberships => Set<Membership>();
-    public DbSet<MembershipBenefitDefinition> MembershipBenefitDefinitions => Set<MembershipBenefitDefinition>();
-    public DbSet<MembershipPackageVersionBenefit> MembershipPackageVersionBenefits => Set<MembershipPackageVersionBenefit>();
-    public DbSet<MembershipBenefitUsage> MembershipBenefitUsages => Set<MembershipBenefitUsage>();
+    public DbSet<MembershipAllowanceUsage> MembershipAllowanceUsages => Set<MembershipAllowanceUsage>();
     public DbSet<AssociationKnowledgeDocument> AssociationKnowledgeDocuments => Set<AssociationKnowledgeDocument>();
     public DbSet<MembershipReminderPolicy> MembershipReminderPolicies => Set<MembershipReminderPolicy>();
     public DbSet<AssociationAiPolicy> AssociationAiPolicies => Set<AssociationAiPolicy>();

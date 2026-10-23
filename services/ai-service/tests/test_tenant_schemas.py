@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from starlette.requests import Request
 
 from app.api.tenant_scope import request_tenant
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.db.session import Database
 from app.db.tenancy import across_associations, each_scope, schema_for, system_scope, tenant_scope
 from app.db.tenant_storage import COPY_PLAN, TenantSchemaProvisioner
@@ -22,7 +22,6 @@ from app.db.tenancy import ASSOCIATION_TABLES, TenantSchemas
 from app.main import create_app
 from app.models import AiContextDocument, AiContextSource
 from app.services.errors import ErrorCode, ExecutionError
-from app.services.token_budget import merge_statistics
 from conftest import migrate, test_database_url as database_url
 
 
@@ -39,13 +38,13 @@ async def test_request_tenant_prefers_signed_then_route_query_and_body():
     call = SimpleNamespace(tenant_id=str(signed))
     unsigned = SimpleNamespace(tenant_id=None)
     assert await request_tenant(request("/internal/ai/context/documents", body={"tenant_id": str(bodied)}), call) == signed
-    assert await request_tenant(request(f"/internal/ai/admin/tenants/{routed}/token-usage", method="GET"), unsigned) == routed
-    assert await request_tenant(request("/internal/ai/admin/cache", query=f"tenant_id={queried}", method="GET"), unsigned) == queried
-    assert await request_tenant(request("/internal/ai/admin/cache/reset", body={"tenant_id": str(bodied)}), unsigned) == bodied
+    assert await request_tenant(request(f"/internal/ai/admin/tenants/{routed}/usage", method="GET"), unsigned) == routed
+    assert await request_tenant(request("/internal/ai/recommendations", query=f"tenant_id={queried}", method="GET"), unsigned) == queried
+    assert await request_tenant(request("/internal/ai/context/documents/activation", body={"tenant_id": str(bodied)}), unsigned) == bodied
     # No association named: service-wide. Malformed or empty identifiers are never a scope.
-    assert await request_tenant(request("/internal/ai/admin/cache/reset", body={"tenant_id": None}), unsigned) is None
+    assert await request_tenant(request("/internal/ai/context/documents/activation", body={"tenant_id": None}), unsigned) is None
     assert await request_tenant(request("/internal/ai/admin/statistics", method="GET"), unsigned) is None
-    assert await request_tenant(request("/internal/ai/admin/cache/reset", body={"tenant_id": "00000000-0000-0000-0000-000000000000"}), unsigned) is None
+    assert await request_tenant(request("/internal/ai/context/documents/activation", body={"tenant_id": "00000000-0000-0000-0000-000000000000"}), unsigned) is None
 
 
 def test_copy_plan_covers_every_association_table_in_dependency_order():
@@ -54,7 +53,7 @@ def test_copy_plan_covers_every_association_table_in_dependency_order():
     for child, parent in (("ai_context_documents", "ai_context_sources"), ("ai_context_chunks", "ai_context_documents"),
                           ("ai_context_embeddings", "ai_context_chunks"), ("ai_conversation_messages", "ai_executions"),
                           ("ai_match_unit_embeddings", "ai_match_units"), ("ai_recommendation_results", "ai_match_units"),
-                          ("ai_recommendation_explanations", "ai_recommendation_results"), ("ai_token_budget_reservations", "ai_token_usage_periods")):
+                          ("ai_recommendation_explanations", "ai_recommendation_results")):
         assert order.index(parent) < order.index(child)
 
 
@@ -67,18 +66,6 @@ def test_schema_names_are_fixed_and_validated():
         TenantSchemas("Separate")
 
 
-def test_statistics_of_associations_add_up():
-    model = dict(provider_code="p", model_code="m", display_name="M", requests=2, succeeded=1, failed=1, input_tokens=10, output_tokens=5, total_tokens=15)
-    capability = dict(capability="ASSISTANT", requests=2, cache_hits=1, evidence_answers=0, truncated=0, failed=1, input_tokens=10,
-                      output_tokens=5, average_latency_ms=100, provider_attempts=2)
-    part = {"models": [model], "accounted_tokens_all_time": 15, "capabilities": [capability]}
-    other = {"models": [{**model, "requests": 1, "total_tokens": 3}], "accounted_tokens_all_time": 3,
-             "capabilities": [{**capability, "requests": 1, "average_latency_ms": 400}]}
-    merged = merge_statistics([part, other])
-    assert merged["accounted_tokens_all_time"] == 18
-    assert (merged["models"][0]["requests"], merged["models"][0]["total_tokens"]) == (3, 18)
-    assert (merged["capabilities"][0]["requests"], merged["capabilities"][0]["average_latency_ms"]) == (3, 200)
-    assert merge_statistics([]) == {"models": [], "accounted_tokens_all_time": 0, "capabilities": []}
 
 
 class PlatformKeys:

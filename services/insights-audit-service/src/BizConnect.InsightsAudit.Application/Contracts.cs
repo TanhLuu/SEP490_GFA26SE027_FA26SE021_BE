@@ -24,14 +24,8 @@ public sealed record PageResult<T>(IReadOnlyList<T> Items, int Page, int Size, i
 public sealed record MetricRow(string Code, string Unit, string Semantics, string DimensionType,
     Guid? DimensionId, string? DimensionLabel, decimal Value,
     DateTimeOffset Start, DateTimeOffset End, DateTimeOffset CapturedAt);
-public sealed record TenantReportBreakdown(Guid TenantId, IReadOnlyList<MetricRow> Metrics);
-public sealed record MetricTrendPoint(string Code, string Semantics, DateTimeOffset Start,
-    DateTimeOffset End, decimal Value, DateTimeOffset CapturedAt, int SourceTenantCount);
-public sealed record ReportResult(string Code, Guid? TenantId, PeriodFilter Period,
-    IReadOnlyList<MetricRow> Current, IReadOnlyList<MetricRow> Previous, string Availability,
-    string? AggregationScope = null, int? SourceTenantCount = null,
-    IReadOnlyList<TenantReportBreakdown>? TenantBreakdown = null,
-    IReadOnlyList<MetricTrendPoint>? Trend = null);
+public sealed record ReportResult(string Code, Guid TenantId, PeriodFilter Period,
+    IReadOnlyList<MetricRow> Current, IReadOnlyList<MetricRow> Previous, string Availability);
 public sealed record ExportInput(string ReportCode, string Format, PeriodFilter Period);
 public sealed record ExportStatus(Guid Id, string Kind, string Status, string? Format,
     DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt, DateTimeOffset? ExpiresAt, string? Checksum);
@@ -41,7 +35,7 @@ public sealed record ExportDownload(byte[] Bytes, string ContentType, string Fil
 public sealed record OwnerEvidence(Guid EventId, string Producer, string EventType, int PayloadVersion,
     Guid? TenantId, string Category, string Action, string ResourceType, Guid? ResourceId,
     string Result, Guid? ActorId, Guid? CorrelationId, DateTimeOffset OccurredAt, string? IpAddress = null);
-public sealed record OwnerMetric(string Producer, string Code, Guid? TenantId, string DimensionType,
+public sealed record OwnerMetric(string Producer, string Code, Guid TenantId, string DimensionType,
     Guid? DimensionId, string? DimensionLabel, decimal Value,
     DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd, DateTimeOffset CapturedAt);
 public sealed record AiRiskFact(Guid TenantId, Guid CompanyId, Guid? MembershipId, decimal? Score,
@@ -56,7 +50,7 @@ public sealed record RiskWrite(string Status, bool NotifyHighRisk);
 public interface IReportingStore
 {
     Task<PageResult<AuditEvent>> SearchAsync(Guid? tenant, AuditFilter filter, CancellationToken ct);
-    Task<ReportResult> ReportAsync(Guid? tenant, string code, PeriodFilter period, CancellationToken ct);
+    Task<ReportResult> ReportAsync(Guid tenant, string code, PeriodFilter period, CancellationToken ct);
     Task<PageResult<EngagementRiskProjection>> RisksAsync(Guid tenant, int page, int size, CancellationToken ct, string? riskLevel = null);
     Task<ExportStatus> QueueAsync(Guid? tenant, Guid actor, ExportInput? report, AuditFilter? audit, CancellationToken ct, Guid? correlation = null);
     Task<ExportStatus?> StatusAsync(Guid id, bool audit, Guid? tenant, Guid actor, CancellationToken ct);
@@ -89,18 +83,17 @@ public static class ReportingCatalog
         new("MEETINGS", "TRADE_PROMOTION", "b2b-networking-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
         new("INVOICE_PAID", "PAYMENT", "billing-payment-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
         new("INVOICE_UNPAID", "PAYMENT", "billing-payment-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
-        new("PAYMENT_COLLECTED", "PAYMENT", "billing-payment-service", "AMOUNT", "SUCCEEDED_IN_PERIOD_GROSS_NOT_REVENUE"),
-        new("TENANTS_TOTAL", "PLATFORM", "platform-tenant-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
-        new("TENANTS_ACTIVE", "PLATFORM", "platform-tenant-service", "COUNT", "CURRENT_STATE_AT_CAPTURE"),
-        new("SUBSCRIPTIONS_ACTIVE", "PLATFORM", "platform-tenant-service", "COUNT", "CURRENT_STATE_AT_CAPTURE")
+        new("PAYMENT_COLLECTED", "PAYMENT", "billing-payment-service", "AMOUNT", "SUCCEEDED_IN_PERIOD_GROSS_NOT_REVENUE")
     ];
-    public static readonly string[] Families = ["MEMBERSHIP","EVENT_AND_COMMUNICATION","TRADE_PROMOTION","PAYMENT","ENGAGEMENT","PLATFORM"];
+    public static readonly string[] Families = ["MEMBERSHIP","EVENT_AND_COMMUNICATION","TRADE_PROMOTION","PAYMENT","ENGAGEMENT"];
+    /// <summary>Owner services that publish daily metric snapshots, always per association.</summary>
+    public static readonly string[] SnapshotProducers = Definitions.Select(x => x.Producer).Distinct().ToArray();
     public static Definition DefinitionFor(string code) => Definitions.SingleOrDefault(x => x.Code == code) ?? throw new InsightsFailure(400,"METRIC_NOT_SUPPORTED");
     public static void Validate(string code, PeriodFilter period)
     { ReportingRules.Require(Families.Contains(code),"REPORT_NOT_SUPPORTED"); ReportingRules.Period(period.Start,period.End); }
 }
 public sealed record SearchAudit(Guid? TenantId, AuditFilter Filter, Guid? Correlation) : IRequest<PageResult<AuditEvent>>;
-public sealed record GetReport(Guid? TenantId, string Code, PeriodFilter Period) : IRequest<ReportResult>;
+public sealed record GetReport(Guid TenantId, string Code, PeriodFilter Period) : IRequest<ReportResult>;
 public sealed record GetRisks(Guid TenantId, int Page, int Size, string? RiskLevel = null) : IRequest<PageResult<EngagementRiskProjection>>;
 public sealed record QueueExport(Guid? TenantId, ExportInput? Report, AuditFilter? Audit, Guid? Correlation) : IRequest<ExportStatus>;
 public sealed record GetExport(Guid? TenantId, Guid Id, bool Audit) : IRequest<ExportStatus>;

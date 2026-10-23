@@ -62,6 +62,5 @@ public sealed class PlatformOverviewTests
         var data = await response.Content.ReadFromJsonAsync<PlatformOverview>();
         Assert.NotNull(data); Assert.Equal(5, data.TotalTenants); Assert.Equal(3, data.ActiveTenants);
         Assert.Equal(1, data.ExpiringWithin30Days); Assert.Equal(1, data.ProvisioningTenants);
-        Assert.Equal(data.TotalTenants, data.StatusCounts.Sum(x => x.Count));
     }
 }

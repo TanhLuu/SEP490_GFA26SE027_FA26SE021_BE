@@ -1,4 +1,5 @@
-import ipaddress
+import hashlib
+import json
 from dataclasses import dataclass, field
 from typing import Protocol
 from urllib.parse import urlsplit
@@ -43,18 +44,22 @@ class SelectedModel:
     model_id: UUID
     provider_model_name: str
     base_url: str = field(repr=False)
-    # Sealed provider key (ciphertext only); resolved by ProviderCredentials per call.
-    credential_ciphertext: bytes | None = field(repr=False)
     max_output_tokens: int | None
     provider_code: str | None = None
     model_code: str | None = None
-    credential_key_version: str | None = field(default=None, repr=False)
-    adapter_type: str = "OPENAI_COMPATIBLE"
     model_kind: str = "CHAT"
     temperature: float | None = None
+    context_window: int | None = None
 
 
-def validate_base_url(value: str | None, provider_kind: str, environment: str) -> str:
+def embedding_identity(selection: SelectedModel) -> str:
+    """Identity stored with every document vector; unchanged from earlier releases so stored vectors stay usable."""
+    return hashlib.sha256(json.dumps({"model": str(selection.model_id), "provider": str(selection.provider_id),
+        "name": selection.provider_model_name, "endpoint": selection.base_url, "adapter": "OPENAI_COMPATIBLE"},
+        sort_keys=True).encode()).hexdigest()
+
+
+def validate_base_url(value: str | None) -> str:
     try:
         if not value or any(char.isspace() or ord(char) < 32 for char in value):
             raise ValueError
@@ -63,53 +68,32 @@ def validate_base_url(value: str | None, provider_kind: str, environment: str) -
             raise ValueError
         if parsed.port is not None and not 1 <= parsed.port <= 65535:
             raise ValueError
-        if provider_kind == "REMOTE" and parsed.scheme != "https":
-            loopback = parsed.hostname.lower() == "localhost"
-            try:
-                loopback = loopback or ipaddress.ip_address(parsed.hostname).is_loopback
-            except ValueError:
-                pass
-            if environment != "Test" or not loopback:
-                raise ValueError
-        elif provider_kind not in {"LOCAL", "REMOTE"}:
-            raise ValueError
         return value.rstrip("/")
     except (ValueError, TypeError):
         raise ExecutionError(ErrorCode.CONFIGURATION_INVALID) from None
 
 
 class ModelSelector:
-    def __init__(self, repository: ModelRepository, environment: str):
+    def __init__(self, repository: ModelRepository):
         self.repository = repository
-        self.environment = environment
 
     async def select(self, request: ExecutionRequest, *, ai_models: list[dict] | None = None,
-                     excluded: set[tuple[str, str]] | None = None, max_output_tokens: int | None = None) -> SelectedModel:
-        # Local import: the registry's adapters import SelectedModel from here.
-        from app.providers.registry import descriptor, is_supported
+                     excluded: set[tuple[str, str]] | None = None) -> SelectedModel:
         if ai_models is not None:
             for entry in ai_models:
                 if (entry["provider_code"], entry["model_code"]) in (excluded or set()):
                     continue
                 model, provider = await self.repository.policy_model(entry["provider_code"], entry["model_code"])
                 kind = "EMBEDDING" if getattr(request, "capability", None) == "embedding.generate" else "CHAT"
-                if model is None or provider is None or not model.is_enabled or model.model_kind != kind or not provider.is_enabled or not is_supported(provider.adapter_type):
-                    continue
-                if kind == "EMBEDDING" and not descriptor(provider.adapter_type).supports_embeddings:
-                    continue
-                ciphertext = getattr(provider, "credential_ciphertext", None)
-                key_version = getattr(provider, "credential_key_version", None)
-                # A missing required key skips the candidate; an unreadable stored
-                # key surfaces as AI_PROVIDER_SECRET_UNAVAILABLE at execution.
-                if descriptor(provider.adapter_type).requires_api_key and ciphertext is None:
+                if model is None or provider is None or not model.is_enabled or model.model_kind != kind or not provider.is_enabled:
                     continue
                 try:
-                    base_url = validate_base_url(provider.base_url, provider.provider_kind, self.environment)
+                    base_url = validate_base_url(provider.base_url)
                 except ExecutionError:
                     continue
-                limits = [v for v in (max_output_tokens, model.max_output_tokens, request.requested_max_output_tokens) if v is not None]
-                return SelectedModel(provider.id, model.id, model.provider_model_name, base_url, ciphertext,
+                limits = [v for v in (model.max_output_tokens, request.requested_max_output_tokens) if v is not None]
+                return SelectedModel(provider.id, model.id, model.provider_model_name, base_url,
                                      min(limits) if limits else None, provider.code, model.code,
-                                     credential_key_version=key_version, adapter_type=provider.adapter_type, model_kind=kind)
+                                     model_kind=kind, context_window=getattr(model, "context_window", None))
             raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)
         raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)

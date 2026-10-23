@@ -12,8 +12,7 @@ public sealed class EventRepository(CommunityEventDbContext db, IEventQuotaPolic
     {
         var limit = await policy.LimitAsync(tenant, ct);
         var now = clock.GetUtcNow();
-        var start = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
-        var end = start.AddMonths(1);
+        var (start, end) = BizConnect.Time.VietnamTime.Month(now);
         return new(tenant, "EVENTS_PER_MONTH", await db.Events.LongCountAsync(e => e.TenantId == tenant && e.CreatedAt >= start && e.CreatedAt < end, ct), limit, start, end);
     }
     // Schedule-only edits must advance the aggregate token even with a fixed/coarse clock.
@@ -39,8 +38,7 @@ public sealed class EventRepository(CommunityEventDbContext db, IEventQuotaPolic
             var limit = await policy.LimitAsync(tenant, ct);
             if (limit is < 0 || limit is { } value && value != decimal.Truncate(value)) throw new ExternalDependencyUnavailableException();
             var now = clock.GetUtcNow();
-            var from = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
-            var until = from.AddMonths(1);
+            var (from, until) = BizConnect.Time.VietnamTime.Month(now);
             var used = await db.Events.LongCountAsync(e => e.TenantId == tenant && e.CreatedAt >= from && e.CreatedAt < until, ct);
             if (limit is { } cap && used >= cap) throw new EventQuotaExceededException();
             var entity = create(now);

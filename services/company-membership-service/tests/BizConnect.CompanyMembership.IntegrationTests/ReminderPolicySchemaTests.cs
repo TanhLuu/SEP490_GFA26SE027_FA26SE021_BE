@@ -16,7 +16,7 @@ public sealed class ReminderPolicySchemaTests(PostgreSqlFixture fixture)
         var registry = new TenantSchemaRegistry(NpgsqlDataSource.Create(database.Connection), TimeProvider.System, "public.membership_tenant_schemas");
         var provisioner = new TenantSchemaProvisioner(database.Connection, registry,
             (connection, schema) => new CompanyMembershipAssociationDbContext(TenantSchemaProvisioner.Options<CompanyMembershipAssociationDbContext>(connection, schema)),
-            "membership-tenant-schema");
+            "membership-tenant-schema", MembershipAssociationBaseline.InitializeAsync);
         var tenant = Guid.NewGuid();
         Assert.Equal("READY", (await provisioner.EnsureAsync(tenant, default)).Status);
         var schema = TenantSchemaNames.For(tenant);

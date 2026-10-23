@@ -98,11 +98,12 @@ try
         Trust(target, "InsightsReadAuthentication", insightsMachine);
     var platformAi = Key(platform, "AiServiceAuthentication", "platform-ai", true, ai: true);
     var companyAi = Key(company, "AiServiceAuthentication", "company-ai", ai: true);
-    foreach (var caller in new[] { platform, company }) caller.Set("AiServiceAuthentication:Audience", aiAudience);
+    var b2bAi = Key(b2b, "AiServiceAuthentication", "b2b-ai", ai: true);
+    foreach (var caller in new[] { platform, company, b2b }) caller.Set("AiServiceAuthentication:Audience", aiAudience);
 
     var aiSettingsPath = Path.Combine(root, "ai.environment.json");
     var aiSettings = Files.ReadFlat(aiSettingsPath);
-    var aiKeys = new[] { platformAi, companyAi, insightsMachine };
+    var aiKeys = new[] { platformAi, companyAi, insightsMachine, b2bAi };
     if (aiKeys.Select(k => k.Kid).Distinct(StringComparer.Ordinal).Count() != aiKeys.Length)
         throw new InvalidOperationException("AI caller key IDs must be distinct; existing key material was not rotated.");
     var publicKeys = aiKeys.Select(k => new { kid = k.Kid, public_key_path = k.PublicPath }).ToArray();
@@ -110,7 +111,7 @@ try
     aiSettings.TryAdd("AI_PROVIDER_TIMEOUT_SECONDS", "60");
     aiSettings["AI_IAM_ISSUER"] = machineIssuer; aiSettings["AI_IAM_AUDIENCE"] = aiAudience;
     aiSettings["AI_IAM_TRUSTED_KEYS_JSON"] = JsonSerializer.Serialize(publicKeys);
-    aiSettings["AI_ALLOWED_SERVICE_SUBJECTS"] = "platform-tenant-service,company-membership-service,insights-audit-service";
+    aiSettings["AI_ALLOWED_SERVICE_SUBJECTS"] = "platform-tenant-service,company-membership-service,insights-audit-service,b2b-networking-service";
     aiSettings["AI_PLATFORM_ENTITLEMENT_KEY_ID"] = platformAi.Kid;
     aiSettings["AI_COMPANY_CONTEXT_KEY_ID"] = companyAi.Kid;
     aiSettings["AI_CONTEXT_WRITER_SERVICE_SUBJECTS"] = string.Join(",", (aiSettings.GetValueOrDefault("AI_CONTEXT_WRITER_SERVICE_SUBJECTS", "") + ",company-membership-service")
@@ -150,6 +151,9 @@ try
         store.Set(prefix + ":AllowLocalHttp", "true");
     }
     insights.Set("OwnerSync:AllowLocalHttp", "true");
+    b2b.Set("AiMatching:BaseUrl", "http://localhost:5901/");
+    b2b.Set("AiMatching:AllowedAuthority", "localhost:5901");
+    b2b.Set("AiMatching:AllowLocalHttp", "true");
     platform.Set("PlatformIntegration:IamBaseUrl", "https://localhost:5100/");
     platform.Set("PlatformIntegration:BillingBaseUrl", "https://localhost:5600/");
     platform.Set("PlatformIntegration:CompanyBaseUrl", "https://localhost:5300/");

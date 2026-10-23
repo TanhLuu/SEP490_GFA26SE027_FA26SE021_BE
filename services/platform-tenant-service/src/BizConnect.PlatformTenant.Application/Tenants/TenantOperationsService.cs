@@ -7,7 +7,7 @@ public sealed class TenantOperationsService(
     ITenantOperationsRepository repository,
     ITenantAccessAuthorizer accessAuthorizer,
     ICurrentAccount currentAccount,
-    TimeProvider timeProvider) : ITenantOperationsService, ITenantUsageRecorder
+    TimeProvider timeProvider) : ITenantOperationsService
 {
     public Task<EffectiveEntitlementsResponse> GetEffectiveFeaturesAsync(Guid tenantId, CancellationToken cancellationToken)
     {
@@ -56,9 +56,6 @@ public sealed class TenantOperationsService(
 
     public Task<TenantLifecycleResponse> CloseAsync(Guid tenantId, CancellationToken cancellationToken) =>
         repository.CloseAsync(tenantId, GetAccountId(), timeProvider.GetUtcNow(), cancellationToken);
-
-    public Task<TenantUsageResponse> RecordAsync(RecordTenantUsageSnapshot snapshot, CancellationToken cancellationToken) =>
-        repository.RecordUsageAsync(snapshot, timeProvider.GetUtcNow(), cancellationToken);
 
     private Guid GetAccountId() => currentAccount.AccountId
         ?? throw new ForbiddenException("The authenticated principal has no valid account ID.");

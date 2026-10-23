@@ -5,7 +5,7 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.core.logging import SafeFormatter
 from app.main import create_app
 from service_tokens import ADMIN_PATHS, INTERNAL_PATHS, ServiceTokens
@@ -23,7 +23,7 @@ async def test_service_safety_workflow(tmp_path):
             assert (await client.get("/swagger")).status_code == 200
             document = (await client.get("/swagger/v1/swagger.json")).json()
             assert set(document["paths"]) == {"/health", "/health/ready", "/api/system/info"} | set(INTERNAL_PATHS) | set(ADMIN_PATHS)
-            assert sum(len(operations) for operations in document["paths"].values()) == 39
+            assert sum(len(operations) for operations in document["paths"].values()) == 3 + len(INTERNAL_PATHS) + sum(map(len, ADMIN_PATHS.values()))
             assert not {"password", "connection_string", "secret_reference", "token"} & set(response.json())
 
     keys = ServiceTokens(tmp_path / "public.pem")

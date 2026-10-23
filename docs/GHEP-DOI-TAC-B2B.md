@@ -35,7 +35,7 @@ dung được sao chép vector sang phiên bản projection mới. Thay đổi v
 Câu hỏi dài được tạo vector từ tất cả các đoạn của nó. Mỗi lượt chỉ bổ sung tối đa 93 vector bài còn thiếu.
 Nếu còn thiếu, trả `AI_MATCH_INDEXING_IN_PROGRESS` (B2B: `AI_MATCHING_INDEXING_IN_PROGRESS`), worker lưu lịch thử
 lại. Chỉ trả kết quả hoàn tất khi chỉ mục hợp lệ đầy đủ; không coi lượt tìm dở là kết quả rỗng. Việc tạo vector
-vẫn chịu chính sách model/hạn mức token hiện có; không tự tăng hoặc đặt lại hạn mức.
+không tính lượt hỏi hoặc phân tích; chịu tần suất theo doanh nghiệp và tải model do SA cấu hình.
 
 ## Đối chiếu điều kiện
 

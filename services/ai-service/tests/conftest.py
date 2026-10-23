@@ -1,12 +1,9 @@
 """Integration workflows require explicitly disposable AI test databases."""
-import base64
-import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
-import pytest
 from sqlalchemy.engine import make_url
 
 from app.core.config import Settings
@@ -15,16 +12,6 @@ SERVICE_ROOT = Path(__file__).resolve().parents[1]
 # Tests describe their configuration explicitly; a developer's local .env must not
 # leak into Settings(...) (e.g. turn an intentionally unconfigured Production into a valid one).
 Settings.model_config["env_file"] = None
-# Synthetic envelope key for test processes only; never a deployment value.
-TEST_CREDENTIAL_KEYS = json.dumps({"test-v1": base64.b64encode(bytes(range(32))).decode()})
-
-
-@pytest.fixture(autouse=True)
-def provider_credential_keys(monkeypatch):
-    monkeypatch.setenv("AI_CREDENTIAL_CURRENT_KEY_VERSION", "test-v1")
-    monkeypatch.setenv("AI_CREDENTIAL_KEYS_JSON", TEST_CREDENTIAL_KEYS)
-
-
 def test_database_url(workflow: str) -> str:
     if os.environ.get("AI_TEST_ISOLATED_DB") != "true":
         raise RuntimeError("Set AI_TEST_ISOLATED_DB=true only for disposable PostgreSQL")

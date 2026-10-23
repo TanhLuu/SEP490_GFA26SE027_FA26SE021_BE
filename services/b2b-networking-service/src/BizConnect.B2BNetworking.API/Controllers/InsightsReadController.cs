@@ -18,7 +18,7 @@ public sealed class InsightsReadController(ISender mediator):ControllerBase {
  [HttpGet("snapshot")]
  public async Task<IActionResult> Snapshot(Guid? tenantId,DateTimeOffset start,DateTimeOffset end,CancellationToken ct){
   if(!Scope(tenantId))return Forbid("InsightsRead");
-  if(tenantId is null||tenantId==Guid.Empty||start.Offset!=TimeSpan.Zero||end.Offset!=TimeSpan.Zero||start.TimeOfDay!=TimeSpan.Zero||end-start!=TimeSpan.FromDays(1)||start>DateTimeOffset.UtcNow)return BadRequest();
+  if(tenantId is null||tenantId==Guid.Empty||start.Offset!=TimeSpan.Zero||end.Offset!=TimeSpan.Zero||!BizConnect.Time.VietnamTime.IsDayStart(start)||end-start!=TimeSpan.FromDays(1)||start>DateTimeOffset.UtcNow)return BadRequest();
   return Ok(await mediator.Send(new ReadInsightSnapshot(tenantId,start,end),ct));
  }
  [HttpGet("evidence")]

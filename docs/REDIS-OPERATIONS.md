@@ -3,7 +3,7 @@
 ## Ownership
 
 PostgreSQL remains authoritative for authentication, revocation, RBAC, membership,
-payments/webhooks, conversation history, token reservations/accounting, audit, durable
+payments/webhooks, conversation history, monthly AI question/analysis allowances, audit, durable
 recommendations, document versions/tombstones and indexed vectors. RabbitMQ/outbox and
 file storage keep their existing roles. Redis loss cannot authorize an operation.
 
@@ -38,7 +38,7 @@ from their authorized APIs. Backplane is isolated by environment and application
 | B2B/Notification | optional SignalR backplane | transient Pub/Sub |
 
 Web/Mobile keep existing API/SSE/SignalR behavior; neither stores Redis credentials or
-connects to Redis. Web SA adds global/per-tenant AI cache status/reset. Mobile has no SA
+connects to Redis. Mobile has no SA
 surface, and its existing wire DTOs are unchanged. Preserve its loading label `Đang trả lời`.
 
 ## Invalidation and consistency
@@ -85,7 +85,7 @@ load it, then restore environment variables when they exit. Restart through `Sta
 and `Start-Service.ps1` to activate changes. Running `dotnet run` directly does not load this
 file automatically; use equivalent untracked env/user-secrets settings if preferred.
 
-AI migration `a21e7d640b98` adds only `ai_cache_resets` (request ID, tenant, SA, timestamp).
+AI migration `a21e7d640b98` added `ai_cache_resets`; `f4a8c2d6e917` removed it together with the manual SA cache reset.
 Review the current migration revision first; do not apply unrelated pending migrations blindly.
 The existing migration `7c84d2a109ef` has a driver compatibility fix: LOCK and DO execute as
 separate prepared commands in the same transaction, with the original nonempty-data guard kept.

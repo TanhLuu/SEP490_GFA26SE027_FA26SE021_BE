@@ -77,6 +77,7 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
         {
             services.AddHttpClient<IamUserClient>().ConfigurePrimaryHttpMessageHandler(() => new TestIamHandler(_identities, () => IamUnavailable));
             services.RemoveAll<TimeProvider>();
+            services.AddSingleton<BizConnect.PlatformTenant.Application.Tenants.ITenantLiveUsageReader, TestLiveUsage>();
             services.AddSingleton<TimeProvider>(Clock);
             services.RemoveAll<IIamTenantAccessService>();
             services.AddSingleton<IIamTenantAccessService>(IamTenantAccess);

@@ -33,7 +33,7 @@ public sealed class PlatformPackagePolicyTests
                 {
                     tenantId = malformed == "tenant" ? Guid.NewGuid() : tenant,
                     code = malformed == "code" ? "REPORT_EXPORT" : code,
-                    isEnabled = code != "AI_ACCESS" || aiEnabled,
+                    isEnabled = code == "ADVANCED_ANALYTICS" && aiEnabled,
                     evaluatedAt = at,
                     validUntil = malformed == "expired" ? at : at.AddSeconds(10)
                 })
@@ -68,7 +68,7 @@ public sealed class PlatformPackagePolicyTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task WorkerChecksRealAdapterForBothCapabilitiesBeforeDelivery(bool aiEnabled)
+    public async Task WorkerUsesAdvancedAnalyticsIndependentlyOfChatAccess(bool aiEnabled)
     {
         using var f = new Fixture(aiEnabled);
         var store = new EngagementNarrativeJobTests.Jobs();
@@ -77,7 +77,7 @@ public sealed class PlatformPackagePolicyTests
         await worker.RunAsync(new() { JobId = Guid.NewGuid(), TenantId = f.Tenant, CompanyId = Guid.NewGuid() }, Guid.NewGuid(), default);
         Assert.Equal(aiEnabled ? 1 : 0, narrative.Executions);
         Assert.Equal(aiEnabled ? null : "PACKAGE_CAPABILITY_DISABLED", store.Error);
-        Assert.Equal(new[] { "ADVANCED_ANALYTICS", "AI_ACCESS" }, f.Replies.Codes);
+        Assert.Equal(new[] { "ADVANCED_ANALYTICS" }, f.Replies.Codes);
     }
 
     [Theory]

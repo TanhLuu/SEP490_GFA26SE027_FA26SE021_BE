@@ -12,7 +12,11 @@ public sealed class PlatformMembershipQuotaClient(HttpClient http, IConfiguratio
     string? correlationId = null)
     : IPlatformMembershipQuota, IDisposable
 {
-    public async Task<decimal?> LimitAsync(Guid tenant, CancellationToken ct)
+    public Task<decimal?> LimitAsync(Guid tenant, CancellationToken ct) => ReadAsync(tenant, "ACTIVE_MEMBERS", ct);
+    public async Task<long> AiQuestionsAsync(Guid tenant, CancellationToken ct) =>
+        checked((long)(await ReadAsync(tenant, "AI_QUESTIONS_PER_MEMBER_MONTH", ct)
+            ?? throw new BusinessException(503, "AI_USAGE_LIMIT_NOT_CONFIGURED")));
+    private async Task<decimal?> ReadAsync(Guid tenant, string code, CancellationToken ct)
     {
         try
         {
@@ -35,17 +39,21 @@ public sealed class PlatformMembershipQuotaClient(HttpClient http, IConfiguratio
                     ["iat"] = epoch, ["nbf"] = epoch, ["exp"] = epoch + 120 },
                 SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256)
             });
-            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint, $"api/internal/quotas/tenants/{tenant:D}/ACTIVE_MEMBERS"));
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint, $"api/internal/quotas/tenants/{tenant:D}/{code}"));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             request.Headers.Add("X-Correlation-ID", string.IsNullOrWhiteSpace(correlationId) ? Guid.NewGuid().ToString("D") : correlationId);
             using var response = await http.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode) throw Unavailable();
             using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
             var root = body.RootElement;
-            if (root.GetProperty("tenantId").GetGuid() != tenant || root.GetProperty("code").GetString() != "ACTIVE_MEMBERS" ||
+            if (root.GetProperty("tenantId").GetGuid() != tenant || root.GetProperty("code").GetString() != code ||
                 !root.GetProperty("evaluatedAt").TryGetDateTimeOffset(out var at) || !root.GetProperty("validUntil").TryGetDateTimeOffset(out var until) ||
                 at > clock.GetUtcNow().AddSeconds(1) || until <= clock.GetUtcNow() || until <= at || until - at > TimeSpan.FromSeconds(10)) throw Unavailable();
-            if (!root.GetProperty("operational").GetBoolean()) throw new BusinessException(403, "PLATFORM_OPERATIONAL_ACCESS_DENIED");
+            if (!root.GetProperty("operational").GetBoolean())
+            {
+                if (code == "AI_QUESTIONS_PER_MEMBER_MONTH") return 0;
+                throw new BusinessException(403, "PLATFORM_OPERATIONAL_ACCESS_DENIED");
+            }
             var limit = root.GetProperty("limitValue");
             if (limit.ValueKind == JsonValueKind.Null) return null;
             if (!limit.TryGetDecimal(out var value) || value < 0 || value != decimal.Truncate(value)) throw Unavailable();

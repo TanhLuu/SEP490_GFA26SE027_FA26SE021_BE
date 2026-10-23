@@ -5,34 +5,22 @@
     {
       "code": "AI_ACCESS",
       "name": "Trợ lý AI",
-      "description": "Cho phép thực thi AI bằng model và hạn mức token của gói.",
-      "consumer": "AI Service"
+      "description": "Chatbox tư vấn cho hội viên từ tài liệu và thông tin của hiệp hội.",
+      "consumer": "AI Service",
+      "requiresAiModels": true
     }
   ],
   "quotas": [
     {
-      "code": "AI_OUTPUT_TOKENS",
-      "name": "Token đầu ra mỗi yêu cầu",
-      "unit": "token/request",
-      "description": "Giới hạn phản hồi mỗi yêu cầu; vẫn áp dụng giới hạn model.",
+      "code": "AI_ANALYSES_PER_MONTH",
+      "name": "Lượt AI giải thích của hiệp hội/tháng",
+      "description": "Chỉ AI giải thích thành công mới tính lượt. Tính điểm quy tắc/ML không tiêu lượt. 0 = tắt AI giải thích.",
+      "unit": "lượt/tháng",
       "consumer": "AI Service",
-      "featureCode": "AI_ACCESS"
-    },
-    {
-      "code": "AI_TOKENS_PER_DAY",
-      "name": "Token mỗi ngày (UTC)",
-      "unit": "token/day",
-      "description": "Tổng input + output theo ngày UTC; bao gồm giữ chỗ và ước tính lần gọi lỗi không rõ usage.",
-      "consumer": "AI Service",
-      "featureCode": "AI_ACCESS"
-    },
-    {
-      "code": "AI_TOKENS_PER_MONTH",
-      "name": "Token mỗi tháng (UTC)",
-      "unit": "token/month",
-      "description": "Tổng input + output theo tháng UTC; không reset usage khi thay gói.",
-      "consumer": "AI Service",
-      "featureCode": "AI_ACCESS"
+      "featureCode": "ADVANCED_ANALYTICS",
+      "groupTitle": "AI giải thích cho hiệp hội",
+      "inputLabel": "Lượt AI giải thích/tháng",
+      "required": true
     }
   ]
 }

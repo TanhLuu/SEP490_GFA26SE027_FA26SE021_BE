@@ -1,39 +1,66 @@
-# Chính sách sử dụng AI và tái sử dụng câu trả lời
+# Chính sách AI và hạn mức theo lượt
 
-SA mở **Quản trị AI → Thống kê sử dụng AI → Chính sách sử dụng AI**. Đọc/sửa đều qua Platform với quyền SUPER_ADMIN; AI chỉ nhận khóa máy quản trị Platform. Người sửa lấy từ phiên đăng nhập, không từ dữ liệu FE.
+## Gói và chu kỳ
 
-Chính sách là các phiên bản bất biến. Mỗi lần lưu có UUID chống lặp và phiên bản dự kiến để ngăn ghi đè thay đổi của SA khác. Khôi phục tạo phiên bản mới. Cấu hình chưa được SA lưu vẫn dùng các giá trị triển khai hiện có; thay đổi áp dụng từ câu hỏi tiếp theo.
+- `AI_QUESTIONS_PER_MEMBER_MONTH` do Company thực thi: lượt hỏi tối đa mỗi hội viên/tháng.
+- `AI_ANALYSES_PER_MONTH` do AI thực thi: lượt **AI giải thích** mức độ tham gia của hiệp hội/tháng. Thao tác Tính điểm bằng quy tắc/ML không tính lượt.
+- `AI_ACCESS` chỉ yêu cầu lượt hỏi chatbox; `ADVANCED_ANALYTICS` chỉ yêu cầu lượt AI giải thích. Mỗi mức là số nguyên không âm; 0 tắt phần AI tương ứng, vẫn cho tính điểm quy tắc/ML trong Phân tích nâng cao. Thiếu cấu hình không có nghĩa là không giới hạn. SA phải tạo phiên bản gói có đủ hai mức mới; migration không gán số lượt cho phiên bản đã bán.
+- Tháng dương lịch theo Việt Nam UTC+7, bắt đầu 00:00 ngày 1; hội viên tham gia giữa tháng được đủ hạn mức. Quyền lợi `AI_ASSISTANT_QUESTION` áp dụng min(gói hội viên, trần SaaS hiện tại). Hạ trần SaaS không thay đổi phiên bản hội viên đã mua.
+- Company giữ ledger câu hỏi chống lặp và hoàn lại lượt khi lỗi, hủy hoặc không có bằng chứng. Quá dài bị chặn trước khi giữ lượt.
+- AI đếm execution `engagement.analysis` thành công với `resolution_kind=PROVIDER`; đang chạy chỉ chiếm chỗ chống vượt hạn mức đồng thời. Thất bại/hủy/cache không tính lượt. Không tạo bảng đếm mới.
 
-Các giới hạn: token đầu ra cho chat, tổng hợp/so sánh, giải thích đối tác và giải thích hoạt động; ngữ cảnh tài liệu, lịch sử hội thoại; thời hạn cache và số lần chuyển model khi lỗi. Độ dài trả lời có ngắn gọn/đủ ý/chi tiết. Giá trị thực tế luôn chịu mức thấp nhất của chức năng, gói, model và ngân sách còn lại. Trang chi tiết hiệp hội hiển thị các nguồn giới hạn và giới hạn theo từng model. Không đổi model, prompt v5 mặc định, quyền gói hoặc reset quota.
+## Chính sách SA
 
-## Token
+Chỉ SA gọi qua Gateway → Platform → AI:
 
-`AI_TOKENIZER_FILES_JSON` là bản đồ **tên model chính xác → tokenizer.json cục bộ**, do người triển khai quản lý. Không cho người dùng/SA nhập đường dẫn tệp. Không tự tải tokenizer trong một yêu cầu. File không hợp lệ, thiếu, quá 32 MiB hoặc model chưa có tokenizer sẽ dùng ước lượng UTF-8 cộng phần khung. Khi có tokenizer đúng model, nội dung được đếm bằng tokenizer; khung chat vẫn có phần ước lượng vì template của nhà cung cấp có thể khác. Token nhà cung cấp báo về luôn dùng để quyết toán; không gọi API AI thêm chỉ để đếm token.
+- GET `/platform-tenant/api/admin/platform/ai/usage-policy` → `{current:{version,configuration,actorAccountId,createdAt},limitRule,source}`.
+- PUT cùng đường dẫn → `{requestId,expectedVersion,configuration}`. Platform lấy người sửa từ phiên SA. Mỗi lần lưu một revision bất biến; cùng requestId/nội dung không ghi lại, xung đột trả `AI_USAGE_POLICY_CONFLICT`.
 
-Local đã cấu hình tokenizer từ [kho chính thức Qwen](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct), có commit và SHA-256 trong báo cáo kiểm thử. API sử dụng cục bộ theo [Tokenizers](https://github.com/huggingface/tokenizers/blob/main/bindings/python/README.md). Khi triển khai máy/container khác phải cấp file/bản đồ tương ứng, nếu chưa có thì dùng dự phòng an toàn.
+Tất cả trường configuration bắt buộc:
 
-Đổi chủ đề sẽ bỏ lịch sử khỏi prompt. Câu hỏi nối tiếp giữ chủ đề qua các lượt cảm ơn/chào hỏi và các câu nối tiếp ngắn, chỉ trong ngân sách ký tự. `historyMaxChars=0` tắt cả lịch sử lẫn gợi ý chủ đề trong câu hỏi. Câu trả lời cũ không trở thành nguồn tìm tài liệu. Không thêm trí nhớ cá nhân dài hạn hoặc chia sẻ lịch sử giữa các tài khoản/cuộc trò chuyện.
+| Trường | Quy tắc |
+|---|---|
+| answerStyle | CONCISE / STANDARD / DETAILED |
+| questionMaxChars | Số nguyên dương, độ dài câu hỏi |
+| contextMaxChars, historyMaxChars | Số nguyên không âm; 0 không đưa tài liệu/lịch sử vào ngữ cảnh tương ứng |
+| chatOutputTokens, summaryOutputTokens, matchingOutputTokens, engagementOutputTokens | Trần đầu ra gửi model; summary ≥ chat |
+| dialogueOutputTokens, planningOutputTokens, clarificationOutputTokens | Trần các bước nội bộ; không vượt chat |
+| cacheEnabled, cacheSeconds | Bật dùng lại trả lời chung; thời hạn nguyên dương do SA đặt |
+| maxFailovers | Số nguyên không âm; chỉ chuyển model trong gói khi lỗi khả dụng |
+| matchingRequestsPerCompanyMinute | Số nguyên dương, tần suất tính gợi ý của một doanh nghiệp |
+| modelMaxConcurrency | Số nguyên dương, tải model dùng chung giữa các tiến trình |
 
-Lời chào, cảm ơn và câu hỏi chưa nêu chủ thể được phân luồng trước RAG. Model trả lời tự nhiên với prompt ngắn, tối đa 96 token đầu ra (vẫn chịu giới hạn gói/model/ngân sách). Không tìm tài liệu/tạo vector cho các lượt này; không trả câu xã giao bằng một mẫu đáp án cố định. Các câu như “Cảm ơn, nhưng hạn nộp?” vẫn đi qua tìm kiếm có ngữ cảnh. Giữ đầy đủ kiểm tra quyền, hạn mức, quyết toán và chống lặp.
+AI kiểm tra theo khả năng model đang bật, gồm `max_output_tokens` và `context_window`; Platform chuyển tiếp, không lặp khoảng số cố định. Mỗi yêu cầu ghim một revision. Chưa có revision hợp lệ → `AI_USAGE_POLICY_NOT_CONFIGURED`; không dùng giá trị môi trường mặc định. Seed local khai báo revision đầu tiên rõ ràng.
 
-Yêu cầu viết lại như “Giải thích dễ hiểu hơn” dùng lại bộ đoạn nguồn sau khi đọc và kiểm tra quyền/phiên bản/hiệu lực từ DB. Không lấy lời AI trước đó làm bằng chứng. Nguồn đã đổi, bị tắt, hết hạn hoặc mất quyền xem sẽ được tìm lại; nguồn hợp lệ không cần thêm lần tạo vector.
+Không lưu/thống kê usage đầu vào hoặc đầu ra của provider. Giới hạn đầu ra chỉ là tham số `max_tokens` gửi model và giới hạn khả năng model. Không có ngân sách, giữ chỗ hay reset token.
 
-Tạo vector chỉ giữ ngân sách đầu vào, không giữ thêm hàng nghìn token đầu ra. Kiểm tra đủ ngân sách ngày/tháng vẫn diễn ra trước khi gọi nhà cung cấp; quyết toán theo usage thực. DB cho phép reserved_output_tokens = 0, và mã ứng dụng chỉ cho phép trường hợp này với embedding.generate.
+## API và lỗi
 
-Model báo `length`/`max_tokens`, hoặc chạm giới hạn mà không báo lý do kết thúc, sẽ trả `AI_OUTPUT_TRUNCATED`. Không lưu câu trả lời dở vào hội thoại/cache, không tự gọi lại; token thực đã tiêu vẫn được ghi. Web và Mobile giữ nội dung nhập và hướng dẫn chia câu hỏi.
+- GET `/company-membership/api/companies/{companyId}/tenants/{tenantId}/membership-benefits`: bổ sung `maxQuestionChars`; benefit AI có `limit`, `used`, `remaining`, `periodEnd`.
+- GET `/company-membership/api/association/tenants/{tenantId}/ai-question-limit`: chỉ AA đúng hiệp hội; trả trần SaaS để nhập gói hội viên.
+- GET `/platform-tenant/api/admin/platform/ai/tenants/{tenantId}/usage`: SA xem lượt hỏi hội viên, lượt phân tích đã dùng/tối đa/còn lại và thành công/lỗi trong tháng. Dữ liệu lấy trực tiếp Company và AI.
+- GET trang hạn mức AA qua API usage hiện có: số hội viên từ Company, lượt phân tích từ AI; không đọc snapshot.
+- Nội bộ Company → AI POST `/internal/ai/assistant/limits` với tenant ký xác thực → `{max_question_chars}`.
 
-## Cache và đồng thời
+| Mã | Thông báo giao diện |
+|---|---|
+| AI_QUESTION_TOO_LONG | Câu hỏi tối đa {n} ký tự, vui lòng viết ngắn hơn. HTTP 422 kèm `maxQuestionChars` (nội bộ AI: `max_question_chars`). |
+| AI_QUESTIONS_EXCEED_SAAS_LIMIT | Lượt hỏi AI không được vượt mức gói của hiệp hội. |
+| MEMBERSHIP_BENEFIT_LIMIT_REACHED | Đã hết lượt hỏi AI của tháng này. |
+| AI_ANALYSIS_LIMIT_REACHED | Hiệp hội đã dùng hết lượt AI phân tích của tháng này. |
+| AI_RATE_LIMITED | Thao tác quá nhanh, vui lòng thử lại sau ít phút. |
+| AI_BUSY | Hệ thống AI đang bận, vui lòng thử lại sau. |
 
-Chỉ chia sẻ câu hỏi độc lập về tài liệu hiệp hội. Lời dẫn “Cho tôi hỏi…” được bỏ khi chuẩn hóa; phần hỏi về bản thân, dữ liệu tài khoản/định danh hoặc phụ thuộc ngữ cảnh không dùng chung. Khóa gồm hiệp hội, câu hỏi chuẩn hóa, phạm vi tài liệu Company cho phép, phiên bản nguồn/nội dung, model/gói, prompt, thuật toán và chính sách. Không tìm câu tương tự theo nghĩa để dùng lại; chỉ khớp câu chuẩn hóa giữ nguyên chủ thể, phủ định, con số và điều kiện.
+Web/Mobile đọc độ dài và lượt từ API, hiển thị bộ đếm và chặn gửi khi vượt. Không cắt câu hỏi. Lịch sử cũ được bỏ trước, sau đó các đoạn tài liệu xếp hạng thấp hơn; giữ câu hỏi hiện tại. Model trả dở bị chặn, không lưu/cached câu trả lời dở.
 
-DB giữ câu trả lời lấy trực tiếp từ nguồn mặc định **7 ngày**, SA chọn được tới **30 ngày**. Mỗi đoạn của câu trả lời phải có nguyên văn trong các đoạn nguồn đầy đủ, không chỉ bản xem trước 600 ký tự. Câu do model tổng hợp hoặc chưa đủ thông tin chỉ giữ tối đa **10 phút** và chỉ dùng lại cho câu trùng, không coi kiểm tra định dạng/ngôn ngữ là chứng minh đúng sự thật. Giữ trích nguồn nội bộ để Company tiếp tục kiểm tra quyền. Không lưu câu hỏi gốc trong cache. TTL không gia hạn khi đọc. Nguồn thay đổi làm khóa cũ không còn dùng được. Xóa tài liệu xóa cache DB của tenant, cùng giao dịch; khóa nguồn ngăn tác vụ cũ ghi lại payload sau purge. Dọn cache hết hạn chạy mỗi phút, độc lập với tác vụ xóa projection. Bộ nhớ L1 cũng được dọn theo TTL.
+## Cache, matching và gói hội viên
 
-Không đổi schema: tận dụng JSONB của `ai_shared_answers` cho dấu đối chiếu nguồn và hash câu hỏi; lịch sử hội thoại và trích nguồn hiện có làm trí nhớ trong phiên. Không cần migration. Các cấu hình SA đã lưu vẫn giữ nguyên, không bị tự nâng TTL. Nếu còn 600 giây, SA chọn lại 7 ngày và lưu để bật thời hạn dài hơn.
+Chat chỉ chia sẻ câu hỏi độc lập có cùng hiệp hội, quyền xem tài liệu, phiên bản nguồn/model/prompt/chính sách. Dữ liệu tài khoản và câu hỏi nối tiếp không dùng chung. TTL do SA cấu hình, không tự gia hạn khi đọc.
 
-Khóa phiên PostgreSQL gộp câu hỏi đồng thời, qua các tiến trình. Không giữ giao dịch ORM trong lúc gọi model. Mỗi người vẫn có cuộc trò chuyện, kiểm tra quyền, UUID execution và cặp tin nhắn riêng; không dùng chung đối tượng kết quả chứa danh tính của người đầu tiên.
+AI giải thích dùng lại kết quả có cùng dữ liệu tổng hợp và fingerprint nguồn/model/chính sách, kể cả đã qua TTL cache nóng. Khóa theo hiệp hội/doanh nghiệp gộp yêu cầu đồng thời; cache không trừ thêm lượt. Dữ liệu/model/chính sách thay đổi thì phải phân tích mới. Mã chống lặp giữ kết quả ban đầu của cùng yêu cầu.
 
-Thống kê theo chức năng chỉ tính các execution có số liệu chi tiết mới, không suy diễn cache hit bằng 0 từ lịch sử trước migration. Thống kê model và tổng token lịch sử giữ nguyên. Thời gian hiển thị là thời gian execution, không phải toàn bộ đường đi qua UI/Gateway/tìm kiếm.
+Matching và embedding tài liệu không dùng lượt hỏi/phân tích. Tính gợi ý ghi admission theo tenant + doanh nghiệp để kiểm tra tần suất. Mọi lời gọi model dùng cổng đồng thời chung; vượt tải trả AI_BUSY. Giới hạn HTTP sẵn có của Gateway vẫn giữ như lớp bảo vệ mạng.
 
-## Giới hạn của bảo đảm
+Công cụ tài khoản chỉ đọc hiện thời qua vé `X-Assistant-Account-Grant`: tư cách hội viên, gói đang dùng/hạn gói, phí và danh sách gói ACTIVE của chính hiệp hội (tên, giá VND, kỳ hạn, quyền lợi, lượt AI sau trần SaaS). Câu hỏi PACKAGES/COMPARE_PACKAGES dựng từ dữ liệu có cấu trúc, không cho model đoán giá và không đưa vào RAG/cache chung.
 
-Kiểm tra ngôn ngữ, dấu prompt, nguồn, định dạng và số liệu vẫn giữ. Chúng không chứng minh mọi suy luận của model 3B đều đúng. Cache và tối ưu token không làm model hiểu tốt hơn. Cần dùng bộ câu hỏi chuẩn để đánh giá và không coi một tỷ lệ đối chiếu từ khóa là độ chính xác toàn hệ thống.
+AA chỉ có 1 tài liệu, tối đa 25 trang quy đổi, định dạng TXT/DOC/DOCX. Giới hạn client đọc từ API; đủ 1 tệp thì xóa vĩnh viễn hoặc thay thế trước khi tải khác. Giới hạn dung lượng tệp giữ theo cấu hình hiện có.

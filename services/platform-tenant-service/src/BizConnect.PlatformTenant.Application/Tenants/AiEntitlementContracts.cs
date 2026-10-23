@@ -1,16 +1,16 @@
 namespace BizConnect.PlatformTenant.Application.Tenants;
 
-public sealed record PackageAiTokenPolicy(int? MaxOutputTokens, long? DailyTotalTokenBudget, long? MonthlyTotalTokenBudget);
+public sealed record PackageAiUsageLimits(long AnalysesPerMonth);
 
 // Integration ordering is separate from domain aggregate versions and token budgets.
 public sealed record AiEntitlementSnapshot(Guid TenantId, string CapabilityCode, bool IsEntitled,
     DateTimeOffset EffectiveFrom, DateTimeOffset EffectiveUntil, Guid? SourceSubscriptionId,
-    Guid? SourcePlanVersionId, long SourceRevision, DateTimeOffset SourceEvaluatedAt, IReadOnlyList<BizConnect.PlatformTenant.Domain.Entities.PlanAiModel>? AiModels = null, PackageAiTokenPolicy? AiTokenPolicy = null);
+    Guid? SourcePlanVersionId, long SourceRevision, DateTimeOffset SourceEvaluatedAt, IReadOnlyList<BizConnect.PlatformTenant.Domain.Entities.PlanAiModel>? AiModels = null, PackageAiUsageLimits? AiUsageLimits = null);
 
 public interface IAiEntitlementSource
 {
     Task<IReadOnlyList<Guid>> PageAsync(Guid? afterTenant, int size, CancellationToken ct);
-    Task<AiEntitlementSnapshot> EvaluateAsync(Guid tenantId, CancellationToken ct);
+    Task<AiEntitlementSnapshot> EvaluateAsync(Guid tenantId, CancellationToken ct, string capabilityCode = AiEntitlementSync.FeatureCode);
 }
 
 public interface IAiEntitlementClient
@@ -23,6 +23,7 @@ public sealed record AiEntitlementSyncResult(int Sent, Guid? NextTenant, int Fai
 public sealed class AiEntitlementSync(IAiEntitlementSource source, IAiEntitlementClient client)
 {
     public const string FeatureCode = "AI_ACCESS";
+    public static IReadOnlyList<string> FeatureCodes { get; } = Array.AsReadOnly(new[] { FeatureCode, "B2B_NETWORKING", "ADVANCED_ANALYTICS" });
 
     public async Task<AiEntitlementSyncResult> RunAsync(Guid? afterTenant, int size, int maxPages, CancellationToken ct)
     {
@@ -38,7 +39,8 @@ public sealed class AiEntitlementSync(IAiEntitlementSource source, IAiEntitlemen
                 ct.ThrowIfCancellationRequested();
                 try
                 {
-                    await client.SendAsync(await source.EvaluateAsync(tenant, ct), ct);
+                    foreach (var capability in FeatureCodes)
+                        await client.SendAsync(await source.EvaluateAsync(tenant, ct, capability), ct);
                     sent++;
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }

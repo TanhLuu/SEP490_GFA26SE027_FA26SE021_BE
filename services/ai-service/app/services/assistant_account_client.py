@@ -28,7 +28,7 @@ async def read_account(request, settings):
         # A small bounded read shares a keep-alive pool, with redirects disabled.
         response = await _shared_client(3).post(root.rstrip('/')+'/api/internal/assistant/account-context',
             headers={'X-Assistant-Account-Grant': request.owner_tool.ticket.get_secret_value()})
-        if response.status_code != 200 or len(response.content) > 16384:
+        if response.status_code != 200 or len(response.content) > settings.internal_max_body_bytes:
             return None
         context = AssistantAccountContext.model_validate_json(response.content)
     except (httpx.HTTPError, ValidationError, ValueError):

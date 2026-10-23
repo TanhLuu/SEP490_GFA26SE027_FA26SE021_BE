@@ -5,7 +5,7 @@ Cập nhật ngày 15/10/2026. Áp dụng cho nút **AI giải thích kết qu�
 ## Luồng mới
 
 1. Web gửi yêu cầu. Insights lưu tác vụ vào PostgreSQL rồi trả `202` cùng `jobId`.
-2. Worker kiểm tra gói có `ADVANCED_ANALYTICS` và `AI_ACCESS`, lấy số liệu đã xác minh rồi gọi AI.
+2. Worker kiểm tra gói có `ADVANCED_ANALYTICS`, lấy số liệu đã xác minh rồi gọi AI.
 3. Web đọc trạng thái mỗi 2 giây. Người dùng vẫn sử dụng được trang trong lúc chờ.
 4. Khi hoàn tất, Web tự hiển thị nội dung. Nếu lỗi, hiển thị lý do phù hợp và cho thử lại.
 
@@ -36,9 +36,9 @@ Mobile hiện không có màn quản trị AA này nên không bổ sung màn h�
   cấu hình provider/model và chính sách AI của gói. Thay đổi một phần sẽ không dùng cache cũ cho yêu cầu mới.
 - Mỗi lần đọc cache vẫn xác minh quyền AI còn hiệu lực. Một mã yêu cầu cũ chỉ trả kết quả lịch sử của chính yêu cầu đó;
   dùng lại mã với số liệu khác bị từ chối.
-- Lần dùng cache không gọi provider, không đặt thêm token reservation. Bản ghi execution có provider/model trống và 0 token.
+- Lần dùng cache không gọi provider, không tính thêm lượt phân tích. Bản ghi execution có provider/model trống, resolution_kind=CACHE.
   Cache dùng lại giữ nguyên thời điểm hết hạn gốc, không kéo dài thời gian sống theo mỗi lượt đọc.
-- Giải thích gồm 2–4 câu tiếng Việt; mặc định yêu cầu tối đa 512 output token, vẫn chịu giới hạn thấp hơn của model/gói.
+- Giải thích gồm 2–4 câu tiếng Việt; trần đầu ra lấy từ revision chính sách SA và khả năng model.
 
 | Cấu hình | Mặc định |
 |---|---:|

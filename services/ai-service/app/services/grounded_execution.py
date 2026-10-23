@@ -12,7 +12,6 @@ from app.services.context_retriever import ContextRetriever
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.execution_grounding import ExecutionGrounding
 from app.services.execution_service import ExecutionService, create_execution_service
-from app.services.postgres_context_retriever import PostgresContextRetriever
 from app.prompts.registry import PromptContract
 from app.services.output_validation import OutputValidator, GroundedOutputValidator, EvidenceBoundOutputValidator
 from app.services.execution_service import SuccessWriter

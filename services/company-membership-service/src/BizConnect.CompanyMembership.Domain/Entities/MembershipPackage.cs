@@ -2,7 +2,7 @@ using BizConnect.CompanyMembership.Domain.Enums;
 
 namespace BizConnect.CompanyMembership.Domain.Entities;
 
-public sealed class MembershipPackage
+public sealed class MembershipPackage : IPackageAllowances
 {
     public Guid PackageId { get; set; }
     public Guid TenantId { get; set; }
@@ -14,7 +14,13 @@ public sealed class MembershipPackage
     public int CurrentVersion { get; set; }
     public Guid? CurrentVersionId { get; set; }
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public IReadOnlyList<MembershipPackageVersionBenefit> BenefitLimits { get; set; } = [];
+    public long? AiQuestionsPerMonth { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public long? ConnectionRequestsPerMonth { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public long? MeetingRequestsPerMonth { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public long? MaxOpenBusinessNeeds { get; set; }
     /// <summary>Promotion running now on this package (listings only).</summary>
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public PackagePromotionOffer? Promotion { get; set; }

@@ -45,7 +45,7 @@ Bài private/draft không được tính. Tạm dừng rồi kích hoạt lại 
 | Cùng quyền đọc | POST | `/api/insights/tenants/{tenantId}/engagement/{companyId}/analyze` |
 | Cùng quyền đọc, có AI_ACCESS | POST | `/api/insights/tenants/{tenantId}/engagement/{companyId}/ai-analysis` |
 
-Phân tích cần ADVANCED_ANALYTICS; giải thích AI cần thêm AI_ACCESS. BE kiểm tra scope/quyền.
+Phân tích và AI giải thích dùng ADVANCED_ANALYTICS; giải thích chịu hạn mức tháng, không phụ thuộc AI_ACCESS. BE kiểm tra scope/quyền.
 SA sửa metadata tiêu chí có sẵn; đã bỏ POST tạo tín hiệu tùy ý. Mã/source/direction phải khớp điểm đo thật.
 Chính sách giữ cấu hình trọng số, cap, ngưỡng, lịch tự động, số ngày nhắc gia hạn và expectedVersion;
 `windowDays=30`, `baseScore=0`.

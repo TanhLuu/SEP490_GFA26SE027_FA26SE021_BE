@@ -24,15 +24,29 @@ class ContextEmbeddings:
             raise ExecutionError(ErrorCode.CONTEXT_PERSISTENCE_UNAVAILABLE) from None
 
     async def index_document(self, tenant, document):
+        from app.services.entitlement import require_entitlement
+        from app.services.feature_scope import CHAT, ANALYSIS, feature_scope
+        feature = None
         async with self.database.sessions() as session:
+            for candidate in (CHAT, ANALYSIS):
+                try:
+                    await require_entitlement(session, tenant, capability=candidate)
+                    feature = candidate
+                    break
+                except ExecutionError as error:
+                    if error.code != ErrorCode.ENTITLEMENT_DENIED:
+                        raise
+            if feature is None:
+                return  # Store the source without calling a model; a later authorized query can index it.
             chunks = (await session.execute(select(AiContextChunk.id, AiContextChunk.content).where(
                 AiContextChunk.document_id == document).order_by(AiContextChunk.chunk_index))).all()
         batch_size = self.settings.rag_candidate_pool_size
         for start in range(0, len(chunks), batch_size):
             batch = chunks[start:start+batch_size]
             try:
-                model, identity, vectors = await create_embedding_service(self.database, self.settings).embed_with_model(
-                    tenant, [content for _, content in batch], with_identity=True)
+                with feature_scope(feature):
+                    model, identity, vectors = await create_embedding_service(self.database, self.settings).embed_with_model(
+                        tenant, [content for _, content in batch], with_identity=True)
             except ExecutionError as error:
                 if error.code == ErrorCode.MODEL_NOT_CONFIGURED:
                     return  # Chat-only policy deliberately retains lexical retrieval.

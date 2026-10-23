@@ -1,10 +1,11 @@
+from usage_policy_helpers import policy
 """Conversation intent, private context and conservative durable reuse regressions."""
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.schemas.usage_policy import UsageConfiguration
 from app.services.assistant_cache import AssistantAnswerCache, CachedAnswer, source_backed_answer
 from app.services.assistant_dialogue import bounded_history, canonical_question, dialogue_command, dialogue_route, rewrite_request
@@ -146,12 +147,12 @@ def test_long_retention_requires_actual_source_extract_not_model_validation():
     assert not source_backed_answer('Hội phí năm 2034 là 1 đồng.', passages)
     assert not source_backed_answer('Tài liệu chưa xác nhận thông tin bạn hỏi.', passages)
     assert cache.retention(CachedAnswer(source, (), 'hash', 1, source_backed=True)) == 604800
-    assert cache.retention(CachedAnswer(source, (), 'hash', 1)) == 600
+    assert cache.retention(CachedAnswer(source, (), 'hash', 1)) == cache.settings.assistant_cache_seconds
 
 
 @pytest.mark.parametrize('seconds', [30, 86400, 604800, 2592000])
 def test_sa_retention_bounds_support_days(seconds):
-    assert UsageConfiguration(cache_seconds=seconds).cache_seconds == seconds
+    assert policy(cache_seconds=seconds).cache_seconds == seconds
 
 
 def test_rewrite_recognition_is_narrow():

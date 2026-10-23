@@ -77,8 +77,8 @@ public sealed class TenantSubscription
         BillingPeriod billingPeriod) =>
         Guard.Defined(billingPeriod, nameof(BillingPeriod)) switch
         {
-            BillingPeriod.MONTHLY => startsAt.AddMonths(1),
-            BillingPeriod.YEARLY => startsAt.AddYears(1),
+            BillingPeriod.MONTHLY => BizConnect.Time.VietnamTime.AddMonths(startsAt, 1),
+            BillingPeriod.YEARLY => BizConnect.Time.VietnamTime.AddYears(startsAt, 1),
             _ => throw new DomainValidationException("BillingPeriod has an unsupported value.")
         };
 

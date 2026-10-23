@@ -179,7 +179,7 @@ public sealed class AiEntitlementTests
             // Nine entitlement fields plus the package-owned model list and token policy.
             Assert.Equal(11, body.RootElement.EnumerateObject().Count());
             Assert.True(body.RootElement.TryGetProperty("ai_models", out _));
-            Assert.True(body.RootElement.TryGetProperty("ai_token_policy", out _));
+            Assert.True(body.RootElement.TryGetProperty("ai_usage_limits", out _));
             Calls++;
             return new(HttpStatusCode.OK);
         }

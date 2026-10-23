@@ -99,11 +99,11 @@ class AiInternalServicer(ai_service_pb2_grpc.AiInternalServiceServicer):
                 source_revision=request.source_revision,
                 source_evaluated_at=datetime.fromisoformat(request.source_evaluated_at),
                 ai_models=json.loads(request.ai_models_json) if request.HasField("ai_models_json") else None,
-                ai_token_policy=json.loads(request.ai_token_policy_json) if request.HasField("ai_token_policy_json") else None,
+                ai_usage_limits=json.loads(request.ai_usage_limits_json) if request.HasField("ai_usage_limits_json") else None,
             )
             with tenant_scope(snapshot.tenant_id):
                 await SyncEntitlementCommandHandler(self.database, self.settings).handle(SyncEntitlementCommand(snapshot))
-            return ai_service_pb2.SyncEntitlementsResponse(success=True, message="Entitlements synchronized successfully", model_policy_applied=request.HasField("ai_models_json"), token_policy_applied=request.HasField("ai_token_policy_json"))
+            return ai_service_pb2.SyncEntitlementsResponse(success=True, message="Entitlements synchronized successfully", model_policy_applied=request.HasField("ai_models_json"), usage_limits_applied=request.HasField("ai_usage_limits_json"))
         except grpc.RpcError:
             raise
         except ExecutionError as error:
@@ -115,7 +115,7 @@ class AiInternalServicer(ai_service_pb2_grpc.AiInternalServiceServicer):
         except (ValueError, ValidationError):
             logger.warning("sync_entitlements_invalid")
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "AI_INVALID_INPUT")
-        except Exception as e:
+        except Exception:
             logger.error("sync_entitlements_error")
             await context.abort(grpc.StatusCode.INTERNAL, "AI_INTERNAL_ERROR")
 
@@ -149,7 +149,7 @@ class AiInternalServicer(ai_service_pb2_grpc.AiInternalServiceServicer):
         except (ValueError, ValidationError):
             logger.warning("sync_company_membership_invalid")
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "AI_INVALID_INPUT")
-        except Exception as e:
+        except Exception:
             logger.error("sync_company_membership_error")
             await context.abort(grpc.StatusCode.INTERNAL, "AI_INTERNAL_ERROR")
 

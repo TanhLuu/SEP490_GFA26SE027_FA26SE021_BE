@@ -22,7 +22,7 @@ public sealed class AssociationSchemaPostgresTests(PostgreSqlFixture fixture)
 
     private static TenantSchemaProvisioner Provisioner(TestDatabase database, TenantSchemaRegistry registry) => new(database.Connection, registry,
         (connection, schema) => new CompanyMembershipAssociationDbContext(TenantSchemaProvisioner.Options<CompanyMembershipAssociationDbContext>(connection, schema)),
-        "membership-tenant-schema");
+        "membership-tenant-schema", MembershipAssociationBaseline.InitializeAsync);
 
     private static CompanyMembershipDbContext Db(TestDatabase database, TenantStorageMode mode, TenantSchemaRegistry registry)
     {
@@ -54,9 +54,12 @@ public sealed class AssociationSchemaPostgresTests(PostgreSqlFixture fixture)
         var b = Guid.NewGuid();
         Assert.Equal("READY", (await provisioner.EnsureAsync(a, default)).Status);
         Assert.Equal("READY", (await provisioner.EnsureAsync(b, default)).Status);
+        Assert.Equal("READY", (await provisioner.EnsureAsync(a, default)).Status);
         Assert.Equal(provisioner.KnownMigrations(), (await registry.FindAsync(a, default))!.AppliedMigrations);
         // Only association tables are created in the schema; platform tables stay in public.
         Assert.Empty(await database.StringsAsync($"SELECT tablename FROM pg_tables WHERE schemaname = '{TenantSchemaNames.For(a)}' AND tablename IN ('Company', 'Industry', 'OutboxMessage')"));
+        Assert.Empty(await database.StringsAsync($"SELECT tablename FROM pg_tables WHERE schemaname = '{TenantSchemaNames.For(a)}' AND tablename IN ('MembershipBenefitDefinition', 'MembershipPackageVersionBenefit', 'MembershipBenefitUsage')"));
+        Assert.Equal(1L, await database.ScalarAsync<long>($"SELECT count(*) FROM pg_tables WHERE schemaname='{TenantSchemaNames.For(a)}' AND tablename='MembershipAllowanceUsage'"));
 
         var company = Company();
         await using (var service = Db(database, TenantStorageMode.Isolated, registry))
@@ -76,6 +79,18 @@ public sealed class AssociationSchemaPostgresTests(PostgreSqlFixture fixture)
         Assert.Equal(0L, await database.ScalarAsync<long>("SELECT count(*) FROM public.\"Membership\""));
         Assert.Equal(1L, await database.ScalarAsync<long>($"SELECT count(*) FROM \"{TenantSchemaNames.For(a)}\".\"Membership\""));
         Assert.Equal(1L, await database.ScalarAsync<long>($"SELECT count(*) FROM \"{TenantSchemaNames.For(b)}\".\"Membership\""));
+        // Test FORCE RLS as a non-superuser: even a direct query of B's schema cannot read B while scoped to A.
+        await using (var connection = new NpgsqlConnection(database.Connection))
+        {
+            await connection.OpenAsync();
+            await using var transaction = await connection.BeginTransactionAsync();
+            var schemaB = TenantSchemaNames.Quote(TenantSchemaNames.For(b));
+            await using var command = new NpgsqlCommand($"CREATE ROLE allowance_rls_reader NOSUPERUSER NOBYPASSRLS; GRANT USAGE ON SCHEMA {schemaB} TO allowance_rls_reader; GRANT SELECT ON {schemaB}.\"Membership\" TO allowance_rls_reader; SET LOCAL ROLE allowance_rls_reader; SET LOCAL app.tenant_scope='tenant'; SET LOCAL app.tenant_id='{a:D}'; SELECT count(*) FROM {schemaB}.\"Membership\"", connection, transaction);
+            Assert.Equal(0L, await command.ExecuteScalarAsync());
+            command.CommandText=$"SET LOCAL app.tenant_id='{b:D}'; SELECT count(*) FROM {schemaB}.\"Membership\"";
+            Assert.Equal(1L, await command.ExecuteScalarAsync());
+            await transaction.RollbackAsync();
+        }
 
         await using (var system = Db(database, TenantStorageMode.Isolated, registry))
         {

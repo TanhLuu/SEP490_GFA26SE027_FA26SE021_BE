@@ -11,7 +11,7 @@ public static class DependencyInjection
         services.AddScoped<Business.CompanyProfileService>();
         services.AddScoped<Business.CompanySuspensionService>();
         services.AddScoped<Business.MembershipCatalogService>();
-        services.AddScoped<Business.MembershipBenefitService>();
+        services.AddScoped<Business.MembershipAllowanceService>();
         services.AddScoped<Business.AssociationKnowledgeService>();
         services.AddScoped<Business.MembershipDisplayReader>();
         services.AddScoped<Business.MembershipApplicationService>();

@@ -238,16 +238,12 @@ def planning_command(request, message, settings, history):
         raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE)
     return ExecutionRequest(tenant_id=request.tenant_id, capability=PLANNING_CAPABILITY,
         correlation_id=request.correlation_id, idempotency_key=planning_key(request),
-        requested_max_output_tokens=min(256, settings.assistant_max_output_tokens),
+        requested_max_output_tokens=settings.planning_output_tokens,
         messages=(*prefix, Message(role='user', content=planner_payload(state)))), len(selected), selected, state
 
 
-def combined_usage(result, planning, history_count):
-    values = {}
-    for name in ('input_tokens', 'output_tokens', 'total_tokens'):
-        a, b = getattr(result, name), getattr(planning, name)
-        values[name] = a + b if a is not None and b is not None else None
-    return replace(result, **values, history_message_count_used=history_count,
+def turn_metadata(result, planning, history_count):
+    return replace(result, history_message_count_used=history_count,
         output_repaired=result.output_repaired or planning.output_repaired)
 
 

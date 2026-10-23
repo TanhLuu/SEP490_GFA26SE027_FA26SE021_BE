@@ -1,4 +1,5 @@
 import math
+from app.services.feature_scope import MATCHING, scoped_feature
 from dataclasses import asdict
 from uuid import UUID
 
@@ -136,6 +137,7 @@ class MatchingService:
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE) from None
 
+    @scoped_feature(MATCHING)
     async def semantic_snapshot(self, prepared):
         from app.services.redis_cache import cache_for
         from app.services.entitlement import require_entitlement

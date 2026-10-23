@@ -65,7 +65,6 @@ public sealed class PlatformTenantDbContext(DbContextOptions<PlatformTenantDbCon
 
 
 
-    public DbSet<TenantUsageSnapshot> TenantUsageSnapshots => Set<TenantUsageSnapshot>();
 
     public DbSet<SupportRequest> SupportRequests => Set<SupportRequest>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();

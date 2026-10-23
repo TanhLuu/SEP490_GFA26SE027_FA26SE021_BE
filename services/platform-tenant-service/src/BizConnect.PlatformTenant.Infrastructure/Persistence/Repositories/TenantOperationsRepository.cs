@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories;
 
-public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext)
+public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext, ITenantLiveUsageReader? liveUsage = null)
     : ITenantOperationsRepository
 {
     public async Task<EffectiveEntitlementsResponse> GetEffectiveFeaturesAsync(Guid tenantId, DateTimeOffset at, CancellationToken cancellationToken)
@@ -90,43 +90,22 @@ public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext
         return new EffectiveQuotasResponse(tenantId, tenant.Status == TenantStatus.ACTIVE, at.ToUniversalTime(), quotas);
     }
 
-    public async Task<TenantUsageResponse> RecordUsageAsync(RecordTenantUsageSnapshot snapshot, DateTimeOffset now, CancellationToken cancellationToken)
-    {
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-        var tenant = await LoadTenantWithLockAsync(snapshot.TenantId, cancellationToken)
-            ?? throw new NotFoundException($"Tenant '{snapshot.TenantId}' was not found.");
-        if (tenant.Status == TenantStatus.CLOSED) throw new ConflictException("Cannot record usage for a CLOSED Tenant.");
-        var quota = await dbContext.QuotaDefinitions.SingleOrDefaultAsync(item => item.QuotaId == snapshot.QuotaId, cancellationToken)
-            ?? throw new NotFoundException($"QuotaDefinition '{snapshot.QuotaId}' was not found.");
-        var entity = TenantUsageSnapshot.Create(snapshot.TenantId, snapshot.QuotaId, snapshot.UsageValue, snapshot.PeriodStart, snapshot.PeriodEnd, snapshot.CapturedAt);
-        dbContext.TenantUsageSnapshots.Add(entity);
-        await dbContext.SaveChangesAsync(cancellationToken);
-        var limit = await ResolveQuotaLimitAsync(snapshot.TenantId, snapshot.QuotaId, now, cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return MapUsage(entity, quota, limit);
-    }
-
     public async Task<IReadOnlyList<TenantUsageResponse>> GetUsageAsync(Guid tenantId, Guid? quotaId, DateTimeOffset? periodStart, DateTimeOffset? periodEnd, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await EnsureTenantExistsAsync(tenantId, cancellationToken);
-        var query = dbContext.TenantUsageSnapshots.AsNoTracking().Include(item => item.Quota)
-            .Where(item => item.TenantId == tenantId);
-        if (quotaId.HasValue) query = query.Where(item => item.QuotaId == quotaId.Value);
-        if (dbContext.Database.IsNpgsql())
+        if (liveUsage is null) throw new InvalidOperationException("Live usage reader must be configured.");
+        var company = await liveUsage.ReadAsync(tenantId, cancellationToken);
+        var quotas = (await GetEffectiveQuotasAsync(tenantId, now, cancellationToken)).Quotas;
+        var rows = new List<TenantUsageResponse>();
+        foreach (var quota in quotas.Where(q => !quotaId.HasValue || q.QuotaId == quotaId))
         {
-            if (periodStart.HasValue) query = query.Where(item => item.PeriodEnd > periodStart.Value);
-            if (periodEnd.HasValue) query = query.Where(item => item.PeriodStart < periodEnd.Value);
+            decimal? used = quota.Code == "ACTIVE_MEMBERS" ? company.ActiveMembers + company.ReservedMembers : null;
+            if (quota.Code == "AI_ANALYSES_PER_MONTH") used = (await liveUsage.AnalysesAsync(tenantId, cancellationToken)).AnalysesUsed;
+            if (used is null) continue; // Per-member allowance is not an association-wide consumed total.
+            rows.Add(new(new(quota.QuotaId, quota.Code, quota.Name, quota.Unit), used.Value, quota.LimitValue,
+                quota.LimitValue > 0 ? used.Value / quota.LimitValue * 100 : null, company.PeriodStart, company.PeriodEnd, company.ObservedAt));
         }
-        var rows = await query.ToArrayAsync(cancellationToken);
-        var filtered = rows.Where(item => (!quotaId.HasValue || item.QuotaId == quotaId.Value)
-            && (!periodStart.HasValue || item.PeriodEnd > periodStart.Value)
-            && (!periodEnd.HasValue || item.PeriodStart < periodEnd.Value)).OrderByDescending(item => item.PeriodEnd).ToArray();
-        var active = await dbContext.TenantSubscriptions.AsNoTracking()
-            .Where(item => item.TenantId == tenantId && item.Status == TenantSubscriptionStatus.ACTIVE).ToArrayAsync(cancellationToken);
-        var current = CurrentSubscriptionResolver.Resolve(active, now);
-        var limits = current is null ? new Dictionary<Guid, decimal>()
-            : (await GetEffectiveQuotasAsync(tenantId, now, cancellationToken)).Quotas.ToDictionary(item => item.QuotaId, item => item.LimitValue);
-        return filtered.Select(item => MapUsage(item, item.Quota, limits.TryGetValue(item.QuotaId, out var limit) ? limit : null)).ToArray();
+        return rows;
     }
 
     public async Task<TenantLifecycleResponse> ChangeSuspensionAsync(Guid tenantId, Guid actorId, bool suspend,
@@ -202,12 +181,6 @@ public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext
             ?? throw new ConflictException("Tenant has no ACTIVE subscription for entitlement resolution.");
     }
 
-    private async Task<decimal?> ResolveQuotaLimitAsync(Guid tenantId, Guid quotaId, DateTimeOffset at, CancellationToken cancellationToken)
-    {
-        try { return (await GetEffectiveQuotasAsync(tenantId, at, cancellationToken)).Quotas.SingleOrDefault(item => item.QuotaId == quotaId)?.LimitValue; }
-        catch (ConflictException) { return null; }
-    }
-
     private async Task EnsureTenantExistsAsync(Guid tenantId, CancellationToken cancellationToken)
     {
         if (!await dbContext.Tenants.AsNoTracking().AnyAsync(item => item.TenantId == tenantId, cancellationToken))
@@ -220,9 +193,6 @@ public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext
         catch (DbUpdateException exception) { throw new ConflictException(message, exception); }
     }
 
-    private static TenantUsageResponse MapUsage(TenantUsageSnapshot item, QuotaDefinition quota, decimal? limit) =>
-        new(item.UsageSnapshotId, new QuotaSummaryResponse(quota.QuotaId, quota.Code, quota.Name, quota.Unit), item.UsageValue, limit,
-            limit.HasValue && limit.Value != 0 ? item.UsageValue / limit.Value * 100m : null, item.PeriodStart, item.PeriodEnd, item.CapturedAt);
     private static TenantLifecycleResponse MapLifecycle(Tenant tenant, bool already) =>
         new(tenant.TenantId, tenant.Status, tenant.ActivatedAt, tenant.ClosedAt, tenant.UpdatedAt, tenant.Version, already);
 }

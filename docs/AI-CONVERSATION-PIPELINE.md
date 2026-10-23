@@ -34,7 +34,7 @@ Bước nối câu hỏi nhận nhãn `topic` có nguồn, không nhận lại c
 
 Nếu chủ thể dài có tên trùng rõ với tiêu đề tài liệu hiện hành, ưu tiên các tài liệu khớp tên tốt nhất trong chính allowlist đã được cấp. Không trộn tài liệu khác chỉ vì cùng năm hoặc có nội dung tương tự. Không khớp tiêu đề hoặc chủ thể quá ngắn thì giữ phạm vi tìm kiếm được phép ban đầu. Tiêu đề chỉ giúp chọn phạm vi, không là bằng chứng nội dung. Xếp hạng đoạn tính thêm tiêu đề Điều/Mục cuối cùng để tìm đúng phần dù phần thân không lặp tên điều kiện.
 
-Không thêm bảng hay lượt model để ghi trí nhớ dài hạn. Bước nối câu hỏi chỉ dùng lịch sử sẵn có và được tính token như mọi bước hiểu ý. Tham chiếu được giới hạn trong cùng ngân sách lịch sử SA; ngân sách bằng 0 hoặc không có cặp hỏi–đáp hợp lệ thì không có tham chiếu. Mô hình phân biệt một chủ thể rõ ràng, nhiều chủ thể cần chọn, lời sửa ý và chủ đề mới; không so khớp từ khóa tin nhắn để ép nhánh. Đây không phải bảo đảm suy luận đúng với mọi cách diễn đạt.
+Không thêm bảng hay lượt model để ghi trí nhớ dài hạn. Bước nối câu hỏi chỉ dùng lịch sử sẵn có và chỉ dùng trần đầu ra trong chính sách SA. Tham chiếu được giới hạn trong cùng ngân sách lịch sử SA; ngân sách bằng 0 hoặc không có cặp hỏi–đáp hợp lệ thì không có tham chiếu. Mô hình phân biệt một chủ thể rõ ràng, nhiều chủ thể cần chọn, lời sửa ý và chủ đề mới; không so khớp từ khóa tin nhắn để ép nhánh. Đây không phải bảo đảm suy luận đúng với mọi cách diễn đạt.
 
 ## Công cụ tài khoản chỉ đọc
 
@@ -58,11 +58,11 @@ Một lượt hội thoại được sửa đầu ra tối đa một lần, dùn
 
 Văn bản chỉ tới client sau kiểm tra và lưu thành công; trạng thái FE giữ **Đang trả lời**. Các trường JSON nội bộ và ticket không xuất hiện trên giao diện.
 
-## Token, cache và replay
+## Lượt, cache và replay
 
 Câu tiếp nối tài liệu có một lượt phân loại lời nhắn, một lượt nối truy vấn và một lượt sinh đáp án có kiểm tra. Câu đầu tiên dùng phân loại thông thường. Xã giao dừng sau phân loại, không lưu vào cache chung. Công cụ tài khoản trình bày dữ liệu có kiểu, không gọi model sinh lại. Repair chỉ tối đa một lần cho cả lượt; không cam kết mọi câu đều rẻ hoặc nhanh hơn.
 
-Mọi lượt model qua ExecutionService, giữ chỗ và đối soát token. Repair phải giữ chỗ phần bổ sung trước khi gọi. Response cộng đầy đủ token lập kế hoạch, quyết định công cụ và sinh/sửa; execution riêng giữ usage riêng. Quota, lỗi không rõ usage và hủy yêu cầu xử lý bảo thủ.
+Mọi lời gọi model qua ExecutionService và cổng tải chung. Trần đầu ra nội bộ lấy từ revision SA; không theo dõi usage provider. Một câu hỏi chỉ dùng một lượt Company, trả lượt khi lỗi/hủy/không có bằng chứng. Chỉ AI giải thích mới tính lượt phân tích; Tính điểm không tính.
 
 Cache công khai hợp lệ có thể không cần gọi model. Chỉ dùng cho câu độc lập trong cùng phạm vi nguồn; lịch sử cá nhân và tài khoản không chia sẻ. Cache không phải trí nhớ cá nhân hoặc bảo đảm sự thật.
 

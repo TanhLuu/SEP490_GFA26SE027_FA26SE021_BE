@@ -60,6 +60,7 @@ public sealed class AiAssistantTests
     }
     private sealed class Client : IAiAssistantClient
     {
+        public Task<int> MaxQuestionCharsAsync(Guid tenant, CancellationToken ct) => Task.FromResult(8000);
         public int Calls; public Guid Account;
         public Task<object> SendAsync(AiAssistantOperation operation, Guid tenant, Guid actor, Guid? conversation, AiAssistantInput? input, CancellationToken ct, AiAnswerDeltaSink? onDelta = null, AiAssistantOwnerScope? ownerScope = null)
         { Calls++; Account = actor; return Task.FromResult<object>(new object()); }

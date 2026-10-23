@@ -7,14 +7,14 @@ from app.db.base import utc_now
 from app.models.entitlement import AiEntitlementProjection
 from app.schemas.entitlement import EntitlementSnapshot
 from app.services.errors import ErrorCode, ExecutionError
-from app.services.token_budget import lock_tenant
+from app.services.tenant_lock import lock_tenant
 
-CAPABILITY = "AI_ACCESS"
+from app.services.feature_scope import current_feature
 
 
-async def require_entitlement(session, tenant, now=None):
+async def require_entitlement(session, tenant, now=None, *, capability=None):
     now = now or utc_now()
-    row = await session.get(AiEntitlementProjection, (tenant, CAPABILITY))
+    row = await session.get(AiEntitlementProjection, (tenant, capability or current_feature()))
     if (row is None or not row.is_entitled or row.source_evaluated_at > now + timedelta(seconds=15)
             or (row.effective_from is not None and now < row.effective_from)
             or row.effective_until is None or now >= row.effective_until):
@@ -60,14 +60,13 @@ class EntitlementProjection:
                             and row.ai_models != values["ai_models"]):
                         # Purchased policy is immutable. A legacy sender must not erase it at a newer revision.
                         raise ExecutionError(ErrorCode.ENTITLEMENT_SOURCE_CONFLICT)
-                    if (row.ai_token_policy is not None and row.source_plan_version_id == snapshot.source_plan_version_id
-                            and row.ai_token_policy != values["ai_token_policy"]):
+                    if (row.ai_usage_limits is not None and row.source_plan_version_id == snapshot.source_plan_version_id
+                            and row.ai_usage_limits != values["ai_usage_limits"]):
                         raise ExecutionError(ErrorCode.ENTITLEMENT_SOURCE_CONFLICT)
                     for key, value in values.items():
                         setattr(row, key, value)
-                    row.synced_at = utc_now()
                 else:
-                    session.add(AiEntitlementProjection(**values, synced_at=utc_now()))
+                    session.add(AiEntitlementProjection(**values))
                 await session.flush()
                 return {"status": "APPLIED", "source_revision": snapshot.source_revision}
         except SQLAlchemyError:

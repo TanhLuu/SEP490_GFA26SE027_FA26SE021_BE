@@ -1,6 +1,5 @@
 from pathlib import Path
 from typing import Literal
-from uuid import UUID
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -73,17 +72,10 @@ class Settings(BaseSettings):
     match_max_top_k: int = Field(default=20, ge=1, le=100, validation_alias="AI_MATCH_MAX_TOP_K")
     explanation_max_input_chars: int = Field(default=20000, ge=1, le=24000, validation_alias="AI_EXPLANATION_MAX_INPUT_CHARS")
     explanation_max_output_chars: int = Field(default=3000, ge=1, le=8000, validation_alias="AI_EXPLANATION_MAX_OUTPUT_CHARS")
-    assistant_max_input_chars: int = Field(default=8000, ge=1, le=16000, validation_alias="AI_ASSISTANT_MAX_INPUT_CHARS")
     assistant_max_output_chars: int = Field(default=4000, ge=1, le=8000, validation_alias="AI_ASSISTANT_MAX_OUTPUT_CHARS")
-    assistant_max_output_tokens: int = Field(default=384, ge=64, le=4096, validation_alias="AI_ASSISTANT_MAX_OUTPUT_TOKENS")
     assistant_temperature: float | None = Field(default=0, ge=0, le=1, validation_alias="AI_ASSISTANT_TEMPERATURE")
-    assistant_summary_max_output_tokens: int = Field(default=768, ge=64, le=4096, validation_alias="AI_ASSISTANT_SUMMARY_MAX_OUTPUT_TOKENS")
-    assistant_context_max_chars: int = Field(default=6000, ge=1024, le=24000, validation_alias="AI_ASSISTANT_CONTEXT_MAX_CHARS")
-    assistant_history_max_chars: int = Field(default=4000, ge=0, le=48000, validation_alias="AI_ASSISTANT_HISTORY_MAX_CHARS")
     # v5 measured better than v6 on qwen2.5:3b (CPU); v6's longer rules are kept for evaluating stronger models.
     assistant_prompt_version: Literal["v5", "v6"] = Field(default="v5", validation_alias="AI_ASSISTANT_PROMPT_VERSION")
-    # Bootstrap shared-answer TTL until SA stores a usage policy; 0 disables.
-    assistant_cache_seconds: int = Field(default=604800, ge=0, le=2592000, validation_alias="AI_ASSISTANT_CACHE_SECONDS")
     assistant_cache_max_entries: int = Field(default=512, ge=1, le=100000, validation_alias="AI_ASSISTANT_CACHE_MAX_ENTRIES")
     # Query vectors reused for repeated retrieval queries (fixed engagement query, common questions); 0 disables.
     query_embedding_cache_seconds: int = Field(default=300, ge=0, le=86400, validation_alias="AI_QUERY_EMBEDDING_CACHE_SECONDS")
@@ -91,7 +83,6 @@ class Settings(BaseSettings):
     engagement_max_input_chars: int = Field(default=12000, ge=1, le=24000, validation_alias="AI_ENGAGEMENT_MAX_INPUT_CHARS")
     engagement_max_rationale_chars: int = Field(default=3000, ge=1, le=8000, validation_alias="AI_ENGAGEMENT_MAX_RATIONALE_CHARS")
     engagement_cache_seconds: int = Field(default=300, ge=0, le=86400, validation_alias="AI_ENGAGEMENT_CACHE_SECONDS")
-    engagement_max_output_tokens: int = Field(default=512, ge=64, le=4096, validation_alias="AI_ENGAGEMENT_MAX_OUTPUT_TOKENS")
     iam_issuer: str | None = Field(default=None, max_length=2048, validation_alias="AI_IAM_ISSUER")
     iam_audience: str | None = Field(default=None, max_length=256, validation_alias="AI_IAM_AUDIENCE")
     iam_expected_kid: str | None = Field(default=None, max_length=128, validation_alias="AI_IAM_EXPECTED_KID")
@@ -100,13 +91,8 @@ class Settings(BaseSettings):
     admin_service_subjects: str = Field(default="", max_length=10000, repr=False, validation_alias="AI_ADMIN_SERVICE_SUBJECTS")
     insights_engagement_key_id: str | None = Field(default=None, max_length=128, validation_alias="AI_INSIGHTS_ENGAGEMENT_KEY_ID")
     platform_entitlement_key_id: str | None = Field(default=None, max_length=128, validation_alias="AI_PLATFORM_ENTITLEMENT_KEY_ID")
-    token_reservation_stale_after_seconds: int = Field(default=600, ge=300, le=86400, validation_alias="AI_TOKEN_RESERVATION_STALE_AFTER_SECONDS")
-    token_reservation_default_output_tokens: int = Field(default=4096, ge=1, le=32768, validation_alias="AI_TOKEN_RESERVATION_DEFAULT_OUTPUT_TOKENS")
-    tokenizer_files_json: str | None = Field(default=None, max_length=16384, repr=False, validation_alias="AI_TOKENIZER_FILES_JSON")
     iam_trusted_keys_json: str | None = Field(default=None, max_length=65536, repr=False, validation_alias="AI_IAM_TRUSTED_KEYS_JSON")
     execution_stale_after_seconds: int = Field(default=300, ge=30, le=86400, validation_alias="AI_EXECUTION_STALE_AFTER_SECONDS")
-    provider_max_concurrency: int = Field(default=8, ge=1, le=128, validation_alias="AI_PROVIDER_MAX_CONCURRENCY")
-    provider_queue_timeout_seconds: float = Field(default=2.0, ge=0.05, le=30, allow_inf_nan=False, validation_alias="AI_PROVIDER_QUEUE_TIMEOUT_SECONDS")
     internal_max_body_bytes: int = Field(default=262144, ge=1024, le=4194304, validation_alias="AI_INTERNAL_MAX_BODY_BYTES")
     document_upload_max_bytes: int = Field(default=10485760, ge=1024, le=20971520, validation_alias="AI_DOCUMENT_UPLOAD_MAX_BYTES")
     document_pdf_max_pages: int = Field(default=200, ge=1, le=500, validation_alias="AI_DOCUMENT_PDF_MAX_PAGES")
@@ -117,17 +103,11 @@ class Settings(BaseSettings):
     document_docx_max_entries: int = Field(default=1000, ge=2, le=2000, validation_alias="AI_DOCUMENT_DOCX_MAX_ENTRIES")
     document_docx_max_uncompressed_bytes: int = Field(default=52428800, ge=1024, le=104857600, validation_alias="AI_DOCUMENT_DOCX_MAX_UNCOMPRESSED_BYTES")
     document_docx_max_compression_ratio: float = Field(default=100, ge=1, le=200, allow_inf_nan=False, validation_alias="AI_DOCUMENT_DOCX_MAX_COMPRESSION_RATIO")
-    # Deployment-owned envelope keys for administrator-entered provider API keys.
-    # JSON object {"<version>": "<base64 32-byte key>"}; values never logged or echoed.
-    credential_current_key_version: str | None = Field(default=None, max_length=50, validation_alias="AI_CREDENTIAL_CURRENT_KEY_VERSION")
-    credential_keys_json: SecretStr | None = Field(default=None, validation_alias="AI_CREDENTIAL_KEYS_JSON")
     maintenance_enabled: bool = Field(default=False, validation_alias="AI_MAINTENANCE_ENABLED")
     maintenance_interval_seconds: int = Field(default=3600, ge=1, le=86400, validation_alias="AI_MAINTENANCE_INTERVAL_SECONDS")
     projection_purge_after_days: int = Field(default=0, ge=0, le=3650, validation_alias="AI_PROJECTION_PURGE_AFTER_DAYS")
-    conversation_message_max_chars: int = Field(default=4000, ge=1, le=8000, validation_alias="AI_CONVERSATION_MESSAGE_MAX_CHARS")
     conversation_max_messages: int = Field(default=200, ge=2, le=1000, validation_alias="AI_CONVERSATION_MAX_MESSAGES")
     conversation_history_max_messages: int = Field(default=20, ge=0, le=60, validation_alias="AI_CONVERSATION_HISTORY_MAX_MESSAGES")
-    conversation_history_max_chars: int = Field(default=12000, ge=0, le=48000, validation_alias="AI_CONVERSATION_HISTORY_MAX_CHARS")
     conversation_input_max_chars: int = Field(default=32000, ge=1024, le=64000, validation_alias="AI_CONVERSATION_INPUT_MAX_CHARS")
     conversation_default_ttl_days: int = Field(default=30, ge=1, le=90, validation_alias="AI_CONVERSATION_DEFAULT_TTL_DAYS")
     conversation_purge_after_days: int = Field(default=0, ge=0, le=90, validation_alias="AI_CONVERSATION_PURGE_AFTER_DAYS")

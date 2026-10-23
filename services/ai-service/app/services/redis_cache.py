@@ -42,7 +42,6 @@ class RedisCache:
         self.cooldown = settings.redis_failure_cooldown_seconds
         self.max_bytes = settings.redis_max_value_bytes
         self._retry_at = 0.0
-        self._local = dict(hits=0, misses=0, writes=0, errors=0)
         self.cache = cache
         self.control = control
         if self.enabled and cache is None:
@@ -56,7 +55,6 @@ class RedisCache:
         return self.enabled and time.monotonic() >= self._retry_at
 
     def failed(self):
-        self._local['errors'] += 1
         self._retry_at = time.monotonic() + self.cooldown
         log.warning('redis_cache_unavailable fallback=source')
 
@@ -86,19 +84,6 @@ class RedisCache:
             self.failed()
             return None
 
-    async def _count(self, scope, name):
-        self._local[name] += 1
-        try:
-            async with asyncio.timeout(self.timeout):
-                pipe = self.control.pipeline(transaction=False)
-                for identity in ('all', scope):
-                    key = f'{self.prefix}:metrics:{identity}'
-                    pipe.hincrby(key, name, 1)
-                    pipe.expire(key, 2592000)
-                await pipe.execute()
-        except (RedisError, OSError, TimeoutError):
-            pass  # Metrics cannot change the request outcome.
-
     async def get(self, ticket):
         if ticket is None or not self.usable:
             return None
@@ -106,14 +91,12 @@ class RedisCache:
             async with asyncio.timeout(self.timeout):
                 raw = await self.cache.get(ticket.key)
             if raw is None:
-                await self._count(ticket.scope, 'misses')
                 return None
             if len(raw) > self.max_bytes:
                 return None
             envelope = json.loads(raw)
             if envelope.get('version') != 1 or envelope.get('expires_at', 0) <= time.time():
                 return None
-            await self._count(ticket.scope, 'hits')
             return envelope['value']
         except (RedisError, OSError, TimeoutError, ValueError, TypeError, KeyError, AttributeError):
             self.failed()
@@ -133,7 +116,6 @@ class RedisCache:
                 await self.cache.set(ticket.key, raw, px=max(1, int(seconds * 1000)))
                 if await self._generation(ticket.scope) != ticket.generation:
                     await self.cache.delete(ticket.key)
-            await self._count(ticket.scope, 'writes')
         except (RedisError, OSError, TimeoutError, ValueError, TypeError):
             self.failed()
 
@@ -173,22 +155,16 @@ class RedisCache:
         except (RedisError, OSError, TimeoutError):
             self.failed()
             return False
-    async def status(self, tenant=None):
-        scope = 'all' if tenant is None else digest(str(tenant))
-        counters = dict(hits=0, misses=0, writes=0, errors=0)
-        available = False
-        if self.enabled:
-            try:
-                async with asyncio.timeout(self.timeout * 2):
-                    await asyncio.gather(self.cache.ping(), self.control.ping())
-                    values = await self.control.hgetall(f'{self.prefix}:metrics:{scope}')
-                counters.update({(key.decode() if isinstance(key, bytes) else key): int(value)
-                    for key, value in values.items() if (key.decode() if isinstance(key, bytes) else key) in counters})
-                available = True
-            except (RedisError, OSError, TimeoutError, ValueError):
-                pass
-        return dict(enabled=self.enabled, available=available, **counters,
-                    process_errors=self._local['errors'], statistics_scope='all' if tenant is None else 'tenant')
+    async def available(self):
+        """Readiness probe: both Redis instances answer within the timeout."""
+        if not self.enabled:
+            return False
+        try:
+            async with asyncio.timeout(self.timeout * 2):
+                await asyncio.gather(self.cache.ping(), self.control.ping())
+            return True
+        except (RedisError, OSError, TimeoutError):
+            return False
 
     async def close(self):
         for client in (self.cache, self.control):

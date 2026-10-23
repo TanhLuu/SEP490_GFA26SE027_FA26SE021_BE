@@ -9,7 +9,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.dialects import postgresql
 
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.db.base import utc_now
 from app.models import AiEngagementAnalysis, AiExecution
 from app.prompts.registry import PROMPTS
@@ -28,6 +28,9 @@ PROMPT = PROMPTS["engagement.analysis"]
 def pinned_deployment_policy(monkeypatch):
     from usage_policy_helpers import deployment_policy
     monkeypatch.setattr('app.services.usage_policy.effective_settings', deployment_policy)
+    @asynccontextmanager
+    async def serialized(self, identity, **kwargs): yield
+    monkeypatch.setattr('app.services.conversations.ConversationService.serialized', serialized)
 
 
 def request(**changes):
@@ -103,15 +106,14 @@ def entitlement(**changes):
     values = dict(is_entitled=True, effective_from=utc_now() - timedelta(days=1),
         effective_until=utc_now() + timedelta(minutes=5), source_evaluated_at=utc_now(),
         source_subscription_id=uuid4(), source_plan_version_id=uuid4(), source_revision=4,
-        ai_models=[dict(provider_code="local", model_code="chat")], ai_token_policy=dict(monthly=10000))
+        ai_models=[dict(provider_code="local", model_code="chat")], ai_usage_limits=dict(analyses_per_month=10000))
     values.update(changes)
     return SimpleNamespace(**values)
 
 
 def model_metadata(**changes):
     values = dict(provider="local", model="chat", provider_enabled=True, model_enabled=True,
-        model_kind="CHAT", provider_updated="2026-10-15T00:00:00Z", model_updated="2026-10-15T00:00:00Z",
-        adapter_type="OPENAI_COMPATIBLE", base_url="http://localhost:11434/v1",
+        model_kind="CHAT", provider_updated="2026-10-15T00:00:00Z", model_updated="2026-10-15T00:00:00Z", base_url="http://localhost:11434/v1",
         credential_updated_at=None, provider_model_name="qwen", context_window=8192, max_output_tokens=512)
     values.update(changes)
     return values
@@ -141,7 +143,7 @@ async def test_same_key_replay_returns_before_metadata_retrieval_and_provider():
     assert result.analysis_id == saved.id and result.duplicate
     assert result.rationale_text == saved.rationale_text
     assert len(session.statements) == 1 and not session.rows and not session.added
-    assert session.gets[0][1] == (body.tenant_id, "AI_ACCESS")
+    assert session.gets[0][1] == (body.tenant_id, "ADVANCED_ANALYTICS")
 
 
 async def test_cross_key_cache_hit_binds_new_key_without_provider_or_quota(monkeypatch):
@@ -159,7 +161,6 @@ async def test_cross_key_cache_hit_binds_new_key_without_provider_or_quota(monke
     execution, alias = session.added
     assert isinstance(execution, AiExecution) and isinstance(alias, AiEngagementAnalysis)
     assert execution.status == "SUCCEEDED" and execution.provider_id is None and execution.model_id is None
-    assert (execution.input_tokens, execution.output_tokens, execution.total_tokens) == (0, 0, 0)
     assert alias.idempotency_key == body.idempotency_key and alias.execution_id == execution.id
     assert alias.request_fingerprint == hash_json(request_identity(body, body.interaction_summary, PROMPT, SETTINGS))
     assert alias.cache_expires_at == source.cache_expires_at  # Hits cannot extend the origin's TTL.
@@ -190,7 +191,7 @@ async def test_cache_miss_runs_preparation_and_persists_original_result(monkeypa
         execution=SimpleNamespace(execute=execute)), SETTINGS)
     result = await service.analyze(body)
     assert not result.duplicate and len(prepared) == len(calls) == 1
-    assert calls[0].requested_max_output_tokens == SETTINGS.engagement_max_output_tokens == 512
+    assert calls[0].requested_max_output_tokens == SETTINGS.engagement_max_output_tokens
     saved = session.added[-1]
     assert saved.cache_fingerprint is None and saved.cache_expires_at is None
     assert saved.request_fingerprint and saved.prompt_version == PROMPT.version
@@ -313,7 +314,7 @@ async def test_versioned_cache_invalidates_context_model_and_package_changes(dim
     elif dimension == "subscription": policy.source_subscription_id = uuid4()
     elif dimension == "plan": policy.source_plan_version_id = uuid4()
     elif dimension == "priority": policy.ai_models = [dict(provider_code="other", model_code="backup"), *policy.ai_models]
-    else: policy.ai_token_policy = dict(monthly=20000)
+    else: policy.ai_usage_limits = dict(monthly=20000)
     assert before and before != await fingerprint()
 
 
@@ -343,7 +344,7 @@ async def test_manifest_query_matches_tenant_eligibility_and_uploaded_document_b
     assert "content_text" not in sql and "embedding" not in sql  # Metadata lookup cannot trigger model IO.
 
 
-async def test_result_lookup_has_scope_absolute_expiry_and_age_limit():
+async def test_result_lookup_requires_current_fingerprint_without_charging_after_ttl():
     body = request()
     session = Session(entitlement=entitlement())
     await EngagementResultCache(database(session), SETTINGS).find(body, "c" * 64)
@@ -352,7 +353,7 @@ async def test_result_lookup_has_scope_absolute_expiry_and_age_limit():
     for column in ("tenant_id", "subject_type", "external_subject_id", "cache_fingerprint"):
         assert f"ai_engagement_analyses.{column} =" in sql
     assert body.tenant_id in values.values() and "company" in values.values()
-    assert "cache_expires_at >" in sql and "created_at >=" in sql and "LIMIT" in sql
+    assert "cache_expires_at >" not in sql and "created_at >=" not in sql and "LIMIT" in sql
 
 
 @pytest.mark.parametrize("rows", [[], [context_metadata()] * 4097])
@@ -371,14 +372,16 @@ async def test_cache_cannot_reuse_result_when_no_enabled_chat_model_remains(chan
     assert failure.value.code == ErrorCode.MODEL_NOT_CONFIGURED
 
 
-async def test_binding_expired_origin_returns_miss_without_writing(monkeypatch):
+async def test_binding_unchanged_origin_after_ttl_reuses_without_provider_charge(monkeypatch):
     body = request()
     session = Session(entitlement=entitlement())
     async def lock(*args): pass
     monkeypatch.setattr("app.services.engagement_cache.lock_tenant", lock)
     cached = analysis(body, cache_expires_at=utc_now() - timedelta(seconds=1))
-    assert await EngagementResultCache(database(session), SETTINGS).bind(body, cached, "f" * 64, PROMPT) is None
-    assert not session.added
+    bound = await EngagementResultCache(database(session), SETTINGS).bind(body, cached, "f" * 64, PROMPT)
+    assert bound.rationale_text == cached.rationale_text
+    execution = next(row for row in session.added if isinstance(row, AiExecution))
+    assert execution.resolution_kind == 'CACHE' and execution.model_id is None
 
 
 async def test_binding_never_steals_running_provider_claim(monkeypatch):

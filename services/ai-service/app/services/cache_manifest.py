@@ -27,14 +27,15 @@ async def model_manifest(session, entitlement, *, required_kind='CHAT'):
     models = (await session.execute(select(AiProvider.code.label('provider'), AiModel.code.label('model'),
         AiProvider.updated_at.label('provider_updated'), AiModel.updated_at.label('model_updated'),
         AiProvider.is_enabled.label('provider_enabled'), AiModel.is_enabled.label('model_enabled'),
-        AiProvider.adapter_type, AiProvider.base_url, AiProvider.credential_updated_at,
+        AiProvider.base_url,
         AiModel.model_kind, AiModel.provider_model_name, AiModel.context_window, AiModel.max_output_tokens)
         .join(AiProvider, AiModel.provider_id == AiProvider.id).where(or_(*candidates))
         .order_by(AiProvider.code, AiModel.code))).mappings().all()
     if not any(row['provider_enabled'] and row['model_enabled'] and row['model_kind'] == required_kind for row in models):
         raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)
-    return dict(models=as_text(models), policy=dict(subscription=str(entitlement.source_subscription_id),
-        plan=str(entitlement.source_plan_version_id), models=entitlement.ai_models, tokens=entitlement.ai_token_policy))
+    from app.services.feature_scope import current_feature
+    return dict(feature=current_feature(), models=as_text(models), policy=dict(subscription=str(entitlement.source_subscription_id),
+        plan=str(entitlement.source_plan_version_id), models=entitlement.ai_models, limits=entitlement.ai_usage_limits))
 
 
 async def context_manifest(session, tenant_id, source_types, external_source_ids, *, excluded_source_type=None, document_level=False):

@@ -22,18 +22,15 @@ public sealed class MetricDefinition
 {
     public Guid MetricDefinitionId { get; set; }
     public string Code { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string Domain { get; set; } = "";
     public string Unit { get; set; } = "";
     public string? Description { get; set; }
-    public string Status { get; set; } = "";
 }
 
 public sealed class MetricSnapshot
 {
     public Guid MetricSnapshotId { get; set; }
     public Guid MetricDefinitionId { get; set; }
-    public Guid? TenantId { get; set; }
+    public Guid TenantId { get; set; }
     public string DimensionType { get; set; } = "";
     public Guid? DimensionId { get; set; }
     public string? DimensionLabel { get; set; }
@@ -71,7 +68,7 @@ public sealed class EngagementRiskProjection
 public sealed class ReportExportJob
 {
     public Guid ReportExportJobId { get; set; }
-    public Guid? TenantId { get; set; }
+    public Guid TenantId { get; set; }
     public Guid RequestedByAccountId { get; set; }
     public string ReportCode { get; set; } = "";
     public string FilterJson { get; set; } = "";

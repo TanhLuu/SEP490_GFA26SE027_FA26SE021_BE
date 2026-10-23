@@ -15,7 +15,6 @@ class AiUsagePolicyRevision(Base):
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     version: Mapped[int] = mapped_column(Integer, unique=True)
     actor_account_id: Mapped[UUID] = mapped_column(Uuid)
-    restored_from: Mapped[int | None] = mapped_column(Integer)
     configuration: Mapped[dict] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 

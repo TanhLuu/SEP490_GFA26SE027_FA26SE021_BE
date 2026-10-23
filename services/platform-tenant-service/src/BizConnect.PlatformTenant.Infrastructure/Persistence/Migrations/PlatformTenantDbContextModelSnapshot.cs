@@ -1164,47 +1164,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.ToTable("tenant_subscriptions", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantUsageSnapshot", b =>
-                {
-                    b.Property<Guid>("UsageSnapshotId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("usage_snapshot_id");
-
-                    b.Property<DateTimeOffset>("CapturedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("captured_at");
-
-                    b.Property<DateTimeOffset>("PeriodEnd")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("period_end");
-
-                    b.Property<DateTimeOffset>("PeriodStart")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("period_start");
-
-                    b.Property<Guid>("QuotaId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("quota_id");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.Property<decimal>("UsageValue")
-                        .HasPrecision(20, 4)
-                        .HasColumnType("numeric(20,4)")
-                        .HasColumnName("usage_value");
-
-                    b.HasKey("UsageSnapshotId");
-
-                    b.HasIndex("QuotaId");
-
-                    b.HasIndex("TenantId", "QuotaId", "PeriodEnd")
-                        .HasDatabaseName("ix_tenant_usage_snapshots_tenant_quota_period_end");
-
-                    b.ToTable("tenant_usage_snapshots", (string)null);
-                });
-
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.AssociationRegistration", b =>
                 {
                     b.HasOne("BizConnect.PlatformTenant.Domain.Entities.Tenant", null)
@@ -1399,25 +1358,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("PlanVersion");
-
-                    b.Navigation("Tenant");
-                });
-
-            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantUsageSnapshot", b =>
-                {
-                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.QuotaDefinition", "Quota")
-                        .WithMany()
-                        .HasForeignKey("QuotaId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.Tenant", "Tenant")
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Quota");
 
                     b.Navigation("Tenant");
                 });

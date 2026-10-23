@@ -1,15 +1,106 @@
-# Chạy Backend lần đầu sau khi clone
+# Cài đặt Backend lần đầu (BizConnect)
 
-Dành cho **Windows, PowerShell, Development**. Thực hiện từ trên xuống; chỉ cần thiết lập một lần trên mỗi máy. Không dùng bộ khóa Development trên server.
+Hướng dẫn dựng **toàn bộ Backend chạy local** trên một máy Windows mới: hạ tầng, database, khóa bảo mật, migration, AI, chạy service và cấu hình nghiệp vụ. Làm lần lượt từ trên xuống; mỗi bước chỉ cần làm **một lần trên mỗi máy**.
 
-## 1. Chuẩn bị
+> Quy ước an toàn
+> - Mọi mật khẩu, khóa, token nằm **ngoài Git**: trong user-secrets của .NET hoặc `%LOCALAPPDATA%\BizConnect\...`. Không commit, không dán vào chat.
+> - Các khóa ở đây chỉ dùng cho **Development**. Không mang lên server.
+> - Mọi lệnh chạy bằng **PowerShell tại thư mục gốc repo Backend** (`SEP490_GFA26SE027_FA26SE021_BE`), trừ khi ghi khác.
 
-- Visual Studio 2022 với ASP.NET, **.NET SDK 8**, **Python 3.12**, PostgreSQL 18 đang chạy tại `localhost:5432`.
-- Có lệnh `psql` trong PATH; thường nằm trong `C:\Program Files\PostgreSQL\18\bin`.
-- Mở terminal tại **thư mục Backend vừa clone**, không phải `C:\Windows\System32`:
+---
+
+## Mục lục
+
+0. [Tổng quan hệ thống và công nghệ](#0-tổng-quan-hệ-thống-và-công-nghệ)
+1. [Cài phần mềm](#1-cài-phần-mềm)
+2. [Lấy code và biến dùng chung](#2-lấy-code-và-biến-dùng-chung)
+3. [Hạ tầng Docker: PostgreSQL + pgvector, Redis, RabbitMQ, Ollama](#3-hạ-tầng-docker)
+4. [Database: 9 DB, user riêng từng service, connection string](#4-database)
+5. [Khóa bảo mật và kết nối giữa các service](#5-khóa-bảo-mật-và-kết-nối-giữa-các-service)
+6. [Cài AI service (Python)](#6-cài-ai-service-python)
+7. [Áp migration](#7-áp-migration)
+8. [Schema riêng theo hiệp hội (multi-tenant)](#8-schema-riêng-theo-hiệp-hội)
+9. [Redis, RabbitMQ, giám sát (Prometheus/Grafana)](#9-redis-rabbitmq-giám-sát)
+10. [Tạo Super Admin](#10-tạo-super-admin)
+11. [Chạy Backend](#11-chạy-backend)
+12. [Cấu hình nghiệp vụ sau khi chạy: AI, Email, PayOS, FCM](#12-cấu-hình-nghiệp-vụ-sau-khi-chạy)
+13. [Dữ liệu mẫu (seed)](#13-dữ-liệu-mẫu-seed)
+14. [Tùy chọn: subdomain qua Traefik, backup, test tải](#14-tùy-chọn)
+15. [Kiểm tra và lỗi thường gặp](#15-kiểm-tra-và-lỗi-thường-gặp)
+
+**Tóm tắt nhanh:** cài phần mềm → chạy container PostgreSQL/Redis/RabbitMQ/Ollama → tạo connection string → `Configure-LocalDevelopment.ps1` → khóa dữ liệu cá nhân → cài AI → migration → tạo SA → chạy service → SA cấu hình AI/SMTP/thanh toán.
+
+---
+
+## 0. Tổng quan hệ thống và công nghệ
+
+Backend gồm **Gateway + 8 microservice .NET + 1 AI service Python**. Mỗi service sở hữu **database riêng**.
+
+| Thành phần | Công nghệ | Cổng (HTTPS / HTTP) | Database |
+|---|---|---|---|
+| Gateway | ASP.NET Core 8, Ocelot | 5000 / 5001 | — |
+| IAM (tài khoản, đăng nhập, MFA) | ASP.NET Core 8, EF Core, JWT RS256 | 5100 / 5101 | `iam_db` |
+| Platform & Tenant (SA, hiệp hội, gói) | ASP.NET Core 8, EF Core | 5200 / 5201 | `platform_tenant_db` |
+| Company & Membership (doanh nghiệp, hội viên) | ASP.NET Core 8, EF Core | 5300 / 5301 | `company_membership_db` |
+| Community & Event (sự kiện, bài viết, bình chọn) | ASP.NET Core 8, EF Core, SignalR | 5400 / 5401 | `community_event_db` |
+| B2B Networking (bài mua/bán, kết nối, chat) | ASP.NET Core 8, EF Core, SignalR | 5500 / 5501 | `b2b_networking_db` |
+| Billing & Payment (hóa đơn, PayOS) | ASP.NET Core 8, EF Core | 5600 / 5601 | `billing_payment_db` |
+| Notification (email SMTP, in-app, FCM push) | ASP.NET Core 8, EF Core, SignalR | 5700 / 5701 | `notification_db` |
+| Insights & Audit (báo cáo, nhật ký, engagement) | ASP.NET Core 8, EF Core | 5800 / 5801 | `insights_audit_db` |
+| AI service (RAG, matching, trợ lý, ML) | Python 3.12, FastAPI, SQLAlchemy async, Alembic, LangChain, scikit-learn | API 5901, gRPC 5900 | `ai_db` |
+
+**Hạ tầng dùng chung**
+
+| Công nghệ | Vai trò | Cổng local |
+|---|---|---|
+| PostgreSQL 18 + **pgvector** | CSDL của mọi service; vector embedding cho AI | 5432 |
+| Redis 8.2 (2 instance) | `cache` (dữ liệu tạm, LRU) và `control` (phiên đăng nhập, rate limit, SignalR) | 6379, 6380 |
+| RabbitMQ 4.3 | Message broker (hóa đơn Billing → Platform, thông báo) kèm Outbox pattern | 5672, quản trị 15672 |
+| Ollama (GPU) | Chạy LLM tự host: `qwen2.5:3b` (chat), `nomic-embed-text` (embedding) | 11434 |
+| Prometheus + Grafana | Số liệu OpenTelemetry, trang "Sức khỏe hệ thống" của SA | 9090, 3000 |
+| Traefik (tùy chọn) | Định tuyến subdomain hiệp hội `*.localhost` | 8088 |
+
+**Giao tiếp giữa service:** REST/gRPC xác thực bằng JWT RS256 giữa các service (machine token), Outbox + RabbitMQ cho sự kiện, JWT RS256 của IAM cho người dùng.
+
+**Cô lập dữ liệu theo hiệp hội (mô hình lai)**
+- 4 DB dùng **schema riêng `t_<mã hiệp hội>`**: `community_event_db`, `company_membership_db`, `ai_db`, `notification_db`.
+- 4 DB dùng **bảng chung + Row Level Security (RLS)** theo `tenant_id`: `b2b_networking_db`, `billing_payment_db`, `platform_tenant_db`, `insights_audit_db`.
+- `iam_db` không chia theo hiệp hội; quyền do ứng dụng kiểm tra.
+- Dữ liệu cá nhân (SĐT, email liên hệ, mã số thuế) được **mã hóa AES-256-GCM theo trường**, có blind index HMAC để tìm kiếm.
+
+---
+
+## 1. Cài phần mềm
+
+| Phần mềm | Phiên bản | Ghi chú |
+|---|---|---|
+| Windows 10/11 | — | PowerShell 5.1 có sẵn |
+| Git | mới nhất | |
+| **Docker Desktop** | mới nhất, backend WSL2 | Có GPU NVIDIA thì bật GPU support để Ollama chạy GPU |
+| **.NET SDK 8** | 8.0.x | `dotnet --version` |
+| **Python 3.12** | 3.12.x | Cài từ python.org, tick "Add to PATH"; kiểm tra `py -3.12 --version` |
+| Visual Studio 2022 (tùy chọn) | có workload ASP.NET | Nếu muốn chạy/debug bằng VS |
+| cloudflared (tùy chọn) | mới nhất | Chỉ cần khi test webhook PayOS thật |
+
+Tin cậy chứng chỉ HTTPS dev (một lần):
 
 ```powershell
-cd E:\Project\SEP490\SEP490_GFA26SE027_FA26SE021_BE # Đổi theo máy bạn
+dotnet dev-certs https --trust
+```
+
+---
+
+## 2. Lấy code và biến dùng chung
+
+```powershell
+git clone <url-repo-backend> SEP490_GFA26SE027_FA26SE021_BE
+cd SEP490_GFA26SE027_FA26SE021_BE
+git checkout feature/capstone-completion   # nhánh đang phát triển
+```
+
+Mở PowerShell tại thư mục gốc repo và **chạy đoạn này mỗi khi mở cửa sổ mới**. Các bước sau dùng các biến này:
+
+```powershell
 $repo = (Get-Location).Path
 $services = [ordered]@{
     'iam'='IAM'; 'platform-tenant'='PlatformTenant'
@@ -17,216 +108,534 @@ $services = [ordered]@{
     'b2b-networking'='B2BNetworking'; 'billing-payment'='BillingPayment'
     'notification'='Notification'; 'insights-audit'='InsightsAudit'
 }
+$infra = Join-Path $env:LOCALAPPDATA 'BizConnect\DevelopmentInfrastructure'
+New-Item -ItemType Directory -Force $infra | Out-Null
+function New-Secret([int]$bytes = 24) {
+    $buffer = New-Object byte[] $bytes
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($buffer)
+    ($buffer | ForEach-Object { $_.ToString('x2') }) -join ''
+}
+function Api([string]$key) { "services/$key-service/src/BizConnect.$($services[$key]).API/BizConnect.$($services[$key]).API.csproj" }
 ```
 
-## 2. Database và connection string
+---
 
-Ví dụ dưới dùng user `postgres` cho **local**. Nhập mật khẩu PostgreSQL trên máy bạn, không phải mật khẩu tài khoản BizConnect. Nếu đã có database, giữ dữ liệu hiện có.
+## 3. Hạ tầng Docker
+
+### 3.1 Tạo mật khẩu hạ tầng (một lần)
+
+Mật khẩu được sinh ngẫu nhiên và lưu trong file **ngoài repo**, chỉ tài khoản Windows hiện tại đọc được:
 
 ```powershell
-$pgPassword = Read-Host 'Mật khẩu PostgreSQL của user postgres' -AsSecureString
-$pgPlain = [System.Net.NetworkCredential]::new('', $pgPassword).Password
-$databases = @($services.Keys | ForEach-Object { $_.Replace('-', '_') + '_db' }) + 'ai_db'
-$env:PGPASSWORD = $pgPlain
-try {
-    foreach ($db in $databases) {
-        $exists = & psql -h localhost -p 5432 -U postgres -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$db'"
-        if ($LASTEXITCODE -ne 0) { throw 'Không kết nối được PostgreSQL.' }
-        if ($exists -ne '1') {
-            & psql -h localhost -p 5432 -U postgres -d postgres -c "CREATE DATABASE $db"
-            if ($LASTEXITCODE -ne 0) { throw "Không tạo được $db" }
-        }
-    }
-} finally { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }
-foreach ($s in $services.GetEnumerator()) {
-    $db = $s.Key.Replace('-', '_') + '_db'
-    $api = "services/$($s.Key)-service/src/BizConnect.$($s.Value).API/BizConnect.$($s.Value).API.csproj"
-    $connection = [System.Data.Common.DbConnectionStringBuilder]::new()
-    foreach ($entry in @{Host='127.0.0.1';Port=5432;Database=$db;Username='postgres';Password=$pgPlain}.GetEnumerator()) { $connection[$entry.Key] = $entry.Value }
-    @{ 'ConnectionStrings:DefaultConnection'=$connection.ConnectionString } |
-        ConvertTo-Json -Compress | dotnet user-secrets set --project $api
-    if ($LASTEXITCODE -ne 0) { throw "Không lưu được cấu hình $($s.Key)" }
+$infraEnv = Join-Path $infra 'infrastructure.secrets.env'
+if (!(Test-Path $infraEnv)) {
+    $lines = @("POSTGRES_PASSWORD=$(New-Secret)")
+    foreach ($key in $services.Keys) { $lines += ($key.Replace('-', '_').ToUpper() + "_DB_PASSWORD=$(New-Secret)") }
+    $lines += "AI_DB_PASSWORD=$(New-Secret)"
+    $lines += "REDIS_CACHE_PASSWORD=$(New-Secret 32)"
+    $lines += "REDIS_CONTROL_PASSWORD=$(New-Secret 32)"
+    $lines += "RABBITMQ_DEFAULT_USER=admin"
+    $lines += "RABBITMQ_DEFAULT_PASS=$(New-Secret)"
+    Set-Content -LiteralPath $infraEnv -Value $lines -Encoding ASCII
+    $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    icacls $infraEnv /inheritance:r /grant:r "${me}:(F)" 'SYSTEM:(F)' | Out-Null
 }
-$connection = $null; $pgPlain = $null; $pgPassword.Dispose()
+$secret = @{}; Get-Content $infraEnv | ForEach-Object { $k, $v = $_ -split '=', 2; $secret[$k] = $v }
 ```
 
-Cấu hình nằm trong **user-secrets riêng từng máy**, không cần sửa/push `appsettings`. Nếu dùng user DB riêng cho mỗi service, thay `Username`/mật khẩu đúng của service đó; phải có quyền truy cập DB và áp migration.
+### 3.2 PostgreSQL 18 + pgvector
 
-## 3. Khóa xác thực và kết nối giữa các service
+Dùng image `pgvector/pgvector:pg18`, vì AI cần extension `vector`. Script `deploy/postgres/init/01-create-databases.sql` tự tạo **9 database và 9 user riêng** (`iam_user`, `platform_tenant_user`, …, `ai_user`) khi volume còn trống:
+
+```powershell
+docker run -d --name postgres-pgvector --restart unless-stopped `
+  -p 127.0.0.1:5432:5432 `
+  --env-file $infraEnv `
+  -v bizconnect-postgres18:/var/lib/postgresql `
+  -v "${repo}\deploy\postgres\init:/docker-entrypoint-initdb.d:ro" `
+  pgvector/pgvector:pg18
+
+# Chờ sẵn sàng rồi bật pgvector trong ai_db (cần quyền superuser postgres)
+do { Start-Sleep 2 } until ((docker exec postgres-pgvector pg_isready -U postgres) -match 'accepting')
+docker exec postgres-pgvector psql -U postgres -d ai_db -c "CREATE EXTENSION IF NOT EXISTS vector;"
+docker exec postgres-pgvector psql -U postgres -Atc "SELECT datname FROM pg_database WHERE datname LIKE '%_db' ORDER BY 1"
+```
+
+Kết quả phải liệt kê đủ 9 DB: `ai_db`, `b2b_networking_db`, `billing_payment_db`, `community_event_db`, `company_membership_db`, `iam_db`, `insights_audit_db`, `notification_db`, `platform_tenant_db`.
+
+> Vì sao mỗi service một user riêng: user đó là **chủ DB của service** và **không phải superuser**. Superuser bỏ qua RLS, nên nếu dùng user `postgres` cho service thì phần cô lập dữ liệu theo hiệp hội không có tác dụng.
+
+### 3.3 Redis (cache + control)
+
+```powershell
+$redisEnv = Join-Path $infra 'redis.secrets.env'
+"REDIS_CACHE_PASSWORD=$($secret.REDIS_CACHE_PASSWORD)", "REDIS_CONTROL_PASSWORD=$($secret.REDIS_CONTROL_PASSWORD)" |
+    Set-Content -LiteralPath $redisEnv -Encoding ASCII
+docker compose -p bizconnect-redis -f deploy/docker-compose.redis.yml --env-file $redisEnv up -d
+```
+
+### 3.4 RabbitMQ
+
+```powershell
+docker run -d --name rabbitmq --hostname rabbitmq --restart unless-stopped `
+  -p 127.0.0.1:5672:5672 -p 127.0.0.1:15672:15672 `
+  -e RABBITMQ_DEFAULT_USER=$($secret.RABBITMQ_DEFAULT_USER) -e RABBITMQ_DEFAULT_PASS=$($secret.RABBITMQ_DEFAULT_PASS) `
+  -e RABBITMQ_DEFAULT_VHOST=bizconnect `
+  -v bizconnect-rabbitmq:/var/lib/rabbitmq `
+  rabbitmq:4.3.4-management
+```
+
+Trang quản trị: http://localhost:15672 (user `admin`, mật khẩu trong `infrastructure.secrets.env`). Phần user riêng cho từng service nằm ở [mục 9.2](#92-rabbitmq).
+
+### 3.5 Ollama (LLM tự host)
+
+```powershell
+docker run -d --name ollama --gpus all -p 11434:11434 `
+  -v ollama-models:/root/.ollama `
+  -e OLLAMA_KEEP_ALIVE=-1 -e OLLAMA_FLASH_ATTENTION=1 -e OLLAMA_KV_CACHE_TYPE=q8_0 `
+  -e OLLAMA_CONTEXT_LENGTH=8192 -e OLLAMA_NUM_PARALLEL=2 `
+  --restart unless-stopped ollama/ollama:latest
+docker exec ollama ollama pull qwen2.5:3b
+docker exec ollama ollama pull nomic-embed-text
+```
+
+- Máy không có GPU NVIDIA: bỏ `--gpus all`. Model sẽ chạy bằng CPU, chậm hơn nhiều.
+- Kiểm tra: `curl http://localhost:11434/api/tags` phải thấy 2 model.
+- Chỉ chạy **một** container dùng cổng 11434. Nếu có thêm container Ollama dự phòng bằng CPU, hãy dừng nó.
+
+---
+
+## 4. Database
+
+### 4.1 Connection string cho 8 service .NET
+
+Mỗi service kết nối bằng **user riêng** của DB mình. Thông tin lưu trong user-secrets:
+
+```powershell
+foreach ($key in $services.Keys) {
+    $db = $key.Replace('-', '_') + '_db'
+    $user = $key.Replace('-', '_') + '_user'
+    $password = $secret[$key.Replace('-', '_').ToUpper() + '_DB_PASSWORD']
+    $b = New-Object System.Data.Common.DbConnectionStringBuilder
+    foreach ($e in @{Host='127.0.0.1';Port=5432;Database=$db;Username=$user;Password=$password}.GetEnumerator()) { $b[$e.Key] = $e.Value }
+    @{ 'ConnectionStrings:DefaultConnection' = $b.ConnectionString } | ConvertTo-Json -Compress | dotnet user-secrets set --project (Api $key)
+    if ($LASTEXITCODE -ne 0) { throw "Không lưu được connection string của $key" }
+}
+```
+
+### 4.2 Connection string cho AI
+
+Cấu hình AI nằm trong file `ai.environment.json` (ngoài Git). Tạo trước dòng kết nối bằng `ai_user`:
+
+```powershell
+$aiConfigPath = Join-Path $infra 'ai.environment.json'
+$ai = if (Test-Path $aiConfigPath) { Get-Content $aiConfigPath -Raw | ConvertFrom-Json } else { [pscustomobject]@{} }
+$aiPassword = [uri]::EscapeDataString($secret.AI_DB_PASSWORD)
+$ai | Add-Member -Force NoteProperty ConnectionStrings__DefaultConnection "postgresql+asyncpg://ai_user:$aiPassword@127.0.0.1:5432/ai_db"
+$ai | ConvertTo-Json | Set-Content -LiteralPath $aiConfigPath -Encoding UTF8
+```
+
+---
+
+## 5. Khóa bảo mật và kết nối giữa các service
+
+### 5.1 Khóa RSA, trust giữa service, schema theo hiệp hội
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\deploy\local-dev\Configure-LocalDevelopment.ps1
 ```
 
-Script thiết lập RSA/JWT, trust giữa các service, MFA encryption, SMTP credential encryption và kết nối AI. Chấp nhận cửa sổ tin cậy chứng chỉ HTTPS. Script **không tạo SA, không tạo bảng, không chạy service**.
+Script `Bootstrap` sẽ:
+- tạo cặp khóa **RSA/JWT** của IAM và các khóa machine token giữa service;
+- thiết lập các liên kết tin cậy (trust) giữa service và kiểm tra chữ ký RSA trước khi lưu;
+- tạo khóa mã hóa MFA và mật khẩu SMTP, credential nội bộ cho email/thông báo;
+- cấu hình kết nối tới AI (REST 5901, gRPC 5900) cho Platform, Company, Insights và **B2B** (khóa ký B2B → AI và địa chỉ AI cho matching);
+- bật **schema riêng theo hiệp hội**: `TenantSchemas:Mode = Isolated` cho Community, Company, Notification; `AI_TENANT_SCHEMAS_MODE = Isolated`; Platform được bật quyền tạo schema.
 
-Khóa được lưu ngoài Git trong `%LOCALAPPDATA%\BizConnect\DevelopmentInfrastructure` và `%LOCALAPPDATA%\BizConnect\IAM\DevelopmentKeys`; AI dùng `ai.environment.json`. Không xóa/tạo lại khóa sau khi đã lưu SMTP password, MFA hoặc API key. User-secrets không đi theo Git.
+Khóa nằm ở `%LOCALAPPDATA%\BizConnect\DevelopmentInfrastructure\keys` và `%LOCALAPPDATA%\BizConnect\IAM\DevelopmentKeys`. Script **giữ nguyên khóa đã có** và chỉ tạo khóa còn thiếu. **Không xóa khóa** sau khi đã có dữ liệu mã hóa (MFA, SMTP). Pull code mới có thay đổi Bootstrap thì chạy lại lệnh này rồi restart service.
 
-## 4. Cài AI và áp migration hiện có
+### 5.2 Khóa mã hóa dữ liệu cá nhân (bắt buộc)
+
+Company, IAM và Platform mã hóa SĐT, email liên hệ, mã số thuế. Thiếu khóa này, service dùng khóa tạm theo tiến trình, và **dữ liệu đã lưu sẽ không đọc lại được sau khi restart**. Chạy một lần. Đoạn dưới chỉ tạo khóa khi máy chưa có, không bao giờ tạo lại:
+
+```powershell
+foreach ($key in 'company-membership', 'iam', 'platform-tenant') {
+    $has = dotnet user-secrets list --project (Api $key) | Where-Object { $_ -like 'PersonalData:CurrentKeyVersion*' }
+    if ($has) { "$key đã có khóa PersonalData, giữ nguyên"; continue }
+    $k1 = New-Object byte[] 32; $ix = New-Object byte[] 32
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create(); $rng.GetBytes($k1); $rng.GetBytes($ix)
+    @{ 'PersonalData:CurrentKeyVersion' = 'v1'
+       'PersonalData:Keys:v1' = [Convert]::ToBase64String($k1)
+       'PersonalData:IndexKey' = [Convert]::ToBase64String($ix) } | ConvertTo-Json -Compress | dotnet user-secrets set --project (Api $key)
+    if ($LASTEXITCODE -ne 0) { throw "Không lưu được khóa PersonalData của $key" }
+}
+```
+
+> **Sao lưu 3 khóa này cùng DB.** Mất khóa thì dữ liệu cá nhân đã mã hóa không giải mã lại được.
+
+---
+
+## 6. Cài AI service (Python)
 
 ```powershell
 py -3.12 -m venv services/ai-service/.venv
-services/ai-service/.venv/Scripts/python.exe -m pip install -e './services/ai-service[dev]'
+services/ai-service/.venv/Scripts/python.exe -m pip install --upgrade pip
+services/ai-service/.venv/Scripts/python.exe -m pip install -e './services/ai-service[dev,ml]'
 services/ai-service/.venv/Scripts/python.exe services/ai-service/scripts/generate_grpc.py
+```
+
+- `[dev]`: pytest. `[ml]`: scikit-learn, chỉ cần khi huấn luyện lại model engagement.
+- Thư viện chính: FastAPI, Uvicorn, SQLAlchemy async + asyncpg, Alembic, Pydantic, LangChain (`langchain-text-splitters`, `langchain-openai`), gRPC, Redis, pypdf, python-docx, OpenTelemetry.
+
+**Giới hạn số trang tài liệu hiệp hội (bắt buộc).** Company và AI cùng kiểm tra số trang của tài liệu AA tải lên. Đoạn dưới lấy đúng giá trị `AssociationKnowledge:MaxPages` của Company ghi sang AI, để hai bên không lệch nhau. Chạy lại mỗi khi đổi giá trị này trong Company:
+
+```powershell
+$knowledge = (Get-Content services/company-membership-service/src/BizConnect.CompanyMembership.API/appsettings.json -Raw | ConvertFrom-Json).AssociationKnowledge
+$aiConfigPath = Join-Path $infra 'ai.environment.json'
+$ai = Get-Content $aiConfigPath -Raw | ConvertFrom-Json
+$ai | Add-Member -Force NoteProperty AI_ASSOCIATION_DOCUMENT_MAX_PAGES ([string]$knowledge.MaxPages)
+$ai | ConvertTo-Json | Set-Content -LiteralPath $aiConfigPath -Encoding UTF8
+```
+
+**Tùy chọn của AI** (thêm vào `ai.environment.json` nếu muốn giống môi trường demo):
+
+| Biến | Giá trị | Tác dụng |
+|---|---|---|
+| `AI_CONTEXT_SPLITTER` | `langchain` | Chia tài liệu bằng LangChain `RecursiveCharacterTextSplitter` (mặc định `native`) |
+| `AI_CHAT_ENGINE` | `langchain` | Gọi model chat qua LangChain `ChatOpenAI` (mặc định `native`) |
+| `ENGAGEMENT_MODEL_FILE` | đường dẫn file model JSON | Bật dự đoán ML "không gia hạn" (Random Forest / Logistic Regression) |
+| `ENGAGEMENT_ALLOW_SYNTHETIC_MODEL` | `true` | Cho dùng model huấn luyện bằng dữ liệu mô phỏng (chỉ Development) |
+
+---
+
+## 7. Áp migration
+
+Cài công cụ EF Core (một lần; đã có thì bỏ qua):
+
+```powershell
 dotnet tool install dotnet-ef --tool-path .artifacts/ef-local --version 8.0.11
 ```
 
-Nếu tool đã tồn tại thì bỏ qua lệnh install. **Dừng các service trước khi áp migration.** Lệnh dưới cập nhật schema theo repo, không reset/drop DB; không cần tạo migration mới.
+**Dừng mọi service trước khi áp migration.** Lệnh dưới chỉ cập nhật schema theo repo, không xóa dữ liệu.
+
+Mỗi service cần đúng project khởi động (project có package `Microsoft.EntityFrameworkCore.Design`). Company và Notification có hai DbContext (bảng dùng chung và schema hiệp hội) nên phải chỉ rõ context của bảng dùng chung. Schema hiệp hội được cập nhật riêng ở [mục 8](#8-schema-riêng-theo-hiệp-hội).
 
 ```powershell
-foreach ($s in $services.GetEnumerator()) {
-    $base = "services/$($s.Key)-service/src/BizConnect.$($s.Value)"
-    $raw = dotnet user-secrets list --json --project "$base.API/BizConnect.$($s.Value).API.csproj" | Where-Object { $_ -notmatch '^\s*//' } | Out-String
-    if ($LASTEXITCODE -ne 0) { throw 'Không đọc được connection string.' }
+$efTargets = @{
+    'iam'                = @{ Startup = 'Infrastructure' }
+    'platform-tenant'    = @{ Startup = 'Infrastructure' }
+    'company-membership' = @{ Startup = 'API'; Context = 'CompanyMembershipDbContext' }
+    'community-event'    = @{ Startup = 'API' }
+    'b2b-networking'     = @{ Startup = 'Infrastructure' }
+    'billing-payment'    = @{ Startup = 'Infrastructure' }
+    'notification'       = @{ Startup = 'Infrastructure'; Context = 'NotificationDbContext' }
+    'insights-audit'     = @{ Startup = 'Infrastructure' }
+}
+foreach ($key in $services.Keys) {
+    $base = "services/$key-service/src/BizConnect.$($services[$key])"
+    $raw = dotnet user-secrets list --json --project "$base.API/BizConnect.$($services[$key]).API.csproj" | Where-Object { $_ -notmatch '^\s*//' } | Out-String
+    if ($LASTEXITCODE -ne 0) { throw "Không đọc được connection string của $key" }
     $env:ConnectionStrings__DefaultConnection = ($raw | ConvertFrom-Json).'ConnectionStrings:DefaultConnection'
     try {
-        & ./.artifacts/ef-local/dotnet-ef.exe database update --connection $env:ConnectionStrings__DefaultConnection --project "$base.Infrastructure" --startup-project "$base.API"
-        if ($LASTEXITCODE -ne 0) { throw "Migration lỗi: $($s.Key)" }
+        $target = $efTargets[$key]
+        $efArgs = @('database', 'update', '--connection', $env:ConnectionStrings__DefaultConnection,
+            '--project', "$base.Infrastructure", '--startup-project', "$base.$($target.Startup)")
+        if ($target.Context) { $efArgs += @('--context', $target.Context) }
+        & ./.artifacts/ef-local/dotnet-ef.exe @efArgs
+        if ($LASTEXITCODE -ne 0) { throw "Migration lỗi: $key" }
     } finally { Remove-Item Env:ConnectionStrings__DefaultConnection -ErrorAction SilentlyContinue; $raw = $null }
 }
+
+# Danh mục chỉ số của Insights
 dotnet run --project services/insights-audit-service/src/BizConnect.InsightsAudit.API --launch-profile https -- database-migrate
 if ($LASTEXITCODE -ne 0) { throw 'Chưa khởi tạo được danh mục chỉ số Insights.' }
-$aiConfig = Join-Path $env:LOCALAPPDATA 'BizConnect/DevelopmentInfrastructure/ai.environment.json'
-$cfg = Get-Content $aiConfig -Raw | ConvertFrom-Json
+
+# AI (Alembic, phần dùng chung)
+$cfg = Get-Content (Join-Path $infra 'ai.environment.json') -Raw | ConvertFrom-Json
 $env:ConnectionStrings__DefaultConnection = $cfg.ConnectionStrings__DefaultConnection
 Push-Location services/ai-service
-try {
-    & ./.venv/Scripts/python.exe -m alembic upgrade head
-    if ($LASTEXITCODE -ne 0) { throw 'Migration AI lỗi.' }
-} finally { Pop-Location; Remove-Item Env:ConnectionStrings__DefaultConnection -ErrorAction SilentlyContinue; $cfg = $null }
+try { & ./.venv/Scripts/python.exe -m alembic upgrade head; if ($LASTEXITCODE -ne 0) { throw 'Migration AI lỗi.' } }
+finally { Pop-Location; Remove-Item Env:ConnectionStrings__DefaultConnection -ErrorAction SilentlyContinue; $cfg = $null }
 ```
 
-**User DB riêng:** script bước 3 lấy login Platform để tạo URL AI. Sửa `ConnectionStrings__DefaultConnection` trong `ai.environment.json` thành `postgresql+asyncpg://ai_user:<PASSWORD_DA_URL_ENCODE>@127.0.0.1:5432/ai_db` trước khi migrate/chạy AI.
+Migration đã bao gồm RLS (policy `bizconnect_tenant_isolation`), mã hóa dữ liệu cá nhân và sổ đăng ký schema hiệp hội. Mỗi lần **pull code mới có migration**, chạy lại mục này, rồi chạy `upgrade` cho schema hiệp hội ở [mục 8](#8-schema-riêng-theo-hiệp-hội).
 
-## 4b. Schema riêng theo hiệp hội
+---
 
-Dữ liệu của mỗi hiệp hội nằm trong **schema riêng `t_<mã hiệp hội bỏ gạch>`** trong 4 DB: `community_event_db`, `company_membership_db`, `ai_db`, `notification_db`. Không tạo DB mới cho từng hiệp hội. Các DB còn lại (b2b, billing, platform, insights) dùng bảng chung có cột `tenant_id` và RLS; `iam_db` không chia theo hiệp hội.
+## 8. Schema riêng theo hiệp hội
 
-**Bước 3 đã bật sẵn chế độ này:** `TenantSchemas:Mode = Isolated` cho Community, Company, Notification; `AI_TENANT_SCHEMAS_MODE = Isolated` cho AI; Platform tin cậy và được bật quyền tạo schema (`PlatformIntegration:*Storage:Enabled`). Nếu máy bạn đã chạy bước 3 **trước khi** pull phần này, chạy lại bước 3 rồi restart toàn bộ service, kể cả AI. Giá trị `TenantSchemas:Mode` đã đặt sẵn trên máy (ví dụ `Shared`) được giữ nguyên.
+- Không tạo DB mới cho mỗi hiệp hội. Mỗi hiệp hội có **schema `t_<mã hiệp hội bỏ gạch>`** trong 4 DB: `community_event_db`, `company_membership_db`, `ai_db`, `notification_db`.
+- **Schema được tạo khi hiệp hội được kích hoạt**, không phải lúc gửi đơn. Luồng: đăng ký → SA duyệt → thanh toán gói nền tảng → Platform gọi `POST api/internal/tenant-storage/{tenantId}` tới 4 service → mỗi service tạo schema, chạy migration của schema và ghi **READY** → hiệp hội chuyển **ACTIVE** khi cả 4 nơi READY. Bước kích hoạt sau thanh toán cần RabbitMQ ([mục 9.2](#92-rabbitmq)).
+- Chế độ `Isolated` được bật ở [mục 5.1](#51-khóa-rsa-trust-giữa-service-schema-theo-hiệp-hội). Nếu máy đã đặt sẵn `TenantSchemas:Mode` khác thì giữ nguyên giá trị đó.
 
-**Schema được tạo khi nào:** không phải lúc gửi đơn đăng ký, mà khi hiệp hội được **kích hoạt** (SA duyệt → thanh toán gói nền tảng → Platform kích hoạt). Trước khi kích hoạt, Platform gọi `POST api/internal/tenant-storage/{tenantId}` tới 4 service; mỗi service tạo schema, chạy migration của schema và ghi trạng thái **READY**. Hiệp hội chỉ chuyển ACTIVE khi cả 4 nơi READY. Kích hoạt sau thanh toán cần RabbitMQ cho luồng Billing → Platform (mục 7).
+**Sau khi pull code có migration mới của schema hiệp hội** (`AssociationMigrations` ở Company/Community/Notification, `app/migrations_association` ở AI): dừng service rồi áp cho mọi hiệp hội đã READY:
 
-**Hiệp hội đã có từ trước (tạo khi còn chế độ `Shared`):** dữ liệu đang ở schema `public`. Sau khi bật `Isolated`, chuyển dữ liệu sang schema riêng bằng lệnh `cutover` của từng service. **Sao lưu DB trước**, chạy lúc không có người thao tác, xem trước bằng `--dry-run`. Lệnh chép dữ liệu, không xóa bản trong `public`.
+```powershell
+foreach ($s in @(@('company-membership','CompanyMembership'), @('community-event','CommunityEvent'), @('notification','Notification'))) {
+    dotnet run --project "services/$($s[0])-service/src/BizConnect.$($s[1]).API" --launch-profile https -- tenant-schemas upgrade
+    if ($LASTEXITCODE -ne 0) { throw "Cập nhật schema hiệp hội lỗi: $($s[0])" }
+}
+$cfg = Get-Content (Join-Path $infra 'ai.environment.json') -Raw | ConvertFrom-Json
+$cfg.PSObject.Properties | ForEach-Object { Set-Item "Env:$($_.Name)" ([string]$_.Value) }
+Push-Location services/ai-service
+try { ./.venv/Scripts/python.exe -m app.db.tenant_storage upgrade; if ($LASTEXITCODE -ne 0) { throw 'Cập nhật schema hiệp hội AI lỗi.' } }
+finally { Pop-Location; $cfg.PSObject.Properties | ForEach-Object { Remove-Item "Env:$($_.Name)" -ErrorAction SilentlyContinue }; $cfg = $null }
+```
+
+**Hiệp hội tạo khi còn chế độ `Shared`** (dữ liệu đang ở `public`): **sao lưu DB trước**, rồi chuyển dữ liệu sang schema riêng. Chạy thử `--dry-run` trước, lúc không có người thao tác:
 
 ```powershell
 foreach ($s in @(@('company-membership','CompanyMembership'), @('community-event','CommunityEvent'), @('notification','Notification'))) {
     $api = "services/$($s[0])-service/src/BizConnect.$($s[1]).API"
     dotnet run --project $api --launch-profile https -- tenant-schemas status
     dotnet run --project $api --launch-profile https -- tenant-schemas cutover --dry-run
-    # Kiểm tra kết quả dry-run rồi mới chạy thật:
-    # dotnet run --project $api --launch-profile https -- tenant-schemas cutover
+    # Kiểm tra kết quả rồi chạy thật: dotnet run --project $api --launch-profile https -- tenant-schemas cutover
 }
-# AI: nạp cấu hình AI rồi chạy cùng các lệnh (status | cutover [--dry-run] | upgrade).
-$cfg = Get-Content (Join-Path $env:LOCALAPPDATA 'BizConnect/DevelopmentInfrastructure/ai.environment.json') -Raw | ConvertFrom-Json
+# AI: status | cutover [--dry-run] | upgrade
+$cfg = Get-Content (Join-Path $infra 'ai.environment.json') -Raw | ConvertFrom-Json
 $cfg.PSObject.Properties | ForEach-Object { Set-Item "Env:$($_.Name)" ([string]$_.Value) }
 Push-Location services/ai-service
 try { ./.venv/Scripts/python.exe -m app.db.tenant_storage status; ./.venv/Scripts/python.exe -m app.db.tenant_storage cutover --dry-run }
 finally { Pop-Location; $cfg.PSObject.Properties | ForEach-Object { Remove-Item "Env:$($_.Name)" -ErrorAction SilentlyContinue }; $cfg = $null }
 ```
 
-`tenant-schemas upgrade` áp migration mới của schema hiệp hội cho mọi hiệp hội đã READY; chạy sau khi pull có migration mới trong `AssociationMigrations` (hoặc `app/migrations_association` của AI).
+**Kiểm tra:**
+- SA mở chi tiết hiệp hội → panel **"Lưu trữ dữ liệu"**: hiện "Dữ liệu của hiệp hội đã sẵn sàng." hoặc danh sách phần chưa sẵn sàng kèm nút **"Thử khởi tạo lại"**.
+- Hoặc truy vấn sổ đăng ký: `docker exec postgres-pgvector psql -U postgres -d company_membership_db -c "SELECT tenant_id, schema_name, status FROM public.membership_tenant_schemas;"` (các DB khác: `community_tenant_schemas`, `ai_tenant_schemas`, `notification_tenant_schemas`).
 
-**Kiểm tra:** SA mở chi tiết hiệp hội → panel **"Lưu trữ"** xem trạng thái từng service và bấm tạo lại nếu lỗi. Hoặc truy vấn sổ đăng ký, ví dụ trong `company_membership_db`:
+---
 
-```sql
-SELECT tenant_id, schema_name, status FROM public.membership_tenant_schemas;
--- community_event_db: community_tenant_schemas; ai_db: ai_tenant_schemas; notification_db: notification_tenant_schemas
-```
+## 9. Redis, RabbitMQ, giám sát
 
-Bảng không tồn tại: chưa áp migration bước 4. Bảng rỗng: đang `Shared` hoặc chưa có hiệp hội ACTIVE.
-
-## 5. Cấu hình bổ sung AI khi dùng matching/API key
-
-Bootstrap hiện **chưa tự tạo** signer B2B → AI và khóa mã hóa API key AI. Đoạn sau bổ sung trên máy local, giữ khóa cũ; không in secret. Chạy tại Backend root sau bước 4:
-
-<details>
-<summary>Mở lệnh thiết lập AI bổ sung (chạy một lần)</summary>
+### 9.1 Redis
 
 ```powershell
-@'
-import os, json, base64, subprocess, xml.etree.ElementTree as ET
-from pathlib import Path
-from cryptography.hazmat.primitives import serialization as ser
-from cryptography.hazmat.primitives.asymmetric import rsa
-root = Path(os.environ['LOCALAPPDATA'])/'BizConnect/DevelopmentInfrastructure'
-config = root/'ai.environment.json'; ai = json.loads(config.read_text(encoding='utf-8-sig'))
-project = Path('services/b2b-networking-service/src/BizConnect.B2BNetworking.API/BizConnect.B2BNetworking.API.csproj')
-secret_id = ET.parse(project).find('.//UserSecretsId').text
-secret_file = Path(os.environ['APPDATA'])/'Microsoft/UserSecrets'/secret_id/'secrets.json'
-existing = json.loads(secret_file.read_text(encoding='utf-8-sig')) if secret_file.exists() else {}
-private = root/'keys/b2b-ai.private.pem'; public = root/'keys/b2b-ai.public.pem'
-material = existing.get('AiServiceAuthentication:PrivateKeyPem')
-if material is None and private.exists(): material = private.read_text()
-if material is None and public.exists(): raise SystemExit('Thiếu private key cũ; không tự đổi khóa.')
-key = ser.load_pem_private_key(material.encode(), None) if material else rsa.generate_private_key(public_exponent=65537, key_size=2048)
-pub = key.public_key().public_bytes(ser.Encoding.PEM, ser.PublicFormat.SubjectPublicKeyInfo).decode()
-if public.exists() and public.read_text() != pub: raise SystemExit('Khóa cũ không khớp; kiểm tra trước khi tiếp tục.')
-pem = key.private_bytes(ser.Encoding.PEM, ser.PrivateFormat.PKCS8, ser.NoEncryption()).decode()
-if not private.exists(): private.write_text(pem)
-if not public.exists(): public.write_text(pub)
-kid = existing.get('AiServiceAuthentication:KeyId', 'b2b-ai-development-v1')
-ring = json.loads(ai['AI_IAM_TRUSTED_KEYS_JSON'])
-if any(x['kid'] == kid and Path(x['public_key_path']) != public for x in ring): raise SystemExit('Key ID trùng; không ghi đè trust.')
-if not any(x['kid'] == kid for x in ring): ring.append({'kid':kid, 'public_key_path':str(public)})
-ai['AI_IAM_TRUSTED_KEYS_JSON'] = json.dumps(ring)
-ai['AI_ALLOWED_SERVICE_SUBJECTS'] = ','.join(dict.fromkeys(ai['AI_ALLOWED_SERVICE_SUBJECTS'].split(',')+['b2b-networking-service']))
-if not ai.get('AI_CREDENTIAL_CURRENT_KEY_VERSION'):
-    if ai.get('AI_CREDENTIAL_KEYS_JSON'): raise SystemExit('Cần giữ version của encryption key cũ.')
-    ai['AI_CREDENTIAL_CURRENT_KEY_VERSION'] = 'development-v1'
-    ai['AI_CREDENTIAL_KEYS_JSON'] = json.dumps({'development-v1':base64.b64encode(os.urandom(32)).decode()})
-values = {'AiServiceAuthentication:Issuer':ai['AI_IAM_ISSUER'], 'AiServiceAuthentication:Audience':ai['AI_IAM_AUDIENCE'], 'AiServiceAuthentication:KeyId':kid, 'AiServiceAuthentication:PrivateKeyPem':pem, 'AiMatching:BaseUrl':'http://localhost:5901/', 'AiMatching:AllowedAuthority':'localhost:5901', 'AiMatching:AllowLocalHttp':'true'}
-subprocess.run(['dotnet','user-secrets','set','--project',str(project)],input=json.dumps(values),text=True,stdout=subprocess.DEVNULL,check=True)
-config.write_text(json.dumps(ai,indent=2))
-print('AI local configuration saved; no secrets printed.')
-'@ | services/ai-service/.venv/Scripts/python.exe -
+powershell -ExecutionPolicy Bypass -File .\deploy\local-dev\Configure-Redis.ps1 -SecretsFile (Join-Path $infra 'redis.secrets.env') -EnableSignalRBackplane
+# Cache trạng thái phiên đăng nhập (thu hồi token có hiệu lực ngay, giảm tải DB)
+dotnet user-secrets set 'Redis:Sessions:Enabled' 'true' --project (Api 'iam')
 ```
 
-</details>
+Script ghi `redis.environment.json`. `Start-Service.ps1` và `Start-Ai.ps1` tự nạp file này. PostgreSQL vẫn là nguồn dữ liệu chuẩn: Redis mất thì hệ thống chậm hơn chứ không sai.
 
-## 6. Tạo SA và chạy Backend
+### 9.2 RabbitMQ
 
-Tạo SA lần đầu theo [SUPER-ADMIN-BOOTSTRAP.md — bước 2](SUPER-ADMIN-BOOTSTRAP.md#2-tạo-super-admin-đầu-tiên). Bạn nhập email/mật khẩu tại terminal. Lần login đầu phải đổi mật khẩu và thiết lập MFA. **Không chạy seed để tạo SA.**
+Tạo user riêng cho từng service trên vhost `bizconnect`, rồi lưu cấu hình vào user-secrets. Mật khẩu không được in ra:
 
-Trong Visual Studio: mở từng `.sln`, chọn project API làm Startup Project, profile **https**, environment **Development**. Hoặc mỗi terminal chạy một lệnh:
+```powershell
+$brokerUsers = 'billing-payment', 'platform-tenant', 'company-membership', 'community-event', 'notification'
+foreach ($key in $brokerUsers) {
+    $user = "$key-service"; $password = New-Secret
+    docker exec rabbitmq rabbitmqctl add_user $user $password 2>$null | Out-Null
+    docker exec rabbitmq rabbitmqctl change_password $user $password | Out-Null
+    docker exec rabbitmq rabbitmqctl set_permissions -p bizconnect $user '.*' '.*' '.*' | Out-Null
+    $values = @{ 'RabbitMQ:Enabled'='true'; 'RabbitMQ:HostName'='localhost'; 'RabbitMQ:Port'='5672'
+                 'RabbitMQ:VirtualHost'='bizconnect'; 'RabbitMQ:UserName'=$user; 'RabbitMQ:Password'=$password; 'RabbitMQ:TlsEnabled'='false' }
+    switch ($key) {
+        'billing-payment'    { $values['Workers:Outbox:Enabled'] = 'true' }
+        'platform-tenant'    { $values['RabbitMQ:InboxEnabled'] = 'true'
+                               $values['RabbitMQ:InboxQueue'] = 'platform-tenant.billing-invoice.v1'
+                               $values['RabbitMQ:InboxDeadLetterQueue'] = 'platform-tenant.billing-invoice.v1.dlq'
+                               $values['RabbitMQ:Bindings:0:EventType'] = 'billing.invoice.status_changed.v1'
+                               $values['RabbitMQ:Bindings:0:ProducerService'] = 'billing-payment-service'
+                               $values['RabbitMQ:Bindings:0:AuthenticatedUser'] = 'billing-payment-service'
+                               $values['RabbitMQ:Bindings:0:PayloadVersion'] = '1' }
+        'company-membership' { $values['RabbitMQ:BillingPublisherUser'] = 'billing-payment-service' }
+    }
+    $values | ConvertTo-Json -Compress | dotnet user-secrets set --project (Api $key) | Out-Null
+    $password = $null
+}
+```
+
+- **Billing → Platform:** hiệp hội được kích hoạt sau khi thanh toán gói nền tảng. Thiếu bước này thì hiệp hội đã trả tiền vẫn không ACTIVE.
+- **Billing → Company:** sự kiện hóa đơn phí hội viên.
+- Thông báo qua broker (`NotificationBroker:Enabled`) đang **tắt mặc định**, thông báo đi qua Outbox/HTTP. Chỉ bật khi nhóm đã chốt N8.
+
+### 9.3 Giám sát (Prometheus + Grafana + OpenTelemetry)
+
+```powershell
+$grafanaPassword = Join-Path $infra 'grafana-admin.secret'
+if (!(Test-Path $grafanaPassword)) { Set-Content -LiteralPath $grafanaPassword -Value (New-Secret) -NoNewline -Encoding ASCII }
+$env:GRAFANA_PASSWORD_FILE = $grafanaPassword
+docker compose -p bizconnect-observability -f deploy/docker-compose.observability.yml up -d
+Remove-Item Env:GRAFANA_PASSWORD_FILE
+
+# Các service .NET gửi số liệu (Start-Service.ps1 tự nạp file này)
+@{ Observability__Enabled = 'true'; Observability__MetricsEndpoint = 'http://127.0.0.1:9090/api/v1/otlp/v1/metrics' } |
+    ConvertTo-Json | Set-Content -LiteralPath (Join-Path $infra 'observability.environment.json') -Encoding UTF8
+
+# AI gửi số liệu
+$ai = Get-Content (Join-Path $infra 'ai.environment.json') -Raw | ConvertFrom-Json
+$ai | Add-Member -Force NoteProperty BIZCONNECT_OBSERVABILITY_ENABLED 'true'
+$ai | Add-Member -Force NoteProperty BIZCONNECT_METRICS_ENDPOINT 'http://127.0.0.1:9090/api/v1/otlp/v1/metrics'
+$ai | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $infra 'ai.environment.json') -Encoding UTF8
+
+# Platform đọc Prometheus cho trang "Sức khỏe hệ thống" của SA
+$health = @{ 'Observability:PrometheusBaseUrl' = 'http://127.0.0.1:9090/' }
+$names = 'gateway','iam-service','platform-tenant-service','company-membership-service','community-event-service',
+         'b2b-networking-service','billing-payment-service','notification-service','insights-audit-service','ai-service'
+for ($i = 0; $i -lt $names.Count; $i++) { $health["Observability:Services:$i"] = $names[$i] }
+$health | ConvertTo-Json -Compress | dotnet user-secrets set --project (Api 'platform-tenant') | Out-Null
+```
+
+- Prometheus: http://127.0.0.1:9090. Grafana: http://127.0.0.1:3000, user `admin`, mật khẩu trong `grafana-admin.secret`.
+- Trang SA: `/admin/system-health`, menu "Báo cáo & nhật ký" → "Sức khỏe hệ thống". Trang có biểu đồ P95 và tỷ lệ lỗi theo 1 giờ / 24 giờ / 7 ngày.
+
+---
+
+## 10. Tạo Super Admin
+
+Chạy **sau khi đã áp migration**. Bạn nhập email, tên và mật khẩu tạm (nhập ẩn). Mật khẩu cần 10–128 ký tự, có chữ hoa, chữ thường, chữ số và ký tự đặc biệt:
+
+```powershell
+$iamApiProject = Api 'iam'
+$operatorEmail = Read-Host 'Email Super Admin'
+$operatorName = Read-Host 'Tên hiển thị'
+$operatorPassword = Read-Host 'Mật khẩu tạm mạnh, duy nhất' -AsSecureString
+$previousAspnetEnvironment = $env:ASPNETCORE_ENVIRONMENT; $previousDotnetEnvironment = $env:DOTNET_ENVIRONMENT
+try {
+    @{ 'BootstrapSuperAdmin:Enabled' = 'true'; 'BootstrapSuperAdmin:Email' = $operatorEmail
+       'BootstrapSuperAdmin:DisplayName' = $operatorName
+       'BootstrapSuperAdmin:InitialPassword' = [System.Net.NetworkCredential]::new('', $operatorPassword).Password
+    } | ConvertTo-Json -Compress | dotnet user-secrets set --project $iamApiProject
+    if ($LASTEXITCODE -ne 0) { throw 'Không lưu được bootstrap secrets.' }
+    $env:ASPNETCORE_ENVIRONMENT = 'Development'; $env:DOTNET_ENVIRONMENT = 'Development'
+    dotnet run --project $iamApiProject -c Release --no-launch-profile -- --bootstrap-super-admin
+    if ($LASTEXITCODE -ne 0) { throw 'Bootstrap chưa thành công.' }
+} finally {
+    $operatorPassword.Dispose()
+    dotnet user-secrets set 'BootstrapSuperAdmin:Enabled' 'false' --project $iamApiProject
+    'InitialPassword','Email','DisplayName' | ForEach-Object { dotnet user-secrets remove "BootstrapSuperAdmin:$_" --project $iamApiProject }
+    $env:ASPNETCORE_ENVIRONMENT = $previousAspnetEnvironment; $env:DOTNET_ENVIRONMENT = $previousDotnetEnvironment
+}
+```
+
+Thành công sẽ in `SUPER_ADMIN created...`. Lần đăng nhập đầu, hệ thống bắt đổi mật khẩu và thiết lập **MFA**. Nếu báo `SUPER_ADMIN already exists` thì dùng tài khoản đã có; **không xóa DB để chạy lại**. Không dùng seed để tạo SA.
+
+---
+
+## 11. Chạy Backend
+
+Mỗi service chạy trong **một cửa sổ PowerShell riêng**. Chạy **IAM trước**, rồi các service nghiệp vụ và AI, **Gateway sau cùng**:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\deploy\local-dev\Start-Service.ps1 -Service IAM
-# Đổi IAM thành PlatformTenant, CompanyMembership, CommunityEvent, B2BNetworking,
-# BillingPayment, Notification, InsightsAudit, Gateway để chạy các service còn lại.
+powershell -ExecutionPolicy Bypass -File .\deploy\local-dev\Start-Service.ps1 -Service PlatformTenant
+powershell -ExecutionPolicy Bypass -File .\deploy\local-dev\Start-Service.ps1 -Service CompanyMembership
+powershell -ExecutionPolicy Bypass -File .\deploy\local-dev\Start-Service.ps1 -Service CommunityEvent
+powershell -ExecutionPolicy Bypass -File .\deploy\local-dev\Start-Service.ps1 -Service B2BNetworking
+powershell -ExecutionPolicy Bypass -File .\deploy\local-dev\Start-Service.ps1 -Service BillingPayment
+powershell -ExecutionPolicy Bypass -File .\deploy\local-dev\Start-Service.ps1 -Service Notification
+powershell -ExecutionPolicy Bypass -File .\deploy\local-dev\Start-Service.ps1 -Service InsightsAudit
 powershell -ExecutionPolicy Bypass -File .\deploy\local-dev\Start-Ai.ps1
+powershell -ExecutionPolicy Bypass -File .\deploy\local-dev\Start-Service.ps1 -Service Gateway
 ```
 
-Chạy IAM trước, tiếp theo các service nghiệp vụ/AI, rồi Gateway. **Không chạy thêm instance bằng terminal khi service đó đã chạy trong VS.**
+- `Start-Service.ps1` chạy với môi trường Development, đúng cổng chuẩn, và tự nạp cấu hình Redis và giám sát. `Start-Ai.ps1` nạp `ai.environment.json` và Redis.
+- Dùng Visual Studio cũng được: chọn project `*.API` làm Startup Project, profile **https**. Không chạy cùng một service ở cả VS và terminal.
+- Swagger từng service: `https://localhost:<cổng>/swagger`. Frontend web gọi qua Gateway `https://localhost:5000` (HTTP `5001` cho mobile emulator: `http://10.0.2.2:5001`).
 
-| Service | HTTPS | HTTP | Database |
-|---|---:|---:|---|
-| Gateway | 5000 | 5001 | — |
-| IAM | 5100 | 5101 | iam_db |
-| PlatformTenant | 5200 | 5201 | platform_tenant_db |
-| CompanyMembership | 5300 | 5301 | company_membership_db |
-| CommunityEvent | 5400 | 5401 | community_event_db |
-| B2BNetworking | 5500 | 5501 | b2b_networking_db |
-| BillingPayment | 5600 | 5601 | billing_payment_db |
-| Notification | 5700 | 5701 | notification_db |
-| InsightsAudit | 5800 | 5801 | insights_audit_db |
-| AI | gRPC 5900, HTTP Development | API 5901 | ai_db |
+**Kiểm tra sẵn sàng:**
 
-## 7. Thiết lập nghiệp vụ và lỗi thường gặp
+```powershell
+foreach ($p in 5100,5200,5300,5400,5500,5600,5700,5800,5000) { "{0} -> {1}" -f $p, (curl.exe -sk -o NUL -w '%{http_code}' "https://localhost:$p/health/ready") }
+"AI -> " + (curl.exe -s -o NUL -w '%{http_code}' http://localhost:5901/health/ready)
+```
 
-- **Email:** SA cấu hình SMTP global, kích hoạt SMTP và mẫu/phiên bản email cần dùng. Khóa encryption có rồi không có nghĩa SMTP đã được cấu hình.
-- **AI:** SA thêm provider/model, kiểm tra kết nối và gán vào gói. Ollama local thường dùng `http://localhost:11434/v1`; Docker phải publish port 11434.
-- **Thanh toán:** cấu hình kênh/tài khoản nhận tiền tương ứng; không có cấu hình thì chưa thực hiện được thanh toán thật.
-- **RabbitMQ:** không bắt buộc để khởi động mặc định. Muốn luồng Billing phát event → Company nhận event hoạt động đầy đủ, cấu hình section `RabbitMQ` ở hai service, tài khoản riêng/vhost, `Company: RabbitMQ:BillingPublisherUser` đúng user của Billing, và bật `Billing: Workers:Outbox:Enabled`. Không dùng `guest`.
+Tất cả phải trả **200**. Chỉ `/health` trả 200 thì chưa đủ để khẳng định DB đã sẵn sàng.
 
-| Lỗi | Cách xử lý |
+---
+
+## 12. Cấu hình nghiệp vụ sau khi chạy
+
+Đăng nhập web bằng tài khoản SA rồi cấu hình:
+
+1. **AI** (làm đủ 4 bước, thiếu bước nào thì chức năng AI tương ứng chưa chạy):
+   1. **Quản trị AI → Nhà cung cấp và mô hình:** thêm provider Ollama với base URL `http://localhost:11434/v1`, thêm model chat `qwen2.5:3b` (context 8192) và model embedding `nomic-embed-text`, bấm kiểm tra kết nối.
+   2. **Quản trị AI → Chính sách AI:** nhập và **lưu lần đầu**. Chính sách gồm độ dài tối đa của câu hỏi, đoạn tài liệu và lịch sử hội thoại (ký tự); giới hạn độ dài câu trả lời (token gửi cho model); tần suất matching; số yêu cầu chạy cùng lúc vào model. Hệ thống không có giá trị mặc định: chưa lưu thì AI báo `AI_USAGE_POLICY_NOT_CONFIGURED`.
+   3. **Gói nền tảng:** bật "Trợ lý AI", chọn model, nhập hai ô "Lượt hỏi AI tư vấn mỗi hội viên/tháng" và "Lượt AI giải thích của hiệp hội/tháng". `0` là tắt phần đó.
+   4. **AA** đặt lượt hỏi AI trong gói hội viên (không vượt mức gói nền tảng). Doanh nghiệp chỉ dùng được trợ lý AI khi có kỳ gói hội viên đã thanh toán còn hiệu lực. Lượt tính theo tháng dương lịch, giờ Việt Nam.
+2. **Email (SMTP)**: Thông báo → Cấu hình email. Nhập SMTP (ví dụ Gmail + App Password), kiểm tra, kích hoạt, và kích hoạt các mẫu email cần dùng.
+3. **Thanh toán PayOS**: Tài chính → Kênh thanh toán. Nhập thông tin PayOS của nền tảng; AA nhập tài khoản nhận tiền của hiệp hội. Để PayOS gọi webhook về máy local:
+
+   ```powershell
+   & "C:\Program Files (x86)\cloudflared\cloudflared.exe" tunnel --url http://localhost:5001
+   # Lấy URL https://<tên>.trycloudflare.com rồi đặt:
+   dotnet user-secrets set "PayOS:WebhookUrl" "https://<tên>.trycloudflare.com/billing-payment/api/billing/payos/webhook" --project (Api 'billing-payment')
+   ```
+
+   Khi không cần PayOS thật, có thể dùng bộ giả lập webhook có ký trong `deploy/local-dev/webhook-simulator`.
+4. **Push FCM (mobile)**: đặt file khóa Firebase Admin tại `%LOCALAPPDATA%\BizConnect\Firebase\firebase-admin.json`, rồi:
+
+   ```powershell
+   $firebaseRoot = Join-Path $env:LOCALAPPDATA 'BizConnect\Firebase'
+   $credentialPath = Join-Path $firebaseRoot 'firebase-admin.json'
+   $pushKeysPath = Join-Path $firebaseRoot 'notification-push-keys'; New-Item -ItemType Directory -Force $pushKeysPath | Out-Null
+   [Environment]::SetEnvironmentVariable('GOOGLE_APPLICATION_CREDENTIALS', $credentialPath, 'User')
+   @{ 'Push:Fcm:Enabled' = 'true'; 'Push:Fcm:ProjectId' = (Get-Content $credentialPath -Raw | ConvertFrom-Json).project_id
+      'Push:Fcm:DataProtectionKeysPath' = $pushKeysPath } | ConvertTo-Json -Compress | dotnet user-secrets set --project (Api 'notification')
+   ```
+
+   Sau đó restart Notification. SA vào Thông báo → Cấu hình Firebase để kiểm tra.
+
+---
+
+## 13. Dữ liệu mẫu (seed)
+
+Tùy chọn. Chạy sau khi đã áp migration ở cả 9 DB và đã cài Python ở mục 6. Chi tiết ở [CHAY-SEED-LOCAL.md](CHAY-SEED-LOCAL.md).
+
+```powershell
+$env:BIZCONNECT_ENVIRONMENT = 'Development'
+$env:BIZCONNECT_LOCAL_PG_PASSWORD = $secret.POSTGRES_PASSWORD
+try {
+    & .\services\ai-service\.venv\Scripts\python.exe .\tools\development\seed_local_complete.py --apply
+    & .\services\ai-service\.venv\Scripts\python.exe .\tools\development\inspect_local_seed.py
+} finally { Remove-Item Env:BIZCONNECT_LOCAL_PG_PASSWORD -ErrorAction SilentlyContinue }
+```
+
+- Thấy `APPLIED` là xong. Bỏ `--apply` thì chỉ chạy thử rồi rollback.
+- Tài khoản mẫu mới tạo dùng mật khẩu `TestPass123!`. **Chỉ dùng ở local.**
+- Seed ghi đúng schema của từng hiệp hội đã READY. Không gửi email và không gọi PayOS hay AI thật.
+
+---
+
+## 14. Tùy chọn
+
+- **Subdomain hiệp hội:** web dev đã hỗ trợ sẵn `http://<subdomain>.localhost:5173` (ví dụ `http://123.localhost:5173`). Muốn đi qua Traefik giống production (cổng 8088, blue-green), làm theo `deploy/traefik/README.md`.
+- **Backup:** `deploy/backup/RUNBOOK.md`. Dump từng DB: `python deploy/backup/backup.py dump-all --config <file-ngoài-repo>`; dump riêng một schema hiệp hội: `dump-schema --database <db> --schema t_<id>`.
+- **Test tải (k6):** script trong `tests/load`, chạy bằng container k6 dùng xong tự xóa (`docker run --rm`). Mục tiêu P95 API nghiệp vụ dưới 500 ms.
+- **Kiểm tra cô lập hai hiệp hội:** `BIZCONNECT_ENVIRONMENT=Development services/ai-service/.venv/Scripts/python.exe tools/development/g2_cross_tenant_check.py --tenant-a <id> --tenant-b <id>` và `tools/development/g4_isolation_audit.py`.
+
+---
+
+## 15. Kiểm tra và lỗi thường gặp
+
+| Lỗi | Nguyên nhân và cách xử lý |
 |---|---|
-| RSA/public key thiếu, MFA/SMTP encryption unavailable | Chạy lại bước 3, đúng Development, rồi restart service. Không xóa khóa cũ. |
-| `password authentication failed` | Sai login DB/user-secrets trên máy này; kiểm tra bước 2. |
-| `relation ... does not exist` | Áp migration bước 4 vào đúng DB. |
-| `address already in use` | Stop instance cũ của đúng service; không đổi port ngẫu nhiên. |
-| AI admin 503 / matching chưa cấu hình | AI đã chạy bằng `Start-Ai.ps1`, migration đã áp; matching cần bước 5. |
-| Service chạy nhưng dependency 503 | Kiểm tra service đích đã chạy, HTTPS certificate và host/port ở bảng trên. |
-| Tạo hiệp hội mới nhưng không có schema `t_...` | Hiệp hội chưa ACTIVE (chờ SA duyệt/thanh toán), hoặc máy còn chế độ `Shared`; xem mục 4b, chạy lại bước 3 và restart. |
-| `503 TENANT_STORAGE_UNAVAILABLE` sau khi bật `Isolated` | Hiệp hội cũ chưa chuyển dữ liệu; chạy `tenant-schemas cutover` (mục 4b) hoặc bấm tạo lại ở panel "Lưu trữ". |
+| `password authentication failed` | Sai user hoặc mật khẩu DB trong user-secrets. Làm lại mục 4 với đúng file `infrastructure.secrets.env`. |
+| `relation ... does not exist` | Chưa áp migration vào đúng DB. Làm lại mục 7 (và `upgrade` ở mục 8 nếu là bảng của schema hiệp hội). |
+| `Your startup project ... doesn't reference Microsoft.EntityFrameworkCore.Design` / `More than one DbContext was found` | Gọi `dotnet-ef` sai project khởi động hoặc thiếu `--context`. Dùng đúng bảng `$efTargets` ở mục 7. |
+| `extension "vector" is not available` / AI migration lỗi | Không dùng image `pgvector/pgvector:pg18`, hoặc chưa `CREATE EXTENSION vector` trong `ai_db` (mục 3.2). |
+| RSA/public key thiếu, MFA/SMTP encryption unavailable | Chạy lại mục 5.1 ở môi trường Development rồi restart service. Không xóa khóa cũ. |
+| Dữ liệu SĐT/email/mã số thuế không đọc được sau restart | Thiếu khóa `PersonalData:*` (mục 5.2), nên service đã dùng khóa tạm. |
+| `address already in use` | Đang có instance khác chạy cùng service. Dừng instance cũ, không đổi cổng. |
+| Thanh toán gói xong mà hiệp hội không ACTIVE | RabbitMQ hoặc cấu hình Billing → Platform chưa có (mục 9.2). Kiểm tra `Workers:Outbox:Enabled` của Billing. |
+| Hiệp hội mới không có schema `t_...` | Hiệp hội chưa ACTIVE, hoặc máy đang chế độ `Shared` (mục 8, chạy lại 5.1). |
+| `503 TENANT_STORAGE_UNAVAILABLE` | Hiệp hội cũ chưa chuyển dữ liệu: chạy `tenant-schemas cutover` (mục 8), hoặc bấm "Thử khởi tạo lại" ở panel "Lưu trữ dữ liệu". |
+| `AI_USAGE_POLICY_NOT_CONFIGURED` | SA chưa lưu Chính sách AI (mục 12, bước 1.2). |
+| Trợ lý AI trả `MEMBERSHIP_NOT_ACTIVE` | Doanh nghiệp chưa có kỳ gói hội viên đã thanh toán còn hiệu lực. |
+| Trợ lý AI trả `MEMBERSHIP_BENEFIT_LIMIT_REACHED` / `MEMBERSHIP_BENEFIT_NOT_INCLUDED` | Hết lượt hỏi của tháng, hoặc gói hội viên / gói nền tảng đặt lượt hỏi AI bằng 0. Lượt đặt lại vào ngày 1 hằng tháng. |
+| `AI_QUESTION_TOO_LONG` | Câu hỏi dài hơn giới hạn ký tự trong Chính sách AI. Viết ngắn hơn hoặc SA điều chỉnh chính sách. |
+| `AI_RATE_LIMITED` / `AI_BUSY` | Vượt tần suất matching hoặc số yêu cầu chạy cùng lúc trong Chính sách AI. Thử lại sau ít phút. |
+| AA tải tài liệu bị từ chối vì quá số trang dù trong giới hạn của Company | AI đang dùng giới hạn khác Company. Chạy lại đoạn "Giới hạn số trang tài liệu hiệp hội" ở mục 6 rồi restart AI. |
+| AI 503 / matching chưa cấu hình | AI chưa chạy bằng `Start-Ai.ps1`, chưa áp Alembic (mục 7), hoặc chưa chạy lại mục 5.1 sau khi pull. |
+| AI trả lời rất chậm | Ollama đang chạy CPU, hoặc có 2 container Ollama tranh cổng 11434. Chỉ giữ container GPU. |
+| Mọi service đột ngột lỗi DB | Docker Desktop đã tắt: mở lại Docker và kiểm tra `docker ps`. |
+| Service chạy nhưng dependency trả 503 | Service đích chưa chạy, chưa tin cậy chứng chỉ HTTPS, hoặc sai cổng (xem bảng mục 0). |
 
-Kiểm tra `/health/ready` trên từng service (AI: `http://localhost:5901/health/ready`). `200` xác nhận readiness theo các dependency được service kiểm tra, không thay cho test toàn bộ luồng nghiệp vụ. Chỉ dùng `/health` chưa đủ xác nhận DB sẵn sàng.
+**Lệnh hữu ích**
+
+```powershell
+docker ps --format "table {{.Names}}\t{{.Status}}"                     # trạng thái container
+docker exec postgres-pgvector psql -U postgres -Atc "SELECT datname FROM pg_database"  # danh sách DB
+dotnet user-secrets list --project (Api 'company-membership') | Select-String -NotMatch 'Password|Pem|Key|Credential'  # xem cấu hình, ẩn bí mật
+```

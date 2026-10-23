@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories;
 
-public sealed class SubscriptionRepository(PlatformTenantDbContext db, ISubscriptionInvoiceCancellation? cancellation = null, ILogger<SubscriptionRepository>? logger = null) : ISubscriptionRepository
+public sealed class SubscriptionRepository(PlatformTenantDbContext db, ISubscriptionInvoiceCancellation? cancellation = null, ILogger<SubscriptionRepository>? logger = null, ITenantLiveUsageReader? liveUsage = null) : ISubscriptionRepository
 {
     public async Task<PagedResponse<SubscriptionResponse>> GetPageAsync(Guid tenantId, int page, int pageSize, DateTimeOffset now, CancellationToken ct)
     {
@@ -208,17 +208,15 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db, ISubscrip
 
     private async Task<IReadOnlyList<QuotaChangeWarning>> GetWarningsAsync(Guid tenantId, PlanVersion target, CancellationToken ct)
     {
-        var usageQuery = db.TenantUsageSnapshots.AsNoTracking().Where(s => s.TenantId == tenantId);
-        if (db.Database.IsNpgsql())
-            usageQuery = usageQuery.Where(s => !db.TenantUsageSnapshots.Any(newer =>
-                newer.TenantId == tenantId && newer.QuotaId == s.QuotaId && newer.CapturedAt > s.CapturedAt));
-        var rows = await usageQuery.ToArrayAsync(ct);
+        if (liveUsage is null) throw new InvalidOperationException("Live usage reader must be configured.");
+        var company = await liveUsage.ReadAsync(tenantId, ct);
         var warnings = new List<QuotaChangeWarning>();
-        foreach (var latest in rows.GroupBy(s => s.QuotaId).Select(g => g.OrderByDescending(s => s.CapturedAt).First()))
+        foreach (var quota in target.Quotas)
         {
-            var limit = target.Quotas.SingleOrDefault(q => q.QuotaId == latest.QuotaId)?.LimitValue;
-            if (limit.HasValue && latest.UsageValue > limit.Value)
-                warnings.Add(new(latest.QuotaId, latest.UsageValue, limit.Value, "USAGE_EXCEEDS_TARGET_QUOTA"));
+            var code = await db.QuotaDefinitions.Where(q => q.QuotaId == quota.QuotaId).Select(q => q.Code).SingleAsync(ct);
+            decimal? used = code == "ACTIVE_MEMBERS" ? company.ActiveMembers + company.ReservedMembers : null;
+            if (code == "AI_ANALYSES_PER_MONTH") used = (await liveUsage.AnalysesAsync(tenantId, ct)).AnalysesUsed;
+            if (used > quota.LimitValue) warnings.Add(new(quota.QuotaId, used.Value, quota.LimitValue, "USAGE_EXCEEDS_TARGET_QUOTA"));
         }
         return warnings;
     }

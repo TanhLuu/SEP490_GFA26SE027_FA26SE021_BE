@@ -13,8 +13,7 @@ public static class EngagementMembershipFacts
     public static bool Overlaps(MembershipPackageSubscription term,DateTimeOffset start,DateTimeOffset end) =>
         term.Status == "PAID" && term.StartsAt < end && term.EndsAt > start;
 
-    public static bool Includes(MembershipBenefitDefinition definition,MembershipPackageVersionBenefit? offer) =>
-        (offer?.Included ?? definition.DefaultWhenUnset == BenefitDefaultWhenUnset.UNLIMITED) && offer?.LimitValue != 0;
+    public static bool Includes(MembershipPackageVersion version) => version.MaxOpenBusinessNeeds != 0;
 
     public static MembershipRenewal Renewal(IReadOnlyList<MembershipPackageSubscription> terms,DateTimeOffset now,int horizonDays)
     {

@@ -48,6 +48,7 @@ public static class ServiceCapabilityCatalog
         var codes = new HashSet<string>(StringComparer.Ordinal);
         var features = new List<CatalogCapability>();
         var quotas = new List<CatalogCapability>();
+        var pendingQuotas = new List<CatalogCapability>();
         foreach (var manifest in manifests)
         {
             if (manifest is null || manifest.SchemaVersion != 1 || !Owners.Contains(manifest.ServiceCode, StringComparer.Ordinal)
@@ -66,11 +67,17 @@ public static class ServiceCapabilityCatalog
             foreach (var quota in manifest.Quotas)
             {
                 Validate(quota, codes);
-                if (quota.IsCore || string.IsNullOrWhiteSpace(quota.Unit) || quota.FeatureCode is null
-                    || !ownedFeatures.TryGetValue(quota.FeatureCode, out var feature) || feature.Consumer != quota.Consumer)
+                if (quota.IsCore || string.IsNullOrWhiteSpace(quota.Unit) || quota.FeatureCode is null)
                     throw new InvalidOperationException("A quota must belong to a feature in its owning service manifest.");
-                quotas.Add(quota);
+                pendingQuotas.Add(quota);
             }
+        }
+        foreach (var quota in pendingQuotas)
+        {
+            // A capability may be enforced by several services; each owns its own quota.
+            if (!features.Any(feature => feature.Code == quota.FeatureCode))
+                throw new InvalidOperationException("A quota must reference an implemented feature.");
+            quotas.Add(quota);
         }
         if (!owners.SetEquals(Owners))
             throw new InvalidOperationException("The service package capability catalog is incomplete.");

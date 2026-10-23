@@ -28,9 +28,7 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
         foreach(var definition in ReportingCatalog.Definitions){
             var id=ReportingRules.StableId("metric:"+definition.Code);
             if(!await db.MetricDefinitions.AnyAsync(x=>x.MetricDefinitionId==id,ct))
-                db.MetricDefinitions.Add(new(){MetricDefinitionId=id,Code=definition.Code,Name=definition.Code,
-                    Domain=definition.Family switch{"EVENT_AND_COMMUNICATION"=>"EVENT","TRADE_PROMOTION"=>"NETWORKING",_=>definition.Family},
-                    Unit=definition.Unit,Description=definition.Semantics,Status="ACTIVE"});
+                db.MetricDefinitions.Add(new(){MetricDefinitionId=id,Code=definition.Code,Unit=definition.Unit,Description=definition.Semantics});
         }
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
     }
@@ -77,7 +75,7 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
         if(!await db.MetricDefinitions.AnyAsync(x=>x.MetricDefinitionId==metricId,ct)){
             // Different dimensions can race while registering the shared definition.
             await LockAsync("definition:"+metricId,ct);
-            if(!await db.MetricDefinitions.AnyAsync(x=>x.MetricDefinitionId==metricId,ct))db.MetricDefinitions.Add(new(){MetricDefinitionId=metricId,Code=value.Code,Name=value.Code,Domain=definition.Family switch{"EVENT_AND_COMMUNICATION"=>"EVENT","TRADE_PROMOTION"=>"NETWORKING",_=>definition.Family},Unit=definition.Unit,Description=definition.Semantics,Status="ACTIVE"});
+            if(!await db.MetricDefinitions.AnyAsync(x=>x.MetricDefinitionId==metricId,ct))db.MetricDefinitions.Add(new(){MetricDefinitionId=metricId,Code=value.Code,Unit=definition.Unit,Description=definition.Semantics});
         }
         if(row is null){row=new(){MetricSnapshotId=snapshotId,MetricDefinitionId=metricId,TenantId=value.TenantId,DimensionType=value.DimensionType,DimensionId=value.DimensionId,PeriodStart=value.PeriodStart,PeriodEnd=value.PeriodEnd};db.MetricSnapshots.Add(row);}
         row.NumericValue=value.Value;row.DimensionLabel=value.DimensionLabel;row.CapturedAt=value.CapturedAt;
@@ -153,10 +151,9 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
     }
     public async Task<PageResult<AuditEvent>> SearchAsync(Guid? tenant,AuditFilter f,CancellationToken ct)
     {var query=AuditQuery(tenant,f);return new(await query.Skip((f.Page-1)*f.Size).Take(f.Size).ToArrayAsync(ct),f.Page,f.Size,await query.CountAsync(ct));}
-    public async Task<ReportResult> ReportAsync(Guid? tenant,string code,PeriodFilter period,CancellationToken ct)
+    public async Task<ReportResult> ReportAsync(Guid tenant,string code,PeriodFilter period,CancellationToken ct)
     {
         if(code=="ENGAGEMENT"){
-            ReportingRules.Require(tenant is not null,"TENANT_SCOPE_REQUIRED");
             var risks=await db.EngagementRisks.AsNoTracking().Where(x=>x.TenantId==tenant).OrderBy(x=>x.CompanyId).Take(5001).ToArrayAsync(ct);
             ReportingRules.Require(risks.Length<=5000,"REPORT_LIMIT_EXCEEDED",413);
             var rows=risks.Where(x=>x.Score!=null && x.SourceCalculatedAt>=period.Start&&x.SourceCalculatedAt<period.End).Select(x=>new MetricRow("ENGAGEMENT_SCORE","SCORE_0_100","LATEST_AI_CALCULATION_NOT_PERIOD_SUM","COMPANY",x.CompanyId,x.RiskLevel,x.Score!.Value,period.Start,period.End,x.SourceCalculatedAt)).ToArray();
@@ -164,41 +161,19 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
             return new(code,tenant,period,rows,[],rows.Length==0?"NOT_AVAILABLE":"LATEST_AI_PROJECTION");
         }
         var codes=ReportingCatalog.Definitions.Where(x=>x.Family==code).Select(x=>x.Code).ToArray();
-        if (tenant is null && code is "MEMBERSHIP" or "EVENT_AND_COMMUNICATION" or "TRADE_PROMOTION") {
-            var raw = await (from snapshot in db.MetricSnapshots.AsNoTracking()
-                join definition in db.MetricDefinitions.AsNoTracking() on snapshot.MetricDefinitionId equals definition.MetricDefinitionId
-                where snapshot.TenantId != null && snapshot.DimensionType == "NONE" && codes.Contains(definition.Code)
-                    && snapshot.PeriodStart >= period.Start && snapshot.PeriodEnd <= period.End
-                    && (definition.Description != "CURRENT_STATE_AT_CAPTURE" || snapshot.CapturedAt < period.End)
-                    && (snapshot.DimensionLabel == null || !snapshot.DimensionLabel.StartsWith("LOCAL DEMO -"))
-                select new TenantMetric(snapshot.TenantId.GetValueOrDefault(), new MetricRow(definition.Code, definition.Unit,
-                    definition.Description!, snapshot.DimensionType, snapshot.DimensionId, snapshot.DimensionLabel,
-                    snapshot.NumericValue, snapshot.PeriodStart, snapshot.PeriodEnd, snapshot.CapturedAt)))
-                .Take(5001).ToArrayAsync(ct);
-            ReportingRules.Require(raw.Length <= 5000, "REPORT_LIMIT_EXCEEDED", 413);
-            var aggregate = PlatformAggregation.Sum(raw, period);
-            // Do not compare different tenant cohorts as if coverage were identical.
-            return new(code, null, period, aggregate, [], aggregate.Count == 0 ? "NOT_AVAILABLE" : "OBSERVED_DATA",
-                "SYNCED_TENANTS", raw.Select(x => x.TenantId).Distinct().Count(),
-                PlatformAggregation.Breakdown(raw), PlatformAggregation.Trend(raw));
-        }
-
-        IReadOnlyList<MetricRow> currentSnapshots = [];
         async Task<IReadOnlyList<MetricRow>> Read(PeriodFilter p) {
             var rows=await (from s in db.MetricSnapshots.AsNoTracking() join d in db.MetricDefinitions.AsNoTracking() on s.MetricDefinitionId equals d.MetricDefinitionId
-                where s.TenantId==tenant && (s.DimensionLabel==null || !s.DimensionLabel.StartsWith("LOCAL DEMO -")) && codes.Contains(d.Code) && s.PeriodStart>=p.Start && s.PeriodEnd<=p.End && (d.Description!="CURRENT_STATE_AT_CAPTURE" || s.CapturedAt<p.End)
+                where s.TenantId==tenant && (s.DimensionLabel==null || !s.DimensionLabel.StartsWith("LOCAL DEMO -")) && codes.Contains(d.Code) && s.PeriodStart>=p.Start && s.PeriodEnd<=p.End && s.PeriodStart.TimeOfDay == p.Start.TimeOfDay && (d.Description!="CURRENT_STATE_AT_CAPTURE" || s.CapturedAt<p.End)
                 orderby d.Code,s.PeriodStart,s.DimensionId
                 select new MetricRow(d.Code,d.Unit,d.Description!,s.DimensionType,s.DimensionId,s.DimensionLabel,s.NumericValue,s.PeriodStart,s.PeriodEnd,s.CapturedAt)).Take(5001).ToArrayAsync(ct);
             ReportingRules.Require(rows.Length<=5000,"REPORT_LIMIT_EXCEEDED",413);
-            if (tenant is null && p == period) currentSnapshots = rows;
             return rows.GroupBy(x=>new{x.Code,x.DimensionType,x.DimensionId}).Select(g=> {
                 var latest=g.OrderByDescending(x=>x.CapturedAt).First();
                 return latest.Semantics=="CURRENT_STATE_AT_CAPTURE"?latest:latest with{Value=g.Sum(x=>x.Value),Start=p.Start,End=p.End};
             }).OrderBy(x=>x.Code).ThenBy(x=>x.DimensionId).ToArray();
         }
         var current=await Read(period);var previous=await Read(new(period.Start-(period.End-period.Start),period.Start));
-        return new(code,tenant,period,current,previous,current.Count==0?"NOT_AVAILABLE":"OBSERVED_DATA",
-            Trend: tenant is null ? PlatformAggregation.Trend(currentSnapshots.Select(x => new TenantMetric(Guid.Empty, x)).ToArray(), global: true) : null);
+        return new(code,tenant,period,current,previous,current.Count==0?"NOT_AVAILABLE":"OBSERVED_DATA");
     }
     public async Task<PageResult<EngagementRiskProjection>> RisksAsync(Guid tenant,int page,int size,CancellationToken ct,string? riskLevel=null)
     {ReportingRules.Require(riskLevel is null or "LOW" or "MEDIUM" or "HIGH" or "UNKNOWN","INVALID_RISK_LEVEL"); var q=db.EngagementRisks.AsNoTracking().Where(x=>x.TenantId==tenant && (riskLevel==null || x.RiskLevel==riskLevel)).OrderByDescending(x=>x.SourceCalculatedAt).ThenBy(x=>x.CompanyId);return new(await q.Skip((page-1)*size).Take(size).ToArrayAsync(ct),page,size,await q.CountAsync(ct));}
@@ -211,7 +186,7 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
         ReportingRules.Require(queued<ConfigInt("Exports:MaxOutstandingPerAccount",10,1,1000),"EXPORT_QUEUE_FULL",429);
         var id=Guid.NewGuid();
         ExportStatus result;
-        if(report is not null){var job=new ReportExportJob{ReportExportJobId=id,TenantId=tenant,RequestedByAccountId=actor,ReportCode=report.ReportCode,Format=report.Format,FilterJson=JsonSerializer.Serialize(report.Period,Json),Status="QUEUED",RequestedAt=Now};db.ReportExports.Add(job);result=View(job);}
+        if(report is not null){var job=new ReportExportJob{ReportExportJobId=id,TenantId=tenant??throw new InsightsFailure(400,"TENANT_SCOPE_REQUIRED"),RequestedByAccountId=actor,ReportCode=report.ReportCode,Format=report.Format,FilterJson=JsonSerializer.Serialize(report.Period,Json),Status="QUEUED",RequestedAt=Now};db.ReportExports.Add(job);result=View(job);}
         else {var job=new AuditExportJob{AuditExportJobId=id,TenantId=tenant,RequestedByAccountId=actor,FilterJson=JsonSerializer.Serialize(audit,Json),Status="QUEUED",RequestedAt=Now};db.AuditExports.Add(job);result=View(job);}
         db.AuditEvents.Add(new(){AuditEventId=ReportingRules.StableId("export-request:"+id),TenantId=tenant,Category="PRIVILEGED_ACCESS",Action=audit is null?"REPORT_EXPORT_REQUEST":"AUDIT_EXPORT_REQUEST",ActorType="ACCOUNT",ActorId=actor,ResourceType="ExportJob",ResourceId=id,Result="SUCCESS",CorrelationId=correlation,OccurredAt=Now,IngestedAt=Now,IpAddress=OriginIp(actor)});
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return result;
@@ -263,12 +238,12 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
         try{
             IReadOnlyList<string[]> rows;
             if(aj is not null){var f=JsonSerializer.Deserialize<AuditFilter>(aj.FilterJson,Json)!;ReportingService.Validate(f);var events=await AuditQuery(aj.TenantId,f).Take(5001).ToArrayAsync(ct);ReportingRules.Require(events.Length<=5000,"EXPORT_LIMIT_EXCEEDED",413);
-                rows=new[]{new[]{"OccurredAt","Category","Action","ResourceType","ResourceId","Result","CorrelationId"}}.Concat(events.Select(x=>new[]{x.OccurredAt.ToString("O"),x.Category,x.Action,x.ResourceType,x.ResourceId?.ToString()??"",x.Result,x.CorrelationId?.ToString()??""})).ToArray();
+                rows=new[]{new[]{"OccurredAt (UTC+7)","Category","Action","ResourceType","ResourceId","Result","CorrelationId"}}.Concat(events.Select(x=>new[]{BizConnect.Time.VietnamTime.Local(x.OccurredAt).ToString("O"),x.Category,x.Action,x.ResourceType,x.ResourceId?.ToString()??"",x.Result,x.CorrelationId?.ToString()??""})).ToArray();
             } else {var period=JsonSerializer.Deserialize<PeriodFilter>(rj!.FilterJson,Json)!;ReportingCatalog.Validate(rj.ReportCode,period);var result=await ReportAsync(rj.TenantId,rj.ReportCode,period,ct);
                 // ENGAGEMENT is a latest-only authoritative projection, not a period metric snapshot.
                 ReportingRules.Require(result.Current.Count>0 && (result.Availability=="OBSERVED_DATA" ||
                     rj.ReportCode=="ENGAGEMENT" && result.Availability=="LATEST_AI_PROJECTION"),"REPORT_DATA_UNAVAILABLE",409);
-                rows=new[]{new[]{"Metric","Value","Unit","DimensionType","DimensionId","Dimension","Semantics","CapturedAt"}}.Concat(result.Current.Select(x=>new[]{x.Code,x.Value.ToString(CultureInfo.InvariantCulture),x.Unit??"",x.DimensionType,x.DimensionId?.ToString()??"",x.DimensionLabel??"",x.Semantics,x.CapturedAt.ToString("O")})).ToArray();
+                rows=new[]{new[]{"Metric","Value","Unit","DimensionType","DimensionId","Dimension","Semantics","CapturedAt (UTC+7)"}}.Concat(result.Current.Select(x=>new[]{x.Code,x.Value.ToString(CultureInfo.InvariantCulture),x.Unit??"",x.DimensionType,x.DimensionId?.ToString()??"",x.DimensionLabel??"",x.Semantics,BizConnect.Time.VietnamTime.Local(x.CapturedAt).ToString("O")})).ToArray();
             }
             var format=aj is not null?"CSV":rj!.Format;objectKey=id.ToString("N")+"."+format.ToLowerInvariant();
             var bytes=ExportRenderer.Render(format,rows,config["Exports:PdfFontFamily"]??"DejaVu Sans");

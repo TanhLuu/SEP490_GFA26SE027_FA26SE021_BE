@@ -71,7 +71,7 @@ async def require_service_call(request: Request, credentials: HTTPAuthorizationC
     trusted_tenant = None
     context_path = request.url.path.startswith("/internal/ai/context/")
     company_scoped = subject == "company-membership-service" and (
-        context_path or request.url.path.startswith("/internal/ai/conversations") or request.url.path == "/internal/ai/assistant/answer")
+        context_path or request.url.path.startswith("/internal/ai/conversations") or request.url.path.startswith("/internal/ai/assistant/"))
     if context_path:
         writers = {item.strip() for item in request.app.state.settings.context_writer_service_subjects.split(",") if item.strip()}
         if subject not in writers:

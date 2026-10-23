@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from app.services.errors import ErrorCode
 
 
-def safe_error(request: Request, code: str, status: int):
+def safe_error(request: Request, code: str, status: int, *, max_question_chars=None):
     values = request.headers.getlist("X-Correlation-Id")
     correlation = values[0] if len(values) == 1 and re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", values[0]) else None
     headers = {"X-Correlation-Id": correlation} if correlation else {}
@@ -15,13 +15,13 @@ def safe_error(request: Request, code: str, status: int):
     if status == 401:
         headers["WWW-Authenticate"] = "Bearer"
     # No pydantic input/errors(), raw exception, key path or token is serialized.
-    return JSONResponse({"code":code, "message":"Request could not be completed.", "correlation_id":correlation}, status_code=status, headers=headers)
+    return JSONResponse({"code":code, "message":"Request could not be completed.", "correlation_id":correlation, **({"max_question_chars":max_question_chars} if max_question_chars is not None else {})}, status_code=status, headers=headers)
 
 
 def domain_status(code: ErrorCode):
     if code == ErrorCode.ENTITLEMENT_DENIED:
         return 403
-    if code == ErrorCode.TOKEN_BUDGET_EXCEEDED:
+    if code in {ErrorCode.ANALYSIS_LIMIT_REACHED, ErrorCode.RATE_LIMITED}:
         return 429
     if code == ErrorCode.CONVERSATION_NOT_FOUND:
         return 404
@@ -29,6 +29,8 @@ def domain_status(code: ErrorCode):
         return 409
     if code.value.endswith("CONFLICT") or code == ErrorCode.ADVISORY_IN_PROGRESS:
         return 409
+    if code == ErrorCode.QUESTION_TOO_LONG:
+        return 422
     if code.value.endswith("TOO_LARGE"):
         return 413
     if code == ErrorCode.TIMEOUT:

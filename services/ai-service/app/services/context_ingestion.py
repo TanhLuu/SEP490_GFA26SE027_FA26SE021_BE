@@ -93,8 +93,7 @@ class ContextIngestionService:
         session.add(document)
         await session.flush()
         session.add_all([AiContextChunk(document_id=document.id, chunk_index=index,
-            content=chunk.content, content_sha256=chunk.content_sha256,
-            character_count=chunk.character_count, token_estimate=chunk.token_estimate)
+            content=chunk.content, content_sha256=chunk.content_sha256)
             for index, chunk in enumerate(chunks)])
         source.updated_at = utc_now()
         return IngestionResult(source.id, document.id, len(chunks), fingerprint)

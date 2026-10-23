@@ -34,7 +34,7 @@ public sealed class GrpcInsightsSyncService(ISender mediator) : InsightsSyncServ
         }
 
         if (start.Offset != TimeSpan.Zero || end.Offset != TimeSpan.Zero ||
-            start.TimeOfDay != TimeSpan.Zero || end - start != TimeSpan.FromDays(1) ||
+            !BizConnect.Time.VietnamTime.IsDayStart(start) || end - start != TimeSpan.FromDays(1) ||
             start > DateTimeOffset.UtcNow)
         {
             throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_PERIOD_ALIGNMENT"));

@@ -17,6 +17,7 @@ from app.services.engagement_cache import EngagementResultCache, request_identit
 from app.services.grounded_execution import GroundedExecutionService, create_grounded_execution_service
 from app.services.output_validation import EngagementAnalysisOutputValidator
 from app.services.recommendation_service import hash_json
+from app.services.feature_scope import ANALYSIS, scoped_feature
 
 
 class EngagementAnalysisService:
@@ -25,6 +26,7 @@ class EngagementAnalysisService:
         self.database, self.grounded, self.settings = database, grounded, settings
         self.cache = EngagementResultCache(database, settings)
 
+    @scoped_feature(ANALYSIS)
     async def analyze(self, request: EngagementRequest) -> EngagementResult:
         from copy import copy
         from app.services.usage_policy import effective_settings
@@ -36,7 +38,15 @@ class EngagementAnalysisService:
         service.grounded.settings = runtime
         service.grounded.execution = copy(self.grounded.execution)
         service.grounded.execution.settings = runtime
-        return await service._analyze(request)
+        from uuid import UUID
+        import hashlib
+        from app.services.conversations import ConversationService
+        identity = UUID(bytes=hashlib.sha256(("engagement:" + str(request.tenant_id) + ":" +
+            request.subject_type + ":" + request.external_subject_id).encode()).digest()[:16])
+        # Recheck the cache after the winning request persists. No open transaction spans model IO.
+        async with ConversationService(self.database, runtime).serialized(identity,
+                timeout=self.settings.provider_timeout_seconds + self.settings.conversation_lock_timeout_seconds):
+            return await service._analyze(request)
 
     async def _analyze(self, request: EngagementRequest) -> EngagementResult:
         request = validate_request(request, EngagementRequest, ErrorCode.ENGAGEMENT_INVALID_INPUT)

@@ -1,5 +1,7 @@
 # Bộ test tối giản dùng cho Report 5
 
+> **Điều chỉnh phạm vi ngày 23/10/2026:** người dùng yêu cầu tối giản trực tiếp test BE rồi phản ánh đầy đủ những ca còn giữ vào ba mẫu. Vì vậy **36 ca dưới đây chỉ là bộ smoke v1**, không phải toàn bộ BE sau tối giản. Các báo cáo đã điền từ v1 chưa đáp ứng phạm vi mới. Xem [bản rà soát ba mẫu và đơn đồ án](../../../plans/report5-tc-scope-20261023.md) cùng `scope-v2.json`: khung thiết kế 202 ca / 24 nhóm (120 UT, 63 IT, 19 ST), **chưa sửa/xóa bộ test nguồn và chưa chạy bộ v2**. Không lấy 28 Passed của v1 gán sang v2. Số lượng cuối cùng phải đối chiếu source và runtime, không phải quota cố định.
+
 Theo phạm vi người dùng chốt, **ba mẫu Report 5 chỉ lấy test Backend**. Bộ đại diện có **36 ca**, dùng lại test đang có; không đưa test giao diện Web/mobile vào báo cáo:
 
 | File báo cáo | Danh sách | Cách chạy | Số ca |
@@ -75,3 +77,17 @@ services/ai-service/.venv/Scripts/python.exe -m unittest discover -s tests/repor
 ```
 
 Các test công cụ này kiểm tra chống báo Đạt nhầm và xuất dữ liệu; không cộng vào số ca nghiệp vụ Report 5.
+
+## Ba báo cáo đã điền theo mẫu
+
+**Lịch sử v1:** ba file dưới đây phản ánh 36 ca smoke, chưa phải bản đầy đủ sau tối giản source theo yêu cầu mới. Giữ lại làm bằng chứng, không dùng để kết luận đã hoàn tất v2.
+
+Bản ngày 23/10/2026 nằm trong [outputs/report5-20261023](../../../outputs/report5-20261023), giữ đúng ba định dạng `.docx`, `.xls`, `.xlsx`; các mẫu gốc trong Downloads không thay đổi.
+
+- Word trình bày phạm vi BE, chiến lược, môi trường, kế hoạch và phân tích kết quả.
+- Unit Test có 20 ca, ánh xạ vào 16 sheet hàm UF01–UF16.
+- Test Report có 8 ca tích hợp và 8 ca hệ thống; vòng 2/3 để trống vì chưa chạy.
+
+Bằng chứng chạy lại: `.artifacts/report5/report5-20261023-template-alignment/results.json` — **28 Passed, 0 Failed, 8 Pending**. Tám ca hệ thống vẫn phải thực hiện và ghi bằng chứng trước khi kết luận nghiệm thu; không dùng kết quả unit/integration để tự đánh dấu chúng đạt. Theo yêu cầu người dùng, tên người phụ trách, mã nhóm và thông tin phê duyệt được để trống để bổ sung sau; nội dung nhiệm vụ theo vai trò vẫn có trong Word.
+
+Các công thức thống kê, mã ca và kết quả được đối chiếu giữa hai workbook và Word. Bỏ số liệu/biểu đồ minh họa sai, sửa tham chiếu lỗi và định dạng kế thừa từ dòng mẫu. Hạn mức test/KLOC và LOC để N/A khi chưa có phép đo được xác nhận; không đưa số đo giả vào báo cáo.

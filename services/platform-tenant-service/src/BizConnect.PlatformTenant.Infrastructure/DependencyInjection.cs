@@ -1,4 +1,4 @@
-﻿using BizConnect.Tenancy;
+using BizConnect.Tenancy;
 using BizConnect.Caching;
 using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Infrastructure.Persistence;
@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.AddSingleton(BizConnect.Protection.PersonalData.Configure(configuration));
         services.AddTenantSession();
         services.AddDbContext<PlatformTenantDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp).UseTenantSession(sp));
+        services.AddScoped<BizConnect.PlatformTenant.Application.Tenants.ITenantLiveUsageReader, Identity.TenantLiveUsageReader>();
         services.AddScoped<IPlatformCatalogRepository, PlatformCatalogRepository>();
         services.AddScoped<BizConnect.PlatformTenant.Application.AiAdministration.IAiAdministrationDeletionGuard, AiAdministrationDeletionGuard>();
         services.AddScoped<IAssociationRegistrationRepository, AssociationRegistrationRepository>();

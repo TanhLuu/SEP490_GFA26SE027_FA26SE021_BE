@@ -59,15 +59,10 @@ public sealed class EngagementMembershipFactsTests
     }
 
     [Fact]
-    public void Purchased_benefits_preserve_default_and_zero_limit_semantics()
+    public void Purchased_post_limit_preserves_zero_and_unlimited_eligibility()
     {
-        var definition=new MembershipBenefitDefinition{DefaultWhenUnset=BenefitDefaultWhenUnset.UNLIMITED};
-        Assert.True(EngagementMembershipFacts.Includes(definition,null));
-        Assert.False(EngagementMembershipFacts.Includes(definition,new(){Included=false}));
-        Assert.False(EngagementMembershipFacts.Includes(definition,new(){Included=true,LimitValue=0}));
-        Assert.True(EngagementMembershipFacts.Includes(definition,new(){Included=true,LimitValue=1}));
-        definition.DefaultWhenUnset=BenefitDefaultWhenUnset.NOT_INCLUDED;
-        Assert.False(EngagementMembershipFacts.Includes(definition,null));
-        Assert.True(EngagementMembershipFacts.Includes(definition,new(){Included=true}));
+        Assert.True(EngagementMembershipFacts.Includes(new(){MaxOpenBusinessNeeds=null}));
+        Assert.False(EngagementMembershipFacts.Includes(new(){MaxOpenBusinessNeeds=0}));
+        Assert.True(EngagementMembershipFacts.Includes(new(){MaxOpenBusinessNeeds=1}));
     }
 }

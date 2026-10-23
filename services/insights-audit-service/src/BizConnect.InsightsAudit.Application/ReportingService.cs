@@ -32,10 +32,8 @@ public sealed class ReportingService(ICurrentActor actor, IReportingStore store,
     {
         Authorize(request.TenantId,request.Code=="PAYMENT"?"INSIGHTS_FINANCIAL_READ":"INSIGHTS_REPORT_READ");
         ReportingCatalog.Validate(request.Code,request.Period);
-        ReportingRules.Require(request.Code!="PLATFORM" || actor.Role=="SUPER_ADMIN","FORBIDDEN",403);
-        ValidateReportScope(request.TenantId, request.Code);
         return cache is null ? store.ReportAsync(request.TenantId,request.Code,request.Period,ct)
-            : cache.ReadAsync(request.TenantId?.ToString("N") ?? "platform", "reports",
+            : cache.ReadAsync(request.TenantId.ToString("N"), "reports",
                 new { request.TenantId, request.Code, request.Period }, 30,
                 token => store.ReportAsync(request.TenantId,request.Code,request.Period,token), ct);
     }
@@ -45,12 +43,12 @@ public sealed class ReportingService(ICurrentActor actor, IReportingStore store,
     {
         var id=Authorize(request.TenantId,"INSIGHTS_EXPORT"); ReportingRules.Require((request.Report is null)!=(request.Audit is null));
         if(request.Report is not null) {
+            // Reports are association-scoped; only audit exports have a platform-wide scope.
+            ReportingRules.Require(request.TenantId is not null,"TENANT_SCOPE_REQUIRED");
             Authorize(request.TenantId,request.Report.ReportCode=="PAYMENT"?"INSIGHTS_FINANCIAL_READ":"INSIGHTS_REPORT_READ");
             ReportingCatalog.Validate(request.Report.ReportCode,request.Report.Period);
-            ReportingRules.Require(request.Report.ReportCode!="PLATFORM" || actor.Role=="SUPER_ADMIN","FORBIDDEN",403);
-            ValidateReportScope(request.TenantId, request.Report.ReportCode);
             ReportingRules.Require(request.Report.Format is "CSV" or "XLSX" or "PDF","FORMAT_NOT_SUPPORTED");
-            var report = await store.ReportAsync(request.TenantId, request.Report.ReportCode, request.Report.Period, ct);
+            var report = await store.ReportAsync(request.TenantId!.Value, request.Report.ReportCode, request.Report.Period, ct);
             ReportingRules.Require(report.Current.Count > 0 && report.Availability is "OBSERVED_DATA" or "LATEST_AI_PROJECTION", "REPORT_DATA_UNAVAILABLE", 409);
         } else { Authorize(request.TenantId,"INSIGHTS_AUDIT_READ"); Validate(request.Audit!); }
         var job=await store.QueueAsync(request.TenantId,id,request.Report,request.Audit,ct,request.Correlation);
@@ -81,7 +79,4 @@ public sealed class ReportingService(ICurrentActor actor, IReportingStore store,
         ReportingRules.Require(new[]{f.Action,f.ResourceType}.All(x=>x is null || x.Length is >0 and <=200));
         ReportingRules.Require(f.Search is null || f.Search.Length <= 200);
     }
-    private static void ValidateReportScope(Guid? tenant, string code) => ReportingRules.Require(
-        tenant is null ? code is "PLATFORM" or "MEMBERSHIP" or "EVENT_AND_COMMUNICATION" or "TRADE_PROMOTION"
-            : code != "PLATFORM", "REPORT_NOT_SUPPORTED_IN_SCOPE", 400);
 }

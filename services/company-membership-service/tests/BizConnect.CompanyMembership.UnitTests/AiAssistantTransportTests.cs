@@ -62,13 +62,13 @@ public sealed class AiAssistantTransportTests
     }
 
     [Theory]
-    [InlineData(false, false, "AI_TOKEN_BUDGET_EXCEEDED", 429)]
-    [InlineData(true, false, "AI_TOKEN_BUDGET_EXCEEDED", 429)]
-    [InlineData(true, true, "AI_TOKEN_BUDGET_EXCEEDED", 429)]
+    [InlineData(false, false, "AI_RATE_LIMITED", 429)]
+    [InlineData(true, false, "AI_RATE_LIMITED", 429)]
+    [InlineData(true, true, "AI_RATE_LIMITED", 429)]
     [InlineData(false, false, "AI_OUTPUT_TRUNCATED", 503)]
     [InlineData(true, false, "AI_OUTPUT_TRUNCATED", 503)]
     [InlineData(true, true, "AI_OUTPUT_TRUNCATED", 503)]
-    public async Task BudgetAndTruncationCodesSurviveHttpAndStreamErrors(bool streaming, bool errorEvent, string code, int status)
+    public async Task RateAndTruncationCodesSurviveHttpAndStreamErrors(bool streaming, bool errorEvent, string code, int status)
     {
         using var rsa = RSA.Create(2048);
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {

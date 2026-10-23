@@ -10,7 +10,7 @@ from types import SimpleNamespace
 @contextmanager
 def controlled_provider(output_marker: str, failure_marker: str):
     state = SimpleNamespace(mode="success", output=output_marker, calls=[], started=threading.Event(), release=threading.Event(),
-        active=0, max_active=0, lock=threading.Lock(), delay_seconds=.15, usage={"prompt_tokens": 5, "completion_tokens": 7, "total_tokens": 12})
+        active=0, max_active=0, lock=threading.Lock(), delay_seconds=.15)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args): pass
@@ -41,8 +41,6 @@ def controlled_provider(output_marker: str, failure_marker: str):
             elif mode == "missing": document = {"choices": []}
             else:
                 document = {"choices": [{"message": {"role": "assistant", "content": state.output}}]}
-                if mode != "no-usage": document["usage"] = dict(state.usage)
-                if mode == "usage-invalid": document["usage"]["total_tokens"] = -1
             body = (failure_marker if mode == "malformed" else json.dumps(document)).encode()
             try:
                 self.send_response(status)

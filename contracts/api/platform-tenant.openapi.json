@@ -7851,10 +7851,6 @@
       "TenantUsageResponse": {
         "type": "object",
         "properties": {
-          "usageSnapshotId": {
-            "type": "string",
-            "format": "uuid"
-          },
           "quota": {
             "$ref": "#/components/schemas/QuotaSummaryResponse"
           },

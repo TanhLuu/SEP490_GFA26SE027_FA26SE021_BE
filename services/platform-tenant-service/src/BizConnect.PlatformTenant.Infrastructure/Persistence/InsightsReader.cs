@@ -1,4 +1,3 @@
-using System.Data;
 using System.Security.Cryptography;
 using System.Text;
 using BizConnect.PlatformTenant.Application.Insights;
@@ -11,20 +10,6 @@ public sealed class InsightsReader(PlatformTenantDbContext db):IInsightsReader {
  // Cursor is the ORIGINAL owner UUID, never a timestamp/lookback. A full bounded
  // scan is replayed each operator cycle; late commits are picked up next cycle.
  private static InsightEvidencePage Page(IReadOnlyList<(Guid Source,InsightEvidence Value)> rows,int size)=>new(rows.Take(size).Select(x=>x.Value).ToArray(),rows.Count>size?rows[size-1].Source:null);
- public async Task<IReadOnlyList<InsightMetric>> SnapshotAsync(Guid? tenant,DateTimeOffset start,DateTimeOffset end,CancellationToken ct){
-  if(start.Offset!=TimeSpan.Zero||end.Offset!=TimeSpan.Zero||start.TimeOfDay!=TimeSpan.Zero||end-start!=TimeSpan.FromDays(1))throw new ArgumentException("Invalid day.");
-  await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead,ct);
-  var captured=await db.Database.SqlQueryRaw<DateTimeOffset>("SELECT transaction_timestamp() AS \"Value\"").SingleAsync(ct);
-  var current=start<=captured && captured<end;
-  var rows=new List<InsightMetric>();
-  void Add(string code,decimal value,string dimension="NONE",Guid? id=null,string? label=null)=>rows.Add(new(Producer,code,tenant,dimension,id,label,value,start,end,captured));
-  if(current){
-   Add("TENANTS_TOTAL",await db.Tenants.CountAsync(x=>tenant==null||x.TenantId==tenant,ct));
-   Add("TENANTS_ACTIVE",await db.Tenants.CountAsync(x=>(tenant==null||x.TenantId==tenant)&&x.Status==BizConnect.PlatformTenant.Domain.Enums.TenantStatus.ACTIVE,ct));
-   Add("SUBSCRIPTIONS_ACTIVE",await db.TenantSubscriptions.CountAsync(x=>(tenant==null||x.TenantId==tenant)&&x.Status==BizConnect.PlatformTenant.Domain.Enums.TenantSubscriptionStatus.ACTIVE&&x.StartsAt<=captured&&x.EndsAt>captured,ct));
-  }
-  await tx.CommitAsync(ct);return rows;
- }
  public async Task<InsightEvidencePage> EvidenceAsync(Guid? tenant,string channel,Guid? after,int size,CancellationToken ct){
   if(size is <1 or >100||tenant==Guid.Empty||after==Guid.Empty)throw new ArgumentException("Invalid evidence page.");
   if(channel!="tenant-history")throw new ArgumentException("Unsupported evidence channel.");

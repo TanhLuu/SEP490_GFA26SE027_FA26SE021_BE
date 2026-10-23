@@ -17,7 +17,7 @@ from app.api.errors import safe_error
 from sqlalchemy import text
 
 from app.db.tenancy import REGISTRY, system_scope
-from app.db.tenant_storage import TenantSchemaProvisioner, head_revision
+from app.db.tenant_storage import TenantSchemaProvisioner
 
 router = APIRouter(include_in_schema=False)
 log = logging.getLogger(__name__)
@@ -95,7 +95,7 @@ async def ensure_storage(tenant_id: UUID, request: Request):
         # Platform retries; the registry keeps the failure code. No SQL or connection detail leaves the service.
         log.warning("tenant_storage_failed tenant=%s code=%s", tenant_id, getattr(error, "code", "AI_TENANT_SCHEMA_MIGRATION_FAILED"))
         return safe_error(request, "AI_TENANT_STORAGE_UNAVAILABLE", 503)
-    return {"tenant_id": tenant_id, "status": state.status, "schema_version": state.revision}
+    return {"tenant_id": tenant_id, "status": state.status}
 
 
 @router.get("/api/internal/tenant-storage/{tenant_id}")
@@ -113,12 +113,10 @@ async def storage_status(tenant_id: UUID, request: Request):
     try:
         with system_scope():
             async with database.sessions() as session:
-                row = (await session.execute(text(f"SELECT status, applied_revision, failure_code, updated_at FROM {REGISTRY} WHERE tenant_id = :tenant"),
+                row = (await session.execute(text(f"SELECT status, failure_code FROM {REGISTRY} WHERE tenant_id = :tenant"),
                                              {"tenant": tenant_id})).first()
     except Exception:
         return safe_error(request, "AI_TENANT_STORAGE_UNAVAILABLE", 503)
-    latest = head_revision()
     if row is None:
-        return {"tenant_id": tenant_id, "status": "MISSING", "schema_version": None, "latest_version": latest, "failure_code": None, "updated_at": None}
-    return {"tenant_id": tenant_id, "status": row.status, "schema_version": row.applied_revision, "latest_version": latest,
-            "failure_code": row.failure_code, "updated_at": row.updated_at}
+        return {"tenant_id": tenant_id, "status": "MISSING", "failure_code": None}
+    return {"tenant_id": tenant_id, "status": row.status, "failure_code": row.failure_code}

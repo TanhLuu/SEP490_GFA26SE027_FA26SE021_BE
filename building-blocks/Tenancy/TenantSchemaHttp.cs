@@ -91,25 +91,20 @@ public static class TenantSchemaHttp
                 TenantSchemaSettings storage, TenantSchemaProvisioner provisioner, CancellationToken ct) =>
                 EnsureStorageAsync(tenantId, context.User, storage, provisioner, ct));
         storageRoutes.MapGet("{tenantId:guid}", (Guid tenantId, HttpContext context, TenantSchemaSettings storage,
-                TenantSchemaRegistry registry, TenantSchemaProvisioner provisioner, CancellationToken ct) =>
-                StorageStatusAsync(tenantId, context.User, storage, registry, provisioner, ct));
+                TenantSchemaRegistry registry, CancellationToken ct) =>
+                StorageStatusAsync(tenantId, context.User, storage, registry, ct));
         return storageRoutes;
     }
 
-    /// <summary>The association's storage state: SHARED, MISSING (no schema yet), PROVISIONING, READY or FAILED, with the
-    /// applied and known association migrations (a READY schema behind them needs <c>tenant-schemas upgrade</c>).</summary>
+    /// <summary>The association's storage state: SHARED, MISSING (no schema yet), PROVISIONING, READY or FAILED.</summary>
     public static async Task<IResult> StorageStatusAsync(Guid tenantId, ClaimsPrincipal caller, TenantSchemaSettings storage,
-        TenantSchemaRegistry registry, TenantSchemaProvisioner provisioner, CancellationToken ct)
+        TenantSchemaRegistry registry, CancellationToken ct)
     {
         if (tenantId == Guid.Empty || caller.FindFirst("platform.tenant")?.Value != tenantId.ToString("D"))
             return Results.Forbid(authenticationSchemes: [PlatformStorageAuthentication.SchemeName]);
         if (storage.Mode == TenantStorageMode.Shared) return Results.Ok(new { tenantId, status = "SHARED" });
         var state = await registry.FindAsync(tenantId, ct);
-        var known = provisioner.KnownMigrations();
-        return Results.Ok(state is null
-            ? new { tenantId, status = "MISSING", schemaVersion = (int?)null, latestVersion = known, failureCode = (string?)null, updatedAt = (DateTimeOffset?)null }
-            : new { tenantId, status = state.Status, schemaVersion = (int?)state.AppliedMigrations, latestVersion = known, failureCode = state.FailureCode,
-                updatedAt = (DateTimeOffset?)state.UpdatedAt });
+        return Results.Ok(new { tenantId, status = state?.Status ?? "MISSING", failureCode = state?.FailureCode });
     }
 
     public static async Task<IResult> EnsureStorageAsync(Guid tenantId, ClaimsPrincipal caller, TenantSchemaSettings storage,
@@ -120,7 +115,7 @@ public static class TenantSchemaHttp
             return Results.Forbid(authenticationSchemes: [PlatformStorageAuthentication.SchemeName]);
         if (storage.Mode == TenantStorageMode.Shared) return Results.Ok(new { tenantId, status = "SHARED" });
         var state = await provisioner.EnsureAsync(tenantId, ct);
-        return Results.Ok(new { tenantId, status = state.Status, schemaVersion = state.AppliedMigrations });
+        return Results.Ok(new { tenantId, status = state.Status });
     }
 
     /// <summary>Operator commands: <c>dotnet run -- tenant-schemas status|cutover [--dry-run]|upgrade</c>.

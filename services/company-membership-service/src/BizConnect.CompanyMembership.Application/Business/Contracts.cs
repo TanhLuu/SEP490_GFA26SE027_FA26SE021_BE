@@ -5,9 +5,10 @@ using BizConnect.CompanyMembership.Domain.Enums;
 
 namespace BizConnect.CompanyMembership.Application.Business;
 
-public sealed class BusinessException(int status, string code) : Exception(code)
+public sealed class BusinessException(int status, string code, int? maxQuestionChars = null) : Exception(code)
 {
     public int Status { get; } = status;
+    public int? MaxQuestionChars { get; } = maxQuestionChars;
     public string Code { get; } = code;
 }
 public static class Rules

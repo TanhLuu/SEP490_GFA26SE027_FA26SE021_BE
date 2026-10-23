@@ -27,7 +27,7 @@ ASSOCIATION_TABLES = (
     "ai_context_sources", "ai_context_documents", "ai_context_chunks", "ai_context_embeddings", "ai_conversations",
     "ai_conversation_messages", "ai_engagement_analyses", "ai_executions", "ai_match_candidates", "ai_match_units",
     "ai_match_unit_embeddings", "ai_recommendation_runs", "ai_recommendation_results", "ai_recommendation_explanations",
-    "ai_shared_answers", "ai_token_budget_reservations", "ai_token_usage_periods")
+    "ai_shared_answers")
 
 
 def schema_for(tenant) -> str:

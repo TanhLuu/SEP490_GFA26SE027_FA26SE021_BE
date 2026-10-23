@@ -10,11 +10,11 @@ public sealed class AiEntitlementSyncIsolationTests
         public bool FailEvaluation;
         public Task<IReadOnlyList<Guid>> PageAsync(Guid? afterTenant, int size, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<Guid>>(tenants.Skip(afterTenant is null ? 0 : Array.IndexOf(tenants, afterTenant.Value) + 1).Take(size).ToArray());
-        public Task<AiEntitlementSnapshot> EvaluateAsync(Guid tenantId, CancellationToken ct)
+        public Task<AiEntitlementSnapshot> EvaluateAsync(Guid tenantId, CancellationToken ct, string capabilityCode = AiEntitlementSync.FeatureCode)
         {
             if (FailEvaluation && tenantId == broken) throw new InvalidOperationException("Synthetic evaluation failure");
             var now = DateTimeOffset.UtcNow;
-            return Task.FromResult(new AiEntitlementSnapshot(tenantId, "AI_ACCESS", false, now, now.AddMinutes(2), null, null, 1, now));
+            return Task.FromResult(new AiEntitlementSnapshot(tenantId, capabilityCode, false, now, now.AddMinutes(2), null, null, 1, now));
         }
     }
     private sealed class Client(Guid broken) : IAiEntitlementClient
@@ -44,10 +44,10 @@ public sealed class AiEntitlementSyncIsolationTests
         Assert.Equal(1, first.Sent); Assert.Equal(1, first.Failed); Assert.Equal(ids[1], first.NextTenant);
         var rest = await sync.RunAsync(first.NextTenant, 2, 1, default);
         Assert.Equal(1, rest.Sent); Assert.Null(rest.NextTenant);
-        Assert.Equal(ids.Skip(1), client.Sent);
+        Assert.Equal(ids.Skip(1).SelectMany(id => Enumerable.Repeat(id, 3)), client.Sent);
         source.FailEvaluation = false; client.FailDelivery = false; client.Timeout = false; client.Sent.Clear();
         var retry = await sync.RunAsync(null, 2, 10, default);
-        Assert.Equal(3, retry.Sent); Assert.Equal(0, retry.Failed); Assert.Equal(ids, client.Sent);
+        Assert.Equal(3, retry.Sent); Assert.Equal(0, retry.Failed); Assert.Equal(ids.SelectMany(id => Enumerable.Repeat(id, 3)), client.Sent);
     }
     [Fact]
     public async Task CancellationIsNotSwallowedAsTenantFailure()

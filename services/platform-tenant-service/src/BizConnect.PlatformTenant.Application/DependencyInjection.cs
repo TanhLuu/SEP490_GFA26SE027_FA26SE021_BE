@@ -26,7 +26,6 @@ public static class DependencyInjection
         services.AddScoped<ITenantWorkspaceService, TenantWorkspaceService>();
         services.AddScoped<TenantOperationsService>();
         services.AddScoped<ITenantOperationsService>(provider => provider.GetRequiredService<TenantOperationsService>());
-        services.AddScoped<ITenantUsageRecorder>(provider => provider.GetRequiredService<TenantOperationsService>());
         services.AddScoped<SupportService>();
         services.AddScoped<SupportConversationService>();
         services.AddScoped<CompanySupportService>();

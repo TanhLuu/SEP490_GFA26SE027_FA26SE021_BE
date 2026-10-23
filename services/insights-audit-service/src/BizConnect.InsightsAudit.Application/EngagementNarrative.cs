@@ -65,7 +65,6 @@ public sealed class EngagementNarrativeJobHandler(ICurrentActor actor, IEngageme
         if (job.Status == "SUCCEEDED")
         {
             await policy.RequireAsync(job.TenantId, "ADVANCED_ANALYTICS", ct);
-            await policy.RequireAsync(job.TenantId, "AI_ACCESS", ct);
         }
         return job;
     }
@@ -79,7 +78,6 @@ public sealed class EngagementNarrativeJobRunner(IEngagementNarrativeJobs jobs, 
         {
             ReportingRules.Require(job.Attempts <= 5, "AI_ANALYSIS_RECOVERY_EXHAUSTED", 503);
             await policy.RequireAsync(job.TenantId, "ADVANCED_ANALYTICS", ct);
-            await policy.RequireAsync(job.TenantId, "AI_ACCESS", ct);
             prepared = job.PreparedSummaryJson is null
                 ? await narrative.PrepareAsync(job.TenantId, job.CompanyId, job.JobId, ct)
                 : new EngagementNarrativePreparation(job.PreparedSummaryJson, job.SubjectVersion!, job.ExpectedLevel!);
@@ -101,7 +99,7 @@ public sealed class EngagementNarrativeJobRunner(IEngagementNarrativeJobs jobs, 
     {
         var fallback = code is "AI_ENGAGEMENT_INVALID_RESPONSE" or "AI_PROVIDER_INVALID_RESPONSE" or "AI_PROVIDER_TIMEOUT"
             or "AI_DEPENDENCY_TIMEOUT" or "AI_PROVIDER_UNAVAILABLE" or "AI_DEPENDENCY_UNAVAILABLE" or "AI_PROVIDER_REJECTED"
-            or "AI_PROVIDER_CAPACITY_EXCEEDED" or "AI_MODEL_NOT_CONFIGURED" or "AI_CONTRACT_INVALID"
+            or "AI_MODEL_NOT_CONFIGURED" or "AI_CONTRACT_INVALID"
             ? RuleRationale(job, prepared) : null;
         await jobs.CompleteAsync(job.JobId, leaseToken, fallback, fallback is null ? code : null, ct);
     }
@@ -125,9 +123,9 @@ public sealed class EngagementNarrativeJobRunner(IEngagementNarrativeJobs jobs, 
     {
         "PACKAGE_CAPABILITY_DISABLED" or "AI_ENTITLEMENT_DENIED" or "PACKAGE_DEPENDENCY_UNAVAILABLE" or
         "PLATFORM_CAPABILITY_INVALID" or "ENGAGEMENT_DATA_INSUFFICIENT" or "AI_CONTEXT_NOT_FOUND" or
-        "AI_TOKEN_BUDGET_EXCEEDED" or "AI_PROVIDER_TIMEOUT" or "AI_DEPENDENCY_TIMEOUT" or
+        "AI_ANALYSIS_LIMIT_REACHED" or "AI_PROVIDER_TIMEOUT" or "AI_DEPENDENCY_TIMEOUT" or
         "AI_PROVIDER_INVALID_RESPONSE" or "AI_ENGAGEMENT_INVALID_RESPONSE" or "AI_MODEL_NOT_CONFIGURED" or
-        "AI_PROVIDER_UNAVAILABLE" or "AI_PROVIDER_REJECTED" or "AI_PROVIDER_CAPACITY_EXCEEDED" or
+        "AI_PROVIDER_UNAVAILABLE" or "AI_PROVIDER_REJECTED" or "AI_BUSY" or
         "AI_CONTEXT_PERSISTENCE_UNAVAILABLE" or "SOURCE_UNAVAILABLE" or "SOURCE_CONTRACT_INVALID" or
         "AI_SCOPE_MISMATCH" or "AI_CONTRACT_INVALID" or "AI_ANALYSIS_RECOVERY_EXHAUSTED" => code,
         _ => "AI_DEPENDENCY_UNAVAILABLE"

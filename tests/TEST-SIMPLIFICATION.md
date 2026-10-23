@@ -1,6 +1,10 @@
 # Rà soát và tối giản test — 22/10/2026
 
+**Đính chính 23/10/2026:** nội dung “36 ca BE” dưới đây là phạm vi smoke/báo cáo v1, **không đáp ứng yêu cầu mới là rút gọn source BE rồi ghi đủ mọi ca còn giữ vào ba mẫu**. Đợt cũ mới giảm 56 ca BE .NET/AI, chưa biến toàn bộ BE thành 36 ca. Đã đọc lại ba mẫu và đơn đồ án, lập [khung v2 gồm 202 ca / 24 nhóm](../../plans/report5-tc-scope-20261023.md); đây mới là thiết kế, chưa xóa/sửa source và chưa có kết quả chạy v2. Giữ nguyên số liệu lịch sử bên dưới để không sửa lại bằng chứng cũ.
+
 **Phạm vi mới nhất người dùng chốt:** ba mẫu Report 5 chỉ kiểm thử BE. Bộ báo cáo đã chuyển từ 50 ca có Web/mobile sang 36 ca BE (20 Unit, 8 tích hợp API, 8 hệ thống/hạ tầng). Phần quét/gộp Web/mobile dưới đây là lịch sử đợt trước; không tiếp tục mở rộng test giao diện để phục vụ báo cáo.
+
+**Cập nhật tiếp theo:** theo yêu cầu giảm trực tiếp số test FE, đã chọn lại bộ Web/mobile gọn hơn và xóa các ca không giữ. Xem [biên bản Web/mobile](FE-TEST-REDUCTION.md) để biết số lượng, phạm vi và kết quả mới nhất. Các con số 737 Web/267 mobile ở dưới là kết quả trước lần rút gọn này; đợt mới không thay đổi bộ Report 5 BE.
 
 Đã quét cấu trúc **466 file có khai báo test** C#, Python, TypeScript và Dart trong BE, Web, mobile; đọc các nhóm dữ liệu ứng viên trước khi gộp. Đây là kiểm kê nguồn bằng cú pháp và rà các nhóm ứng viên, không phải tuyên bố đã đọc thủ công từng assertion. Không coi số test là số yêu cầu nghiệp vụ, không xóa test chỉ để khớp số dòng của Excel.
 

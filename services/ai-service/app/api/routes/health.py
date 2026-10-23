@@ -15,7 +15,7 @@ async def ready(request: Request) -> JSONResponse:
     result = {"status": "ready" if available else "not_ready", "service": "ai-service"}
     cache = getattr(request.app.state.database, 'redis_cache', None)
     if cache is not None and cache.enabled:
-        result['cache'] = 'available' if (await cache.status())['available'] else 'degraded'
+        result['cache'] = 'available' if await cache.available() else 'degraded'
     if available and request.app.state.database.schemas.isolated:
         # Association schemas: "current", or "degraded" while one is FAILED or behind the association chain.
         from app.db.tenant_storage import storage_status

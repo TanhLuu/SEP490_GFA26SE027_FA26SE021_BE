@@ -1,7 +1,9 @@
-# Vận hành model AI cho trợ lý hiệp hội — local và remote
+# Vận hành model AI tự host cho trợ lý hiệp hội
 
-Cập nhật 20/10/2026. Tài liệu này mô tả cách chạy model để trợ lý trả lời nhanh và ổn định. Code không phụ thuộc
-nhà cung cấp: model chat và model embedding được chọn trong trang quản trị AI (bảng `ai_providers`, `ai_models`).
+Cập nhật 23/10/2026. Tài liệu này mô tả cách chạy model để trợ lý trả lời nhanh và ổn định. Hệ thống chỉ dùng máy
+chủ AI tự host có API kiểu OpenAI (`/v1/chat/completions`, `/v1/embeddings`), ví dụ Ollama, vLLM hoặc LM Studio; dữ
+liệu không gửi ra dịch vụ bên ngoài. Model chat và model embedding được chọn trong trang quản trị AI (bảng
+`ai_providers`, `ai_models`).
 
 ## 1. Hiện trạng đã đo trên máy dev
 
@@ -54,7 +56,7 @@ curl http://localhost:11434/api/ps
   khoảng 2.300 token cộng lịch sử hội thoại có thể vượt 4096, khi đó Ollama cắt bớt phần đầu (chỉ dẫn hệ thống).
 - `OLLAMA_NUM_PARALLEL=2`: hai người hỏi cùng lúc không phải xếp hàng hoàn toàn.
 
-Không đặt `temperature` trong code vì một số model remote từ chối tham số này. Với Ollama có thể đặt trong Modelfile:
+Có thể đặt `temperature` và độ dài ngữ cảnh cho model trong Modelfile của Ollama:
 
 ```text
 FROM qwen2.5:3b
@@ -79,28 +81,24 @@ Model embedding `nomic-embed-text` chủ yếu được huấn luyện cho tiế
 (ví dụ `bge-m3`). Đổi model embedding thì phải tải lại (Thay thế) toàn bộ tài liệu, vì vector cũ thuộc model cũ và
 không được dùng khi tìm kiếm.
 
-## 3. Remote: dùng dịch vụ AI bên ngoài
+## 3. Máy chủ tự host khác
 
-Trong trang quản trị AI, tạo nhà cung cấp:
-- `OPENAI_COMPATIBLE`: mọi dịch vụ có API kiểu OpenAI (`/v1/chat/completions`, `/v1/embeddings`).
-- `ANTHROPIC_MESSAGES`: Claude.
-
-Gán model chat cho gói nền tảng. Có thể giữ embedding local nếu AI service vẫn truy cập được Ollama; nếu triển khai
-không có Ollama thì chọn model embedding của dịch vụ và tải lại tài liệu.
+Ngoài Ollama, có thể dùng máy chủ tự host khác có API kiểu OpenAI (ví dụ vLLM, LM Studio, llama.cpp server), chạy
+trên cùng máy hoặc máy GPU trong mạng nội bộ. Trong trang quản trị AI, tạo nhà cung cấp với địa chỉ `/v1` của máy
+chủ đó rồi gán model chat cho gói nền tảng.
 
 Lưu ý:
-- Hạn mức token theo hiệp hội (hiện 50.000 token/ngày) áp dụng cho cả local và remote. Mỗi câu trả lời dùng khoảng
-  1.100–2.400 token; tạo vector cho tài liệu cũng tính vào hạn mức.
-- Phải đo lại bằng bộ 60 câu; không hứa trước thời gian phản hồi của dịch vụ ngoài.
+- Hạn mức theo lượt hỏi và lượt AI giải thích/tháng lấy từ gói SaaS. Embedding và matching không tính lượt; áp giới hạn tải/tần suất. Xem AI-USAGE-POLICY.md.
+- Đổi máy chủ hoặc model thì đo lại bằng bộ 60 câu.
 
 ## 4. Tối ưu đã có trong code
 
 - Cắt tài liệu hiệp hội theo Chương/Điều/Mục, mỗi đoạn mang đường dẫn "Tài liệu › Chương › Điều".
 - Tìm từ khóa theo cụm hai âm tiết; tìm từ khóa và tạo vector câu hỏi chạy song song; không tạo vector khi không
   có tài liệu hợp lệ.
-- Dùng lại kết nối HTTP tới nhà cung cấp kiểu OpenAI (giữ kết nối trong pool), bỏ bắt tay TCP/TLS ở mỗi câu.
+- Dùng lại kết nối HTTP tới máy chủ model (giữ kết nối trong pool), bỏ bắt tay TCP/TLS ở mỗi câu.
 - Prompt chọn bằng `AI_ASSISTANT_PROMPT_VERSION`, mặc định `v5`. Bản `v6` thêm quy tắc giữ điều kiện đi cùng con số,
   phân biệt mốc thời gian, không biến "chưa nêu" thành "không được", hỏi lại khi mơ hồ. Đo trên 9 câu từng sai với
   qwen2.5:3b chạy CPU, v6 kém hơn v5 (Q23, Q24, Q25, Q29 sai thêm; chỉ Q28, Q51 khá hơn): prompt dài làm model 3B rối.
-  Chỉ bật v6 sau khi đo lại bằng bộ câu hỏi với model mạnh hơn (GPU hoặc remote).
+  Chỉ bật v6 sau khi đo lại bằng bộ câu hỏi với model tự host mạnh hơn (chạy GPU).
 - Câu trả lời trực tiếp từ dữ kiện nguồn và cache câu trả lời mở đầu không gọi model.

@@ -1,9 +1,9 @@
 from app.application.features.admin.commands import DeleteModelCommand, DeleteProviderCommand, PutModelCommand, PutProviderCommand, TestConnectionCommand
-from app.application.features.admin.queries import AvailableModelsQuery, GetStatisticsQuery, GetTenantModelPolicyQuery, GetTokenUsageQuery, ListAdaptersQuery, ListModelsQuery, ListProvidersQuery
+from app.application.features.admin.queries import GetTenantUsageQuery, AvailableModelsQuery, GetStatisticsQuery, ListModelsQuery, ListProvidersQuery
 from app.application.features.admin.handlers import (
-    AvailableModelsQueryHandler, GetTokenUsageQueryHandler, ListAdaptersQueryHandler,
+    GetTenantUsageQueryHandler, AvailableModelsQueryHandler,
     ListModelsQueryHandler, ListProvidersQueryHandler, PutModelCommandHandler, PutProviderCommandHandler,
-    GetStatisticsQueryHandler, TestConnectionCommandHandler, GetTenantModelPolicyQueryHandler,
+    GetStatisticsQueryHandler, TestConnectionCommandHandler,
     DeleteModelCommandHandler, DeleteProviderCommandHandler,
 )
 from typing import Annotated
@@ -15,27 +15,8 @@ from fastapi.responses import JSONResponse
 
 from app.api.dependencies.service_auth import ServiceCall, require_admin_subject, require_service_call
 from app.schemas.admin import ModelBody, ProviderBody, ModelConnectionBody
-from app.schemas.admin import TokenResetBody
-from app.application.features.admin.commands import ResetTokensCommand
-from app.application.features.admin.handlers import ResetTokensCommandHandler
 from app.schemas.usage_policy import UsagePolicyChange
 from app.services.usage_policy import UsagePolicyService
-from pydantic import BaseModel, ConfigDict, field_validator
-from app.services.cache_administration import CacheAdministration
-
-
-class CacheResetBody(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-    request_id: UUID
-    actor_account_id: UUID
-    tenant_id: UUID | None = None
-
-    @field_validator('request_id', 'actor_account_id', 'tenant_id')
-    @classmethod
-    def nonempty(cls, value):
-        if value is not None and value.int == 0:
-            raise ValueError('Empty identity')
-        return value
 
 
 async def require_admin_call(request: Request, call: ServiceCall = Depends(require_service_call)):
@@ -49,16 +30,6 @@ CodePath = Annotated[str, Path(min_length=1, max_length=64, pattern=r"^[A-Za-z0-
 ProviderQuery = Annotated[str, Query(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")]
 
 
-@router.get('/cache')
-async def cache_status(request: Request, call: Call, tenant_id: UUID | None = None):
-    return response(call, await CacheAdministration(request.app.state.database).status(tenant_id))
-
-
-@router.post('/cache/reset')
-async def reset_cache(body: CacheResetBody, request: Request, call: Call):
-    return response(call, await CacheAdministration(request.app.state.database).reset(body))
-
-
 @router.get('/usage-policy')
 async def usage_policy(request: Request, call: Call):
     return response(call, await UsagePolicyService(request.app.state.database, request.app.state.settings).get())
@@ -68,10 +39,6 @@ async def usage_policy(request: Request, call: Call):
 async def update_usage_policy(body: UsagePolicyChange, request: Request, call: Call):
     return response(call, await UsagePolicyService(request.app.state.database, request.app.state.settings).change(body))
 
-
-@router.post('/token-usage/reset')
-async def reset_tokens(body: TokenResetBody, request: Request, call: Call):
-    return response(call, await ResetTokensCommandHandler(request.app.state.database, request.app.state.settings).handle(ResetTokensCommand(body)))
 
 
 @router.delete("/providers/{provider_code}")
@@ -86,11 +53,6 @@ async def delete_model(model_code: CodePath, provider_code: ProviderQuery, reque
 
 def response(call, value):
     return JSONResponse(jsonable_encoder(value), headers={"X-Correlation-Id": call.correlation_id, "Cache-Control": "no-store"})
-
-
-@router.get("/adapters")
-async def adapters(request: Request, call: Call):
-    return response(call, await ListAdaptersQueryHandler(request.app.state.database, request.app.state.settings).handle(ListAdaptersQuery()))
 
 
 @router.get("/providers")
@@ -128,16 +90,12 @@ async def model(model_code: CodePath, body: ModelBody, request: Request, call: C
     return response(call, await PutModelCommandHandler(request.app.state.database, request.app.state.settings).handle(PutModelCommand(model_code, body)))
 
 
-@router.get("/tenants/{tenant_id}/model-policy")
-async def tenant_model_policy(tenant_id: UUID, request: Request, call: Call):
-    return response(call, await GetTenantModelPolicyQueryHandler(request.app.state.database, request.app.state.settings).handle(GetTenantModelPolicyQuery(tenant_id)))
-
-
-@router.get("/tenants/{tenant_id}/token-usage")
-async def token_usage(tenant_id: UUID, request: Request, call: Call):
-    return response(call, await GetTokenUsageQueryHandler(request.app.state.database, request.app.state.settings).handle(GetTokenUsageQuery(tenant_id)))
-
 
 @router.get("/statistics")
 async def statistics(request: Request, call: Call):
     return response(call, await GetStatisticsQueryHandler(request.app.state.database, request.app.state.settings).handle(GetStatisticsQuery()))
+
+
+@router.get('/tenants/{tenant_id}/usage')
+async def usage(tenant_id: UUID, request: Request, call: Call):
+    return response(call, await GetTenantUsageQueryHandler(request.app.state.database, request.app.state.settings).handle(GetTenantUsageQuery(tenant_id)))

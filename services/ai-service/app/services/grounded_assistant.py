@@ -43,6 +43,8 @@ class GroundedAssistantService:
     async def _answer(self, request: AssistantRequest, *, service_subject: str | None = None,
                       on_delta: DeltaSink | None = None) -> ExecutionResult:
         request = validate_request(request, AssistantRequest, ErrorCode.ASSISTANT_INVALID_INPUT)
+        if len(request.user_message) > self.settings.assistant_max_input_chars:
+            raise ExecutionError(ErrorCode.QUESTION_TOO_LONG, max_question_chars=self.settings.assistant_max_input_chars)
         message = normalized_text(request.user_message, self.settings.assistant_max_input_chars, self.settings, ErrorCode.ASSISTANT_INVALID_INPUT)
         if request.owner_tool is not None:
             if (service_subject != 'company-membership-service' or request.conversation_id is None

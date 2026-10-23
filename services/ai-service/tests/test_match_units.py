@@ -6,7 +6,7 @@ import pytest
 
 from sqlalchemy.dialects import postgresql
 
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.schemas.matching import CandidatePostProjection, CandidateProjectionRequest
 from app.services.match_units import MAX_UNIT_CHARS, complement, split_profile, split_projection
 

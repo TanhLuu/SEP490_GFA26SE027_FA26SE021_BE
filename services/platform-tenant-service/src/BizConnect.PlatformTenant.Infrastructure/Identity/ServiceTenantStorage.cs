@@ -40,21 +40,19 @@ public sealed class ServiceTenantStorage(PlatformMachineClient client, IConfigur
         var states = new List<TenantStorageServiceStatus>();
         foreach (var (name, scope) in Services)
         {
-            if (!Enabled(name)) { states.Add(new(name, "DISABLED", null, null, null, null)); continue; }
+            if (!Enabled(name)) { states.Add(new(name, "DISABLED", null)); continue; }
             try
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 timeout.CancelAfter(TimeSpan.FromSeconds(10));
                 var result = await client.SendAsync(name, HttpMethod.Get, Path(tenantId), tenantId, scope, null, timeout.Token);
-                states.Add(new(name, Text(result, "status") ?? "UNREACHABLE", Text(result, "schemaVersion", "schema_version"),
-                    Text(result, "latestVersion", "latest_version"), Text(result, "failureCode", "failure_code"),
-                    Text(result, "updatedAt", "updated_at") is { } at && DateTimeOffset.TryParse(at, out var updated) ? updated : null));
+                states.Add(new(name, Text(result, "status") ?? "UNREACHABLE", Text(result, "failureCode", "failure_code")));
             }
             catch (Exception error) when (error is HttpRequestException or OperationCanceledException or InvalidOperationException or JsonException
                 && !cancellationToken.IsCancellationRequested)
             {
                 // Only a safe category reaches the Super Admin; transport and response details stay out.
-                states.Add(new(name, "UNREACHABLE", null, null, error is HttpRequestException { StatusCode: { } code } ? $"HTTP_{(int)code}" : null, null));
+                states.Add(new(name, "UNREACHABLE", error is HttpRequestException { StatusCode: { } code } ? $"HTTP_{(int)code}" : null));
             }
         }
         return states;

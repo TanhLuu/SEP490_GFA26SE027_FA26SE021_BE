@@ -25,8 +25,8 @@ public static class PackageTermRules
 {
     public static DateTimeOffset End(DateTimeOffset start, string cycle) => cycle switch
     {
-        "MONTHLY" => start.AddMonths(1),
-        "YEARLY" => start.AddYears(1),
+        "MONTHLY" => BizConnect.Time.VietnamTime.AddMonths(start, 1),
+        "YEARLY" => BizConnect.Time.VietnamTime.AddYears(start, 1),
         _ => throw new BusinessException(409, "INVALID_PACKAGE_CYCLE")
     };
 }
@@ -46,9 +46,6 @@ public sealed class MembershipPackageService(ICompanyStore store, IBusinessActor
         var terms = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId, ct);
         var ids = terms.Select(x => x.PackageVersionId).ToArray();
         var versions = (await store.ListAsync<MembershipPackageVersion>(x => ids.Contains(x.PackageVersionId), ct)).ToDictionary(x => x.PackageVersionId);
-        var limits = await store.ListAsync<MembershipPackageVersionBenefit>(x => ids.Contains(x.PackageVersionId), ct);
-        foreach (var version in versions.Values)
-            version.BenefitLimits = limits.Where(x => x.PackageVersionId == version.PackageVersionId).ToArray();
         return terms.OrderByDescending(x => x.CreatedAt).Select(x => new PackageSubscriptionView(x, versions[x.PackageVersionId])).ToArray();
     }
     public async Task<PackagePurchaseResult> PurchaseAsync(Guid company, Guid memberId, PackagePurchaseInput input, CancellationToken ct)

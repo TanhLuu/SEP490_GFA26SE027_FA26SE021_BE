@@ -1,4 +1,3 @@
-using System.Globalization;
 using BizConnect.Contracts.Insights.V1;
 using BizConnect.IAM.Application.Insights;
 using Grpc.Core;
@@ -16,51 +15,6 @@ public sealed class GrpcInsightsSyncService(ISender mediator) : InsightsSyncServ
         var claimVal = user.FindFirst("insights.read.tenant")?.Value;
         var expectedVal = tenantId?.ToString("D") ?? "PLATFORM";
         return claimVal == expectedVal;
-    }
-
-    public override async Task<GetDailySnapshotsResponse> GetDailySnapshots(GetDailySnapshotsRequest request, ServerCallContext context)
-    {
-        Guid? tenantId = string.IsNullOrWhiteSpace(request.TenantId) || request.TenantId == "PLATFORM"
-            ? null
-            : Guid.Parse(request.TenantId);
-
-        if (!ValidateScope(context, tenantId))
-            throw new RpcException(new Status(StatusCode.PermissionDenied, "FORBIDDEN_SCOPE"));
-
-        if (!DateTimeOffset.TryParse(request.Start, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var start) ||
-            !DateTimeOffset.TryParse(request.End, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var end))
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_PERIOD"));
-        }
-
-        if (start.Offset != TimeSpan.Zero || end.Offset != TimeSpan.Zero ||
-            start.TimeOfDay != TimeSpan.Zero || end - start != TimeSpan.FromDays(1) ||
-            start > DateTimeOffset.UtcNow)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_PERIOD_ALIGNMENT"));
-        }
-
-        var metrics = await mediator.Send(new ReadInsightSnapshot(tenantId, start, end), context.CancellationToken);
-        var response = new GetDailySnapshotsResponse();
-
-        foreach (var m in metrics)
-        {
-            response.Metrics.Add(new OwnerMetricItem
-            {
-                Producer = m.Producer,
-                Code = m.Code,
-                TenantId = m.TenantId?.ToString("D") ?? string.Empty,
-                DimensionType = m.DimensionType,
-                DimensionId = m.DimensionId?.ToString("D") ?? string.Empty,
-                DimensionLabel = m.DimensionLabel ?? string.Empty,
-                Value = m.Value.ToString(CultureInfo.InvariantCulture),
-                PeriodStart = m.PeriodStart.ToString("O"),
-                PeriodEnd = m.PeriodEnd.ToString("O"),
-                CapturedAt = m.CapturedAt.ToString("O")
-            });
-        }
-
-        return response;
     }
 
     public override async Task<GetEvidencePageResponse> GetEvidencePage(GetEvidencePageRequest request, ServerCallContext context)

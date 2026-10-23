@@ -23,7 +23,7 @@ public sealed class AiAssistantAccountReaderTests
         public readonly MembershipBenefitTests.Store Store = new();
         public readonly Billing Billing = new(); public readonly Clock Clock = new();
         public Membership Member; public MembershipPackageSubscription Term;
-        public AiAssistantAccountReader Reader => new(Store, Clock, Billing);
+        public AiAssistantAccountReader Reader => new(Store, Clock, Billing, new AiUsageFixture());
         public Fixture()
         {
             Member = new() { MembershipId = Guid.NewGuid(), TenantId = Tenant, CompanyId = Company, Status = MembershipStatus.ACTIVE };
@@ -120,4 +120,20 @@ public sealed class AiAssistantAccountReaderTests
         Assert.Null(result.PackageEndsAt);
         Assert.Equal(f.Member.EndsAt, result.MembershipEndsAt);
     }
+    [Fact] public async Task AvailablePackagesUseOnlyActiveCurrentTenantAndEffectiveQuestionLimit()
+    {
+        var f=new Fixture();
+        foreach (var (tenant,status,name) in new[] {
+            (f.Tenant,ActiveStatus.ACTIVE,"Đang bán"), (f.Tenant,ActiveStatus.INACTIVE,"Ngừng bán"),
+            (Guid.NewGuid(),ActiveStatus.ACTIVE,"Hiệp hội khác") })
+        {
+            var id=Guid.NewGuid(); var version=Guid.NewGuid();
+            f.Store.Rows.AddRange([new MembershipPackage { PackageId=id,TenantId=tenant,Name=name,Status=status,CurrentVersionId=version },
+                new MembershipPackageVersion { PackageVersionId=version,PackageId=id,Name=name,Price=120000,BillingCycle="MONTHLY",AiQuestionsPerMonth=20 }]);
+        }
+        var result=await f.Read(); var offer=Assert.Single(result.Packages!);
+        Assert.Equal("Đang bán",offer.Name); Assert.Equal(120000,offer.Price); Assert.Equal("MONTHLY",offer.BillingCycle);
+        Assert.Equal(10,Assert.Single(offer.Benefits,x=>x.Code==PackageAllowances.AiQuestions).Limit);
+    }
+
 }

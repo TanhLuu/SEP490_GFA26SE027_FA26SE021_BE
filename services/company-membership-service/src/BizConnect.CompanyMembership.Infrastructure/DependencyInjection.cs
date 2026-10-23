@@ -1,4 +1,4 @@
-﻿using BizConnect.Caching;
+using BizConnect.Caching;
 using BizConnect.Tenancy;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -38,7 +38,7 @@ public static class DependencyInjection
         services.AddSingleton<ITenantSearchPath>(sp => new SchemaTenantSearchPath(storage.Mode, sp.GetRequiredService<TenantSchemaRegistry>(), "pg_catalog"));
         services.AddSingleton(sp => new TenantSchemaProvisioner(connectionString, sp.GetRequiredService<TenantSchemaRegistry>(),
             (connection, schema) => new CompanyMembershipAssociationDbContext(TenantSchemaProvisioner.Options<CompanyMembershipAssociationDbContext>(connection, schema)),
-            "membership-tenant-schema"));
+            "membership-tenant-schema", MembershipAssociationBaseline.InitializeAsync));
         services.AddSingleton(sp => new TenantSchemaCutover(sp.GetRequiredService<TenantSchemaRegistry>(), sp.GetRequiredService<TenantSchemaProvisioner>(),
             MembershipTenantCutover.Model()));
         services.AddSingleton<TenantWorkScopes>();
@@ -47,8 +47,6 @@ public static class DependencyInjection
         services.AddDbContext<CompanyMembershipDbContext>((sp, options) =>
             options.UseNpgsql(connectionString).WithRedisInvalidation(sp).UseTenantSession(sp));
         services.AddScoped<Application.Business.ICompanyStore, Business.CompanyStore>();
-        services.AddSingleton(new Application.Business.MembershipBenefitClock(TimeZoneInfo.FindSystemTimeZoneById(
-            configuration["MembershipBenefits:TimeZone"] ?? throw new InvalidOperationException("MembershipBenefits:TimeZone must be configured."))));
         services.AddHostedService<Business.MembershipTermExpiryWorker>();
         services.AddHostedService<Business.PackagePurchaseOverdueWorker>();
         services.AddHostedService<Business.PackagePaymentSynchronizationWorker>();

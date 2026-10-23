@@ -100,6 +100,23 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
         { throw new BusinessException(503, "AI_ASSISTANT_TIMEOUT"); }
     }
 
+    public async Task<int> MaxQuestionCharsAsync(Guid tenant, CancellationToken ct)
+    {
+        try
+        {
+            using var request = CompanyAiTransport.Request(config, environment, clock, tenant,
+                "assistant/limits", JsonContent.Create(new { tenant_id = tenant }));
+            using var response = await client.SendAsync(request, ct);
+            await CompanyAiTransport.ErrorAsync(response, "AI_USAGE_POLICY_NOT_CONFIGURED", ct);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct));
+            if (!body.RootElement.GetProperty("max_question_chars").TryGetInt32(out var maximum) || maximum <= 0)
+                throw new BusinessException(503, "AI_USAGE_POLICY_NOT_CONFIGURED");
+            return maximum;
+        }
+        catch (Exception error) when (error is HttpRequestException or JsonException or InvalidOperationException or KeyNotFoundException)
+        { throw new BusinessException(503, "AI_USAGE_POLICY_NOT_CONFIGURED"); }
+    }
+
     private BusinessException InvalidAnswer(string reason)
     {
         // Log a category only: never the question, document text or credentials.
@@ -139,7 +156,12 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
                     {
                         var code = failure.RootElement.TryGetProperty("code", out var value) && value.ValueKind == JsonValueKind.String
                             ? value.GetString() : null;
-                        if (code == "AI_TOKEN_BUDGET_EXCEEDED") throw new BusinessException(429, code);
+                        if (code == "AI_QUESTION_TOO_LONG")
+                        {
+                            var maximum = failure.RootElement.TryGetProperty("max_question_chars", out var max) && max.TryGetInt32(out var n) && n > 0 ? (int?)n : null;
+                            throw new BusinessException(422, code, maximum);
+                        }
+                        if (code is "AI_RATE_LIMITED" or "AI_BUSY") throw new BusinessException(429, code);
                         if (code == "AI_OUTPUT_TRUNCATED") throw new BusinessException(503, code);
                         throw new BusinessException(503, code == "AI_ASSISTANT_INVALID_RESPONSE" ? code : "AI_ASSISTANT_UNAVAILABLE");
                     }

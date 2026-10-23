@@ -672,6 +672,125 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.MembershipAllowanceUsage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Allowed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allowed");
+
+                    b.Property<string>("BenefitCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("benefit_code");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DenialCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("denial_code");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<bool>("IsReleaseTombstone")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_release_tombstone");
+
+                    b.Property<long?>("LimitSnapshot")
+                        .HasColumnType("bigint")
+                        .HasColumnName("limit_snapshot");
+
+                    b.Property<Guid>("MembershipId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("membership_id");
+
+                    b.Property<string>("OperationKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("operation_key");
+
+                    b.Property<DateTimeOffset?>("PeriodEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("period_end");
+
+                    b.Property<DateTimeOffset>("PeriodStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("period_start");
+
+                    b.Property<long>("Quantity")
+                        .HasColumnType("bigint")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid?>("ReleasesUsageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("releases_usage_id");
+
+                    b.Property<long>("RequestedQuantity")
+                        .HasColumnType("bigint")
+                        .HasColumnName("requested_quantity");
+
+                    b.Property<string>("SourceReference")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("source_reference");
+
+                    b.Property<string>("SourceService")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("source_service");
+
+                    b.Property<Guid>("SubscriptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subscription_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<long>("UsedSnapshot")
+                        .HasColumnType("bigint")
+                        .HasColumnName("used_snapshot");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("ReleasesUsageId")
+                        .IsUnique();
+
+                    b.HasIndex("SubscriptionId");
+
+                    b.HasIndex("OperationKey", "CreatedAt");
+
+                    b.HasIndex("MembershipId", "BenefitCode", "PeriodStart");
+
+                    b.ToTable("MembershipAllowanceUsage", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BenefitUsage_period", "period_end IS NULL OR period_end > period_start");
+
+                            t.HasCheckConstraint("CK_BenefitUsage_quantity", "requested_quantity > 0 AND used_snapshot >= 0 AND (limit_snapshot IS NULL OR limit_snapshot >= 0)");
+                        });
+                });
+
             modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.MembershipApplication", b =>
                 {
                     b.Property<Guid>("ApplicationId")
@@ -741,273 +860,6 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                     b.ToTable("MembershipApplication", null, t =>
                         {
                             t.HasCheckConstraint("CK_MembershipApplication_status", "\"status\" IN ('DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED', 'WITHDRAWN')");
-                        });
-                });
-
-            modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.MembershipBenefitDefinition", b =>
-                {
-                    b.Property<string>("Code")
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)")
-                        .HasColumnName("code");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("DefaultWhenUnset")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("default_when_unset");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
-                        .HasColumnName("description");
-
-                    b.Property<int>("DisplayOrder")
-                        .HasColumnType("integer")
-                        .HasColumnName("display_order");
-
-                    b.Property<string>("EnforcedBy")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("enforced_by");
-
-                    b.Property<string>("MeasureKind")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("measure_kind");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
-                        .HasColumnName("name");
-
-                    b.Property<string>("ResetPeriod")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("reset_period");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
-                    b.Property<string>("Unit")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)")
-                        .HasColumnName("unit");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint")
-                        .HasColumnName("version");
-
-                    b.HasKey("Code");
-
-                    b.ToTable("MembershipBenefitDefinition", "public");
-
-                    b.HasData(
-                        new
-                        {
-                            Code = "B2B_CONNECTION_REQUEST",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DefaultWhenUnset = "UNLIMITED",
-                            Description = "Số yêu cầu kết nối mới trong tháng.",
-                            DisplayOrder = 10,
-                            EnforcedBy = "b2b-networking-service",
-                            MeasureKind = "COUNTER",
-                            Name = "Yêu cầu kết nối B2B",
-                            ResetPeriod = "MONTH",
-                            Status = "ACTIVE",
-                            Unit = "lượt",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = 0L
-                        },
-                        new
-                        {
-                            Code = "B2B_ACTIVE_BUSINESS_NEED",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DefaultWhenUnset = "UNLIMITED",
-                            Description = "Số bài đăng B2B được mở cùng lúc trong mỗi hiệp hội; đóng bài sẽ trả lại suất.",
-                            DisplayOrder = 20,
-                            EnforcedBy = "b2b-networking-service",
-                            MeasureKind = "CONCURRENT",
-                            Name = "Bài đăng B2B đang mở",
-                            ResetPeriod = "NONE",
-                            Status = "ACTIVE",
-                            Unit = "bài đăng",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = 0L
-                        },
-                        new
-                        {
-                            Code = "B2B_MEETING_REQUEST",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DefaultWhenUnset = "UNLIMITED",
-                            Description = "Số lịch hẹn mới trong tháng.",
-                            DisplayOrder = 30,
-                            EnforcedBy = "b2b-networking-service",
-                            MeasureKind = "COUNTER",
-                            Name = "Yêu cầu lịch hẹn B2B",
-                            ResetPeriod = "MONTH",
-                            Status = "ACTIVE",
-                            Unit = "lượt",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = 0L
-                        },
-                        new
-                        {
-                            Code = "AI_ASSISTANT_QUESTION",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DefaultWhenUnset = "UNLIMITED",
-                            Description = "Số câu hỏi gửi trợ lý AI trong tháng.",
-                            DisplayOrder = 40,
-                            EnforcedBy = "company-membership-service",
-                            MeasureKind = "COUNTER",
-                            Name = "Câu hỏi trợ lý AI",
-                            ResetPeriod = "MONTH",
-                            Status = "ACTIVE",
-                            Unit = "câu hỏi",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = 0L
-                        });
-                });
-
-            modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.MembershipBenefitUsage", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<bool>("Allowed")
-                        .HasColumnType("boolean")
-                        .HasColumnName("allowed");
-
-                    b.Property<string>("BenefitCode")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)")
-                        .HasColumnName("benefit_code");
-
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("company_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("DenialCode")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("denial_code");
-
-                    b.Property<string>("IdempotencyKey")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("idempotency_key");
-
-                    b.Property<bool>("IsReleaseTombstone")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_release_tombstone");
-
-                    b.Property<long?>("LimitSnapshot")
-                        .HasColumnType("bigint")
-                        .HasColumnName("limit_snapshot");
-
-                    b.Property<Guid>("MembershipId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("membership_id");
-
-                    b.Property<string>("OperationKey")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("operation_key");
-
-                    b.Property<DateTimeOffset?>("PeriodEnd")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("period_end");
-
-                    b.Property<DateTimeOffset>("PeriodStart")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("period_start");
-
-                    b.Property<long>("Quantity")
-                        .HasColumnType("bigint")
-                        .HasColumnName("quantity");
-
-                    b.Property<Guid?>("ReleasesUsageId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("releases_usage_id");
-
-                    b.Property<long?>("RemainingSnapshot")
-                        .HasColumnType("bigint")
-                        .HasColumnName("remaining_snapshot");
-
-                    b.Property<long>("RequestedQuantity")
-                        .HasColumnType("bigint")
-                        .HasColumnName("requested_quantity");
-
-                    b.Property<string>("SourceReference")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("source_reference");
-
-                    b.Property<string>("SourceService")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("source_service");
-
-                    b.Property<Guid>("SubscriptionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("subscription_id");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.Property<long>("UsedSnapshot")
-                        .HasColumnType("bigint")
-                        .HasColumnName("used_snapshot");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("BenefitCode");
-
-                    b.HasIndex("IdempotencyKey")
-                        .IsUnique();
-
-                    b.HasIndex("ReleasesUsageId")
-                        .IsUnique();
-
-                    b.HasIndex("SubscriptionId");
-
-                    b.HasIndex("OperationKey", "CreatedAt");
-
-                    b.HasIndex("MembershipId", "BenefitCode", "PeriodStart");
-
-                    b.ToTable("MembershipBenefitUsage", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_BenefitUsage_period", "period_end IS NULL OR period_end > period_start");
-
-                            t.HasCheckConstraint("CK_BenefitUsage_quantity", "requested_quantity > 0 AND used_snapshot >= 0 AND (limit_snapshot IS NULL OR limit_snapshot >= 0)");
                         });
                 });
 
@@ -1389,11 +1241,19 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("package_version_id");
 
+                    b.Property<long?>("AiQuestionsPerMonth")
+                        .HasColumnType("bigint")
+                        .HasColumnName("ai_questions_per_month");
+
                     b.Property<string>("BillingCycle")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("billing_cycle");
+
+                    b.Property<long?>("ConnectionRequestsPerMonth")
+                        .HasColumnType("bigint")
+                        .HasColumnName("connection_requests_per_month");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1402,6 +1262,14 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text")
                         .HasColumnName("description");
+
+                    b.Property<long?>("MaxOpenBusinessNeeds")
+                        .HasColumnType("bigint")
+                        .HasColumnName("max_open_business_needs");
+
+                    b.Property<long?>("MeetingRequestsPerMonth")
+                        .HasColumnType("bigint")
+                        .HasColumnName("meeting_requests_per_month");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1429,52 +1297,13 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.ToTable("MembershipPackageVersion", null, t =>
                         {
+                            t.HasCheckConstraint("CK_PackageVersion_allowances", "(ai_questions_per_month IS NULL OR ai_questions_per_month >= 0) AND (connection_requests_per_month IS NULL OR connection_requests_per_month >= 0) AND (meeting_requests_per_month IS NULL OR meeting_requests_per_month >= 0) AND (max_open_business_needs IS NULL OR max_open_business_needs >= 0)");
+
                             t.HasCheckConstraint("CK_PackageVersion_cycle", "billing_cycle IN ('MONTHLY','YEARLY')");
 
                             t.HasCheckConstraint("CK_PackageVersion_payable_price", "price BETWEEN 1000 AND 50000000 AND price = round(price,0)");
 
                             t.HasCheckConstraint("CK_PackageVersion_price", "price > 0");
-                        });
-                });
-
-            modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.MembershipPackageVersionBenefit", b =>
-                {
-                    b.Property<Guid>("PackageVersionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("package_version_id");
-
-                    b.Property<string>("BenefitCode")
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)")
-                        .HasColumnName("benefit_code");
-
-                    b.Property<bool>("Included")
-                        .HasColumnType("boolean")
-                        .HasColumnName("included");
-
-                    b.Property<long?>("LimitValue")
-                        .HasColumnType("bigint")
-                        .HasColumnName("limit_value");
-
-                    b.Property<string>("MeasureKind")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("measure_kind");
-
-                    b.Property<string>("ResetPeriod")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("reset_period");
-
-                    b.HasKey("PackageVersionId", "BenefitCode");
-
-                    b.HasIndex("BenefitCode");
-
-                    b.ToTable("MembershipPackageVersionBenefit", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_VersionBenefit_limit", "limit_value IS NULL OR limit_value >= 0");
                         });
                 });
 
@@ -1718,6 +1547,26 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.MembershipAllowanceUsage", b =>
+                {
+                    b.HasOne("BizConnect.CompanyMembership.Domain.Entities.Membership", null)
+                        .WithMany()
+                        .HasForeignKey("MembershipId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BizConnect.CompanyMembership.Domain.Entities.MembershipAllowanceUsage", null)
+                        .WithMany()
+                        .HasForeignKey("ReleasesUsageId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BizConnect.CompanyMembership.Domain.Entities.MembershipPackageSubscription", null)
+                        .WithMany()
+                        .HasForeignKey("SubscriptionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.MembershipApplication", b =>
                 {
                     b.HasOne("BizConnect.CompanyMembership.Domain.Entities.Company", null)
@@ -1730,32 +1579,6 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("InvitationId")
                         .OnDelete(DeleteBehavior.Restrict);
-                });
-
-            modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.MembershipBenefitUsage", b =>
-                {
-                    b.HasOne("BizConnect.CompanyMembership.Domain.Entities.MembershipBenefitDefinition", null)
-                        .WithMany()
-                        .HasForeignKey("BenefitCode")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("BizConnect.CompanyMembership.Domain.Entities.Membership", null)
-                        .WithMany()
-                        .HasForeignKey("MembershipId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("BizConnect.CompanyMembership.Domain.Entities.MembershipBenefitUsage", null)
-                        .WithMany()
-                        .HasForeignKey("ReleasesUsageId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("BizConnect.CompanyMembership.Domain.Entities.MembershipPackageSubscription", null)
-                        .WithMany()
-                        .HasForeignKey("SubscriptionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.MembershipHistory", b =>
@@ -1820,21 +1643,6 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                     b.HasOne("BizConnect.CompanyMembership.Domain.Entities.MembershipPackage", null)
                         .WithMany()
                         .HasForeignKey("PackageId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.MembershipPackageVersionBenefit", b =>
-                {
-                    b.HasOne("BizConnect.CompanyMembership.Domain.Entities.MembershipBenefitDefinition", null)
-                        .WithMany()
-                        .HasForeignKey("BenefitCode")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("BizConnect.CompanyMembership.Domain.Entities.MembershipPackageVersion", null)
-                        .WithMany()
-                        .HasForeignKey("PackageVersionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

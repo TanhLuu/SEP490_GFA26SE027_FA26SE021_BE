@@ -4,7 +4,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 import pytest
 from docx import Document
 
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.documents.extractors import docx_declared_pages
 from app.documents.models import DocumentError, ExtractedDocument
 from app.documents.service import enforce_association_pages

@@ -14,6 +14,7 @@ from app.services.postgres_context_retriever import PostgresContextRetriever
 from app.services.retrieval_ranking import fuse_hits
 from app.services.assistant_grounding import rank_passages
 from app.services.context_embeddings import ContextEmbeddings
+from app.services.feature_scope import current_feature
 
 
 class QueryEmbeddingCache:
@@ -28,19 +29,19 @@ class QueryEmbeddingCache:
         self.limit = settings.query_embedding_cache_max_entries
 
     def get(self, tenant, query):
-        entry = self._entries.get((tenant, query)) if self.seconds else None
+        entry = self._entries.get((tenant, current_feature(), query)) if self.seconds else None
         if entry is None:
             return None
         if entry[0] <= time.monotonic():
-            self._entries.pop((tenant, query), None)
+            self._entries.pop((tenant, current_feature(), query), None)
             return None
         return entry[1]
 
     def put(self, tenant, query, model, identity, vector):
         if not self.seconds:
             return
-        self._entries[(tenant, query)] = (time.monotonic() + self.seconds, (model, identity, [vector]))
-        self._entries.move_to_end((tenant, query))
+        self._entries[(tenant, current_feature(), query)] = (time.monotonic() + self.seconds, (model, identity, [vector]))
+        self._entries.move_to_end((tenant, current_feature(), query))
         while len(self._entries) > self.limit:
             self._entries.popitem(last=False)
 

@@ -30,8 +30,7 @@ public sealed class PlatformCatalogRepository(PlatformTenantDbContext dbContext)
         {
             var entity = await dbContext.QuotaDefinitions.SingleOrDefaultAsync(q => q.QuotaId == id, ct)
                 ?? throw new NotFoundException("Quota definition was not found.");
-            if (await dbContext.PlanVersionQuotas.AnyAsync(q => q.QuotaId == id, ct) ||
-                await dbContext.TenantUsageSnapshots.AnyAsync(q => q.QuotaId == id, ct))
+            if (await dbContext.PlanVersionQuotas.AnyAsync(q => q.QuotaId == id, ct))
                 throw new ConflictException("A referenced quota must be retained for subscription and usage history.");
             dbContext.QuotaDefinitions.Remove(entity);
         }
@@ -148,7 +147,7 @@ public sealed class PlatformCatalogRepository(PlatformTenantDbContext dbContext)
                 configuration.EffectiveTo == previous.EffectiveTo;
             if (!same)
             {
-                if (configuration.Features.Any(f => f.Code == "AI_ACCESS") && (modelPolicy is null || modelPolicy.Count == 0))
+                if (ImplementedCatalog.RequiresAiModels(configuration.Features.Select(f => f.Code), configuration.Features.SelectMany(f => f.Quotas).Select(q => (q.Code, q.LimitValue))) && (modelPolicy is null || modelPolicy.Count == 0))
                     throw new ApplicationValidationException("Select AI models for the new package configuration.");
                 var start = configuration.EffectiveFrom ?? now;
                 if (previous is not null)

@@ -5,6 +5,9 @@
     <RedisInfrastructureProject>$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.Infrastructure'))</RedisInfrastructureProject>
     <RedisApiProject>$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.API'))</RedisApiProject>
   </PropertyGroup>
+  <ItemGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.Domain'))">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Time/VietnamTime.cs" Link="Time/VietnamTime.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(RedisApplicationProject)' == 'True' Or '$(MSBuildProjectName)' == 'BizConnect.Gateway'">
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisContracts.cs" Link="Caching/RedisContracts.cs" />
   </ItemGroup>

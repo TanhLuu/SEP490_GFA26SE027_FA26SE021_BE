@@ -38,7 +38,7 @@ public sealed class MembershipScenario
     }
     public async Task<MembershipPackage> PackageAsync(BusinessApi api, string code = "STANDARD", bool otherTenant = false) =>
         await api.PostAsync<MembershipPackage>((otherTenant ? OtherCatalog : Catalog) + "/membership-packages",
-            new { code, name = "Member package", description = "Package description", price = 120000m, billingCycle = "MONTHLY" }, otherTenant ? OtherAdmin : Admin, HttpStatusCode.Created);
+            new PackageInput { Code=code, Name="Member package", Description="Package description", Price=120000m, BillingCycle="MONTHLY" }, otherTenant ? OtherAdmin : Admin, HttpStatusCode.Created);
     public async Task<MembershipApplicationView> CreateAsync(BusinessApi api, Guid? tenantId = null) =>
         await api.PostAsync<MembershipApplicationView>(Intake, new { tenantId = tenantId ?? Tenant }, Owner, HttpStatusCode.Created);
     public async Task<long> VersionAsync(BusinessApi api, Guid id) => (await api.GetAsync<MembershipApplicationView>(Application(id), Owner)).Application.Version;

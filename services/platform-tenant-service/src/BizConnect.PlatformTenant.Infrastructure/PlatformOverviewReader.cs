@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.PlatformTenant.Infrastructure;
 
-/// <summary>Own database only, system scope. Storage/AI panels use their existing authorized APIs separately.</summary>
+/// <summary>Own database only, system scope.</summary>
 public sealed class PlatformOverviewReader(PlatformTenantDbContext db, TimeProvider clock) : IPlatformOverviewReader
 {
     public async Task<PlatformOverview> ReadAsync(CancellationToken ct)
@@ -28,7 +28,7 @@ public sealed class PlatformOverviewReader(PlatformTenantDbContext db, TimeProvi
             SubscriptionCoverage.EndsAt(group.Select(x => (x.StartsAt, x.EndsAt)), now) is { } until && until <= now.AddDays(30));
         if (transaction is not null) await transaction.CommitAsync(ct);
         int Count(TenantStatus status) => counts.SingleOrDefault(x => x.Status == status)?.Count ?? 0;
-        return new(now, counts.Sum(x => x.Count), Count(TenantStatus.ACTIVE), expiring, Count(TenantStatus.PROVISIONING),
-            Enum.GetValues<TenantStatus>().Select(x => new TenantStatusCount(x.ToString(), Count(x))).ToArray());
+        return new(counts.Sum(x => x.Count), Count(TenantStatus.ACTIVE), expiring, Count(TenantStatus.PROVISIONING),
+            Count(TenantStatus.SUSPENDED));
     }
 }

@@ -25,7 +25,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import uuid
 import asyncpg
@@ -53,6 +52,10 @@ def uid(value): return uuid.uuid5(NS, str(value))
 def q(value): return '"' + value.replace('"', '""') + '"'
 def sha(value): return hashlib.sha256(value.encode('utf-8')).hexdigest()
 def dumps(value): return json.dumps(value, ensure_ascii=False, default=str)
+
+def vietnam_day_start(value):
+    local = value.astimezone(timezone(timedelta(hours=7)))
+    return local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
 
 async def connect(db):
     return await asyncpg.connect(host='localhost', port=5432, user='postgres',
@@ -190,7 +193,7 @@ async def platform(p,x,connections,old,now):
     feature_ids={r['code']:r['feature_id'] for r in await connections['platform_tenant_db'].fetch('SELECT code,feature_id FROM feature_definitions')}
     quota_ids={r['code']:r['quota_id'] for r in await connections['platform_tenant_db'].fetch('SELECT code,quota_id FROM quota_definitions')}
     x['quotas']={}
-    limits={'ACTIVE_MEMBERS':100,'EVENTS_PER_MONTH':10,'AI_OUTPUT_TOKENS':1024,'AI_TOKENS_PER_DAY':50000,'AI_TOKENS_PER_MONTH':500000}
+    limits={'ACTIVE_MEMBERS':100,'EVENTS_PER_MONTH':10,'AI_QUESTIONS_PER_MEMBER_MONTH':100,'AI_ANALYSES_PER_MONTH':200}
     for path in sorted((ROOT/'services').glob('*/contracts/package-capabilities.json')):
         catalog=json.loads(path.read_text(encoding='utf-8-sig'))
         for f in catalog['features']:
@@ -200,7 +203,7 @@ async def platform(p,x,connections,old,now):
         for z in catalog['quotas']:
             zid=quota_ids.get(z['code'],uid('quota:'+z['code']));x['quotas'][z['code']]=zid
             if z['code'] not in quota_ids:a('platform_tenant_db','quota_definitions',quota_id=zid,code=z['code'],name=z['name'],description=z['description'],unit=z['unit'])
-            a('platform_tenant_db','plan_version_quotas',plan_version_id=pv,quota_id=zid,limit_value=Decimal(limits.get(z['code'],100)))
+            a('platform_tenant_db','plan_version_quotas',plan_version_id=pv,quota_id=zid,limit_value=Decimal(limits[z['code']]))
     a('platform_tenant_db','tenants',tenant_id=t,tenant_code='DEMO-HOABINH-20261013',legal_name='Hiệp hội Doanh nghiệp Hòa Bình (Dữ liệu mẫu)',status='ACTIVE',created_at=old,updated_at=old+timedelta(days=2),provisioned_at=old+timedelta(days=2),activated_at=old+timedelta(days=2))
     a('platform_tenant_db','tenant_profiles',tenant_id=t,display_name='Hiệp hội Doanh nghiệp Hòa Bình',short_name='HBBA',description=MARK+' Hiệp hội mô phỏng kết nối sản xuất, công nghệ và logistics.',contact_email='contact.hoabinh@example.test',contact_phone='0900000100',address_text='Địa chỉ mô phỏng: 123 Đường Kết Nối, TP. Hồ Chí Minh',updated_at=old)
     a('platform_tenant_db','tenant_branding',tenant_id=t,primary_color='#176B87',secondary_color='#64CCC5',updated_at=old)
@@ -208,13 +211,7 @@ async def platform(p,x,connections,old,now):
     a('platform_tenant_db','association_registration_history',association_registration_history_id=uid('association-history'),association_registration_id=registration,from_status='PENDING_CREATION',to_status='ESTABLISHED',changed_by_account_id=sa,changed_at=old)
     a('platform_tenant_db','tenant_subscriptions',subscription_id=x['subscription'],tenant_id=t,plan_version_id=pv,status='ACTIVE',starts_at=old+timedelta(days=2),ends_at=old+timedelta(days=367),billing_invoice_id=uid('invoice:platform'),operation='INITIAL',created_at=old,updated_at=old+timedelta(days=2))
     a('platform_tenant_db','tenant_status_history',history_id=uid('tenant-history'),tenant_id=t,from_status='PROVISIONING',to_status='ACTIVE',changed_by_account_id=sa,changed_at=old+timedelta(days=2),ip_address='127.0.0.1')
-    for code,zid in x['quotas'].items():
-        if code.startswith('AI_'):continue
-        month=now.replace(day=1,hour=0,minute=0,second=0,microsecond=0)
-        end=(month.replace(day=28)+timedelta(days=4)).replace(day=1)
-        a('platform_tenant_db','tenant_usage_snapshots',usage_snapshot_id=uid('usage:'+code),tenant_id=t,quota_id=zid,usage_value=Decimal(2 if code=='ACTIVE_MEMBERS' else 3),period_start=month,period_end=end,captured_at=now)
-    sr=uid('support-request');a('platform_tenant_db','support_requests',support_request_id=sr,tenant_id=t,requester_account_id=aa,category='TECHNICAL',subject=MARK+' Hướng dẫn cấu hình gói',description='Yêu cầu mẫu đã được giải quyết; không phải ticket thật.',status='RESOLVED',created_at=old+timedelta(days=3),resolved_at=old+timedelta(days=4))
-    a('platform_tenant_db','support_access_grants',grant_id=uid('support-grant'),support_request_id=sr,granted_to_account_id=sa,scope_code='TENANT_PROFILE_READ',reason=MARK+' Quyền hỗ trợ đã hết hạn.',granted_at=old+timedelta(days=3),expires_at=old+timedelta(days=4),revoked_at=old+timedelta(days=4))
+
 
 async def company(p,x,old,now):
     # Preserve the deterministic ID of the old seed catalog after its rename.
@@ -287,7 +284,7 @@ async def community(p,x,old,now):
             if closed:a('community_event_db','ballots',ballot_id=uid('ballot:'+str(m['i'])),voting_session_id=session,voting_option_id=opt[0],submitted_at=voted)
 
 async def billing(p,x,connections,old,now):
-    a=p.add;t=x['tenant'];aa=x['aa'];channel=await connections['billing_payment_db'].fetchval("SELECT payment_channel_id FROM \"PaymentChannel\" WHERE code='PAYOS'")
+    a=p.add;t=x['tenant'];channel=await connections['billing_payment_db'].fetchval("SELECT payment_channel_id FROM \"PaymentChannel\" WHERE code='PAYOS'")
     if not channel:
         channel=uid('payment-channel');a('billing_payment_db','PaymentChannel',payment_channel_id=channel,code='PAYOS',provider_code='PAYOS',channel_type='ONLINE_GATEWAY',display_name='PayOS',status='INACTIVE')
     cfg=uid('payment-configuration');a('billing_payment_db','TenantPaymentConfiguration',tenant_payment_configuration_id=cfg,tenant_id=t,payment_channel_id=channel,destination_type='MERCHANT_ACCOUNT',destination_reference='DEMO-NOT-A-REAL-MERCHANT',verification_method='WEBHOOK',is_default=False,status='INACTIVE',created_at=old,updated_at=old)
@@ -339,7 +336,7 @@ async def networking(p,x,old,now):
     a('b2b_networking_db','MeetingHistory',MeetingHistoryId=uid('meeting-history'),MeetingId=meeting,EventType='CONFIRMED',Details=MARK,ChangedByAccountId=owners[1],OccurredAt=now-timedelta(days=1))
 
 async def notification(p,x,connections,old,now):
-    a=p.add;existing={r['code']:dict(r) for r in await connections['notification_db'].fetch('SELECT notification_topic_id,code FROM notification_topic')}
+    a=p.add
     topic=uid('notification-topic:community')
     a('notification_db','notification_topic',notification_topic_id=topic,code='DEMO_COMMUNITY_ACTIVITY',name='Hoạt động hội viên (mẫu)',is_mandatory=False,status='ACTIVE')
     template=uid('notification-template');version=uid('notification-version')
@@ -354,15 +351,17 @@ async def notification(p,x,connections,old,now):
 
 async def ai(p,x,old,now):
     a=p.add;t=x['tenant'];provider=uid('ai-provider');chat=uid('ai-model:chat');embedding=uid('ai-model:embedding')
+    a('ai_db','ai_usage_policy_revisions',id=uid('ai-usage-policy:1'),version=1,actor_account_id=x['sa'],configuration={'answer_style': 'STANDARD', 'chat_output_tokens': 384, 'summary_output_tokens': 768, 'matching_output_tokens': 512, 'engagement_output_tokens': 512, 'dialogue_output_tokens': 96, 'planning_output_tokens': 256, 'clarification_output_tokens': 128, 'question_max_chars': 2000, 'context_max_chars': 6000, 'history_max_chars': 3000, 'cache_enabled': True, 'cache_seconds': 604800, 'max_failovers': 1, 'matching_requests_per_company_minute': 10, 'model_max_concurrency': 2},created_at=old)
     # No credential or network call is performed. Operator enables installed models explicitly.
-    a('ai_db','ai_providers',id=provider,code='demo-ollama-local',display_name='Ollama local - Dữ liệu mẫu',provider_kind='LOCAL',adapter_type='OPENAI_COMPATIBLE',base_url='http://localhost:11434/v1',is_enabled=False,created_at=old,updated_at=old)
+    a('ai_db','ai_providers',id=provider,code='demo-ollama-local',display_name='Ollama local - Dữ liệu mẫu',base_url='http://localhost:11434/v1',is_enabled=False,created_at=old,updated_at=old)
     for mid,code,name,kind in [(chat,'demo-chat','qwen2.5:3b','CHAT'),(embedding,'demo-embedding','nomic-embed-text','EMBEDDING')]:
         a('ai_db','ai_models',id=mid,provider_id=provider,code=code,display_name=MARK+' '+name,provider_model_name=name,model_kind=kind,context_window=8192,max_output_tokens=1024,is_enabled=False,created_at=old,updated_at=old)
-    a('ai_db','ai_entitlement_projections',tenant_id=t,capability_code='AI_ACCESS',is_entitled=True,effective_from=now,effective_until=now+timedelta(minutes=5),source_subscription_id=x['subscription'],source_plan_version_id=x['pv'],source_revision=1,source_evaluated_at=now,synced_at=now,ai_models=[{'provider_code':v['providerCode'],'model_code':v['modelCode']} for v in x['models']],ai_token_policy={'max_output_tokens':1024,'daily_total_token_budget':50000,'monthly_total_token_budget':500000})
+    for capability in ('AI_ACCESS','B2B_NETWORKING','ADVANCED_ANALYTICS'):
+        a('ai_db','ai_entitlement_projections',tenant_id=t,capability_code=capability,is_entitled=True,effective_from=now,effective_until=now+timedelta(minutes=5),source_subscription_id=x['subscription'],source_plan_version_id=x['pv'],source_revision=1,source_evaluated_at=now,ai_models=[{'provider_code':v['providerCode'],'model_code':v['modelCode']} for v in x['models']],ai_usage_limits={'analyses_per_month':200} if capability=='ADVANCED_ANALYTICS' else None)
     source=uid('ai-context-source');document=uid('ai-context-document');content=MARK+' Hiệp hội Hòa Bình hỗ trợ kết nối doanh nghiệp, hội thảo và chuyển đổi số. Hội viên tiêu chuẩn có phí 1.200.000 mỗi năm.'
     a('ai_db','ai_context_sources',id=source,tenant_id=t,source_type='TENANT_DOCUMENT',external_source_id='demo-local-guide',display_name='Hướng dẫn hội viên (mẫu)',is_active=True,created_at=old,updated_at=old)
     a('ai_db','ai_context_documents',id=document,source_id=source,external_document_id='demo-member-guide',source_version='1',title='Quyền lợi hội viên - Mẫu',content_sha256=sha(content),is_active=True,created_at=old,updated_at=old)
-    a('ai_db','ai_context_chunks',id=uid('ai-context-chunk'),document_id=document,chunk_index=0,content=content,content_sha256=sha(content),character_count=len(content),token_estimate=len(content)//4,created_at=old)
+    a('ai_db','ai_context_chunks',id=uid('ai-context-chunk'),document_id=document,chunk_index=0,content=content,content_sha256=sha(content),created_at=old)
     for i,m in enumerate(x['members'][:2]):
         profile=MARK+' Doanh nghiệp sản xuất, logistics và công nghệ thuộc hiệp hội Hòa Bình.'
         a('ai_db','ai_match_candidates',id=uid('ai-candidate:'+str(i)),tenant_id=t,candidate_type='COMPANY',external_candidate_id='b2b:'+str(m['company']),source_version='1',display_name=['Công ty Minh Phát','Công ty An Việt'][i],profile_text=profile,profile_sha256=sha(profile),is_active=True,expires_at=now+timedelta(minutes=5),created_at=old,updated_at=old)
@@ -370,22 +369,17 @@ async def ai(p,x,old,now):
         suffix=str(i);run=uid('ai-run:'+suffix);candidate=uid('ai-candidate:'+str(1-i));result=uid('ai-result:'+suffix)
         a('ai_db','ai_recommendation_runs',id=run,tenant_id=t,subject_type='NEED',external_subject_id=str(subject),subject_version='1',query_sha256=sha('seed query'),request_fingerprint=sha('seed request '+suffix),candidate_set_fingerprint=sha('seed candidates'),idempotency_key='DEMO:'+suffix,top_k=10,status='SUCCEEDED',candidate_count=1,started_at=now-timedelta(hours=1),completed_at=now-timedelta(hours=1)+timedelta(seconds=1),created_at=now-timedelta(hours=1),updated_at=now-timedelta(hours=1))
         a('ai_db','ai_recommendation_results',id=result,recommendation_run_id=run,candidate_id=candidate,rank=1,score=0.75,score_kind='LEXICAL_FTS',reason_code='LEXICAL_MATCH',created_at=now-timedelta(hours=1))
-    day=now.replace(hour=0,minute=0,second=0,microsecond=0);month=day.replace(day=1);next_month=(month.replace(day=28)+timedelta(days=4)).replace(day=1)
-    for kind,start,end in [('DAILY',day,day+timedelta(days=1)),('MONTHLY',month,next_month)]:
-        a('ai_db','ai_token_usage_periods',id=uid('ai-period:'+kind),tenant_id=t,period_kind=kind,period_start_utc=start,period_end_utc=end,used_tokens=1000,reserved_tokens=0,created_at=now,updated_at=now)
-    conversation=uid('ai-conversation');a('ai_db','ai_conversations',id=conversation,tenant_id=t,owner_service_subject='company-membership-service',external_actor_id=str(x['aa']),is_active=False,expires_at=now+timedelta(days=30),created_at=now-timedelta(days=1),updated_at=now)
     execution_ids=[]
     for i,capability in enumerate(['assistant.answer','b2b.recommendation.explain']):
         execution=uid('ai-execution:'+str(i));execution_ids.append(execution)
-        a('ai_db','ai_executions',id=execution,tenant_id=t,capability=capability,provider_id=provider,model_id=chat,correlation_id='DEMO-LOCAL-NO-PROVIDER-CALL:'+str(i),idempotency_key='DEMO:execution:'+str(i),status='SUCCEEDED',started_at=now-timedelta(hours=2),completed_at=now-timedelta(hours=2)+timedelta(seconds=2),input_tokens=300,output_tokens=200,total_tokens=500,request_fingerprint=sha('sample execution:'+str(i)),context_fingerprint=sha(content),retrieved_chunk_count=1,prompt_key='DEMO_LOCAL_ONLY',prompt_version='1',created_at=now-timedelta(hours=2),updated_at=now-timedelta(hours=2))
-        a('ai_db','ai_token_budget_reservations',id=uid('ai-reservation:'+str(i)),execution_id=execution,tenant_id=t,daily_period_id=uid('ai-period:DAILY'),monthly_period_id=uid('ai-period:MONTHLY'),estimated_input_tokens=300,reserved_output_tokens=200,reserved_total_tokens=500,final_accounted_tokens=500,accounting_source='ESTIMATED_RESERVATION',status='FINALIZED',finalized_at=now-timedelta(hours=2)+timedelta(seconds=2),created_at=now-timedelta(hours=2),updated_at=now-timedelta(hours=2))
+        a('ai_db','ai_executions',id=execution,tenant_id=t,capability=capability,provider_id=provider,model_id=chat,correlation_id='DEMO-LOCAL-NO-PROVIDER-CALL:'+str(i),idempotency_key='DEMO:execution:'+str(i),status='SUCCEEDED',started_at=now-timedelta(hours=2),completed_at=now-timedelta(hours=2)+timedelta(seconds=2),request_fingerprint=sha('sample execution:'+str(i)),context_fingerprint=sha(content),retrieved_chunk_count=1,prompt_key='DEMO_LOCAL_ONLY',prompt_version='1',created_at=now-timedelta(hours=2),updated_at=now-timedelta(hours=2))
     for n,(role,text) in enumerate([('USER',MARK+' Hiệp hội hỗ trợ doanh nghiệp như thế nào?'),('ASSISTANT',MARK+' Hội viên có thể tham gia hoạt động kết nối, hội thảo và nhận thông tin cơ hội hợp tác. Đây là câu trả lời mẫu, không do provider tạo.')],1):
         a('ai_db','ai_conversation_messages',id=uid('ai-conversation-message:'+str(n)),conversation_id=conversation,sequence_number=n,role=role,content=text,content_sha256=sha(text),execution_id=execution_ids[0],created_at=now-timedelta(hours=2)+timedelta(seconds=n))
     explanation=MARK+' Gợi ý mẫu dựa trên thông tin ngành và nhu cầu; chưa gọi AI provider.'
     a('ai_db','ai_recommendation_explanations',id=uid('ai-explanation'),tenant_id=t,recommendation_run_id=uid('ai-run:0'),recommendation_result_id=uid('ai-result:0'),execution_id=execution_ids[1],idempotency_key='DEMO:explanation',input_fingerprint=sha(explanation),prompt_key='DEMO_LOCAL_ONLY',prompt_version='1',explanation_text=explanation,explanation_sha256=sha(explanation),created_at=now-timedelta(hours=2)+timedelta(seconds=3))
 
 async def insights(p,x,connections,old,now):
-    a=p.add;t=x['tenant'];aa=x['aa'];sa=x['sa'];start=now.replace(hour=0,minute=0,second=0,microsecond=0)-timedelta(days=1);end=start+timedelta(days=1)
+    a=p.add;t=x['tenant'];aa=x['aa'];sa=x['sa'];start=vietnam_day_start(now)-timedelta(days=1)
     for i,(action,actor,resource,target,category) in enumerate([('TENANT_CREATED',sa,'Tenant',t,'ADMIN'),('BUSINESS_REGISTRATION_APPROVED',sa,'Company',x['companies'][0],'BUSINESS'),('MEMBERSHIP_APPROVED',aa,'Membership',x['members'][0]['member'],'BUSINESS'),('VOTING_OPENED',aa,'VotingSession',uid('voting:1'),'BUSINESS')]):
         a('insights_audit_db','AuditEvent',audit_event_id=uid('audit:'+str(i)),tenant_id=None if actor==sa else t,category=category,action=action,actor_type='ACCOUNT',actor_id=actor,resource_type=resource,resource_id=target,result='SUCCESS',ip_address='127.0.0.1',correlation_id=uid('audit-correlation:'+str(i)),metadata={'developmentSeed':MARK,'simulated':True,'actorDisplayName':'Super Admin' if actor==sa else ACCOUNTS[0][2]},occurred_at=start+timedelta(hours=i+1),ingested_at=now)
     definitions=await connections['insights_audit_db'].fetch('SELECT metric_definition_id,code,domain,unit FROM "MetricDefinition" WHERE status=\'ACTIVE\'')
@@ -437,7 +431,7 @@ async def execute(plan,connections):
 
 async def metrics(connections,plan,x,now):
     """Use owner HTTP-independent SQL aggregates; only recognized real metrics."""
-    company=connections['company_membership_db'];community=connections['community_event_db'];b2b=connections['b2b_networking_db'];billing_db=connections['billing_payment_db'];platform_db=connections['platform_tenant_db']
+    company=connections['company_membership_db'];community=connections['community_event_db'];b2b=connections['b2b_networking_db'];billing_db=connections['billing_payment_db']
     tenant=x['tenant'];defs={d['code']:d for d in x['metric_definitions']};inserted=0
     flows=[
         ('MEMBERSHIP_CREATED',company,'SELECT count(*) FROM "Membership" WHERE tenant_id=$1 AND created_at >= $2 AND created_at < $3'),
@@ -464,16 +458,11 @@ async def metrics(connections,plan,x,now):
         if code not in defs or value is None:return
         result=await connections['insights_audit_db'].execute(sql,uid(f'metric:{code}:{scope}:{start}'),defs[code]['metric_definition_id'],scope,start,end,Decimal(value),now)
         inserted+=int(result.rsplit(' ',1)[-1])
-    today=now.replace(hour=0,minute=0,second=0,microsecond=0)
+    today=vietnam_day_start(now)
     for days in range(28,-1,-1):
         start=today-timedelta(days=days);end=start+timedelta(days=1)
         for code,db,query in flows:await save(code,tenant,start,end,await db.fetchval(query,tenant,start,end))
     for code,db,query in stocks:await save(code,tenant,today,today+timedelta(days=1),await db.fetchval(query,tenant))
-    for code,query in [
-        ('TENANTS_TOTAL','SELECT count(*) FROM tenants WHERE $1::uuid IS NULL OR tenant_id=$1'),
-        ('TENANTS_ACTIVE','SELECT count(*) FROM tenants WHERE ($1::uuid IS NULL OR tenant_id=$1) AND status=\'ACTIVE\''),
-        ('SUBSCRIPTIONS_ACTIVE','SELECT count(*) FROM tenant_subscriptions WHERE ($1::uuid IS NULL OR tenant_id=$1) AND status=\'ACTIVE\' AND starts_at<=CURRENT_TIMESTAMP AND ends_at>CURRENT_TIMESTAMP')]:
-        for scope in (None,tenant):await save(code,scope,today,today+timedelta(days=1),await platform_db.fetchval(query,scope))
     return inserted
 
 def write_engagement_history(path,companies=400,windows=6,seed=20261021):

@@ -5,7 +5,7 @@ from types import SimpleNamespace as Row
 from uuid import uuid4
 
 import pytest
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.prompts.registry import PROMPTS
 from app.services.assistant_planner import parse_plan,PLAN_SCHEMA
 from app.services.assistant_planner import PlanValidator,planning_schema
@@ -35,7 +35,6 @@ async def test_social_scope_responses_are_not_generated_or_retrieved(mode,act,ph
         pair('Tạo hiệp hội','OLD_INVENTED_GUIDANCE: Quy trình thành lập gồm tám bước'),None,None)
     assert phrase in result.content
     assert 'chào lại' not in result.content.casefold() and 'OLD_INVENTED' not in result.content
-    assert len(grounded.execution.calls)==1 and result.total_tokens==14
     assert not grounded.retriever.calls and not result.citations
     assert len(service.saved)==1
 
@@ -88,7 +87,6 @@ async def test_document_advice_always_loads_current_allowed_evidence():
         PROMPTS['assistant.grounded.v7'],'identity',0,[],None,None)
     assert len(grounded.retriever.calls)==1
     assert grounded.retriever.calls[0].association_document_ids==('document',)
-    assert result.total_tokens==28
 
 
 async def test_empty_document_followup_does_not_recover_to_private_expiry(monkeypatch):
@@ -132,7 +130,8 @@ async def test_conflict_when_persisting_scope_reply_is_not_reported_as_success()
 def test_document_followup_cannot_silently_invoke_private_account_tool(message,allowed):
     state=json.dumps({'current_message':message,'state':{'last_answer_source':'DOCUMENTS'}},ensure_ascii=False)
     modes={branch['properties']['mode']['const'] for branch in planning_schema(state)['oneOf']}
-    assert ('READ_MY_ACCOUNT' in modes)==allowed
+    account=next(b for b in planning_schema(state)['oneOf'] if b['properties']['mode']['const']=='READ_MY_ACCOUNT')
+    assert ('EXPIRY' in account['properties']['field']['enum'])==allowed
     raw='{"mode":"READ_MY_ACCOUNT","field":"EXPIRY"}'
     if allowed:PlanValidator(source_text=state).validate(raw)
     else:

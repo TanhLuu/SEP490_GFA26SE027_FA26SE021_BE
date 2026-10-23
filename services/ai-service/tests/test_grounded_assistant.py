@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import select
 
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.db.session import Database
 from app.db.base import Base
 from app.models import AiExecution

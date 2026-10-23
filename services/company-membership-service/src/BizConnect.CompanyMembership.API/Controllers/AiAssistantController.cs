@@ -51,7 +51,7 @@ public sealed class AiAssistantController(IMediator mediator, IOptions<JsonOptio
         }
         catch (BusinessException error) when (started)
         {
-            await Send("error", new { code = error.Code }, ct);
+            await Send("error", new { code = error.Code, maxQuestionChars = error.MaxQuestionChars }, ct);
         }
     }
 

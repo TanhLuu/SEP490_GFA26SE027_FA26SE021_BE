@@ -131,21 +131,17 @@ public sealed class MembershipPackageTests
         Assert.Equal(2, first.CurrentVersion);
     }
     [Fact]
-    public async Task BenefitNoLongerOfferedKeepsItsPackageConfigurationAndCannotBeChanged()
+    public async Task FourLimitsCreateImmutableVersionsAndRejectNegativeValues()
     {
-        var f = new Fixture();
-        var definition = new MembershipBenefitDefinition { Code = "FROZEN", Name = "Frozen", Unit = "x", EnforcedBy = "test-service",
-            MeasureKind = BenefitMeasureKind.COUNTER, ResetPeriod = BenefitResetPeriod.MONTH,
-            DefaultWhenUnset = BenefitDefaultWhenUnset.UNLIMITED, Status = ActiveStatus.ACTIVE };
-        f.Data.Add(definition);
-        var package = await f.Catalog.WritePackageAsync(f.Member.TenantId, null, Limited(100000, new("FROZEN", true, 5)), default);
-        definition.Status = ActiveStatus.INACTIVE;
-        Assert.Equal("PACKAGE_BENEFIT_NOT_OFFERED", (await Assert.ThrowsAsync<BusinessException>(() => f.Catalog.WritePackageAsync(
-            f.Member.TenantId, package.PackageId, Limited(100000, new("FROZEN", true, 50)), default))).Code);
-        await f.Catalog.WritePackageAsync(f.Member.TenantId, package.PackageId, Limited(200000, new("FROZEN", true, 5)), default);
-        await f.Catalog.WritePackageAsync(f.Member.TenantId, package.PackageId, Input(300000), default);
-        var kept = f.Data.OfType<MembershipPackageVersionBenefit>().Single(x => x.PackageVersionId == package.CurrentVersionId && x.BenefitCode == "FROZEN");
-        Assert.Equal((true, 5L), (kept.Included, kept.LimitValue));
+        var f=new Fixture();
+        var package=await f.Catalog.WritePackageAsync(f.Member.TenantId,null,new(){Code="LIMITED",Name="Limited",Price=100000,BillingCycle="MONTHLY",MaxOpenBusinessNeeds=5,ConnectionRequestsPerMonth=0,MeetingRequestsPerMonth=null,AiQuestionsPerMonth=0},default);
+        var old=package.CurrentVersionId;
+        Assert.Equal(5,f.Data.OfType<MembershipPackageVersion>().Single(x=>x.PackageVersionId==old).MaxOpenBusinessNeeds);
+        await f.Catalog.WritePackageAsync(f.Member.TenantId,package.PackageId,new(){Code="LIMITED",Name="Limited",Price=100000,BillingCycle="MONTHLY",MaxOpenBusinessNeeds=9},default);
+        Assert.NotEqual(old,package.CurrentVersionId);
+        Assert.Equal(5,f.Data.OfType<MembershipPackageVersion>().Single(x=>x.PackageVersionId==old).MaxOpenBusinessNeeds);
+        Assert.Equal(9,package.MaxOpenBusinessNeeds);
+        Assert.Equal("INVALID_PACKAGE_ALLOWANCE",(await Assert.ThrowsAsync<BusinessException>(()=>f.Catalog.WritePackageAsync(f.Member.TenantId,null,new(){Code="BAD",Name="Bad",Price=100000,BillingCycle="MONTHLY",ConnectionRequestsPerMonth=-1},default))).Code);
     }
     [Theory]
     [InlineData(999, "PACKAGE_PRICE_OUT_OF_RANGE")]
@@ -460,7 +456,6 @@ public sealed class MembershipPackageTests
         Assert.Equal(MembershipStatus.PENDING_FEE, f.Member.Status);
     }
     private static PackageInput Input(decimal price, string cycle = "MONTHLY") => new() { Code = "PACKAGE", Name = "Member package", Price = price, BillingCycle = cycle };
-    private static PackageInput Limited(decimal price, PackageBenefitInput benefit) => new() { Code = "PACKAGE", Name = "Member package", Price = price, BillingCycle = "MONTHLY", BenefitLimits = [benefit] };
     [Fact]
     public async Task ActiveCompanyWithoutSaApprovedRegistrationCannotJoin()
     {

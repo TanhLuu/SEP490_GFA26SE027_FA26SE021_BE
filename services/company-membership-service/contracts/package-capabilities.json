@@ -18,6 +18,17 @@
       "unit": "hội viên",
       "consumer": "Company & Membership",
       "featureCode": "MEMBERSHIP_ACTIVATION"
+    },
+    {
+      "code": "AI_QUESTIONS_PER_MEMBER_MONTH",
+      "name": "Lượt hỏi AI tư vấn mỗi hội viên/tháng",
+      "description": "AA chia cho gói hội viên không vượt mức này. 0 = tắt chatbox.",
+      "unit": "lượt/hội viên/tháng",
+      "consumer": "Company & Membership",
+      "featureCode": "AI_ACCESS",
+      "groupTitle": "AI tư vấn cho hội viên",
+      "inputLabel": "Lượt hỏi mỗi hội viên/tháng",
+      "required": true
     }
   ]
 }

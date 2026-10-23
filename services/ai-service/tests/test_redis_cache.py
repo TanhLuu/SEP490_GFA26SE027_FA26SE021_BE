@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 from redis.exceptions import ConnectionError
 
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.services.redis_cache import RedisCache
 
 

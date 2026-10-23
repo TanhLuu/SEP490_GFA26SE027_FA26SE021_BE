@@ -5,8 +5,9 @@
     {
       "code": "B2B_NETWORKING",
       "name": "Xúc tiến và kết nối B2B",
-      "description": "Nhu cầu, cơ hội thương mại, gợi ý đối tác, giới thiệu/kết nối, chat, lịch hẹn, danh thiếp QR.",
-      "consumer": "B2B Networking"
+      "description": "Bài đăng, kết nối và matching AI đối tác; không giới hạn tổng lượt matching, vẫn kiểm soát tần suất và tải.",
+      "consumer": "B2B Networking",
+      "requiresAiModels": true
     }
   ],
   "quotas": []

@@ -1,16 +1,11 @@
-"""Signed, purchased package policy. Legacy tenant configuration is never consulted."""
-from app.schemas.entitlement import PackageTokenPolicy
+"""Signed usage limits purchased with the current SaaS package."""
+from pydantic import ValidationError
+from app.schemas.entitlement import PackageUsageLimits
 from app.services.errors import ErrorCode, ExecutionError
 
 
-def token_policy(projection):
-    value = getattr(projection, "ai_token_policy", None)
-    if value is None or getattr(projection, "ai_models", None) is None:
-        raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)
-    return PackageTokenPolicy.model_validate(value)
-
-
-async def current_policy(session, tenant):
-    # Local import avoids entitlement -> token_budget -> policy import cycles.
-    from app.services.entitlement import require_entitlement
-    return token_policy(await require_entitlement(session, tenant))
+def usage_limits(projection):
+    try:
+        return PackageUsageLimits.model_validate(projection.ai_usage_limits)
+    except (AttributeError, ValidationError):
+        raise ExecutionError(ErrorCode.USAGE_LIMIT_NOT_CONFIGURED) from None

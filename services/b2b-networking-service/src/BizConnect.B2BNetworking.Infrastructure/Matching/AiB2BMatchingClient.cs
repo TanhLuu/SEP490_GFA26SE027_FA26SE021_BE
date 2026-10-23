@@ -76,6 +76,7 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
         var ranked = await SendAsync<RecommendationResponse>(HttpMethod.Post, root, token, "internal/ai/recommendations", new
         {
             tenant_id = matching.TenantId,
+            owner_company_id = matching.OwnerCompanyId,
             subject_type = matching.Subject.SubjectType,
             external_subject_id = matching.Subject.SubjectId.ToString("D"),
             subject_version = MatchingText.Hash(query)[..32],
@@ -219,7 +220,7 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
                 using var problem = JsonDocument.Parse(buffer.ToArray());
                 var code = problem.RootElement.TryGetProperty("code", out var value) ? value.GetString() : null;
                 if (code == "AI_MATCH_INDEXING_IN_PROGRESS") throw new RequestFailure(503, "AI_MATCHING_INDEXING_IN_PROGRESS");
-                if (code == "AI_TOKEN_BUDGET_EXCEEDED") throw new RequestFailure(503, "AI_TOKEN_BUDGET_EXCEEDED");
+                if (code is "AI_RATE_LIMITED" or "AI_BUSY") throw new RequestFailure(code == "AI_RATE_LIMITED" ? 429 : 503, code);
                 throw Unavailable();
             }
             return JsonSerializer.Deserialize<T>(buffer.ToArray(), Json) ?? throw Unavailable();

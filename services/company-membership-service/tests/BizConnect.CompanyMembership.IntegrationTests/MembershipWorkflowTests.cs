@@ -29,9 +29,9 @@ public sealed class MembershipWorkflowTests(PostgreSqlFixture fixture)
         var s = await Arrange(database, api);
         var package = await s.PackageAsync(api); var foreign = await s.PackageAsync(api, otherTenant: true);
         var path = s.Catalog + "/membership-packages/" + package.PackageId;
-        await api.SendAsync(HttpMethod.Put, path, new { code = "UPDATED", name = "Updated", price = 240000m, billingCycle = "MONTHLY" }, s.Admin, HttpStatusCode.OK);
+        await api.SendAsync(HttpMethod.Put, path, new PackageInput { Code="UPDATED", Name="Updated", Price=240000m, BillingCycle="MONTHLY" }, s.Admin, HttpStatusCode.OK);
         Assert.Equal(2, (await api.GetAsync<MembershipPackage>(path, s.Admin)).CurrentVersion);
-        await api.SendAsync(HttpMethod.Put, path, new { code = "UPDATED", name = "Updated", price = 240000m, billingCycle = "YEARLY" }, s.Admin, HttpStatusCode.Conflict);
+        await api.SendAsync(HttpMethod.Put, path, new PackageInput { Code="UPDATED", Name="Updated", Price=240000m, BillingCycle="YEARLY" }, s.Admin, HttpStatusCode.Conflict);
         await api.SendAsync(HttpMethod.Get, s.Catalog + "/membership-packages/" + foreign.PackageId, null, s.Admin, HttpStatusCode.NotFound);
         var options = await api.GetAsync<MembershipOptions>(s.Options, s.Owner);
         Assert.Single(options.Packages);

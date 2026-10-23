@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.schemas.execution import ContextCitation
 from app.services.assistant_topic import citation_records, public_citation, TOPIC_KEY
 from app.services.assistant_turn import planning_command

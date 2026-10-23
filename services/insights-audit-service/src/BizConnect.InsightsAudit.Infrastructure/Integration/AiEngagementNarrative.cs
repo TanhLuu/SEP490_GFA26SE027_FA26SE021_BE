@@ -77,12 +77,12 @@ public sealed class AiEngagementNarrative(HttpClient http, OwnerProjectionSync o
     // Only public codes cross the boundary; never forward provider messages or bodies.
     private static InsightsFailure DependencyFailure(string? code) => code switch
     {
-        "AI_CONTEXT_NOT_FOUND" or "AI_TOKEN_BUDGET_EXCEEDED" => new(422, code),
+        "AI_CONTEXT_NOT_FOUND" or "AI_ANALYSIS_LIMIT_REACHED" => new(422, code),
         "AI_ENTITLEMENT_DENIED" => new(403, code),
         "AI_PROVIDER_TIMEOUT" => new(504, code),
         "AI_PROVIDER_INVALID_RESPONSE" or "AI_ENGAGEMENT_INVALID_RESPONSE" => new(502, code),
         "AI_MODEL_NOT_CONFIGURED" or "AI_PROVIDER_UNAVAILABLE" or "AI_PROVIDER_REJECTED" or
-            "AI_PROVIDER_CAPACITY_EXCEEDED" or "AI_CONTEXT_PERSISTENCE_UNAVAILABLE" => new(503, code),
+            "AI_BUSY" or "AI_CONTEXT_PERSISTENCE_UNAVAILABLE" => new(503, code),
         _ => new(503, "AI_DEPENDENCY_UNAVAILABLE")
     };
 }

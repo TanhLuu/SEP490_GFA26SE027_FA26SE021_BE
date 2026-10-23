@@ -48,9 +48,6 @@ class AiContextChunk(Base):
     __table_args__ = (
         UniqueConstraint("document_id", "chunk_index", name="uq_ai_context_chunks_position"),
         CheckConstraint("chunk_index >= 0", name="ck_ai_context_chunks_index"),
-        CheckConstraint("character_count > 0", name="ck_ai_context_chunks_count"),
-        CheckConstraint("character_count = char_length(content)", name="ck_ai_context_chunks_length"),
-        CheckConstraint("token_estimate >= 0", name="ck_ai_context_chunks_tokens"),
         CheckConstraint("content ~ '[^[:space:]]'", name="ck_ai_context_chunks_content"),
         CheckConstraint("content_sha256 ~ '^[0-9a-f]{64}$'", name="ck_ai_context_chunks_hash"),
         Index("ix_ai_context_chunks_search_vector", "search_vector", postgresql_using="gin"),
@@ -60,8 +57,6 @@ class AiContextChunk(Base):
     chunk_index: Mapped[int] = mapped_column(Integer)
     content: Mapped[str] = mapped_column(Text)
     content_sha256: Mapped[str] = mapped_column(CHAR(64))
-    character_count: Mapped[int] = mapped_column(Integer)
-    token_estimate: Mapped[int | None] = mapped_column(Integer)
     search_vector: Mapped[str] = mapped_column(TSVECTOR, Computed("to_tsvector('simple'::regconfig, content)", persisted=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, server_default=func.now())
 

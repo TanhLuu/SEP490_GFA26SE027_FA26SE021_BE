@@ -215,7 +215,7 @@ class AssistantAnswerCache:
         self._trim()
 
     def retention(self, answer):
-        return self.settings.assistant_cache_seconds if answer.source_backed else min(600, self.settings.assistant_cache_seconds)
+        return self.settings.assistant_cache_seconds
 
     def _trim(self):
         while len(self._entries) > self.settings.assistant_cache_max_entries:

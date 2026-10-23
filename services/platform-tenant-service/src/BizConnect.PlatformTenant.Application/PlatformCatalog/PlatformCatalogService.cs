@@ -74,7 +74,7 @@ public sealed class PlatformCatalogService(
         {
             ImplementedCatalog.ValidateConfiguration(configuration, timeProvider.GetUtcNow());
             await ValidateAiModelsAsync(configuration.AiModels,
-                configuration.Features.Any(f => f.Code == "AI_ACCESS"), cancellationToken);
+                ImplementedCatalog.RequiresAiModels(configuration.Features.Select(f => f.Code), configuration.Features.SelectMany(f => f.Quotas).Select(q => (q.Code, q.LimitValue))), cancellationToken, configuration.Features.Any(f => f.Code == "B2B_NETWORKING"));
             await repository.SaveConfiguredPlanAsync(plan, true, configuration, timeProvider.GetUtcNow(), cancellationToken);
             return MapPlan((await repository.GetPlanWithVersionsAsync(plan.PlanId, cancellationToken))!);
         }
@@ -106,7 +106,7 @@ public sealed class PlatformCatalogService(
             var latest = (await repository.GetPlanWithVersionsAsync(planId, cancellationToken))!.Versions.OrderByDescending(v => v.VersionNo).FirstOrDefault();
             if (!MatchesConfiguration(latest, configuration))
                 await ValidateAiModelsAsync(configuration.AiModels ?? latest?.AiModels,
-                    configuration.Features.Any(f => f.Code == "AI_ACCESS"), cancellationToken);
+                    ImplementedCatalog.RequiresAiModels(configuration.Features.Select(f => f.Code), configuration.Features.SelectMany(f => f.Quotas).Select(q => (q.Code, q.LimitValue))), cancellationToken, configuration.Features.Any(f => f.Code == "B2B_NETWORKING"));
             await repository.SaveConfiguredPlanAsync(plan, false, configuration, timeProvider.GetUtcNow(), cancellationToken);
             return MapPlan((await repository.GetPlanWithVersionsAsync(planId, cancellationToken))!);
         }
@@ -180,10 +180,14 @@ public sealed class PlatformCatalogService(
         {
             var code = quotas.Single(q => q.QuotaId == item.QuotaId).Code;
             ImplementedCatalog.ValidateAiLimit(code, item.LimitValue);
-            if (code.StartsWith("AI_", StringComparison.Ordinal) && !features.Any(f => f.Code == "AI_ACCESS"))
-                throw new ApplicationValidationException("AI quotas require AI_ACCESS in the same package.");
+            var definition = ImplementedCatalog.Definition.Quotas.Single(q => q.Code == code);
+            if (!features.Any(f => f.Code == definition.FeatureCode))
+                throw new ApplicationValidationException("Hạn mức phải thuộc chức năng được chọn trong cùng gói.");
         }
-        await ValidateAiModelsAsync(request.AiModels, features.Any(f => f.Code == "AI_ACCESS"), cancellationToken);
+        foreach (var definition in ImplementedCatalog.Definition.Quotas.Where(q => q.Required && features.Any(f => f.Code == q.FeatureCode)))
+            if (!quotas.Any(q => q.Code == definition.Code)) throw new ApplicationValidationException("Thiếu hạn mức bắt buộc của chức năng đã chọn.");
+        await ValidateAiModelsAsync(request.AiModels, ImplementedCatalog.RequiresAiModels(features.Select(f => f.Code), request.Quotas.Select(q => (quotas.Single(d => d.QuotaId == q.QuotaId).Code, q.LimitValue))), cancellationToken,
+            features.Any(f => f.Code == "B2B_NETWORKING"));
         await repository.AddPlanVersionAtomicAsync(planVersion, cancellationToken, request.VersionNo == 0);
 
         var persisted = await repository.GetPlanVersionWithDetailsAsync(
@@ -288,7 +292,7 @@ public sealed class PlatformCatalogService(
         version.Quotas.Select(q => (q.Quota.Code, q.LimitValue)).ToHashSet().SetEquals(configuration.Features.SelectMany(f => f.Quotas).Select(q => (q.Code, q.LimitValue))) &&
         (version.AiModels ?? []).SequenceEqual(configuration.AiModels ?? version.AiModels ?? []);
 
-    private async Task ValidateAiModelsAsync(IReadOnlyList<PlanAiModel>? models, bool aiEnabled, CancellationToken ct)
+    private async Task ValidateAiModelsAsync(IReadOnlyList<PlanAiModel>? models, bool aiEnabled, CancellationToken ct, bool matchingEnabled = false)
     {
         if (models is null)
         {
@@ -308,6 +312,9 @@ public sealed class PlatformCatalogService(
         if (!models.Any(entry => providers.Any(p => p.Code == entry.ProviderCode && p.IsEnabled &&
             catalog.Any(m => m.ProviderId == p.Id && m.Code == entry.ModelCode && m.IsEnabled && m.ModelKind == "CHAT"))))
             throw new ApplicationValidationException("AI-enabled packages require at least one enabled CHAT model.");
+        if (matchingEnabled && !models.Any(entry => providers.Any(p => p.Code == entry.ProviderCode && p.IsEnabled &&
+            catalog.Any(m => m.ProviderId == p.Id && m.Code == entry.ModelCode && m.IsEnabled && m.ModelKind == "EMBEDDING"))))
+            throw new ApplicationValidationException("Giao thương B2B cần model EMBEDDING để matching AI theo nội dung.");
         foreach (var entry in models)
         {
             var provider = providers.SingleOrDefault(p => p.Code == entry.ProviderCode && p.IsEnabled);

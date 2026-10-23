@@ -1,7 +1,7 @@
 import httpx
 from sqlalchemy.engine import make_url
 
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.db.session import Database
 from app.main import create_app
 from conftest import test_database_url as database_url

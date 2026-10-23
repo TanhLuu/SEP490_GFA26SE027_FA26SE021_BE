@@ -17,8 +17,9 @@ public sealed class BusinessErrors : IExceptionHandler
         var error = exception as BusinessException ??
             (exception is BadHttpRequestException { StatusCode: 413 } ? new BusinessException(413, "REQUEST_TOO_LARGE") :
                 exception is NpgsqlException ? new BusinessException(503, "DATABASE_UNAVAILABLE") : new BusinessException(500, "INTERNAL_ERROR"));
-        await Results.Problem(statusCode: error.Status, title: error.Code, extensions: new Dictionary<string, object?>
-        { ["code"] = error.Code, ["traceId"] = context.TraceIdentifier }).ExecuteAsync(context);
+        var extensions = new Dictionary<string, object?> { ["code"] = error.Code, ["traceId"] = context.TraceIdentifier };
+        if (error.MaxQuestionChars is { } maximum) extensions["maxQuestionChars"] = maximum;
+        await Results.Problem(statusCode: error.Status, title: error.Code, extensions: extensions).ExecuteAsync(context);
         return true;
     }
 }

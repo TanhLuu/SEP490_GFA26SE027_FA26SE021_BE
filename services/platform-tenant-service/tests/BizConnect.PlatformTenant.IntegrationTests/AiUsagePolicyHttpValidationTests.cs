@@ -24,9 +24,9 @@ public sealed class AiUsagePolicyHttpValidationTests
     [InlineData(86400, 200)]
     [InlineData(604800, 200)]
     [InlineData(2592000, 200)]
-    [InlineData(29, 400)]
-    [InlineData(2592001, 400)]
-    public async Task PublicPutValidatesRetentionBeforeDispatch(int seconds, int status)
+    [InlineData(29, 200)]
+    [InlineData(2592001, 200)]
+    public async Task PublicPutForwardsPolicyWithoutDuplicatingAiValidation(int seconds, int status)
     {
         var mediator = DispatchProxy.Create<IMediator, PolicyMediator>();
         var recorder = (PolicyMediator)mediator;
@@ -48,8 +48,8 @@ public sealed class AiUsagePolicyHttpValidationTests
                 app.UseEndpoints(endpoints => endpoints.MapControllers());
             })).StartAsync();
         using var http = host.GetTestClient();
-        var configuration = new AiUsageConfiguration("STANDARD", 768, 1280, 512, 768, 6000, 3000, true, seconds, 1);
-        var body = new AiUsagePolicyRequest(Guid.NewGuid(), 3, configuration, null);
+        var configuration = new AiUsageConfiguration("STANDARD", 768, 1280, 512, 768, 96, 256, 128, 2000, 6000, 3000, true, seconds, 1, 10, 2);
+        var body = new AiUsagePolicyRequest(Guid.NewGuid(), 3, configuration);
         var response = await http.PutAsJsonAsync("/api/admin/platform/ai/usage-policy", body);
         Assert.Equal((HttpStatusCode)status, response.StatusCode);
         if (status == 200)
@@ -65,7 +65,7 @@ public sealed class AiUsagePolicyHttpValidationTests
         {
             Command = Assert.IsType<AiAdminCommand>(args![0]);
             var body = Assert.IsType<AiUsagePolicyRequest>(Command.Body);
-            return Task.FromResult<object>(new AiUsagePolicyResponse(new(4, body.Configuration!, null, DateTimeOffset.UtcNow, null)));
+            return Task.FromResult<object>(new AiUsagePolicyResponse(new(4, body.Configuration!, null, DateTimeOffset.UtcNow)));
         }
     }
 }

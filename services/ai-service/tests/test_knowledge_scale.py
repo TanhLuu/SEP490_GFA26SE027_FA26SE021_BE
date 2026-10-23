@@ -9,7 +9,7 @@ import pytest
 from docx import Document
 from sqlalchemy.dialects import postgresql
 
-from app.core.config import Settings
+from usage_policy_helpers import PolicySettings as Settings
 from app.documents.models import DocumentError
 from app.documents.service import extract_document, association_extraction_settings, enforce_association_pages, require_association_type
 from app.schemas.execution import ContextCitation
@@ -92,8 +92,10 @@ def test_followup_retrieval_retains_the_recent_question_without_copying_old_answ
     history = [SimpleNamespace(role="ASSISTANT",content="Không lấy câu trả lời cũ làm nguồn"), SimpleNamespace(role="USER",content="Chương trình Cầu nối xanh 2026 có gì?")]
     query = followup_query("Hạn đăng ký chương trình này khi nào?", history)
     assert "Cầu nối xanh 2026" in query and "Không lấy" not in query
-    assert output_token_limit("Tóm tắt tài liệu", settings()) == 768
-    assert output_token_limit("Phí hội viên bao nhiêu?", settings()) == 384
+    policy = Settings(_env_file=None, AI_ASSISTANT_SUMMARY_MAX_OUTPUT_TOKENS=768,
+                      AI_ASSISTANT_MAX_OUTPUT_TOKENS=384)
+    assert output_token_limit("Tóm tắt tài liệu", policy) == 768
+    assert output_token_limit("Phí hội viên bao nhiêu?", policy) == 384
 
 
 def test_missing_information_is_not_a_negative_claim_and_is_scoped_to_one_document():
@@ -197,7 +199,6 @@ async def test_evidence_only_followup_is_appended_atomically_without_model_token
     assert gates == ["lock", "entitlement", "ownership"]
     execution = next(row for row in added if isinstance(row, AiExecution))
     rows = [row for row in added if isinstance(row, AiConversationMessage)]
-    assert result.total_tokens == execution.total_tokens == 0 and execution.status == "SUCCEEDED"
     assert [row.sequence_number for row in rows] == [5, 6]
     assert [row.role for row in rows] == ["USER", "ASSISTANT"]
     assert rows[0].execution_id == rows[1].execution_id == execution.id
@@ -245,7 +246,7 @@ def test_association_chunks_follow_document_structure_and_carry_their_path():
     assert "1. Doanh nghiệp đăng ký hợp pháp.\n2. Doanh nghiệp tán thành điều lệ." in chunks[1].content
     assert not any("Điều 1" in head and "Điều 2" in chunk.content for head, chunk in zip(heads, chunks))
     long = [chunk for head, chunk in zip(heads, chunks) if "Điều 5" in head]
-    assert len(long) >= 2 and all(chunk.character_count <= settings().context_chunk_size_chars for chunk in long)
+    assert len(long) >= 2 and all(len(chunk.content) <= settings().context_chunk_size_chars for chunk in long)
 
 
 def test_association_keyword_search_matches_word_pairs_and_keeps_numbers():

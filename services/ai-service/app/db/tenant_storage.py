@@ -52,8 +52,6 @@ COPY_PLAN = (
     ("ai_recommendation_results", "recommendation_run_id IN (SELECT id FROM public.ai_recommendation_runs WHERE tenant_id = :tenant)"),
     ("ai_recommendation_explanations", _OWN),
     ("ai_shared_answers", _OWN),
-    ("ai_token_usage_periods", _OWN),
-    ("ai_token_budget_reservations", _OWN),
 )
 assert sorted(table for table, _ in COPY_PLAN) == sorted(ASSOCIATION_TABLES)
 
@@ -147,10 +145,10 @@ class TenantSchemaProvisioner:
     @staticmethod
     async def _record(connection, tenant, schema, status, revision, failure=None):
         await connection.execute(text(
-            f"INSERT INTO {REGISTRY} (tenant_id, schema_name, status, applied_revision, failure_code, created_at, updated_at)"
-            " VALUES (:tenant, :schema, :status, :revision, :failure, now(), now())"
+            f"INSERT INTO {REGISTRY} (tenant_id, schema_name, status, applied_revision, failure_code)"
+            " VALUES (:tenant, :schema, :status, :revision, :failure)"
             " ON CONFLICT (tenant_id) DO UPDATE SET status = excluded.status, applied_revision = excluded.applied_revision,"
-            " failure_code = excluded.failure_code, updated_at = now()"),
+            " failure_code = excluded.failure_code"),
             {"tenant": tenant, "schema": schema, "status": status, "revision": revision, "failure": failure})
 
     @staticmethod

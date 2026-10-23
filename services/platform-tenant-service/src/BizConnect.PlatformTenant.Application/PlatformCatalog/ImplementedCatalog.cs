@@ -4,7 +4,7 @@ using BizConnect.PlatformTenant.Application.Common;
 namespace BizConnect.PlatformTenant.Application.PlatformCatalog;
 
 public sealed record CatalogCapability(string Code, string Name, string Description, string? Unit,
-    string Consumer, string? FeatureCode = null, bool IsCore = false);
+    string Consumer, string? FeatureCode = null, bool IsCore = false, bool Required = false, string? GroupTitle = null, string? InputLabel = null, bool RequiresAiModels = false);
 public sealed record BillingPeriodOption(BillingPeriod Code, string Name);
 public sealed record ImplementedCatalogResponse(IReadOnlyList<CatalogCapability> Features,
     IReadOnlyList<CatalogCapability> Quotas, IReadOnlyList<BillingPeriodOption> BillingPeriods);
@@ -12,6 +12,8 @@ public sealed record ImplementedCatalogResponse(IReadOnlyList<CatalogCapability>
 // Codes represent enforced operations, never arbitrary administrator-entered flags.
 public static class ImplementedCatalog
 {
+    public const string AiQuestionsPerMemberMonth = "AI_QUESTIONS_PER_MEMBER_MONTH";
+    public const string AiAnalysesPerMonth = "AI_ANALYSES_PER_MONTH";
     public const string ActiveMembers = "ACTIVE_MEMBERS";
     public const string EventsPerMonth = "EVENTS_PER_MONTH";
     public const string MembershipActivation = "MEMBERSHIP_ACTIVATION";
@@ -24,6 +26,11 @@ public static class ImplementedCatalog
         return new(catalog.Features, catalog.Quotas,
             [new(BillingPeriod.MONTHLY, "Theo tháng"), new(BillingPeriod.YEARLY, "Theo năm")]);
     }
+
+    public static bool RequiresAiModels(IEnumerable<string> codes, IEnumerable<(string Code, decimal Limit)> limits) =>
+        Definition.Features.Any(f => f.RequiresAiModels && codes.Contains(f.Code) &&
+            (!Definition.Quotas.Any(q => q.FeatureCode == f.Code && q.Required) ||
+             Definition.Quotas.Where(q => q.FeatureCode == f.Code && q.Required).Any(q => limits.Any(l => l.Code == q.Code && l.Limit > 0))));
 
     public static void ValidateConfiguration(PlanConfigurationRequest configuration, DateTimeOffset now)
     {
@@ -43,6 +50,8 @@ public static class ImplementedCatalog
                 throw new ApplicationValidationException("Choose an implemented system feature.");
             if (feature.Quotas.Select(q => q.Code).Distinct(StringComparer.Ordinal).Count() != feature.Quotas.Count)
                 throw new ApplicationValidationException("Each feature quota may appear only once.");
+            if (Definition.Quotas.Any(q => q.FeatureCode == feature.Code && q.Required && !feature.Quotas.Any(item => item.Code == q.Code)))
+                throw new ApplicationValidationException("Vui lòng nhập đầy đủ hạn mức bắt buộc của chức năng đã chọn.");
             foreach (var quota in feature.Quotas)
             {
                 ValidateAiLimit(quota.Code, quota.LimitValue);
@@ -60,9 +69,8 @@ public static class ImplementedCatalog
 
     public static void ValidateAiLimit(string code, decimal value)
     {
-        var maximum = code == "AI_OUTPUT_TOKENS" ? int.MaxValue : 9007199254740991m;
-        if (code.StartsWith("AI_", StringComparison.Ordinal) && (value < 0 || value != decimal.Truncate(value) || value > maximum))
-            throw new ApplicationValidationException("AI token limits must be whole numbers within the supported range.");
+        if (code.StartsWith("AI_", StringComparison.Ordinal) && (value < 0 || value != decimal.Truncate(value) || value > 9007199254740991m))
+            throw new ApplicationValidationException("Lượt AI phải là số nguyên không âm trong phạm vi hỗ trợ.");
     }
 
 }

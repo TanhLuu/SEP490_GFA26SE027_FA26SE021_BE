@@ -18,7 +18,7 @@ public sealed class ReportingBehaviorTests
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
             if (method!.Name == nameof(IReportingStore.ReportAsync))
-                return Task.FromResult(new ReportResult("PLATFORM", null, (PeriodFilter)args![2]!, [], [], "NOT_AVAILABLE"));
+                return Task.FromResult(new ReportResult("ENGAGEMENT", (Guid)args![0]!, (PeriodFilter)args![2]!, [], [], "NOT_AVAILABLE"));
             if (method.Name == nameof(IReportingStore.SearchAsync))
             { OnSearch?.Invoke(); return Task.FromResult(new PageResult<AuditEvent>([], 1, 50, 0)); }
             if (method.Name == nameof(IReportingStore.PrivilegedAsync)) { Writes++; return Task.CompletedTask; }
@@ -35,7 +35,7 @@ public sealed class ReportingBehaviorTests
     {
         var service = new ReportingService(Admin, DispatchProxy.Create<IReportingStore, StoreProxy>());
         var error = await Assert.ThrowsAsync<InsightsFailure>(() => service.Handle(
-            new QueueExport(null, new("PLATFORM", "CSV", Period), null, null), default));
+            new QueueExport(Guid.NewGuid(), new("ENGAGEMENT", "CSV", Period), null, null), default));
         Assert.Equal("REPORT_DATA_UNAVAILABLE", error.Code);
         Assert.Equal(409, error.Status);
     }
@@ -102,17 +102,16 @@ public sealed class ReportingBehaviorTests
     }
 
     [Theory]
-    [InlineData("PAYMENT", false)]
-    [InlineData("ENGAGEMENT", false)]
-    [InlineData("PLATFORM", true)]
-    public async Task UnsupportedScopeIsRejectedForBothReportsAndExports(string code, bool tenantScope)
+    [InlineData("UNKNOWN")]
+        [InlineData("PLATFORM")]
+    public async Task UnsupportedReportCodeIsRejectedForBothReportsAndExports(string code)
     {
         var service = new ReportingService(Admin, DispatchProxy.Create<IReportingStore, StoreProxy>());
-        Guid? tenant = tenantScope ? Guid.NewGuid() : null;
+        Guid tenant = Guid.NewGuid();
         var read = await Assert.ThrowsAsync<InsightsFailure>(() => service.Handle(new GetReport(tenant, code, Period), default));
         var export = await Assert.ThrowsAsync<InsightsFailure>(() => service.Handle(new QueueExport(tenant, new(code, "CSV", Period), null, null), default));
-        Assert.Equal("REPORT_NOT_SUPPORTED_IN_SCOPE", read.Code);
-        Assert.Equal("REPORT_NOT_SUPPORTED_IN_SCOPE", export.Code);
+        Assert.Equal("REPORT_NOT_SUPPORTED", read.Code);
+        Assert.Equal("REPORT_NOT_SUPPORTED", export.Code);
         Assert.Equal(400, read.Status); Assert.Equal(400, export.Status);
     }
 }

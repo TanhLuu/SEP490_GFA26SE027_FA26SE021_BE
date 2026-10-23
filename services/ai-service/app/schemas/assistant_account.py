@@ -1,6 +1,7 @@
 """Ephemeral owner-scoped facts supplied only by the authenticated Company service."""
 from datetime import datetime, timezone
 from typing import Literal
+from decimal import Decimal
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
@@ -18,6 +19,23 @@ class AssistantAccountGrant(BaseModel):
         return value
 
 
+class AssistantPackageBenefit(BaseModel):
+    model_config = ConfigDict(extra='forbid', frozen=True)
+    code: str
+    name: str
+    unit: str
+    included: bool
+    limit: int | None
+
+
+class AssistantPackageOffer(BaseModel):
+    model_config = ConfigDict(extra='forbid', frozen=True)
+    name: str
+    price: Decimal = Field(ge=0)
+    billing_cycle: Literal['MONTHLY', 'YEARLY']
+    benefits: tuple[AssistantPackageBenefit, ...]
+
+
 class AssistantAccountContext(BaseModel):
     model_config = ConfigDict(extra='forbid', frozen=True, hide_input_in_errors=True)
     tenant_id: UUID
@@ -28,6 +46,7 @@ class AssistantAccountContext(BaseModel):
     membership_ends_at: datetime | None = None
     package_ends_at: datetime | None = None
     package_name: str | None = Field(default=None, max_length=200)
+    packages: tuple[AssistantPackageOffer, ...] = ()
     membership_fee_status: Literal['DRAFT', 'ISSUED', 'PAID', 'VOID'] | None = None
 
     @field_validator('observed_at', 'membership_ends_at', 'package_ends_at')

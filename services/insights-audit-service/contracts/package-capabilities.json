@@ -2,8 +2,19 @@
   "schemaVersion": 1,
   "serviceCode": "insights-audit-service",
   "features": [
-    { "code": "ADVANCED_ANALYTICS", "name": "Phân tích nâng cao", "description": "Dashboard, báo cáo tổng hợp và phân tích mức độ tham gia hội viên.", "consumer": "Insights & Audit" },
-    { "code": "REPORT_EXPORT", "name": "Xuất báo cáo", "description": "Xuất và tải báo cáo CSV, Excel, PDF; vẫn yêu cầu quyền đọc dữ liệu tương ứng.", "consumer": "Insights & Audit" }
+    {
+      "code": "ADVANCED_ANALYTICS",
+      "name": "Phân tích nâng cao",
+      "description": "Dashboard, báo cáo và tính điểm mức độ tham gia; cấu hình riêng lượt AI giải thích cho hiệp hội.",
+      "consumer": "Insights & Audit",
+      "requiresAiModels": true
+    },
+    {
+      "code": "REPORT_EXPORT",
+      "name": "Xuất báo cáo",
+      "description": "Xuất và tải báo cáo CSV, Excel, PDF; vẫn yêu cầu quyền đọc dữ liệu tương ứng.",
+      "consumer": "Insights & Audit"
+    }
   ],
   "quotas": []
 }

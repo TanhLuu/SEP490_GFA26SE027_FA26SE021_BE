@@ -14,7 +14,6 @@ from app.services.context_ingestion import PURGED_VERSION
 from app.services.conversations import lock_key
 from sqlalchemy import text
 from app.services.execution_recovery import ExecutionRecovery
-from app.services.token_budget import TokenBudget
 from app.services.errors import ErrorCode, ExecutionError
 
 
@@ -104,7 +103,6 @@ async def maintenance_loop(database, settings, logger):
             # One pass per association schema when isolated (service-wide when shared).
             failed = lambda tenant: logger.warning("maintenance_failed tenant=%s", tenant)
             recovered = sum(await each_scope(database, recovery.recover_stale, failed))
-            await each_scope(database, TokenBudget(database, settings).recover_stale, failed)
             parts = await each_scope(database, purge.purge_obsolete, failed)
             counts = PurgeCounts(*(sum(getattr(part, name) for part in parts) for name in PurgeCounts.__dataclass_fields__))
             logger.info("maintenance_completed recovered=%d documents=%d chunks=%d candidates=%d conversations=%d messages=%d",

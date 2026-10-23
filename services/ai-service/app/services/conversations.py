@@ -28,9 +28,9 @@ from app.services.assistant_grounding import factual_answer, scope_answer, compo
 from app.services.assistant_dialogue import bounded_history, dialogue_route, dialogue_command, rewrite_request, short_reply
 from app.services.assistant_memory import fresh_previous_evidence
 from app.services.entitlement import require_entitlement
-from app.services.token_budget import lock_tenant
+from app.services.tenant_lock import lock_tenant
 from app.services.assistant_turn import (PLANNING_CAPABILITY, INTENT_CAPABILITY, JsonTextValidator, _clip,
-    text_schema, combined_usage, planning_command, planning_key, retrieve_for_plan)
+    text_schema, turn_metadata, planning_command, planning_key, retrieve_for_plan)
 from app.services.assistant_planner import planning_prompt, planning_schema, account_tool_allowed, personal_request, PlanValidator, parse_plan, TurnPlan
 from app.services.assistant_reply import reply_prompt, reply_messages
 from app.services.assistant_topic import citation_records, public_citation
@@ -90,14 +90,14 @@ class ConversationService:
         return conversation
 
     async def reuse(self, request, subject, message, prompt, fingerprint, cached, expected_count=0, resolution_kind='EVIDENCE', verify_source=None):
-        """Records a cached or evidence-only answer and both messages in one commit, without model tokens.
+        """Records a cached or evidence-only answer and both messages in one commit, without calling the model.
 
         Returns None when another turn landed first or the idempotency key was claimed meanwhile; the caller then takes
         the normal path, which resolves both cases."""
         identity, now = uuid4(), utc_now()
         try:
             async with self.database.sessions.begin() as session:
-                # Same admission order as a provider execution, without a token reservation.
+                # Same admission order as a provider execution, without calling the model.
                 await lock_tenant(session, request.tenant_id)
                 await require_entitlement(session, request.tenant_id)
                 if verify_source is not None:
@@ -117,9 +117,8 @@ class ConversationService:
                     request_fingerprint=fingerprint if request.idempotency_key is not None else None,
                     context_fingerprint=cached.context_fingerprint, retrieved_chunk_count=cached.retrieved_chunk_count,
                     prompt_key=prompt.key, prompt_version=prompt.version, status="SUCCEEDED", started_at=now,
-                    completed_at=now, input_tokens=0, output_tokens=0, total_tokens=0,
-                    resolution_kind=resolution_kind, provider_attempts=0,
-                    policy_version=getattr(self.settings, 'usage_policy_version', 0)))
+                    completed_at=now,
+                    resolution_kind=resolution_kind))
                 await session.flush()
                 if conversation is not None:
                     for offset, role, value in ((1, "USER", message), (2, "ASSISTANT", cached.content)):
@@ -131,8 +130,7 @@ class ConversationService:
             return None
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None
-        return ExecutionResult(identity, "SUCCEEDED", None, None, content=cached.content, input_tokens=0,
-            output_tokens=0, total_tokens=0, retrieved_chunk_count=cached.retrieved_chunk_count,
+        return ExecutionResult(identity, "SUCCEEDED", None, None, content=cached.content, retrieved_chunk_count=cached.retrieved_chunk_count,
             history_message_count_used=0, citations=cached.citations)
 
     async def create(self, tenant, subject, actor, expires_at=None):
@@ -201,17 +199,8 @@ class ConversationService:
                             AiConversationMessage.conversation_id == request.conversation_id,
                             AiConversationMessage.execution_id == old.id,
                             AiConversationMessage.role == "ASSISTANT")) if old.status == "SUCCEEDED" else None
-                        steps = (await session.scalars(select(AiExecution).where(
-                            AiExecution.tenant_id == request.tenant_id,
-                            AiExecution.capability.in_((INTENT_CAPABILITY, PLANNING_CAPABILITY)),
-                            AiExecution.idempotency_key.in_((planning_key(request),planning_key(request)+':account',planning_key(request)+':context')),
-                            AiExecution.request_fingerprint == old.request_fingerprint))).all() if association_chat else []
-                        totals = {name: (getattr(old, name) + sum(getattr(step, name) for step in steps)
-                            if getattr(old, name) is not None and all(getattr(step, name) is not None for step in steps)
-                            else None) for name in ('input_tokens', 'output_tokens', 'total_tokens')}
                         return ExecutionResult(old.id, old.status, old.provider_id, old.model_id, duplicate=True,
                             content=saved.content if saved is not None else None,
-                            **totals,
                             error_code=old.error_code, retrieved_chunk_count=old.retrieved_chunk_count,
                             no_evidence=old.resolution_kind == 'NO_EVIDENCE',
                             history_message_count_used=0, citations=tuple(public_citation(item) for item in (saved.citations or [])) if saved else ())
@@ -267,14 +256,8 @@ class ConversationService:
                 if old is not None:
                     if old.request_fingerprint != fingerprint:
                         raise ExecutionError(ErrorCode.IDEMPOTENCY_CONFLICT)
-                    steps = (await session.scalars(select(AiExecution).where(AiExecution.tenant_id == request.tenant_id,
-                        AiExecution.capability.in_((INTENT_CAPABILITY, PLANNING_CAPABILITY)),
-                        AiExecution.idempotency_key.in_((planning_key(request),planning_key(request)+':account',planning_key(request)+':context')), AiExecution.request_fingerprint == fingerprint))).all()
-                    totals = {name: (getattr(old, name) + sum(getattr(step, name) for step in steps)
-                        if getattr(old, name) is not None and all(getattr(step, name) is not None for step in steps)
-                        else None) for name in ('input_tokens', 'output_tokens', 'total_tokens')}
                     return ExecutionResult(old.id, old.status, old.provider_id, old.model_id, duplicate=True,
-                        **totals, error_code=old.error_code, no_evidence=old.resolution_kind == 'NO_EVIDENCE')
+                        error_code=old.error_code, no_evidence=old.resolution_kind == 'NO_EVIDENCE')
         return await self._semantic_run(request, subject, message, grounded, on_delta, prompt,
                                         fingerprint, 0, [], None, None)
 
@@ -330,7 +313,7 @@ class ConversationService:
                 planning_key(request)+':context' if request.idempotency_key else None})
             reference,reference_usage=await self._understand(request,reference_command,state,grounded,fingerprint,
                 repaired=planning.output_repaired,reference=True)
-            planning=combined_usage(reference_usage,planning,history_count)
+            planning=turn_metadata(reference_usage,planning,history_count)
             if reference is not None:plan=reference
         logging.getLogger(__name__).info('assistant_turn_planned mode=%s history_messages=%s',plan.mode,history_count)
         if plan.mode != 'SEARCH_ASSOCIATION_DOCUMENTS':
@@ -347,10 +330,10 @@ class ConversationService:
                     CachedAnswer(fixed,(),None,0),expected_count=count,resolution_kind='EVIDENCE')
                 if result is None:
                     raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
-                return replace(combined_usage(result,planning,history_count),retrieved_chunk_count=0,citations=())
+                return replace(turn_metadata(result,planning,history_count),retrieved_chunk_count=0,citations=())
             limit=min(1000,self.settings.assistant_max_output_chars,self.settings.conversation_message_max_chars)
             direct=command.model_copy(update={'capability':prompt.key,'idempotency_key':request.idempotency_key,
-                'requested_max_output_tokens':min(128,self.settings.assistant_max_output_tokens),
+                'requested_max_output_tokens':self.settings.clarification_output_tokens,
                 'messages':reply_messages(history,message,plan.mode,self.settings,plan.social_act)})
             async def persist_dialogue(session,identity,content):
                 await self._persist_pair(session,request,subject,message,count,identity,content)
@@ -359,7 +342,7 @@ class ConversationService:
                 validator=JsonTextValidator(EvidenceBoundOutputValidator(AssistantOutputValidator(limit),0,message),
                     require_question=True),repair_invalid_output=not planning.output_repaired,
                 success_writer=persist_dialogue,request_identity=fingerprint if request.idempotency_key is not None else None)
-            return replace(combined_usage(result,planning,history_count),retrieved_chunk_count=0,citations=())
+            return replace(turn_metadata(result,planning,history_count),retrieved_chunk_count=0,citations=())
 
         task = '\n'.join(plan.queries)
         command = GroundedExecutionRequest(**request.model_dump(exclude={
@@ -390,14 +373,14 @@ class ConversationService:
             if request.owner_tool is not None and account_tool_allowed(state):
                 from app.services.assistant_account_recovery import RECOVERY_PROMPT, RECOVERY_SCHEMA, RecoveryValidator, recovery_messages
                 fallback=command.model_copy(update={'capability':PLANNING_CAPABILITY,
-                    'idempotency_key':planning_key(request)+':account' if request.idempotency_key else None,'requested_max_output_tokens':32,
+                    'idempotency_key':planning_key(request)+':account' if request.idempotency_key else None,'requested_max_output_tokens':self.settings.planning_output_tokens,
                     'messages':recovery_messages(json.loads(state)['state'],message)})
                 recovered=await grounded.execution.execute(fallback,prompt=RECOVERY_PROMPT,response_schema=RECOVERY_SCHEMA,
                     validator=RecoveryValidator(),repair_invalid_output=not planning.output_repaired,
                     request_identity=fingerprint if request.idempotency_key is not None else None)
                 if recovered.duplicate:
                     raise ExecutionError(ErrorCode.UNAVAILABLE,recovered.execution_id)
-                planning=combined_usage(recovered,planning,history_count)
+                planning=turn_metadata(recovered,planning,history_count)
                 field=json.loads(recovered.content)['field']
                 if field is not None:
                     return await self._account_turn(request,subject,message,field,fingerprint,count,planning,history_count)
@@ -408,7 +391,7 @@ class ConversationService:
                 CachedAnswer(text, (), None, 0), expected_count=count, resolution_kind='NO_EVIDENCE')
             if result is None:
                 raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
-            return replace(combined_usage(result, planning, history_count), no_evidence=True)
+            return replace(turn_metadata(result, planning, history_count), no_evidence=True)
         if sum(len(m.content) for m in augmented.messages) > self.settings.conversation_input_max_chars:
             raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE)
 
@@ -429,7 +412,7 @@ class ConversationService:
                 CachedAnswer(result.content, grounding.citations, grounding.context_fingerprint,
                     grounding.retrieved_chunk_count, source_backed=source_backed_answer(result.content, grounding.evidence_passages),
                     question=message))
-        return replace(combined_usage(result, planning, history_count), citations=grounding.citations)
+        return replace(turn_metadata(result, planning, history_count), citations=grounding.citations)
 
     async def _understand(self, request, command, state, grounded, fingerprint, *, repaired=False,reference=False):
         from app.services.assistant_reference import REFERENCE_PROMPT,REFERENCE_SCHEMA,ReferenceValidator
@@ -447,12 +430,11 @@ class ConversationService:
                 raise
             async with self.database.sessions() as session:
                 failed = await session.get(AiExecution,invalid.execution_id)
-                if failed is None or failed.status!='FAILED' or failed.total_tokens is None:
+                if failed is None or failed.status!='FAILED':
                     raise invalid
                 planning=ExecutionResult(failed.id,'FAILED',failed.provider_id,failed.model_id,
-                    input_tokens=failed.input_tokens,output_tokens=failed.output_tokens,total_tokens=failed.total_tokens,
                     output_repaired=True)
-            # The paid plan failed its contract. Ask for clarification rather
+            # The persisted plan failed its contract. Ask for clarification rather
             # than running an invented search or pretending to know the answer.
             plan=None if reference else TurnPlan('ASK_CLARIFICATION')
         return plan, planning
@@ -466,7 +448,7 @@ class ConversationService:
             CachedAnswer(content,(),None,0),expected_count=count,
             resolution_kind='NO_EVIDENCE' if missing else 'EVIDENCE')
         if result is None:raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
-        return replace(combined_usage(result,planning,history_count),retrieved_chunk_count=0,citations=(),no_evidence=missing)
+        return replace(turn_metadata(result,planning,history_count),retrieved_chunk_count=0,citations=(),no_evidence=missing)
 
     async def _turn(self, request, subject, message, grounded, on_delta, prompt,
                     fingerprint, count, history, cache, cache_key):

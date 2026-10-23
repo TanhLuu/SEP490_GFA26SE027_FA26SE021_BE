@@ -1,6 +1,6 @@
 """AI-owned transparent decision support. No provider, private context or business mutation."""
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 from sqlalchemy import select, text
@@ -136,7 +136,7 @@ class EngagementRiskService:
                 execution = AiExecution(id=uuid4(), tenant_id=body.tenant_id, capability=version,
                     correlation_id=correlation_id, idempotency_key=f"{body.company_id}:{key}" if len(key)<=90 else sha(str(body.company_id)+key),
                     request_fingerprint=fingerprint, context_fingerprint=fingerprint, retrieved_chunk_count=0,
-                    status="SUCCEEDED", started_at=now, completed_at=now, input_tokens=0, output_tokens=0, total_tokens=0)
+                    status="SUCCEEDED", started_at=now, completed_at=now)
                 session.add(execution)
                 await session.flush()
                 row = AiEngagementAnalysis(id=uuid4(), tenant_id=body.tenant_id, subject_type=version,
