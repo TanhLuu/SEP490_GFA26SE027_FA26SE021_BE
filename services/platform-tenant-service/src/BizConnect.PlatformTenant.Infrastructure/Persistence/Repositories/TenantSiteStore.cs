@@ -27,7 +27,8 @@ public sealed class TenantSiteStore(PlatformTenantDbContext db) : ITenantSiteSto
     public Task<TenantSubdomainView?> GetAsync(Guid tenantId, CancellationToken ct) =>
         db.Tenants.AsNoTracking().Where(x => x.TenantId == tenantId)
             .Select(x => new TenantSubdomainView(x.TenantId, x.TenantCode, x.Subdomain, x.Version,
-                x.Profile != null ? x.Profile.ShortName : null, null)).SingleOrDefaultAsync(ct);
+                x.Profile != null ? x.Profile.ShortName : null, null,
+                x.Status == TenantStatus.ACTIVE && x.ProvisionedAt != null && x.ActivatedAt != null)).SingleOrDefaultAsync(ct);
 
     public Task<bool> IsTakenAsync(string subdomain, Guid exceptTenantId, CancellationToken ct) =>
         db.Tenants.AnyAsync(x => x.Subdomain == subdomain && x.TenantId != exceptTenantId, ct);
@@ -37,13 +38,15 @@ public sealed class TenantSiteStore(PlatformTenantDbContext db) : ITenantSiteSto
         var tenant = await db.Tenants.SingleOrDefaultAsync(x => x.TenantId == tenantId, ct)
             ?? throw new NotFoundException($"Tenant '{tenantId}' was not found.");
         if (tenant.Version != expectedVersion) throw new ConflictException("Hiệp hội vừa được cập nhật. Hãy tải lại rồi thử lại.");
+        if (!tenant.CanManageSubdomain())
+            throw new ConflictException("Chỉ được tạo hoặc thay đổi subdomain sau khi hiệp hội hoàn tất khởi tạo và đang hoạt động.");
         if (subdomain is not null && await db.Tenants.AnyAsync(x => x.Subdomain == subdomain && x.TenantId != tenantId, ct))
             throw new ConflictException("Subdomain đã được hiệp hội khác sử dụng.");
         tenant.ChangeSubdomain(subdomain, now);
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException error) { throw new ConflictException("Hiệp hội vừa được cập nhật. Hãy tải lại rồi thử lại.", error); }
         catch (DbUpdateException error) { throw new ConflictException("Subdomain đã được hiệp hội khác sử dụng.", error); }
-        return new(tenant.TenantId, tenant.TenantCode, tenant.Subdomain, tenant.Version);
+        return new(tenant.TenantId, tenant.TenantCode, tenant.Subdomain, tenant.Version, CanManageSubdomain: tenant.CanManageSubdomain());
     }
 
     public async Task<LandingSettingsView?> GetLandingAsync(Guid tenantId, CancellationToken ct)

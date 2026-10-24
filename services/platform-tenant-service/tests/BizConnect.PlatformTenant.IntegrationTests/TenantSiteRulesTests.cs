@@ -1,5 +1,7 @@
 using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.TenantSites;
+using BizConnect.PlatformTenant.Domain.Entities;
+using BizConnect.PlatformTenant.Domain.Exceptions;
 using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
@@ -64,6 +66,39 @@ public sealed class TenantSiteRulesTests
         Assert.Null((await handlers.Handle(new GetTenantSubdomainQuery(Guid.NewGuid()), default)).SuggestedSubdomain);
     }
 
+    [Fact]
+    public void SubdomainAssignmentRequiresCompletedProvisioningAndActivation()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var tenant = Tenant.CreatePending(Guid.NewGuid(), "SITE-TEST", "Test association", Guid.NewGuid(), now);
+        foreach (var provisioning in new[] { false, true })
+        {
+            if (provisioning) tenant.StartProvisioning(now);
+            var version = tenant.Version;
+            Assert.False(tenant.CanManageSubdomain());
+            Assert.Throws<DomainValidationException>(() => tenant.ChangeSubdomain("test-site", now));
+            Assert.Null(tenant.Subdomain); Assert.Equal(version, tenant.Version);
+        }
+        tenant.Activate(now);
+        Assert.True(tenant.CanManageSubdomain());
+        Assert.True(tenant.ChangeSubdomain("test-site", now));
+        Assert.Equal("test-site", tenant.Subdomain);
+        tenant.Suspend(Guid.NewGuid(), "Test suspension", now);
+        Assert.False(tenant.CanManageSubdomain());
+        Assert.Throws<DomainValidationException>(() => tenant.ChangeSubdomain("other-site", now));
+        Assert.Equal("test-site", tenant.Subdomain);
+    }
+
+    [Fact]
+    public async Task UnfinishedAssociationsDoNotReceiveSubdomainSuggestions()
+    {
+        var store = new Store { CanManageSubdomain = false, ShortName = "HHDN Hòa Bình" };
+        var handlers = new TenantSiteHandlers(store, new Settings(), TimeProvider.System);
+        var view = await handlers.Handle(new GetTenantSubdomainQuery(Guid.NewGuid()), default);
+        Assert.False(view.CanManageSubdomain);
+        Assert.Null(view.SuggestedSubdomain);
+    }
+
     private sealed class Settings : ITenantSiteSettings
     {
         public IReadOnlySet<string> ReservedSubdomains => Reserved;
@@ -79,9 +114,10 @@ public sealed class TenantSiteRulesTests
             Lookups.Add(subdomain);
             return Task.FromResult(subdomain == "hoabinh" ? new TenantSiteView(Guid.NewGuid(), subdomain, "Hiệp hội Hòa Bình", "HB", "#0055AA", null) : null);
         }
+        public bool CanManageSubdomain = true;
         public string? ShortName; public HashSet<string> Taken { get; } = [];
         public Task<TenantSubdomainView?> GetAsync(Guid tenantId, CancellationToken ct) =>
-            Task.FromResult<TenantSubdomainView?>(new(tenantId, "HB-01", null, 1, ShortName));
+            Task.FromResult<TenantSubdomainView?>(new(tenantId, "HB-01", null, 1, ShortName, CanManageSubdomain: CanManageSubdomain));
         public Task<bool> IsTakenAsync(string subdomain, Guid exceptTenantId, CancellationToken ct) => Task.FromResult(Taken.Contains(subdomain));
         public LandingSettingsView? Landing { get; set; }
         public Task<LandingSettingsView?> GetLandingAsync(Guid tenantId, CancellationToken ct) => Task.FromResult(Landing);

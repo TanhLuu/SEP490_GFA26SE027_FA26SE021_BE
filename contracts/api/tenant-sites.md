@@ -13,8 +13,13 @@ và lựa chọn mặc định; mọi quyền vẫn do IAM xác định như tr�
 | Ai | Phương thức | Đường dẫn |
 |---|---|---|
 | Ẩn danh | GET | `/api/public/tenant-sites/{subdomain}` → `{ tenantId, subdomain, displayName, shortName, primaryColor, secondaryColor }`. Chỉ hiệp hội ACTIVE; nhãn sai, dành riêng, không tồn tại hay hiệp hội không hoạt động đều trả 404 giống nhau. Cache 60 giây. |
-| SA | GET | `/api/admin/tenants/{tenantId}/site` → `{ tenantId, tenantCode, subdomain, version }` |
-| SA | PUT | `/api/admin/tenants/{tenantId}/site` body `{ subdomain, expectedVersion }` (`subdomain` rỗng/null = gỡ). 400 nhãn không hợp lệ hoặc dành riêng, 409 trùng hoặc phiên bản cũ. |
+| SA | GET | `/api/admin/tenants/{tenantId}/site` → `{ tenantId, tenantCode, subdomain, version, shortName, suggestedSubdomain, canManageSubdomain }` |
+| SA | PUT | `/api/admin/tenants/{tenantId}/site` body `{ subdomain, expectedVersion }` (`subdomain` rỗng/null = gỡ). 400 nhãn không hợp lệ hoặc dành riêng; 409 chưa đủ điều kiện khởi tạo/hoạt động, trùng nhãn hoặc phiên bản cũ. |
+
+`canManageSubdomain` chỉ true khi Tenant ACTIVE, `provisionedAt` và `activatedAt` đã có giá trị.
+SA chỉ được gán, đổi hoặc gỡ subdomain khi đủ điều kiện này. Backend kiểm tra lại trước khi lưu,
+bao gồm kiểm tra phiên bản chống thay đổi trạng thái đồng thời. GET vẫn đọc được cấu hình nhưng
+không trả gợi ý subdomain khi chưa đủ điều kiện. Không tự gán subdomain trong quá trình khởi tạo.
 
 ## Web
 

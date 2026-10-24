@@ -15,7 +15,7 @@ public sealed record UpdateLandingSettingsRequest(long? ExpectedVersion, string?
     bool ShowEvents, bool ShowNews, bool ShowFeaturedMembers);
 /// <summary>SuggestedSubdomain: only while none is set, from the short name (else the tenant code), free and not reserved.</summary>
 public sealed record TenantSubdomainView(Guid TenantId, string TenantCode, string? Subdomain, long Version,
-    string? ShortName = null, string? SuggestedSubdomain = null);
+    string? ShortName = null, string? SuggestedSubdomain = null, bool CanManageSubdomain = false);
 public sealed record SetTenantSubdomainRequest(string? Subdomain, long ExpectedVersion);
 
 /// <summary>Labels the platform keeps for itself (`TenantSites:ReservedSubdomains`); configuration, not code.</summary>
@@ -89,7 +89,7 @@ public sealed class TenantSiteHandlers(ITenantSiteStore store, ITenantSiteSettin
     public async Task<TenantSubdomainView> Handle(GetTenantSubdomainQuery request, CancellationToken ct)
     {
         var view = await store.GetAsync(request.TenantId, ct) ?? throw new NotFoundException($"Tenant '{request.TenantId}' was not found.");
-        if (view.Subdomain is not null) return view;
+        if (!view.CanManageSubdomain || view.Subdomain is not null) return view;
         // A suggestion only; nothing changes until Super Admin saves it, so later short-name edits never move a live portal.
         foreach (var candidate in new[] { TenantSiteRules.Slug(view.ShortName), TenantSiteRules.Slug(view.TenantCode) })
             if (candidate is not null && !settings.ReservedSubdomains.Contains(candidate) && !await store.IsTakenAsync(candidate, view.TenantId, ct))
