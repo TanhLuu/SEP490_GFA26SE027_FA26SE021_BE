@@ -163,7 +163,6 @@ internal sealed class ContentTestHost : WebApplicationFactory<Program>
     }
 
     public string Articles => $"/api/tenants/{Tenant}/articles";
-    public string Categories => $"/api/tenants/{Tenant}/content/categories";
     public string Feed => $"/api/tenants/{Tenant}/content/feed";
 
     public override async ValueTask DisposeAsync()

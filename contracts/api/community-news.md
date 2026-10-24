@@ -19,8 +19,7 @@ Request nội dung thêm `bodyFormat:TEXT|MARKDOWN` (mặc định TEXT), `cover
 - `GET /{articleId}/revisions?page=1`: tối đa 20 phiên bản trước mỗi trang, mới nhất trước. `{revisionId,version,savedAt,editedByAccountId}[]`, không tải nội dung tất cả phiên bản cùng lúc.
 - `GET /{articleId}/revisions/{revisionId}`: metadata và `content:ArticleResponse` của một phiên bản, chỉ người có quyền quản lý/đọc tin tức hiệp hội.
 - `GET /{articleId}/statistics`: `{uniqueReaders,lastReadAt}`. Không công khai danh sách tài khoản đọc.
-- List/feed thêm `search` tối đa 200 ký tự (tìm tiêu đề), giữ categoryId,publishedFrom,publishedTo,page,pageSize.
-- `GET /api/tenants/{tenantId}/content/feed/categories`: danh mục có bài người gọi được đọc; trả `CategoryResponse[]`, không lộ danh mục chỉ có bài riêng tư.
+- List/feed thêm `search` tối đa 200 ký tự (tìm tiêu đề), giữ publishedFrom,publishedTo,page,pageSize.
 
 ## Upload và tải file
 
@@ -48,3 +47,15 @@ Worker chỉ xử lý sự kiện xuất bản mới có `notifyReaders=true`, k
 ## Business: danh sách tin tức (17/10/2026)
 
 `ArticleSummary` bổ sung `coverObjectKey` nullable từ trường đã có trên Article, không thay schema. Web dùng endpoint file có sẵn `/api/tenants/{tenant}/content/feed/{article}/files/{objectKey}` để tải ảnh sau xác thực; không dựng URL storage công khai hoặc tải detail cho từng thẻ tin. Không có ảnh thì thẻ chỉ hiện nội dung. Bộ lọc ngày Web dùng đầu/cuối ngày theo múi giờ máy người dùng, gửi ISO UTC cho API.
+
+
+## Bỏ danh mục tin tức (24/10/2026)
+
+Tin tức không còn phân loại theo danh mục. AA/Staff vẫn tạo, sửa, xuất bản, lưu trữ, khôi phục và xem lịch sử bài viết theo quyền hiện có. Business Web/Mobile giữ tìm tiêu đề và lọc ngày đăng; bài công khai trên subdomain giữ nguyên luồng đọc.
+
+- Xóa API quản lý `/api/tenants/{tenantId}/content/categories` và API `/api/tenants/{tenantId}/content/feed/categories` (404).
+- `ArticleWriteRequest` không còn `categoryId`; `ArticleResponse` không còn `category`; `ArticleSummary` không còn `categoryId`, `categoryName`; `ContentQuery` không còn bộ lọc `categoryId`.
+- Migration Community `20261024124929_RemoveNewsCategories` xóa FK/index liên quan, cột `articles.category_id` và bảng `content_categories`. Không xóa bài, media, file, lượt đọc, bản lịch sử hoặc thông báo.
+- Snapshot JSON lịch sử cũ có thể còn trường `Category`; vẫn đọc được nội dung với hợp đồng mới và không trả danh mục trong response. Không sửa/xóa nội dung lịch sử cũ.
+- Community dùng cùng chuỗi EF migration cho `public` và các schema `t_<tenantId>`. Máy đã có schema riêng phải áp migration dùng chung rồi chạy `tenant-schemas upgrade` trước khi khởi động service mới. Schema tạo mới tự áp migration này.
+- `Down` chỉ dựng lại cấu trúc danh mục rỗng và RLS; không phục hồi tên danh mục hoặc liên kết đã xóa.

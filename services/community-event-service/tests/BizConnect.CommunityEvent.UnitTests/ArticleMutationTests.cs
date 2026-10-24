@@ -152,7 +152,7 @@ public sealed class ArticleMutationTests
         public Fixture(string status = "DRAFT", string role = "ASSOCIATION_ADMIN", bool foreignActor = false, string visibility = "PUBLIC")
         {
             var now = DateTimeOffset.UtcNow.AddMinutes(-1);
-            Article = Article.Create(Guid.NewGuid(), Guid.NewGuid(), null, "Original", null, "Body", visibility, [], now);
+            Article = Article.Create(Guid.NewGuid(), Guid.NewGuid(), "Original", null, "Body", visibility, [], now);
             if (status != "DRAFT") Article.Publish(now);
             if (status == "ARCHIVED") Article.Archive(now);
             SetVersion(3);
@@ -161,9 +161,9 @@ public sealed class ArticleMutationTests
                 new Claim("tenant_id", (foreignActor ? Guid.NewGuid() : Article.TenantId).ToString()),
                 new Claim("scope_type", "TENANT")], "test")));
             var access = new CommunityAccessAuthorizer(actor);
-            var preparation = new ContentPreparation(this, actor, this);
+            var preparation = new ContentPreparation(actor, this);
             Workspace = new(this, this, this, access, actor, preparation, TimeProvider.System);
-            handler = new(this, this, access, preparation, TimeProvider.System, actor, this);
+            handler = new(this, this, access, TimeProvider.System, actor, this);
         }
 
         private void SetVersion(long value) => typeof(Article).GetProperty(nameof(Article.Version))!.SetValue(Article, value);
@@ -182,11 +182,7 @@ public sealed class ArticleMutationTests
         public Task ValidateFilesAsync(Guid tenant, Guid actor, IReadOnlyList<MediaMetadata> media, IReadOnlyList<string> existing, CancellationToken ct)
         { if (InvalidFile) throw new ArgumentException("Invalid upload"); return Task.CompletedTask; }
         public Task<bool> ValidateAudienceAsync(Guid tenantId, AudienceTarget target, CancellationToken ct) => Task.FromResult(true);
-        public Task<ContentCategory?> FindCategoryAsync(Guid tenantId, Guid categoryId, CancellationToken ct) => Task.FromResult<ContentCategory?>(null);
         public Task<ContentReaderContext> ResolveReaderAsync(Guid tenantId, Guid accountId, Guid? companyId, CancellationToken ct) => throw new NotSupportedException();
-        public Task<bool> CategoryNameExistsAsync(Guid tenantId, string name, Guid? exceptId, CancellationToken ct) => throw new NotSupportedException();
-        public Task<PageResult<CategoryResponse>> CategoriesAsync(Guid tenantId, PageRequest page, CancellationToken ct) => throw new NotSupportedException();
-        public void Add(ContentCategory category) => throw new NotSupportedException();
         public void Add(Article article) => throw new NotSupportedException();
         public Task<PageResult<ArticleSummary>> ArticlesAsync(Guid tenantId, ContentQuery filter, PageRequest page, ContentReaderContext? reader, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> NeedsReaderVerificationAsync(Guid tenantId, ContentQuery filter, CancellationToken ct) => throw new NotSupportedException();
@@ -198,6 +194,5 @@ public sealed class ArticleMutationTests
         public Task<ArticleRevisionView?> RevisionAsync(Guid article, Guid revision, CancellationToken ct) => throw new NotSupportedException();
         public Task RecordReadAsync(Guid article, Guid account, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
         public Task<ArticleStatistics> StatisticsAsync(Guid article, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<CategoryResponse>> ReaderCategoriesAsync(Guid tenant, ContentReaderContext reader, CancellationToken ct) => throw new NotSupportedException();
     }
 }

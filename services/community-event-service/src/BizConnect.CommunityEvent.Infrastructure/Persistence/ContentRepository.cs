@@ -7,22 +7,6 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence;
 
 public sealed class ContentRepository(CommunityEventDbContext db) : IContentRepository
 {
-    public Task<ContentCategory?> FindCategoryAsync(Guid tenantId, Guid categoryId, CancellationToken ct) =>
-        db.ContentCategories.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.CategoryId == categoryId, ct);
-
-    public Task<bool> CategoryNameExistsAsync(Guid tenantId, string name, Guid? exceptId, CancellationToken ct) =>
-        db.ContentCategories.AnyAsync(x => x.TenantId == tenantId && x.Name == name && x.CategoryId != exceptId, ct);
-
-    public async Task<PageResult<CategoryResponse>> CategoriesAsync(Guid tenantId, PageRequest page, CancellationToken ct)
-    {
-        var query = db.ContentCategories.AsNoTracking().Where(x => x.TenantId == tenantId);
-        var count = await query.LongCountAsync(ct);
-        var items = await query.OrderBy(x => x.Name).ThenBy(x => x.CategoryId).Skip(page.Offset).Take(page.PageSize)
-            .Select(x => new CategoryResponse(x.CategoryId, x.TenantId, x.Name, x.Description, x.Status, x.CreatedAt)).ToListAsync(ct);
-        return new(items, count, page.Page, page.PageSize);
-    }
-
-    public void Add(ContentCategory category) => db.ContentCategories.Add(category);
     public void Add(Article article) => db.Articles.Add(article);
     public void ExpectVersion(Article article, long version)
     {
@@ -33,7 +17,7 @@ public sealed class ContentRepository(CommunityEventDbContext db) : IContentRepo
     }
 
     public Task<Article?> FindArticleAsync(Guid tenantId, Guid articleId, CancellationToken ct) =>
-        db.Articles.AsSplitQuery().Include(x => x.Category).Include(x => x.Media)
+        db.Articles.AsSplitQuery().Include(x => x.Media)
             .SingleOrDefaultAsync(x => x.TenantId == tenantId && x.ArticleId == articleId, ct);
 
     private IQueryable<Article> Filter(Guid tenantId, ContentQuery filter)
@@ -43,7 +27,6 @@ public sealed class ContentRepository(CommunityEventDbContext db) : IContentRepo
             query = query.Where(x => x.Title.ToLower().Contains(filter.Search.Trim().ToLower()));
         if (filter.Status is not null) query = query.Where(x => x.Status == filter.Status);
         if (filter.Visibility is not null) query = query.Where(x => x.Visibility == filter.Visibility);
-        if (filter.CategoryId is not null) query = query.Where(x => x.CategoryId == filter.CategoryId);
         if (filter.PublishedFrom is not null) query = query.Where(x => x.PublishedAt >= filter.PublishedFrom);
         if (filter.PublishedTo is not null) query = query.Where(x => x.PublishedAt <= filter.PublishedTo);
         return query;
@@ -65,7 +48,7 @@ public sealed class ContentRepository(CommunityEventDbContext db) : IContentRepo
         var count = await query.LongCountAsync(ct);
         var items = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.ArticleId)
             .Skip(page.Offset).Take(page.PageSize)
-            .Select(x => new ArticleSummary(x.ArticleId, x.TenantId, x.CategoryId, x.Category == null ? null : x.Category.Name,
+            .Select(x => new ArticleSummary(x.ArticleId, x.TenantId,
                 x.Title, x.Summary, x.Status, x.Visibility, x.PublishedAt, x.CreatedAt, x.Version, x.CoverObjectKey)).ToListAsync(ct);
         return new(items, count, page.Page, page.PageSize);
     }

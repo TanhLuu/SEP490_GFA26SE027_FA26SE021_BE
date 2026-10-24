@@ -8,14 +8,14 @@ namespace BizConnect.CommunityEvent.UnitTests;
 public sealed class ArticleLifecycleTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
-    private static Article Draft() => Article.Create(Guid.NewGuid(),Guid.NewGuid(),null,"Tiêu đề",null,"Nội dung","PUBLIC",[],Now);
+    private static Article Draft() => Article.Create(Guid.NewGuid(),Guid.NewGuid(),"Tiêu đề",null,"Nội dung","PUBLIC",[],Now);
     [Fact] public void Published_edits_keep_publication_and_require_valid_lifecycle()
     {
         var article=Draft();article.Publish(Now);
-        article.Update(null,"Đã sửa",null,"**Nội dung mới**","MEMBERS_ONLY",[],Now.AddMinutes(1));article.Presentation("MARKDOWN",null);
+        article.Update("Đã sửa",null,"**Nội dung mới**","MEMBERS_ONLY",[],Now.AddMinutes(1));article.Presentation("MARKDOWN",null);
         Assert.Equal("PUBLISHED",article.Status);Assert.Equal(Now,article.PublishedAt);Assert.Equal("MARKDOWN",article.BodyFormat);
         article.Archive(Now.AddMinutes(2));
-        Assert.Throws<ContentStateException>(()=>article.Update(null,"Không sửa",null,"Body","PUBLIC",[],Now.AddMinutes(3)));
+        Assert.Throws<ContentStateException>(()=>article.Update("Không sửa",null,"Body","PUBLIC",[],Now.AddMinutes(3)));
     }
     [Fact] public void Restore_preserves_first_publication_date()
     {
@@ -29,7 +29,7 @@ public sealed class ArticleLifecycleTests
         var article=Draft();Assert.Equal("TEXT",article.BodyFormat);
         Assert.Throws<ArgumentException>(()=>article.Presentation("HTML",null));
         Assert.Throws<ArgumentException>(()=>article.Presentation("MARKDOWN",Guid.NewGuid().ToString()));
-        var file=Guid.NewGuid().ToString();article.Update(null,"Title",null,"Body","PUBLIC",[new("IMAGE","image.png",file)],Now);
+        var file=Guid.NewGuid().ToString();article.Update("Title",null,"Body","PUBLIC",[new("IMAGE","image.png",file)],Now);
         article.Presentation("MARKDOWN",file);Assert.Equal(file,article.CoverObjectKey);
     }
     [Fact] public void Search_filter_has_bounded_input_and_valid_date_range()
@@ -46,7 +46,7 @@ public sealed class ArticleLifecycleTests
     {
         var tenant = Guid.NewGuid();
         var account = Guid.NewGuid();
-        var article = Article.Create(tenant, account, null, "Title", null, "Body", visibility, [], Now);
+        var article = Article.Create(tenant, account, "Title", null, "Body", visibility, [], Now);
         var reader = new ContentReaderContext(tenant, account, Guid.NewGuid(), true, active, []);
         Assert.False(ContentReadPolicy.CanRead(article, reader));
         article.Publish(Now);
@@ -57,7 +57,7 @@ public sealed class ArticleLifecycleTests
     [Fact]
     public void Removed_targeted_scope_is_rejected_for_writes_and_filters()
     {
-        Assert.Throws<ArgumentException>(() => Article.Create(Guid.NewGuid(), Guid.NewGuid(), null,
+        Assert.Throws<ArgumentException>(() => Article.Create(Guid.NewGuid(), Guid.NewGuid(),
             "Title", null, "Body", "TARGETED", [], Now));
         Assert.Throws<ArgumentException>(() => new ContentQuery { Visibility = "TARGETED" }.Validate());
     }

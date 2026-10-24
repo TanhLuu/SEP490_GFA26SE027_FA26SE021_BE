@@ -133,10 +133,6 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("TEXT")
                         .HasColumnName("body_format");
 
-                    b.Property<Guid?>("CategoryId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("category_id");
-
                     b.Property<string>("CoverObjectKey")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -186,8 +182,6 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasColumnName("visibility");
 
                     b.HasKey("ArticleId");
-
-                    b.HasIndex("CategoryId");
 
                     b.HasIndex("TenantId", "Status", "CreatedAt")
                         .HasDatabaseName("ix_articles_tenant_status_created_at");
@@ -355,48 +349,6 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("article_revisions", (string)null);
-                });
-
-            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Content.ContentCategory", b =>
-                {
-                    b.Property<Guid>("CategoryId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("category_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("Description")
-                        .HasColumnType("text")
-                        .HasColumnName("description");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
-                        .HasColumnName("name");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.HasKey("CategoryId");
-
-                    b.HasIndex("TenantId", "Name")
-                        .IsUnique()
-                        .HasDatabaseName("ux_content_categories_tenant_name");
-
-                    b.ToTable("content_categories", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_content_categories_status", "status IN ('ACTIVE', 'INACTIVE')");
-                        });
                 });
 
             modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Events.Event", b =>
@@ -1254,16 +1206,6 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasForeignKey("RegistrationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Content.Article", b =>
-                {
-                    b.HasOne("BizConnect.CommunityEvent.Domain.Content.ContentCategory", "Category")
-                        .WithMany()
-                        .HasForeignKey("CategoryId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.Navigation("Category");
                 });
 
             modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Content.ArticleMedia", b =>

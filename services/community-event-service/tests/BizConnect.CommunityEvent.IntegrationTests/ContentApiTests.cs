@@ -12,8 +12,8 @@ namespace BizConnect.CommunityEvent.IntegrationTests;
 public sealed class ContentApiTests
 {
     private static ArticleWriteRequest Write(string visibility = "PUBLIC",
-        Guid? categoryId = null, IReadOnlyList<MediaMetadata>? media = null) =>
-        new("Article title", "Private full body", visibility, categoryId, "Summary only", media);
+        IReadOnlyList<MediaMetadata>? media = null) =>
+        new("Article title", "Private full body", visibility, "Summary only", media);
 
     private static async Task<T> Read<T>(HttpResponseMessage response, HttpStatusCode status = HttpStatusCode.OK)
     {
@@ -25,6 +25,35 @@ public sealed class ContentApiTests
         await Read<ArticleResponse>(await client.PostAsJsonAsync(host.Articles, request ?? Write()), HttpStatusCode.Created);
     private static async Task<ArticleResponse> Publish(HttpClient client, ContentTestHost host, ArticleResponse article) =>
         await Read<ArticleResponse>(await client.PostAsJsonAsync($"{host.Articles}/{article.ArticleId}/publish", new ArticleTransitionRequest(article.Version)));
+
+    [Fact]
+    public async Task News_without_categories_can_be_published_edited_archived_and_restored()
+    {
+        await using var host = new ContentTestHost();
+        using var admin = await host.InitializeAsync();
+        var draft = await Create(admin, host);
+        var published = await Publish(admin, host, draft);
+        var edited = await Read<ArticleResponse>(await admin.PutAsJsonAsync($"{host.Articles}/{draft.ArticleId}",
+            new ArticleUpdateRequest(published.Version, new("Updated title", "Updated body", "PUBLIC"))));
+        Assert.Equal("PUBLISHED", edited.Status);
+        using var reader = host.Client("BUSINESS_OWNER");
+        var detail = await reader.GetAsync($"{host.Feed}/{draft.ArticleId}");
+        var json = JsonDocument.Parse(await detail.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+        Assert.False(json.RootElement.TryGetProperty("category", out _));
+        Assert.Equal("Updated title", json.RootElement.GetProperty("title").GetString());
+        var feed = JsonDocument.Parse(await reader.GetStringAsync(host.Feed));
+        var item = Assert.Single(feed.RootElement.GetProperty("items").EnumerateArray());
+        Assert.False(item.TryGetProperty("categoryId", out _));
+        Assert.False(item.TryGetProperty("categoryName", out _));
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/tenants/{host.Tenant}/content/categories")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"{host.Feed}/categories")).StatusCode);
+        var archived = await Read<ArticleResponse>(await admin.PostAsJsonAsync($"{host.Articles}/{draft.ArticleId}/archive", new ArticleTransitionRequest(edited.Version)));
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"{host.Feed}/{draft.ArticleId}")).StatusCode);
+        var restored = await Read<ArticleResponse>(await admin.PostAsJsonAsync($"{host.Articles}/{draft.ArticleId}/restore", new ArticleTransitionRequest(archived.Version)));
+        Assert.Equal(published.PublishedAt, restored.PublishedAt);
+        Assert.Equal(HttpStatusCode.OK, (await reader.GetAsync($"{host.Feed}/{draft.ArticleId}")).StatusCode);
+    }
 
     [Fact]
     public async Task AuthorAndTenantCannotBeSpoofedAndIdsDoNotLeakAcrossRoutes()
