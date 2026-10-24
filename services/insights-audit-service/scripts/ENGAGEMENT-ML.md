@@ -40,7 +40,7 @@ Insights đã nhận optional ba trường từ AI, kiểm bộ giá trị nhấ
 
 Người dùng duyệt bổ sung ba cột nullable. EF migration `20261021121007_EngagementMlProbability` đã áp dụng riêng vào `insights_audit_db`, sau backup đã verify; không chạy lại migration cũ. Thêm `risk_probability numeric(9,8)`, `ml_model_version varchar(128)`, `ml_status varchar(32)`, CHECK tổ hợp trạng thái/xác suất. Xác nhận dữ liệu cũ giữ nguyên.
 
-`verify_engagement_ml_sql.py` mặc định thử 12 tổ hợp hợp lệ/không hợp lệ trên PostgreSQL thật trong DB tạm chỉ định và rollback, không tạo DB, không lưu dòng test. Chỉ dùng `--apply-approved` cho đúng SQL ML đã được duyệt; không dùng để chạy migration khác. Không áp dụng Down khi chưa có SQL rollback được duyệt.
+SQL preview và công cụ áp riêng cho lần triển khai ML cũ đã được gỡ. Cấu trúc và lịch sử cập nhật DB nằm trong migration EF của service; không chạy lại script triển khai cũ trên DB đang sử dụng. Các SQL được test tích hợp đọc trực tiếp vẫn được giữ cùng kiểm thử tương ứng.
 
 Kiểm thử đã đạt: 11 self-test ML, 37 test engagement AI hiện có, 158 unit Insights, 12 trường hợp constraint PostgreSQL, 53 test Web liên quan (gồm 6 test UI mới); lint/typecheck Web sạch. Một ca Web từng timeout khi chạy nhóm, sau đó đạt khi chạy riêng và chạy lại đủ nhóm; không đổi timeout hay bỏ test. Test PostgreSQL kiểm ràng buộc thật, chưa phải toàn luồng HTTP AI→Insights→Web. Test integration Insights đầy đủ cần DB test riêng đã có schema/migration được duyệt; không tự tạo/reset thêm DB để chạy.
 
