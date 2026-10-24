@@ -7,28 +7,12 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using CQRS = BizConnect.BillingPayment.Application.Features;
 
+
 namespace BizConnect.BillingPayment.API.GrpcServices;
 
 [Authorize(AuthenticationSchemes = BillingServiceAuthentication.SchemeName)]
 public sealed class GrpcMembershipFeeService(IMediator mediator) : BillingMembershipFeeService.BillingMembershipFeeServiceBase
 {
-    public override async Task<MembershipFeePolicyResponse> GetMembershipFeePolicy(GetMembershipFeePolicyRequest request, ServerCallContext context)
-    {
-        if (!Guid.TryParse(request.TenantId, out var tenantId) || tenantId == Guid.Empty ||
-            !Guid.TryParse(request.MembershipPackageId, out var packageId) || packageId == Guid.Empty)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_MEMBERSHIP_FEE_POLICY_QUERY"));
-        }
-
-        var policy = await mediator.Send(new CQRS.MembershipFeePolicy.Queries.Resolve.ResolveQuery(tenantId, packageId), context.CancellationToken);
-
-        return new MembershipFeePolicyResponse
-        {
-            FeeRequired = policy.FeeRequired,
-            ChargeRuleId = policy.ChargeRuleId?.ToString("D") ?? string.Empty,
-            EvaluatedAt = policy.EvaluatedAt.ToString("O")
-        };
-    }
 
     public override async Task<MembershipFeeInvoiceResponse> CreateMembershipFeeInvoice(CreateMembershipFeeInvoiceRequest request, ServerCallContext context)
     {

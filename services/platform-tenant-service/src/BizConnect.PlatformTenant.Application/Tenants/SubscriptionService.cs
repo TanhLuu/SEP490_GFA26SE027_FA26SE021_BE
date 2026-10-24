@@ -33,18 +33,41 @@ public sealed class SubscriptionService(ISubscriptionRepository repository,
         return repository.GetCurrentAsync(tenantId, clock.GetUtcNow(), ct);
     }
 
-    public Task<SubscriptionChangeResponse> CreateNextAsync(Guid tenantId, Guid targetPlanVersionId, SubscriptionOperation operation, CancellationToken ct)
+    public Task<SubscriptionChangeResponse> CreateNextAsync(Guid tenantId, Guid targetPlanVersionId, SubscriptionOperation operation, CancellationToken ct, bool acceptRemainingTimeLoss = false)
     {
         authorizer.EnsureTenantAccess(tenantId, TenantPermissions.SubscriptionManage);
         if (targetPlanVersionId == Guid.Empty) throw new ApplicationValidationException("TargetPlanVersionId is required.");
-        return repository.CreateNextAsync(tenantId, targetPlanVersionId, operation, clock.GetUtcNow(), ct);
+        if (operation == SubscriptionOperation.CHANGE_PLAN && !acceptRemainingTimeLoss)
+            throw new ApplicationValidationException("Cần xác nhận mất thời gian còn lại của gói cũ trước khi đổi gói ngay.");
+        return repository.CreateNextAsync(tenantId, targetPlanVersionId, operation, clock.GetUtcNow(), ct,
+            operation == SubscriptionOperation.CHANGE_PLAN);
     }
 
-    public Task<SubscriptionResponse> CancelAsync(Guid tenantId, Guid subscriptionId, CancelSubscriptionRequest request, CancellationToken ct)
+    public Task<SubscriptionRenewalPreviewResponse> GetRenewalPreviewAsync(Guid tenantId, CancellationToken ct)
     {
         authorizer.EnsureTenantAccess(tenantId, TenantPermissions.SubscriptionManage);
-        if (request.EffectiveMode != "END_OF_TERM")
-            throw new ApplicationValidationException("Chỉ hỗ trợ hủy gói khi hết kỳ hoặc hủy khoản đang chờ thanh toán.");
+        return repository.GetRenewalPreviewAsync(tenantId, clock.GetUtcNow(), ct);
+    }
+
+    public Task<SubscriptionChangeResponse> RenewAsync(Guid tenantId, RenewSubscriptionRequest request, CancellationToken ct)
+    {
+        authorizer.EnsureTenantAccess(tenantId, TenantPermissions.SubscriptionManage);
+        if (request.ExpectedPlanVersionId == Guid.Empty || request.ExpectedSubscriptionId == Guid.Empty)
+            throw new ApplicationValidationException("Vui lòng xem thông tin gia hạn trước khi xác nhận.");
+        return repository.RenewAsync(tenantId, request, clock.GetUtcNow(), ct);
+    }
+
+    public Task<SubscriptionResponse> ActivateNowAsync(Guid tenantId, Guid subscriptionId, ActivateSubscriptionNowRequest request, CancellationToken ct)
+    {
+        authorizer.EnsureTenantAccess(tenantId, TenantPermissions.SubscriptionManage);
+        if (!request.AcceptRemainingTimeLoss)
+            throw new ApplicationValidationException("Cần xác nhận mất thời gian còn lại của gói cũ trước khi kích hoạt ngay.");
+        return repository.ActivateNowAsync(tenantId, subscriptionId, clock.GetUtcNow(), ct);
+    }
+
+    public Task<SubscriptionResponse> CancelAsync(Guid tenantId, Guid subscriptionId, CancellationToken ct)
+    {
+        authorizer.EnsureTenantAccess(tenantId, TenantPermissions.SubscriptionManage);
         return repository.CancelAsync(tenantId, subscriptionId, SubscriptionCancellationReasons.RequestedByAssociation, clock.GetUtcNow(), ct);
     }
 

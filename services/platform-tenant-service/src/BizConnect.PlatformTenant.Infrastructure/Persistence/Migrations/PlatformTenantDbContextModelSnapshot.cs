@@ -1088,12 +1088,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("billing_invoice_id");
 
-                    b.Property<bool>("CancelAtPeriodEnd")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("cancel_at_period_end");
-
                     b.Property<DateTimeOffset?>("CancelledAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cancelled_at");

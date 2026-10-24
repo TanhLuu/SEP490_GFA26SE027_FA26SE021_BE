@@ -20,8 +20,9 @@ public sealed class EngagementNarrativeJob
     public Guid? AnalysisId { get; set; }
     public string? EngagementLevel { get; set; }
     public string? RationaleText { get; set; }
+    public string? AssessmentJson { get; set; }
     public bool? Duplicate { get; set; }
-    /// <summary>AI when the model wrote the rationale; RULES when it is the scoring summary used because the model failed.</summary>
+    /// <summary>AI-authored result. Historical RULES values are retained only for audit.</summary>
     public string? RationaleSource { get; set; }
     public string? ErrorCode { get; set; }
 }

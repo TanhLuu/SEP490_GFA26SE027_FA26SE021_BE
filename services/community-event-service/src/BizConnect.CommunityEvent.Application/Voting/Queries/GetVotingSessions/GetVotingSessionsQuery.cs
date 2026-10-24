@@ -4,7 +4,7 @@ using MediatR;
 
 namespace BizConnect.CommunityEvent.Application.Voting.Queries.GetVotingSessions;
 
-public sealed record GetVotingSessionsQuery(Guid Tenant, PageRequest Page) : IRequest<PageResult<VotingSummary>>;
+public sealed record GetVotingSessionsQuery(Guid Tenant, PageRequest Page, string? Status = null) : IRequest<PageResult<VotingSummary>>;
 
 public sealed class GetVotingSessionsQueryHandler(
     IVotingRepository repository,
@@ -16,6 +16,7 @@ public sealed class GetVotingSessionsQueryHandler(
         var tenant = message.Tenant;
         var page = message.Page;
         await access.ManagementAsync(tenant, CommunityPermissions.VOTING_READ, ct, historicalRead: true);
-        return await repository.ListAsync(tenant, page, null, clock.GetUtcNow(), ct);
+        if (message.Status is not (null or "DRAFT" or "OPEN" or "CLOSED" or "CANCELLED")) throw new ArgumentException("Invalid voting status.");
+        return await repository.ListAsync(tenant, page, null, clock.GetUtcNow(), ct, status: message.Status);
     }
 }

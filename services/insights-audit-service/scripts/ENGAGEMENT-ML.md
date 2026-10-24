@@ -45,3 +45,13 @@ Người dùng duyệt bổ sung ba cột nullable. EF migration `20261021121007
 Kiểm thử đã đạt: 11 self-test ML, 37 test engagement AI hiện có, 158 unit Insights, 12 trường hợp constraint PostgreSQL, 53 test Web liên quan (gồm 6 test UI mới); lint/typecheck Web sạch. Một ca Web từng timeout khi chạy nhóm, sau đó đạt khi chạy riêng và chạy lại đủ nhóm; không đổi timeout hay bỏ test. Test PostgreSQL kiểm ràng buộc thật, chưa phải toàn luồng HTTP AI→Insights→Web. Test integration Insights đầy đủ cần DB test riêng đã có schema/migration được duyệt; không tự tạo/reset thêm DB để chạy.
 
 Lịch sử huấn luyện hiện là CSV mô phỏng. Chưa chèn lịch sử mới vào DB ứng dụng trong lúc Claude triển khai chuyển schema tenant; cần chủ phần đó xác nhận nơi ghi trước khi seed, tránh ghi vào public sau thời điểm cutover.
+# Hiện hành: hỗ trợ hội viên bằng LLM (24/10/2026)
+
+Trang AA chỉ có hai cột: Tình hình tham gia được ghi nhận và Gợi ý hỗ trợ hội viên. Tên/ngành nghề nằm trong cột đầu để nhận diện doanh nghiệp.
+LLM trả hai danh sách observations và suggested_actions từ snapshot hoạt động được phép. Không còn điểm tổng/thành phần, mức tương tác, dự đoán nguy cơ, thống kê phân nhóm hoặc bộ lọc/khung chi tiết điểm. Không đọc hoạt động đăng nhập.
+Chỉ nút AI phân tích tạo job và dùng hạn mức phân tích; mở trang/Tải lại/phân trang không gọi model. SA quản model/provider/quyền/hạn mức, không có trọng số.
+Các mục ML, công thức và số đo ở trên là lịch sử, không là nguồn dữ liệu của trang hiện hành.
+Hợp đồng: contracts/api/insights-engagement-dashboard.md. Phiên bản lưu member-support-v2 và prompt support-v1 tách kết quả mới khỏi các bản chấm điểm cũ.
+Tái dùng cột JSON đã duyệt; không có migration mới. Model lỗi thì job thất bại; không tạo nhận định quy tắc thay thế.
+
+Bổ sung bỏ điểm 24/10: luồng báo cáo/xuất ENGAGEMENT và bộ tính điểm/automation/notifier/handler chính sách đã gỡ khỏi Insights. Migration RetireMemberScore chỉ bỏ hai cột score, risk_level cùng constraint liên quan sau duyệt SQL; các mục mô hình và số đo phía trên là lịch sử, không là chức năng hiện hành.

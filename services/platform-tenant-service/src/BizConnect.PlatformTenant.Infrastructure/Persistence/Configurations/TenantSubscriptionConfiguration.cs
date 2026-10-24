@@ -55,7 +55,6 @@ public sealed class TenantSubscriptionConfiguration
             .OnDelete(DeleteBehavior.Restrict);
         builder.Property(subscription => subscription.Operation).HasColumnName("operation")
             .HasConversion<string>().HasMaxLength(30).HasDefaultValue(BizConnect.PlatformTenant.Domain.Enums.SubscriptionOperation.INITIAL);
-        builder.Property(subscription => subscription.CancelAtPeriodEnd).HasColumnName("cancel_at_period_end").HasDefaultValue(false);
         builder.Property(subscription => subscription.CancelledAt).HasColumnName("cancelled_at").HasColumnType("timestamp with time zone");
         builder.HasIndex(subscription => subscription.TenantId, "PendingSubscription").IsUnique()
             .HasFilter("status = 'PENDING_PAYMENT'").HasDatabaseName("ux_tenant_subscriptions_pending");

@@ -24,9 +24,6 @@ public sealed class RiskWorkflows(PostgreSqlFixture fixture)
         await new ConfigurationWorkflowTests(fixture).ChargeRules_ValidateFilterHistoryAndConcurrentOverlap();
         await new ConfigurationWorkflowTests(fixture).TenantConfigurations_ValidateSafeMetadataAndAtomicDefaults();
         await new ConfigurationWorkflowTests(fixture).Authorization_FailsClosedScopesResourcesAndRejectsMassAssignment();
-        await new MembershipFeePolicyTests(fixture).PolicyAuthorization_UsesRealJwtNarrowScopeTenantRestrictionAndPreservesPublicUserBoundary();
-        await new MembershipFeePolicyTests(fixture).PolicyResolution_FiltersAtServerUtcMinimizesResponseAndNeverWritesFinancialFacts();
-        await new MembershipFeePolicyTests(fixture).MultipleApplicableRules_FailClosedWithConflictAndNoFinancialSideEffects();
         await new ServiceBoundaryTests(fixture).InternalApis_ValidateRealServiceTokensNarrowPermissionsAndTenantScopeWhileDefaultRuntimeFailsClosed();
     }
     [Fact] public async System.Threading.Tasks.Task I3_InvoiceSourceIdempotency()

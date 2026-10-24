@@ -157,7 +157,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling(); using var billing = handler.Client();
         await using var api = new BusinessApi(db, billing: billing); var s = new MembershipScenario(); await s.SeedAsync(db, api); var package = await s.PackageAsync(api);
-        var invitation = await api.PostAsync<MembershipInvitationView>(s.Catalog + "/membership-invitations", new { companyId = s.Company.CompanyId, proposedPackageId = package.PackageId }, s.Admin, HttpStatusCode.Created);
+        var invitation = await api.PostAsync<MembershipInvitationView>(s.Catalog + "/membership-invitations", new { companyId = s.Company.CompanyId }, s.Admin, HttpStatusCode.Created);
         var accepted = await api.PostAsync<InvitationAcceptanceView>("/api/companies/" + s.Company.CompanyId + "/membership-invitations/" + invitation.Invitation.InvitationId + "/accept", new { }, s.Owner);
         await using (var verify = db.OpenContext()) Assert.Empty(await verify.Memberships.ToArrayAsync());
         // Accepting an invitation creates the application already SUBMITTED; it goes straight to review.

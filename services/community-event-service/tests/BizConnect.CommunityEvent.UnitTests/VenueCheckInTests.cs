@@ -123,10 +123,9 @@ public sealed class VenueCheckInTests
         { Recorded = attendance; Inserts++; return Task.FromResult((attendance, false)); }
         public Task<Event> CreateDraftAsync(Guid tenant, Func<DateTimeOffset, Event> create, CancellationToken ct) => throw new NotSupportedException();
         public Task<EventQuotaUsage> QuotaUsageAsync(Guid tenant, CancellationToken ct) => throw new NotSupportedException();
-        public Task CreateAsync(Event e, CancellationToken ct) => throw new NotSupportedException();
         public void MarkEventChanged(Event e) => throw new NotSupportedException();
         public Task<Event?> FindAsync(Guid tenant, Guid id, CancellationToken ct) => throw new NotSupportedException();
-        public Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct, string? view = null) => throw new NotSupportedException();
+        public Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct, string? view = null, string? status = null) => throw new NotSupportedException();
         public Task<EventRegistration?> RegistrationByIdAsync(Guid eventId, Guid registration, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<EventRegistration>> LifecycleRegistrationsAsync(Guid eventId, CancellationToken ct) => throw new NotSupportedException();
         public Task<long> OccupiedAsync(Guid eventId, CancellationToken ct) => throw new NotSupportedException();

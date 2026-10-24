@@ -7,5 +7,5 @@ public sealed class CancelCommandHandler(SubscriptionService service)
     : IRequestHandler<CancelCommand, SubscriptionResponse>
 {
     public Task<SubscriptionResponse> Handle(CancelCommand request, CancellationToken cancellationToken) =>
-        service.CancelAsync(request.TenantId, request.SubscriptionId, request.Request, cancellationToken);
+        service.CancelAsync(request.TenantId, request.SubscriptionId, cancellationToken);
 }

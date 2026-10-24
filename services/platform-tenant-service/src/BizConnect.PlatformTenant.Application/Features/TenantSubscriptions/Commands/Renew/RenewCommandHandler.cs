@@ -7,5 +7,5 @@ public sealed class RenewCommandHandler(SubscriptionService service)
     : IRequestHandler<RenewCommand, SubscriptionChangeResponse>
 {
     public Task<SubscriptionChangeResponse> Handle(RenewCommand request, CancellationToken cancellationToken) =>
-        service.CreateNextAsync(request.TenantId, request.TargetPlanVersionId, request.Operation, cancellationToken);
+        service.RenewAsync(request.TenantId, request.Request, cancellationToken);
 }

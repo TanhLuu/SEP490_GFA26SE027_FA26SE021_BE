@@ -100,6 +100,8 @@ class ExecutionService:
             async with self.database.sessions() as session:
                 entitlement = await require_entitlement(session, request.tenant_id)
             selection = await self.selector.select(request, ai_models=entitlement.ai_models)
+            if prompt is not None and prompt.key == 'engagement.analysis' and (prompt.version.startswith('assessment-') or prompt.version.startswith('support-')):
+                selection = replace(selection, temperature=0)
             if request.capability in {"assistant.grounded", "assistant.understanding", "assistant.intent"}:
                 # Routing is a classification task. Keep it stable even when
                 # SA chooses a more varied style for user-facing prose.
@@ -155,6 +157,8 @@ class ExecutionService:
                         temperature=(0 if request.capability in {'assistant.understanding','assistant.intent'} else
                             runtime.assistant_temperature) if request.capability in {
                                 'assistant.grounded','assistant.understanding','assistant.intent'} else None)
+                    if prompt is not None and prompt.key == 'engagement.analysis' and (prompt.version.startswith('assessment-') or prompt.version.startswith('support-')):
+                        selection = replace(selection, temperature=0)
                     request = request.model_copy(update={'messages': fit_messages(request.messages, selection)})
             validate_finish(completion, selection)
             if validator is not None:

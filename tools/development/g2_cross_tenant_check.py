@@ -138,9 +138,9 @@ def main():
               f"/company-membership/api/association/tenants/{a}/membership-reminder-policy")
         check("A3: Business không sửa mốc nhắc của hiệp hội B", DENIED, "PUT",
               f"/company-membership/api/association/tenants/{b}/membership-reminder-policy", {"daysBefore": [3], "version": 0})
-        check("A4: Business không đọc đối soát AA", {403}, "GET",
+        check("A4 đã gỡ: API đối soát riêng không còn được cung cấp", {404}, "GET",
               f"/billing-payment/api/billing/reconciliation?tenantId={a}")
-        check("A4: Business không đồng bộ giao dịch của hiệp hội B", {403}, "POST",
+        check("A4 đã gỡ: API đồng bộ đối soát riêng không còn được cung cấp", {404}, "POST",
               f"/billing-payment/api/billing/reconciliation/00000000-0000-0000-0000-000000000001/synchronize?tenantId={b}")
         if company:
             check("B1: danh mục của doanh nghiệp chủ phiên", allowed, "GET",

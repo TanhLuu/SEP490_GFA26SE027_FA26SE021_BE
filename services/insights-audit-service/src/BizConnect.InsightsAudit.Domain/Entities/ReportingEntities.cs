@@ -46,7 +46,6 @@ public sealed class EngagementRiskProjection
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
     public Guid? MembershipId { get; set; }
-    public decimal? Score { get; set; }
     public decimal? RiskProbability { get; set; }
     public string? MlModelVersion { get; set; }
     public string? MlStatus { get; set; }
@@ -54,7 +53,6 @@ public sealed class EngagementRiskProjection
     public string RenewalStatus { get; set; } = "NONE";
     public DateTimeOffset? MembershipEndsAt { get; set; }
     public bool Renewed { get; set; }
-    public string RiskLevel { get; set; } = "";
     public string? ExplanationSummary { get; set; }
     public DateTimeOffset SourceCalculatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -62,6 +60,7 @@ public sealed class EngagementRiskProjection
     public string? PolicyVersion { get; set; }
     public int? WindowDays { get; set; }
     public string? ContributionsJson { get; set; }
+    public string? ContextJson { get; set; }
     public DateTimeOffset? HighRiskNotifiedAt { get; set; }
 }
 

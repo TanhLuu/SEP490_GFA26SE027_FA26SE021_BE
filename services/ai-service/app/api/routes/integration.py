@@ -243,7 +243,7 @@ async def analyze(body: EngagementBody, request: Request, call: Call):
     if call.tenant_id != str(body.tenant_id):
         raise BoundaryError("AI_AUTH_CALLER_FORBIDDEN", 403)
     result = await AnalyzeCommandHandler(request.app.state.database, request.app.state.settings).handle(AnalyzeCommand(command(EngagementRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key)))
-    prompt = PROMPTS["engagement.analysis"]
+    prompt = PROMPTS["member.assessment"] if body.subject_type == "MEMBERSHIP_ASSESSMENT" else PROMPTS["engagement.analysis"]
     return response(request, call, {**jsonable_encoder(result), "subject_type":body.subject_type,
         "external_subject_id":body.external_subject_id, "subject_version":body.subject_version,
         "prompt_key":prompt.key, "prompt_version":prompt.version})

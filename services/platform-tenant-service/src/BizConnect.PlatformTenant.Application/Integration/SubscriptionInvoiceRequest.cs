@@ -5,13 +5,15 @@ namespace BizConnect.PlatformTenant.Application.Integration;
 public sealed record PlatformSubscriptionInvoiceRequested(
     Guid EventId, Guid TenantId, Guid SubscriptionId, Guid PlanVersionId,
     decimal Amount, string BillingPeriod, string Operation,
-    DateTimeOffset StartsAt, DateTimeOffset EndsAt, DateTimeOffset OccurredAt);
+    DateTimeOffset StartsAt, DateTimeOffset EndsAt, DateTimeOffset OccurredAt,
+    bool ActivateImmediately = false);
 
 public static class SubscriptionInvoiceRequest
 {
     public const string EventType = "platform.v1.PlatformSubscriptionInvoiceRequested";
 
-    public static OutboxMessage Create(TenantSubscription subscription, PlanVersion plan, DateTimeOffset now)
+    public static OutboxMessage Create(TenantSubscription subscription, PlanVersion plan, DateTimeOffset now,
+        bool activateImmediately = false)
     {
         if (plan.PriceAmount != decimal.Truncate(plan.PriceAmount) || plan.PriceAmount is < 1000 or > 50_000_000)
             throw new BizConnect.PlatformTenant.Application.Common.ApplicationValidationException(
@@ -20,7 +22,7 @@ public static class SubscriptionInvoiceRequest
         var payload = new PlatformSubscriptionInvoiceRequested(eventId, subscription.TenantId,
             subscription.SubscriptionId, plan.PlanVersionId, plan.PriceAmount,
             plan.BillingPeriod.ToString(), subscription.Operation.ToString(), subscription.StartsAt,
-            subscription.EndsAt, now);
+            subscription.EndsAt, now, activateImmediately);
         return OutboxMessage.Create(eventId, EventType, "TenantSubscription", subscription.SubscriptionId,
             1, System.Text.Json.JsonSerializer.Serialize(payload,
                 new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)), now);

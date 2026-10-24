@@ -60,7 +60,6 @@ public partial class Program
         "/api/billing/tenant-payment-configurations",
         "/api/billing/payment-channels",
         "/api/billing/invoices",
-        "/api/billing/reconciliation",
         "/api/admin/billing/association-revenue"
     ];
 }

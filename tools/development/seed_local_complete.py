@@ -235,7 +235,7 @@ async def company(p,x,old,now):
         if not approved:continue
         invitation=uid('membership-invitation:'+str(i));app=uid('application:'+str(i));member=uid('membership:'+str(i))
         active=i<2
-        a('company_membership_db','MembershipInvitation',invitation_id=invitation,tenant_id=t,company_id=co,proposed_package_id=package,invited_by_account_id=aa,status='ACCEPTED',expires_at=old+timedelta(days=15),responded_by_account_id=owner,responded_at=old+timedelta(days=2),created_at=old+timedelta(days=1))
+        a('company_membership_db','MembershipInvitation',invitation_id=invitation,tenant_id=t,company_id=co,invited_by_account_id=aa,status='ACCEPTED',expires_at=old+timedelta(days=15),responded_by_account_id=owner,responded_at=old+timedelta(days=2),created_at=old+timedelta(days=1))
         a('company_membership_db','MembershipApplication',application_id=app,tenant_id=t,company_id=co,status='APPROVED',submitted_by_account_id=owner,submitted_at=old+timedelta(days=3),reviewed_by_account_id=aa,reviewed_at=old+timedelta(days=4),created_at=old+timedelta(days=2),updated_at=old+timedelta(days=4),invitation_id=invitation)
         # These examples have already selected a package and obtained an invoice;
         # PENDING_FEE examples still have no paid term or active member access.

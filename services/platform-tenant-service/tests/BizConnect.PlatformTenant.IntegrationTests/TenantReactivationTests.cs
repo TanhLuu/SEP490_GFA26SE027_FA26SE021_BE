@@ -43,7 +43,7 @@ public sealed class TenantReactivationTests
         int historyCount;
         int activationCount;
         DateTimeOffset termEnd;
-        Guid planVersionId;
+        Guid planVersionId, originalSubscriptionId;
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
@@ -55,6 +55,7 @@ public sealed class TenantReactivationTests
             var originalTerm = await db.TenantSubscriptions.SingleAsync(s => s.TenantId == setup.TenantId);
             termEnd = originalTerm.EndsAt;
             planVersionId = originalTerm.PlanVersionId;
+            originalSubscriptionId = originalTerm.SubscriptionId;
         }
         if (expired) host.Clock.SetUtcNow(termEnd);
 
@@ -99,7 +100,7 @@ public sealed class TenantReactivationTests
         Assert.Equal(expired ? HttpStatusCode.Forbidden : HttpStatusCode.OK, workspace.StatusCode);
         if (expired)
         {
-            using var renewal = await tenantAdmin.PostAsJsonAsync($"{tenantRoute}/subscriptions/renew", new RenewSubscriptionRequest(planVersionId), Json);
+            using var renewal = await tenantAdmin.PostAsJsonAsync($"{tenantRoute}/subscriptions/renew", new RenewSubscriptionRequest(planVersionId, originalSubscriptionId), Json);
             Assert.True(renewal.StatusCode == HttpStatusCode.Created, await renewal.Content.ReadAsStringAsync());
             var term = (await renewal.Content.ReadFromJsonAsync<SubscriptionChangeResponse>(Json))!.Subscription;
             Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, term.Status);

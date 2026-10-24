@@ -79,7 +79,11 @@ public sealed class TenantActivationRepository(PlatformTenantDbContext dbContext
                 if (state.Tenant.Status is TenantStatus.CLOSING or TenantStatus.CLOSED)
                     throw new ConflictException("Payments cannot be applied to a closing or closed Tenant.");
                 var changed = subscription.ConfirmVerifiedPayment(payment.InvoiceId, payment.VerifiedAt);
-                // Payment records readiness only. The transition operation owns effective-time activation.
+                var immediate = (await SubscriptionImmediateChange.InstructionsAsync(dbContext, [subscription.SubscriptionId], cancellationToken))
+                    .Contains(subscription.SubscriptionId);
+                if (immediate && state.Tenant.Status == TenantStatus.ACTIVE && subscription.Status == TenantSubscriptionStatus.PENDING_PAYMENT)
+                    SubscriptionImmediateChange.Apply(state.Tenant, subscription, receivedAt);
+                // Legacy scheduled terms/renewals keep their dates. Suspended tenants are retried by the transition worker.
                 inbox.MarkProcessed(receivedAt);
                 await dbContext.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
@@ -89,7 +93,7 @@ public sealed class TenantActivationRepository(PlatformTenantDbContext dbContext
                 payment.InvoiceId,
                 payment.VerifiedAt);
 
-            if (subscription.Status == TenantSubscriptionStatus.ACTIVE)
+            if (subscription.Status is TenantSubscriptionStatus.ACTIVE or TenantSubscriptionStatus.EXPIRED or TenantSubscriptionStatus.CANCELLED)
             {
                 if (state.Tenant.Status is not (TenantStatus.ACTIVE or TenantStatus.SUSPENDED) || paymentChanged)
                 {

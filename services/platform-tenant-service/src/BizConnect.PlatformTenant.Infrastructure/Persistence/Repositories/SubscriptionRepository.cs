@@ -2,6 +2,7 @@ using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Application.AssociationRegistrations;
 using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.Integration;
+using BizConnect.PlatformTenant.Application.PlatformCatalog;
 using BizConnect.PlatformTenant.Application.Tenants;
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
@@ -20,12 +21,19 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db, ISubscrip
         var count = await query.CountAsync(ct);
         // UUID ordering provides stable server-side pagination on both supported test/production providers.
         var items = await query.OrderBy(s => s.SubscriptionId).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct);
-        return new(items.Select(s => Map(s, now)).ToArray(), page, pageSize, count, (int)Math.Ceiling(count / (double)pageSize));
+        var immediate = await SubscriptionImmediateChange.InstructionsAsync(db, items.Where(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT)
+            .Select(s => s.SubscriptionId).ToArray(), ct);
+        return new(items.Select(s => Map(s, now, immediate.Contains(s.SubscriptionId))).ToArray(), page, pageSize, count, (int)Math.Ceiling(count / (double)pageSize));
     }
 
-    public async Task<SubscriptionResponse> GetAsync(Guid tenantId, Guid subscriptionId, DateTimeOffset now, CancellationToken ct) =>
-        Map(await ReadQuery().SingleOrDefaultAsync(s => s.TenantId == tenantId && s.SubscriptionId == subscriptionId, ct)
-            ?? throw new NotFoundException("Subscription was not found in this Tenant."), now);
+    public async Task<SubscriptionResponse> GetAsync(Guid tenantId, Guid subscriptionId, DateTimeOffset now, CancellationToken ct)
+    {
+        var term = await ReadQuery().SingleOrDefaultAsync(s => s.TenantId == tenantId && s.SubscriptionId == subscriptionId, ct)
+            ?? throw new NotFoundException("Subscription was not found in this Tenant.");
+        var immediate = term.Status == TenantSubscriptionStatus.PENDING_PAYMENT
+            && (await SubscriptionImmediateChange.InstructionsAsync(db, [subscriptionId], ct)).Contains(subscriptionId);
+        return Map(term, now, immediate);
+    }
 
     public async Task<SubscriptionResponse> GetCurrentAsync(Guid tenantId, DateTimeOffset now, CancellationToken ct)
     {
@@ -35,45 +43,106 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db, ISubscrip
             ?? throw new NotFoundException("Tenant has no current effective subscription."), now);
     }
 
-    public async Task<SubscriptionChangeResponse> CreateNextAsync(Guid tenantId, Guid targetPlanVersionId, SubscriptionOperation operation, DateTimeOffset now, CancellationToken ct)
+    public async Task<SubscriptionRenewalPreviewResponse> GetRenewalPreviewAsync(Guid tenantId, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+        var tenant = await db.Tenants.AsNoTracking().Include(t => t.Subscriptions).ThenInclude(s => s.PlanVersion)
+            .AsSplitQuery().SingleOrDefaultAsync(t => t.TenantId == tenantId, ct)
+            ?? throw new NotFoundException("Không tìm thấy hiệp hội.");
+        EnsureCanPurchase(tenant);
+        var current = RenewalReference(tenant, now);
+        var target = await RenewalTargetAsync(current.PlanVersion.PlanId, now, ct);
+        var original = await RenewalDetailsQuery().SingleAsync(v => v.PlanVersionId == current.PlanVersionId, ct);
+        var startsAt = current.EndsAt > now ? current.EndsAt : now;
+        var previous = MapRenewalVersion(original);
+        var renewal = MapRenewalVersion(target);
+        var benefitsChanged = !previous.Features.Select(f => f.Code).SequenceEqual(renewal.Features.Select(f => f.Code))
+            || !previous.Quotas.Select(q => (q.Code, q.LimitValue)).SequenceEqual(renewal.Quotas.Select(q => (q.Code, q.LimitValue)))
+            || !(original.AiModels ?? []).OrderBy(m => m.ProviderCode).ThenBy(m => m.ModelCode)
+                .SequenceEqual((target.AiModels ?? []).OrderBy(m => m.ProviderCode).ThenBy(m => m.ModelCode));
+        var result = new SubscriptionRenewalPreviewResponse(current.SubscriptionId, target.Plan.Name, previous, renewal,
+            startsAt, TenantSubscription.CalculateEndsAt(startsAt, target.BillingPeriod), original.PriceAmount != target.PriceAmount, benefitsChanged);
+        await tx.CommitAsync(ct);
+        return result;
+    }
+
+    public Task<SubscriptionChangeResponse> RenewAsync(Guid tenantId, RenewSubscriptionRequest request, DateTimeOffset now, CancellationToken ct) =>
+        CreateNextCoreAsync(tenantId, request.ExpectedPlanVersionId, SubscriptionOperation.RENEW, now, ct,
+            activateImmediately: false, expectedSubscriptionId: request.ExpectedSubscriptionId);
+
+    public Task<SubscriptionChangeResponse> CreateNextAsync(Guid tenantId, Guid targetPlanVersionId, SubscriptionOperation operation, DateTimeOffset now, CancellationToken ct, bool activateImmediately = false) =>
+        CreateNextCoreAsync(tenantId, targetPlanVersionId, operation, now, ct, activateImmediately);
+
+    private async Task<SubscriptionChangeResponse> CreateNextCoreAsync(Guid tenantId, Guid targetPlanVersionId, SubscriptionOperation operation,
+        DateTimeOffset now, CancellationToken ct, bool activateImmediately, Guid? expectedSubscriptionId = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
         {
             var tenant = await LockTenantAsync(tenantId, ct);
-            if (tenant.Status != TenantStatus.ACTIVE) throw new ConflictException("Subscription changes require an ACTIVE Tenant.");
+            EnsureCanPurchase(tenant);
             var effective = CurrentSubscriptionResolver.Resolve(tenant.Subscriptions, now);
             var current = effective ?? (operation == SubscriptionOperation.RENEW
-                ? tenant.Subscriptions.Where(s => s.EndsAt <= now && s.Status != TenantSubscriptionStatus.PENDING_PAYMENT)
-                    .OrderByDescending(s => s.EndsAt).FirstOrDefault() : null)
+                ? RenewalReference(tenant, now) : null)
                 ?? throw new ConflictException("A current or completed subscription is required for renewal.");
-            if (effective is not null && current.CancelAtPeriodEnd) throw new ConflictException("The current subscription is scheduled for cancellation.");
-            if (tenant.Subscriptions.Any(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT))
-                throw new ConflictException("A pending subscription already exists. Cancel it before requesting another change.");
-            IQueryable<PlanVersion> versions = db.PlanVersions;
-            if (db.Database.IsNpgsql()) versions = db.PlanVersions.FromSqlInterpolated($"SELECT * FROM plan_versions WHERE plan_version_id = {targetPlanVersionId} FOR UPDATE");
-            var target = await versions.Include(v => v.Plan).Include(v => v.Quotas).AsSplitQuery()
-                .SingleOrDefaultAsync(v => v.PlanVersionId == targetPlanVersionId, ct)
-                ?? throw new NotFoundException("Target PlanVersion was not found.");
+            PlanVersion target;
+            if (operation == SubscriptionOperation.RENEW)
+            {
+                // Catalog publication/metadata changes use this same plan row lock. Re-evaluate after acquiring it.
+                IQueryable<PlatformPlan> plans = db.PlatformPlans;
+                if (db.Database.IsNpgsql()) plans = db.PlatformPlans.FromSqlInterpolated($"SELECT * FROM platform_plans WHERE plan_id = {current.PlanVersion.PlanId} FOR UPDATE");
+                await plans.SingleAsync(p => p.PlanId == current.PlanVersion.PlanId, ct);
+                target = await RenewalTargetAsync(current.PlanVersion.PlanId, now, ct);
+                if (expectedSubscriptionId.HasValue && current.SubscriptionId != expectedSubscriptionId.Value
+                    || target.PlanVersionId != targetPlanVersionId)
+                    throw new ConflictException("Thông tin gói hoặc kỳ đăng ký đã thay đổi. Vui lòng xem lại thông tin gia hạn trước khi xác nhận.");
+                target = await db.PlanVersions.Include(v => v.Plan).Include(v => v.Quotas)
+                    .SingleAsync(v => v.PlanVersionId == target.PlanVersionId, ct);
+            }
+            else
+            {
+                IQueryable<PlanVersion> versions = db.PlanVersions;
+                if (db.Database.IsNpgsql()) versions = db.PlanVersions.FromSqlInterpolated($"SELECT * FROM plan_versions WHERE plan_version_id = {targetPlanVersionId} FOR UPDATE");
+                target = await versions.Include(v => v.Plan).Include(v => v.Quotas).AsSplitQuery()
+                    .SingleOrDefaultAsync(v => v.PlanVersionId == targetPlanVersionId, ct)
+                    ?? throw new NotFoundException("Target PlanVersion was not found.");
+            }
             if (target.Plan.Status != CatalogStatus.ACTIVE || target.EffectiveFrom > now || target.EffectiveTo <= now)
                 throw new ConflictException("Target PlanVersion is not selectable at request time.");
-            if (operation == SubscriptionOperation.RENEW && target.PlanId != current.PlanVersion.PlanId)
-                throw new ConflictException("Renewal must select a version of the same plan. Use change-plan for a different plan.");
             if (operation == SubscriptionOperation.CHANGE_PLAN && target.PlanVersionId == current.PlanVersionId)
                 throw new ConflictException("Change-plan requires a different PlanVersion.");
-            var next = TenantSubscription.CreateNext(tenantId, target.PlanVersionId, target.BillingPeriod, current.EndsAt > now ? current.EndsAt : now, now, operation);
+            if (activateImmediately && operation != SubscriptionOperation.CHANGE_PLAN)
+                throw new ConflictException("Chỉ đổi gói mới được kích hoạt ngay sau thanh toán.");
+            var next = TenantSubscription.CreateNext(tenantId, target.PlanVersionId, target.BillingPeriod,
+                activateImmediately ? now : current.EndsAt > now ? current.EndsAt : now, now, operation);
             db.TenantSubscriptions.Add(next);
-            db.OutboxMessages.Add(SubscriptionInvoiceRequest.Create(next, target, now));
+            db.OutboxMessages.Add(SubscriptionInvoiceRequest.Create(next, target, now, activateImmediately));
             var warnings = await GetWarningsAsync(tenantId, target, ct);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
-            return new(Map(next, now), warnings);
+            return new(Map(next, now, activateImmediately), warnings);
         }
         catch (DbUpdateException e) { await tx.RollbackAsync(CancellationToken.None); throw new ConflictException("Subscription creation conflicts with current data.", e); }
     }
 
     public Task<SubscriptionResponse> CancelAsync(Guid tenantId, Guid subscriptionId, string reason, DateTimeOffset now, CancellationToken ct) =>
         CancelCoreAsync(tenantId, subscriptionId, reason, now, false, ct);
+
+    public async Task<SubscriptionResponse> ActivateNowAsync(Guid tenantId, Guid subscriptionId, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        try
+        {
+            var tenant = await LockTenantAsync(tenantId, ct);
+            var next = tenant.Subscriptions.SingleOrDefault(s => s.SubscriptionId == subscriptionId)
+                ?? throw new NotFoundException("Không tìm thấy kỳ đăng ký của hiệp hội.");
+            SubscriptionImmediateChange.Apply(tenant, next, now, allowPaidRenewal: true);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return Map(next, now);
+        }
+        catch (DbUpdateException e) { throw new ConflictException("Kỳ đăng ký đã thay đổi đồng thời. Vui lòng tải lại.", e); }
+    }
 
     private async Task<SubscriptionResponse> CancelCoreAsync(Guid tenantId, Guid subscriptionId, string reason, DateTimeOffset now, bool overdueOnly, CancellationToken ct)
     {
@@ -86,31 +155,24 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db, ISubscrip
                 ?? throw new NotFoundException("Subscription was not found in this Tenant.");
             // Recheck after locking: a sweep must not cancel a term whose payment just activated it.
             if (overdueOnly && !SubscriptionPaymentDeadline.CanCancel(term, now)) return Map(term, now);
-            if (term.Status == TenantSubscriptionStatus.ACTIVE && tenant.Subscriptions.Any(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT))
-                throw new ConflictException("Cancel the pending next term before scheduling cancellation of the current term.");
-            var unpaidCancellation = term.Status is TenantSubscriptionStatus.PENDING_PAYMENT or TenantSubscriptionStatus.CANCELLED
-                && term.BillingInvoiceId is null;
-            if (term.Status == TenantSubscriptionStatus.PENDING_PAYMENT && term.BillingInvoiceId is not null)
-                throw new ConflictException("A paid future term cannot be cancelled as an unpaid purchase.");
-            if (unpaidCancellation && term.Operation == SubscriptionOperation.INITIAL && tenant.Status != TenantStatus.PENDING)
+            if (term.Status is not (TenantSubscriptionStatus.PENDING_PAYMENT or TenantSubscriptionStatus.CANCELLED) || term.BillingInvoiceId is not null)
+                throw new ConflictException("Chỉ hủy yêu cầu mua gói chưa xác nhận thanh toán. Gói đã thanh toán tiếp tục theo thời hạn đã mua.");
+            if (term.Operation == SubscriptionOperation.INITIAL && tenant.Status != TenantStatus.PENDING)
                 throw new ConflictException("Chỉ hủy gói đầu khi hiệp hội còn chờ kích hoạt và chưa thanh toán.");
-            term.CancelAtEnd(now);
-            if (unpaidCancellation)
-            {
-                var message = await db.OutboxMessages.AsNoTracking().SingleOrDefaultAsync(m => m.AggregateId == subscriptionId &&
-                    m.EventType == SubscriptionInvoiceRequest.EventType, ct)
-                    ?? throw new ConflictException("The original subscription invoice request is missing.");
-                var source = System.Text.Json.JsonSerializer.Deserialize<PlatformSubscriptionInvoiceRequested>(message.Payload,
-                    new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
-                if (source is null || source.SubscriptionId != subscriptionId || source.TenantId != tenantId ||
-                    source.EventId != message.EventId || source.PlanVersionId != term.PlanVersionId || message.PayloadVersion != 1)
-                    throw new ConflictException("The subscription invoice request does not match its source.");
-                if (cancellation is null) throw new ServiceUnavailableException("Subscription billing cancellation is unavailable.");
-                // Close provider links and void Billing before CANCELLED is committed in Platform.
-                // Timeouts roll back Platform; retry safely repeats the same invoice cancellation.
-                await cancellation.CancelAsync(source, reason, ct);
-            }
-            if (unpaidCancellation && term.Operation == SubscriptionOperation.INITIAL)
+            term.CancelUnpaidPurchase(now);
+            var message = await db.OutboxMessages.AsNoTracking().SingleOrDefaultAsync(m => m.AggregateId == subscriptionId &&
+                m.EventType == SubscriptionInvoiceRequest.EventType, ct)
+                ?? throw new ConflictException("The original subscription invoice request is missing.");
+            var source = System.Text.Json.JsonSerializer.Deserialize<PlatformSubscriptionInvoiceRequested>(message.Payload,
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+            if (source is null || source.SubscriptionId != subscriptionId || source.TenantId != tenantId ||
+                source.EventId != message.EventId || source.PlanVersionId != term.PlanVersionId || message.PayloadVersion != 1)
+                throw new ConflictException("The subscription invoice request does not match its source.");
+            if (cancellation is null) throw new ServiceUnavailableException("Subscription billing cancellation is unavailable.");
+            // Close provider links and void Billing before CANCELLED is committed in Platform.
+            // Timeouts roll back Platform; retry safely repeats the same invoice cancellation.
+            await cancellation.CancelAsync(source, reason, ct);
+            if (term.Operation == SubscriptionOperation.INITIAL)
             {
                 var registration = await db.AssociationRegistrations.SingleAsync(r => r.ApprovedTenantId == tenantId, ct);
                 if (registration.RequestedPlanVersionId == term.PlanVersionId && !tenant.Subscriptions.Any(s => s.SubscriptionId != term.SubscriptionId && s.Operation == SubscriptionOperation.INITIAL && s.Status != TenantSubscriptionStatus.CANCELLED))
@@ -147,10 +209,15 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db, ISubscrip
             var active = tenant.Subscriptions.Where(s => s.Status == TenantSubscriptionStatus.ACTIVE).ToArray();
             if (active.Any(a => active.Any(b => a.SubscriptionId != b.SubscriptionId && a.StartsAt < b.EndsAt && b.StartsAt < a.EndsAt)))
                 throw new ConflictException("Inconsistent overlapping ACTIVE subscription periods.");
+            var pending = tenant.Subscriptions.Where(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT && s.BillingInvoiceId != null).ToArray();
+            var immediate = await SubscriptionImmediateChange.InstructionsAsync(db, pending.Select(s => s.SubscriptionId).ToArray(), ct);
+            if (tenant.Status == TenantStatus.ACTIVE)
+                foreach (var term in pending.Where(s => immediate.Contains(s.SubscriptionId)))
+                    if (SubscriptionImmediateChange.Apply(tenant, term, now)) changed++;
             foreach (var term in tenant.Subscriptions.Where(s => s.EndsAt <= now && (s.Status == TenantSubscriptionStatus.ACTIVE
-                || (s.Status == TenantSubscriptionStatus.PENDING_PAYMENT && s.BillingInvoiceId != null && s.Operation != SubscriptionOperation.INITIAL))))
+                || (s.Status == TenantSubscriptionStatus.PENDING_PAYMENT && !immediate.Contains(s.SubscriptionId) && s.BillingInvoiceId != null && s.Operation != SubscriptionOperation.INITIAL))))
                 if (term.FinishTerm(now)) changed++;
-            var ready = tenant.Subscriptions.Where(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT && s.Operation != SubscriptionOperation.INITIAL
+            var ready = tenant.Subscriptions.Where(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT && !immediate.Contains(s.SubscriptionId) && s.Operation != SubscriptionOperation.INITIAL
                 && s.BillingInvoiceId != null && s.StartsAt <= now && now < s.EndsAt).ToArray();
             if (ready.Length > 1 || (ready.Length == 1 && CurrentSubscriptionResolver.Resolve(tenant.Subscriptions, now) != null))
                 throw new ConflictException("Term activation would overlap an existing term.");
@@ -221,6 +288,33 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db, ISubscrip
         return warnings;
     }
 
+    private static void EnsureCanPurchase(Tenant tenant)
+    {
+        if (tenant.Status != TenantStatus.ACTIVE) throw new ConflictException("Hiệp hội phải đang hoạt động để mua hoặc gia hạn gói.");
+        if (tenant.Subscriptions.Any(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT))
+            throw new ConflictException("Đã có kỳ đăng ký chờ xử lý. Thanh toán hoặc hủy yêu cầu chưa trả tiền trước khi mua tiếp.");
+    }
+
+    private static TenantSubscription RenewalReference(Tenant tenant, DateTimeOffset now) =>
+        CurrentSubscriptionResolver.Resolve(tenant.Subscriptions, now)
+        ?? tenant.Subscriptions.Where(s => (s.CancelledAt ?? s.EndsAt) <= now && s.BillingInvoiceId != null && s.Status != TenantSubscriptionStatus.PENDING_PAYMENT)
+            .OrderByDescending(s => s.CancelledAt ?? s.EndsAt).ThenByDescending(s => s.StartsAt).FirstOrDefault()
+        ?? throw new ConflictException("Không có gói đã thanh toán để gia hạn.");
+
+    private IQueryable<PlanVersion> RenewalDetailsQuery() => db.PlanVersions.AsNoTracking().Include(v => v.Plan)
+        .Include(v => v.Features).ThenInclude(f => f.Feature).Include(v => v.Quotas).ThenInclude(q => q.Quota).AsSplitQuery();
+
+    private async Task<PlanVersion> RenewalTargetAsync(Guid planId, DateTimeOffset now, CancellationToken ct) =>
+        await RenewalDetailsQuery().Where(v => v.PlanId == planId && v.Plan.Status == CatalogStatus.ACTIVE
+            && v.EffectiveFrom <= now && (v.EffectiveTo == null || v.EffectiveTo > now))
+            .OrderByDescending(v => v.VersionNo).FirstOrDefaultAsync(ct)
+        ?? throw new ApplicationValidationException("Gói hiện tại đã ngừng bán hoặc chưa có cấu hình được phép gia hạn. Vui lòng chọn Đổi gói.", "SUBSCRIPTION_RENEWAL_UNAVAILABLE");
+
+    private static PlanVersionResponse MapRenewalVersion(PlanVersion version) => new(version.PlanVersionId, version.PlanId,
+        version.VersionNo, version.PriceAmount, version.BillingPeriod, version.EffectiveFrom, version.EffectiveTo, version.CreatedAt,
+        version.Features.OrderBy(f => f.Feature.Code).Select(f => new PlanVersionFeatureResponse(f.FeatureId, f.Feature.Code, f.Feature.Name, f.Feature.Status)).ToArray(),
+        version.Quotas.OrderBy(q => q.Quota.Code).Select(q => new PlanVersionQuotaResponse(q.QuotaId, q.Quota.Code, q.Quota.Name, q.Quota.Unit, q.LimitValue)).ToArray(), version.AiModels);
+
     private IQueryable<TenantSubscription> ReadQuery() => db.TenantSubscriptions.AsNoTracking().Include(s => s.PlanVersion).Include(s => s.Tenant);
     private async Task EnsureTenantAsync(Guid id, CancellationToken ct)
     {
@@ -233,9 +327,9 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db, ISubscrip
         return await query.Include(t => t.Subscriptions).ThenInclude(s => s.PlanVersion).AsSplitQuery().SingleOrDefaultAsync(t => t.TenantId == id, ct)
             ?? throw new NotFoundException("Tenant was not found.");
     }
-    private static SubscriptionResponse Map(TenantSubscription s, DateTimeOffset now) => new(s.SubscriptionId, s.TenantId,
+    private static SubscriptionResponse Map(TenantSubscription s, DateTimeOffset now, bool activatesImmediately = false) => new(s.SubscriptionId, s.TenantId,
         new(s.PlanVersion.PlanId, s.PlanVersionId, s.PlanVersion.VersionNo, s.PlanVersion.PriceAmount, s.PlanVersion.BillingPeriod),
         s.Status, s.StartsAt, s.EndsAt, s.BillingInvoiceId, s.CreatedAt, s.UpdatedAt, s.Operation,
-        s.CancelAtPeriodEnd, s.CancelledAt, s.BillingInvoiceId.HasValue,
-        s.Tenant.Status == TenantStatus.ACTIVE && s.IsCurrentAt(now));
+        s.CancelledAt, s.BillingInvoiceId.HasValue,
+        s.Tenant.Status == TenantStatus.ACTIVE && s.IsCurrentAt(now), activatesImmediately);
 }

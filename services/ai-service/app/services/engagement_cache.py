@@ -144,7 +144,8 @@ class EngagementResultCache:
                     cache_fingerprint=cached.cache_fingerprint, cache_expires_at=cached.cache_expires_at,
                     context_fingerprint=cached.context_fingerprint, retrieved_chunk_count=cached.retrieved_chunk_count,
                     prompt_key=prompt.key, prompt_version=prompt.version, engagement_level=cached.engagement_level,
-                    rationale_text=cached.rationale_text, rationale_sha256=cached.rationale_sha256, created_at=now)
+                    rationale_text=cached.rationale_text, rationale_sha256=cached.rationale_sha256, created_at=now,
+                    assessment_json=getattr(cached, 'assessment_json', None))
                 session.add(row)
                 await session.flush()
                 return row

@@ -10,7 +10,7 @@
 - Business POST `/api/companies/{companyId}/memberships/{membershipId}/package-subscriptions/{subscriptionId}/cancel`: không yêu cầu body hoặc nhận `{}`. Backend ghi `Doanh nghiệp hủy khoản mua chưa thanh toán`.
 - AA POST `/api/association/tenants/{tenantId}/memberships/{membershipId}/package-subscriptions/{subscriptionId}/cancel`: không yêu cầu body hoặc nhận `{}`. Backend ghi `Hiệp hội hủy khoản mua chưa thanh toán`.
 - Business POST `/api/companies/{companyId}/memberships/{membershipId}/leave`: `{version,cancelPendingPurchase?}`. Không nhận Reason trong DTO. CancelPendingPurchase chỉ được thực hiện sau xác nhận đóng khoản chưa thanh toán.
-- AA POST `/api/tenants/{tenantId}/subscriptions/{subscriptionId}/cancel`: `{effectiveMode:"END_OF_TERM"}`. Backend tự ghi nguyên nhân; không bắt người mua nhập.
+- AA POST `/api/tenants/{tenantId}/subscriptions/{subscriptionId}/cancel`: không có body; chỉ hủy yêu cầu mua chưa xác nhận thanh toán. Gói đang hiệu lực hoặc kỳ đã trả tiền trả 409 và giữ nguyên thời hạn. Backend tự ghi nguyên nhân.
 - AA trước kích hoạt POST `/api/association-registrations/{registrationId}/initial-billing/cancel`: `{subscriptionId}`. Backend tự ghi nguyên nhân.
 - Client chỉ gửi các trường được liệt kê trong hợp đồng. Company và Billing từ chối trường JSON không thuộc DTO (HTTP 400), vì vậy client cũ phải bỏ các trường reason đã loại bỏ. Không xóa lịch sử cũ.
 - Internal Billing tiếp tục nhận reason do service sinh ra. Không bỏ kiểm tra tenant/company/version, đối chiếu PayOS hoặc chốt không hủy khi đã nhận tiền.

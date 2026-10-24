@@ -5,6 +5,7 @@ using BizConnect.CompanyMembership.Infrastructure.Business;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using BizConnect.Tenancy;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Npgsql;
 using Xunit;
 
@@ -146,4 +147,45 @@ public sealed class AssociationSchemaPostgresTests(PostgreSqlFixture fixture)
         Assert.Equal(1L, await database.ScalarAsync<long>("SELECT count(*) FROM public.\"Membership\""));
         Assert.Equal("ALREADY_READY", (await cutover.RunAsync(dryRun: false, default)).Tenants.Single().Outcome);
     }
+    [Fact]
+    public async Task InvitationPackageRemovalCoversPublicAndTwoTenantSchemasWithoutChangingInvitationDecisions()
+    {
+        await using var database=await fixture.CreateDatabaseAsync();
+        async Task RunScript(string text) {await using var connection=new NpgsqlConnection(database.Connection);await connection.OpenAsync();await using var command=new NpgsqlCommand(text,connection);await command.ExecuteNonQueryAsync();}
+        var registry=Registry(database);var provisioner=Provisioner(database,registry);
+        var tenants=new[]{Guid.NewGuid(),Guid.NewGuid()};
+        foreach(var tenant in tenants)Assert.Equal("READY",(await provisioner.EnsureAsync(tenant,default)).Status);
+        var schemas=new[]{"public"}.Concat(tenants.Select(TenantSchemaNames.For)).ToArray();
+        await using var shared=database.OpenContext();
+        var migrator=shared.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>();
+        await migrator.MigrateAsync("20261023133640_SimplifyMembershipPackageAllowances");
+        var company=Company();shared.Companies.Add(company);await shared.SaveChangesAsync();
+        foreach(var schema in schemas)
+        {
+            var invitation=Guid.NewGuid();var tenant=tenants[0];
+            await shared.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO public.\"MembershipInvitation\" (invitation_id,tenant_id,company_id,invited_by_account_id,status,created_at) VALUES ({invitation},{tenant},{company.CompanyId},{Guid.NewGuid()},'ACCEPTED',{DateTimeOffset.UtcNow})");
+            if(schema!="public")await RunScript($"INSERT INTO \"{schema}\".\"MembershipInvitation\" SELECT * FROM public.\"MembershipInvitation\" WHERE invitation_id='{invitation}'");
+        }
+        string Snapshot(string schema)=>$"SELECT coalesce(jsonb_agg(to_jsonb(i)-'proposed_package_id' ORDER BY invitation_id),'[]'::jsonb)::text FROM \"{schema}\".\"MembershipInvitation\" i";
+        var before=new Dictionary<string,string>();foreach(var schema in schemas)before[schema]=await database.ScalarAsync<string>(Snapshot(schema));
+        var scripts=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../../../tools/development/remove-invitation-package"));
+        var dbName=new NpgsqlConnectionStringBuilder(database.Connection).Database!;
+        var sql=await File.ReadAllTextAsync(Path.Combine(scripts,"UP.sql"));
+        Assert.Contains(InvitationPackageSchemaMigration.UpgradeAll,sql);
+        await RunScript(sql.Replace("current_database()<>'company_membership_db'",$"current_database()<>'{dbName}'"));
+        Assert.Equal(0L,await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_name='MembershipInvitation' AND column_name='proposed_package_id'"));
+        foreach(var schema in schemas)Assert.Equal(before[schema],await database.ScalarAsync<string>(Snapshot(schema)));
+        foreach(var tenant in tenants)
+        {
+            Assert.Equal(provisioner.KnownMigrations(),(await registry.FindAsync(tenant,default))!.AppliedMigrations);
+            Assert.Equal("READY",(await provisioner.EnsureAsync(tenant,default)).Status);
+        }
+        Assert.False(shared.Database.HasPendingModelChanges());
+        var down=await File.ReadAllTextAsync(Path.Combine(scripts,"DOWN.sql"));
+        Assert.Contains(InvitationPackageSchemaMigration.DowngradeAll,down);
+        await RunScript(down.Replace("current_database()<>'company_membership_db'",$"current_database()<>'{dbName}'"));
+        Assert.Equal(3L,await database.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_name='MembershipInvitation' AND column_name='proposed_package_id'"));
+        await migrator.MigrateAsync();await using var refreshed=database.OpenContext();Assert.False(refreshed.Database.HasPendingModelChanges());
+    }
+
 }

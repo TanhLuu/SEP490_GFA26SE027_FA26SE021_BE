@@ -18,7 +18,7 @@ public sealed class PaymentAdministrationTests(PostgreSqlFixture fixture)
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     { Converters = { new JsonStringEnumConverter() } };
     [Fact]
-    public async Task Journal_is_sa_only_global_filterable_and_paged_and_sa_cannot_use_association_reconciliation()
+    public async Task Journal_is_sa_only_global_filterable_and_paged_and_removed_reconciliation_routes_are_not_exposed()
     {
         await using var database = await fixture.CreateDatabaseAsync();
         var now = DateTimeOffset.UtcNow; var invoiceA = Guid.NewGuid(); var invoiceB = Guid.NewGuid(); var platform = Guid.NewGuid();
@@ -71,7 +71,10 @@ public sealed class PaymentAdministrationTests(PostgreSqlFixture fixture)
         var from = Uri.EscapeDataString(now.AddDays(-3).ToString("O"));
         var to = Uri.EscapeDataString(now.AddDays(-2).ToString("O"));
         Assert.Equal(0, (await sa.GetFromJsonAsync<Page<TransactionLogRow>>($"/api/admin/billing/transactions?from={from}&to={to}", Json))!.Total);
-        Assert.Equal(HttpStatusCode.Forbidden, (await sa.GetAsync("/api/billing/reconciliation")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await sa.PostAsync($"/api/billing/reconciliation/{invoiceA}/synchronize", null)).StatusCode);
+        foreach (var client in new[] { sa, aa, business })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/billing/reconciliation")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"/api/billing/reconciliation/{invoiceA}/synchronize", null)).StatusCode);
+        }
     }
 }

@@ -19,8 +19,8 @@ public sealed class EngagementNarrativeJobTests
         public string? Error;
         public EngagementNarrativePreparation? Prepared;
         public EngagementNarrativeJobView? Stored;
-        public Task<EngagementNarrativeJobView> QueueAsync(Guid tenant, Guid company, Guid actor, Guid requestId, CancellationToken ct)
-        { Queues++; Tenant=tenant; Company=company; Actor=actor; RequestId=requestId; return Task.FromResult(Stored ?? new EngagementNarrativeJobView(Guid.NewGuid(),tenant,company,"QUEUED",DateTimeOffset.UtcNow,null,null,2,null,null)); }
+        public Task<EngagementNarrativeJobView> QueueAsync(Guid tenant, Guid company, Guid actor, Guid requestId, CancellationToken ct, EngagementNarrativePreparation? preparation = null)
+        { Prepared=preparation; Queues++; Tenant=tenant; Company=company; Actor=actor; RequestId=requestId; return Task.FromResult(Stored ?? new EngagementNarrativeJobView(Guid.NewGuid(),tenant,company,"QUEUED",DateTimeOffset.UtcNow,null,null,2,null,null)); }
         public Task<EngagementNarrativeJobView?> GetAsync(Guid tenant, Guid actor, Guid jobId, CancellationToken ct)
         { Reads++; Tenant=tenant; Actor=actor; return Task.FromResult(Stored); }
         public Task<EngagementNarrativeJob?> ClaimAsync(Guid leaseToken, CancellationToken ct) => throw new NotSupportedException();
@@ -166,22 +166,16 @@ public sealed class EngagementNarrativeJobTests
     }
 
     [Theory]
-    [InlineData("AI_ENGAGEMENT_INVALID_RESPONSE", true)]
-    [InlineData("AI_PROVIDER_TIMEOUT", true)]
-    [InlineData("AI_ANALYSIS_LIMIT_REACHED", false)]
-    [InlineData("AI_ENTITLEMENT_DENIED", false)]
-    public async Task ModelFailureShowsTheScoringSummaryButPackageRefusalsStayErrors(string failure, bool fallback)
+    [InlineData("AI_ENGAGEMENT_INVALID_RESPONSE")]
+    [InlineData("AI_PROVIDER_TIMEOUT")]
+    [InlineData("AI_ANALYSIS_LIMIT_REACHED")]
+    [InlineData("AI_ENTITLEMENT_DENIED")]
+    public async Task ModelFailureNeverMasqueradesAsAiAdvice(string failure)
     {
-        var store=new Jobs(); var job=Job();
-        var narrative=new Narrative{Error=new InsightsFailure(502,failure), Summary="{\"activity_score\":43.75,\"evidence\":\"Điểm hoạt động 43.75/100 trong 30 ngày.\"}"};
-        await new EngagementNarrativeJobRunner(store,new Policy(),narrative).RunAsync(job,Guid.NewGuid(),default);
-        if (fallback)
-        {
-            Assert.Null(store.Error); Assert.Equal("RULES",store.Result!.Source);
-            Assert.Equal("Điểm hoạt động 43.75/100 trong 30 ngày.",store.Result.RationaleText);
-            Assert.Equal("HIGH",store.Result.EngagementLevel); Assert.Equal(job.JobId,store.Result.AnalysisId);
-        }
-        else { Assert.Null(store.Result); Assert.Equal(failure,store.Error); }
+        var store=new Jobs();
+        var narrative=new Narrative{Error=new InsightsFailure(502,failure), Summary="{\"evidence\":\"Rule summary\"}"};
+        await new EngagementNarrativeJobRunner(store,new Policy(),narrative).RunAsync(Job(),Guid.NewGuid(),default);
+        Assert.Null(store.Result); Assert.Equal(failure,store.Error);
     }
 
     [Fact]
@@ -217,6 +211,15 @@ public sealed class EngagementNarrativeJobTests
         var policy=new Policy("ADVANCED_ANALYTICS"); var handler=new EngagementNarrativeJobHandler(actor,store,policy);
         Assert.Equal(status,(await handler.Handle(new GetEngagementNarrativeJob(job.TenantId,job.JobId),default)).Status);
         Assert.Empty(policy.Calls);
+    }
+
+    [Fact]
+    public async Task RevokedFinancialPermissionBlocksReadingPreparedFinancialAdvice()
+    {
+        var job=Job();var actor=new Actor(Guid.NewGuid(),job.TenantId,"CUSTOM",new HashSet<string>{"INSIGHTS_REPORT_READ"});
+        var store=new Jobs{Stored=new(job.JobId,job.TenantId,job.CompanyId,"SUCCEEDED",DateTimeOffset.UtcNow,null,DateTimeOffset.UtcNow,0,new(Guid.NewGuid(),"HIGH","Private financial advice",false),null,true)};
+        var handler=new EngagementNarrativeJobHandler(actor,store,new Policy());
+        Assert.Equal(403,(await Assert.ThrowsAsync<InsightsFailure>(()=>handler.Handle(new GetEngagementNarrativeJob(job.TenantId,job.JobId),default))).Status);
     }
 
     [Fact]

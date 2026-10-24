@@ -68,9 +68,10 @@ public sealed class VotingRepository(CommunityEventDbContext db) : IVotingReposi
         if (affected != 1) throw new ConflictException();
         db.Ballots.Add(ballot);
     }
-    public async Task<PageResult<VotingSummary>> ListAsync(Guid tenantId, PageRequest page, Guid? membershipId, DateTimeOffset now, CancellationToken ct, string? view = null)
+    public async Task<PageResult<VotingSummary>> ListAsync(Guid tenantId, PageRequest page, Guid? membershipId, DateTimeOffset now, CancellationToken ct, string? view = null, string? status = null)
     {
         var query = db.VotingSessions.AsNoTracking().Where(s => s.TenantId == tenantId);
+        if (status is not null) query = query.Where(s => s.Status == status);
         if (membershipId is not null)
             query = query.Where(s => s.Status != "DRAFT" &&
                 db.VoteEligibilities.Any(e => e.VotingSessionId == s.VotingSessionId && e.MembershipId == membershipId));

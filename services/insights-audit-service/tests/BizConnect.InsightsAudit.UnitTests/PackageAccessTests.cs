@@ -29,10 +29,10 @@ public sealed class PackageAccessTests
         var request = new GetReport(tenant, "MEMBERSHIP", new(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow));
         await read.Handle(request, _ => { called = true; return Task.FromResult<ReportResult>(null!); }, default);
         Assert.True(called); Assert.Empty(policy.Calls);
-        request = request with { Code = "ENGAGEMENT" };
+        var support = new InsightsPackageBehavior<GetRisks, EngagementDashboardPage>(actor, policy);
         called = false; policy.Denied = "ADVANCED_ANALYTICS";
-        Assert.Equal(403, (await Assert.ThrowsAsync<InsightsFailure>(() => read.Handle(request,
-            _ => { called = true; return Task.FromResult<ReportResult>(null!); }, default))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<InsightsFailure>(() => support.Handle(new(tenant,1,20),
+            _ => { called = true; return Task.FromResult<EngagementDashboardPage>(null!); }, default))).Status);
         Assert.False(called);
         policy.Calls.Clear(); policy.Denied = "REPORT_EXPORT";
         var export = new InsightsPackageBehavior<GetExport, ExportStatus>(actor, policy);

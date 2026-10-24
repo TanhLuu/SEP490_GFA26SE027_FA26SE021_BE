@@ -16,6 +16,6 @@ public static class EngagementSignalQueries
         Guid tenant, Guid company, DateTimeOffset start, DateTimeOffset end) =>
         connections.Where(x => (x.CompanyAId == company || x.CompanyBId == company) &&
             x.ConnectedAt >= start && x.ConnectedAt < end &&
-            contexts.Any(s => s.ConnectionId == x.ConnectionId && s.TenantId == tenant))
+            contexts.Any(s => s.ConnectionId == x.ConnectionId && s.TenantId == tenant && s.CreatedAt <= x.ConnectedAt))
             .Select(x => x.ConnectionId).Distinct();
 }

@@ -107,9 +107,12 @@ public sealed class TenantFeatureSettingsApiTests
         using var applicant = factory.CreateAuthenticatedClient(superAdmin: true);
         using var admin = factory.CreateAuthenticatedClient(superAdmin: true);
         var setup = await TenantOperationsApiTests.CreateActiveTenantAsync(factory, applicant, admin, true);
-        Guid planVersionId;
+        Guid planVersionId, subscriptionId;
         await using (var scope = factory.Services.CreateAsyncScope())
+        {
             planVersionId = (await scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>().PlanVersions.SingleAsync()).PlanVersionId;
+            subscriptionId = (await scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>().TenantSubscriptions.SingleAsync()).SubscriptionId;
+        }
         var route = $"/api/tenants/{setup.TenantId}";
         DateTimeOffset profileStamp, brandingStamp;
         await using (var stampScope = factory.Services.CreateAsyncScope())
@@ -126,7 +129,7 @@ public sealed class TenantFeatureSettingsApiTests
                 TenantPermissions.BrandingUpdate, HttpStatusCode.OK),
             (HttpMethod.Post, "support-requests", new { category = "TECHNICAL", subject = "Help", description = "Details" },
                 TenantPermissions.SupportCreate, HttpStatusCode.Created),
-            (HttpMethod.Post, "subscriptions/renew", new RenewSubscriptionRequest(planVersionId),
+            (HttpMethod.Post, "subscriptions/renew", new RenewSubscriptionRequest(planVersionId, subscriptionId),
                 TenantPermissions.SubscriptionManage, HttpStatusCode.Created)
         ];
         using var reader = factory.CreateAuthenticatedClient(tenantId: setup.TenantId, role: "CUSTOM_STAFF",

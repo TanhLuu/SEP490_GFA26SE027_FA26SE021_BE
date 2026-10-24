@@ -7,13 +7,11 @@ public sealed class InsightsAuditDbContext(DbContextOptions<InsightsAuditDbConte
     public DbSet<MetricDefinition> MetricDefinitions => Set<MetricDefinition>();
     public DbSet<MetricSnapshot> MetricSnapshots => Set<MetricSnapshot>();
     public DbSet<EngagementRiskProjection> EngagementRisks => Set<EngagementRiskProjection>();
-    public DbSet<EngagementSignalDefinition> EngagementSignals => Set<EngagementSignalDefinition>();
-    public DbSet<EngagementRiskPolicy> EngagementPolicies => Set<EngagementRiskPolicy>();
     public DbSet<ReportExportJob> ReportExports => Set<ReportExportJob>();
     public DbSet<AuditExportJob> AuditExports => Set<AuditExportJob>();
     public DbSet<InboxMessage> Inbox => Set<InboxMessage>();
     public DbSet<EngagementNarrativeJob> EngagementNarrativeJobs => Set<EngagementNarrativeJob>();
-    protected override void OnModelCreating(ModelBuilder model) { ReportingModel.Configure(model); EngagementPolicyModel.Configure(model); EngagementNarrativeJobModel.Configure(model); }
+    protected override void OnModelCreating(ModelBuilder model) { ReportingModel.Configure(model); EngagementProjectionModel.Configure(model); EngagementNarrativeJobModel.Configure(model); }
     private void CheckEvidence()
     {
         if (ChangeTracker.Entries<AuditEvent>().Any(x => x.State is EntityState.Modified or EntityState.Deleted))

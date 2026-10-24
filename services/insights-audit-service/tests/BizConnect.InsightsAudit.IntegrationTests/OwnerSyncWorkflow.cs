@@ -30,7 +30,7 @@ public sealed class OwnerSyncWorkflow(DatabaseFixture f)
                 ValidateIssuerSigningKey=true,IssuerSigningKey=new RsaSecurityKey(publicKey){KeyId="insights-test",CryptoProviderFactory=new(){CacheSignatureProviders=false}},
                 ValidAlgorithms=[SecurityAlgorithms.RsaSha256],ValidateLifetime=true,ClockSkew=TimeSpan.Zero});
             Assert.True(validated.IsValid);var token=Assert.IsType<JsonWebToken>(validated.SecurityToken);
-            Assert.Equal("insights-audit-service",token.Subject);Assert.Equal(metric.TenantId!.Value.ToString("D"),token.GetPayloadValue<string>("tenant"));
+            Assert.Equal("insights-audit-service",token.Subject);Assert.Equal(metric.TenantId.ToString("D"),token.GetPayloadValue<string>("tenant"));
             Assert.Equal("insights.read",token.GetPayloadValue<string>("scope"));
             if(UnknownField)return new(HttpStatusCode.OK){Content=JsonContent.Create(new[]{new{unexpected="Private content never accepted"}})};
             return new(HttpStatusCode.OK){Content=request.RequestUri.AbsolutePath.EndsWith("snapshot",StringComparison.Ordinal)?JsonContent.Create(new[]{metric}):JsonContent.Create(new EvidencePage([evidence],null))};
@@ -38,7 +38,8 @@ public sealed class OwnerSyncWorkflow(DatabaseFixture f)
     }
     [Fact]public async Task SignedOwnerSync_EnforcesContractScopeCorrelationAndDurableReplay()
     {
-        var tenant=Guid.NewGuid();var metric=f.Metric(tenant);var evidence=f.Evidence(tenant) with{EventType="company-membership-service.membership-history.v1"};
+        var tenant=Guid.NewGuid();var day=BizConnect.Time.VietnamTime.DayStart(f.Clock.Current);
+        var metric=f.Metric(tenant) with{PeriodStart=day,PeriodEnd=day.AddDays(1)};var evidence=f.Evidence(tenant) with{EventType="company-membership-service.membership-history.v1"};
         var path=Path.Combine(Path.GetTempPath(),"insights-test-key-"+Guid.NewGuid().ToString("N")+".pem");
         using var key=RSA.Create(2048);using var publicKey=RSA.Create();publicKey.ImportParameters(key.ExportParameters(false));
         try{

@@ -67,10 +67,7 @@ public sealed class MembershipDisplayReader(ICompanyStore store)
     }
     public async Task<MembershipPage<MembershipInvitationView>> InvitationsAsync(MembershipPage<MembershipInvitationView> page, CancellationToken ct)
     {
-        var names = await NamesAsync(page.Items.Select(x => x.Invitation.CompanyId).Distinct().ToArray(),
-            page.Items.Where(x => x.Invitation.ProposedPackageId.HasValue).Select(x => x.Invitation.ProposedPackageId!.Value).Distinct().ToArray(), ct);
-        return new(page.Items.Select(x => x with { CompanyName = names.Companies.GetValueOrDefault(x.Invitation.CompanyId),
-            ProposedPackageName = x.Invitation.ProposedPackageId is { } id ? names.Packages.GetValueOrDefault(id) : null }).ToArray(),
-            page.Page, page.PageSize, page.Total);
+        var names = await NamesAsync(page.Items.Select(x => x.Invitation.CompanyId).Distinct().ToArray(), [], ct);
+        return new(page.Items.Select(x => x with { CompanyName = names.Companies.GetValueOrDefault(x.Invitation.CompanyId) }).ToArray(),page.Page,page.PageSize,page.Total);
     }
 }

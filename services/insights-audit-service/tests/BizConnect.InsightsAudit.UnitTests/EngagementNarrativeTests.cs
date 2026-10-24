@@ -13,13 +13,15 @@ namespace BizConnect.InsightsAudit.UnitTests;
 
 public sealed class EngagementNarrativeTests
 {
-    private sealed class Snapshot(decimal? score = 35, string risk = "HIGH", bool exists = true) : IEngagementRiskSnapshot
+    private sealed class Snapshot(bool exists = true) : IEngagementAssessmentFacts
     {
-        public Task<EngagementRiskProjection?> CurrentAsync(Guid tenant, Guid company, CancellationToken ct) =>
-            Task.FromResult(exists ? new EngagementRiskProjection { TenantId = tenant, CompanyId = company, MembershipId = Guid.NewGuid(),
-                Score = score, RiskLevel = risk, AvailablePoints = 80, WindowDays = 30, ExplanationSummary = "Điểm hoạt động 43.75/100",
-                ContributionsJson = "[{\"signal\":\"EVENT_CHECKIN\",\"points\":10}]" } : null);
+        public Task<MemberAssessmentFacts> ReadAsync(Guid tenant,Guid company,bool financialRead,Guid correlation,CancellationToken ct) => exists
+            ? Task.FromResult(new MemberAssessmentFacts(tenant,company,Guid.NewGuid(),"Công ty kiểm thử",[],DateTimeOffset.UtcNow.AddDays(-30),DateTimeOffset.UtcNow,
+                DateTimeOffset.UtcNow.AddDays(20),false,0,financialRead,null,null,
+                MemberAssessmentContract.Codes.Select(code=>new MemberActivity(code,0,null,true)).ToArray()))
+            : throw new InsightsFailure(422,"ENGAGEMENT_DATA_INSUFFICIENT");
     }
+    private static object Assessment() => new {observations=new[]{"Chưa ghi nhận hoạt động phù hợp."},suggested_actions=new[]{"Nên trao đổi nhu cầu của doanh nghiệp."}};
 
     private sealed class Replies(Func<HttpResponseMessage> reply) : HttpMessageHandler
     {
@@ -36,7 +38,7 @@ public sealed class EngagementNarrativeTests
         private readonly string keyPath = Path.GetTempFileName();
         private readonly HttpClient http;
         public AiEngagementNarrative Narrative { get; }
-        public Fixture(Func<HttpResponseMessage> reply, IEngagementRiskSnapshot? snapshot = null)
+        public Fixture(Func<HttpResponseMessage> reply, IEngagementAssessmentFacts? snapshot = null)
         {
             using var rsa = RSA.Create(2048);
             File.WriteAllText(keyPath, rsa.ExportPkcs8PrivateKeyPem());
@@ -92,37 +94,33 @@ public sealed class EngagementNarrativeTests
     {
         var id = Guid.NewGuid();
         using var fixture = new Fixture(() => new(HttpStatusCode.OK)
-        { Content = JsonContent.Create(new { analysis_id = id, engagement_level = "LOW", rationale_text = "Based on participation evidence", duplicate = false }) });
+        { Content = JsonContent.Create(new { analysis_id = id, engagement_level = "LOW", rationale_text = "Đánh giá từ dữ liệu đã cung cấp.", duplicate = false, assessment = Assessment() }) });
         var result = await fixture.Narrative.AnalyzeAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), default);
-        Assert.Equal(id, result.AnalysisId); Assert.Equal("LOW", result.EngagementLevel);
+        Assert.Equal(id, result.AnalysisId); Assert.Equal("UNKNOWN", result.EngagementLevel);
     }
 
     [Fact]
     public async Task InsufficientActivityDoesNotCallTheModel()
     {
-        foreach (var snapshot in new[] { new Snapshot(null, "UNKNOWN"), new Snapshot(exists: false) })
-        {
-            using var fixture = new Fixture(() => throw new InvalidOperationException("Provider must not be called"), snapshot);
-            var error = await Assert.ThrowsAsync<InsightsFailure>(() => fixture.Narrative.AnalyzeAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), default));
-            Assert.Equal(422, error.Status); Assert.Equal("ENGAGEMENT_DATA_INSUFFICIENT", error.Code);
-        }
+        using var fixture = new Fixture(() => throw new InvalidOperationException("Provider must not be called"), new Snapshot(exists:false));
+        var error = await Assert.ThrowsAsync<InsightsFailure>(() => fixture.Narrative.AnalyzeAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), default));
+        Assert.Equal(422,error.Status);
     }
 
     [Fact]
-    public async Task ExplanationDescribesTheStoredScoreOnItsOwnScale()
+    public async Task PreparationContainsRawFactsWithoutAnAssumedScoreOrLoginSignal()
     {
-        using var fixture = new Fixture(() => throw new InvalidOperationException("Provider must not be called"), new Snapshot(43.75m, "MEDIUM"));
-        var prepared = await fixture.Narrative.PrepareAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), default);
-        using var summary = JsonDocument.Parse(prepared.InteractionSummaryJson);
-        Assert.Equal(43.75m, summary.RootElement.GetProperty("activity_score").GetDecimal());
-        Assert.Equal(35m, summary.RootElement.GetProperty("earned_points").GetDecimal());
-        Assert.Equal(80m, summary.RootElement.GetProperty("applicable_points").GetDecimal());
-        Assert.Equal("MEDIUM", summary.RootElement.GetProperty("activity_level").GetString());
-        Assert.Equal("MEDIUM", prepared.ExpectedLevel);
+        using var fixture = new Fixture(() => throw new InvalidOperationException("Provider must not be called"));
+        var prepared=await fixture.Narrative.PrepareAsync(Guid.NewGuid(),Guid.NewGuid(),Guid.NewGuid(),default);
+        using var summary=JsonDocument.Parse(prepared.InteractionSummaryJson);
+        Assert.False(summary.RootElement.TryGetProperty("activity_score",out _));
+        Assert.DoesNotContain("OWNER_SIGNED_IN",prepared.InteractionSummaryJson);
+        Assert.Equal(4,summary.RootElement.GetProperty("activities").GetArrayLength());
+        Assert.Equal("UNKNOWN",prepared.ExpectedLevel);
     }
 
     [Fact]
-    public async Task ModelCannotReplaceTheVerifiedActivityClassification()
+    public async Task MissingStructuredAssessmentIsRejected()
     {
         using var fixture = new Fixture(() => new(HttpStatusCode.OK)
         { Content = JsonContent.Create(new { analysis_id = Guid.NewGuid(), engagement_level = "HIGH", rationale_text = "Different classification", duplicate = false }) });

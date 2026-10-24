@@ -261,7 +261,7 @@ public sealed class TenantActivationApiTests
         PlatformTenantWebApplicationFactory factory,
         HttpClient applicant,
         HttpClient admin,
-        string suffix = "")
+        string suffix = "", BillingPeriod billingPeriod = BillingPeriod.MONTHLY)
     {
         var plan = await PostAndReadCreatedAsync<PlatformPlanResponse>(
             admin,
@@ -278,7 +278,7 @@ public sealed class TenantActivationApiTests
             {
                 VersionNo = 1,
                 PriceAmount = 500000m,
-                BillingPeriod = BillingPeriod.MONTHLY,
+                BillingPeriod = billingPeriod,
                 EffectiveFrom = ApprovalTime.AddDays(-1),
                 Features = [],
                 Quotas = []

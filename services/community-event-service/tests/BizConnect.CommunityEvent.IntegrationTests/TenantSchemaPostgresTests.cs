@@ -18,10 +18,12 @@ public sealed class TenantSchemaPostgresTests(PostgresFixture fixture)
     private TenantSchemaProvisioner Provisioner(TenantSchemaRegistry registry) => new(fixture.Connection, registry,
         (connection, schema) => new CommunityEventDbContext(TenantSchemaProvisioner.Options<CommunityEventDbContext>(connection, schema)), "community-tenant-schema");
 
-    private CommunityEventDbContext Db(TenantStorageMode mode, TenantSchemaRegistry registry)
+    private CommunityEventDbContext Db(TenantStorageMode mode, TenantSchemaRegistry registry, string? restrictedConnection = null)
     {
         var session = new TenantSessionInterceptor(new SchemaTenantSearchPath(mode, registry, "public"));
-        return fixture.NewDb(session, new TenantCommandGuard(session));
+        return restrictedConnection is null ? fixture.NewDb(session, new TenantCommandGuard(session))
+            : new CommunityEventDbContext(new DbContextOptionsBuilder<CommunityEventDbContext>()
+                .UseNpgsql(restrictedConnection).AddInterceptors(session, new TenantCommandGuard(session)).Options);
     }
 
     [PostgresFact]
@@ -97,9 +99,15 @@ public sealed class TenantSchemaPostgresTests(PostgresFixture fixture)
             await service.SaveChangesAsync();
         }
         Assert.Equal("t", (await fixture.Query("SELECT relforcerowsecurity FROM pg_class WHERE oid = 'public.content_categories'::regclass"))[0][0][..1].ToLowerInvariant());
+        // PostgreSQL bootstrap users are superusers and bypass RLS even when FORCE is on.
+        // Test the policy as a restricted, test-only role; never change a running application role.
+        var role = "ce_rls_" + Guid.NewGuid().ToString("N");
+        await fixture.Query($"CREATE ROLE {role} NOLOGIN NOSUPERUSER NOBYPASSRLS");
+        await fixture.Query($"GRANT USAGE ON SCHEMA public TO {role}; GRANT SELECT, INSERT, UPDATE, DELETE ON public.content_categories TO {role}");
+        var connection = new NpgsqlConnectionStringBuilder(fixture.Connection) { Options = "-c role=" + role }.ConnectionString;
         using (TenantData.ForTenant(a))
         {
-            await using var db = Db(TenantStorageMode.Shared, registry);
+            await using var db = Db(TenantStorageMode.Shared, registry, connection);
             // No WHERE tenant_id: the database still returns only A's rows.
             Assert.Equal([a], await db.ContentCategories.Where(c => c.TenantId == a || c.TenantId == b).Select(c => c.TenantId).Distinct().ToListAsync());
             // Writing a row for another association is rejected by the policy.

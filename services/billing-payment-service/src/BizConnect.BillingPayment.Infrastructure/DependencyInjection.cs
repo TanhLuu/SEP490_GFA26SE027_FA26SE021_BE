@@ -33,9 +33,8 @@ public static class DependencyInjection
             .RedactLoggedHeaders(["x-api-key", "x-client-id"]);
         services.AddScoped<IInvoiceStore,InvoiceStore>();
         services.AddScoped<IAssociationRevenueStore,AssociationRevenueStore>();
+        services.AddScoped<IAssociationBillingOverviewStore,AssociationBillingOverviewStore>();
         services.AddScoped<BizConnect.BillingPayment.Application.Finance.IPaymentAdministrationStore,PaymentAdministrationStore>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Finance.IAssociationReconciliationStore,AssociationReconciliationStore>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Finance.IAssociationPaymentSynchronization,AssociationPaymentSynchronization>();
         services.AddSingleton<IBillingServiceIdentityVerifier,JwtBillingServiceIdentityVerifier>();
         services.AddScoped<BizConnect.BillingPayment.Application.Payments.IPaymentStore,BizConnect.BillingPayment.Infrastructure.Payments.PaymentStore>();
         // SA selects the active channel; `Payments:Provider` is the compatibility fallback.
@@ -78,6 +77,7 @@ public static class DependencyInjection
                 provider.GetRequiredService<IServiceScopeFactory>(), configuration, provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Delivery.BillingDeliveryWorker>>()));
         services.AddScoped<BizConnect.BillingPayment.Application.Insights.IInsightsReader,Persistence.InsightsReader>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Insights.IEngagementPaymentReader,Persistence.EngagementPaymentReader>();
         return services;
     }
 }

@@ -7,17 +7,11 @@ using System.Text;
 
 namespace BizConnect.InsightsAudit.Infrastructure.Persistence;
 
-public sealed class EngagementRiskSnapshot(InsightsAuditDbContext db) : IEngagementRiskSnapshot
-{
-    public Task<EngagementRiskProjection?> CurrentAsync(Guid tenant, Guid company, CancellationToken ct) =>
-        db.EngagementRisks.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenant && x.CompanyId == company, ct);
-}
-
 public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvider clock) : IEngagementNarrativeJobs
 {
     private DateTimeOffset Now => clock.GetUtcNow();
 
-    public async Task<EngagementNarrativeJobView> QueueAsync(Guid tenant, Guid company, Guid actor, Guid requestId, CancellationToken ct)
+    public async Task<EngagementNarrativeJobView> QueueAsync(Guid tenant, Guid company, Guid actor, Guid requestId, CancellationToken ct, EngagementNarrativePreparation? preparation = null)
     {
         // A local transaction serializes queue limits and duplicate clicks across all hosts.
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -33,7 +27,8 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
         var pending = await db.EngagementNarrativeJobs.CountAsync(x => x.TenantId == tenant && x.RequestedByAccountId == actor && (x.Status == "QUEUED" || x.Status == "RUNNING"), ct);
         ReportingRules.Require(pending < 3, "AI_ANALYSIS_QUEUE_LIMIT", 429);
         var job = new EngagementNarrativeJob { JobId = Guid.NewGuid(), TenantId = tenant, CompanyId = company,
-            RequestedByAccountId = actor, ClientRequestId = requestId, RequestedAt = Now };
+            RequestedByAccountId = actor, ClientRequestId = requestId, RequestedAt = Now,
+            PreparedSummaryJson = preparation?.InteractionSummaryJson, SubjectVersion = preparation?.SubjectVersion, ExpectedLevel = preparation?.ExpectedLevel };
         db.EngagementNarrativeJobs.Add(job);
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
         return View(job);
@@ -72,7 +67,7 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
 
     public async Task<bool> PrepareAsync(Guid jobId, Guid leaseToken, EngagementNarrativePreparation preparation, CancellationToken ct)
     {
-        ReportingRules.Require(Encoding.UTF8.GetByteCount(preparation.InteractionSummaryJson) <= 16384 && preparation.SubjectVersion.Length == 64 && preparation.ExpectedLevel is "LOW" or "MEDIUM" or "HIGH", "AI_CONTRACT_INVALID", 503);
+        ReportingRules.Require(Encoding.UTF8.GetByteCount(preparation.InteractionSummaryJson) <= 16384 && preparation.SubjectVersion.Length == 64 && preparation.ExpectedLevel is "LOW" or "MEDIUM" or "HIGH" or "UNKNOWN", "AI_CONTRACT_INVALID", 503);
         var now = Now;
         return await db.EngagementNarrativeJobs.Where(x => x.JobId == jobId && x.Status == "RUNNING" && x.LeaseToken == leaseToken && x.LeaseUntil > now && x.PreparedSummaryJson == null)
             .ExecuteUpdateAsync(x => x.SetProperty(j => j.PreparedSummaryJson, preparation.InteractionSummaryJson)
@@ -81,6 +76,8 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
 
     public async Task CompleteAsync(Guid jobId, Guid leaseToken, EngagementNarrativeView? result, string? error, CancellationToken ct)
     {
+        var assessment=result?.Assessment is not null && result.Facts is not null
+            ? System.Text.Json.JsonSerializer.Serialize(new StoredMemberAssessment(MemberAssessmentContract.Version,result.Facts,result.Assessment),MemberAssessmentContract.Json) : null;
         var now = Now;
         await db.EngagementNarrativeJobs.Where(x => x.JobId == jobId && x.Status == "RUNNING" && x.LeaseToken == leaseToken && x.LeaseUntil > now)
             .ExecuteUpdateAsync(x => x.SetProperty(j => j.Status, result == null ? "FAILED" : "SUCCEEDED")
@@ -88,11 +85,17 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
                 .SetProperty(j => j.AnalysisId, result == null ? (Guid?)null : result.AnalysisId)
                 .SetProperty(j => j.EngagementLevel, result == null ? null : result.EngagementLevel)
                 .SetProperty(j => j.RationaleText, result == null ? null : result.RationaleText)
+                .SetProperty(j => j.AssessmentJson, assessment)
                 .SetProperty(j => j.Duplicate, result == null ? (bool?)null : result.Duplicate).SetProperty(j => j.ErrorCode, error)
                 .SetProperty(j => j.RationaleSource, result == null ? null : result.Source), ct);
     }
 
-    private static EngagementNarrativeJobView View(EngagementNarrativeJob job) => new(job.JobId, job.TenantId, job.CompanyId, job.Status,
-        job.RequestedAt, job.StartedAt, job.CompletedAt, job.Status is "QUEUED" or "RUNNING" ? 1 : 0,
-        job.Status == "SUCCEEDED" ? new(job.AnalysisId!.Value, job.EngagementLevel!, job.RationaleText!, job.Duplicate!.Value, job.RationaleSource ?? "AI") : null, job.ErrorCode);
+    private static EngagementNarrativeJobView View(EngagementNarrativeJob job)
+    {
+        var stored=MemberAssessmentContract.Read(job.AssessmentJson);
+        return new(job.JobId,job.TenantId,job.CompanyId,job.Status,job.RequestedAt,job.StartedAt,job.CompletedAt,
+            job.Status is "QUEUED" or "RUNNING"?1:0,
+            job.Status=="SUCCEEDED"?new(job.AnalysisId!.Value,job.EngagementLevel!,job.RationaleText!,job.Duplicate!.Value,job.RationaleSource??"AI",stored?.Assessment,stored?.Facts):null,
+            job.ErrorCode,MemberAssessmentContract.Financial(job.PreparedSummaryJson));
+    }
 }

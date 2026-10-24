@@ -17,10 +17,6 @@ public sealed class EventRepository(CommunityEventDbContext db, IEventQuotaPolic
     }
     // Schedule-only edits must advance the aggregate token even with a fixed/coarse clock.
     public void MarkEventChanged(Event e) => db.Entry(e).Property(x => x.UpdatedAt).IsModified = true;
-    public async Task CreateAsync(Event e, CancellationToken ct)
-    {
-        await CreateDraftAsync(e.TenantId, _ => e, ct);
-    }
     public async Task<Event> CreateDraftAsync(Guid tenant, Func<DateTimeOffset, Event> create, CancellationToken ct)
     {
         // A PostgreSQL waiter must count AFTER the preceding admission commits.
@@ -94,9 +90,10 @@ public sealed class EventRepository(CommunityEventDbContext db, IEventQuotaPolic
         AppendNotices(e);
         if (waiting.Length > 0) await db.SaveChangesAsync(ct);
     }
-    public async Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct, string? view = null)
+    public async Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct, string? view = null, string? status = null)
     {
         var query = db.Events.AsNoTracking().Where(e => e.TenantId == tenant);
+        if (status is not null) query = query.Where(e => e.Status == status);
         if (participant is not null)
             query = query.Where(e => e.Status != "DRAFT" && (e.Visibility == "PUBLIC" ||
                 (e.Visibility == "MEMBERS_ONLY" && participant.MembershipActive && participant.MembershipId != null)));
@@ -110,7 +107,8 @@ public sealed class EventRepository(CommunityEventDbContext db, IEventQuotaPolic
             .Select(e => new EventSummary(e.EventId, e.Title, e.Visibility, e.Status, e.StartsAt, e.EndsAt, e.PaymentRequired, e.VenueName, e.AddressText,
                 accountId == null ? null : db.EventRegistrations.Where(r => r.EventId == e.EventId && r.AccountId == accountId)
                     .OrderBy(r => r.Status == "CANCELLED").ThenByDescending(r => r.RegisteredAt).ThenByDescending(r => r.RegistrationId)
-                    .Select(r => r.Status).FirstOrDefault())).ToArrayAsync(ct);
+                    .Select(r => r.Status).FirstOrDefault(), e.Capacity,
+                db.EventRegistrations.Count(r => r.EventId == e.EventId && r.Status == "CONFIRMED"))).ToArrayAsync(ct);
         return new(items, total, page.Page, page.PageSize);
     }
     public Task<EventRegistration?> RegistrationAsync(Guid eventId, Guid account, CancellationToken ct) =>

@@ -7,6 +7,12 @@ namespace BizConnect.BillingPayment.API.Controllers;
 [ApiController,Authorize(AuthenticationSchemes="InsightsRead"),Route("api/internal/insights")]
 public sealed class InsightsReadController(ISender mediator):ControllerBase {
  private bool Scope(Guid? tenant)=>User.FindFirst("insights.read.tenant")?.Value==(tenant?.ToString("D")??"PLATFORM");
+ [HttpGet("engagement-signals/{companyId:guid}")]
+ public async Task<IActionResult> Engagement(Guid companyId,Guid tenantId,[FromServices]IEngagementPaymentReader reader,CancellationToken ct){
+  if(!Scope(tenantId))return Forbid("InsightsRead");
+  if(tenantId==Guid.Empty||companyId==Guid.Empty)return BadRequest();
+  return Ok(await reader.ReadAsync(tenantId,companyId,ct));
+ }
  [HttpGet("snapshot")]
  public async Task<IActionResult> Snapshot(Guid? tenantId,DateTimeOffset start,DateTimeOffset end,CancellationToken ct){
   if(!Scope(tenantId))return Forbid("InsightsRead");

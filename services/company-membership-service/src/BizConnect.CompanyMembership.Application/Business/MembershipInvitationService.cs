@@ -6,13 +6,12 @@ public sealed class InvitationCreateInput
 {
     public Guid? ClientRequestId { get; init; }
     public Guid CompanyId { get; init; }
-    public Guid? ProposedPackageId { get; init; }
     public DateTimeOffset? ExpiresAt { get; init; }
 }
 // No status, actor, version or other caller-controlled system field exists for invitation responses.
 public sealed class InvitationCommand { }
 public sealed record MembershipInvitationView(MembershipInvitation Invitation, MembershipInvitationStatus EffectiveStatus,
-    string? CompanyName = null, string? ProposedPackageName = null);
+    string? CompanyName = null);
 public sealed record InvitationAcceptanceView(MembershipInvitationView Invitation, MembershipApplicationView Application);
 
 public static class InvitationRules
@@ -97,22 +96,17 @@ public sealed class MembershipInvitationService(ICompanyStore store, IBusinessAc
         if (existing is not null)
         {
             Rules.Require(existing.TenantId == tenantId && existing.CompanyId == input.CompanyId && existing.InvitedByAccountId == actor.AccountId &&
-                existing.ProposedPackageId == input.ProposedPackageId && existing.ExpiresAt == input.ExpiresAt?.ToUniversalTime(), 409, "INVITATION_REQUEST_ID_CONFLICT");
+                existing.ExpiresAt == input.ExpiresAt?.ToUniversalTime(), 409, "INVITATION_REQUEST_ID_CONFLICT");
             return View(existing);
         }
         Rules.Require(input.CompanyId != Guid.Empty, 400, "INVALID_COMPANY_ID");
         var company = await CompanyAsync(input.CompanyId, ct);
         Rules.Require(company.Status == CompanyStatus.ACTIVE, 409, "COMPANY_NOT_ACTIVE");
         Rules.Require((await owners.LookupAsync(tenantId, [company.CompanyId], ct)).Count > 0, 409, "BUSINESS_OWNER_REQUIRED");
-        if (input.ProposedPackageId is { } id)
-        {
-            var package = await store.FindAsync<MembershipPackage>(x => x.PackageId == id && x.TenantId == tenantId, ct) ?? throw new BusinessException(404, "PACKAGE_NOT_FOUND");
-            Rules.Require(MembershipRules.PackageSelectable(tenantId, package), 409, "PACKAGE_NOT_ACTIVE");
-        }
         var now = clock.GetUtcNow();
         Rules.Require(input.ExpiresAt is null || input.ExpiresAt > now, 400, "INVALID_INVITATION_EXPIRY");
         var invitation = new MembershipInvitation { InvitationId = invitationId, TenantId = tenantId, CompanyId = input.CompanyId,
-            ProposedPackageId = input.ProposedPackageId, ExpiresAt = input.ExpiresAt?.ToUniversalTime(),
+            ExpiresAt = input.ExpiresAt?.ToUniversalTime(),
             InvitedByAccountId = actor.AccountId, Status = MembershipInvitationStatus.PENDING, CreatedAt = now };
         store.Add(invitation);
         store.Add(new OutboxMessage { EventId = invitation.InvitationId, EventType = MembershipInvitationDelivery.EventType,

@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.BillingPayment.Infrastructure.Invoices;
 
-public sealed class InvoiceStore(BillingPaymentDbContext db) : IInvoiceStore
+public sealed class InvoiceStore(BillingPaymentDbContext db, TimeProvider? clock = null) : IInvoiceStore
 {
     public Task<T> InSourceTransactionAsync<T>(InvoiceSourceType type, Guid source, Guid tenant, Func<Task<T>> operation, CancellationToken ct) =>
         BillingTransactions.RunAsync(db, $"billing-invoice-source:{type}:{source:D}", async () =>
@@ -36,6 +36,11 @@ public sealed class InvoiceStore(BillingPaymentDbContext db) : IInvoiceStore
         if (filter.PayerType is not null) query = query.Where(x => x.PayerType == filter.PayerType);
         if (filter.PayerId is not null) query = query.Where(x => x.PayerId == filter.PayerId);
         if (filter.Status is not null) query = query.Where(x => x.Status == filter.Status);
+        if (filter.OverdueOnly)
+        {
+            var now = (clock ?? TimeProvider.System).GetUtcNow();
+            query = query.Where(x => x.Status == InvoiceStatus.ISSUED && x.DueAt < now && x.TotalAmount > x.PaidAmount);
+        }
         if (filter.PaidFromDate is { } from && filter.PaidToDate is { } to)
         {
             var (start, end) = RevenuePeriod.Range(from, to);

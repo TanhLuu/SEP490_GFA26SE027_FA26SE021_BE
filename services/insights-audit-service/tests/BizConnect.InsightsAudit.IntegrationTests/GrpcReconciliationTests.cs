@@ -73,7 +73,7 @@ public sealed class GrpcReconciliationTests
         try {
             using var wire=new Wire(_=>Task.FromResult(Wire.Rpc(code:status)));using var http=new HttpClient(wire);
             var config=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["OwnerSync:company-membership-service:BaseUrl"]="https://company.local/",["OwnerSync:company-membership-service:AllowedAuthority"]="company.local",["OwnerSync:Issuer"]="tests",["OwnerSync:KeyId"]="tests",["OwnerSync:PrivateKeyPath"]=path}).Build();
-            var source=new OwnerProjectionSync(http,config,null!,TimeProvider.System);var day=new DateTimeOffset(DateTime.UtcNow.Date,TimeSpan.Zero);
+            var source=new OwnerProjectionSync(http,config,null!,TimeProvider.System);var day=BizConnect.Time.VietnamTime.DayStart(DateTimeOffset.UtcNow);
             await Assert.ThrowsAsync<InsightsFailure>(()=>source.RunAsync("company-membership-service",Guid.NewGuid(),day,day.AddDays(1),1,default));Assert.Single(wire.Paths);
         } finally {File.Delete(path);}
     }

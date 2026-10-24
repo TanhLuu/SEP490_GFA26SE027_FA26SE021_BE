@@ -18,13 +18,17 @@ builder.Services.AddControllers().AddJsonOptions(o=>o.JsonSerializerOptions.Unma
     o.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement{{new Microsoft.OpenApi.Models.OpenApiSecurityScheme{Reference=new(){Type=Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,Id="Bearer"}},Array.Empty<string>()}});
 });builder.Services.AddProblemDetails();
 builder.Services.AddApplication();builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddTrustedAuthentication();builder.Services.AddHostedService<ExportWorker>();builder.Services.AddHostedService<OwnerSyncWorker>();builder.Services.AddHostedService<EngagementAutomationWorker>();builder.Services.AddHostedService<EngagementNarrativeWorker>();
+builder.Services.AddTrustedAuthentication();builder.Services.AddHostedService<ExportWorker>();builder.Services.AddHostedService<OwnerSyncWorker>();builder.Services.AddHostedService<EngagementNarrativeWorker>();
 builder.Services.AddHealthChecks().AddCheck<DatabaseReadiness>("owned_database",tags:["ready"]);
 builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 var app=builder.Build();
 app.UseForwardedHeaders();
 if(args.Contains("database-migrate",StringComparer.Ordinal)) {
-    using var scope=app.Services.CreateScope();await scope.ServiceProvider.GetRequiredService<InsightsAuditDbContext>().Database.MigrateAsync();await ((ReportingStore)scope.ServiceProvider.GetRequiredService<IReportingStore>()).SeedCatalogAsync(CancellationToken.None);return;
+    using(var scope=app.Services.CreateScope()){
+        await scope.ServiceProvider.GetRequiredService<InsightsAuditDbContext>().Database.MigrateAsync();
+        await ((ReportingStore)scope.ServiceProvider.GetRequiredService<IReportingStore>()).SeedCatalogAsync(CancellationToken.None);
+    }
+    await app.DisposeAsync();return;
 }
 // Operator-only reconciliation: no HTTP listener, public ingest or raw payload intake.
 if(args.Contains("--sync-insights",StringComparer.Ordinal)){

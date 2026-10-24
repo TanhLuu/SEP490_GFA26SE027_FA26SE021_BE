@@ -116,6 +116,23 @@ public sealed class EngagementSignalTests
         Assert.Empty(Connections([pending, wrongTenant, unrelated], contexts));
     }
 
+    [Fact]
+    public void FirstAcceptanceSurvivesBlockingAndReacceptanceButLaterTenantContextsDoNotEarnCredit()
+    {
+        var partner=Guid.NewGuid();var connection=Connection.Request(Company,partner,Start);
+        connection.Transition(partner,"CONNECTED",0,Start.AddHours(1));
+        var context=ConnectionContext.Create(connection.ConnectionId,Tenant,"DIRECT",null,Start);
+        connection.Transition(Company,"BLOCKED",1,Start.AddHours(2));
+        Assert.Single(Connections([connection],[context]));
+        connection.Unblock(Company,2,Start.AddHours(3));
+        connection.RequestAgain(Company,Start.AddHours(4),TimeSpan.Zero);
+        connection.Transition(partner,"CONNECTED",4,Start.AddHours(5));
+        Assert.Equal(Start.AddHours(1),connection.ConnectedAt);Assert.Single(Connections([connection],[context]));
+        var later=ConnectionContext.Create(connection.ConnectionId,Tenant,"DIRECT",null,Start.AddHours(6));
+        Assert.Empty(Connections([connection],[later]));
+        Assert.Empty(EngagementSignalQueries.AcceptedConnections(new[]{connection}.AsQueryable(),new[]{context}.AsQueryable(),Tenant,Company,Start.AddHours(4),End));
+    }
+
     private static BusinessNeed Draft(Guid? company = null,
         Guid? tenant = null, string type = "BUY", DateTimeOffset? created = null) =>
         BusinessNeed.Create(company ?? Company, Guid.NewGuid(), new("Post", "Description", type),

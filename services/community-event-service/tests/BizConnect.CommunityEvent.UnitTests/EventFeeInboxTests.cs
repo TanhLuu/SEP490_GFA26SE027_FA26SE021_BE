@@ -66,10 +66,9 @@ public sealed class EventFeeInboxTests
         public Task<long> OccupiedAsync(Guid eventId, CancellationToken ct) => Task.FromResult(Registration.Status is "PENDING_PAYMENT" or "CONFIRMED" ? 1L : 0L);
         public Task<Event> CreateDraftAsync(Guid tenant, Func<DateTimeOffset, Event> create, CancellationToken ct) => throw new NotImplementedException();
         public Task<EventQuotaUsage> QuotaUsageAsync(Guid tenant, CancellationToken ct) => throw new NotImplementedException();
-        public Task CreateAsync(Event e, CancellationToken ct) => throw new NotImplementedException();
         public void MarkEventChanged(Event e) => throw new NotImplementedException();
         public Task<Event?> FindAsync(Guid tenant, Guid id, CancellationToken ct) => throw new NotImplementedException();
-        public Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct, string? view = null) => throw new NotImplementedException();
+        public Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct, string? view = null, string? status = null) => throw new NotImplementedException();
         public Task<EventRegistration?> RegistrationAsync(Guid eventId, Guid account, CancellationToken ct) => throw new NotImplementedException();
         public void AddRegistration(EventRegistration registration) => throw new NotImplementedException();
         public Task<PageResult<EventRegistrationDto>> RegistrationsAsync(Guid eventId, PageRequest page, string? status, CancellationToken ct) => throw new NotImplementedException();

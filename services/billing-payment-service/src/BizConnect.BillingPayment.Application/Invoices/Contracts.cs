@@ -41,6 +41,7 @@ public sealed class InvoiceQuery
     public PayerType? PayerType { get; init; }
     public Guid? PayerId { get; init; }
     public InvoiceStatus? Status { get; init; }
+    public bool OverdueOnly { get; init; }
     public DateOnly? PaidFromDate { get; init; }
     public DateOnly? PaidToDate { get; init; }
     public int Page { get; init; } = 1;

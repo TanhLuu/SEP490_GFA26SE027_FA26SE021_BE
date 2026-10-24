@@ -28,15 +28,19 @@ public sealed class TenantSubscriptionsController(IMediator mediator) : Controll
     [ProducesResponseType(typeof(SubscriptionChangeResponse), StatusCodes.Status201Created)]
     public async Task<ActionResult<SubscriptionChangeResponse>> Renew(Guid tenantId, RenewSubscriptionRequest request, CancellationToken ct)
     {
-        var result = await mediator.Send(new CQRS.TenantSubscriptions.Commands.Renew.RenewCommand(tenantId, request.TargetPlanVersionId, SubscriptionOperation.RENEW), ct);
+        var result = await mediator.Send(new CQRS.TenantSubscriptions.Commands.Renew.RenewCommand(tenantId, request), ct);
         return CreatedAtAction(nameof(GetById), new { tenantId, subscriptionId = result.Subscription.SubscriptionId }, result);
     }
+
+    [HttpGet("renewal-preview")]
+    public async Task<ActionResult<SubscriptionRenewalPreviewResponse>> RenewalPreview(Guid tenantId, CancellationToken ct) =>
+        Ok(await mediator.Send(new CQRS.TenantSubscriptions.Queries.GetRenewalPreview.GetRenewalPreviewQuery(tenantId), ct));
 
     [HttpPost("change-plan")]
     [ProducesResponseType(typeof(SubscriptionChangeResponse), StatusCodes.Status201Created)]
     public async Task<ActionResult<SubscriptionChangeResponse>> ChangePlan(Guid tenantId, ChangeSubscriptionPlanRequest request, CancellationToken ct)
     {
-        var result = await mediator.Send(new CQRS.TenantSubscriptions.Commands.ChangePlan.ChangePlanCommand(tenantId, request.TargetPlanVersionId, SubscriptionOperation.CHANGE_PLAN), ct);
+        var result = await mediator.Send(new CQRS.TenantSubscriptions.Commands.ChangePlan.ChangePlanCommand(tenantId, request.TargetPlanVersionId, SubscriptionOperation.CHANGE_PLAN, request.AcceptRemainingTimeLoss), ct);
         return CreatedAtAction(nameof(GetById), new { tenantId, subscriptionId = result.Subscription.SubscriptionId }, result);
     }
 
@@ -44,9 +48,14 @@ public sealed class TenantSubscriptionsController(IMediator mediator) : Controll
     public async Task<ActionResult<SubscriptionResponse>> Reconcile(Guid tenantId, Guid subscriptionId, CancellationToken ct) =>
         Ok(await mediator.Send(new CQRS.TenantSubscriptions.Commands.Reconcile.ReconcileCommand(tenantId, subscriptionId), ct));
 
+    [HttpPost("{subscriptionId:guid}/activate-now")]
+    public async Task<ActionResult<SubscriptionResponse>> ActivateNow(Guid tenantId, Guid subscriptionId,
+        ActivateSubscriptionNowRequest request, CancellationToken ct) =>
+        Ok(await mediator.Send(new CQRS.TenantSubscriptions.Commands.ActivateNow.ActivateNowCommand(tenantId, subscriptionId, request), ct));
+
     [HttpPost("{subscriptionId:guid}/cancel")]
-    public async Task<ActionResult<SubscriptionResponse>> Cancel(Guid tenantId, Guid subscriptionId, CancelSubscriptionRequest request, CancellationToken ct) =>
-        Ok(await mediator.Send(new CQRS.TenantSubscriptions.Commands.Cancel.CancelCommand(tenantId, subscriptionId, request), ct));
+    public async Task<ActionResult<SubscriptionResponse>> Cancel(Guid tenantId, Guid subscriptionId, CancellationToken ct) =>
+        Ok(await mediator.Send(new CQRS.TenantSubscriptions.Commands.Cancel.CancelCommand(tenantId, subscriptionId), ct));
 }
 
 [ApiController]

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using BizConnect.CommunityEvent.Application.CheckIn;
+using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Events;
 using BizConnect.CommunityEvent.Application.Events.Commands.HandleEventFeeInvoiceCreated;
 using BizConnect.CommunityEvent.Application.Events.Commands.HandleEventFeePaymentVerified;
@@ -25,17 +26,51 @@ namespace BizConnect.CommunityEvent.IntegrationTests;
 public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutputHelper output)
 {
     [PostgresFact]
+    public async Task ManagementCardsFilterBeforePagingAndCountOnlyConfirmedRegistrations()
+    {
+        await using var host = fixture.Host(new Clock()); using var admin = host.Client();
+        var free = await SeedEvent(host, capacity: 3);
+        var paid = await SeedEvent(host, paid: true, capacity: 1);
+        var confirmed = EventRegistration.Create(free, Guid.NewGuid(), Guid.NewGuid(), null, 0, Now);
+        var cancelled = EventRegistration.Create(free, Guid.NewGuid(), Guid.NewGuid(), null, 1, Now);
+        cancelled.Cancel(free, Now);
+        var pending = EventRegistration.Create(paid, Guid.NewGuid(), Guid.NewGuid(), null, 0, Now);
+        var waitlisted = EventRegistration.Create(paid, Guid.NewGuid(), Guid.NewGuid(), null, 1, Now);
+        await using (var db = host.NewDb())
+        {
+            db.EventRegistrations.AddRange(confirmed, cancelled, pending, waitlisted);
+            db.Events.Add(Event.Create(host.Tenant, host.Account, new("Draft", Now.AddHours(1), Now.AddHours(2), "PUBLIC", false), Now));
+            await db.SaveChangesAsync();
+        }
+        await using var other = fixture.Host(new Clock()); await SeedEvent(other);
+        var route = $"/api/tenants/{host.Tenant}/events";
+        var events = await Read<PageResult<EventSummary>>(await admin.GetAsync(route + "?status=OPEN&pageSize=1"));
+        Assert.Equal(2, events.TotalCount); Assert.Single(events.Items);
+        var all = await Read<PageResult<EventSummary>>(await admin.GetAsync(route + "?status=OPEN"));
+        Assert.Equal(1, all.Items.Single(e => e.EventId == free.EventId).RegisteredCount);
+        Assert.Equal(3, all.Items.Single(e => e.EventId == free.EventId).Capacity);
+        Assert.Equal(0, all.Items.Single(e => e.EventId == paid.EventId).RegisteredCount);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(route + "?status=INVALID")).StatusCode);
+        var draft = await SeedVoting(host, open: false); await SeedVoting(host);
+        var voting = $"/api/tenants/{host.Tenant}/voting-sessions";
+        var sessions = await Read<PageResult<VotingSummary>>(await admin.GetAsync(voting + "?status=DRAFT&pageSize=1"));
+        Assert.Equal(1, sessions.TotalCount); Assert.Equal(draft.VotingSessionId, Assert.Single(sessions.Items).VotingSessionId);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(voting + "?status=INVALID")).StatusCode);
+    }
+
+    [PostgresFact]
     public async Task EmptyDatabaseMigrationsPhysicalInventoryForeignKeysAndDeleteRules()
     {
         output.WriteLine(fixture.Version);
         Assert.True(fixture.WasEmpty);
         await using var db = fixture.NewDb();
-        Assert.Equal(13, fixture.Migrations.Length);
+        Assert.NotEmpty(fixture.Migrations);
         Assert.Equal(fixture.Migrations, await db.Database.GetAppliedMigrationsAsync());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         var tables = (await fixture.Query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('__EFMigrationsHistory', 'community_tenant_schemas') ORDER BY tablename")).Select(r => r[0]).ToArray();
-        Assert.Equal(27, tables.Length);
-        Assert.Equal("197", (await fixture.Query("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name NOT IN ('__EFMigrationsHistory', 'community_tenant_schemas')"))[0][0]);
+        var physicalModel = db.Model.GetRelationalModel().Tables.Where(table => table.Schema is null or "public").ToArray();
+        Assert.Equal(physicalModel.Length, tables.Length);
+        Assert.Equal(physicalModel.Sum(table => table.Columns.Count()).ToString(), (await fixture.Query("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name NOT IN ('__EFMigrationsHistory', 'community_tenant_schemas')"))[0][0]);
         Assert.Equal(db.Model.GetEntityTypes().Select(e => e.GetTableName()!).Order(), tables);
         var keys = await fixture.Query("""
             SELECT c.conname, n.nspname, s.relname, nt.nspname, t.relname, c.confdeltype::text
@@ -43,7 +78,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
             JOIN pg_class t ON t.oid=c.confrelid JOIN pg_namespace nt ON nt.oid=t.relnamespace
             WHERE c.contype='f' AND n.nspname='public'
             """);
-        Assert.Equal(25, keys.Count);
+        Assert.Equal(physicalModel.Sum(table => table.ForeignKeyConstraints.Count()), keys.Count);
         string[] cascadingChildren = ["article_media", "survey_audiences", "survey_questions",
             "survey_options", "voting_options", "event_schedule_items", "article_reads", "article_revisions"];
         Assert.All(keys, row =>

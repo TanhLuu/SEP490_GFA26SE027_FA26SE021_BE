@@ -18,8 +18,16 @@ public sealed class EngagementSignalReader(B2BNetworkingDbContext db) : IEngagem
             ["B2B_CONNECTIONS_MADE"] = await EngagementSignalQueries.AcceptedConnections(db.Connections.AsNoTracking(),
                 db.ConnectionContexts.AsNoTracking(), request.Tenant, request.Company, request.Start, request.End).CountAsync(ct)
         };
+        var name = await db.Companies.AsNoTracking().Where(x => x.CompanyId == request.Company)
+            .Select(x => x.DisplayName).SingleOrDefaultAsync(ct);
+        var industries = await db.Industries.AsNoTracking().Where(x => x.CompanyId == request.Company)
+            .Select(x => x.IndustryName).Distinct().OrderBy(x => x).Take(20).ToArrayAsync(ct);
+        var activeSellPosts = await db.BusinessNeeds.AsNoTracking().CountAsync(x => x.CompanyId == request.Company
+            && x.NeedType == "SELL" && x.Status == "ACTIVE" && (x.ExpiresAt == null || x.ExpiresAt > captured)
+            && x.Scopes.Any(s => s.TenantId == request.Tenant), ct);
         await tx.CommitAsync(ct);
         // Membership benefits are authoritative in Company, never inferred from a zero count here.
-        return new(request.Tenant, request.Company, request.Start, request.End, captured, signals);
+        return new(request.Tenant, request.Company, request.Start, request.End, captured, signals,
+            Context: new(name, industries, activeSellPosts));
     }
 }

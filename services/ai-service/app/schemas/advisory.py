@@ -70,3 +70,4 @@ class EngagementResult:
     context_fingerprint: str
     retrieved_chunk_count: int
     duplicate: bool
+    assessment: dict | None = field(default=None, repr=False)

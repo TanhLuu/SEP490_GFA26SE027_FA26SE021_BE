@@ -35,7 +35,7 @@ public sealed class SubscriptionInvoiceSynchronization(PlatformTenantDbContext d
         if (term.Status == TenantSubscriptionStatus.CANCELLED) { await tx.CommitAsync(ct); return; }
         if (term.Status != TenantSubscriptionStatus.PENDING_PAYMENT || term.BillingInvoiceId is not null)
             throw new ConflictException("A paid or active term cannot be cancelled by an unpaid invoice.");
-        term.CancelAtEnd(clock.GetUtcNow());
+        term.CancelUnpaidPurchase(clock.GetUtcNow());
         if (term.Operation == SubscriptionOperation.INITIAL)
         {
             var registration = await db.AssociationRegistrations.SingleOrDefaultAsync(a => a.ApprovedTenantId == tenantId, ct);

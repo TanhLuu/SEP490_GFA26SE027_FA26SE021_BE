@@ -92,13 +92,16 @@ internal sealed class PostgresRaceGate(string match = "FOR UPDATE") : DbCommandI
         var ready = _ready;
         if (ready is not null && command.CommandText.Replace("\"", "").Contains(match, StringComparison.Ordinal))
         {
-            var arrival = Interlocked.Increment(ref _arrivals);
-            if (arrival <= 2)
+            int arrival;
+            // One rendezvous per Arm: later locks in the same paid-registration operation are not new racers.
+            lock (_connections)
             {
-                lock (_connections) _connections.Add(eventData.ConnectionId);
-                if (arrival == 2) ready.TrySetResult();
-                await ready.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
+                if (_arrivals >= 2) return result;
+                arrival = ++_arrivals;
+                _connections.Add(eventData.ConnectionId);
             }
+            if (arrival == 2) ready.TrySetResult();
+            await ready.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
         }
         return result;
     }

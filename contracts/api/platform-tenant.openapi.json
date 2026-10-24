@@ -3909,7 +3909,8 @@
             }
           }
         },
-        "x-authorization-policy": "TenantScopedOperator"
+        "x-authorization-policy": "TenantScopedOperator",
+        "description": "Requires a renewal-preview confirmation. Server resolves and locks the same plan, reselects its current sale configuration and compares expectedPlanVersionId/expectedSubscriptionId. Stale/different IDs return 409 without creating an invoice or term. Stopped/unavailable plans return 400 SUBSCRIPTION_RENEWAL_UNAVAILABLE. A paid renewal keeps its scheduled start at the current term end; completed terms renew from registration time."
       }
     },
     "/api/tenants/{tenantId}/subscriptions/change-plan": {
@@ -4019,7 +4020,8 @@
             }
           }
         },
-        "x-authorization-policy": "TenantScopedOperator"
+        "x-authorization-policy": "TenantScopedOperator",
+        "description": "Requires explicit consent. Retains the current plan until verified payment; then atomically ends it and starts a full new cycle. Renewal scheduling is unchanged."
       }
     },
     "/api/tenants/{tenantId}/subscriptions/{subscriptionId}/cancel": {
@@ -4047,25 +4049,6 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CancelSubscriptionRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CancelSubscriptionRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/CancelSubscriptionRequest"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "OK",
@@ -4128,7 +4111,7 @@
             }
           },
           "409": {
-            "description": "Lifecycle or concurrency conflict",
+            "description": "Only unpaid purchases can be cancelled; paid terms keep their purchased period.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4138,7 +4121,8 @@
             }
           }
         },
-        "x-authorization-policy": "TenantScopedOperator"
+        "x-authorization-policy": "TenantScopedOperator",
+        "description": "Cancels only an unpaid purchase, after Billing closes its invoice/provider link. Paid/current/scheduled paid terms return 409 and retain their purchased expiry. No request body, automatic renewal or end-of-term cancellation."
       }
     },
     "/api/tenants/{tenantId}/support-requests": {
@@ -6157,6 +6141,218 @@
         },
         "x-authorization-policy": "TenantScopedOperator"
       }
+    },
+    "/api/tenants/{tenantId}/subscriptions/{subscriptionId}/activate-now": {
+      "post": {
+        "tags": [
+          "TenantSubscriptions"
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "subscriptionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateSubscriptionNowRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateSubscriptionNowRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateSubscriptionNowRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or tenant scope denied",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or inaccessible",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lifecycle or concurrency conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "x-authorization-policy": "TenantScopedOperator",
+        "description": "Activates an already-paid CHANGE_PLAN after explicit consent. Does not issue an invoice, charge again, refund or prorate. Replays preserve the activation dates."
+      }
+    },
+    "/api/tenants/{tenantId}/subscriptions/renewal-preview": {
+      "get": {
+        "tags": [
+          "TenantSubscriptions"
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionRenewalPreviewResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionRenewalPreviewResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionRenewalPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or tenant scope denied",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or inaccessible",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lifecycle or concurrency conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "x-authorization-policy": "TenantScopedOperator",
+        "description": "Requires subscription-manage permission. Read-only preview of renewal for the current or latest paid completed plan. Server selects the highest currently sellable version of the same ACTIVE plan, never a future or stopped version. Returns previous/new price, benefits and proposed dates; creates no term/invoice. Unavailable plan returns 400 SUBSCRIPTION_RENEWAL_UNAVAILABLE."
+      }
     }
   },
   "components": {
@@ -6463,18 +6659,6 @@
         ],
         "type": "string"
       },
-      "CancelSubscriptionRequest": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string"
-          },
-          "effectiveMode": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
-      },
       "CatalogStatus": {
         "enum": [
           "ACTIVE",
@@ -6488,6 +6672,11 @@
           "targetPlanVersionId": {
             "type": "string",
             "format": "uuid"
+          },
+          "acceptRemainingTimeLoss": {
+            "type": "boolean",
+            "default": false,
+            "description": "Must be true after the association confirms that remaining time of the current plan is forfeited without refund or carry-over."
           }
         },
         "additionalProperties": false
@@ -7107,10 +7296,20 @@
       },
       "RenewSubscriptionRequest": {
         "type": "object",
+        "required": [
+          "expectedPlanVersionId",
+          "expectedSubscriptionId"
+        ],
         "properties": {
-          "targetPlanVersionId": {
+          "expectedPlanVersionId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "description": "Version returned by renewal-preview; comparison only, never a plan selection."
+          },
+          "expectedSubscriptionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Paid current/completed subscription returned by renewal-preview."
           }
         },
         "additionalProperties": false
@@ -7244,9 +7443,6 @@
           "operation": {
             "$ref": "#/components/schemas/SubscriptionOperation"
           },
-          "cancelAtPeriodEnd": {
-            "type": "boolean"
-          },
           "cancelledAt": {
             "type": "string",
             "format": "date-time",
@@ -7257,6 +7453,10 @@
           },
           "tenantOperational": {
             "type": "boolean"
+          },
+          "activatesImmediatelyOnPayment": {
+            "type": "boolean",
+            "description": "Pending change starts a full cycle on verified payment; legacy scheduled terms remain false."
           }
         },
         "additionalProperties": false
@@ -8287,6 +8487,50 @@
           },
           "total": {
             "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ActivateSubscriptionNowRequest": {
+        "type": "object",
+        "properties": {
+          "acceptRemainingTimeLoss": {
+            "type": "boolean",
+            "default": false,
+            "description": "Must be true after the association confirms that remaining time of the current plan is forfeited without refund or carry-over."
+          }
+        },
+        "additionalProperties": false
+      },
+      "SubscriptionRenewalPreviewResponse": {
+        "type": "object",
+        "properties": {
+          "subscriptionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "currentConfiguration": {
+            "$ref": "#/components/schemas/PlanVersionResponse"
+          },
+          "renewalConfiguration": {
+            "$ref": "#/components/schemas/PlanVersionResponse"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "priceChanged": {
+            "type": "boolean"
+          },
+          "benefitsChanged": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false

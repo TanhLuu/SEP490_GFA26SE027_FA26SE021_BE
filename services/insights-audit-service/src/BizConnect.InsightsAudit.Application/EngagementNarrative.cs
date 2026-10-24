@@ -5,13 +5,8 @@ using BizConnect.InsightsAudit.Domain.Entities;
 namespace BizConnect.InsightsAudit.Application;
 
 public sealed record EngagementNarrativeView(Guid AnalysisId, string EngagementLevel, string RationaleText, bool Duplicate,
-    string Source = "AI");
+    string Source = "AI", MemberAssessment? Assessment = null, MemberAssessmentFacts? Facts = null);
 public sealed record EngagementNarrativePreparation(string InteractionSummaryJson, string SubjectVersion, string ExpectedLevel);
-/// <summary>The stored activity result shown to administrators; explanations describe exactly this result.</summary>
-public interface IEngagementRiskSnapshot
-{
-    Task<EngagementRiskProjection?> CurrentAsync(Guid tenant, Guid company, CancellationToken ct);
-}
 public interface IEngagementNarrative
 {
     Task<EngagementNarrativeView> AnalyzeAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct);
@@ -20,12 +15,12 @@ public interface IEngagementNarrative
 }
 public sealed record EngagementNarrativeJobView(Guid JobId, Guid TenantId, Guid CompanyId, string Status,
     DateTimeOffset RequestedAt, DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt,
-    int RetryAfterSeconds, EngagementNarrativeView? Result, string? ErrorCode);
+    int RetryAfterSeconds, EngagementNarrativeView? Result, string? ErrorCode, bool RequiresFinancialRead = false);
 public sealed record QueueEngagementNarrative(Guid TenantId, Guid CompanyId, Guid ClientRequestId) : IRequest<EngagementNarrativeJobView>;
 public sealed record GetEngagementNarrativeJob(Guid TenantId, Guid JobId) : IRequest<EngagementNarrativeJobView>;
 public interface IEngagementNarrativeJobs
 {
-    Task<EngagementNarrativeJobView> QueueAsync(Guid tenant, Guid company, Guid actor, Guid requestId, CancellationToken ct);
+    Task<EngagementNarrativeJobView> QueueAsync(Guid tenant, Guid company, Guid actor, Guid requestId, CancellationToken ct, EngagementNarrativePreparation? preparation = null);
     Task<EngagementNarrativeJobView?> GetAsync(Guid tenant, Guid actor, Guid jobId, CancellationToken ct);
     Task<EngagementNarrativeJob?> ClaimAsync(Guid leaseToken, CancellationToken ct);
     Task<bool> RenewAsync(Guid jobId, Guid leaseToken, CancellationToken ct);
@@ -42,14 +37,17 @@ public sealed class EngagementNarrativeWakeup
     public void Notify() => Interlocked.Exchange(ref signal, New()).TrySetResult();
 }
 public sealed class EngagementNarrativeJobHandler(ICurrentActor actor, IEngagementNarrativeJobs jobs, IInsightsPackagePolicy policy,
-    EngagementNarrativeWakeup? wakeup = null)
+    EngagementNarrativeWakeup? wakeup = null, IEngagementAssessmentFacts? facts = null)
     : IRequestHandler<QueueEngagementNarrative, EngagementNarrativeJobView>, IRequestHandler<GetEngagementNarrativeJob, EngagementNarrativeJobView>
 {
     public async Task<EngagementNarrativeJobView> Handle(QueueEngagementNarrative request, CancellationToken ct)
     {
         var account = ReportingService.RequireAuthorization(actor, request.TenantId, "INSIGHTS_REPORT_READ");
         ReportingRules.Require(request.TenantId != Guid.Empty && request.CompanyId != Guid.Empty && request.ClientRequestId != Guid.Empty, "INVALID_SUBJECT");
-        var job = await jobs.QueueAsync(request.TenantId, request.CompanyId, account, request.ClientRequestId, ct);
+        var financial = actor.Permissions.Contains("INSIGHTS_FINANCIAL_READ");
+        var snapshot = facts is null ? null : await facts.ReadAsync(request.TenantId, request.CompanyId, financial, request.ClientRequestId, ct);
+        var preparation = snapshot is null ? null : MemberAssessmentContract.Prepare(snapshot);
+        var job = await jobs.QueueAsync(request.TenantId, request.CompanyId, account, request.ClientRequestId, ct, preparation);
         if (job.Status == "QUEUED") wakeup?.Notify();
         return await ProtectResultAsync(job, ct);
     }
@@ -61,6 +59,7 @@ public sealed class EngagementNarrativeJobHandler(ICurrentActor actor, IEngageme
     }
     private async Task<EngagementNarrativeJobView> ProtectResultAsync(EngagementNarrativeJobView job, CancellationToken ct)
     {
+        ReportingRules.Require(!job.RequiresFinancialRead || actor.Permissions.Contains("INSIGHTS_FINANCIAL_READ"), "FORBIDDEN", 403);
         // Queued status is local and fast. A completed result must still be covered by the current subscription.
         if (job.Status == "SUCCEEDED")
         {
@@ -86,37 +85,13 @@ public sealed class EngagementNarrativeJobRunner(IEngagementNarrativeJobs jobs, 
             await jobs.CompleteAsync(job.JobId, leaseToken, result, null, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (InsightsFailure error) { await FailAsync(job, leaseToken, prepared, PublicError(error.Code), ct); }
-        catch { await FailAsync(job, leaseToken, prepared, "AI_DEPENDENCY_UNAVAILABLE", ct); }
+        catch (InsightsFailure error) { await FailAsync(job, leaseToken, PublicError(error.Code), ct); }
+        catch { await FailAsync(job, leaseToken, "AI_DEPENDENCY_UNAVAILABLE", ct); }
     }
 
-    /// <summary>
-    /// When the model failed to write an acceptable explanation, the administrator still gets one: the scoring summary
-    /// behind the score on screen (always Vietnamese and exact), marked as rule-based. Package, quota and data
-    /// refusals are reported as errors, never replaced.
-    /// </summary>
-    private async Task FailAsync(EngagementNarrativeJob job, Guid leaseToken, EngagementNarrativePreparation? prepared, string code, CancellationToken ct)
-    {
-        var fallback = code is "AI_ENGAGEMENT_INVALID_RESPONSE" or "AI_PROVIDER_INVALID_RESPONSE" or "AI_PROVIDER_TIMEOUT"
-            or "AI_DEPENDENCY_TIMEOUT" or "AI_PROVIDER_UNAVAILABLE" or "AI_DEPENDENCY_UNAVAILABLE" or "AI_PROVIDER_REJECTED"
-            or "AI_MODEL_NOT_CONFIGURED" or "AI_CONTRACT_INVALID"
-            ? RuleRationale(job, prepared) : null;
-        await jobs.CompleteAsync(job.JobId, leaseToken, fallback, fallback is null ? code : null, ct);
-    }
-
-    private static EngagementNarrativeView? RuleRationale(EngagementNarrativeJob job, EngagementNarrativePreparation? prepared)
-    {
-        if (prepared is null) return null;
-        try
-        {
-            using var summary = System.Text.Json.JsonDocument.Parse(prepared.InteractionSummaryJson);
-            var evidence = summary.RootElement.TryGetProperty("evidence", out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String
-                ? value.GetString() : null;
-            return string.IsNullOrWhiteSpace(evidence) ? null
-                : new EngagementNarrativeView(job.JobId, prepared.ExpectedLevel, evidence.Trim(), false, "RULES");
-        }
-        catch (System.Text.Json.JsonException) { return null; }
-    }
+    // A provider failure must never turn fixed scoring text into an AI recommendation.
+    private Task FailAsync(EngagementNarrativeJob job, Guid leaseToken, string code, CancellationToken ct)
+        => jobs.CompleteAsync(job.JobId, leaseToken, null, code, ct);
 
     // No exception messages, raw downstream responses or provider details enter the status endpoint.
     private static string PublicError(string code) => code switch

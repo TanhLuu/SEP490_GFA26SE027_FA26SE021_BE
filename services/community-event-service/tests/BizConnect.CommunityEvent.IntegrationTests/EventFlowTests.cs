@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Hosting;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -9,7 +11,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using MediatR;
 using BizConnect.CommunityEvent.Application.Events.Commands.HandleEventFeeInvoiceCreated;
@@ -72,9 +73,20 @@ public sealed class EventFlowTests
         h.EventBoundary.MemberActive = true;
         var r = await Read<EventRegistrationDto>(await Register(h, owner, e)); Assert.Equal(h.EventBoundary.Membership, r.MembershipId);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(Route(h), Config(visibility: "TARGETED"))).StatusCode);
-        await using var production = new ContentTestHost(); using var prodAdmin = await production.InitializeAsync(); using var prodOwner = production.Client("BUSINESS_OWNER");
+        await using var production = new ContentTestHost();
+        production.IntegrationConfigure = builder => builder.ConfigureServices(services =>
+            services.AddHttpClient<BizConnect.CommunityEvent.API.Integration.CompanyMembershipClient>()
+                .ConfigurePrimaryHttpMessageHandler(() => new UnavailableCompany()));
+        using var prodAdmin = await production.InitializeAsync(); using var prodOwner = production.Client("BUSINESS_OWNER");
         var free = await Open(production, prodAdmin);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await Register(production, prodOwner, free)).StatusCode);
+    }
+
+    // A deterministic upstream outage, independent of whether Company happens to be running locally.
+    private sealed class UnavailableCompany : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
     }
 
 }

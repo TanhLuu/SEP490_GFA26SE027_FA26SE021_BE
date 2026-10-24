@@ -1,13 +1,12 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
 using System.Text.Json;
 using BizConnect.InsightsAudit.Application;
 using BizConnect.InsightsAudit.Domain;
 
 namespace BizConnect.InsightsAudit.Infrastructure.Integration;
 
-public sealed class AiEngagementNarrative(HttpClient http, OwnerProjectionSync owners, IEngagementRiskSnapshot risks) : IEngagementNarrative
+public sealed class AiEngagementNarrative(HttpClient http, OwnerProjectionSync owners, IEngagementAssessmentFacts facts) : IEngagementNarrative
 {
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
     public async Task<EngagementNarrativeView> AnalyzeAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct)
@@ -15,18 +14,7 @@ public sealed class AiEngagementNarrative(HttpClient http, OwnerProjectionSync o
 
     public async Task<EngagementNarrativePreparation> PrepareAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct)
     {
-        // Explain the stored result the administrator is looking at, never a fresh recalculation: a policy change
-        // since the last run would otherwise make the explanation quote a score that is not on the screen.
-        var risk = await risks.CurrentAsync(tenant, company, ct);
-        ReportingRules.Require(risk is { Score: not null } && risk.RiskLevel is "LOW" or "MEDIUM" or "HIGH", "ENGAGEMENT_DATA_INSUFFICIENT", 422);
-        var level = risk!.RiskLevel switch { "LOW" => "HIGH", "MEDIUM" => "MEDIUM", _ => "LOW" };
-        var summary = JsonSerializer.Serialize(new { company_id = company, membership_id = risk.MembershipId,
-            activity_score = risk.Score, activity_level = level,
-            earned_points = Math.Round(risk.Score!.Value * risk.AvailablePoints / 100m, 2), applicable_points = risk.AvailablePoints,
-            window_days = risk.WindowDays, evidence = risk.ExplanationSummary,
-            contributions = risk.ContributionsJson is null ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(risk.ContributionsJson) });
-        ReportingRules.Require(System.Text.Encoding.UTF8.GetByteCount(summary) <= 16384, "AI_CONTRACT_INVALID", 503);
-        return new(summary, Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(summary))).ToLowerInvariant(), level);
+        return MemberAssessmentContract.Prepare(await facts.ReadAsync(tenant, company, false, requestId, ct));
     }
 
     public async Task<EngagementNarrativeView> AnalyzePreparedAsync(Guid tenant, Guid company, Guid requestId, EngagementNarrativePreparation preparation, CancellationToken ct)
@@ -34,7 +22,7 @@ public sealed class AiEngagementNarrative(HttpClient http, OwnerProjectionSync o
         var body = new { tenant_id = tenant, retrieval_query = "association company membership",
             external_source_ids = new[] { company.ToString("D"), tenant.ToString("D") },
             source_types = new[] { "ASSOCIATION_PROFILE", "COMPANY_PUBLIC_PROFILE" }, top_k = 5,
-            subject_type = "COMPANY", external_subject_id = company.ToString("D"),
+            subject_type = "MEMBERSHIP_ASSESSMENT", external_subject_id = company.ToString("D"),
             subject_version = preparation.SubjectVersion,
             interaction_summary = preparation.InteractionSummaryJson };
         using var request = new HttpRequestMessage(HttpMethod.Post, owners.Destination("ai-service", "internal/ai/engagement/analyze"));
@@ -65,8 +53,11 @@ public sealed class AiEngagementNarrative(HttpClient http, OwnerProjectionSync o
             var result = JsonSerializer.Deserialize<EngagementNarrativeView>(buffer.ToArray(), Json);
             ReportingRules.Require(result is not null && result.AnalysisId != Guid.Empty && result.EngagementLevel is "LOW" or "MEDIUM" or "HIGH" or "UNKNOWN"
                 && !string.IsNullOrWhiteSpace(result.RationaleText) && result.RationaleText.Length <= 8000, "AI_CONTRACT_INVALID", 503);
-            ReportingRules.Require(result!.EngagementLevel == preparation.ExpectedLevel, "AI_ENGAGEMENT_INVALID_RESPONSE", 502);
-            return result!;
+            ReportingRules.Require(result!.Assessment is not null,"AI_ENGAGEMENT_INVALID_RESPONSE",502);
+            var evidence=MemberAssessmentContract.Facts(preparation);
+            ReportingRules.Require(evidence.TenantId==tenant && evidence.CompanyId==company,"AI_SCOPE_MISMATCH",503);
+            MemberAssessmentContract.Validate(result.Assessment!,evidence);
+            return result with { EngagementLevel="UNKNOWN", RationaleText=string.Join("\n",result.Assessment!.SuggestedActions), Facts=evidence };
         }
         catch (HttpRequestException) { throw new InsightsFailure(503, "AI_DEPENDENCY_UNAVAILABLE"); }
         catch (IOException) { throw new InsightsFailure(503, "AI_DEPENDENCY_UNAVAILABLE"); }

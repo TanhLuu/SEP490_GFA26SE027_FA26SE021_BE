@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import CHAR, CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.dialects.postgresql import JSONB
 
 from app.db.base import Base, utc_now
 
@@ -52,6 +53,7 @@ class AiEngagementAnalysis(Base):
         CheckConstraint("engagement_level IN ('LOW','MEDIUM','HIGH','UNKNOWN')", name="ck_ai_engagement_analyses_level"),
         CheckConstraint("rationale_text ~ '[^[:space:]]' AND char_length(rationale_text) <= 8000", name="ck_ai_engagement_analyses_text"),
         CheckConstraint("(risk_probability IS NULL AND ml_model_version IS NULL AND (ml_status IS NULL OR ml_status IN ('RULES_ONLY','MODEL_UNAVAILABLE','INSUFFICIENT_DATA'))) OR (risk_probability IS NOT NULL AND risk_probability BETWEEN 0 AND 1 AND ml_model_version IS NOT NULL AND btrim(ml_model_version) <> '' AND ml_status IN ('PREDICTED','DEMO_PREDICTED'))", name="ck_ai_engagement_analyses_ml"),
+        CheckConstraint("assessment_json IS NULL OR (jsonb_typeof(assessment_json) = 'object' AND octet_length(assessment_json::text) <= 16384)", name="ck_ai_engagement_assessment"),
     )
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
     tenant_id: Mapped[UUID] = mapped_column(Uuid)
@@ -80,3 +82,4 @@ class AiEngagementAnalysis(Base):
     risk_probability: Mapped[Decimal | None] = mapped_column(Numeric(9, 8))
     ml_model_version: Mapped[str | None] = mapped_column(String(128))
     ml_status: Mapped[str | None] = mapped_column(String(32))
+    assessment_json: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))

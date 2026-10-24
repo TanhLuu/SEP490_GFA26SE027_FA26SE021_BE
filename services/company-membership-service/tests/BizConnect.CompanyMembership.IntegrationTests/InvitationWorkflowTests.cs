@@ -19,8 +19,8 @@ public sealed class InvitationWorkflowTests(PostgreSqlFixture fixture)
     private static string Business(MembershipScenario s) => "/api/companies/" + s.Company.CompanyId + "/membership-invitations";
     private static async Task<MembershipScenario> Arrange(TestDatabase database, BusinessApi api)
     { var scenario = new MembershipScenario(); await scenario.SeedAsync(database, api); return scenario; }
-    private static Task<MembershipInvitationView> Invite(BusinessApi api, MembershipScenario s, Guid? package = null, DateTimeOffset? expiry = null) =>
-        api.PostAsync<MembershipInvitationView>(Association(s), new { companyId = s.Company.CompanyId, proposedPackageId = package, expiresAt = expiry }, s.Admin, HttpStatusCode.Created);
+    private static Task<MembershipInvitationView> Invite(BusinessApi api, MembershipScenario s, DateTimeOffset? expiry = null) =>
+        api.PostAsync<MembershipInvitationView>(Association(s), new { companyId = s.Company.CompanyId, expiresAt = expiry }, s.Admin, HttpStatusCode.Created);
 
     // Assertion step composed by a named risk workflow; not independently discovered.
     public async Task AcceptanceCreatesLinkedJoinRequestUsingSaApprovedDossier()
@@ -43,14 +43,12 @@ public sealed class InvitationWorkflowTests(PostgreSqlFixture fixture)
     public async Task CreationAndAcceptance_ValidateCompanyPackageAndExpiry_WithoutDefaultOrDuplicatePolicy()
     {
         await using var database = await fixture.CreateDatabaseAsync(); await using var api = new BusinessApi(database);
-        var s = await Arrange(database, api); var package = await s.PackageAsync(api); var foreign = await s.PackageAsync(api, otherTenant: true);
+        var s = await Arrange(database, api);
         await api.SendAsync(HttpMethod.Post, Association(s), new { companyId = Guid.NewGuid() }, s.Admin, HttpStatusCode.NotFound);
         await api.SendAsync(HttpMethod.Post, Association(s), new { companyId = Guid.Empty }, s.Admin, HttpStatusCode.BadRequest);
-        await api.SendAsync(HttpMethod.Post, Association(s), new { companyId = s.Company.CompanyId, proposedPackageId = foreign.PackageId }, s.Admin, HttpStatusCode.NotFound);
+        await api.SendAsync(HttpMethod.Post, Association(s), new { companyId = s.Company.CompanyId, proposedPackageId = Guid.NewGuid() }, s.Admin, HttpStatusCode.BadRequest);
         await api.SendAsync(HttpMethod.Post, Association(s), new { companyId = s.Company.CompanyId, expiresAt = DateTimeOffset.UtcNow.AddMinutes(-1) }, s.Admin, HttpStatusCode.BadRequest);
-        var packageInvitation = await Invite(api, s, package.PackageId);
-        await api.PostAsync<MembershipPackage>(s.Catalog + "/membership-packages/" + package.PackageId + "/deactivate", new { }, s.Admin);
-        await api.SendAsync(HttpMethod.Post, Association(s), new { companyId = s.Company.CompanyId, proposedPackageId = package.PackageId }, s.Admin, HttpStatusCode.Conflict);
+        var packageInvitation = await Invite(api, s);
         foreach (var status in Enum.GetValues<CompanyStatus>().Where(x => x != CompanyStatus.ACTIVE))
         {
             await using var db = database.OpenContext();
@@ -62,7 +60,7 @@ public sealed class InvitationWorkflowTests(PostgreSqlFixture fixture)
         { var company = await db.Companies.SingleAsync(x => x.CompanyId == s.Company.CompanyId); company.Status = CompanyStatus.ACTIVE; await db.SaveChangesAsync(); }
         var recommended = await api.PostAsync<InvitationAcceptanceView>(Business(s) + "/" + packageInvitation.Invitation.InvitationId + "/accept", new { }, s.Owner);
         var first = await Invite(api, s); var second = await Invite(api, s, expiry: DateTimeOffset.UtcNow.AddHours(1));
-        Assert.Null(first.Invitation.ProposedPackageId); Assert.Null(first.Invitation.ExpiresAt);
+        Assert.Null(typeof(MembershipInvitation).GetProperty("ProposedPackageId")); Assert.Null(first.Invitation.ExpiresAt);
         Assert.NotNull(second.Invitation.ExpiresAt); Assert.NotEqual(first.Invitation.InvitationId, second.Invitation.InvitationId);
         await api.SendAsync(HttpMethod.Post, Business(s) + "/" + first.Invitation.InvitationId + "/accept", new { }, s.Owner, HttpStatusCode.Conflict);
         await using var verify = database.OpenContext();

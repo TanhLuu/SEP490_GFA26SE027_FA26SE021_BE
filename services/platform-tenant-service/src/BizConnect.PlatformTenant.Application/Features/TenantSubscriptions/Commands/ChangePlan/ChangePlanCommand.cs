@@ -8,4 +8,5 @@ namespace BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Com
 public sealed record ChangePlanCommand(
     Guid TenantId,
     Guid TargetPlanVersionId,
-    SubscriptionOperation Operation) : ICommand<SubscriptionChangeResponse>;
+    SubscriptionOperation Operation,
+    bool AcceptRemainingTimeLoss = false) : ICommand<SubscriptionChangeResponse>;

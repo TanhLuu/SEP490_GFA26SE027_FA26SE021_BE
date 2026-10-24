@@ -7,5 +7,5 @@ public sealed class ChangePlanCommandHandler(SubscriptionService service)
     : IRequestHandler<ChangePlanCommand, SubscriptionChangeResponse>
 {
     public Task<SubscriptionChangeResponse> Handle(ChangePlanCommand request, CancellationToken cancellationToken) =>
-        service.CreateNextAsync(request.TenantId, request.TargetPlanVersionId, request.Operation, cancellationToken);
+        service.CreateNextAsync(request.TenantId, request.TargetPlanVersionId, request.Operation, cancellationToken, request.AcceptRemainingTimeLoss);
 }

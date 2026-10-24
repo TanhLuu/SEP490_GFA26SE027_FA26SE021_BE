@@ -43,15 +43,14 @@ public sealed class MembershipDisplayTests
         Assert.Equal("Legal identity", result.Items[0].CompanyName); Assert.Single(store.Queries);
     }
     [Fact]
-    public async Task Invitation_keeps_envelope_and_effective_status_and_adds_package_name()
+    public async Task Invitation_keeps_envelope_effective_status_and_company_name_without_package_lookup()
     {
         var company = new Company { CompanyId = Guid.NewGuid(), DisplayName = "An Viet" };
-        var package = new MembershipPackage { PackageId = Guid.NewGuid(), Name = "Partner" };
-        var invitation = new MembershipInvitation { CompanyId = company.CompanyId, ProposedPackageId = package.PackageId };
-        var store = new NameStore(); store.Rows.AddRange([company, package]);
+        var invitation = new MembershipInvitation { CompanyId = company.CompanyId };
+        var store = new NameStore(); store.Rows.Add(company);
         var result = (await new MembershipDisplayReader(store).InvitationsAsync(new([new(invitation, MembershipInvitationStatus.EXPIRED)], 1, 20, 1), default)).Items[0];
         Assert.Same(invitation, result.Invitation); Assert.Equal(MembershipInvitationStatus.EXPIRED, result.EffectiveStatus);
-        Assert.Equal("An Viet", result.CompanyName); Assert.Equal("Partner", result.ProposedPackageName);
+        Assert.Equal("An Viet", result.CompanyName); Assert.DoesNotContain(typeof(MembershipPackage),store.Queries);
     }
     private sealed class NameStore : ICompanyStore
     {

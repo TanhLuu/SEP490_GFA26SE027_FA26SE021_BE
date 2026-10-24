@@ -33,8 +33,6 @@ public sealed class TenantSubscription
 
     public SubscriptionOperation Operation { get; private set; }
 
-    public bool CancelAtPeriodEnd { get; private set; }
-
     public DateTimeOffset? CancelledAt { get; private set; }
 
     public Tenant Tenant { get; private set; } = null!;
@@ -91,16 +89,17 @@ public sealed class TenantSubscription
                 "The subscription is already associated with a different billing invoice.");
         }
 
+        // Verified money already bound to this exact invoice is an acknowledgement, never a reactivation.
+        if (BillingInvoiceId == invoiceId)
+        {
+            return false;
+        }
+
         if (Status is not (TenantSubscriptionStatus.PENDING_PAYMENT
             or TenantSubscriptionStatus.ACTIVE))
         {
             throw new DomainValidationException(
                 $"Payment cannot be confirmed while subscription status is {Status}.");
-        }
-
-        if (BillingInvoiceId == invoiceId)
-        {
-            return false;
         }
 
         BillingInvoiceId = invoiceId;
@@ -152,9 +151,9 @@ public sealed class TenantSubscription
         DateTimeOffset startsAt, DateTimeOffset createdAt, SubscriptionOperation operation)
     {
         Guard.Defined(operation, nameof(Operation));
-        if (operation == SubscriptionOperation.INITIAL || startsAt < createdAt || (operation == SubscriptionOperation.CHANGE_PLAN && startsAt == createdAt))
+        if (operation == SubscriptionOperation.INITIAL || startsAt < createdAt)
         {
-            throw new DomainValidationException("A renewal cannot start before creation; a plan change must start after creation.");
+            throw new DomainValidationException("A future subscription cannot start before creation.");
         }
 
         var term = CreateInitial(tenantId, planVersionId, billingPeriod, startsAt);
@@ -183,20 +182,39 @@ public sealed class TenantSubscription
         return true;
     }
 
-    public bool CancelAtEnd(DateTimeOffset now)
+    public bool ActivatePaidReplacement(DateTimeOffset now, BillingPeriod billingPeriod)
     {
-        if (Status == TenantSubscriptionStatus.CANCELLED || CancelAtPeriodEnd) return false;
-        if (Status is not (TenantSubscriptionStatus.ACTIVE or TenantSubscriptionStatus.PENDING_PAYMENT))
-            throw new DomainValidationException("Only active or pending subscriptions can be cancelled.");
-        if (Status == TenantSubscriptionStatus.ACTIVE && now >= EndsAt)
-            throw new DomainValidationException("The subscription period has already ended.");
+        if (Operation is not (SubscriptionOperation.CHANGE_PLAN or SubscriptionOperation.RENEW) || !BillingInvoiceId.HasValue)
+            throw new DomainValidationException("Chỉ áp dụng ngay kỳ đổi gói hoặc gia hạn đã xác nhận thanh toán.");
+        if (Status == TenantSubscriptionStatus.ACTIVE) return false;
+        if (Status != TenantSubscriptionStatus.PENDING_PAYMENT)
+            throw new DomainValidationException("Kỳ đã thanh toán không còn chờ áp dụng.");
+        StartsAt = now.ToUniversalTime();
+        EndsAt = CalculateEndsAt(StartsAt, billingPeriod);
+        Status = TenantSubscriptionStatus.ACTIVE;
+        UpdatedAt = StartsAt;
+        Version++;
+        return true;
+    }
 
-        if (Status == TenantSubscriptionStatus.PENDING_PAYMENT)
-        {
-            Status = TenantSubscriptionStatus.CANCELLED;
-            CancelledAt = now.ToUniversalTime();
-        }
-        else CancelAtPeriodEnd = true;
+    public void EndForReplacement(DateTimeOffset now)
+    {
+        if (!IsCurrentAt(now))
+            throw new DomainValidationException("Chỉ kết thúc sớm gói đang có hiệu lực.");
+        // Preserve the purchased period and invoice; cancellation time records the actual early end.
+        Status = TenantSubscriptionStatus.CANCELLED;
+        CancelledAt = now.ToUniversalTime();
+        UpdatedAt = CancelledAt.Value;
+        Version++;
+    }
+
+    public bool CancelUnpaidPurchase(DateTimeOffset now)
+    {
+        if (Status == TenantSubscriptionStatus.CANCELLED && !BillingInvoiceId.HasValue) return false;
+        if (Status != TenantSubscriptionStatus.PENDING_PAYMENT || BillingInvoiceId.HasValue)
+            throw new DomainValidationException("Chỉ hủy yêu cầu mua gói chưa xác nhận thanh toán.");
+        Status = TenantSubscriptionStatus.CANCELLED;
+        CancelledAt = now.ToUniversalTime();
         UpdatedAt = now.ToUniversalTime();
         Version++;
         return true;
@@ -209,8 +227,7 @@ public sealed class TenantSubscription
             && (Status != TenantSubscriptionStatus.PENDING_PAYMENT || Operation == SubscriptionOperation.INITIAL)))
             throw new DomainValidationException("The term is not eligible to finish.");
 
-        Status = CancelAtPeriodEnd ? TenantSubscriptionStatus.CANCELLED : TenantSubscriptionStatus.EXPIRED;
-        if (CancelAtPeriodEnd) CancelledAt = EndsAt;
+        Status = TenantSubscriptionStatus.EXPIRED;
         UpdatedAt = now.ToUniversalTime();
         Version++;
         return true;

@@ -1,5 +1,3 @@
-using MediatR;
-using CQRS = BizConnect.PlatformTenant.Application.Features;
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.Tenants;
 using Microsoft.AspNetCore.Authorization;
@@ -10,15 +8,15 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [ApiController]
 [Route("api/tenants/{tenantId:guid}")]
 [Authorize(Policy = AuthorizationPolicies.TenantScopedOperator)]
-public sealed class TenantOperationsController(IMediator mediator) : ControllerBase
+public sealed class TenantOperationsController(ITenantOperationsService service) : ControllerBase
 {
     [HttpGet("entitlements")]
     public async Task<ActionResult<EffectiveEntitlementsResponse>> GetEntitlements(Guid tenantId, CancellationToken cancellationToken) =>
-        Ok(await mediator.Send(new CQRS.TenantOperations.Queries.GetEntitlements.GetEntitlementsQuery(tenantId), cancellationToken));
+        Ok(await service.GetEffectiveFeaturesAsync(tenantId, cancellationToken));
 
     [HttpGet("quotas")]
     public async Task<ActionResult<EffectiveQuotasResponse>> GetQuotas(Guid tenantId, CancellationToken cancellationToken) =>
-        Ok(await mediator.Send(new CQRS.TenantOperations.Queries.GetQuotas.GetQuotasQuery(tenantId), cancellationToken));
+        Ok(await service.GetEffectiveQuotasAsync(tenantId, cancellationToken));
 
     [HttpGet("usage")]
     public async Task<ActionResult<IReadOnlyList<TenantUsageResponse>>> GetUsage(
@@ -27,6 +25,5 @@ public sealed class TenantOperationsController(IMediator mediator) : ControllerB
         [FromQuery] DateTimeOffset? periodStart,
         [FromQuery] DateTimeOffset? periodEnd,
         CancellationToken cancellationToken) =>
-        Ok(await mediator.Send(new CQRS.TenantOperations.Queries.GetUsage.GetUsageQuery(tenantId, quotaId, periodStart, periodEnd), cancellationToken));
-
+        Ok(await service.GetUsageAsync(tenantId, quotaId, periodStart, periodEnd, cancellationToken));
 }

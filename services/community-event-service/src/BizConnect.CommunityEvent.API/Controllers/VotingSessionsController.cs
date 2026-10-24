@@ -30,8 +30,8 @@ public sealed class VotingSessionsController(ISender sender, BizConnect.Communit
         return CreatedAtAction(nameof(Get), new { tenantId, sessionId = result.VotingSessionId }, result);
     }
     [HttpGet]
-    public Task<PageResult<VotingSummary>> List(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20) =>
-        sender.Send(new GetVotingSessionsQuery(tenantId, new PageRequest(page, pageSize)), ct);
+    public Task<PageResult<VotingSummary>> List(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20, string? status = null) =>
+        sender.Send(new GetVotingSessionsQuery(tenantId, new PageRequest(page, pageSize), status), ct);
     [HttpGet("{sessionId:guid}")]
     public Task<VotingDto> Get(Guid tenantId, Guid sessionId, CancellationToken ct) => sender.Send(new GetVotingSessionQuery(tenantId, sessionId), ct);
     [HttpPut("{sessionId:guid}")]

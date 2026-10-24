@@ -66,11 +66,6 @@ public sealed class EngagementController(ISender mediator) : ControllerBase
     [HttpGet("ai-analysis/jobs/{jobId:guid}")]
     public Task<EngagementNarrativeJobView> NarrativeStatus(Guid tenantId, Guid jobId, CancellationToken ct) =>
         mediator.Send(new GetEngagementNarrativeJob(tenantId, jobId), ct);
-    [HttpPost("{companyId:guid}/analyze")]
-    public async Task<IActionResult> Analyze(Guid tenantId,Guid companyId,CancellationToken ct){
-        var correlation=Guid.TryParse(HttpContext.TraceIdentifier,out var parsed)?parsed:Guid.NewGuid();
-        return Ok(new{status=await mediator.Send(new AnalyzeEngagement(tenantId,companyId,correlation),ct)});
-    }
     [HttpGet]
-    public Task<PageResult<BizConnect.InsightsAudit.Domain.Entities.EngagementRiskProjection>> List(Guid tenantId,CancellationToken ct,int page=1,int size=50,string? riskLevel=null)=>mediator.Send(new GetRisks(tenantId,page,size,riskLevel),ct);
+    public Task<EngagementDashboardPage> List(Guid tenantId,CancellationToken ct,int page=1,int size=50)=>mediator.Send(new GetRisks(tenantId,page,size),ct);
 }

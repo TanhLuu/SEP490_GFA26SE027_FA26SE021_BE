@@ -12,9 +12,8 @@ namespace BizConnect.BillingPayment.API.Controllers;
 public sealed class InvoicesController(IMediator mediator) : ControllerBase
 {
     [HttpGet] public Task<BizConnect.BillingPayment.Application.Configuration.Page<InvoiceResultV1>> List([FromQuery] InvoiceQuery query, CancellationToken ct) => mediator.Send(new CQRS.Invoices.Queries.List.ListQuery(query), ct);
+    [HttpGet("overview")] public Task<AssociationBillingOverview> Overview([FromQuery] Guid tenantId, CancellationToken ct) => mediator.Send(new AssociationBillingOverviewQuery(tenantId), ct);
     [HttpGet("{id:guid}")] public Task<InvoiceDetail> Get(Guid id, [FromQuery] Guid? tenantId, CancellationToken ct) => mediator.Send(new CQRS.Invoices.Queries.Get.GetQuery(id, tenantId), ct);
-    [HttpGet("by-source/{sourceType}/{sourceId:guid}")]
-    public Task<InvoiceDetail> BySource(InvoiceSourceType sourceType, Guid sourceId, [FromQuery] Guid? tenantId, CancellationToken ct) => mediator.Send(new CQRS.Invoices.Queries.BySource.BySourceQuery(sourceType, sourceId, tenantId), ct);
     [HttpPost("{id:guid}/issue")] public Task<InvoiceResultV1> Issue(Guid id, [FromQuery] Guid tenantId, InvoiceAction request, CancellationToken ct) =>
         mediator.Send(new CQRS.Invoices.Commands.Issue.IssueCommand(tenantId, id, InvoiceStatus.ISSUED, request), ct);
     [HttpPost("{id:guid}/void")] public Task<InvoiceResultV1> Void(Guid id, [FromQuery] Guid tenantId, InvoiceAction request, CancellationToken ct) =>

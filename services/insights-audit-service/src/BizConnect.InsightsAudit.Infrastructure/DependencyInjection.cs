@@ -20,19 +20,11 @@ public static class DependencyInjection
         services.AddScoped<IReportingStore,ReportingStore>();
         services.AddSingleton<IAuditRefresh,Integration.AuditRefresh>();
         services.AddHttpClient<IInsightsPackagePolicy,Integration.PlatformPackagePolicy>(c=>c.Timeout=TimeSpan.FromSeconds(5)).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false}).RedactLoggedHeaders(["Authorization"]);
-        // Activity scoring uses only supported owner-measured signals; renewal is reported separately.
-        services.AddHttpClient<IEngagementAnalyzer,Integration.PolicyEngagementAnalyzer>(c=>c.Timeout=TimeSpan.FromSeconds(20)).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false});
-        services.AddScoped<EngagementPolicyStore>();
-        services.AddScoped<IEngagementPolicyStore>(sp=>sp.GetRequiredService<EngagementPolicyStore>());
-        services.AddScoped<IEngagementSignalSources>(sp=>sp.GetRequiredService<EngagementPolicyStore>());
-        services.AddHttpClient<IHighRiskNotifier,Integration.HighRiskNotifier>(c=>c.Timeout=TimeSpan.FromSeconds(10)).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}).RedactLoggedHeaders(["X-Insights-Delivery-Credential"]);
-        services.AddScoped<IEngagementMemberSource,Integration.CompanyEngagementMembers>();
-        services.AddScoped<EngagementRiskRunner>();
+        services.AddScoped<IEngagementTenantMembers,Integration.CompanyEngagementMembers>();
         services.AddScoped<IEngagementNarrativeJobs,EngagementNarrativeJobs>();
         services.AddScoped<EngagementNarrativeJobRunner>();
         services.AddSingleton<EngagementNarrativeWakeup>();
-        services.AddScoped<IEngagementRiskSnapshot, EngagementRiskSnapshot>();
-        services.AddScoped<EngagementAutomation>();
+        services.AddScoped<IEngagementAssessmentFacts, Integration.EngagementAssessmentFacts>();
         services.AddHttpClient<IEngagementNarrative, Integration.AiEngagementNarrative>(c =>
         {
             var seconds = config.GetValue<double>("AiNarrative:TimeoutSeconds", 180);

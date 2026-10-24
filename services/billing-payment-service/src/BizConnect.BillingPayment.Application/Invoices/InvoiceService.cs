@@ -158,14 +158,6 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
         var scope = ReadScope(tenant); var invoice = await store.ByIdAsync(id, scope, ct) ?? throw new BillingException(404, "INVOICE_NOT_FOUND");
         return await Detail(invoice, ct);
     }
-    public async Task<InvoiceDetail> SourceAsync(InvoiceSourceType type, Guid source, Guid? tenant, CancellationToken ct)
-    {
-        var scope = ReadScope(tenant); Require(Enum.IsDefined(type) && source != Guid.Empty, 400, "INVALID_INVOICE_SOURCE");
-        var matches = await store.BySourceAsync(type, source, scope, ct);
-        Require(matches.Count <= 1, 409, "INVOICE_SOURCE_INVARIANT_VIOLATION");
-        if (matches.Count == 0) throw new BillingException(404, "INVOICE_NOT_FOUND");
-        return await Detail(matches[0], ct);
-    }
     public async Task<Page<InvoiceResultV1>> ListAsync(InvoiceQuery query, CancellationToken ct)
     {
         Guid? scope;
@@ -179,7 +171,7 @@ public sealed class InvoiceService(IInvoiceStore store, IBillingActor actor, Bil
                 (query.PayerId is null || query.PayerId == company), 403, "INVOICE_READ_FORBIDDEN");
             scope = query.TenantId;
             query = new InvoiceQuery { TenantId = query.TenantId, SourceType = query.SourceType, SourceId = query.SourceId,
-                PayerType = PayerType.COMPANY, PayerId = company, Status = query.Status, PaidFromDate = query.PaidFromDate,
+                PayerType = PayerType.COMPANY, PayerId = company, Status = query.Status, OverdueOnly = query.OverdueOnly, PaidFromDate = query.PaidFromDate,
                 PaidToDate = query.PaidToDate, Page = query.Page, PageSize = query.PageSize };
         }
         else scope = ReadScope(query.TenantId);

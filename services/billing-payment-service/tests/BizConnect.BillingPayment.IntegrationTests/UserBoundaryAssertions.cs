@@ -37,10 +37,15 @@ public sealed class UserBoundaryAssertions(PostgreSqlFixture fixture)
         Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path)).StatusCode);
         client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",token);
         Assert.Equal(HttpStatusCode.OK,(await client.GetAsync(path)).StatusCode);Assert.Equal(2,handler.Calls);
+        var overview = "/api/billing/invoices/overview?tenantId=" + tenant;
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(overview)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(overview + selector)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/billing/invoices/overview?tenantId=" + BillingApi.TenantB + selector)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync("/api/billing/charge-rules?tenantId="+BillingApi.TenantB+selector)).StatusCode);
         foreach(var role in new[]{"BUSINESS_OWNER","CUSTOM"}) {
             handler.Role=role=="CUSTOM"?"CUSTOM_FINANCE":role;handler.Kind=role=="CUSTOM"?"CUSTOM":"SYSTEM";
             Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(path)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(overview + selector)).StatusCode);
         }
         handler.Role="ASSOCIATION_ADMIN";handler.Kind="SYSTEM";handler.Status=HttpStatusCode.Unauthorized;
         Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path)).StatusCode);
@@ -63,8 +68,11 @@ public sealed class UserBoundaryAssertions(PostgreSqlFixture fixture)
                 response.Content.Headers.ContentType=new("application/grpc");response.TrailingHeaders.Add("grpc-status","12");
                 return Task.FromResult(response); // Explicitly exercise the real verifier's REST fallback.
             }
-            Calls++;object payload=request.RequestUri!.AbsolutePath.EndsWith("permissions",StringComparison.Ordinal)
-                ?new{scopeType="TENANT",scopeId=tenant,roles=new[]{new{code=Role,type=Kind}},permissions=Array.Empty<string>(),mfaVerified=true}
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(request.RequestUri!.Query);
+            var scopeType = query.TryGetValue("scopeType", out var type) ? type.ToString() : "PLATFORM";
+            Guid? scopeId = query.TryGetValue("scopeId", out var value) && Guid.TryParse(value, out var selected) ? selected : null;
+            Calls++;object payload=request.RequestUri.AbsolutePath.EndsWith("permissions",StringComparison.Ordinal)
+                ?new{scopeType,scopeId,roles=scopeType == "TENANT" && scopeId == tenant ? new[]{new{code=Role,type=Kind}} : [],permissions=Array.Empty<string>(),mfaVerified=true}
                 :new{accountId=account,status="ACTIVE",emailVerifiedAt=DateTimeOffset.UtcNow};
             return Task.FromResult(new HttpResponseMessage(Status){Content=JsonContent.Create(payload)});
         }

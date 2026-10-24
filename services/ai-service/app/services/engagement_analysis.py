@@ -51,12 +51,15 @@ class EngagementAnalysisService:
     async def _analyze(self, request: EngagementRequest) -> EngagementResult:
         request = validate_request(request, EngagementRequest, ErrorCode.ENGAGEMENT_INVALID_INPUT)
         summary = normalized_text(request.interaction_summary, self.settings.engagement_max_input_chars, self.settings, ErrorCode.ENGAGEMENT_INVALID_INPUT)
-        prompt = PROMPTS["engagement.analysis"]
+        assessment_mode = request.subject_type == "MEMBERSHIP_ASSESSMENT"
+        from app.services.member_assessment import assessment_facts, MemberAssessmentOutputValidator, RESPONSE_SCHEMA
+        facts = assessment_facts(summary) if assessment_mode else None
+        prompt = PROMPTS["member.assessment"] if assessment_mode else PROMPTS["engagement.analysis"]
         try:
             command = GroundedExecutionRequest(**request.model_dump(exclude={"subject_type", "external_subject_id", "subject_version", "interaction_summary", "idempotency_key"}),
                 capability=prompt.key, idempotency_key=scoped_execution_key([request.subject_type, request.external_subject_id], request.idempotency_key),
                 requested_max_output_tokens=self.settings.engagement_max_output_tokens,
-                messages=(Message(role="user", content=data_block("INTERACTION", {
+                messages=(Message(role="user", content=data_block("INTERACTION", facts if assessment_mode else {
                     "subject_type": request.subject_type, "external_subject_id": request.external_subject_id,
                     "subject_version": request.subject_version, "summary": summary})),))
         except ValidationError:
@@ -100,18 +103,22 @@ class EngagementAnalysisService:
 
         async def persist(session, execution_id, content):
             value = json.loads(content)  # Already strictly validated/normalized.
+            rationale = "\n".join(value["suggested_actions"]) if assessment_mode else value["rationale"]
             session.add(model(tenant_id=request.tenant_id, subject_type=request.subject_type,
                 external_subject_id=request.external_subject_id, subject_version=request.subject_version,
                 execution_id=execution_id, idempotency_key=request.idempotency_key, input_fingerprint=fingerprint,
                 request_fingerprint=request_hash, cache_fingerprint=cache_hash,
                 cache_expires_at=utc_now() + timedelta(seconds=self.settings.engagement_cache_seconds) if cache_hash else None,
                 context_fingerprint=grounding.context_fingerprint, retrieved_chunk_count=grounding.retrieved_chunk_count,
-                prompt_key=prompt.key, prompt_version=prompt.version, engagement_level=value["engagement_level"],
-                rationale_text=value["rationale"], rationale_sha256=sha(value["rationale"])))
+                prompt_key=prompt.key, prompt_version=prompt.version, engagement_level="UNKNOWN" if assessment_mode else value["engagement_level"],
+                rationale_text=rationale, rationale_sha256=sha(rationale),
+                assessment_json=value if assessment_mode else None))
 
         try:
             execution = await self.grounded.execution.execute(augmented, grounding=grounding, prompt=prompt,
-                validator=EngagementAnalysisOutputValidator(self.settings.engagement_max_rationale_chars, vietnamese=True), success_writer=persist,
+                validator=(MemberAssessmentOutputValidator(facts, self.settings.engagement_max_rationale_chars) if assessment_mode else
+                    EngagementAnalysisOutputValidator(self.settings.engagement_max_rationale_chars, vietnamese=True)), success_writer=persist,
+                **({'response_schema': RESPONSE_SCHEMA} if assessment_mode else {}),
                 request_identity=request_hash)
         except ExecutionError as failure:
             if failure.code == ErrorCode.IDEMPOTENCY_CONFLICT:
@@ -126,7 +133,7 @@ class EngagementAnalysisService:
     @staticmethod
     def response(row, duplicate):
         return EngagementResult(row.id, row.execution_id, row.engagement_level, row.rationale_text,
-            row.rationale_sha256, row.context_fingerprint, row.retrieved_chunk_count, duplicate)
+            row.rationale_sha256, row.context_fingerprint, row.retrieved_chunk_count, duplicate, getattr(row, 'assessment_json', None))
 
 
 def create_engagement_analysis_service(database: Database, settings: Settings):

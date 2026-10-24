@@ -75,7 +75,8 @@ public sealed class AuditRefreshTests
                 if (request.RequestUri.AbsolutePath.EndsWith("/GetDailySnapshots"))
                 {
                     ((Store)Store).MetricReached.TrySetResult();
-                    if (producer == "platform-tenant-service" && tenant is not null)
+                    // Billing is the last snapshot producer; Platform intentionally has no snapshots.
+                    if (producer == "billing-payment-service" && tenant is not null)
                         ((Store)Store).TenantCycleReached.TrySetResult();
                     return Task.FromResult(RejectMetrics ? Wire.Rpc(code: StatusCode.PermissionDenied)
                         : Wire.Rpc(new GetDailySnapshotsResponse()));
@@ -155,13 +156,15 @@ public sealed class AuditRefreshTests
     }
 
     [Fact]
-    public async Task MetricFailureCannotPreventAuditIngestionDuringOperatorSync()
+    public async Task IamOperatorSyncIngestsAuditWithoutRequestingUnsupportedMetricSnapshots()
     {
         using var setup = new Setup { RejectMetrics = true };
         using var scope = setup.Services.CreateScope();
-        var day = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
-        await Assert.ThrowsAsync<InsightsFailure>(() => scope.ServiceProvider.GetRequiredService<OwnerProjectionSync>()
-            .RunAsync("iam-service", null, day, day.AddDays(1), 1, default));
+        var day = BizConnect.Time.VietnamTime.DayStart(DateTimeOffset.UtcNow);
+        var result = await scope.ServiceProvider.GetRequiredService<OwnerProjectionSync>()
+            .RunAsync("iam-service", null, day, day.AddDays(1), 1, default);
+        Assert.Equal(0,result.Snapshots);Assert.Equal(1,result.Evidence);
+        Assert.False(((Store)setup.Store).MetricReached.Task.IsCompleted);
         Assert.True(((Store)setup.Store).Events.ContainsKey(setup.LoginId));
     }
 
@@ -169,8 +172,10 @@ public sealed class AuditRefreshTests
     public async Task WorkerKeepsIamAuditWhenPlatformAndMetricEndpointsFail()
     {
         using var setup = new Setup(schedule: true) { RejectPlatform = true, RejectMetrics = true };
+        var knownTenant = new ConfigurationBuilder().AddConfiguration(setup.Config)
+            .AddInMemoryCollection(new Dictionary<string,string?> { ["OwnerSync:Schedule:TenantIds:0"] = Guid.NewGuid().ToString("D") }).Build();
         using var worker = new OwnerSyncWorker(setup.Services.GetRequiredService<IServiceScopeFactory>(),
-            setup.Config, TimeProvider.System, NullLogger<OwnerSyncWorker>.Instance);
+            knownTenant, TimeProvider.System, NullLogger<OwnerSyncWorker>.Instance);
         await worker.StartAsync(default);
         try
         {

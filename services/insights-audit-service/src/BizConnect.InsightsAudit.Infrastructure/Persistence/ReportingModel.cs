@@ -49,8 +49,6 @@ public static class ReportingModel
         engagementRiskProjection.Property(x => x.TenantId).HasColumnName("tenant_id");
         engagementRiskProjection.Property(x => x.CompanyId).HasColumnName("company_id");
         engagementRiskProjection.Property(x => x.MembershipId).HasColumnName("membership_id");
-        engagementRiskProjection.Property(x => x.Score).HasColumnName("score").HasPrecision(10, 4);
-        engagementRiskProjection.Property(x => x.RiskLevel).HasColumnName("risk_level").HasMaxLength(200).IsRequired();
         engagementRiskProjection.Property(x => x.ExplanationSummary).HasColumnName("explanation_summary").HasMaxLength(3000);
         engagementRiskProjection.Property(x => x.SourceCalculatedAt).HasColumnName("source_calculated_at");
         engagementRiskProjection.Property(x => x.UpdatedAt).HasColumnName("updated_at");
@@ -125,9 +123,6 @@ public static class ReportingModel
         metricSnapshot.ToTable("MetricSnapshot", t => {
             t.HasCheckConstraint("ck_snapshot_period", "period_start < period_end");
             t.HasCheckConstraint("ck_snapshot_dimension", "dimension_type IN ('NONE','PACKAGE','INDUSTRY','EVENT_TYPE','OTHER') AND ((dimension_type = 'NONE' AND dimension_id IS NULL) OR (dimension_type <> 'NONE' AND dimension_id IS NOT NULL))");
-        });
-        engagementRiskProjection.ToTable("EngagementRiskProjection", t => {
-            t.HasCheckConstraint("ck_risk_level", "(score IS NULL AND risk_level = 'UNKNOWN') OR (score BETWEEN 0 AND 100 AND score IS NOT NULL AND risk_level IN ('LOW','MEDIUM','HIGH'))");
         });
         reportExportJob.ToTable("ReportExportJob", t => {
             t.HasCheckConstraint("ck_report_format", "format IN ('CSV','XLSX','PDF')");
