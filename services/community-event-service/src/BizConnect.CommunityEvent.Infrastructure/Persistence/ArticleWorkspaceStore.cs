@@ -49,12 +49,4 @@ public sealed class ArticleWorkspaceStore(CommunityEventDbContext db) : IArticle
         var query = db.ArticleReads.AsNoTracking().Where(x => x.ArticleId == article);
         return await query.GroupBy(x=>x.ArticleId).Select(g=>new ArticleStatistics(g.LongCount(),g.Max(x=>(DateTimeOffset?)x.LastReadAt))).SingleOrDefaultAsync(ct) ?? new(0,null);
     }
-    public async Task<IReadOnlyList<CategoryResponse>> ReaderCategoriesAsync(Guid tenant, ContentReaderContext reader, CancellationToken ct)
-    {
-        var categories = db.Articles.AsNoTracking().Where(x=>x.TenantId == tenant && x.Status == "PUBLISHED" && x.CategoryId != null &&
-            (x.Visibility == "PUBLIC" || x.Visibility == "MEMBERS_ONLY" && reader.ActiveMembership))
-            .Select(x=>x.CategoryId!.Value);
-        return await db.ContentCategories.AsNoTracking().Where(x=>categories.Contains(x.CategoryId)).OrderBy(x=>x.Name)
-            .Select(x=>new CategoryResponse(x.CategoryId,x.TenantId,x.Name,x.Description,x.Status,x.CreatedAt)).ToArrayAsync(ct);
-    }
 }

@@ -10,7 +10,7 @@ public sealed record UpdateArticleCommand(Guid TenantId, Guid Id, ArticleUpdateR
 
 public sealed class UpdateArticleCommandHandler(
     IContentRepository repository, ICommunityUnitOfWork unitOfWork, ICommunityAccessAuthorizer access,
-    ContentPreparation preparation, TimeProvider clock, ICurrentActor actor, IArticleWorkspaceStore workspace) : IRequestHandler<UpdateArticleCommand, ArticleResponse>
+    TimeProvider clock, ICurrentActor actor, IArticleWorkspaceStore workspace) : IRequestHandler<UpdateArticleCommand, ArticleResponse>
 {
     public async Task<ArticleResponse> Handle(UpdateArticleCommand message, CancellationToken ct)
     {
@@ -26,7 +26,7 @@ public sealed class UpdateArticleCommandHandler(
         var data = request.Content;
         await workspace.ValidateFilesAsync(tenantId,actor.AccountId!.Value,data.Media ?? [],article.Media.Where(x => x.ObjectKey != null).Select(x => x.ObjectKey!).ToArray(),ct);
         workspace.Capture(article,actor.AccountId!.Value,clock.GetUtcNow());
-        article.Update(await preparation.CategoryForArticle(tenantId, data.CategoryId, ct), data.Title, data.Summary, data.Body,
+        article.Update(data.Title, data.Summary, data.Body,
             data.Visibility, data.Media ?? [], clock.GetUtcNow());
         article.Presentation(data.BodyFormat, data.CoverObjectKey);
         await unitOfWork.SaveChangesAsync(ct);

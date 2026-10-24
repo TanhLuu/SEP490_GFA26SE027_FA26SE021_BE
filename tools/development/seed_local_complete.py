@@ -245,8 +245,7 @@ async def company(p,x,old,now):
         x['members'].append({'company':co,'owner':owner,'member':member,'app':app,'active':active,'i':i})
 
 async def community(p,x,old,now):
-    a=p.add;t=x['tenant'];aa=x['aa'];x['events']=[];category=uid('content-category')
-    a('community_event_db','content_categories',category_id=category,tenant_id=t,name='Hoạt động hội viên',description=MARK,status='ACTIVE',created_at=old)
+    a=p.add;t=x['tenant'];aa=x['aa'];x['events']=[]
     for i,title in enumerate(['Hội thảo kết nối chuỗi cung ứng','Chuyển đổi số cho doanh nghiệp','Kế hoạch chương trình hội viên']):
         event=uid('event:'+str(i));past=i==0;start=now+timedelta(days=-7 if past else 10+i*4);end=start+timedelta(hours=3)
         a('community_event_db','events',event_id=event,tenant_id=t,title=MARK+' '+title,description='Chương trình mô phỏng phục vụ kiểm tra chức năng và thống kê.',visibility='MEMBERS_ONLY',status=['COMPLETED','OPEN','DRAFT'][i],venue_name='Trung tâm Hội nghị Hòa Bình (mẫu)',address_text='Địa chỉ hội nghị mô phỏng',capacity=100,registration_opens_at=old,registration_closes_at=start-timedelta(hours=1),starts_at=start,ends_at=end,payment_required=False,created_by_account_id=aa,created_at=now-timedelta(days=10),updated_at=now-timedelta(days=1))
@@ -259,7 +258,7 @@ async def community(p,x,old,now):
             if past:
                 a('community_event_db','attendances',attendance_id=uid('attendance:'+str(m['i'])),event_id=event,registration_id=reg,checked_in_at=start+timedelta(minutes=10),method='MANUAL',checked_in_by_account_id=aa)
                 a('community_event_db','offline_checkin_operations',client_operation_id=uid('offline:'+str(m['i'])),event_id=event,registration_id=reg,device_id='DEMO-STAFF-DEVICE',client_checked_in_at=start+timedelta(minutes=11),received_at=start+timedelta(minutes=12),result='DUPLICATE')
-    article=uid('article');a('community_event_db','articles',article_id=article,tenant_id=t,category_id=category,title=MARK+' Lịch hoạt động và quyền lợi hội viên',summary='Thông tin mô phỏng về chương trình và quyền lợi.',body='Hiệp hội tổ chức kết nối doanh nghiệp, tập huấn chuyển đổi số và chia sẻ cơ hội hợp tác. Đây là dữ liệu mẫu.',status='PUBLISHED',visibility='MEMBERS_ONLY',author_account_id=aa,published_at=now-timedelta(days=6),created_at=now-timedelta(days=8),updated_at=now-timedelta(days=6))
+    article=uid('article');a('community_event_db','articles',article_id=article,tenant_id=t,title=MARK+' Lịch hoạt động và quyền lợi hội viên',summary='Thông tin mô phỏng về chương trình và quyền lợi.',body='Hiệp hội tổ chức kết nối doanh nghiệp, tập huấn chuyển đổi số và chia sẻ cơ hội hợp tác. Đây là dữ liệu mẫu.',status='PUBLISHED',visibility='MEMBERS_ONLY',author_account_id=aa,published_at=now-timedelta(days=6),created_at=now-timedelta(days=8),updated_at=now-timedelta(days=6))
     a('community_event_db','article_media',article_media_id=uid('article-media'),article_id=article,media_type='VIDEO_LINK',external_url='https://video.example.test/hoabinh-introduction',sort_order=1)
     survey=uid('survey');question=uid('survey-question');option=uid('survey-option')
     a('community_event_db','surveys',survey_id=survey,tenant_id=t,title=MARK+' Khảo sát nhu cầu hỗ trợ',description='Khảo sát mẫu đã đóng.',status='CLOSED',anonymous_response=False,opens_at=now-timedelta(days=15),closes_at=now-timedelta(days=3),created_by_account_id=aa,created_at=now-timedelta(days=16))

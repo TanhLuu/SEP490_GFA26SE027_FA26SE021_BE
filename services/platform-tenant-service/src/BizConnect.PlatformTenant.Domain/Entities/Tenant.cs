@@ -74,9 +74,14 @@ public sealed class Tenant
         return tenant;
     }
 
-    /// <summary>Assigns or clears the portal label. The value must already be a normalized DNS label (see TenantSiteRules).</summary>
+    /// <summary>The association has finished provisioning and is currently active.</summary>
+    public bool CanManageSubdomain() => Status == TenantStatus.ACTIVE && ProvisionedAt is not null && ActivatedAt is not null;
+
+    /// <summary>Assigns or clears a normalized portal label after activation.</summary>
     public bool ChangeSubdomain(string? subdomain, DateTimeOffset changedAt)
     {
+        if (!CanManageSubdomain())
+            throw new DomainValidationException("Complete association provisioning and activation before assigning a subdomain.");
         if (subdomain is not null && !System.Text.RegularExpressions.Regex.IsMatch(subdomain, "^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$"))
         {
             throw new DomainValidationException("Subdomain must be a lowercase DNS label of 3 to 63 characters.");

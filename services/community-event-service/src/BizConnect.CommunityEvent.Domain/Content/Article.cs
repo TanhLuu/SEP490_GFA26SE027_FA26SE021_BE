@@ -6,7 +6,6 @@ public sealed class Article
     private Article() { }
     public Guid ArticleId { get; private set; }
     public Guid TenantId { get; private set; }
-    public Guid? CategoryId { get; private set; }
     public string Title { get; private set; } = null!;
     public string? Summary { get; private set; }
     public string Body { get; private set; } = null!;
@@ -19,10 +18,9 @@ public sealed class Article
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
     public long Version { get; private set; }
-    public ContentCategory? Category { get; private set; }
     public IReadOnlyCollection<ArticleMedia> Media => _media.AsReadOnly();
 
-    public static Article Create(Guid tenantId, Guid authorAccountId, ContentCategory? category,
+    public static Article Create(Guid tenantId, Guid authorAccountId,
         string title, string? summary, string body, string visibility,
         IReadOnlyCollection<MediaMetadata> media, DateTimeOffset now)
     {
@@ -35,7 +33,7 @@ public sealed class Article
             AuthorAccountId = authorAccountId,
             CreatedAt = now.ToUniversalTime()
         };
-        article.Update(category, title, summary, body, visibility, media, now);
+        article.Update(title, summary, body, visibility, media, now);
         return article;
     }
 
@@ -44,7 +42,7 @@ public sealed class Article
         if (expected < 1 || Version != expected) throw new ContentStateException();
     }
 
-    public void Update(ContentCategory? category, string title, string? summary, string body, string visibility,
+    public void Update(string title, string? summary, string body, string visibility,
         IReadOnlyCollection<MediaMetadata> media, DateTimeOffset now)
     {
         if (Status is not ("DRAFT" or "PUBLISHED")) throw new ContentStateException();
@@ -55,11 +53,7 @@ public sealed class Article
         if (visibility is not ("PUBLIC" or "MEMBERS_ONLY") || media.Count > 50)
             throw new ArgumentException("Invalid visibility or child collection.");
         var nextMedia = media.Select(x => ArticleMedia.Create(ArticleId, x)).ToArray();
-        if (category?.CategoryId != CategoryId) category?.EnsureAssignable(TenantId);
-        if (category is not null && category.TenantId != TenantId) throw new ArgumentException("Invalid category.");
         if (now < CreatedAt || now < UpdatedAt) throw new ArgumentException("Invalid update timestamp.");
-        CategoryId = category?.CategoryId;
-        Category = category;
         Title = title;
         Summary = summary;
         Body = body;

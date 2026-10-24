@@ -13,6 +13,9 @@ namespace BizConnect.CommunityEvent.IntegrationTests;
 [Trait("Category", "PostgreSQL")]
 public sealed class TenantSchemaPostgresTests(PostgresFixture fixture)
 {
+    private static Article Draft(Guid tenant, string title) =>
+        Article.Create(tenant, Guid.NewGuid(), title, null, "Body", "PUBLIC", [], DateTimeOffset.UtcNow);
+
     private TenantSchemaRegistry Registry() => new(NpgsqlDataSource.Create(fixture.Connection), TimeProvider.System, "public.community_tenant_schemas");
 
     private TenantSchemaProvisioner Provisioner(TenantSchemaRegistry registry) => new(fixture.Connection, registry,
@@ -59,29 +62,29 @@ public sealed class TenantSchemaPostgresTests(PostgresFixture fixture)
         using (TenantData.ForTenant(a))
         {
             await using var db = Db(TenantStorageMode.Isolated, registry);
-            db.ContentCategories.Add(ContentCategory.Create(a, "Chính sách", null, DateTimeOffset.UtcNow));
+            db.Articles.Add(Draft(a, "Chính sách"));
             await db.SaveChangesAsync();
         }
         using (TenantData.ForTenant(b))
         {
             await using var db = Db(TenantStorageMode.Isolated, registry);
             // Even a query without any tenant filter sees only B's schema.
-            Assert.Equal(0, await db.ContentCategories.CountAsync());
+            Assert.Equal(0, await db.Articles.CountAsync());
         }
         using (TenantData.ForTenant(a))
         {
             await using var db = Db(TenantStorageMode.Isolated, registry);
-            Assert.Equal(1, await db.ContentCategories.CountAsync());
+            Assert.Equal(1, await db.Articles.CountAsync());
             // A connection kept open across a scope change is re-scoped before its next command.
             await db.Database.OpenConnectionAsync();
-            using (TenantData.ForTenant(b)) Assert.Equal(0, await db.ContentCategories.CountAsync());
-            Assert.Equal(1, await db.ContentCategories.CountAsync());
+            using (TenantData.ForTenant(b)) Assert.Equal(0, await db.Articles.CountAsync());
+            Assert.Equal(1, await db.Articles.CountAsync());
         }
-        Assert.Equal("0", (await fixture.Query($"SELECT count(*) FROM public.content_categories WHERE tenant_id = '{a}'"))[0][0]);
+        Assert.Equal("0", (await fixture.Query($"SELECT count(*) FROM public.articles WHERE tenant_id = '{a}'"))[0][0]);
         using (TenantData.ForTenant(Guid.NewGuid()))
         {
             await using var db = Db(TenantStorageMode.Isolated, registry);
-            var error = await Record.ExceptionAsync(() => db.ContentCategories.CountAsync());
+            var error = await Record.ExceptionAsync(() => db.Articles.CountAsync());
             Assert.NotNull(error);
             Assert.True(error is TenantStorageUnavailableException || error.InnerException is TenantStorageUnavailableException);
         }
@@ -95,28 +98,28 @@ public sealed class TenantSchemaPostgresTests(PostgresFixture fixture)
         var b = Guid.NewGuid();
         await using (var service = Db(TenantStorageMode.Shared, registry))
         {
-            service.ContentCategories.AddRange(ContentCategory.Create(a, "A", null, DateTimeOffset.UtcNow), ContentCategory.Create(b, "B", null, DateTimeOffset.UtcNow));
+            service.Articles.AddRange(Draft(a, "A"), Draft(b, "B"));
             await service.SaveChangesAsync();
         }
-        Assert.Equal("t", (await fixture.Query("SELECT relforcerowsecurity FROM pg_class WHERE oid = 'public.content_categories'::regclass"))[0][0][..1].ToLowerInvariant());
+        Assert.Equal("t", (await fixture.Query("SELECT relforcerowsecurity FROM pg_class WHERE oid = 'public.articles'::regclass"))[0][0][..1].ToLowerInvariant());
         // PostgreSQL bootstrap users are superusers and bypass RLS even when FORCE is on.
         // Test the policy as a restricted, test-only role; never change a running application role.
         var role = "ce_rls_" + Guid.NewGuid().ToString("N");
         await fixture.Query($"CREATE ROLE {role} NOLOGIN NOSUPERUSER NOBYPASSRLS");
-        await fixture.Query($"GRANT USAGE ON SCHEMA public TO {role}; GRANT SELECT, INSERT, UPDATE, DELETE ON public.content_categories TO {role}");
+        await fixture.Query($"GRANT USAGE ON SCHEMA public TO {role}; GRANT SELECT, INSERT, UPDATE, DELETE ON public.articles TO {role}");
         var connection = new NpgsqlConnectionStringBuilder(fixture.Connection) { Options = "-c role=" + role }.ConnectionString;
         using (TenantData.ForTenant(a))
         {
             await using var db = Db(TenantStorageMode.Shared, registry, connection);
             // No WHERE tenant_id: the database still returns only A's rows.
-            Assert.Equal([a], await db.ContentCategories.Where(c => c.TenantId == a || c.TenantId == b).Select(c => c.TenantId).Distinct().ToListAsync());
+            Assert.Equal([a], await db.Articles.Where(c => c.TenantId == a || c.TenantId == b).Select(c => c.TenantId).Distinct().ToListAsync());
             // Writing a row for another association is rejected by the policy.
-            db.ContentCategories.Add(ContentCategory.Create(b, "Ghi chéo", null, DateTimeOffset.UtcNow));
+            db.Articles.Add(Draft(b, "Ghi chéo"));
             var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
             Assert.Equal("42501", Assert.IsType<PostgresException>(error.InnerException).SqlState);
         }
         await using (var service = Db(TenantStorageMode.Shared, registry))
-            Assert.Equal(2, await service.ContentCategories.CountAsync(c => c.TenantId == a || c.TenantId == b));
+            Assert.Equal(2, await service.Articles.CountAsync(c => c.TenantId == a || c.TenantId == b));
     }
 
     [PostgresFact]
@@ -129,27 +132,27 @@ public sealed class TenantSchemaPostgresTests(PostgresFixture fixture)
         var y = Guid.NewGuid();
         await using (var shared = Db(TenantStorageMode.Shared, registry))
         {
-            shared.ContentCategories.AddRange(ContentCategory.Create(x, "Tin tức", null, DateTimeOffset.UtcNow),
-                ContentCategory.Create(x, "Sự kiện", null, DateTimeOffset.UtcNow), ContentCategory.Create(y, "Hội chợ", null, DateTimeOffset.UtcNow));
+            shared.Articles.AddRange(Draft(x, "Tin tức"),
+                Draft(x, "Sự kiện"), Draft(y, "Hội chợ"));
             await shared.SaveChangesAsync();
         }
 
         var plan = await cutover.RunAsync(dryRun: true, default, [x, y]);
         Assert.All(plan.Tenants, t => Assert.Equal("PLANNED", t.Outcome));
-        Assert.Equal(2, plan.Tenants.Single(t => t.TenantId == x).Tables.Single(t => t.Table == "content_categories").Rows);
+        Assert.Equal(2, plan.Tenants.Single(t => t.TenantId == x).Tables.Single(t => t.Table == "articles").Rows);
         Assert.Null(await registry.FindAsync(x, default));
 
         var report = await cutover.RunAsync(dryRun: false, default, [x, y]);
         Assert.All(report.Tenants, t => Assert.Equal("COPIED", t.Outcome));
-        Assert.Equal("2", (await fixture.Query($"SELECT count(*) FROM \"{TenantSchemaNames.For(x)}\".content_categories"))[0][0]);
-        Assert.Equal("1", (await fixture.Query($"SELECT count(*) FROM \"{TenantSchemaNames.For(y)}\".content_categories"))[0][0]);
-        Assert.Equal("0", (await fixture.Query($"SELECT count(*) FROM \"{TenantSchemaNames.For(y)}\".content_categories WHERE tenant_id = '{x}'"))[0][0]);
+        Assert.Equal("2", (await fixture.Query($"SELECT count(*) FROM \"{TenantSchemaNames.For(x)}\".articles"))[0][0]);
+        Assert.Equal("1", (await fixture.Query($"SELECT count(*) FROM \"{TenantSchemaNames.For(y)}\".articles"))[0][0]);
+        Assert.Equal("0", (await fixture.Query($"SELECT count(*) FROM \"{TenantSchemaNames.For(y)}\".articles WHERE tenant_id = '{x}'"))[0][0]);
         // Source rows are only read, so switching back to Shared restores the previous state.
-        Assert.Equal("3", (await fixture.Query($"SELECT count(*) FROM public.content_categories WHERE tenant_id IN ('{x}', '{y}')"))[0][0]);
+        Assert.Equal("3", (await fixture.Query($"SELECT count(*) FROM public.articles WHERE tenant_id IN ('{x}', '{y}')"))[0][0]);
         Assert.Equal("READY", (await registry.FindAsync(x, default))!.Status);
 
         // Running again never copies twice.
         Assert.All((await cutover.RunAsync(dryRun: false, default, [x, y])).Tenants, t => Assert.Equal("ALREADY_READY", t.Outcome));
-        Assert.Equal("2", (await fixture.Query($"SELECT count(*) FROM \"{TenantSchemaNames.For(x)}\".content_categories"))[0][0]);
+        Assert.Equal("2", (await fixture.Query($"SELECT count(*) FROM \"{TenantSchemaNames.For(x)}\".articles"))[0][0]);
     }
 }

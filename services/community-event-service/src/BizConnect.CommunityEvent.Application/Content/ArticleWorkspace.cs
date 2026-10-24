@@ -24,7 +24,6 @@ public interface IArticleWorkspaceStore
     Task<ArticleRevisionView?> RevisionAsync(Guid article, Guid revision, CancellationToken ct);
     Task RecordReadAsync(Guid article, Guid account, DateTimeOffset now, CancellationToken ct);
     Task<ArticleStatistics> StatisticsAsync(Guid article, CancellationToken ct);
-    Task<IReadOnlyList<CategoryResponse>> ReaderCategoriesAsync(Guid tenant, ContentReaderContext reader, CancellationToken ct);
 }
 
 public sealed class ArticleWorkspaceService(IArticleWorkspaceStore store, IContentRepository articles,
@@ -117,11 +116,4 @@ public sealed class ArticleWorkspaceService(IArticleWorkspaceStore store, IConte
     { await ReadableAsync(tenant,id,true,false,ct); return await store.StatisticsAsync(id,ct); }
     public async Task ReadAsync(Guid tenant, Guid id, CancellationToken ct)
     { await ReadableAsync(tenant,id,false,false,ct); await store.RecordReadAsync(id,Account,clock.GetUtcNow(),ct); }
-    public async Task<IReadOnlyList<CategoryResponse>> ReaderCategoriesAsync(Guid tenant, CancellationToken ct)
-    {
-        var account = preparation.ConsumerAccount();
-        var reader = await articles.NeedsReaderVerificationAsync(tenant,new ContentQuery(),ct)
-            ? await preparation.Reader(tenant,account,ct) : ContentReaderContext.AccountOnly(tenant,account);
-        return await store.ReaderCategoriesAsync(tenant,reader,ct);
-    }
 }
