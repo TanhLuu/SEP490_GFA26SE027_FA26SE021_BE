@@ -2,7 +2,7 @@
 
 ## Web AA
 
-- Tin tức: bảng gọn, các bộ lọc trạng thái, tìm kiếm thu gọn, danh mục và thao tác xem/sửa theo quyền. Chỉ dùng các trạng thái bài viết đã có; không thêm chức năng lên lịch hoặc ghim bài.
+- Tin tức: bảng gọn, các bộ lọc trạng thái, tìm kiếm thu gọn và thao tác xem/sửa theo quyền. Danh mục tin tức đã bỏ theo thay đổi trên remote. Chỉ dùng các trạng thái bài viết đã có; không thêm chức năng lên lịch hoặc ghim bài.
 - Sự kiện, khảo sát, biểu quyết: thẻ theo lưới, thời gian/trạng thái, liên kết chi tiết và nút tạo theo quyền. Bộ lọc được gửi BE trước khi phân trang.
 - `/association/billing`: **Phí & thanh toán**. Tab mặc định hóa đơn thu phí; `?tab=platform` gộp gói nền tảng với hạn mức hiện hành; `?tab=receiving` quản lý tài khoản nhận tiền. Đối chiếu PayOS và tải lại giao dịch nằm trong chi tiết từng hóa đơn, không có trang hay tab đối soát riêng. Tiền thu của hiệp hội và khoản hiệp hội trả cho nền tảng vẫn là hai nghiệp vụ riêng.
 - `/association/access/staff`: **Nhân sự & phân quyền**. `?tab=roles` hiển thị danh mục vai trò trong cùng trang. Chi tiết vai trò và các thao tác IAM hiện có giữ nguyên.
