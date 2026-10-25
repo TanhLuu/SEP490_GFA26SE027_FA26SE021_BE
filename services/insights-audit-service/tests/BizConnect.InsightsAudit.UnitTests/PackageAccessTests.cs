@@ -19,6 +19,26 @@ public sealed class PackageAccessTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MemberSupportRejectsSuperAdminBeforePackageChecksOrHandlers(bool matchingTenant)
+    {
+        var tenant = Guid.NewGuid(); var policy = new Policy();
+        var actor = new Actor(Guid.NewGuid(), matchingTenant ? tenant : null, "SUPER_ADMIN", new HashSet<string> { "INSIGHTS_REPORT_READ" });
+        var called = false;
+        var read = new InsightsPackageBehavior<GetRisks, EngagementDashboardPage>(actor, policy);
+        var queue = new InsightsPackageBehavior<QueueEngagementNarrative, EngagementNarrativeJobView>(actor, policy);
+        var status = new InsightsPackageBehavior<GetEngagementNarrativeJob, EngagementNarrativeJobView>(actor, policy);
+        Assert.Equal(403, (await Assert.ThrowsAsync<InsightsFailure>(() => read.Handle(new(tenant, 1, 20),
+            _ => { called = true; return Task.FromResult<EngagementDashboardPage>(null!); }, default))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<InsightsFailure>(() => queue.Handle(new(tenant, Guid.NewGuid(), Guid.NewGuid()),
+            _ => { called = true; return Task.FromResult<EngagementNarrativeJobView>(null!); }, default))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<InsightsFailure>(() => status.Handle(new(tenant, Guid.NewGuid()),
+            _ => { called = true; return Task.FromResult<EngagementNarrativeJobView>(null!); }, default))).Status);
+        Assert.False(called); Assert.Empty(policy.Calls);
+    }
+
     [Fact]
     public async Task TenantReportsAndExports_RequireSeparateGroups_AndCannotUseForeignTenant()
     {

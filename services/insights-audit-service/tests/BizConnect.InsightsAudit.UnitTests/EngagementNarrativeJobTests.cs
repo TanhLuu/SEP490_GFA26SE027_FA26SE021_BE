@@ -96,6 +96,7 @@ public sealed class EngagementNarrativeJobTests
 
     [Theory]
     [InlineData("BUSINESS_OWNER",true)]
+    [InlineData("SUPER_ADMIN",true)]
     [InlineData("CUSTOM",false)]
     public async Task IneligibleActorsCannotQueueOrReadJobs(string role,bool permission)
     {

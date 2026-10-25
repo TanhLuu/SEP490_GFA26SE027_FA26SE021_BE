@@ -42,7 +42,7 @@ public sealed class EngagementNarrativeJobHandler(ICurrentActor actor, IEngageme
 {
     public async Task<EngagementNarrativeJobView> Handle(QueueEngagementNarrative request, CancellationToken ct)
     {
-        var account = ReportingService.RequireAuthorization(actor, request.TenantId, "INSIGHTS_REPORT_READ");
+        var account = ReportingService.RequireMemberSupportAuthorization(actor, request.TenantId);
         ReportingRules.Require(request.TenantId != Guid.Empty && request.CompanyId != Guid.Empty && request.ClientRequestId != Guid.Empty, "INVALID_SUBJECT");
         var financial = actor.Permissions.Contains("INSIGHTS_FINANCIAL_READ");
         var snapshot = facts is null ? null : await facts.ReadAsync(request.TenantId, request.CompanyId, financial, request.ClientRequestId, ct);
@@ -53,7 +53,7 @@ public sealed class EngagementNarrativeJobHandler(ICurrentActor actor, IEngageme
     }
     public async Task<EngagementNarrativeJobView> Handle(GetEngagementNarrativeJob request, CancellationToken ct)
     {
-        var account = ReportingService.RequireAuthorization(actor, request.TenantId, "INSIGHTS_REPORT_READ");
+        var account = ReportingService.RequireMemberSupportAuthorization(actor, request.TenantId);
         var job = await jobs.GetAsync(request.TenantId, account, request.JobId, ct) ?? throw new InsightsFailure(404, "AI_ANALYSIS_JOB_NOT_FOUND");
         return await ProtectResultAsync(job, ct);
     }
