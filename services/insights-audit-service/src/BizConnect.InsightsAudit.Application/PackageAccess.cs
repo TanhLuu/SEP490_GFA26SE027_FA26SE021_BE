@@ -16,9 +16,11 @@ public sealed class InsightsPackageBehavior<TRequest, TResponse>(ICurrentActor a
         };
         // Platform-wide SuperAdmin reporting has no association subscription.
         if (tenant is null) return await next();
-        ReportingService.RequireAuthorization(actor, tenant, request is GetRisks ? "INSIGHTS_REPORT_READ"
-            : request is QueueExport or GetExport or DownloadExport ? "INSIGHTS_EXPORT"
-            : request is GetReport report && report.Code == "PAYMENT" ? "INSIGHTS_FINANCIAL_READ" : "INSIGHTS_REPORT_READ");
+        if (request is GetRisks or QueueEngagementNarrative or GetEngagementNarrativeJob)
+            ReportingService.RequireMemberSupportAuthorization(actor, tenant.Value);
+        else
+            ReportingService.RequireAuthorization(actor, tenant, request is QueueExport or GetExport or DownloadExport ? "INSIGHTS_EXPORT"
+                : request is GetReport report && report.Code == "PAYMENT" ? "INSIGHTS_FINANCIAL_READ" : "INSIGHTS_REPORT_READ");
         if (request is GetRisks)
             await policy.RequireAsync(tenant.Value, "ADVANCED_ANALYTICS", ct);
         // AI jobs queue and status use local authorization only; the durable worker rechecks both package groups.

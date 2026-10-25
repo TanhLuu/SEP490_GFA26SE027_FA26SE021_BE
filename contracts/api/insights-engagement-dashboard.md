@@ -3,6 +3,8 @@
 AA: `GET /insights-audit/api/insights/tenants/{tenantId}/engagement?page=1&size=20` qua Gateway.
 Quyền `INSIGHTS_REPORT_READ`, đúng hiệp hội và gói có `ADVANCED_ANALYTICS`. Danh sách lấy roster hội viên từ Company, không phụ thuộc đã từng chạy công thức cũ.
 
+Chăm sóc hội viên chỉ dành cho `ASSOCIATION_ADMIN` hoặc nhân sự `CUSTOM` đúng TENANT có quyền tương ứng. `SUPER_ADMIN` không được đọc danh sách, tạo AI analysis hoặc đọc trạng thái/kết quả job, kể cả khi có `INSIGHTS_REPORT_READ` hoặc yêu cầu nhắm đúng một TENANT; các API này trả `403 FORBIDDEN` cho SA. SA không có menu/route `/admin/insights/engagement`, chỉ quản trị AI tại các trang model/provider, chính sách và thống kê hiện có.
+
 Trang có đúng hai cột nội dung:
 - **Tình hình tham gia được ghi nhận**: tên/ngành nghề doanh nghiệp, các sự việc AI tổng hợp, kỳ số liệu và thời điểm phân tích.
 - **Gợi ý hỗ trợ hội viên**: hành động AI đề xuất để ban quản trị xem xét; nút **AI phân tích**.

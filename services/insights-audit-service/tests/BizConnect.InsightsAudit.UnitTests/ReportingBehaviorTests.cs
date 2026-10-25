@@ -14,11 +14,14 @@ public sealed class ReportingBehaviorTests
     public class StoreProxy : DispatchProxy
     {
         public int Writes;
+        public int MemberSupportReads;
         public Action? OnSearch;
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
             if (method!.Name == nameof(IReportingStore.ReportAsync))
                 return Task.FromResult(new ReportResult("MEMBERSHIP", (Guid)args![0]!, (PeriodFilter)args![2]!, [], [], "NOT_AVAILABLE"));
+            if (method.Name == nameof(IReportingStore.RisksAsync))
+            { MemberSupportReads++; return Task.FromResult(new EngagementDashboardPage([], (int)args![1]!, (int)args[2]!, 0, DateTimeOffset.UtcNow)); }
             if (method.Name == nameof(IReportingStore.SearchAsync))
             { OnSearch?.Invoke(); return Task.FromResult(new PageResult<AuditEvent>([], 1, 50, 0)); }
             if (method.Name == nameof(IReportingStore.PrivilegedAsync)) { Writes++; return Task.CompletedTask; }
@@ -31,6 +34,48 @@ public sealed class ReportingBehaviorTests
     private static Actor Admin => new(Guid.NewGuid(), null, "SUPER_ADMIN",
         new HashSet<string> { "INSIGHTS_REPORT_READ", "INSIGHTS_FINANCIAL_READ", "INSIGHTS_EXPORT", "INSIGHTS_AUDIT_READ" });
     private static PeriodFilter Period => new(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SuperAdminCannotReadMemberSupportEvenWithReportPermissionAndMatchingTenant(bool matchingTenant)
+    {
+        var tenant = Guid.NewGuid();
+        var actor = Admin with { TenantId = matchingTenant ? tenant : null };
+        var service = new ReportingService(actor, DispatchProxy.Create<IReportingStore, StoreProxy>());
+        var error = await Assert.ThrowsAsync<InsightsFailure>(() => service.Handle(new GetRisks(tenant, 1, 20), default));
+        Assert.Equal(403, error.Status);
+        Assert.Equal("FORBIDDEN", error.Code);
+    }
+
+    [Theory]
+    [InlineData("ASSOCIATION_ADMIN")]
+    [InlineData("CUSTOM")]
+    public async Task AuthorizedAssociationActorsCanStillReadTheirMemberSupport(string role)
+    {
+        var tenant = Guid.NewGuid();
+        var actor = new Actor(Guid.NewGuid(), tenant, role, new HashSet<string> { "INSIGHTS_REPORT_READ" });
+        var store = DispatchProxy.Create<IReportingStore, StoreProxy>();
+        var page = await new ReportingService(actor, store).Handle(new GetRisks(tenant, 1, 20), default);
+        Assert.Empty(page.Items);
+        Assert.Equal(1, ((StoreProxy)store).MemberSupportReads);
+    }
+
+    [Theory]
+    [InlineData("ASSOCIATION_ADMIN", false)]
+    [InlineData("ASSOCIATION_ADMIN", true)]
+    [InlineData("CUSTOM", false)]
+    [InlineData("CUSTOM", true)]
+    public async Task MemberSupportStillRequiresReportPermissionAndOwnTenant(string role, bool foreignTenant)
+    {
+        var tenant = Guid.NewGuid();
+        var actor = new Actor(Guid.NewGuid(), foreignTenant ? Guid.NewGuid() : tenant, role,
+            new HashSet<string>(foreignTenant ? ["INSIGHTS_REPORT_READ"] : []));
+        var store = DispatchProxy.Create<IReportingStore, StoreProxy>();
+        var error = await Assert.ThrowsAsync<InsightsFailure>(() => new ReportingService(actor, store).Handle(new GetRisks(tenant, 1, 20), default));
+        Assert.Equal(403, error.Status);
+        Assert.Equal(0, ((StoreProxy)store).MemberSupportReads);
+    }
 
     [Fact]
     public async Task EmptyReportRejectsExportBeforeCreatingJob()

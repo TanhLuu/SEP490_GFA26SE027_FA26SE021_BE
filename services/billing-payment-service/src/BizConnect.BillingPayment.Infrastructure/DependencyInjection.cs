@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<IAssociationRevenueStore,AssociationRevenueStore>();
         services.AddScoped<IAssociationBillingOverviewStore,AssociationBillingOverviewStore>();
         services.AddScoped<BizConnect.BillingPayment.Application.Finance.IPaymentAdministrationStore,PaymentAdministrationStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Finance.IFinanceWorkspaceStore,BizConnect.BillingPayment.Infrastructure.Finance.FinanceWorkspaceStore>();
         services.AddSingleton<IBillingServiceIdentityVerifier,JwtBillingServiceIdentityVerifier>();
         services.AddScoped<BizConnect.BillingPayment.Application.Payments.IPaymentStore,BizConnect.BillingPayment.Infrastructure.Payments.PaymentStore>();
         // SA selects the active channel; `Payments:Provider` is the compatibility fallback.

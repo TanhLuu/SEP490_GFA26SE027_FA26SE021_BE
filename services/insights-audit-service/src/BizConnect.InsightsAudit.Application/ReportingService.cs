@@ -18,6 +18,12 @@ public sealed class ReportingService(ICurrentActor actor, IReportingStore store,
         ReportingRules.Require(actor.Permissions.Contains(permission),"FORBIDDEN",403);
         return actor.AccountId!.Value;
     }
+    public static Guid RequireMemberSupportAuthorization(ICurrentActor actor, Guid tenant)
+    {
+        var account = RequireAuthorization(actor, tenant, "INSIGHTS_REPORT_READ");
+        ReportingRules.Require(actor.Role is "ASSOCIATION_ADMIN" or "CUSTOM", "FORBIDDEN", 403);
+        return account;
+    }
     public async Task<PageResult<AuditEvent>> Handle(SearchAudit request,CancellationToken ct)
     {
         var id=Authorize(request.TenantId,"INSIGHTS_AUDIT_READ"); Validate(request.Filter);
@@ -39,7 +45,7 @@ public sealed class ReportingService(ICurrentActor actor, IReportingStore store,
     }
     public async Task<EngagementDashboardPage> Handle(GetRisks request,CancellationToken ct)
     {
-        Authorize(request.TenantId,"INSIGHTS_REPORT_READ"); ReportingRules.Page(request.Page,request.Size);
+        RequireMemberSupportAuthorization(actor,request.TenantId); ReportingRules.Page(request.Page,request.Size);
         var roster=members is null?null:await members.InTenantAsync(request.TenantId,ct);
         return await store.RisksAsync(request.TenantId,request.Page,request.Size,ct,roster);
     }
