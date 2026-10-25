@@ -1,4 +1,3 @@
-using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Content;
 using BizConnect.CommunityEvent.Domain.Content;
 using BizConnect.CommunityEvent.Domain.Surveys;

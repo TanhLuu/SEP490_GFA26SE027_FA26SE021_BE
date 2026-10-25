@@ -6,7 +6,6 @@ using BizConnect.Notification.API.Security;
 using BizConnect.Notification.Application.Administration;
 using BizConnect.Notification.Application.EmailDelivery;
 using BizConnect.Notification.Domain.Enums;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

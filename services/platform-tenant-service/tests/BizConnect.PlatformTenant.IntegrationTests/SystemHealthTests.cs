@@ -1,9 +1,7 @@
 using System.Diagnostics.Metrics;
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using BizConnect.Observability;
-using BizConnect.PlatformTenant.Application.Tenants;
 using BizConnect.PlatformTenant.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;

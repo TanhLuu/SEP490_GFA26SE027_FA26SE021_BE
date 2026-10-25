@@ -7,7 +7,6 @@ using BizConnect.CompanyMembership.Application.Features.Companies.Queries.GetCom
 using BizConnect.CompanyMembership.Application.Features.Companies.Queries.GetPublicCompanyProfile;
 using BizConnect.CompanyMembership.Application.Features.Industries.Queries.ListIndustries;
 using BizConnect.CompanyMembership.Domain.Entities;
-using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

@@ -1,4 +1,3 @@
-using BizConnect.BillingPayment.Application.Configuration;
 using BizConnect.BillingPayment.Domain.Entities;
 using BizConnect.BillingPayment.Domain.Enums;
 using BizConnect.BillingPayment.Infrastructure.Persistence;

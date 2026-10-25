@@ -2,19 +2,16 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Claims;
 using System.Text.Json;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Application.Features.Accounts;
 using BizConnect.IAM.Application.Features.Authentication;
 using BizConnect.IAM.Domain.Enums;
-using BizConnect.IAM.Infrastructure.Security;
 using BizConnect.IAM.IntegrationTests.Accounts;
 using BizConnect.IAM.IntegrationTests.Fixtures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.Tokens;
 using Xunit;
 
 namespace BizConnect.IAM.IntegrationTests.Authentication;
@@ -55,11 +52,6 @@ public sealed class AuthenticationWorkflowTests(PostgresFixture fixture) : IClas
         return client;
     }
 
-    private static async Task<string> Code(HttpResponseMessage response)
-    {
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return json.RootElement.GetProperty("code").GetString()!;
-    }
 
     [Fact]
     [Trait("Suite", "Infrastructure")]

@@ -1,5 +1,3 @@
-using BizConnect.BillingPayment.Domain.Enums;
-
 namespace BizConnect.BillingPayment.Domain.Entities;
 
 public sealed class PaymentAllocation

@@ -4,14 +4,14 @@ using BizConnect.BillingPayment.Domain.Enums;
 namespace BizConnect.BillingPayment.Application.Finance;
 public static class FinancialRules
 {
-    public static void Payment(Invoice invoice, PaymentTransaction payment)
+    public static void Payment(PaymentTransaction payment)
     {
         BillingActor.Require(payment.TransactionType == TransactionType.PAYMENT && payment.Status == PaymentTransactionStatus.SUCCEEDED &&
             payment.PaymentIntentId is not null && payment.VerifiedAt is not null && payment.Amount > 0, 422, "PAYMENT_NOT_VERIFIED");
     }
     public static Receipt AutomaticReceipt(Invoice invoice, PaymentTransaction payment, Guid intentInvoiceId, DateTimeOffset issuedAt)
     {
-        Payment(invoice, payment);
+        Payment(payment);
         BillingActor.Require(intentInvoiceId == invoice.InvoiceId, 409, "PAYMENT_INVOICE_MISMATCH");
         BillingActor.Require(invoice.Status == InvoiceStatus.PAID && invoice.PaidAmount == invoice.TotalAmount &&
             invoice.PaidAmount > 0 && payment.Amount <= invoice.PaidAmount, 422, "RECEIPT_INVOICE_NOT_COLLECTED");

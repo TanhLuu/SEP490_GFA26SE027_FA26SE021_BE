@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using BizConnect.CommunityEvent.API.Integration;
-using BizConnect.CommunityEvent.Application.Content;
 using BizConnect.CommunityEvent.Application.Surveys;
 using BizConnect.CommunityEvent.Application.Voting;
 using Microsoft.AspNetCore.Hosting;

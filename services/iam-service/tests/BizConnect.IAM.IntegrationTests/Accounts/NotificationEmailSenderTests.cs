@@ -10,7 +10,6 @@ using Xunit;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Infrastructure.Persistence;
 using BizConnect.IAM.IntegrationTests.Fixtures;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

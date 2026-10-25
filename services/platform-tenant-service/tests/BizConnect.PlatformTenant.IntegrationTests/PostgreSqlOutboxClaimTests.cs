@@ -1,17 +1,11 @@
 using System.Collections.Concurrent;
-using System.Data.Common;
-using System.Text.Json;
 using BizConnect.PlatformTenant.Application.Abstractions;
-using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.Integration;
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Infrastructure.Identity;
 using BizConnect.PlatformTenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -24,31 +18,7 @@ namespace BizConnect.PlatformTenant.IntegrationTests;
 public sealed class PostgreSqlOutboxClaimTests
 {
     private static readonly DateTimeOffset Now = new(2027, 8, 1, 9, 0, 0, TimeSpan.Zero);
-    private static readonly TimeSpan Lease = TimeSpan.FromSeconds(30);
 
-    private static async Task ConcurrentClaims(int count, int batchSize)
-    {
-
-        var barrier = new ClaimBarrier();
-        await using var factory = new PlatformTenantWebApplicationFactory(true, barrier);
-        var messages = Enumerable.Range(0, count).Select(index => Message(activate: index % 2 == 1)).ToArray();
-        await Seed(factory, messages);
-        var results = await Task.WhenAll(Claim(factory, Now, batchSize), Claim(factory, Now, batchSize))
-            .WaitAsync(TimeSpan.FromSeconds(20));
-        Assert.Equal(2, barrier.Arrivals);
-        Assert.Empty(results[0].Select(m => m.EventId).Intersect(results[1].Select(m => m.EventId)));
-        var claimed = results.SelectMany(m => m).ToArray();
-        Assert.Equal(count, claimed.Length);
-        Assert.Equal(count, claimed.Select(m => m.ClaimToken).Distinct().Count());
-        Assert.All(results, batch => Assert.InRange(batch.Count, 0, batchSize));
-        foreach (var row in claimed)
-        {
-            var persisted = await Read(factory, row.EventId);
-            Assert.NotNull(row.ClaimToken);
-            Assert.Equal(row.ClaimToken, persisted.ClaimToken);
-            Assert.Equal(Now.Add(Lease), persisted.LeaseUntil);
-        }
-    }
 
     [PostgreSqlFact]
     [Trait("Category", "Critical")]
@@ -109,33 +79,11 @@ public sealed class PostgreSqlOutboxClaimTests
             .OutboxMessages.AsNoTracking().SingleAsync(m => m.EventId == id);
     }
 
-    private static async Task<IReadOnlyList<OutboxMessage>> Claim(PlatformTenantWebApplicationFactory factory,
-        DateTimeOffset now, int batchSize = 1, CancellationToken cancellationToken = default)
-    {
-        await using var scope = factory.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<IOutboxMessageRepository>()
-            .ClaimDueAsync(now, batchSize, 8, Lease, cancellationToken);
-    }
 
     private static IamOutboxDispatcher Dispatcher(PlatformTenantWebApplicationFactory factory, AsyncServiceScope scope, IIamTenantAccessService iam) =>
         new(scope.ServiceProvider.GetRequiredService<IOutboxMessageRepository>(), iam, factory.Clock,
             Options.Create(new OutboxProcessorOptions { BatchSize = 1 }), NullLogger<IamOutboxDispatcher>.Instance);
 
-    private sealed class ClaimBarrier : DbCommandInterceptor
-    {
-        private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private int _arrivals;
-        public int Arrivals => _arrivals;
-        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
-            CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
-        {
-            if (!command.CommandText.Contains("FOR UPDATE SKIP LOCKED", StringComparison.Ordinal)) return result;
-            Assert.NotEmpty(command.Parameters);
-            if (Interlocked.Increment(ref _arrivals) == 2) _ready.TrySetResult();
-            await _ready.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
-            return result;
-        }
-    }
 
     private sealed class RecordingIam(bool block) : IIamTenantAccessService
     {

@@ -126,7 +126,7 @@ async def test_authenticated_document_upload_and_rag_workflow(tmp_path, monkeypa
                 isolated = await client.post("/internal/ai/assistant/answer", headers=headers, json={**answer_body,"tenant_id":str(other)})
                 assert isolated.status_code == 404 and len(provider.calls) == 1
                 async with database.sessions() as session:
-                    execution = await session.get(AiExecution, UUID(answered.json()["execution_id"]))
+                    await session.get(AiExecution, UUID(answered.json()["execution_id"]))
             updated = await upload("txt", b"solar updated comet reference", data={**metadata,"source_version":"v2"})
             assert updated.status_code == 200
             assert (await upload("txt", files[0][1])).json()["duplicate"]

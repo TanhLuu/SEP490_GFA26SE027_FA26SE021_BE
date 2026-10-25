@@ -1,18 +1,9 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
 using BizConnect.B2BNetworking.API.Controllers;
 using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Application.BusinessNeeds;
-using BizConnect.B2BNetworking.Domain;
-using BizConnect.B2BNetworking.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.EntityFrameworkCore.Migrations.Operations;
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace BizConnect.B2BNetworking.IntegrationTests;
@@ -79,11 +70,6 @@ public sealed class BusinessNeedTests
         var response = await client.PostAsJsonAsync(OwnerRoute(company), input);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<BusinessNeedView>())!;
-    }
-    private static async Task<BusinessNeedView> CreateActiveAsync(HttpClient client, Guid company, BusinessNeedInput input)
-    {
-        var created = await CreateAsync(client, company, input);
-        return await ReadSuccessAsync(await ChangeAsync(client, company, created, "activate"));
     }
     private static Task<HttpResponseMessage> ChangeAsync(HttpClient client, Guid company, BusinessNeedView need, string action) =>
         client.PostAsJsonAsync(OwnerRoute(company) + "/" + need.BusinessNeedId + "/" + action, new BusinessNeedVersionInput(need.Version));

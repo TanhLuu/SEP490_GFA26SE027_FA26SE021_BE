@@ -5,7 +5,6 @@ using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Application.Networking;
 using BizConnect.B2BNetworking.Domain;
 using BizConnect.B2BNetworking.Infrastructure.Integration;
-using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace BizConnect.B2BNetworking.IntegrationTests;

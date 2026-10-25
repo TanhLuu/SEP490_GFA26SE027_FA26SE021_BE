@@ -1,10 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Content;
 using BizConnect.CommunityEvent.Domain.Content;
-using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace BizConnect.CommunityEvent.IntegrationTests;

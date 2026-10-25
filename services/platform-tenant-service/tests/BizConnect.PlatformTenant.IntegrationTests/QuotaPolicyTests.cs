@@ -3,7 +3,6 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using BizConnect.PlatformTenant.Application.PlatformCatalog;
-using BizConnect.PlatformTenant.Application.Tenants;
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;

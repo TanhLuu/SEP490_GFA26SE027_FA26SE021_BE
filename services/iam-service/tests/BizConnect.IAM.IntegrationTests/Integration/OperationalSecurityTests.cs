@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Infrastructure.Integration;
 using BizConnect.IAM.IntegrationTests.Accounts;
 using BizConnect.IAM.IntegrationTests.Authentication;

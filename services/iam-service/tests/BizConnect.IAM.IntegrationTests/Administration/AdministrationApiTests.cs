@@ -7,8 +7,6 @@ using BizConnect.IAM.Application.Features.Authentication;
 using BizConnect.IAM.Application.Features.Authorization;
 using BizConnect.IAM.Application.Features.Mfa;
 using BizConnect.IAM.Domain.Entities;
-using BizConnect.IAM.Domain.Enums;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using OtpNet;
 using Xunit;
@@ -47,11 +45,6 @@ public sealed partial class AdministrationWorkflowTests
         return (client, pair);
     }
 
-    private static async Task<string> Error(HttpResponseMessage response)
-    {
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return json.RootElement.GetProperty("code").GetString()!;
-    }
 
     [Theory]
     [InlineData("suspend", "reactivate")]

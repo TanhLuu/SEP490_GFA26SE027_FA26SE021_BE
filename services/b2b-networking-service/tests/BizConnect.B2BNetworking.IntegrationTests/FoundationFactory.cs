@@ -1,7 +1,4 @@
 using System.Data.Common;
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Text;
 using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
 using MediatR;
@@ -15,7 +12,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Hosting;
-using Microsoft.IdentityModel.Tokens;
 
 namespace BizConnect.B2BNetworking.IntegrationTests;
 

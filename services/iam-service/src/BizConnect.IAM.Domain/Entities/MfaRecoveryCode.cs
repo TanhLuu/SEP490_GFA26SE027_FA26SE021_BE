@@ -1,5 +1,3 @@
-using BizConnect.IAM.Domain.Enums;
-
 namespace BizConnect.IAM.Domain.Entities;
 
 /// <summary>Single-use recovery hash. UsedAt must be set by a conditional update, not a separate read/check/write.</summary>

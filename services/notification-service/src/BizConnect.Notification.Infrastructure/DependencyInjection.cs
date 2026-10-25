@@ -4,6 +4,7 @@ using BizConnect.Notification.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Microsoft.AspNetCore.DataProtection;
 using BizConnect.Notification.Application.Push;
@@ -72,8 +73,8 @@ public static class DependencyInjection
         services.AddSingleton<IFcmConnectionTester>(sp => sp.GetRequiredService<FirebaseMobilePushTransport>());
         services.AddScoped<MobilePushDispatcher>();
         services.AddHostedService<MobilePushWorker>();
-        services.AddSingleton(sp => new SafeTemplateRenderer(sp.GetRequiredService<IHostEnvironment>().IsDevelopment()
-            && configuration.GetValue<bool>("InternalEmail:AllowDevelopmentLoopbackActionUrls")));
+        services.Replace(ServiceDescriptor.Singleton(sp => new SafeTemplateRenderer(sp.GetRequiredService<IHostEnvironment>().IsDevelopment()
+            && configuration.GetValue<bool>("InternalEmail:AllowDevelopmentLoopbackActionUrls"))));
         services.AddSingleton<ICredentialKeySource, ExternalCredentialKeys>();
         services.AddSingleton<ICredentialCipher, CredentialCipher>();
         services.AddScoped<INotificationAdministration, NotificationAdministration>();

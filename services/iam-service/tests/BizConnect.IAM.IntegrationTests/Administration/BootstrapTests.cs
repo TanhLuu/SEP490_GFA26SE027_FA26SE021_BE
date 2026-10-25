@@ -8,10 +8,8 @@ using BizConnect.IAM.Application.Features.Administration;
 using BizConnect.IAM.Application.Features.Authentication;
 using BizConnect.IAM.Application.Features.Mfa;
 using BizConnect.IAM.Domain.Enums;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using OtpNet;
 using Xunit;
 

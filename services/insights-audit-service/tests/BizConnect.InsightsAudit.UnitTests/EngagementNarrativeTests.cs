@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using BizConnect.InsightsAudit.Application;
 using BizConnect.InsightsAudit.Domain;
-using BizConnect.InsightsAudit.Domain.Entities;
 using BizConnect.InsightsAudit.Infrastructure.Integration;
 using Microsoft.Extensions.Configuration;
 using Xunit;

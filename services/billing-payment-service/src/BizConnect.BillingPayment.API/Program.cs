@@ -2,7 +2,6 @@ using BizConnect.Tenancy;
 using BizConnect.Caching;
 using System.Text.Json.Serialization;
 using BizConnect.BillingPayment.Application;
-using BizConnect.BillingPayment.Application.Configuration;
 using BizConnect.BillingPayment.API.Security;
 using BizConnect.BillingPayment.Infrastructure;
 using Microsoft.AspNetCore.Authentication;

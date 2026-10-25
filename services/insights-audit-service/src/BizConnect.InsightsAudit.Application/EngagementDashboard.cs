@@ -12,7 +12,7 @@ public sealed record EngagementDashboardPage(IReadOnlyList<EngagementDashboardRo
 public static class EngagementDashboard
 {
     private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
-    public static EngagementDashboardRow Row(EngagementRiskProjection member,DateTimeOffset now,bool financialRead=false,
+    public static EngagementDashboardRow Row(EngagementRiskProjection member,bool financialRead=false,
         StoredMemberAssessment? result=null,EngagementNarrativeJob? job=null)
     {
         var context=Context(member.ContextJson);

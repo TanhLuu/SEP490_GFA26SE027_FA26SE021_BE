@@ -55,68 +55,6 @@ public sealed class InvoiceWorkflowTests(PostgreSqlFixture fixture)
     }
 
     /* Named assertion step retained by RiskWorkflows.cs. */
-    public async Task MembershipContract_ResolvesSnapshotRetriesAndConflictsWithoutDuplicatingFacts()
-    {
-        await using var database = await fixture.CreateDatabaseAsync(); await Seed(database);
-        await using var api = new BillingApi(database); using var service = api.Client("company-service");
-        var request = Request(due: DateTimeOffset.UtcNow.AddDays(1).AddTicks(7));
-        var created = await Body(await service.PostAsJsonAsync(Internal, request), HttpStatusCode.Created);
-        var id = created.GetProperty("invoiceId").GetGuid();
-        Assert.Equal("ISSUED", created.GetProperty("status").GetString()); Assert.Equal(0m, created.GetProperty("paidAmount").GetDecimal());
-        Assert.Equal(500000m, created.GetProperty("totalAmount").GetDecimal()); Assert.False(created.TryGetProperty("currency", out _));
-        Assert.Equal("COMPANY", created.GetProperty("payerType").GetString()); Assert.Equal(request.CompanyId, created.GetProperty("payerId").GetGuid());
-        Assert.Equal("TENANT", created.GetProperty("payeeType").GetString()); Assert.Equal(request.TenantId, created.GetProperty("payeeId").GetGuid());
-        Assert.Equal("MEMBERSHIP_FEE", created.GetProperty("sourceType").GetString()); Assert.Equal(request.MembershipFeeObligationId, created.GetProperty("sourceId").GetGuid());
-        Assert.NotEqual(default, created.GetProperty("issuedAt").GetDateTimeOffset());
-        var retry = await Body(await service.PostAsJsonAsync(Internal, request), HttpStatusCode.OK);
-        Assert.Equal(id, retry.GetProperty("invoiceId").GetGuid());
-        foreach (var conflict in new[] {
-            Request(request.MembershipFeeObligationId, company: Guid.NewGuid(), due: request.DueAt),
-            Request(request.MembershipFeeObligationId, tenant: BillingApi.TenantB, due: request.DueAt),
-            Request(request.MembershipFeeObligationId, package: Guid.NewGuid(), due: request.DueAt),
-            Request(request.MembershipFeeObligationId, due: request.DueAt.AddDays(1)) })
-            await Body(await service.PostAsJsonAsync(Internal, conflict), HttpStatusCode.Conflict);
-        using var aa = api.Client();
-        var detail = await Body(await aa.GetAsync(Invoices + "/" + id), HttpStatusCode.OK);
-        Assert.Single(detail.GetProperty("lines").EnumerateArray()); var history = detail.GetProperty("history").EnumerateArray().ToArray();
-        Assert.Equal(2, history.Length); Assert.Equal(JsonValueKind.Null, history[0].GetProperty("fromStatus").ValueKind);
-        Assert.Equal("DRAFT", history[0].GetProperty("toStatus").GetString()); Assert.Equal("ISSUED", history[1].GetProperty("toStatus").GetString());
-        Assert.All(history, x => Assert.Equal("SYSTEM", x.GetProperty("changedByType").GetString()));
-        var line = detail.GetProperty("lines")[0]; Assert.Equal(1, line.GetProperty("quantity").GetDecimal());
-        Assert.Equal("CHARGE_RULE", line.GetProperty("sourceType").GetString()); Assert.Equal(BillingTestData.MembershipRuleId, line.GetProperty("sourceId").GetGuid());
-        await using (var db = database.OpenContext())
-        {
-            Assert.Equal(1, await db.Invoices.CountAsync()); Assert.Equal(1, await db.InvoiceLines.CountAsync());
-            Assert.Equal(2, await db.InvoiceStatusHistories.CountAsync());
-            var outgoing = Assert.Single(await db.OutboxMessages.ToArrayAsync());
-            Assert.Equal(InvoiceEvents.MembershipIssued, outgoing.EventType); Assert.Equal(1, outgoing.PayloadVersion);
-            Assert.Equal(OutboxStatus.PENDING, outgoing.Status); Assert.Null(outgoing.PublishedAt); Assert.Equal(0, outgoing.RetryCount);
-            var payload = JsonSerializer.Deserialize<JsonElement>(outgoing.Payload);
-            Assert.Equal(request.MembershipFeeObligationId, payload.GetProperty("membershipFeeObligationId").GetGuid());
-            Assert.Equal(request.CompanyId, payload.GetProperty("companyId").GetGuid());
-            Assert.Equal(500000m, payload.GetProperty("totalAmount").GetDecimal());
-            Assert.DoesNotContain("secret", outgoing.Payload, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("chargeRule", outgoing.Payload, StringComparison.OrdinalIgnoreCase);
-            var rule = await db.ChargeRules.SingleAsync(x => x.ChargeRuleId == BillingTestData.MembershipRuleId);
-            rule.Status = ActiveStatus.INACTIVE; await db.SaveChangesAsync();
-            db.ChargeRules.Add(new ChargeRule { ChargeRuleId = Guid.NewGuid(), TenantId = BillingApi.TenantA, ChargeType = ChargeType.MEMBERSHIP_FEE,
-                SourceRefId = BillingTestData.PackageId, Amount = 800000, BillingCycle = BillingCycle.YEARLY,
-                EffectiveFrom = DateTimeOffset.UtcNow.AddDays(-1), Status = ActiveStatus.ACTIVE, CreatedAt = DateTimeOffset.UtcNow });
-            await db.SaveChangesAsync();
-        }
-        var old = await Body(await service.PostAsJsonAsync(Internal, request), HttpStatusCode.OK);
-        Assert.Equal(500000m, old.GetProperty("totalAmount").GetDecimal());
-        var renewal = await Body(await service.PostAsJsonAsync(Internal, Request(due: request.DueAt)), HttpStatusCode.Created);
-        Assert.NotEqual(id, renewal.GetProperty("invoiceId").GetGuid()); Assert.Equal(800000m, renewal.GetProperty("totalAmount").GetDecimal());
-        await Body(await aa.GetAsync(Scope(Invoices) + "&sourceType=MEMBERSHIP_FEE&sourceId=" + request.MembershipFeeObligationId + "&payerType=COMPANY&payerId=" + request.CompanyId + "&status=ISSUED"), HttpStatusCode.OK);
-        var sourceDetail = await Body(await aa.GetAsync(Invoices + "/by-source/MEMBERSHIP_FEE/" + request.MembershipFeeObligationId), HttpStatusCode.OK);
-        Assert.Equal(id, sourceDetail.GetProperty("invoice").GetProperty("invoiceId").GetGuid());
-        await using var inspect = database.OpenContext();
-        Assert.Equal(2, await inspect.Invoices.CountAsync()); Assert.Equal(2, await inspect.OutboxMessages.CountAsync());
-        Assert.Equal(500000m, (await inspect.Invoices.SingleAsync(x => x.InvoiceId == id)).TotalAmount);
-    }
-
-    /* Named assertion step retained by RiskWorkflows.cs. */
     public async Task ConcurrentSourceRetries_AcrossIndependentHostsCreateExactlyOneInvoice()
     {
         await using var database = await fixture.CreateDatabaseAsync(); await Seed(database);

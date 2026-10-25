@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using BizConnect.Notification.API.Security;
-using BizConnect.Notification.Application.Administration;
 using BizConnect.Notification.Application.Push;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

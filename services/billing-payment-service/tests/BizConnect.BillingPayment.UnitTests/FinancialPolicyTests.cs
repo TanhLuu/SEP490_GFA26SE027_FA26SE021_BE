@@ -12,9 +12,9 @@ public sealed class FinancialPolicyTests
         var invoice=new Invoice{TenantId=Guid.NewGuid(),SourceType=InvoiceSourceType.MEMBERSHIP_FEE};
         var payment=new PaymentTransaction{TransactionType=TransactionType.PAYMENT,Status=PaymentTransactionStatus.SUCCEEDED,
             PaymentIntentId=Guid.NewGuid(),VerifiedAt=DateTimeOffset.UtcNow,Amount=1000};
-        FinancialRules.Payment(invoice,payment);
+        FinancialRules.Payment(payment);
         foreach(var status in new[]{PaymentTransactionStatus.FAILED,PaymentTransactionStatus.PENDING,PaymentTransactionStatus.REVERSED}){
-            payment.Status=status;Assert.Throws<BillingException>(()=>FinancialRules.Payment(invoice,payment));
+            payment.Status=status;Assert.Throws<BillingException>(()=>FinancialRules.Payment(payment));
         }
     }
     /* Named assertion step retained by RiskWorkflows.cs. */ public async Task ExternalSecretResolver_IsExactReferenceFailClosedAndRedacted(){

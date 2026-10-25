@@ -1,6 +1,5 @@
 from usage_policy_helpers import policy
 from contextlib import asynccontextmanager
-from dataclasses import replace
 from types import SimpleNamespace
 from uuid import uuid4
 import json
@@ -11,7 +10,7 @@ from usage_policy_helpers import PolicySettings as Settings
 from app.providers.base import ProviderCompletion
 from app.providers.openai_compatible import OpenAiCompatibleTransport
 from app.schemas.execution import ExecutionRequest, Message
-from app.schemas.usage_policy import UsageConfiguration, UsagePolicyChange
+from app.schemas.usage_policy import UsagePolicyChange
 from app.services.usage_policy import apply_configuration, effective_settings, function_output_limit
 from app.services.assistant_evidence import independent_question, output_token_limit, followup_query
 from app.services.execution_service import ExecutionService

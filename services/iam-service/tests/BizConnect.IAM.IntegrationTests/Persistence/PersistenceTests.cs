@@ -1,5 +1,3 @@
-using System.Net;
-using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
 using BizConnect.IAM.Infrastructure.Persistence;
 using BizConnect.IAM.IntegrationTests.Fixtures;

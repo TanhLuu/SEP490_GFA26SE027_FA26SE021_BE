@@ -116,7 +116,7 @@ async def test_repair_timeout_fails_without_publishing(monkeypatch):
     service = setup(monkeypatch, [completion('invalid'), ExecutionError(ErrorCode.TIMEOUT)])
     with pytest.raises(ExecutionError):
         await service.execute(request(), validator=validator(), repair_invalid_output=True)
-    finished = service.finished[0]
+    assert service.finished
     assert len(service.transport.calls) == 2
 
 async def test_repair_cancel_does_not_persist_final(monkeypatch):

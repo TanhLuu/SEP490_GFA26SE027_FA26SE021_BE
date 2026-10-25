@@ -1,11 +1,8 @@
-using Microsoft.Extensions.Configuration;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using BizConnect.BillingPayment.Application.Configuration;
 using BizConnect.BillingPayment.Application.Invoices;
-using BizConnect.BillingPayment.Application.Payments;
-using BizConnect.BillingPayment.Application.Finance;
 using BizConnect.BillingPayment.Domain.Entities;
 using BizConnect.BillingPayment.Domain.Enums;
 using BizConnect.BillingPayment.Infrastructure.Invoices;

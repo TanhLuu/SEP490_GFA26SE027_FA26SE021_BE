@@ -1,7 +1,6 @@
 using BizConnect.BillingPayment.Application.Abstractions.Messaging;
 using BizConnect.BillingPayment.Application.Configuration;
 using BizConnect.BillingPayment.Domain.Enums;
-using MediatR;
 
 namespace BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations.Queries.List;
 

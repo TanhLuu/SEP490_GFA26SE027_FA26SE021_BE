@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using BizConnect.B2BNetworking.Domain;
-using BizConnect.B2BNetworking.Application.Networking;
 
 namespace BizConnect.B2BNetworking.Application.Messaging;
 

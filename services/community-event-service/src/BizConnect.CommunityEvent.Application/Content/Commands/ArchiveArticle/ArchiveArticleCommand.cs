@@ -2,7 +2,6 @@ using System.Text.Json;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Integration;
 using BizConnect.CommunityEvent.Application.Security;
-using BizConnect.CommunityEvent.Domain.Content;
 using BizConnect.CommunityEvent.Domain.Integration;
 using MediatR;
 

@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
 using BizConnect.CompanyMembership.Application.Business;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
@@ -17,10 +16,6 @@ public sealed class MembershipWorkflowTests(PostgreSqlFixture fixture)
 {
     private static async Task<MembershipScenario> Arrange(TestDatabase database, BusinessApi api)
     { var scenario = new MembershipScenario(); await scenario.SeedAsync(database, api); return scenario; }
-    private static object Document(long version, Guid? requirement = null) => new { version, applicationRequirementId = requirement,
-        documentType = "EVIDENCE", fileName = "proof.pdf", objectKey = "membership/proof", checksumSha256 = new string('a', 64) };
-    private static async Task<MembershipApplicationView> View(BusinessApi api, MembershipScenario s, Guid id) =>
-        await api.GetAsync<MembershipApplicationView>(MembershipScenario.Application(id), s.Owner);
 
     // Assertion step composed by a named risk workflow; not independently discovered.
     public async Task PackageCatalog_IsTenantScoped_Unique_Versioned_AndCycleImmutable()

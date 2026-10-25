@@ -2,8 +2,6 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.Support;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Configuration;
 namespace BizConnect.PlatformTenant.API.Integration;
 public sealed class CompanySupportRelations(HttpClient http, IHttpContextAccessor accessor, IConfiguration config) : ICompanySupportRelations
 {

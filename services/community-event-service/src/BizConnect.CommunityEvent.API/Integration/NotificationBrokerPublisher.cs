@@ -1,7 +1,5 @@
 using System.Text.Json;
 using System.Security.Authentication;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
 using RabbitMQ.Client;
 
 namespace BizConnect.CommunityEvent.API.Integration;

@@ -1,5 +1,3 @@
-using BizConnect.IAM.Domain.Enums;
-
 namespace BizConnect.IAM.Domain.Entities;
 
 /// <summary>Mutable authentication evidence and security stamp; changes coordinate under the account row lock to invalidate stale JWT sessions.</summary>

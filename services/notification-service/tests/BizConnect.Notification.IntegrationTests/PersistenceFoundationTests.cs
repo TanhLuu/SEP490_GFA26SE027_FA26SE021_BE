@@ -1,11 +1,8 @@
-﻿using System.Text.Json;
-using BizConnect.Notification.Domain.Entities;
+﻿using BizConnect.Notification.Domain.Entities;
 using BizConnect.Notification.Domain.Enums;
 using BizConnect.Notification.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.Hosting;
 using Npgsql;
 using Xunit;
 using NotificationRecord = BizConnect.Notification.Domain.Entities.Notification;
@@ -40,7 +37,7 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
         Assert.Contains("UNIQUE", index); Assert.Contains("WHERE", index); Assert.Contains("ACTIVE", index);
         await ExpectSql("23514", "INSERT INTO notification_topic (notification_topic_id,code,name,is_mandatory,status) VALUES ($1,'BAD','Valid',false,'INVALID')", Guid.NewGuid());
         await ExpectSql("23514", "INSERT INTO notification_topic (notification_topic_id,code,name,is_mandatory,status) VALUES ($1,'BAD',' ',false,'ACTIVE')", Guid.NewGuid());
-        await Seed(db, "Testing", true, false).SeedReferenceAsync();
+        await Seed(db, true).SeedReferenceAsync();
         await ExpectSql("23505", "INSERT INTO notification_topic (notification_topic_id,code,name,is_mandatory,status) VALUES ($1,'EMAIL_VERIFICATION','Duplicate',true,'ACTIVE')", Guid.NewGuid());
         var topic = await db.NotificationTopics.FirstAsync();
         var notification = new NotificationRecord { NotificationId = Guid.NewGuid(), NotificationTopicId = topic.NotificationTopicId,
@@ -82,24 +79,23 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
     [Fact, Trait("Suite", "Infrastructure")]
     public async Task Seeds_are_guarded_atomic_concurrent_create_missing_only_and_preserve_admin_edits()
     {
-        foreach (var environment in new[] { "Production", "Staging", "Testing" })
+        await using (var guarded = fixture.Context())
         {
-            await using var guarded = fixture.Context();
-            var seed = Seed(guarded, environment, false, true);
+            var seed = Seed(guarded, false);
             await seed.SeedReferenceAsync();
             // Only the migration-owned system topic (20261015020523_AddStaffWelcomeTemplate) exists; the guarded seed adds none.
             Assert.All(await guarded.NotificationTopics.ToListAsync(), t => Assert.Equal(MigrationCatalog.Topic, t.Code));
         }
         await using (var disabled = fixture.Context())
-        { await Seed(disabled, "Development", false, false).SeedReferenceAsync(); Assert.All(await disabled.NotificationTopics.ToListAsync(), t => Assert.Equal(MigrationCatalog.Topic, t.Code)); }
+        { await Seed(disabled, false).SeedReferenceAsync(); Assert.All(await disabled.NotificationTopics.ToListAsync(), t => Assert.Equal(MigrationCatalog.Topic, t.Code)); }
         async Task RunReference()
-        { await using var db = fixture.Context(); await Seed(db, "Production", true, false).SeedReferenceAsync(); }
+        { await using var db = fixture.Context(); await Seed(db, true).SeedReferenceAsync(); }
         await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => RunReference()));
         await using (var reference = fixture.Context())
         {
             Assert.Equal(ReferenceCatalog.Topics, await reference.NotificationTopics.CountAsync()); Assert.Equal(ReferenceCatalog.TemplateCount, await reference.NotificationTemplates.CountAsync());
             Assert.Equal(ReferenceCatalog.Versions, await reference.NotificationTemplateVersions.CountAsync()); Assert.Single(await reference.NotificationProviders.ToListAsync());
-            await Seed(reference, "Development", true, true).SeedReferenceAsync();
+            await Seed(reference, true).SeedReferenceAsync();
         }
         await using (var edited = fixture.Context())
         {
@@ -115,7 +111,7 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
             await edited.SaveChangesAsync();
         }
         async Task Restart()
-        { await using var db = fixture.Context(); var seed = Seed(db, "Development", true, true); await seed.SeedReferenceAsync(); }
+        { await using var db = fixture.Context(); var seed = Seed(db, true); await seed.SeedReferenceAsync(); }
         await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Restart()));
         await using var after = fixture.Context();
         Assert.Equal(ReferenceCatalog.Topics, await after.NotificationTopics.CountAsync()); Assert.Equal(ReferenceCatalog.TemplateCount, await after.NotificationTemplates.CountAsync());
@@ -140,7 +136,7 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
         {
             collision.NotificationProviders.Add(new() { NotificationProviderId = Guid.Parse("61000000-0000-4000-8000-000000000001"), ProviderCode = "OPERATOR_PROVIDER",
                 Name = "Existing operator row", Channel = NotificationChannel.EMAIL }); await collision.SaveChangesAsync(); collision.ChangeTracker.Clear();
-            await Assert.ThrowsAsync<DbUpdateException>(() => Seed(collision, "Development", true, true).SeedReferenceAsync());
+            await Assert.ThrowsAsync<DbUpdateException>(() => Seed(collision, true).SeedReferenceAsync());
             // The failed seed rolled back; only the migration-owned staff topic/template remain.
             Assert.All(await collision.NotificationTopics.ToListAsync(), t => Assert.Equal(MigrationCatalog.Topic, t.Code));
             Assert.All(await collision.NotificationTemplates.ToListAsync(), t => Assert.Equal(MigrationCatalog.Topic + "_EMAIL", t.Code));
@@ -150,12 +146,9 @@ public sealed class PersistenceFoundationTests : IAsyncLifetime
 
     private async Task ExpectSql(string state, string sql, params object[] parameters)
     { var error = await Assert.ThrowsAsync<PostgresException>(() => fixture.SqlAsync(sql, parameters)); Assert.Equal(state, error.SqlState); }
-    internal static NotificationSeedService Seed(NotificationDbContext db, string environment, bool reference, bool development) => new(db,
+    internal static NotificationSeedService Seed(NotificationDbContext db, bool reference) => new(db,
         new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         { ["ReferenceSeed:Enabled"] = reference.ToString() }).Build(), TimeProvider.System);
-    private sealed class EnvironmentStub(string name) : IHostEnvironment
-    { public string EnvironmentName { get; set; } = name; public string ApplicationName { get; set; } = "NotificationTests";
-      public string ContentRootPath { get; set; } = ""; public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider(); }
     private static EmailConfiguration Email(Guid provider) => new()
     {
         EmailConfigurationId = Guid.NewGuid(), NotificationProviderId = provider, SmtpHost = "mail.example.invalid", SmtpPort = 2526,

@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import Settings
 from app.db.base import Base
-from app import models  # Register every AI-owned table before comparison.
+from app import models  # noqa: F401 - registers every AI-owned table before comparison.
 
 target_metadata = Base.metadata
 

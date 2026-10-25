@@ -8,7 +8,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from usage_policy_helpers import PolicySettings as Settings
 from app.db.session import Database
-from app.models import AiMatchCandidate, AiRecommendationResult, AiRecommendationRun
+from app.models import AiRecommendationResult, AiRecommendationRun
 from app.providers.openai_compatible import OpenAiCompatibleTransport
 from app.schemas.matching import CandidateProjectionRequest, MatchRequest
 from app.services.candidate_projection import CandidateProjectionService

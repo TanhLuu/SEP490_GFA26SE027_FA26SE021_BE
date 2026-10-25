@@ -10,7 +10,6 @@ using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace BizConnect.CompanyMembership.API.Controllers;
 
 [ApiController, Authorize, Route("api/association/tenants/{tenantId:guid}/membership-invitations"), RequestSizeLimit(65536)]
@@ -23,7 +22,7 @@ public sealed class AssociationMembershipInvitationsController(IMediator mediato
         [FromQuery] MembershipInvitationStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
         await names.InvitationsAsync(await mediator.Send(new ListTenantInvitationsQuery(tenantId, status, page, pageSize), ct), ct);
     [HttpPost("{invitationId:guid}/cancel")] public Task<MembershipInvitationView> Cancel(Guid tenantId, Guid invitationId,
-        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] InvitationCommand? input, CancellationToken ct) =>
+        CancellationToken ct) =>
         mediator.Send(new CancelInvitationCommand(tenantId, invitationId), ct);
 }
 
@@ -35,10 +34,10 @@ public sealed class BusinessMembershipInvitationsController(IMediator mediator, 
         [FromQuery] MembershipInvitationStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
         await names.InvitationsAsync(await mediator.Send(new ListCompanyInvitationsQuery(companyId, status, page, pageSize), ct), ct);
     [HttpPost("{invitationId:guid}/accept")] public Task<InvitationAcceptanceView> Accept(Guid companyId, Guid invitationId,
-        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] InvitationCommand? input, CancellationToken ct) =>
+        CancellationToken ct) =>
         mediator.Send(new AcceptInvitationCommand(companyId, invitationId), ct);
     [HttpPost("{invitationId:guid}/decline")] public Task<MembershipInvitationView> Decline(Guid companyId, Guid invitationId,
-        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] InvitationCommand? input, CancellationToken ct) =>
+        CancellationToken ct) =>
         mediator.Send(new DeclineInvitationCommand(companyId, invitationId), ct);
 }
 // Association administrator lookup of invitable (ACTIVE) companies for the tenant: search required, public display identity only.

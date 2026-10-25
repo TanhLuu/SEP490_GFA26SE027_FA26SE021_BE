@@ -38,7 +38,7 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddProblemDetails();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
-builder.Services.AddTrustedAuthentication(builder.Configuration);
+builder.Services.AddTrustedAuthentication();
 builder.Services.AddHealthChecks();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);

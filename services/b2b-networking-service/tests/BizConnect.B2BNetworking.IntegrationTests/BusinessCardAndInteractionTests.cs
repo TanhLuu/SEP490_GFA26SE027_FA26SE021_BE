@@ -8,12 +8,7 @@ using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Application.BusinessCards;
 using BizConnect.B2BNetworking.Application.Networking;
 using BizConnect.B2BNetworking.Domain;
-using BizConnect.B2BNetworking.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
-using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Xunit;
 namespace BizConnect.B2BNetworking.IntegrationTests;
 

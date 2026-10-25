@@ -1,14 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Surveys;
 using BizConnect.CommunityEvent.Domain.Surveys;
-using BizConnect.CommunityEvent.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Xunit;
 
 namespace BizConnect.CommunityEvent.IntegrationTests;

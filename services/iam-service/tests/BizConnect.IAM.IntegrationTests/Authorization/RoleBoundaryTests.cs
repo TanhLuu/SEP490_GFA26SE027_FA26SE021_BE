@@ -1,12 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Application.Features.Authorization;
-using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
-using BizConnect.IAM.Infrastructure.Persistence;
 using BizConnect.IAM.IntegrationTests.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

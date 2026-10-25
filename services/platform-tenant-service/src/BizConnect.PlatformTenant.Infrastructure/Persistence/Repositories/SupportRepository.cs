@@ -3,7 +3,6 @@ using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.Support;
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
-using BizConnect.PlatformTenant.Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 

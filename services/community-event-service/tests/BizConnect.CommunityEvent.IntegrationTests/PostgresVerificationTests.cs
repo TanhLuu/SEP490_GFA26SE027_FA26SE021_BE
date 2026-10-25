@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using BizConnect.CommunityEvent.Application.CheckIn;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Events;
@@ -9,11 +8,9 @@ using BizConnect.CommunityEvent.Application.Events.Commands.HandleEventFeePaymen
 using BizConnect.CommunityEvent.Application.Voting;
 using BizConnect.CommunityEvent.Domain.CheckIn;
 using BizConnect.CommunityEvent.Domain.Events;
-using BizConnect.CommunityEvent.Domain.Integration;
 using BizConnect.CommunityEvent.Domain.Voting;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 using BizConnect.CommunityEvent.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Xunit;

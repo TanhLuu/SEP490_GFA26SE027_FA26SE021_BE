@@ -33,7 +33,7 @@ public static class MemberAssessmentContract
     }
     public static MemberAssessmentFacts Facts(EngagementNarrativePreparation prepared)
         => JsonSerializer.Deserialize<MemberAssessmentFacts>(prepared.InteractionSummaryJson,Snake) ?? throw new InsightsFailure(503,"AI_CONTRACT_INVALID");
-    public static void Validate(MemberAssessment value, MemberAssessmentFacts facts)
+    public static void Validate(MemberAssessment value)
     {
         static bool Text(string? value)=>!string.IsNullOrWhiteSpace(value) && value.Length<=1200;
         ReportingRules.Require(value.Observations is {Count:>0 and <=6} && value.Observations.All(Text)
@@ -46,7 +46,7 @@ public static class MemberAssessmentContract
         try {
             var value=JsonSerializer.Deserialize<StoredMemberAssessment>(text,Json);
             if(value?.Version!=Version || value.Facts is null || value.Assessment is null)return null;
-            Validate(value.Assessment,value.Facts);return value;
+            Validate(value.Assessment);return value;
         }
         catch(JsonException){return null;}
         catch(InsightsFailure){return null;}

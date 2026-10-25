@@ -1,5 +1,5 @@
 """Monthly analysis allowance from durable successful results; no separate counters."""
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
 from sqlalchemy import func, select
 from app.db.base import utc_now
 from app.db.tenancy import across_associations

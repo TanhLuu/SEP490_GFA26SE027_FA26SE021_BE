@@ -1,5 +1,4 @@
 using System.Text.Json;
-using BizConnect.B2BNetworking.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Xunit;

@@ -1,7 +1,6 @@
 using System.Text;
 using System.Text.Json;
 using BizConnect.BillingPayment.Application.Configuration;
-using BizConnect.BillingPayment.Application.Payments;
 using BizConnect.BillingPayment.Domain.Entities;
 using BizConnect.BillingPayment.Domain.Enums;
 using BizConnect.BillingPayment.Infrastructure.Payments;

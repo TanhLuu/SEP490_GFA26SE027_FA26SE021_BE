@@ -1,6 +1,5 @@
 using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.Tenants;
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Domain.Exceptions;

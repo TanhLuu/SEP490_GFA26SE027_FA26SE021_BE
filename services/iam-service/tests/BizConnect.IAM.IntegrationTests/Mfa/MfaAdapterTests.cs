@@ -1,14 +1,5 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
-using BizConnect.IAM.Application.Common;
-using BizConnect.IAM.Application.Features.Mfa;
-using BizConnect.IAM.Infrastructure;
 using BizConnect.IAM.Infrastructure.Security;
-using BizConnect.IAM.IntegrationTests.Accounts;
-using BizConnect.IAM.IntegrationTests.Authentication;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using OtpNet;
 using Xunit;
 

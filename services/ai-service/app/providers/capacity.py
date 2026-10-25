@@ -6,7 +6,7 @@ from app.services.errors import ErrorCode, ExecutionError
 
 
 class ProviderCapacity:
-    def __init__(self, settings=None, database=None):
+    def __init__(self, database=None):
         self.database = database
         self._maximum = None
         self._active = 0

@@ -143,7 +143,7 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
                 && x.RationaleSource=="AI" && EF.Functions.JsonContains(x.AssessmentJson,scope))
             .GroupBy(x=>x.CompanyId).Select(g=>g.OrderByDescending(x=>x.CompletedAt).ThenByDescending(x=>x.JobId).First()).ToArrayAsync(ct);
         var jobs=latest.ToDictionary(x=>x.CompanyId);
-        var rows=people.Select(member=>{jobs.TryGetValue(member.CompanyId,out var job);return EngagementDashboard.Row(member,now,financial,
+        var rows=people.Select(member=>{jobs.TryGetValue(member.CompanyId,out var job);return EngagementDashboard.Row(member,financial,
             MemberAssessmentContract.Read(job?.AssessmentJson),job);}).ToArray();
         var ordered=rows.OrderBy(x=>x.CompanyName).ThenBy(x=>x.CompanyId).ToArray();
         await tx.CommitAsync(ct);

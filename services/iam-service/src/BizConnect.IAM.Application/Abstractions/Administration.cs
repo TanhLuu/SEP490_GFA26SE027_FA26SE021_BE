@@ -1,6 +1,5 @@
 using BizConnect.IAM.Application.Features.Administration;
 using BizConnect.IAM.Application.Features.Authorization;
-using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
 
 namespace BizConnect.IAM.Application.Abstractions;

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Security.Cryptography;
 using BizConnect.Notification.Application.Administration;
 using BizConnect.Notification.Application.EmailDelivery;
 using BizConnect.Notification.Domain.Enums;

@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using BizConnect.CommunityEvent.Application.Common;
 

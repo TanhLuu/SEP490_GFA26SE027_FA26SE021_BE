@@ -4,11 +4,9 @@ using BizConnect.IAM.Application.Features.Administration;
 using BizConnect.IAM.Application.Features.Authorization;
 using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
-using BizConnect.IAM.Infrastructure.Persistence;
 using BizConnect.IAM.IntegrationTests.Accounts;
 using BizConnect.IAM.IntegrationTests.Fixtures;
 using BizConnect.IAM.IntegrationTests.Persistence;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -34,7 +32,6 @@ public sealed partial class AdministrationWorkflowTests : IAsyncLifetime
         return await work(ActivatorUtilities.CreateInstance<TService>(scope.ServiceProvider, actor));
     }
     private Task<T> Admin<T>(User user, Func<AccountAdministrationService, Task<T>> work) => Invoke(user, work);
-    private Task<T> Roles<T>(User user, Func<RoleManagementService, Task<T>> work) => Invoke(user, work);
     private static async Task<IamException> Reject(Func<Task> work, string? code = null)
     { var error = await Assert.ThrowsAsync<IamException>(work); if (code is not null) Assert.Equal(code, error.Code); return error; }
     private async Task<Account> Account(string? email = null, AccountStatus status = AccountStatus.ACTIVE, bool verified = true)
@@ -58,12 +55,6 @@ public sealed partial class AdministrationWorkflowTests : IAsyncLifetime
         var account = await Account(); var target = new Scope(code == "SUPER_ADMIN" ? ScopeType.PLATFORM : code == "ASSOCIATION_ADMIN" ? ScopeType.TENANT : ScopeType.COMPANY, code == "SUPER_ADMIN" ? null : Guid.NewGuid());
         await Service(sp => sp.GetRequiredService<ISystemRoleAssignmentService>().GrantAsync(new(account.AccountId, code, target.Type, target.Id, RoleGrantSourceType.DOMAIN_EVENT)));
         return new(account, await Session(account, code != "BUSINESS_OWNER"), target);
-    }
-    private async Task<RoleView> CustomRole(User owner, params string[] permissions)
-    {
-        var role = await Roles(owner, s => s.CreateAsync(new() { Code = "STAFF_" + Guid.NewGuid().ToString("N"), Name = "Staff",
-            OwnerScopeType = OwnerScopeType.TENANT, OwnerScopeId = owner.Scope.Id }));
-        return await Roles(owner, s => s.ReplacePermissionsAsync(role.RoleId, new() { Version = role.Version, PermissionCodes = permissions.ToList() }));
     }
     private Task<AdminAccountView> State(User actor, Account target, string action, long? version = null) => Admin(actor,
         s => s.ChangeStateAsync(target.AccountId, action, new() { Version = version ?? target.Version, Reason = "Kiểm tra quản trị" }));

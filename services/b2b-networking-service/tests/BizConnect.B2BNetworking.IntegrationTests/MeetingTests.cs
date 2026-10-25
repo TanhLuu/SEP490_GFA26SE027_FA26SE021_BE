@@ -3,14 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Application.Meetings;
-using BizConnect.B2BNetworking.Application.Networking;
 using BizConnect.B2BNetworking.Domain;
-using BizConnect.B2BNetworking.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
-using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Xunit;
 namespace BizConnect.B2BNetworking.IntegrationTests;
 

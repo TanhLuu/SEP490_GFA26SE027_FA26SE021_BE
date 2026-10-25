@@ -5,7 +5,6 @@ using BizConnect.BillingPayment.Application.Invoices;
 using BizConnect.BillingPayment.Domain.Entities;
 using BizConnect.BillingPayment.Domain.Enums;
 using BizConnect.BillingPayment.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 namespace BizConnect.BillingPayment.IntegrationTests;
 // Controlled transport proves application/DB semantics ONLY. It is not a live broker.
 internal sealed class ControlledEventTransport : IEventTransport

@@ -4,9 +4,7 @@ using System.Net.Http.Json;
 using System.Data;
 using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Domain;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.EntityFrameworkCore.Storage;
 using Xunit;
 namespace BizConnect.B2BNetworking.IntegrationTests.PostgreSql;
 

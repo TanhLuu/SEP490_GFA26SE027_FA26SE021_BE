@@ -83,7 +83,7 @@ async def test_document_advice_always_loads_current_allowed_evidence():
     message='Theo tài liệu, tham gia chương trình Kết nối mùa thu cần cân nhắc gì?'
     output=json.dumps({'mode':'SEARCH_ASSOCIATION_DOCUMENTS','subject':'Kết nối mùa thu','query':message},ensure_ascii=False)
     grounded=Grounded([output,'Hồ sơ được phản hồi trong hai ngày làm việc.'])
-    result=await Conversations()._semantic_run(request(),'company',message,grounded,None,
+    await Conversations()._semantic_run(request(),'company',message,grounded,None,
         PROMPTS['assistant.grounded.v7'],'identity',0,[],None,None)
     assert len(grounded.retriever.calls)==1
     assert grounded.retriever.calls[0].association_document_ids==('document',)
@@ -129,7 +129,6 @@ async def test_conflict_when_persisting_scope_reply_is_not_reported_as_success()
     ('đến khi nào?',False),('bao nhiêu?',False),('Gói của tôi đến khi nào?',True)])
 def test_document_followup_cannot_silently_invoke_private_account_tool(message,allowed):
     state=json.dumps({'current_message':message,'state':{'last_answer_source':'DOCUMENTS'}},ensure_ascii=False)
-    modes={branch['properties']['mode']['const'] for branch in planning_schema(state)['oneOf']}
     account=next(b for b in planning_schema(state)['oneOf'] if b['properties']['mode']['const']=='READ_MY_ACCOUNT')
     assert ('EXPIRY' in account['properties']['field']['enum'])==allowed
     raw='{"mode":"READ_MY_ACCOUNT","field":"EXPIRY"}'

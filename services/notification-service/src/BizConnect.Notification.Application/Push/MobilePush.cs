@@ -1,5 +1,4 @@
 using BizConnect.Notification.Application.Administration;
-using BizConnect.Notification.Application.InApp;
 
 namespace BizConnect.Notification.Application.Push;
 

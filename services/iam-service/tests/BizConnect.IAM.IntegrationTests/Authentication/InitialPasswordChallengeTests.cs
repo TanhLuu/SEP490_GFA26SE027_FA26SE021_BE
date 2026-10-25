@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using System.IdentityModel.Tokens.Jwt;
 using Microsoft.IdentityModel.Tokens;
-using BizConnect.IAM.Application.Features.Mfa;
 using BizConnect.IAM.Infrastructure.Security;
 using BizConnect.IAM.IntegrationTests.Accounts;
 using Xunit;

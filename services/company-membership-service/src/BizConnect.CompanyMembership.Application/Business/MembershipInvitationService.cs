@@ -9,7 +9,6 @@ public sealed class InvitationCreateInput
     public DateTimeOffset? ExpiresAt { get; init; }
 }
 // No status, actor, version or other caller-controlled system field exists for invitation responses.
-public sealed class InvitationCommand { }
 public sealed record MembershipInvitationView(MembershipInvitation Invitation, MembershipInvitationStatus EffectiveStatus,
     string? CompanyName = null);
 public sealed record InvitationAcceptanceView(MembershipInvitationView Invitation, MembershipApplicationView Application);

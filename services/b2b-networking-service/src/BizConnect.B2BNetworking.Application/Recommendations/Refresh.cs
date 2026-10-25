@@ -1,5 +1,4 @@
 using BizConnect.B2BNetworking.Application.Matching;
-using BizConnect.B2BNetworking.Domain;
 
 namespace BizConnect.B2BNetworking.Application.Recommendations;
 

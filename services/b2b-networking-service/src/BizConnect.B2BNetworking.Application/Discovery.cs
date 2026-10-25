@@ -1,4 +1,3 @@
-using BizConnect.B2BNetworking.Domain;
 using MediatR;
 
 namespace BizConnect.B2BNetworking.Application;

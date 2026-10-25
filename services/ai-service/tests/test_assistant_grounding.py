@@ -151,7 +151,6 @@ def test_followup_prompt_explicitly_identifies_current_question_without_old_answ
 async def test_zero_temperature_is_sent_for_chat_in_both_delivery_modes_and_not_embeddings():
     import json
     import httpx
-    import pytest
     from usage_policy_helpers import PolicySettings as Settings
     from app.providers.openai_compatible import OpenAiCompatibleTransport
     from app.services.model_selector import SelectedModel

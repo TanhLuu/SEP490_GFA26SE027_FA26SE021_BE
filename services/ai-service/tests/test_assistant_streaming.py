@@ -3,8 +3,6 @@ import json
 from contextlib import asynccontextmanager
 from uuid import uuid4
 import httpx
-import httpx2
-from pydantic import SecretStr
 from app.application.features.integration.handlers import AnswerCommandHandler
 from usage_policy_helpers import PolicySettings as Settings
 from app.main import create_app

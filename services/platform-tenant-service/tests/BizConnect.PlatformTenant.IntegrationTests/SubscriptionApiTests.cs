@@ -91,7 +91,7 @@ public sealed class SubscriptionApiTests
                 Quotas = [new(quota.QuotaId, 10m), new(aiQuota.QuotaId, 1000m)]
             }, HttpStatusCode.Created);
             targetVersion = version.PlanVersionId;
-            TestLiveUsage.ForTenant(factory, id, 50);
+            TestLiveUsage.ForTenant(id, 50);
         }
         var route = $"/api/tenants/{id}/subscriptions/{(changePlan ? "change-plan" : "renew")}";
         object purchase = changePlan ? new ChangeSubscriptionPlanRequest(targetVersion, true) : new RenewSubscriptionRequest(targetVersion, current.SubscriptionId);

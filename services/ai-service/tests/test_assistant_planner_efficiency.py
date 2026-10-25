@@ -20,7 +20,7 @@ from test_assistant_turn import Conversations,Grounded,pair,request
 async def test_social_reply_has_no_context_replan_or_second_model_call(act,message,reply):
     raw=json.dumps({'mode':'ANSWER_DIRECTLY','act':act},ensure_ascii=False)
     service,grounded=Conversations(),Grounded([raw])
-    result=await service._semantic_run(request(),'company',message,grounded,None,
+    await service._semantic_run(request(),'company',message,grounded,None,
         PROMPTS['assistant.grounded.v7'],'identity',0,[],None,None)
     assert len(grounded.execution.calls)==1 and not grounded.retriever.calls
     assert len(service.saved)==1 and service.saved[0][2]==reply

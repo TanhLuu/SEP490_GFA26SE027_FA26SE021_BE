@@ -1,16 +1,13 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using BizConnect.IAM.Application.Abstractions;
-using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Application.Features.Accounts;
 using BizConnect.IAM.Application.Features.Authentication;
 using BizConnect.IAM.Application.Features.Mfa;
 using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
-using BizConnect.IAM.Infrastructure.Security;
 using BizConnect.IAM.IntegrationTests.Accounts;
 using BizConnect.IAM.IntegrationTests.Fixtures;
 using Microsoft.EntityFrameworkCore;
@@ -98,13 +95,6 @@ public sealed class MfaWorkflowTests(PostgresFixture fixture) : IClassFixture<Po
         return recovery ? await client.PostAsJsonAsync("/api/auth/mfa/recovery", new { challengeToken = challenge.MfaChallengeToken, recoveryCode = code }) : await client.PostAsJsonAsync("/api/auth/mfa/verify", new { challengeToken = challenge.MfaChallengeToken, code });
     }
 
-    private static async Task<TokenPair> Authenticate(AccountApiFactory api, RegisteredAccount account, MfaSetupResult setup, string? recoveryCode = null)
-    {
-        var challenge = Assert.IsType<MfaChallengeResult>(await Login(api, account));
-        var response = await Verify(api, challenge, recoveryCode ?? Code(api, setup), recoveryCode is not null);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<TokenPair>())!;
-    }
 
     [Fact]
     [Trait("Suite", "API")]

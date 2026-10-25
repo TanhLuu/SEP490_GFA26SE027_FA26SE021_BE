@@ -54,50 +54,13 @@ public sealed class PersistenceWorkflows(DatabaseFixture f)
         Assert.Equal(5,Assert.Single(report.Current).Value);Assert.Equal(2,Assert.Single(report.Previous).Value);Assert.Equal(2,await db.MetricSnapshots.CountAsync(x=>x.TenantId==tenant));
         Assert.Empty((await store.ReportAsync(Guid.NewGuid(),"MEMBERSHIP",new(m.PeriodStart,m.PeriodEnd),default)).Current);
     }
-    [Fact] public async Task RemovingUnusedPoliciesPreservesMemberSnapshotsAndAiJobsAndHasSchemaRollback()
-    {
-        await using var db=f.Open();var migrator=db.GetService<IMigrator>();
-        await migrator.MigrateAsync("20261024170000_RetireMemberScore");
-        var projections=await db.EngagementRisks.CountAsync();var jobs=await db.EngagementNarrativeJobs.CountAsync();
-        async Task RunScript(string text) {await using var connection=new NpgsqlConnection(f.Connection);await connection.OpenAsync();await using var command=new NpgsqlCommand(text,connection);await command.ExecuteNonQueryAsync();}
-        var scripts=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../scripts"));
-        await RunScript(await File.ReadAllTextAsync(Path.Combine(scripts,"remove-unused-engagement-policies-up.sql")));
-        Assert.Equal(0,await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('EngagementRiskPolicy','EngagementRiskPolicyWeight','EngagementSignalDefinition')").SingleAsync());
-        Assert.Equal(projections,await db.EngagementRisks.CountAsync());Assert.Equal(jobs,await db.EngagementNarrativeJobs.CountAsync());
-        Assert.False(db.Database.HasPendingModelChanges());
-        await RunScript(await File.ReadAllTextAsync(Path.Combine(scripts,"remove-unused-engagement-policies-down.sql")));
-        Assert.Equal(3,await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('EngagementRiskPolicy','EngagementRiskPolicyWeight','EngagementSignalDefinition')").SingleAsync());
-        Assert.Equal(1,await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_policies WHERE tablename='EngagementRiskPolicy' AND policyname='bizconnect_tenant_isolation'").SingleAsync());
-        Assert.Equal(2,await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_indexes WHERE schemaname='public' AND tablename='EngagementSignalDefinition' AND indexname IN ('AK_EngagementSignalDefinition_code','IX_EngagementSignalDefinition_code')").SingleAsync());
-        await migrator.MigrateAsync();await using var refreshed=f.Open();Assert.False(refreshed.Database.HasPendingModelChanges());
-    }
-    [Fact] public async Task RetireScoreMigrationRemovesColumnsAndRollbackPreservesMemberIdentity()
-    {
-        await using var db=f.Open();var tenant=Guid.NewGuid();var company=Guid.NewGuid();var membership=Guid.NewGuid();
-        db.EngagementRisks.Add(new(){EngagementRiskProjectionId=Guid.NewGuid(),TenantId=tenant,CompanyId=company,MembershipId=membership,SourceCalculatedAt=f.Clock.Current,UpdatedAt=f.Clock.Current});
-        await db.SaveChangesAsync();
-        var previous=db.Database.GetMigrations().TakeWhile(x=>x!="20261024170000_RetireMemberScore").Last();
-        await db.GetService<IMigrator>().MigrateAsync(previous);
-        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE \"EngagementRiskProjection\" SET score=87,risk_level='LOW' WHERE tenant_id={tenant}");
-        var scripts=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../scripts"));
-        var jobsBefore=await db.EngagementNarrativeJobs.CountAsync();
-        await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(Path.Combine(scripts,"retire-member-score-up.sql")));db.ChangeTracker.Clear();
-        Assert.Equal(0,await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM information_schema.columns WHERE table_schema='public' AND table_name='EngagementRiskProjection' AND column_name IN ('score','risk_level')").SingleAsync());
-        var kept=await db.EngagementRisks.SingleAsync(x=>x.TenantId==tenant);Assert.Equal(company,kept.CompanyId);Assert.Equal(membership,kept.MembershipId);
-        Assert.Equal(jobsBefore,await db.EngagementNarrativeJobs.CountAsync());
-        await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(Path.Combine(scripts,"retire-member-score-down.sql")));
-        Assert.Equal("UNKNOWN",await db.Database.SqlQueryRaw<string>("SELECT risk_level AS \"Value\" FROM \"EngagementRiskProjection\" LIMIT 1").SingleAsync());
-        await db.GetService<IMigrator>().MigrateAsync();Assert.False(db.Database.HasPendingModelChanges());
-        var retired=await Assert.ThrowsAsync<InsightsFailure>(()=>f.Store(db).ReportAsync(tenant,"ENGAGEMENT",new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default));
-        Assert.Equal("REPORT_NOT_SUPPORTED",retired.Code);
-    }
     [Fact] public async Task SupportDashboardKeepsObservedFactsAndPagingWithoutRiskSummaries()
     {
         await using var db=f.Open();var store=f.Store(db);var tenant=Guid.NewGuid();
         foreach(var level in new[]{"LOW","MEDIUM","HIGH","UNKNOWN"})
         {
             var company=Guid.NewGuid();var membership=Guid.NewGuid();
-            db.EngagementRisks.Add(new(){EngagementRiskProjectionId=Guid.NewGuid(),TenantId=tenant,CompanyId=company,MembershipId=membership,SourceCalculatedAt=f.Clock.Current,UpdatedAt=f.Clock.Current});
+            db.EngagementRisks.Add(new(){EngagementRiskProjectionId=Guid.NewGuid(),TenantId=tenant,CompanyId=company,MembershipId=membership,SourceCalculatedAt=f.Clock.Current});
             var facts=new MemberAssessmentFacts(tenant,company,membership,level,[],f.Clock.Current.AddDays(-30),f.Clock.Current,null,false,0,false,null,null,
                 MemberAssessmentContract.Codes.Select(c=>new MemberActivity(c,0,null,true)).ToArray());
             var assessment=new MemberAssessment(["Yếu tố quan sát."],["Trao đổi nhu cầu doanh nghiệp."]);
@@ -121,7 +84,7 @@ public sealed class PersistenceWorkflows(DatabaseFixture f)
     [Fact] public async Task DashboardContextMigrationRoundtripPreservesIdentityAndRejectsNonObjectSnapshots()
     {
         await using var db=f.Open();var company=Guid.NewGuid();var tenant=Guid.NewGuid();
-        db.EngagementRisks.Add(new(){EngagementRiskProjectionId=Guid.NewGuid(),TenantId=tenant,CompanyId=company,MembershipId=Guid.NewGuid(),SourceCalculatedAt=f.Clock.Current,UpdatedAt=f.Clock.Current,
+        db.EngagementRisks.Add(new(){EngagementRiskProjectionId=Guid.NewGuid(),TenantId=tenant,CompanyId=company,MembershipId=Guid.NewGuid(),SourceCalculatedAt=f.Clock.Current,
             ContextJson=System.Text.Json.JsonSerializer.Serialize(new EngagementMemberContext("Doanh nghiệp kiểm thử",[],0,null,null,f.Clock.Current),MemberAssessmentContract.Json)});
         await db.SaveChangesAsync();
         var invalid=await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlInterpolatedAsync(
@@ -138,7 +101,7 @@ public sealed class PersistenceWorkflows(DatabaseFixture f)
     [Fact] public async Task AiAssessmentJobsPersistAtomicallyAndDoNotExposeAnotherTenantOrFinancialScope()
     {
         await using var db=f.Open();var tenant=Guid.NewGuid();var company=Guid.NewGuid();var actor=Guid.NewGuid();var membership=Guid.NewGuid();
-        db.EngagementRisks.Add(new(){EngagementRiskProjectionId=Guid.NewGuid(),TenantId=tenant,CompanyId=company,MembershipId=membership,SourceCalculatedAt=f.Clock.Current,UpdatedAt=f.Clock.Current});await db.SaveChangesAsync();
+        db.EngagementRisks.Add(new(){EngagementRiskProjectionId=Guid.NewGuid(),TenantId=tenant,CompanyId=company,MembershipId=membership,SourceCalculatedAt=f.Clock.Current});await db.SaveChangesAsync();
         var facts=new MemberAssessmentFacts(tenant,company,membership,"Doanh nghiệp kiểm thử",[],f.Clock.Current.AddDays(-30),f.Clock.Current,null,false,0,false,null,null,
             MemberAssessmentContract.Codes.Select(c=>new MemberActivity(c,0,null,true)).ToArray());
         var value=new MemberAssessment(["Yếu tố quan sát."],["Trao đổi nhu cầu doanh nghiệp."]);

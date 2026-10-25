@@ -49,9 +49,7 @@ public static class ReportingModel
         engagementRiskProjection.Property(x => x.TenantId).HasColumnName("tenant_id");
         engagementRiskProjection.Property(x => x.CompanyId).HasColumnName("company_id");
         engagementRiskProjection.Property(x => x.MembershipId).HasColumnName("membership_id");
-        engagementRiskProjection.Property(x => x.ExplanationSummary).HasColumnName("explanation_summary").HasMaxLength(3000);
         engagementRiskProjection.Property(x => x.SourceCalculatedAt).HasColumnName("source_calculated_at");
-        engagementRiskProjection.Property(x => x.UpdatedAt).HasColumnName("updated_at");
         var reportExportJob = m.Entity<ReportExportJob>();
         reportExportJob.ToTable("ReportExportJob");
         reportExportJob.HasKey(x => x.ReportExportJobId);
@@ -93,8 +91,6 @@ public static class ReportingModel
         inboxMessage.Property(x => x.ReceivedAt).HasColumnName("received_at");
         inboxMessage.Property(x => x.ProcessedAt).HasColumnName("processed_at");
         inboxMessage.Property(x => x.Status).HasColumnName("status").HasMaxLength(200).IsRequired();
-        inboxMessage.Property(x => x.RetryCount).HasColumnName("retry_count");
-        inboxMessage.Property(x => x.LastError).HasColumnName("last_error").HasMaxLength(200);
         auditEvent.HasIndex(x => new { x.TenantId, x.OccurredAt });
         auditEvent.HasIndex(x => new { x.Category, x.OccurredAt });
         auditEvent.HasIndex(x => x.CorrelationId);
@@ -116,9 +112,7 @@ public static class ReportingModel
             t.HasCheckConstraint("ck_audit_action", "btrim(action) <> '' AND btrim(resource_type) <> ''");
         });
         metricDefinition.ToTable("MetricDefinition", t => {
-            t.HasCheckConstraint("ck_metric_domain", "domain IN ('MEMBERSHIP','EVENT','NETWORKING','PAYMENT','CONTENT','PLATFORM')");
             t.HasCheckConstraint("ck_metric_unit", "unit IN ('COUNT','PERCENT','AMOUNT','SCORE')");
-            t.HasCheckConstraint("ck_metric_status", "status IN ('ACTIVE','INACTIVE')");
         });
         metricSnapshot.ToTable("MetricSnapshot", t => {
             t.HasCheckConstraint("ck_snapshot_period", "period_start < period_end");
@@ -133,6 +127,6 @@ public static class ReportingModel
             t.HasCheckConstraint("ck_audit_export_status", "status IN ('QUEUED','PROCESSING','READY','FAILED','EXPIRED')");
             t.HasCheckConstraint("ck_audit_export_ready", "status <> 'READY' OR (object_key IS NOT NULL AND completed_at IS NOT NULL AND expires_at IS NOT NULL AND expires_at > completed_at)");
         });
-        inboxMessage.ToTable("InboxMessage", t => {t.HasCheckConstraint("ck_inbox_status", "status IN ('PENDING','PROCESSED','FAILED')");t.HasCheckConstraint("ck_inbox_retry", "retry_count >= 0 AND payload_version >= 1");});
+        inboxMessage.ToTable("InboxMessage", t => {t.HasCheckConstraint("ck_inbox_status", "status IN ('PENDING','PROCESSED','FAILED')");t.HasCheckConstraint("ck_inbox_payload_version", "payload_version >= 1");});
     }
 }

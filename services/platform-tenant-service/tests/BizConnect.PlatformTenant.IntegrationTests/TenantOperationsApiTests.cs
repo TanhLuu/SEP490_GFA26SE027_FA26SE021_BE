@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using BizConnect.PlatformTenant.Application.Abstractions;
-using BizConnect.PlatformTenant.Application.AssociationRegistrations;
 using BizConnect.PlatformTenant.Application.Integration;
 using BizConnect.PlatformTenant.Application.PlatformCatalog;
 using BizConnect.PlatformTenant.Application.Support;
@@ -62,7 +61,7 @@ public sealed class TenantOperationsApiTests
             $"/api/tenants/{setup.TenantId}/entitlements");
         Assert.Equal(HttpStatusCode.Forbidden, wrongTenantRead.StatusCode);
 
-        TestLiveUsage.ForTenant(factory, setup.TenantId, 150);
+        TestLiveUsage.ForTenant(setup.TenantId, 150);
         var usage = await tenantAdmin.GetFromJsonAsync<TenantUsageResponse[]>(
             $"/api/tenants/{setup.TenantId}/usage?quotaId={setup.QuotaId}", JsonOptions);
         Assert.Equal(150m, Assert.Single(usage!).PercentageUsed);

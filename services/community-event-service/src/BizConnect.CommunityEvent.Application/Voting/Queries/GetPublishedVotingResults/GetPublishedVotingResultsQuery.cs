@@ -1,5 +1,4 @@
 using BizConnect.CommunityEvent.Application.Common;
-using BizConnect.CommunityEvent.Domain.Voting;
 using MediatR;
 
 namespace BizConnect.CommunityEvent.Application.Voting.Queries.GetPublishedVotingResults;

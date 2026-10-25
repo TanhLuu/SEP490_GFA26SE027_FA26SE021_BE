@@ -5,7 +5,6 @@ using System.Text.Json;
 using BizConnect.Contracts.Insights.V1;
 using BizConnect.InsightsAudit.API;
 using BizConnect.InsightsAudit.Application;
-using BizConnect.InsightsAudit.Domain;
 using BizConnect.InsightsAudit.Infrastructure.Integration;
 using Grpc.Core;
 using Microsoft.Extensions.Configuration;

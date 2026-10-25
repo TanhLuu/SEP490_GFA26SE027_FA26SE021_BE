@@ -30,7 +30,7 @@ SuccessWriter = Callable[[AsyncSession, UUID, str], Awaitable[None]]
 
 
 
-def validate_finish(completion, selection):
+def validate_finish(completion):
     if completion.finish_reason == 'length':
         raise ExecutionError(ErrorCode.OUTPUT_TRUNCATED, completion=completion, provider_retryable=False)
     if completion.finish_reason in {'content_filter', 'tool_calls'}:
@@ -160,7 +160,7 @@ class ExecutionService:
                     if prompt is not None and prompt.key == 'engagement.analysis' and (prompt.version.startswith('assessment-') or prompt.version.startswith('support-')):
                         selection = replace(selection, temperature=0)
                     request = request.model_copy(update={'messages': fit_messages(request.messages, selection)})
-            validate_finish(completion, selection)
+            validate_finish(completion)
             if validator is not None:
                 try:
                     completion = replace(completion, content=validator.validate(completion.content))
@@ -182,7 +182,7 @@ class ExecutionService:
                     except ExecutionError as failure:
                         completion = failure.completion
                         raise
-                    validate_finish(completion, selection)
+                    validate_finish(completion)
                     completion = replace(completion, content=validator.validate(completion.content))
         except asyncio.CancelledError:
             try:
@@ -300,7 +300,7 @@ def create_execution_service(database: Database, settings: Settings) -> Executio
     from app.providers.capacity import ProviderCapacity
     from app.providers.openai_compatible import OpenAiCompatibleTransport
     if database.provider_capacity is None:
-        database.provider_capacity = ProviderCapacity(settings, database)
+        database.provider_capacity = ProviderCapacity(database)
     if settings.chat_engine == "langchain":
         # Chat goes through LangChain; embeddings and structured output stay on the native transport.
         from app.services.langchain_adapters import LangChainOpenAiTransport

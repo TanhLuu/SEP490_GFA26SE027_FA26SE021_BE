@@ -1,5 +1,3 @@
-using BizConnect.IAM.Domain.Enums;
-
 namespace BizConnect.IAM.Domain.Entities;
 
 /// <summary>Hash-only member of a session token chain. Consumed parents remain as replay evidence; raw refresh strings are never persisted.</summary>

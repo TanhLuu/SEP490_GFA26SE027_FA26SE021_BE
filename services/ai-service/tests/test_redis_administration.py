@@ -1,15 +1,9 @@
 import os
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from datetime import timedelta
-from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 import pytest
-from sqlalchemy import select, func
-from app.api.dependencies.service_auth import BoundaryError
-from usage_policy_helpers import PolicySettings as Settings
-from app.db.base import utc_now
 from app.db.session import Database
 from app.models.usage_policy import AiSharedAnswer
 from app.services.redis_cache import RedisCache
@@ -18,8 +12,6 @@ from test_redis_cache import FakeRedis, settings
 
 @pytest.mark.asyncio
 async def test_embedding_reuse_checks_current_model_and_tenant(monkeypatch):
-    import hashlib
-    import json
     from app.services import entitlement
     from app.services.model_selector import SelectedModel
 

@@ -51,7 +51,7 @@ public sealed class TenantHostBoundaryTests
         using var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         // Exactly the caller's request is forwarded, with no extra private lookup.
-        Assert.Equal(1, upstream.Requests.Count);
+        Assert.Single(upstream.Requests);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class TenantHostBoundaryTests
         using var client = factory.CreateClient(); client.DefaultRequestHeaders.Host = "alpha.localhost:8088";
         client.DefaultRequestHeaders.Authorization = new("Bearer", Token(A));
         for (var i = 0; i < 2; i++) Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/platform-tenant/api/tenants/" + A + "/profile")).StatusCode);
-        Assert.Single(upstream.Requests.Where(x => x.Path.StartsWith("/api/public/tenant-sites/")));
+        Assert.Single(upstream.Requests, x => x.Path.StartsWith("/api/public/tenant-sites/"));
         Assert.All(upstream.Requests.Where(x => x.Path.StartsWith("/api/public/tenant-sites/")), x => Assert.Empty(x.Authorization));
         await Task.Delay(1200);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/platform-tenant/api/tenants/" + A + "/profile")).StatusCode);

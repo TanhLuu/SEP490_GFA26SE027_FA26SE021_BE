@@ -1,4 +1,3 @@
-using BizConnect.Notification.Domain.Entities;
 using BizConnect.Notification.Domain.Enums;
 
 namespace BizConnect.Notification.Application.Administration;

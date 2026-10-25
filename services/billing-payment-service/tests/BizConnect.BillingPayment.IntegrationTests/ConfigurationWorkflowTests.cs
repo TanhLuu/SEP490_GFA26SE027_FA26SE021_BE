@@ -8,7 +8,6 @@ using BizConnect.BillingPayment.Infrastructure.Persistence;
 using BizConnect.BillingPayment.IntegrationTests.Fixtures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.Extensions.Configuration;
 using Xunit;
 
 namespace BizConnect.BillingPayment.IntegrationTests;

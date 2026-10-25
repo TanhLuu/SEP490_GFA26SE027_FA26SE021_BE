@@ -1,4 +1,3 @@
-using BizConnect.InsightsAudit.Domain;
 using MediatR;
 
 namespace BizConnect.InsightsAudit.Application;

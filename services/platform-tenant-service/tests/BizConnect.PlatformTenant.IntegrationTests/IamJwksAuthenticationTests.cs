@@ -4,7 +4,6 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Text.Json;
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.API.Extensions;
 using Microsoft.AspNetCore.Builder;

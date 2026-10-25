@@ -69,7 +69,7 @@ public sealed class PaymentWorkflowTests(PostgreSqlFixture fixture)
         Assert.All(results, x => Assert.Equal(HttpStatusCode.OK, x.StatusCode));
         var bodies = await Task.WhenAll(results.Select(x => Body(x, HttpStatusCode.OK)));
         Assert.Single(bodies.Select(x => x.GetProperty("intent").GetProperty("paymentIntentId").GetGuid()).Distinct());
-        var createRequest = Assert.Single(transport.Requests.Where(x=>x.Kind=="create"));
+        var createRequest = Assert.Single(transport.Requests,x=>x.Kind=="create");
         Assert.All(transport.Requests.Where(x=>x.Kind=="query"),x=>Assert.Equal(createRequest.OrderCode,x.OrderCode));
         await using var db = database.OpenContext(); var intent = Assert.Single(await db.PaymentIntents.ToArrayAsync());
         Assert.Equal(PayOsFixture.Client, intent.DestinationReferenceSnapshot); Assert.Equal(BillingTestData.ConfigurationId, intent.TenantPaymentConfigurationId);
@@ -147,7 +147,7 @@ public sealed class PaymentWorkflowTests(PostgreSqlFixture fixture)
         Assert.Equal(500000, paid.PaidAmount); Assert.NotNull(paid.PaidAt);
         var transaction = Assert.Single(await db.PaymentTransactions.ToArrayAsync());
         Assert.Equal(PaymentTransactionStatus.SUCCEEDED, transaction.Status); Assert.Equal(TransactionType.PAYMENT, transaction.TransactionType);
-        Assert.NotNull(transaction.VerifiedAt); Assert.NotNull(transaction.OccurredAt); Assert.Null(transaction.FailureCode);
+        Assert.NotNull(transaction.VerifiedAt); Assert.NotNull(transaction.OccurredAt);
         Assert.Equal("PAYOS-FT" + await OrderCode(database, intent), transaction.ProviderTransactionId);
         Assert.Single(await db.PaymentAllocations.ToArrayAsync()); Assert.Single(await db.PaymentWebhookEvents.ToArrayAsync());
         var history = await db.InvoiceStatusHistories.SingleAsync(x => x.ToStatus == InvoiceStatus.PAID);

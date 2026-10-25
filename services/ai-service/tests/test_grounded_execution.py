@@ -4,7 +4,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select, text, update
+from sqlalchemy import text, update
 
 from usage_policy_helpers import PolicySettings as Settings
 from app.db.base import utc_now

@@ -5,7 +5,6 @@ using BizConnect.Notification.API.Security;
 using BizConnect.Notification.Application.Administration;
 using BizConnect.Notification.Application.Features.EmailTemplates.Commands.CreateTemplateVersion;
 using BizConnect.Notification.Domain.Enums;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;

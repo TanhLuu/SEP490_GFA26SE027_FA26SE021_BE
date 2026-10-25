@@ -1,6 +1,5 @@
 using System.Text.Json;
 using BizConnect.BillingPayment.Application.Delivery;
-using BizConnect.BillingPayment.Domain.Enums;
 using BizConnect.BillingPayment.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

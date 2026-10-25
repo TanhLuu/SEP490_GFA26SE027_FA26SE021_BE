@@ -15,7 +15,7 @@ public sealed class AdminTenantStorageController(ITenantStorageProvisioner stora
 
     /// <summary>Reads each service's state; nothing is created.</summary>
     [HttpGet]
-    public async Task<TenantStorageResponse> Get(Guid tenantId, CancellationToken ct) => Response(tenantId, await storage.StatusAsync(tenantId, ct));
+    public async Task<TenantStorageResponse> Get(Guid tenantId, CancellationToken ct) => ToResponse(tenantId, await storage.StatusAsync(tenantId, ct));
 
     /// <summary>Retries making the storage ready in every enabled service (idempotent), then reports each state. An
     /// association whose payment is verified is activated by the integration worker once every service is ready.</summary>
@@ -24,9 +24,9 @@ public sealed class AdminTenantStorageController(ITenantStorageProvisioner stora
     {
         try { await storage.EnsureReadyAsync(tenantId, ct); }
         catch (HttpRequestException) { }   // The per-service states below say which one is not ready.
-        return Response(tenantId, await storage.StatusAsync(tenantId, ct));
+        return ToResponse(tenantId, await storage.StatusAsync(tenantId, ct));
     }
 
-    private static TenantStorageResponse Response(Guid tenantId, IReadOnlyList<TenantStorageServiceStatus> services) =>
+    private static TenantStorageResponse ToResponse(Guid tenantId, IReadOnlyList<TenantStorageServiceStatus> services) =>
         new(tenantId, services.All(s => s.Status is "READY" or "SHARED" or "DISABLED"), services);
 }

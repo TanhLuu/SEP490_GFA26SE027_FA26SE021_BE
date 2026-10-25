@@ -2,7 +2,6 @@ using System.Text.Json;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Voting;
 using BizConnect.Contracts.Platform.V1;
-using Grpc.Net.Client;
 using Grpc.Core;
 
 namespace BizConnect.CommunityEvent.API.Integration;

@@ -1,7 +1,6 @@
 using System.Data;
 using BizConnect.CompanyMembership.Application.Business;
 using BizConnect.CompanyMembership.Application.Features.B2B;
-using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using BizConnect.Tenancy;

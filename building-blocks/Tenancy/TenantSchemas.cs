@@ -248,15 +248,6 @@ public sealed class TenantFanOut(TenantSchemaSettings settings, ITenantSchemaLoo
     /// <see cref="TenantData.ForTenantOrCurrent"/>: an async method cannot set the caller's ambient scope.</summary>
     public async Task<Guid?> MessageTenantAsync(string? payload, Func<CancellationToken, Task<bool>> exists, CancellationToken ct) =>
         TenantData.MessageTenant(payload) ?? (Isolated && TenantData.Current.TenantId is null ? await LocateAsync(exists, ct) : null);
-
-    /// <summary>Runs <paramref name="work"/> in the association owning the resource; Shared storage runs it as is.</summary>
-    public async Task<T> InOwnerAsync<T>(Func<CancellationToken, Task<bool>> exists, Func<CancellationToken, Task<T>> work,
-        Func<Exception> notFound, CancellationToken ct)
-    {
-        if (!Isolated) return await work(ct);
-        var tenant = await LocateAsync(exists, ct) ?? throw notFound();
-        using (TenantData.ForTenant(tenant)) return await work(ct);
-    }
 }
 
 public static class TenantSchemaHealth

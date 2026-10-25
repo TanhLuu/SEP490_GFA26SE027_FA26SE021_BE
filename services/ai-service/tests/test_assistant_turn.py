@@ -7,11 +7,11 @@ from usage_policy_helpers import PolicySettings as Settings
 from app.schemas.advisory import AssistantRequest
 from app.schemas.context import ContextHit, GroundedExecutionRequest
 from app.schemas.execution import ExecutionResult, Message
-from app.services.assistant_turn import turn_metadata, compact_history, JsonTextValidator, text_schema, planning_command, planning_key, retrieve_for_plan
-from app.services.assistant_planner import PLAN_PROMPT, PLAN_SCHEMA, PlanValidator, parse_plan
-from app.services.assistant_reply import reply_prompt, reply_messages
+from app.services.assistant_turn import compact_history, JsonTextValidator, text_schema, planning_command, planning_key, retrieve_for_plan
+from app.services.assistant_planner import PlanValidator, parse_plan
+from app.services.assistant_reply import reply_messages
 from app.services.conversations import ConversationService
-from app.services.errors import ExecutionError, ErrorCode
+from app.services.errors import ExecutionError
 from app.services.output_validation import AssistantOutputValidator, EvidenceBoundOutputValidator
 from app.services.temporal_evidence import complete_calendar_sentences
 from app.prompts.registry import PROMPTS
@@ -124,13 +124,11 @@ def test_dialogue_state_uses_execution_metadata_not_old_factual_prose():
     _, _, _, state = planning_command(request(), 'Còn hạn?', Settings(_env_file=None), [])
     assert 'last_answer_source' not in json.loads(state)['state']
 
-def test_older_account_answers_stay_out_of_clarification_generation():
-    rows = pair('Chào bạn', 'Xin chào!') + pair('Gói của tôi?', 'Gói riêng nhạy cảm 999')
-    rows[2].turn_kind = 'dialogue-account-v2'
-    messages = reply_messages(rows, 'Quy trình như nào?', 'ASK_CLARIFICATION', Settings(_env_file=None))
-    text = '\n'.join((m.content for m in messages))
-    assert 'Gói riêng nhạy cảm 999' not in text
-    assert 'Quy trình như nào?' in text
+def test_clarification_generation_receives_only_the_current_message():
+    # History (old drafts, account answers, unsourced facts) is never an input.
+    messages = reply_messages('Quy trình như nào?', 'ASK_CLARIFICATION')
+    assert [m.role for m in messages] == ['system', 'user']
+    assert 'Quy trình như nào?' in messages[1].content
 
 def test_internal_answer_dto_preserves_aggregate_usage_for_company():
     from app.api.routes.integration import answer_payload
@@ -145,7 +143,7 @@ def test_json_text_and_dialogue_constraints_also_apply_if_provider_ignores_schem
         JsonTextValidator(AssistantOutputValidator(1000), questions, required).validate(json.dumps({'text': value}))
 
 def test_provider_schema_keeps_grammar_simple_while_decoded_text_is_validated():
-    assert text_schema(1000)['properties']['text'] == {'type': 'string'}
+    assert text_schema()['properties']['text'] == {'type': 'string'}
     assert JsonTextValidator(AssistantOutputValidator(1000), questions=False).validate(json.dumps({'text': 'Hẹn gặp lại bạn!'})) == 'Hẹn gặp lại bạn!'
 
 def test_clock_completion_copies_only_a_unique_whole_source_sentence():
@@ -170,7 +168,7 @@ def test_mixed_scripts_are_rejected_even_in_vietnamese_prose(text):
 
 def test_dialogue_grammar_allows_vietnamese_but_not_cyrillic():
     import re
-    pattern = text_schema(1000, dialogue=True)['properties']['text']['pattern']
+    pattern = text_schema(dialogue=True)['properties']['text']['pattern']
     assert re.fullmatch(pattern, 'Tôi giúp tra cứu tài liệu hiệp hội. Bạn muốn tìm hiểu gì?')
     assert not re.fullmatch(pattern, 'Bạn muốn biết về какую тему?')
 
@@ -262,13 +260,13 @@ async def test_genuine_clarification_uses_one_plan_and_one_reply_without_retriev
         raise AssertionError('Account API is not needed for this route')
     monkeypatch.setattr('app.services.assistant_account_client.read_account', forbidden)
     service, grounded = (Conversations(), Grounded([plan('ASK_CLARIFICATION'), 'Bạn đang nói đến nội dung nào?']))
-    result = await service._semantic_run(request(), 'company', 'Cái đó thì sao?', grounded, None, PROMPTS['assistant.grounded.v7'], 'fingerprint', 0, [], None, None)
+    await service._semantic_run(request(), 'company', 'Cái đó thì sao?', grounded, None, PROMPTS['assistant.grounded.v7'], 'fingerprint', 0, [], None, None)
     assert not grounded.retriever.calls and len(service.saved) == 1
 
 async def test_resolved_document_task_searches_once_and_keeps_original_conditions():
     service = Conversations()
     grounded = Grounded([plan('SEARCH_ASSOCIATION_DOCUMENTS', 'Thủ tục gia hạn gói Kết nối?'), 'Hồ sơ được phản hồi trong hai ngày làm việc.'])
-    result = await service._semantic_run(request(), 'company', 'Cái sau', grounded, None, PROMPTS['assistant.grounded.v7'], 'fingerprint', 0, pair('Phí gói Kết nối?', 'Bạn muốn đăng ký mới hay gia hạn?'), None, None)
+    await service._semantic_run(request(), 'company', 'Cái sau', grounded, None, PROMPTS['assistant.grounded.v7'], 'fingerprint', 0, pair('Phí gói Kết nối?', 'Bạn muốn đăng ký mới hay gia hạn?'), None, None)
     assert [c.capability for c in grounded.execution.calls] == ['assistant.understanding', 'assistant.grounded']
     assert 'gói Kết nối' in grounded.execution.calls[0].messages[-1].content
     assert grounded.retriever.calls[0].query == 'Thủ tục gia hạn gói Kết nối?'
@@ -280,11 +278,6 @@ async def test_invalid_rewrite_does_not_fall_back_to_arbitrary_documents():
     with pytest.raises(ExecutionError):
         await service._semantic_run(request(), 'company', 'Cảm ơn', grounded, None, PROMPTS['assistant.grounded.v7'], 'fingerprint', 0, [], None, None)
     assert not grounded.retriever.calls and (not service.saved)
-
-def test_clarification_never_replays_old_drafts_or_unsourced_assistant_facts():
-    rows = pair('Soạn lời giới thiệu', 'OLD_DRAFT Nội dung ngoài phạm vi') + pair('Hội phí?', 'Phí 900.000 đồng')
-    text = '\n'.join((m.content for m in reply_messages(rows, 'Quy trình?', 'ASK_CLARIFICATION', Settings(_env_file=None))))
-    assert 'OLD_DRAFT' not in text and '900.000' not in text and ('Quy trình?' in text)
 
 async def test_account_tool_is_called_only_for_account_route_and_is_never_document_evidence(monkeypatch):
     from app.schemas.assistant_account import AssistantAccountContext
@@ -357,7 +350,7 @@ async def test_focus_query_does_not_reintroduce_a_negated_old_topic_and_is_bound
     service = Conversations()
     grounded = Grounded([plan('SEARCH_ASSOCIATION_DOCUMENTS', 'Quy định gia hạn gói Kết nối?'), 'Hồ sơ được phản hồi trong hai ngày làm việc.'])
     message = 'Không hỏi về sự kiện cũ nữa. ' + 'Giải thích rõ hơn. ' * 140 + 'Tôi hỏi gói Kết nối vào ngày 20/03/2037.'
-    result = await service._semantic_run(request(), 'company', message, grounded, None, PROMPTS['assistant.grounded.v7'], 'fingerprint', 0, [], None, None)
+    await service._semantic_run(request(), 'company', message, grounded, None, PROMPTS['assistant.grounded.v7'], 'fingerprint', 0, [], None, None)
     query = grounded.retriever.calls[0].query
     assert len(query) <= 2048 and 'sự kiện' not in query and ('20/03/2037' in query)
     assert message in '\n'.join((m.content for m in grounded.execution.calls[-1].messages))

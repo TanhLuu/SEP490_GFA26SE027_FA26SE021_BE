@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
-using System.Text.Json;
 using BizConnect.BillingPayment.Application.Configuration;
 using BizConnect.BillingPayment.Infrastructure.Identity;
 using Microsoft.AspNetCore.Http;

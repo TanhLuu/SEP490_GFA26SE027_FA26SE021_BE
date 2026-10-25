@@ -1,13 +1,12 @@
 using BizConnect.PlatformTenant.Application.Tenants;
 using BizConnect.PlatformTenant.Application.AiAdministration;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
 internal sealed class TestLiveUsage : ITenantLiveUsageReader
 {
     private static readonly Dictionary<Guid, long> Active = new();
-    internal static void ForTenant(PlatformTenantWebApplicationFactory factory, Guid tenant, long active)
+    internal static void ForTenant(Guid tenant, long active)
     {
         // The factory registers this read-only owner fixture before constructing its container.
         Active[tenant] = active;

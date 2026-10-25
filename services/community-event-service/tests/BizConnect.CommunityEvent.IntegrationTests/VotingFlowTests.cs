@@ -4,11 +4,7 @@ using System.Text.Json;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Voting;
 using BizConnect.CommunityEvent.Domain.Voting;
-using BizConnect.CommunityEvent.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Xunit;
 
 namespace BizConnect.CommunityEvent.IntegrationTests;
@@ -32,16 +28,6 @@ public sealed class VotingFlowTests
         await Read<VotingDto>(await admin.PostAsJsonAsync($"{Route(h)}/{session.VotingSessionId}/open", new VotingEligibilityRequest()));
     private static Task<HttpResponseMessage> Cast(ContentTestHost h, HttpClient client, VotingDto session, Guid? option = null) =>
         client.PostAsJsonAsync($"{Route(h)}/{session.VotingSessionId}/votes", new CastVoteRequest(option ?? session.Options[0].VotingOptionId));
-    private static Func<Task> Rendezvous(int count)
-    {
-        var arrived = 0;
-        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        return async () =>
-        {
-            if (Interlocked.Increment(ref arrived) == count) ready.TrySetResult();
-            await ready.Task.WaitAsync(TimeSpan.FromSeconds(20));
-        };
-    }
 
     [Fact]
     public async Task SnapshotSurvivesUpstreamChangesAndMappingFailsClosedWithoutReevaluation()

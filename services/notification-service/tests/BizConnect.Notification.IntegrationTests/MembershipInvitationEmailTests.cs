@@ -8,7 +8,6 @@ using BizConnect.Notification.Application.Administration;
 using BizConnect.Notification.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
-using Microsoft.AspNetCore.Hosting;
 using Xunit;
 using static BizConnect.Notification.IntegrationTests.AdministrationTestSupport;
 namespace BizConnect.Notification.IntegrationTests;

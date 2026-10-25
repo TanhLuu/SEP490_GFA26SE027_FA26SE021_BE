@@ -31,7 +31,7 @@ async def test_company_projection_authenticated_replay_versions_deactivation_and
     body = snapshot(tenant)
     async with app.router.lifespan_context(app):
         database = app.state.database
-        service = CompanyMembershipProjection(database, app.state.settings)
+        CompanyMembershipProjection(database, app.state.settings)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
             assert (await client.put(PATH, json=body)).status_code == 401
             # An allowlisted non-owner still cannot publish authoritative Company snapshots.

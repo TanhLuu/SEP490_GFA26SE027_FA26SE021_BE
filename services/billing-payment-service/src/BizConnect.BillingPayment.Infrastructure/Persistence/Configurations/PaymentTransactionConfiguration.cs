@@ -24,7 +24,6 @@ public sealed class PaymentTransactionConfiguration : IEntityTypeConfiguration<P
         builder.Property(entity => entity.Status).HasColumnName("status").HasColumnType("character varying(20)").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(entity => entity.OccurredAt).HasColumnName("occurred_at").HasColumnType("timestamp with time zone");
         builder.Property(entity => entity.VerifiedAt).HasColumnName("verified_at").HasColumnType("timestamp with time zone");
-        builder.Property(entity => entity.FailureCode).HasColumnName("failure_code").HasColumnType("character varying(100)").HasMaxLength(100);
         builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone").IsRequired();
         builder.HasOne<PaymentIntent>().WithMany().HasForeignKey(entity => entity.PaymentIntentId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<PaymentChannel>().WithMany().HasForeignKey(entity => entity.PaymentChannelId).OnDelete(DeleteBehavior.Restrict);

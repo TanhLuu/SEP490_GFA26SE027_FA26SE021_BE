@@ -8,7 +8,6 @@ using BizConnect.IAM.API.Controllers;
 using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Application.Features.Administration;
 using BizConnect.IAM.Application.Features.Administration.Commands.ChangeAccountState;
-using BizConnect.IAM.Application.Features.Authorization;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;

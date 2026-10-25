@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using BizConnect.PlatformTenant.Application.Abstractions;
-using BizConnect.PlatformTenant.Application.AssociationRegistrations;
 using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.Integration;
 using BizConnect.PlatformTenant.Application.PlatformCatalog;

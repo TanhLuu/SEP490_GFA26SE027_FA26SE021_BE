@@ -1,4 +1,3 @@
-using System.Text.Json;
 using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.Integration;
@@ -13,7 +12,6 @@ public sealed class TenantActivationRepository(PlatformTenantDbContext dbContext
     : ITenantActivationRepository
 {
     private const int PayloadVersion = 1;
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<VerifiedPaymentPersistenceResult> ProcessVerifiedPaymentAsync(
         PlatformSubscriptionPaymentVerified payment,

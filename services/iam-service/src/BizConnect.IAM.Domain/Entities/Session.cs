@@ -1,4 +1,3 @@
-using BizConnect.IAM.Domain.Enums;
 using System.Net;
 
 namespace BizConnect.IAM.Domain.Entities;

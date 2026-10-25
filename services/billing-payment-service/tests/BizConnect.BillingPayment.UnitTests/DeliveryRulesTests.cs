@@ -2,7 +2,6 @@ using System.Text.Json;
 using BizConnect.BillingPayment.Application.Configuration;
 using BizConnect.BillingPayment.Application.Delivery;
 using BizConnect.BillingPayment.Domain.Entities;
-using BizConnect.BillingPayment.Domain.Enums;
 using Xunit;
 namespace BizConnect.BillingPayment.UnitTests;
 public sealed class DeliveryRulesTests

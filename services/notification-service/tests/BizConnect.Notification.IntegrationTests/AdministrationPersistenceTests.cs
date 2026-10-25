@@ -2,7 +2,6 @@
 using System.Text;
 using BizConnect.Notification.Application.Administration;
 using BizConnect.Notification.Application.EmailDelivery;
-using BizConnect.Notification.Domain.Entities;
 using BizConnect.Notification.Domain.Enums;
 using BizConnect.Notification.Infrastructure.EmailDelivery;
 using Microsoft.EntityFrameworkCore;

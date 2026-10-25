@@ -5,7 +5,6 @@ using BizConnect.CompanyMembership.Application.Business;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.Infrastructure.Business;
-using BizConnect.CompanyMembership.Infrastructure.Identity;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;

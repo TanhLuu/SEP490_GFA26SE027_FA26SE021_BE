@@ -1,6 +1,5 @@
 using BizConnect.BillingPayment.Application.Configuration;
 using BizConnect.BillingPayment.Application.Finance;
-using BizConnect.BillingPayment.Application.Payments;
 using BizConnect.BillingPayment.Domain.Entities;
 using BizConnect.BillingPayment.Domain.Enums;
 using Xunit;

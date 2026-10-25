@@ -96,7 +96,7 @@ async def test_explicit_personal_package_request_is_not_rewritten_as_the_program
             membership_status='ACTIVE',package_ends_at=datetime(2027,11,21,tzinfo=timezone.utc))
     monkeypatch.setattr('app.services.assistant_account_client.read_account',read)
     grounded=Grounded(['{"mode":"READ_MY_ACCOUNT","field":"PACKAGE_EXPIRY"}'])
-    result=await Conversations()._semantic_run(command,'company','Gói của tôi hết hạn khi nào?',grounded,None,
+    await Conversations()._semantic_run(command,'company','Gói của tôi hết hạn khi nào?',grounded,None,
         PROMPTS['assistant.grounded.v7'],'identity',2,grounded_rows(),None,None)
     assert 'Cầu nối xanh 2026' not in grounded.execution.calls[0].messages[-1].content
     assert 'synthetic-scope-ticket' not in ''.join(m.content for m in grounded.execution.calls[0].messages)

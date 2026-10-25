@@ -5,7 +5,6 @@ using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Application.BusinessNeeds;
 using BizConnect.B2BNetworking.Application.Matching;
 using BizConnect.B2BNetworking.Infrastructure.Integration;
-using BizConnect.B2BNetworking.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;

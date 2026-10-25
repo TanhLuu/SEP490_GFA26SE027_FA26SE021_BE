@@ -31,7 +31,7 @@ def configuration(row):
         raise ExecutionError(ErrorCode.POLICY_NOT_CONFIGURED) from None
 
 
-def view(row, settings=None):
+def view(row):
     config = configuration(row)
     return dict(version=row.version, configuration=config.model_dump(),
         actor_account_id=row.actor_account_id, created_at=row.created_at)
@@ -65,7 +65,7 @@ class UsagePolicyService:
         async with self.database.sessions() as session:
             row = await session.scalar(select(AiUsagePolicyRevision).order_by(
                 AiUsagePolicyRevision.version.desc()).limit(1))
-        return dict(current=view(row, self.settings),
+        return dict(current=view(row),
             limit_rule='MIN_FUNCTION_MODEL', source='ADMIN_POLICY')
 
     @persistence_boundary
@@ -78,7 +78,7 @@ class UsagePolicyService:
                 if old.actor_account_id != body.actor_account_id or old.version != body.expected_version + 1 or (
                         old.configuration != body.configuration.model_dump()):
                     raise BoundaryError('AI_USAGE_POLICY_CONFLICT', 409)
-                return dict(current=view(current, self.settings), duplicate=True)
+                return dict(current=view(current), duplicate=True)
             if (current.version if current else 0) != body.expected_version:
                 raise BoundaryError('AI_USAGE_POLICY_CONFLICT', 409)
             await validate_models(session, body.configuration)
@@ -87,7 +87,7 @@ class UsagePolicyService:
                 configuration=body.configuration.model_dump(), created_at=utc_now())
             session.add(row)
             await session.flush()
-            return dict(current=view(row, self.settings), duplicate=False)
+            return dict(current=view(row), duplicate=False)
 
 
 async def effective_settings(database, settings):

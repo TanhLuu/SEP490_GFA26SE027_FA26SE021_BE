@@ -6,7 +6,6 @@ using BizConnect.B2BNetworking.Domain;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
 using BizConnect.Contracts.Company.V1;
 using Grpc.Core;
-using Grpc.Net.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 

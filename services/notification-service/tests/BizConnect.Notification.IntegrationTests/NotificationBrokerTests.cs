@@ -5,7 +5,6 @@ using BizConnect.Notification.Application;
 using BizConnect.Notification.Application.InApp;
 using BizConnect.Notification.Application.Push;
 using BizConnect.Notification.Infrastructure;
-using BizConnect.Notification.Infrastructure.Persistence;
 using BizConnect.Tenancy;
 using BizConnect.Caching;
 using Microsoft.Extensions.Configuration;

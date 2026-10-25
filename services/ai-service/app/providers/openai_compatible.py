@@ -49,7 +49,7 @@ class OpenAiCompatibleTransport:
     def __init__(self, settings: Settings, capacity: ProviderCapacity | None = None,
                  *, http_transport: httpx.AsyncBaseTransport | None = None):
         self.timeout = settings.provider_timeout_seconds
-        self.capacity = capacity or ProviderCapacity(settings)
+        self.capacity = capacity or ProviderCapacity()
         if getattr(settings, 'usage_policy_version', None) is not None:
             self.capacity.configure(settings.model_max_concurrency)
         self.http_transport = http_transport

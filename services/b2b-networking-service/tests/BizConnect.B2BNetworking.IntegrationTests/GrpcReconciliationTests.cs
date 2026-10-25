@@ -3,9 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Infrastructure.Integration;
-using BizConnect.Contracts.Platform.V1;
 using Microsoft.Extensions.Configuration;
-using Grpc.Core;
 using Xunit;
 namespace Reconciliation;
 public sealed class GrpcReconciliationTests

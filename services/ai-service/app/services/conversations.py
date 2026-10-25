@@ -29,7 +29,7 @@ from app.services.assistant_dialogue import bounded_history, dialogue_route, dia
 from app.services.assistant_memory import fresh_previous_evidence
 from app.services.entitlement import require_entitlement
 from app.services.tenant_lock import lock_tenant
-from app.services.assistant_turn import (PLANNING_CAPABILITY, INTENT_CAPABILITY, JsonTextValidator, _clip,
+from app.services.assistant_turn import (PLANNING_CAPABILITY, JsonTextValidator, _clip,
     text_schema, turn_metadata, planning_command, planning_key, retrieve_for_plan)
 from app.services.assistant_planner import planning_prompt, planning_schema, account_tool_allowed, personal_request, PlanValidator, parse_plan, TurnPlan
 from app.services.assistant_reply import reply_prompt, reply_messages
@@ -334,11 +334,11 @@ class ConversationService:
             limit=min(1000,self.settings.assistant_max_output_chars,self.settings.conversation_message_max_chars)
             direct=command.model_copy(update={'capability':prompt.key,'idempotency_key':request.idempotency_key,
                 'requested_max_output_tokens':self.settings.clarification_output_tokens,
-                'messages':reply_messages(history,message,plan.mode,self.settings,plan.social_act)})
+                'messages':reply_messages(message,plan.mode,plan.social_act)})
             async def persist_dialogue(session,identity,content):
                 await self._persist_pair(session,request,subject,message,count,identity,content)
             result=await grounded.execution.execute(direct,prompt=reply_prompt(plan.mode,plan.social_act),
-                response_schema=text_schema(limit,dialogue=True),
+                response_schema=text_schema(dialogue=True),
                 validator=JsonTextValidator(EvidenceBoundOutputValidator(AssistantOutputValidator(limit),0,message),
                     require_question=True),repair_invalid_output=not planning.output_repaired,
                 success_writer=persist_dialogue,request_identity=fingerprint if request.idempotency_key is not None else None)
@@ -402,7 +402,7 @@ class ConversationService:
         result = await grounded.execution.execute(augmented, grounding=grounding, prompt=prompt,
             repair_invalid_output=not planning.output_repaired,
             request_identity=fingerprint if request.idempotency_key is not None else None,
-            response_schema=text_schema(min(self.settings.assistant_max_output_chars, self.settings.conversation_message_max_chars)),
+            response_schema=text_schema(),
             validator=JsonTextValidator(EvidenceBoundOutputValidator(AssistantOutputValidator(min(self.settings.assistant_max_output_chars,
                 self.settings.conversation_message_max_chars)), grounding.retrieved_chunk_count, grounding.evidence_text,
                 complete_dates=True)),

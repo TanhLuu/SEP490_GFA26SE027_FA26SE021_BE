@@ -11,7 +11,6 @@ using BizConnect.IAM.Application.Features.Mfa;
 using BizConnect.IAM.Application.Features.Staff;
 using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
-using BizConnect.IAM.Infrastructure.Persistence;
 using BizConnect.IAM.IntegrationTests.Accounts;
 using BizConnect.IAM.IntegrationTests.Fixtures;
 using BizConnect.IAM.IntegrationTests.Persistence;
@@ -53,11 +52,6 @@ public sealed partial class AuthorizationWorkflowTests : IAsyncLifetime
         return await action(scope.ServiceProvider);
     }
 
-    private async Task Seed() => await Service(async sp =>
-    {
-        await sp.GetRequiredService<IAuthorizationSeeder>().SeedAsync();
-        return true;
-    });
     private async Task<Account> Account()
     {
         await using var db = fixture.CreateContext();
@@ -134,7 +128,6 @@ public sealed partial class AuthorizationWorkflowTests : IAsyncLifetime
     }
     private static CreateStaffAccountRequest NewStaff(RoleView role, Scope scope, string? email = null) => new()
     { Email = email ?? $"{Guid.NewGuid():N}@example.test", DisplayName = "Staff", RoleId = role.RoleId, TargetScopeType = scope.Type, TargetScopeId = scope.Id!.Value };
-    private Task<AuthorizationDecision> Can(Account account, Session session, Scope scope, string permission = "iam.roles.read") => Service(sp => sp.GetRequiredService<IScopedAuthorizationService>().AuthorizeAsync(account.AccountId, session.SessionId, permission, scope));
     private static async Task<IamException> Reject(Func<Task> work, string? code = null)
     {
         var error = await Assert.ThrowsAsync<IamException>(work);

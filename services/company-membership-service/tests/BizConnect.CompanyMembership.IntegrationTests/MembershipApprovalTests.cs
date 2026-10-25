@@ -23,10 +23,9 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
         app = await api.PostAsync<MembershipApplicationView>(MembershipScenario.Application(app.Application.ApplicationId) + "/submit", new { version = 0 }, s.Owner);
         return (s, package, app);
     }
-    private static object Input(MembershipPackage package, MembershipApplication app, DateTimeOffset? due = null) =>
-        new { version = app.Version };
-    private static Task<MembershipApprovalResult> Approve(BusinessApi api, MembershipScenario s, MembershipPackage package, MembershipApplication app, DateTimeOffset? due = null) =>
-        api.PostAsync<MembershipApprovalResult>(s.Review(app.ApplicationId) + "/approve", Input(package, app, due ?? DateTimeOffset.UtcNow.AddDays(2)), s.Admin);
+    private static object Input(MembershipApplication app) => new { version = app.Version };
+    private static Task<MembershipApprovalResult> Approve(BusinessApi api, MembershipScenario s, MembershipApplication app) =>
+        api.PostAsync<MembershipApprovalResult>(s.Review(app.ApplicationId) + "/approve", Input(app), s.Admin);
     private static string PurchasePath(MembershipScenario s, MembershipApprovalResult result) => $"/api/companies/{s.Company.CompanyId}/memberships/{result.Membership.MembershipId}/package-subscriptions";
     private static Task<PackagePurchaseResult> Purchase(BusinessApi api, MembershipScenario s, MembershipPackage package, MembershipApprovalResult result) =>
         api.PostAsync<PackagePurchaseResult>(PurchasePath(s, result), new { packageVersionId = package.CurrentVersionId, clientRequestId = Guid.NewGuid() }, s.Owner);
@@ -34,7 +33,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
         api.PostAsync<PackagePurchaseResult>(PurchasePath(s, result) + "/" + id + "/billing-invoice/retry", new { }, s.Owner);
     private static async Task<MembershipApprovalResult> ApproveAndPurchase(BusinessApi api, MembershipScenario s, MembershipPackage package, MembershipApplication app)
     {
-        var approved = await Approve(api, s, package, app);
+        var approved = await Approve(api, s, app);
         var purchase = await Purchase(api, s, package, approved);
         // This detached response is only the event fixture; persisted membership SourceId stays the application.
         approved.Membership.SourceId = purchase.Purchase.Subscription.SubscriptionId;
@@ -59,11 +58,11 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling { TimeoutAll = true }; using var billing = handler.Client();
         await using var api = new BusinessApi(db, billing: billing); var (s, package, app) = await Prepare(db, api);
-        var result = await Approve(api, s, package, app.Application);
+        var result = await Approve(api, s, app.Application);
         Assert.Equal("AWAITING_PACKAGE_SELECTION", result.InvoiceProvisioningStatus);
         Assert.Equal(MembershipStatus.PENDING_FEE, result.Membership.Status); Assert.Null(result.Membership.PackageId); Assert.Null(result.Membership.BillingInvoiceId);
         Assert.Empty(handler.Requests); Assert.Empty(handler.Calls);
-        await api.SendAsync(HttpMethod.Post, s.Review(app.Application.ApplicationId) + "/approve", Input(package, app.Application), s.Admin, HttpStatusCode.Conflict);
+        await api.SendAsync(HttpMethod.Post, s.Review(app.Application.ApplicationId) + "/approve", Input(app.Application), s.Admin, HttpStatusCode.Conflict);
         // A second application for a company that already holds a membership is refused at intake, before any review.
         Assert.Contains("MEMBERSHIP_ALREADY_EXISTS", await api.SendAsync(HttpMethod.Post, s.Intake, new { tenantId = s.Tenant }, s.Owner, HttpStatusCode.Conflict));
     }
@@ -72,7 +71,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling(); using var billing = handler.Client();
         await using var api = new BusinessApi(db, billing: billing); var (s, package, app) = await Prepare(db, api);
-        var result = await Approve(api, s, package, app.Application);
+        var result = await Approve(api, s, app.Application);
         Assert.Null(result.Membership.BillingInvoiceId); Assert.Empty(handler.Requests);
         var bought = await Purchase(api, s, package, result);
         var request = Assert.Single(handler.Requests);
@@ -89,7 +88,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling { TimeoutAll = true }; using var billing = handler.Client();
         await using var api = new BusinessApi(db, billing: billing); var (s, package, app) = await Prepare(db, api);
-        var approved = await Approve(api, s, package, app.Application);
+        var approved = await Approve(api, s, app.Application);
         Assert.Empty(handler.Calls);
         handler.TimeoutAll = false;
         var bought = await Purchase(api, s, package, approved);
@@ -102,7 +101,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling { TimeoutCreate = true }; using var billing = handler.Client();
         await using var api = new BusinessApi(db, billing: billing); var (s, package, app) = await Prepare(db, api);
-        var approved = await Approve(api, s, package, app.Application); var bought = await Purchase(api, s, package, approved);
+        var approved = await Approve(api, s, app.Application); var bought = await Purchase(api, s, package, approved);
         Assert.Equal("BILLING_TIMEOUT", bought.InvoiceProvisioningStatus); Assert.Null(bought.Purchase.Subscription.BillingInvoiceId);
         handler.TimeoutCreate = false; handler.CreateStatus = HttpStatusCode.OK;
         var recovery = await RetryPurchase(api, s, approved, bought.Purchase.Subscription.SubscriptionId);
@@ -118,7 +117,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
         {
             await using var db = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling { CreateStatus = failure }; using var billing = handler.Client();
             await using var api = new BusinessApi(db, billing: billing); var (s, package, app) = await Prepare(db, api);
-            var approved = await Approve(api, s, package, app.Application); var bought = await Purchase(api, s, package, approved);
+            var approved = await Approve(api, s, app.Application); var bought = await Purchase(api, s, package, approved);
             Assert.NotEqual("PROVISIONED", bought.InvoiceProvisioningStatus);
             handler.LookupStatus = HttpStatusCode.OK; var count = handler.Requests.Count;
             var recovery = await RetryPurchase(api, s, approved, bought.Purchase.Subscription.SubscriptionId);
@@ -132,10 +131,10 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling { TimeoutCreate = true }; using var billing = handler.Client();
         await using var api = new BusinessApi(db, billing: billing); var (s, package, app) = await Prepare(db, api);
         var path = s.Review(app.Application.ApplicationId) + "/approve";
-        foreach (var token in new[] { s.OtherAdmin, s.Owner, s.SuperAdmin, s.Custom }) await api.SendAsync(HttpMethod.Post, path, Input(package, app.Application), token, HttpStatusCode.Forbidden);
+        foreach (var token in new[] { s.OtherAdmin, s.Owner, s.SuperAdmin, s.Custom }) await api.SendAsync(HttpMethod.Post, path, Input(app.Application), token, HttpStatusCode.Forbidden);
         await api.SendAsync(HttpMethod.Post, path, new { version = 0 }, s.Admin, HttpStatusCode.Conflict);
         await api.SendAsync(HttpMethod.Post, path, new { version = app.Application.Version, amount = 1 }, s.Admin, HttpStatusCode.BadRequest);
-        var approved = await Approve(api, s, package, app.Application); var purchasePath = PurchasePath(s, approved);
+        var approved = await Approve(api, s, app.Application); var purchasePath = PurchasePath(s, approved);
         foreach (var token in new[] { s.OtherOwner, s.Admin, s.SuperAdmin }) await api.SendAsync(HttpMethod.Post, purchasePath, new { packageVersionId = package.CurrentVersionId, clientRequestId = Guid.NewGuid() }, token, HttpStatusCode.Forbidden);
         await api.SendAsync(HttpMethod.Post, purchasePath, new { packageVersionId = package.CurrentVersionId, clientRequestId = Guid.NewGuid(), amount = 1 }, s.Owner, HttpStatusCode.BadRequest);
         var bought = await Purchase(api, s, package, approved);
@@ -148,9 +147,9 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
         await using var api = new BusinessApi(db, billing: billing); var (s, package, app) = await Prepare(db, api);
         var path = s.Review(app.Application.ApplicationId) + "/approve";
         await using (var edit = db.OpenContext()) { (await edit.BusinessRegistrations.SingleAsync(x => x.CompanyId == s.Company.CompanyId)).Status = BusinessRegistrationStatus.REJECTED; await edit.SaveChangesAsync(); }
-        Assert.Contains("BUSINESS_REGISTRATION_NOT_APPROVED", await api.SendAsync(HttpMethod.Post, path, Input(package, app.Application), s.Admin, HttpStatusCode.Conflict));
+        Assert.Contains("BUSINESS_REGISTRATION_NOT_APPROVED", await api.SendAsync(HttpMethod.Post, path, Input(app.Application), s.Admin, HttpStatusCode.Conflict));
         await using (var edit = db.OpenContext()) { (await edit.BusinessRegistrations.SingleAsync(x => x.CompanyId == s.Company.CompanyId)).Status = BusinessRegistrationStatus.APPROVED; (await edit.Companies.SingleAsync(x => x.CompanyId == s.Company.CompanyId)).Status = CompanyStatus.SUSPENDED; await edit.SaveChangesAsync(); }
-        Assert.Contains("COMPANY_NOT_ACTIVE", await api.SendAsync(HttpMethod.Post, path, Input(package, app.Application), s.Admin, HttpStatusCode.Conflict));
+        Assert.Contains("COMPANY_NOT_ACTIVE", await api.SendAsync(HttpMethod.Post, path, Input(app.Application), s.Admin, HttpStatusCode.Conflict));
     }
     // Assertion step composed by a named risk workflow; not independently discovered.
     public async Task InvitationApplication_PreservesTraceabilityAndUsesSeparatePurchaseObligation()
@@ -162,7 +161,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
         await using (var verify = db.OpenContext()) Assert.Empty(await verify.Memberships.ToArrayAsync());
         // Accepting an invitation creates the application already SUBMITTED; it goes straight to review.
         var app = accepted.Application; Assert.Equal(MembershipApplicationStatus.SUBMITTED, app.Application.Status);
-        var result = await Approve(api, s, package, app.Application, DateTimeOffset.UtcNow.AddDays(2));
+        var result = await Approve(api, s, app.Application);
         Assert.Equal(invitation.Invitation.InvitationId, result.Application.InvitationId); Assert.Equal(MembershipSourceType.APPLICATION, result.Membership.SourceType);
         Assert.Equal(result.Application.ApplicationId, result.Membership.SourceId); Assert.Empty(handler.Requests);
         var bought = await Purchase(api, s, package, result);
@@ -175,7 +174,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
         await using var api = new BusinessApi(db, billing: billing); var (s, package, app) = await Prepare(db, api);
         async Task<HttpStatusCode> Send()
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, s.Review(app.Application.ApplicationId) + "/approve") { Content = JsonContent.Create(Input(package, app.Application, DateTimeOffset.UtcNow.AddDays(2))) };
+            using var request = new HttpRequestMessage(HttpMethod.Post, s.Review(app.Application.ApplicationId) + "/approve") { Content = JsonContent.Create(Input(app.Application)) };
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", s.Admin); using var response = await api.Client.SendAsync(request); return response.StatusCode;
         }
         var results = await Task.WhenAll(Send(), Send()); Assert.Single(results, x => x == HttpStatusCode.OK); Assert.Single(results, x => x == HttpStatusCode.Conflict);

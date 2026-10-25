@@ -13,6 +13,5 @@ public sealed class PaymentTransaction
     public PaymentTransactionStatus Status { get; set; }
     public DateTimeOffset? OccurredAt { get; set; }
     public DateTimeOffset? VerifiedAt { get; set; }
-    public string? FailureCode { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }

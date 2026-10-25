@@ -8,7 +8,6 @@ from sqlalchemy import select
 
 from usage_policy_helpers import PolicySettings as Settings
 from app.db.session import Database
-from app.db.base import Base
 from app.models import AiExecution
 from app.prompts.registry import PROMPTS
 from app.schemas.advisory import AssistantRequest

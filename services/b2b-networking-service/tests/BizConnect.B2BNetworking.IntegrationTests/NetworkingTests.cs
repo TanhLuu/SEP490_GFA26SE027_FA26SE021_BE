@@ -6,11 +6,7 @@ using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Application.Networking;
 using BizConnect.B2BNetworking.Application.BusinessNeeds;
 using BizConnect.B2BNetworking.Domain;
-using BizConnect.B2BNetworking.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Xunit;
 namespace BizConnect.B2BNetworking.IntegrationTests;
 
@@ -94,7 +90,6 @@ public sealed class NetworkingTests
     private static string Assoc(Guid t) => $"/api/tenants/{t}/b2b/introductions";
     private static string Intros(Guid c) => $"/api/companies/{c}/b2b/introductions";
     private static string Conns(Guid c) => $"/api/companies/{c}/b2b/connections";
-    private static string Interactions(Guid c) => $"/api/companies/{c}/b2b/interactions";
     private static Task<HttpResponseMessage> Request(HttpClient client, Guid from, Guid target, Guid tenant,
         string source = "DIRECT", Guid? reference = null, string? reason = null) =>
         client.PostAsJsonAsync(Conns(from), new ConnectionRequestInput(target, tenant, source, reference, reason));

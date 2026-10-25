@@ -8,7 +8,6 @@ using BizConnect.CompanyMembership.Application.Features.Applications.Queries.Get
 using BizConnect.CompanyMembership.Application.Features.Applications.Queries.ListCompanyApplications;
 using BizConnect.CompanyMembership.Application.Features.Applications.Queries.ListTenantApplications;
 using BizConnect.CompanyMembership.Application.Features.MembershipCatalog.Queries.GetMembershipOptions;
-using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;

@@ -1,6 +1,5 @@
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Security;
-using BizConnect.CommunityEvent.Domain.Content;
 
 namespace BizConnect.CommunityEvent.Application.Content;
 

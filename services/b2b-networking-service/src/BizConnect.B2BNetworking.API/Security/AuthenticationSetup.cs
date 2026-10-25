@@ -10,7 +10,7 @@ namespace BizConnect.B2BNetworking.API.Security;
 
 public static class AuthenticationSetup
 {
-    public static IServiceCollection AddTrustedAuthentication(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddTrustedAuthentication(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentActor, HttpCurrentActor>();

@@ -78,7 +78,6 @@ public sealed class TenantConfigurationUpdate
 public sealed record TenantConfigurationView(Guid TenantPaymentConfigurationId, Guid TenantId, Guid PaymentChannelId,
     DestinationType DestinationType, string DestinationReference, bool SecretReferenceConfigured,
     VerificationMethod VerificationMethod, bool IsDefault, ActiveStatus Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
-public sealed class ConfigurationCommand { }
 
 public interface IBillingConfigurationStore
 {

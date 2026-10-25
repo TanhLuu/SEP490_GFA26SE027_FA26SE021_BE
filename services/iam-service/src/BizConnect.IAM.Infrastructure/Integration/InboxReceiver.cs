@@ -3,7 +3,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
-using BizConnect.IAM.Application.Features.Authorization;
 using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
 using BizConnect.IAM.Infrastructure.Persistence;

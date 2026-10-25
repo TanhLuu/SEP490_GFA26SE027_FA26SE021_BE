@@ -16,11 +16,9 @@ from app.services.postgres_context_retriever import PostgresContextRetriever
 
 
 PLANNING_CAPABILITY = 'assistant.understanding'
-# Retained solely to account/replay turns produced by the previous pipeline.
-INTENT_CAPABILITY = 'assistant.intent'
 
 
-def text_schema(limit, *, questions=True, require_question=False, dialogue=False):
+def text_schema(*, questions=True, dialogue=False):
     # Keep the provider grammar simple. Some local runtimes mishandle Unicode
     # regexes (invalid escapes / continued generation). Validate decoded prose
     # and turn-specific constraints in JsonTextValidator, for every provider.

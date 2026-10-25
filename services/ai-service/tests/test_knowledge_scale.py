@@ -195,7 +195,7 @@ async def test_evidence_only_followup_is_appended_atomically_without_model_token
     request = SimpleNamespace(tenant_id=uuid4(), conversation_id=conversation.id, external_actor_id="owner",
         correlation_id="test", idempotency_key="turn-three")
     cached = CachedAnswer("Phí hội viên là 1.200.000 đồng.", (), "context", 1)
-    result = await service.reuse(request, "company-service", "Phí bao nhiêu?", PROMPTS["assistant.grounded.v5"], "fingerprint", cached, expected_count=4)
+    await service.reuse(request, "company-service", "Phí bao nhiêu?", PROMPTS["assistant.grounded.v5"], "fingerprint", cached, expected_count=4)
     assert gates == ["lock", "entitlement", "ownership"]
     execution = next(row for row in added if isinstance(row, AiExecution))
     rows = [row for row in added if isinstance(row, AiConversationMessage)]

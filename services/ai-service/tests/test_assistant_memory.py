@@ -6,7 +6,6 @@ from uuid import uuid4
 import pytest
 
 from usage_policy_helpers import PolicySettings as Settings
-from app.schemas.usage_policy import UsageConfiguration
 from app.services.assistant_cache import AssistantAnswerCache, CachedAnswer, source_backed_answer
 from app.services.assistant_dialogue import bounded_history, canonical_question, dialogue_command, dialogue_route, rewrite_request
 from app.services.assistant_evidence import contextual_message, followup_query, independent_question

@@ -1,6 +1,5 @@
 using BizConnect.BillingPayment.Application.Configuration;
 using BizConnect.BillingPayment.Application.Payments;
-using BizConnect.BillingPayment.Domain.Entities;
 namespace BizConnect.BillingPayment.Application.Finance;
 public sealed class ReceiptService(IFinancialStore store, IPaymentStore payments, IBillingActor actor, TimeProvider clock)
 {
@@ -11,7 +10,7 @@ public sealed class ReceiptService(IFinancialStore store, IPaymentStore payments
             await store.LockInvoiceAsync(invoiceId, ct);
             var invoice = await store.InvoiceAsync(invoiceId, ct) ?? throw new BillingException(404, "INVOICE_NOT_FOUND");
             var payment = await store.TransactionAsync(transactionId, ct) ?? throw new BillingException(404, "TRANSACTION_NOT_FOUND");
-            FinancialRules.Payment(invoice, payment);
+            FinancialRules.Payment(payment);
             var intent = await payments.IntentAsync(payment.PaymentIntentId!.Value, ct);
             BillingActor.Require(intent?.Status == BizConnect.BillingPayment.Domain.Enums.PaymentIntentStatus.SUCCEEDED, 422, "PAYMENT_NOT_VERIFIED");
             var candidate = FinancialRules.AutomaticReceipt(invoice, payment, intent?.InvoiceId ?? Guid.Empty, clock.GetUtcNow());

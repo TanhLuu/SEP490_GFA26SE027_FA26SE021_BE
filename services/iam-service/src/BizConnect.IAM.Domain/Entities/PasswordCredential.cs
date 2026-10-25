@@ -1,5 +1,3 @@
-using BizConnect.IAM.Domain.Enums;
-
 namespace BizConnect.IAM.Domain.Entities;
 
 /// <summary>Adaptive one-way password hash and credential version. Plaintext and reversibly encrypted passwords never belong here.</summary>

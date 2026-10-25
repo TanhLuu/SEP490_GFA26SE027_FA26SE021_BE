@@ -112,7 +112,7 @@ async def test_missing_false_expired_and_future_denied_before_provider(tmp_path,
             await configure_provider(db, server, tenant)
             async with db.sessions.begin() as session:
                 await session.execute(delete(AiEntitlementProjection))
-            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test"):
                 async def denied():
                     with pytest.raises(ExecutionError) as denied_error:
                         await create_execution_service(db, app.state.settings).execute(request(tenant))

@@ -1,5 +1,3 @@
-using BizConnect.IAM.Domain.Enums;
-
 namespace BizConnect.IAM.Domain.Entities;
 
 public sealed class Device

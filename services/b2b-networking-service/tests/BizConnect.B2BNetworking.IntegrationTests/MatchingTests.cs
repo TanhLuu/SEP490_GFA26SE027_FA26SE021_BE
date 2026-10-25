@@ -8,9 +8,6 @@ using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Application.Matching;
 using BizConnect.B2BNetworking.Domain;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Xunit;
 namespace BizConnect.B2BNetworking.IntegrationTests;
 
