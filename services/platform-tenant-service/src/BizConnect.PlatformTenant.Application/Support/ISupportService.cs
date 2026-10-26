@@ -2,16 +2,7 @@ namespace BizConnect.PlatformTenant.Application.Support;
 
 public interface ISupportService
 {
-    Task<SupportRequestResponse> CreateAsync(Guid tenantId, CreateSupportRequest request, CancellationToken cancellationToken);
-    Task<SupportRequestResponse> GetTenantRequestAsync(Guid tenantId, Guid requestId, CancellationToken cancellationToken);
-    Task<SupportRequestResponse> CancelAsync(Guid tenantId, Guid requestId, CancellationToken cancellationToken);
-    Task<SupportRequestResponse> GetByIdAsync(Guid requestId, CancellationToken cancellationToken);
-    Task<SupportRequestResponse> StartAsync(Guid requestId, CancellationToken cancellationToken);
-    Task<SupportAccessGrantResponse> GrantAccessAsync(Guid requestId, CreateSupportAccessGrantRequest request, CancellationToken cancellationToken);
-    Task<SupportAccessGrantResponse> RevokeAccessAsync(Guid requestId, Guid grantId, CancellationToken cancellationToken);
-}
-
-public interface ISupportAccessService
-{
-    Task<bool> IsSupportAccessGrantedAsync(Guid accountId, Guid tenantId, string scopeCode, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<SupportRequestResponse> CreateAsync(Guid tenantId, CreateSupportRequest request, CancellationToken ct);
+    Task<SupportRequestResponse> GetTenantRequestAsync(Guid tenantId, Guid requestId, CancellationToken ct);
+    Task<SupportRequestResponse> GetByIdAsync(Guid requestId, CancellationToken ct);
 }

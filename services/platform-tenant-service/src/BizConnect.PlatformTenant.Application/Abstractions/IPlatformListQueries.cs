@@ -4,11 +4,10 @@ using BizConnect.PlatformTenant.Domain.Enums;
 namespace BizConnect.PlatformTenant.Application.Abstractions;
 
 public sealed record SupportRequestListItemResponse(Guid SupportRequestId, Guid? TenantId,
-    string Category, string Subject, SupportRequestStatus Status, DateTimeOffset CreatedAt, DateTimeOffset? ResolvedAt,
+    string Subject, SupportRequestStatus Status, DateTimeOffset CreatedAt, DateTimeOffset? ResolvedAt,
     Guid? RequesterCompanyId = null, Guid? RecipientTenantId = null, string? RecipientName = null)
 {
-    public SupportChannel Channel => SupportRouting.Channel(RequesterCompanyId, RecipientTenantId);
-    public string CategoryLabel => Support.SupportIssueCatalog.Label(Category);
+    public SupportChannel Channel => RequesterCompanyId is null ? SupportChannel.AA_TO_SA : RecipientTenantId is null ? SupportChannel.BUSINESS_TO_SA : SupportChannel.BUSINESS_TO_AA;
 }
 
 /// <summary>Directory entry for an association open to membership discovery: identity and public display name only.</summary>
@@ -16,7 +15,7 @@ public sealed record AssociationDirectoryItemResponse(Guid TenantId, string Disp
 
 public sealed record AssociationColorsResponse(Guid TenantId, string? PrimaryColor, string? SecondaryColor, string? DisplayName = null, string? Subdomain = null);
 
-public sealed record SupportRequestFilter(string? Category = null, string? Search = null, SupportRequestStatus? Status = null, SupportChannel? Channel = null);
+public sealed record SupportRequestFilter(string? Search = null, SupportRequestStatus? Status = null, SupportChannel? Channel = null);
 
 public interface IPlatformListQueries
 {

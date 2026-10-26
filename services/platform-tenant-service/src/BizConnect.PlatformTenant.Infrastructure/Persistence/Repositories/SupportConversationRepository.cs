@@ -13,7 +13,7 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories;
 public sealed class SupportConversationRepository(PlatformTenantDbContext db) : ISupportConversationRepository
 {
     public const string NoticeEvent = "platform.support.notification.v1";
-    internal static void AddActivity(PlatformTenantDbContext db, SupportRequest request, Guid? actor, string role,
+    internal static SupportMessage AddActivity(PlatformTenantDbContext db, SupportRequest request, Guid? actor, string role,
         string kind, string body, DateTimeOffset now, Guid? clientId = null, string? hash = null)
     {
         var message = new SupportMessage { MessageId = Guid.NewGuid(), SupportRequestId = request.SupportRequestId,
@@ -24,6 +24,7 @@ public sealed class SupportConversationRepository(PlatformTenantDbContext db) : 
                 // Side to notify: the platform for requester activity, otherwise the requester side.
                 Side = request.RecipientTenantId is not null ? (role == "BUSINESS" ? "AA_RECEIVER" : "BUSINESS") : (role is "AA" or "BUSINESS" ? "SA" : "AA"),
                 request.RecipientTenantId, CompanyId = request.RequesterCompanyId, request.RequesterAccountId }), now));
+        return message;
     }
     private async Task<SupportRequest> LockedAsync(Guid? tenant, Guid id, CancellationToken ct)
     {
@@ -33,29 +34,6 @@ public sealed class SupportConversationRepository(PlatformTenantDbContext db) : 
             ?? throw new NotFoundException("Support request was not found.");
         await db.Entry(request).ReloadAsync(ct);
         return request;
-    }
-    public async Task<SupportRequestResponse> StartAsync(Guid requestId, Guid actorId, DateTimeOffset now, CancellationToken ct)
-    {
-        await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
-        var request = await LockedAsync(null, requestId, ct);
-        if (request.RecipientTenantId is not null) throw new NotFoundException("Support request was not found.");
-        try
-        {
-            if (request.Start()) { request.AdvanceVersion(); AddActivity(db, request, actorId, "SA", "STARTED", "Quản trị nền tảng đã tiếp nhận yêu cầu.", now); }
-            await db.SaveChangesAsync(ct); if (tx is not null) await tx.CommitAsync(ct); return SupportRepository.Map(request);
-        }
-        catch (DomainValidationException ex) { throw new ConflictException(ex.Message, ex); }
-    }
-    public async Task<SupportRequestResponse> CancelAsync(Guid? tenantId, Guid requestId, Guid actorId, string role, DateTimeOffset now, CancellationToken ct)
-    {
-        await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
-        var request = await LockedAsync(tenantId, requestId, ct);
-        try
-        {
-            if (request.Cancel()) { request.AdvanceVersion(); AddActivity(db, request, actorId, role, "CANCELLED", role == "BUSINESS" ? "Doanh nghiệp đã hủy yêu cầu." : "Hiệp hội đã hủy yêu cầu.", now); }
-            await db.SaveChangesAsync(ct); if (tx is not null) await tx.CommitAsync(ct); return SupportRepository.Map(request);
-        }
-        catch (DomainValidationException ex) { throw new ConflictException(ex.Message, ex); }
     }
     public async Task<SupportRequestResponse> ApplyAsync(Guid? tenantId, Guid id, Guid actor, string role, string action,
         SupportReplyInput input, DateTimeOffset now, CancellationToken ct)
@@ -80,12 +58,9 @@ public sealed class SupportConversationRepository(PlatformTenantDbContext db) : 
             var receiver = role == "SA" && request.RecipientTenantId is null || role == "AA" && request.RecipientTenantId is not null;
             switch (action)
             {
-                case "START" when receiver: request.Start(); break;
                 case "REPLY": request.Reply(receiver); break;
-                case "REQUEST_INFO" when receiver: request.WaitForReply(); break;
                 case "RESOLVE" when receiver: request.Resolve(now, body); break;
-                case "REOPEN" when !receiver && role is "AA" or "BUSINESS": request.Reopen(now); break;
-                case "CONFIRM" when !receiver && role is "AA" or "BUSINESS": request.Close(now, actor); break;
+                case "REOPEN" when !receiver && role is "AA" or "BUSINESS": request.Reopen(); break;
                 default: throw new ApplicationValidationException("Unsupported support action.");
             }
             request.AdvanceVersion();
@@ -113,7 +88,7 @@ public sealed class SupportConversationRepository(PlatformTenantDbContext db) : 
         await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         var request = await LockedAsync(tenant, id, ct);
         // Only the requester may add images to a resolved request (to reopen it with evidence).
-        if (request.Status is SupportRequestStatus.CLOSED or SupportRequestStatus.CANCELLED || (!requester && request.Status == SupportRequestStatus.RESOLVED)) throw new ConflictException("This request cannot receive files.");
+        if (!requester && request.Status == SupportRequestStatus.RESOLVED) throw new ConflictException("This request cannot receive files.");
         if (await db.SupportAttachments.CountAsync(x => x.SupportRequestId == id && x.UploadedByAccountId == actor && x.MessageId == null, ct) >= 6)
             throw new ApplicationValidationException("Too many pending images. Send the existing images first.");
         var attachment = new SupportAttachment { AttachmentId = Guid.NewGuid(), SupportRequestId = id, UploadedByAccountId = actor,
@@ -127,29 +102,6 @@ public sealed class SupportConversationRepository(PlatformTenantDbContext db) : 
             && (x.MessageId != null || x.UploadedByAccountId == actor)).Select(x => new SupportAttachmentFile(x.FileName,x.ContentType,x.Content)).SingleOrDefaultAsync(ct);
         return result ?? throw new NotFoundException("Support image was not found.");
     }
-    public async Task<int> MaintainAsync(DateTimeOffset now, CancellationToken ct)
-    {
-        var due = await db.SupportRequests.AsNoTracking().Where(x => x.Status == SupportRequestStatus.RESOLVED && x.ResolvedAt != null
-            && (x.AutoCloseAt <= now || (x.ReminderSentAt == null && x.ResolvedAt <= now.AddDays(-5))))
-            .OrderBy(x => x.ResolvedAt).Select(x => x.SupportRequestId).Take(100).ToArrayAsync(ct);
-        var changed = 0;
-        foreach (var id in due)
-        {
-            await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
-            var request = await LockedAsync(null, id, ct);
-            if (request.Status != SupportRequestStatus.RESOLVED) continue;
-            if (request.AutoCloseAt is { } end && end <= now)
-            {
-                request.Close(now, null, true); request.AdvanceVersion();
-                AddActivity(db, request, null, "SYSTEM", "AUTO_CLOSED", "Hệ thống tự đóng do không nhận được phản hồi trong 7 ngày sau khi giải quyết.", now); changed++;
-            }
-            else if (request.Remind(now))
-            {
-                request.AdvanceVersion(); AddActivity(db, request, null, "SYSTEM", "REMINDER", "Yêu cầu đã được giải quyết 5 ngày. Vui lòng xác nhận hoặc báo còn vấn đề trước khi hệ thống tự đóng ở ngày thứ 7.", now); changed++;
-            }
-            await db.SaveChangesAsync(ct); if (tx is not null) await tx.CommitAsync(ct);
-        }
-        await db.SupportAttachments.Where(x => x.MessageId == null && x.CreatedAt < now.AddDays(-1)).ExecuteDeleteAsync(ct);
-        return changed;
-    }
+    public Task<int> CleanupAttachmentsAsync(DateTimeOffset now, CancellationToken ct) =>
+        db.SupportAttachments.Where(x => x.MessageId == null && x.CreatedAt < now.AddDays(-1)).ExecuteDeleteAsync(ct);
 }

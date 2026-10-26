@@ -1,4 +1,5 @@
 using BizConnect.PlatformTenant.API.Authentication;
+using BizConnect.PlatformTenant.API.Support;
 using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Application.AssociationRegistrations;
 using BizConnect.PlatformTenant.Application.Support;
@@ -12,13 +13,8 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [Route("api/companies/{companyId:guid}/support-requests")]
 [Authorize(Policy = AuthorizationPolicies.Authenticated)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class CompanySupportRequestsController(CompanySupportService support, SupportRoutingService routing) : ControllerBase
+public sealed class CompanySupportRequestsController(CompanySupportService support) : ControllerBase
 {
-    [HttpGet("options")]
-    public IReadOnlyList<SupportCategoryOption> Options(Guid companyId) => routing.CompanyOptions(companyId);
-    [HttpGet("targets")]
-    public Task<SupportTargetPage> Targets(Guid companyId, string category, CancellationToken ct, Guid? recipientTenantId = null, int page = 1) =>
-        routing.CompanyTargetsAsync(companyId, category, recipientTenantId, page, ct);
     [HttpGet]
     public Task<PagedResponse<SupportRequestListItemResponse>> List(Guid companyId, CancellationToken ct, int page = 1, int pageSize = 20) =>
         support.ListAsync(companyId, page, pageSize, ct);
@@ -34,11 +30,16 @@ public sealed class CompanySupportRequestsController(CompanySupportService suppo
         return CreatedAtAction(nameof(GetById), new { companyId, requestId = response.SupportRequestId }, response);
     }
 
+    [HttpPost("with-files"), Consumes("multipart/form-data"), RequestSizeLimit(7340032)]
+    [ProducesResponseType(typeof(SupportRequestResponse), StatusCodes.Status201Created)]
+    public async Task<ActionResult<SupportRequestResponse>> CreateWithFiles(Guid companyId, [FromForm] SupportCreateForm form, CancellationToken ct)
+    {
+        var response = await support.CreateAsync(companyId, await form.ToRequestAsync(ct), ct);
+        return CreatedAtAction(nameof(GetById), new { companyId, requestId = response.SupportRequestId }, response);
+    }
+
     [HttpGet("{requestId:guid}")]
     public Task<SupportRequestResponse> GetById(Guid companyId, Guid requestId, CancellationToken ct) => support.GetAsync(companyId, requestId, ct);
-
-    [HttpPost("{requestId:guid}/cancel")]
-    public Task<SupportRequestResponse> Cancel(Guid companyId, Guid requestId, CancellationToken ct) => support.CancelAsync(companyId, requestId, ct);
 
     [HttpGet("{requestId:guid}/messages")]
     public Task<SupportMessagePage> Messages(Guid companyId, Guid requestId, CancellationToken ct, int page = 1, int pageSize = 20) =>
@@ -52,14 +53,10 @@ public sealed class CompanySupportRequestsController(CompanySupportService suppo
     public Task<SupportRequestResponse> Reopen(Guid companyId, Guid requestId, SupportReplyInput input, CancellationToken ct) =>
         support.ApplyAsync(companyId, requestId, "REOPEN", input, ct);
 
-    [HttpPost("{requestId:guid}/confirm")]
-    public Task<SupportRequestResponse> Confirm(Guid companyId, Guid requestId, SupportConfirmInput input, CancellationToken ct) =>
-        support.ApplyAsync(companyId, requestId, "CONFIRM", new(input.ClientRequestId, input.Version, "Doanh nghiệp xác nhận vấn đề đã được giải quyết."), ct);
-
     [HttpPost("{requestId:guid}/attachments"), RequestSizeLimit(2200000)]
     public async Task<SupportAttachmentView> Upload(Guid companyId, Guid requestId, IFormFile file, CancellationToken ct)
     {
-        if (file.Length > 2097152) throw new BizConnect.PlatformTenant.Application.Common.ApplicationValidationException("Image must be at most 2 MB.");
+        if (file.Length > SupportFiles.MaxBytes) throw new BizConnect.PlatformTenant.Application.Common.ApplicationValidationException("File must be at most 2 MB.");
         using var stream = new MemoryStream(); await file.CopyToAsync(stream, ct);
         return await support.UploadAsync(companyId, requestId, file.FileName, file.ContentType, stream.ToArray(), ct);
     }

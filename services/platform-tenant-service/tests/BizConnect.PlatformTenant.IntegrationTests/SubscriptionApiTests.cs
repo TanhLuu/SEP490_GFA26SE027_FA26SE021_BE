@@ -58,16 +58,10 @@ public sealed class SubscriptionApiTests
         using var profileUpdate = await tenant.PutAsJsonAsync($"/api/tenants/{id}/profile", new UpdateTenantProfileRequest("Phase 7", (await tenant.GetFromJsonAsync<TenantProfileResponse>($"/api/tenants/{id}/profile", Json))!.UpdatedAt), Json);
         Assert.Equal(HttpStatusCode.OK, profileUpdate.StatusCode);
         Assert.Equal("Phase 7", (await tenant.GetFromJsonAsync<TenantProfileResponse>($"/api/tenants/{id}/profile", Json))!.Description);
-        await Post<SupportRequestResponse>(tenant, $"/api/tenants/{id}/support-requests", new CreateSupportRequest("PLATFORM_TECHNICAL", "Subscription question", "Review plan options"), HttpStatusCode.Created);
+        await Post<SupportRequestResponse>(tenant, $"/api/tenants/{id}/support-requests", new CreateSupportRequest("Subscription question", "Review plan options"), HttpStatusCode.Created);
         var supportPage = await tenant.GetFromJsonAsync<PagedResponse<SupportRequestListItemResponse>>($"/api/tenants/{id}/support-requests/page?pageSize=1", Json);
         Assert.Single(supportPage!.Items);
         Assert.Equal(1, supportPage.TotalCount);
-        var targetOptions = await tenant.GetFromJsonAsync<SupportTargetPage>($"/api/tenants/{id}/support-requests/targets?category=PLATFORM_SUBSCRIPTION", Json);
-        Assert.Contains(targetOptions!.Items, item => item.Id == initial.SubscriptionId);
-        var linked = await Post<SupportRequestResponse>(tenant, $"/api/tenants/{id}/support-requests",
-            new CreateSupportRequest("PLATFORM_SUBSCRIPTION", "Exact subscription", "Review this term", RelatedObjectId: initial.SubscriptionId), HttpStatusCode.Created);
-        var context = await admin.GetFromJsonAsync<SupportHandlerContext>($"/api/admin/support-requests/{linked.SupportRequestId}/context", Json);
-        Assert.Equal("ADMIN_SUBSCRIPTION", Assert.Single(context!.Actions).Code);
         Assert.Equal(initial.SubscriptionId, (await admin.GetFromJsonAsync<SubscriptionResponse>($"/api/admin/tenants/{id}/subscriptions/{initial.SubscriptionId}", Json))!.SubscriptionId);
         Assert.Equal(HttpStatusCode.Forbidden, (await tenant.GetAsync($"/api/admin/tenants/{id}/subscriptions/{initial.SubscriptionId}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/admin/tenants/{Guid.NewGuid()}/subscriptions/{initial.SubscriptionId}")).StatusCode);

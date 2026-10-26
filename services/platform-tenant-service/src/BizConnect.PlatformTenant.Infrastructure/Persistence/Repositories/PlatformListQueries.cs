@@ -34,13 +34,6 @@ public sealed class PlatformListQueries(PlatformTenantDbContext db) : IPlatformL
         if (tenantId.HasValue) query = query.Where(r => r.TenantId == tenantId);
         if (filter is not null)
         {
-            if (!string.IsNullOrEmpty(filter.Category))
-            {
-                var category = SupportRouting.Parse(filter.Category);
-                if (!SupportRouting.Allows(category, SupportChannel.AA_TO_SA) && !SupportRouting.Allows(category, SupportChannel.BUSINESS_TO_SA))
-                    throw new ApplicationValidationException("This category belongs to association support.");
-                query = query.Where(r => r.Category == category);
-            }
             if (filter.Status is { } status)
             {
                 if (!Enum.IsDefined(status)) throw new ApplicationValidationException("Invalid support status.");
@@ -58,7 +51,7 @@ public sealed class PlatformListQueries(PlatformTenantDbContext db) : IPlatformL
         }
         var total = await query.CountAsync(ct);
         var items = await query.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.SupportRequestId).Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(r => new SupportRequestListItemResponse(r.SupportRequestId, r.TenantId, r.Category.ToString(), r.Subject, r.Status, r.CreatedAt, r.ResolvedAt, r.RequesterCompanyId, r.RecipientTenantId, db.TenantProfiles.Where(p => p.TenantId == r.RecipientTenantId).Select(p => p.DisplayName).FirstOrDefault())).ToArrayAsync(ct);
+            .Select(r => new SupportRequestListItemResponse(r.SupportRequestId, r.TenantId, r.Subject, r.Status, r.CreatedAt, r.ResolvedAt, r.RequesterCompanyId, r.RecipientTenantId, db.TenantProfiles.Where(p => p.TenantId == r.RecipientTenantId).Select(p => p.DisplayName).FirstOrDefault())).ToArrayAsync(ct);
         return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 
@@ -68,7 +61,7 @@ public sealed class PlatformListQueries(PlatformTenantDbContext db) : IPlatformL
         var query = db.SupportRequests.AsNoTracking().Where(r => r.RequesterCompanyId == companyId);
         var total = await query.CountAsync(ct);
         var items = await query.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.SupportRequestId).Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(r => new SupportRequestListItemResponse(r.SupportRequestId, r.TenantId, r.Category.ToString(), r.Subject, r.Status, r.CreatedAt, r.ResolvedAt, r.RequesterCompanyId, r.RecipientTenantId, db.TenantProfiles.Where(p => p.TenantId == r.RecipientTenantId).Select(p => p.DisplayName).FirstOrDefault())).ToArrayAsync(ct);
+            .Select(r => new SupportRequestListItemResponse(r.SupportRequestId, r.TenantId, r.Subject, r.Status, r.CreatedAt, r.ResolvedAt, r.RequesterCompanyId, r.RecipientTenantId, db.TenantProfiles.Where(p => p.TenantId == r.RecipientTenantId).Select(p => p.DisplayName).FirstOrDefault())).ToArrayAsync(ct);
         return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 

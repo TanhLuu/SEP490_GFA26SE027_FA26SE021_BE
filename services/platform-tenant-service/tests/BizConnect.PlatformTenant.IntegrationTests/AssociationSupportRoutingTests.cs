@@ -29,9 +29,9 @@ public sealed class AssociationSupportRoutingTests
             db.TenantProfiles.Add(TenantProfile.CreateInitial(id, "Association "+id.ToString("N"), null, null, null, null, now));
         }
         await db.SaveChangesAsync();
-        var repository = new SupportRepository(db, NullLogger<SupportRepository>.Instance);
+        var repository = new SupportRepository(db);
         var inbox = new AssociationSupportInbox(db); var conversation = new SupportConversationRepository(db);
-        var request = await repository.CreateForCompanyAsync(company,owner,new("MEMBERSHIP_BENEFIT","Question","Details",receiver),now,default);
+        var request = await repository.CreateForCompanyAsync(company,owner,new("Question","Details",receiver),now,default);
         Assert.Null(await repository.GetByIdAsync(request.SupportRequestId,default));
         Assert.Null(await repository.GetTenantRequestAsync(receiver,request.SupportRequestId,default));
         Assert.Null(await inbox.GetAsync(foreign,request.SupportRequestId,default));
@@ -44,17 +44,16 @@ public sealed class AssociationSupportRoutingTests
         Assert.Equal(receiver, companyTicket.RecipientTenantId); Assert.StartsWith("Association ", companyTicket.RecipientName);
         Assert.Equal(receiver, Assert.Single(await inbox.RecipientsAsync(new HashSet<Guid>{receiver},default)).TenantId);
         Assert.Empty((await lists.GetCompanySupportRequestsAsync(Guid.NewGuid(),1,20,default)).Items);
-        await Assert.ThrowsAsync<NotFoundException>(()=>conversation.StartAsync(request.SupportRequestId,Guid.NewGuid(),now,default));
         var admin = new Actor(receiver);
         var service = new AssociationSupportService(inbox,conversation,new TenantAccessAuthorizer(admin),admin,TimeProvider.System);
         await Assert.ThrowsAsync<ForbiddenException>(()=>service.GetAsync(foreign,request.SupportRequestId,default));
         await Assert.ThrowsAsync<NotFoundException>(()=>service.GetAsync(receiver,Guid.NewGuid(),default));
-        var started = await service.ApplyAsync(receiver,request.SupportRequestId,"START",new(Guid.NewGuid(),request.Version,"Accepted"),default);
+        var started = await service.ApplyAsync(receiver,request.SupportRequestId,"REPLY",new(Guid.NewGuid(),request.Version,"Accepted"),default);
         var resolved = await service.ApplyAsync(receiver,request.SupportRequestId,"RESOLVE",new(Guid.NewGuid(),started.Version,"Result"),default);
         Assert.Equal(SupportRequestStatus.RESOLVED,resolved.Status);
         await Assert.ThrowsAsync<ApplicationValidationException>(()=>service.ApplyAsync(receiver,request.SupportRequestId,"CONFIRM",new(Guid.NewGuid(),resolved.Version,"Confirm"),default));
-        var confirmed = await conversation.ApplyAsync(null,request.SupportRequestId,owner,"BUSINESS","CONFIRM",new(Guid.NewGuid(),resolved.Version,"Confirmed"),now.AddMinutes(1),default);
-        Assert.Equal(SupportRequestStatus.CLOSED,confirmed.Status); Assert.Equal("BUSINESS_CONFIRMED",confirmed.ClosureReason);
+        var reopened = await conversation.ApplyAsync(null,request.SupportRequestId,owner,"BUSINESS","REOPEN",new(Guid.NewGuid(),resolved.Version,"Confirmed"),now.AddMinutes(1),default);
+        Assert.Equal(SupportRequestStatus.IN_PROGRESS,reopened.Status);
         var notices=await db.OutboxMessages.Where(x=>x.AggregateId==request.SupportRequestId).OrderBy(x=>x.OccurredAt).ToArrayAsync();
         var facts=notices.Select(x=>JsonDocument.Parse(x.Payload)).ToArray();
         try

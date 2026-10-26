@@ -73,7 +73,6 @@ public sealed class PlatformTenantDbContext(DbContextOptions<PlatformTenantDbCon
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<SupportAttachment> SupportAttachments => Set<SupportAttachment>();
 
-    public DbSet<SupportAccessGrant> SupportAccessGrants => Set<SupportAccessGrant>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

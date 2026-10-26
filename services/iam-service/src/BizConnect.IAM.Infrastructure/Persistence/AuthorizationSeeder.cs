@@ -17,11 +17,12 @@ public sealed class AuthorizationSeeder(IAMDbContext db, TimeProvider clock) : I
         try
         {
             await AuthorizationStore.LockAsync(db, ct);
-            // Retire permissions for removed tenant exports and AA-operated B2B flows.
+            // Retire permissions for removed exports, AA-operated B2B flows and support cancellation.
             // Remove dependent mappings first; keep all other canonical consistency checks.
             var retired = await db.Permissions.Where(p =>
                 p.Code == "TENANT_EXPORT_READ" || p.Code == "TENANT_EXPORT_REQUEST" ||
-                p.Code == "B2B_OPPORTUNITY_MANAGE" || p.Code == "B2B_INTRODUCTION_MANAGE").ToListAsync(ct);
+                p.Code == "B2B_OPPORTUNITY_MANAGE" || p.Code == "B2B_INTRODUCTION_MANAGE" ||
+                p.Code == "TENANT_SUPPORT_CANCEL").ToListAsync(ct);
             if (retired.Count > 0)
             {
                 var retiredIds = retired.Select(p => p.PermissionId).ToArray();

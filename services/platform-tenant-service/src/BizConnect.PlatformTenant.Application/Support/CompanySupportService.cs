@@ -9,7 +9,7 @@ namespace BizConnect.PlatformTenant.Application.Support;
 /// images as association requests, scoped to the company IAM confirmed for this request instead of a tenant.
 /// </summary>
 public sealed class CompanySupportService(ISupportRepository requests, ISupportConversationRepository conversation,
-    IPlatformListQueries lists, ICurrentAccount account, TimeProvider clock, ICompanySupportRelations relations, IAssociationSupportInbox inbox, SupportRoutingService routing)
+    IPlatformListQueries lists, ICurrentAccount account, TimeProvider clock, ICompanySupportRelations relations, IAssociationSupportInbox inbox)
 {
     private Guid Owner(Guid companyId)
     {
@@ -34,7 +34,9 @@ public sealed class CompanySupportService(ISupportRepository requests, ISupportC
     public async Task<SupportRequestResponse> CreateAsync(Guid companyId, CreateSupportRequest request, CancellationToken ct)
     {
         var owner = Owner(companyId);
-        request = await routing.ValidateCompanyAsync(companyId, request, ct);
+        if (request.RecipientTenantId is { } recipient &&
+            !(await inbox.RecipientsAsync(await relations.TenantIdsAsync(companyId, ct), ct)).Any(x => x.TenantId == recipient))
+            throw new ForbiddenException("The company has no support relationship with this association.");
         return await requests.CreateForCompanyAsync(companyId, owner, request, clock.GetUtcNow(), ct);
     }
 
@@ -44,12 +46,6 @@ public sealed class CompanySupportService(ISupportRepository requests, ISupportC
     {
         Owner(companyId);
         return lists.GetCompanySupportRequestsAsync(companyId, page, pageSize, ct);
-    }
-
-    public async Task<SupportRequestResponse> CancelAsync(Guid companyId, Guid requestId, CancellationToken ct)
-    {
-        await OwnedAsync(companyId, requestId, ct);
-        return await conversation.CancelAsync(null, requestId, Owner(companyId), "BUSINESS", clock.GetUtcNow(), ct);
     }
 
     public async Task<SupportMessagePage> MessagesAsync(Guid companyId, Guid requestId, int page, int size, CancellationToken ct)
@@ -62,7 +58,7 @@ public sealed class CompanySupportService(ISupportRepository requests, ISupportC
     public async Task<SupportRequestResponse> ApplyAsync(Guid companyId, Guid requestId, string action, SupportReplyInput input, CancellationToken ct)
     {
         await OwnedAsync(companyId, requestId, ct);
-        if (action is not ("REPLY" or "REOPEN" or "CONFIRM") || input.ClientRequestId == Guid.Empty || input.Version < 0
+        if (action is not ("REPLY" or "REOPEN") || input.ClientRequestId == Guid.Empty || input.Version < 0
             || string.IsNullOrWhiteSpace(input.Body) || input.Body.Length > 8000
             || input.AttachmentIds is { Count: > 3 } || input.AttachmentIds?.Distinct().Count() != input.AttachmentIds?.Count)
             throw new ApplicationValidationException("Invalid support reply.");
@@ -72,11 +68,9 @@ public sealed class CompanySupportService(ISupportRepository requests, ISupportC
     public async Task<SupportAttachmentView> UploadAsync(Guid companyId, Guid requestId, string name, string mediaType, byte[] content, CancellationToken ct)
     {
         await OwnedAsync(companyId, requestId, ct);
-        if (content.Length is < 12 or > 2097152 || string.IsNullOrWhiteSpace(name) || name.Length > 200 || name.Any(char.IsControl)
-            || !SupportImages.Valid(mediaType, content))
-            throw new ApplicationValidationException("Only PNG, JPEG and WebP images up to 2 MB are accepted.");
-        return await conversation.UploadAsync(null, requestId, Owner(companyId), true, Path.GetFileName(name.Replace('\\', '/')),
-            mediaType, content, clock.GetUtcNow(), ct);
+        var file = SupportFiles.Normalize(new(name, mediaType, content));
+        return await conversation.UploadAsync(null, requestId, Owner(companyId), true, file.FileName,
+            file.ContentType, file.Content, clock.GetUtcNow(), ct);
     }
 
     public async Task<SupportAttachmentFile> DownloadAsync(Guid companyId, Guid requestId, Guid attachmentId, CancellationToken ct)
@@ -84,15 +78,4 @@ public sealed class CompanySupportService(ISupportRepository requests, ISupportC
         await OwnedAsync(companyId, requestId, ct);
         return await conversation.DownloadAsync(requestId, attachmentId, Owner(companyId), ct);
     }
-}
-
-public static class SupportImages
-{
-    public static bool Valid(string mediaType, byte[] content) => content.Length >= 12 && mediaType switch
-    {
-        "image/png" => content.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
-        "image/jpeg" => content[0] == 255 && content[1] == 216 && content[2] == 255,
-        "image/webp" => content.AsSpan(0, 4).SequenceEqual("RIFF"u8) && content.AsSpan(8, 4).SequenceEqual("WEBP"u8),
-        _ => false
-    };
 }

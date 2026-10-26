@@ -65,7 +65,6 @@ public static class IamAuthorizationCatalog
         new PermissionDefinition("TENANT_SUBSCRIPTION_MANAGE", "Quản lý gói nền tảng", "Gia hạn, đổi gói và thanh toán gói nền tảng.", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_SUPPORT_READ", "Xem yêu cầu hỗ trợ", "Xem các yêu cầu đã gửi tới BizConnect.", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_SUPPORT_CREATE", "Gửi yêu cầu hỗ trợ", "Gửi yêu cầu hỗ trợ tới BizConnect.", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_SUPPORT_CANCEL", "Hủy yêu cầu hỗ trợ", "Hủy yêu cầu hỗ trợ chưa xử lý.", true, ScopeType.TENANT),
         new PermissionDefinition("INSIGHTS_REPORT_READ", "Xem báo cáo", "Xem báo cáo hoạt động và điểm hoạt động.", true, ScopeType.PLATFORM, ScopeType.TENANT),
         new PermissionDefinition("INSIGHTS_AUDIT_READ", "Xem nhật ký kiểm toán", "Xem lịch sử thao tác trong hiệp hội.", true, ScopeType.PLATFORM, ScopeType.TENANT),
         new PermissionDefinition("INSIGHTS_FINANCIAL_READ", "Xem báo cáo tài chính", "Xem số liệu doanh thu và thanh toán.", true, ScopeType.PLATFORM, ScopeType.TENANT),

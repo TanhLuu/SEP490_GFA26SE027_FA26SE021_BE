@@ -69,34 +69,10 @@ public sealed class TenantOperationsApiTests
         var support = await PostCreatedAsync<SupportRequestResponse>(
             tenantAdmin,
             $"/api/tenants/{setup.TenantId}/support-requests",
-            new CreateSupportRequest("PLATFORM_TECHNICAL", "Need diagnostics", "Application is slow."));
-        Assert.Empty(support.AccessGrants);
-        var supportAccountId = Guid.NewGuid();
-        var grant = await PostCreatedAsync<SupportAccessGrantResponse>(
-            admin,
-            $"/api/admin/support-requests/{support.SupportRequestId}/access-grants",
-            new CreateSupportAccessGrantRequest(
-                supportAccountId,
-                SupportAccessScopes.TenantSupportDiagnostics,
-                "Investigate the reported issue",
-                Now.AddHours(2)));
-        await using (var accessScope = factory.Services.CreateAsyncScope())
-        {
-            var access = accessScope.ServiceProvider.GetRequiredService<ISupportAccessService>();
-            Assert.True(await access.IsSupportAccessGrantedAsync(
-                supportAccountId, setup.TenantId, SupportAccessScopes.TenantSupportDiagnostics,
-                Now.AddMinutes(1), CancellationToken.None));
-        }
-        _ = await PostOkAsync<SupportAccessGrantResponse>(
-            admin,
-            $"/api/admin/support-requests/{support.SupportRequestId}/access-grants/{grant.GrantId}/revoke");
-        await using (var revokedScope = factory.Services.CreateAsyncScope())
-        {
-            Assert.False(await revokedScope.ServiceProvider.GetRequiredService<ISupportAccessService>()
-                .IsSupportAccessGrantedAsync(
-                    supportAccountId, setup.TenantId, SupportAccessScopes.TenantSupportDiagnostics,
-                    Now.AddMinutes(2), CancellationToken.None));
-        }
+            new CreateSupportRequest("Need diagnostics", "Application is slow."));
+        Assert.Equal(SupportRequestStatus.OPEN, support.Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsJsonAsync(
+            $"/api/admin/support-requests/{support.SupportRequestId}/access-grants", new { })).StatusCode);
 
         Assert.Equal(TenantStatus.CLOSING, (await PostOkAsync<TenantLifecycleResponse>(
             admin, $"/api/admin/tenants/{setup.TenantId}/start-closing", new { })).Status);
@@ -126,7 +102,6 @@ public sealed class TenantOperationsApiTests
         await using var verificationScope = factory.Services.CreateAsyncScope();
         var db = verificationScope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
         Assert.Equal(1, await db.SupportRequests.CountAsync());
-        Assert.Equal(1, await db.SupportAccessGrants.CountAsync());
     }
 
     [PostgreSqlFact]

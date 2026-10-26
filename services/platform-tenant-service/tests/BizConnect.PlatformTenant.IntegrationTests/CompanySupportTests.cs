@@ -17,14 +17,12 @@ public sealed class CompanySupportTests
     private static readonly Guid Owner = Guid.NewGuid();
 
     [Fact]
-    public void Company_ticket_has_no_association_and_records_the_owner_confirmation()
+    public void Company_ticket_can_be_resolved_and_reopened_without_confirmation()
     {
-        var request = SupportRequest.CreateForCompany(Company, Owner, "ACCOUNT_ACCESS", "Doanh nghiệp bị đình chỉ", "Xin xem xét lại.", Now);
-        Assert.Null(request.TenantId); Assert.Equal(Company, request.RequesterCompanyId);
-        request.Start(); request.Resolve(Now, "Đã xem xét và khôi phục.");
-        request.Close(Now.AddDays(1), Owner);
-        Assert.Equal(SupportRequestStatus.CLOSED, request.Status);
-        Assert.Equal("BUSINESS_CONFIRMED", request.ClosureReason);
+        var request=SupportRequest.CreateForCompany(Company,Owner,"Question","Details",Now);
+        Assert.Null(request.TenantId); Assert.Equal(Company,request.RequesterCompanyId);
+        request.Reply(true); request.Resolve(Now,"Result"); request.Reopen();
+        Assert.Equal(SupportRequestStatus.IN_PROGRESS,request.Status);
     }
 
     [Theory]
@@ -34,7 +32,7 @@ public sealed class CompanySupportTests
     public async Task Only_the_confirmed_owner_of_that_company_may_use_the_channel(bool otherCompany, string role, bool superAdmin)
     {
         var (service, calls) = Service(new Account(otherCompany ? Guid.NewGuid() : Company, role, superAdmin));
-        await Assert.ThrowsAsync<ForbiddenException>(() => service.CreateAsync(Company, new("ACCOUNT_ACCESS", "Hỏi", "Nội dung"), default));
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.CreateAsync(Company, new("Hỏi", "Nội dung"), default));
         await Assert.ThrowsAsync<ForbiddenException>(() => service.ListAsync(Company, 1, 20, default));
         Assert.Empty(calls);
     }
@@ -43,7 +41,7 @@ public sealed class CompanySupportTests
     public async Task Owner_creates_and_replies_as_the_business_without_any_association_scope()
     {
         var (service, calls) = Service(new Account(Company, "BUSINESS_OWNER", false));
-        await service.CreateAsync(Company, new("ACCOUNT_ACCESS", "Doanh nghiệp bị đình chỉ", "Xin xem xét lại."), default);
+        await service.CreateAsync(Company, new("Doanh nghiệp bị đình chỉ", "Xin xem xét lại."), default);
         await service.ApplyAsync(Company, Guid.NewGuid(), "REPLY", new(Guid.NewGuid(), 1, "Đã bổ sung hồ sơ."), default);
         Assert.Contains(calls, c => c.Method == "CreateForCompanyAsync" && (Guid)c.Args[0]! == Company && (Guid)c.Args[1]! == Owner);
         var reply = Assert.Single(calls, c => c.Method == "ApplyAsync");
@@ -58,17 +56,17 @@ public sealed class CompanySupportTests
     {
         var (service, calls) = Service(new Account(Company, "BUSINESS_OWNER", false));
         await Assert.ThrowsAsync<ForbiddenException>(() => service.CreateAsync(Company,
-            new("MEMBERSHIP_BENEFIT", "Question", "Details", Guid.NewGuid()), default));
+            new("Question", "Details", Guid.NewGuid()), default));
         Assert.DoesNotContain(calls, c => c.Method == "CreateForCompanyAsync");
         calls.Clear();
-        await service.CreateAsync(Company, new("MEMBERSHIP_BENEFIT", "Question", "Details", Recipient), default);
+        await service.CreateAsync(Company, new("Question", "Details", Recipient), default);
         Assert.Equal(Recipient, ((CreateSupportRequest)Assert.Single(calls, x => x.Method == "CreateForCompanyAsync").Args[2]!).RecipientTenantId);
     }
     [Fact]
     public async Task Platform_request_does_not_depend_on_company_relation_lookup()
     {
         var (service, calls) = Service(new Account(Company, "BUSINESS_OWNER", false));
-        await service.CreateAsync(Company, new("ACCOUNT_ACCESS", "Question", "Details"), default);
+        await service.CreateAsync(Company, new("Question", "Details"), default);
         Assert.DoesNotContain(calls, x => x.Method is "TenantIdsAsync" or "RecipientsAsync");
     }
     private static readonly Guid Recipient = Guid.NewGuid();
@@ -83,8 +81,7 @@ public sealed class CompanySupportTests
             return proxy;
         }
         return (new CompanySupportService(Proxy<ISupportRepository>(), Proxy<ISupportConversationRepository>(),
-            Proxy<IPlatformListQueries>(), account, new FixedClock(), Proxy<ICompanySupportRelations>(), Proxy<IAssociationSupportInbox>(),
-            new SupportRoutingService(account, new TenantAccessAuthorizer(account), Proxy<ICompanySupportRelations>(), Proxy<IAssociationSupportInbox>(), Proxy<ISupportTargetReader>())), calls);
+            Proxy<IPlatformListQueries>(), account, new FixedClock(), Proxy<ICompanySupportRelations>(), Proxy<IAssociationSupportInbox>()), calls);
     }
 
     public sealed record Call(string Method, object?[] Args);
@@ -95,8 +92,8 @@ public sealed class CompanySupportTests
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
             Calls.Add(new(method!.Name, args ?? []));
-            var response = new SupportRequestResponse(Guid.NewGuid(), null, Owner, "ACCOUNT_ACCESS", "Hỏi", "Nội dung",
-                SupportRequestStatus.OPEN, Now, null, [], 1, RequesterCompanyId: Company);
+            var response = new SupportRequestResponse(Guid.NewGuid(), null, Owner, "Hỏi", "Nội dung",
+                SupportRequestStatus.OPEN, Now, null, 1, RequesterCompanyId: Company);
             if (method.ReturnType == typeof(Task<IReadOnlySet<Guid>>)) return Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>{Recipient});
             if (method.ReturnType == typeof(Task<IReadOnlyList<SupportRecipient>>)) return Task.FromResult<IReadOnlyList<SupportRecipient>>([new(Recipient,"Association")]);
             return method.ReturnType == typeof(Task<SupportRequestResponse>) ? Task.FromResult(response)

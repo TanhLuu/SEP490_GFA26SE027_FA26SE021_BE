@@ -31,7 +31,7 @@ public sealed class SupportConversationService(ISupportConversationRepository re
     public async Task<SupportRequestResponse> ApplyAsync(Guid? tenant, Guid request, string action, SupportReplyInput input, CancellationToken ct)
     {
         await AuthorizeAsync(tenant, request, true, ct);
-        var allowed = tenant is null ? new[] { "REPLY", "REQUEST_INFO", "RESOLVE" } : new[] { "REPLY", "REOPEN", "CONFIRM" };
+        var allowed = tenant is null ? new[] { "REPLY", "RESOLVE" } : new[] { "REPLY", "REOPEN" };
         if (!allowed.Contains(action) || input.ClientRequestId == Guid.Empty || input.Version < 0
             || string.IsNullOrWhiteSpace(input.Body) || input.Body.Length > 8000
             || input.AttachmentIds is { Count: > 3 } || input.AttachmentIds?.Distinct().Count() != input.AttachmentIds?.Count)
@@ -41,17 +41,8 @@ public sealed class SupportConversationService(ISupportConversationRepository re
     public async Task<SupportAttachmentView> UploadAsync(Guid? tenant, Guid request, string name, string mediaType, byte[] content, CancellationToken ct)
     {
         await AuthorizeAsync(tenant, request, true, ct);
-        if (content.Length is < 12 or > 2097152 || string.IsNullOrWhiteSpace(name) || name.Length > 200)
-            throw new ApplicationValidationException("Image must be at most 2 MB.");
-        var valid = mediaType switch
-        {
-            "image/png" => content.AsSpan(0, 8).SequenceEqual(new byte[] {137,80,78,71,13,10,26,10}),
-            "image/jpeg" => content[0] == 255 && content[1] == 216 && content[2] == 255,
-            "image/webp" => content.AsSpan(0,4).SequenceEqual("RIFF"u8) && content.AsSpan(8,4).SequenceEqual("WEBP"u8),
-            _ => false
-        };
-        if (!valid || name.Any(char.IsControl)) throw new ApplicationValidationException("Only PNG, JPEG and WebP images are accepted.");
-        return await repository.UploadAsync(tenant, request, Actor, tenant is not null, Path.GetFileName(name.Replace('\\','/')), mediaType, content, clock.GetUtcNow(), ct);
+        var file = SupportFiles.Normalize(new(name, mediaType, content));
+        return await repository.UploadAsync(tenant, request, Actor, tenant is not null, file.FileName, file.ContentType, file.Content, clock.GetUtcNow(), ct);
     }
     public async Task<SupportAttachmentFile> DownloadAsync(Guid? tenant, Guid request, Guid attachment, CancellationToken ct)
     {

@@ -26,7 +26,7 @@ public sealed class AssociationSupportService(IAssociationSupportInbox inbox, IS
     public async Task<SupportRequestResponse> ApplyAsync(Guid tenant, Guid id, string action, SupportReplyInput input, CancellationToken ct)
     {
         await GetAsync(tenant, id, ct); var actor = Actor(tenant, true);
-        if (action is not ("START" or "REPLY" or "REQUEST_INFO" or "RESOLVE") || input.ClientRequestId == Guid.Empty || input.Version < 0
+        if (action is not ("REPLY" or "RESOLVE") || input.ClientRequestId == Guid.Empty || input.Version < 0
             || string.IsNullOrWhiteSpace(input.Body) || input.Body.Length > 8000 || input.AttachmentIds is { Count: > 3 }
             || input.AttachmentIds?.Distinct().Count() != input.AttachmentIds?.Count) throw new ApplicationValidationException("Invalid support reply.");
         return await conversation.ApplyAsync(null, id, actor, "AA", action, input, clock.GetUtcNow(), ct);
@@ -34,9 +34,8 @@ public sealed class AssociationSupportService(IAssociationSupportInbox inbox, IS
     public async Task<SupportAttachmentView> UploadAsync(Guid tenant, Guid id, string name, string mediaType, byte[] content, CancellationToken ct)
     {
         await GetAsync(tenant, id, ct); var actor = Actor(tenant, true);
-        if (content.Length is < 12 or > 2097152 || string.IsNullOrWhiteSpace(name) || name.Length > 200 || name.Any(char.IsControl) || !SupportImages.Valid(mediaType, content))
-            throw new ApplicationValidationException("Invalid support image.");
-        return await conversation.UploadAsync(null, id, actor, false, Path.GetFileName(name.Replace('\\','/')), mediaType, content, clock.GetUtcNow(), ct);
+        var file = SupportFiles.Normalize(new(name, mediaType, content));
+        return await conversation.UploadAsync(null, id, actor, false, file.FileName, file.ContentType, file.Content, clock.GetUtcNow(), ct);
     }
     public async Task<SupportAttachmentFile> DownloadAsync(Guid tenant, Guid id, Guid attachment, CancellationToken ct)
     { await GetAsync(tenant, id, ct); return await conversation.DownloadAsync(id, attachment, Actor(tenant), ct); }
