@@ -10,6 +10,40 @@ namespace BizConnect.B2BNetworking.IntegrationTests;
 
 public sealed class MeetingTests
 {
+    [Fact]
+    public async Task Either_side_reschedules_and_the_opposite_side_must_confirm_each_new_time()
+    {
+        var clock = new Clock(new(2040, 1, 15, 12, 0, 0, TimeSpan.Zero));
+        await using var f = new FoundationFactory(clock, verifiedMeetingAccounts:true, memberBenefits:new MeetingBenefits());
+        await f.InitializeAsync(); var p=await Connected(f,clock.UtcNow);
+        using var a=Client(f,p.A,p.Creator); using var b=Client(f,p.B,p.Other);
+        var meeting=await Create(a,p,clock.UtcNow);
+        meeting=await Post(b,$"{Root(p.B)}/meetings/{meeting.MeetingId}/accept");
+        foreach(var proposerIsB in new[]{true,false,true}) {
+            var proposer=proposerIsB ? b : a; var recipient=proposerIsB ? a : b;
+            var proposerCompany=proposerIsB ? p.B : p.A; var recipientCompany=proposerIsB ? p.A : p.B;
+            var proposerAccount=proposerIsB ? p.Other : p.Creator; var recipientAccount=proposerIsB ? p.Creator : p.Other;
+            var previousVersion=meeting.Version;
+            var start=meeting.StartsAt.AddHours(1); var end=meeting.EndsAt.AddHours(1);
+            meeting=await Post(proposer,$"{Root(proposerCompany)}/meetings/{meeting.MeetingId}/reschedule",
+                new {expectedVersion=previousVersion,startsAt=start,endsAt=end});
+            Assert.Equal("PROPOSED",meeting.Status); Assert.Equal(p.Creator,meeting.CreatedByAccountId);
+            var detail=await Detail(a,p.A,meeting.MeetingId);
+            Assert.Equal("ACCEPTED",detail.Participants.Single(x=>x.AccountId==proposerAccount).ResponseStatus);
+            Assert.Equal("PENDING",detail.Participants.Single(x=>x.AccountId==recipientAccount).ResponseStatus);
+            Assert.Null(detail.Participants.Single(x=>x.AccountId==recipientAccount).RespondedAt);
+            await Status(proposer,$"{Root(proposerCompany)}/meetings/{meeting.MeetingId}/accept",new {},HttpStatusCode.Conflict);
+            await Status(recipient,$"{Root(recipientCompany)}/meetings/{meeting.MeetingId}/reschedule",
+                new {expectedVersion=previousVersion,startsAt=start.AddHours(1),endsAt=end.AddHours(1)},HttpStatusCode.Conflict);
+            meeting=await Post(recipient,$"{Root(recipientCompany)}/meetings/{meeting.MeetingId}/accept");
+            Assert.Equal("CONFIRMED",meeting.Status);
+        }
+        using var uninvited=Client(f,p.A,Guid.NewGuid());
+        await Status(uninvited,$"{Root(p.A)}/meetings/{meeting.MeetingId}/reschedule",
+            new {expectedVersion=meeting.Version,startsAt=meeting.StartsAt.AddHours(1),endsAt=meeting.EndsAt.AddHours(1)},HttpStatusCode.Forbidden);
+        Assert.Equal(3,(await History(a,p.A,meeting.MeetingId)).Items.Count(x=>x.EventType=="RESCHEDULED"));
+    }
+
     [Theory]
     [InlineData(2020)]
     [InlineData(2040)]

@@ -82,10 +82,13 @@ public sealed class Meeting
         IReadOnlyList<MeetingParticipant> participants)
     {
         RequireVersion(expected); RequireActive();
-        if (account != CreatedByAccountId) throw new MeetingRuleViolation("MEETING_CREATOR_REQUIRED");
+        var proposer = participants.SingleOrDefault(x => x.MeetingId == MeetingId && x.AccountId == account)
+            ?? throw new MeetingRuleViolation("MEETING_OWN_PARTICIPANT_REQUIRED");
         MeetingRules.Schedule(MeetingType, LocationText, MeetingUrl, start, end, now);
         StartsAt = start.ToUniversalTime(); EndsAt = end.ToUniversalTime(); Status = "PROPOSED"; Version++;
-        foreach (var participant in participants.Where(x => x.AccountId != CreatedByAccountId)) participant.Reset();
+        // Consent belongs to this time proposal, not permanently to the original creator.
+        foreach (var participant in participants) participant.Reset();
+        proposer.Respond(account, true, now);
     }
     public void Cancel(long expected) { RequireVersion(expected); RequireActive(); Status = "CANCELLED"; Version++; }
     public void Complete(long expected, DateTimeOffset now)

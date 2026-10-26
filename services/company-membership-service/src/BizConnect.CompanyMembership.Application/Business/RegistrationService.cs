@@ -162,6 +162,8 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
             Rules.Require(Rules.Editable(registration.Status), 409, "REGISTRATION_NOT_EDITABLE");
             Rules.Require(!string.IsNullOrWhiteSpace(input.FileName) && input.FileName.Length <= 255 && !input.FileName.Any(char.IsControl), 400, "INVALID_DOCUMENT_METADATA");
             await DocumentTypeCatalogService.RequireActiveAsync(store, input.DocumentType, ct);
+            Rules.Require(await store.CountAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id && x.DocumentType == input.DocumentType, ct) == 0,
+                409, "DOCUMENT_TYPE_ALREADY_UPLOADED");
             var file = await storage.ReadAsync("registration", id, input.ObjectKey, input.ChecksumSha256, input.FileName, ct);
             await DocumentEvidence.EnsureUploadLimitAsync(store, storage, id, file, ct);
             var document = new BusinessRegistrationDocument { DocumentId = Guid.NewGuid(), RegistrationId = id,
@@ -176,6 +178,8 @@ public sealed class RegistrationService(ICompanyStore store, IBusinessActor acto
         Rules.Require(Rules.Editable(registration.Status), 409, "REGISTRATION_NOT_EDITABLE");
         Rules.Require(!string.IsNullOrWhiteSpace(documentType) && documentType.Length <= 80 && !string.IsNullOrWhiteSpace(fileName) && fileName.Length <= 255, 400, "INVALID_DOCUMENT_METADATA");
         await DocumentTypeCatalogService.RequireActiveAsync(store, documentType, ct);
+        Rules.Require(await store.CountAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id && x.DocumentType == documentType, ct) == 0,
+            409, "DOCUMENT_TYPE_ALREADY_UPLOADED");
         var stored = await storage.PutAsync("registration", id, content, contentType, ct);
         try { return await AddDocumentAsync(id, new DocumentInput { Version = version, DocumentType = documentType,
             FileName = Path.GetFileName(fileName.Replace('\\', '/')), ObjectKey = stored.ObjectKey, ContentType = stored.ContentType, ChecksumSha256 = stored.ChecksumSha256 }, ct); }

@@ -1,5 +1,15 @@
 # Kết nối và tin nhắn B2B
 
+## Đổi thời gian lịch hẹn từ cả hai phía
+
+- Chủ doanh nghiệp là người tham gia lịch hẹn của một trong hai bên đều được đổi thời gian khi lịch còn PROPOSED hoặc CONFIRMED. Người ngoài cuộc, AA và SA không được dùng thao tác Business này.
+- API giữ nguyên `POST /api/companies/{companyId}/b2b/meetings/{meetingId}/reschedule` với `{expectedVersion, startsAt, endsAt}`. Giờ mới phải ở tương lai và bắt đầu trước kết thúc. Version cũ trả 409, không ghi đè đề xuất mới hơn.
+- Sau đổi giờ, lịch trở về PROPOSED; xóa đồng ý/từ chối của đề xuất trước. Người vừa đổi giờ được ghi ACCEPTED tại thời điểm đổi, các đại diện còn lại về PENDING với respondedAt=null. Điều này áp dụng cả khi người đổi là bên được mời ban đầu.
+- Bên đối tác phải xác nhận giờ mới. Lịch chỉ trở lại CONFIRMED khi có đại diện đồng ý của cả hai doanh nghiệp. Nếu bên kia đổi giờ tiếp, sự đồng ý lại được tính theo đề xuất mới nhất; người tạo gốc cũng phải xác nhận nếu giờ do đối tác đổi.
+- CreatedByAccountId không bị đổi. Quyền thêm người tham gia hiện có vẫn thuộc người tạo; quyền đổi giờ được kiểm tra riêng theo tài khoản tham gia và doanh nghiệp IAM xác nhận.
+- Thời gian cũ/mới, tài khoản đổi, history RESCHEDULED và outbox cập nhật lịch hẹn được lưu cùng transaction. Không tạo lịch mới hoặc tính thêm lượt tạo lịch cho thao tác đổi giờ.
+- Web và Mobile đều hiển thị phần Đổi thời gian cho cả hai phía. Không đổi schema và không cần migration; cập nhật đồng thời BE/Web/Mobile rồi khởi động lại B2B Networking.
+
 ## Giao diện
 
 Business dùng mục Kết nối với ba tab **Tin nhắn – Danh bạ – Lời mời**. Tin nhắn là tab mặc định; các hàng mở thẳng cuộc trò chuyện. Danh bạ chỉ gồm quan hệ CONNECTED. Lời mời có hai nhóm nhận/gửi; huy hiệu chỉ đếm lời mời nhận.

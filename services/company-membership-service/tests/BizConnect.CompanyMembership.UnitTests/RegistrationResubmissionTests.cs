@@ -32,11 +32,12 @@ public sealed class RegistrationResubmissionTests
     public async Task DocumentCountLimitDoesNotAppendMetadata()
     {
         var scenario = new Scenario(BusinessRegistrationStatus.DRAFT);
+        scenario.Store.Add(new RegistrationDocumentType { DocumentTypeId=Guid.NewGuid(), Code="EXTRA", Name="Extra", Status=ActiveStatus.ACTIVE });
         while (scenario.Store.Entities.OfType<BusinessRegistrationDocument>().Count() < DocumentEvidence.MaximumDocuments)
             scenario.Store.Add(new BusinessRegistrationDocument { DocumentId = Guid.NewGuid(), RegistrationId = scenario.Registration.RegistrationId,
                 DocumentType = "BUSINESS_REGISTRATION_CERTIFICATE", ObjectKey = "test", FileName = "test.pdf" });
         var error = await Assert.ThrowsAsync<BusinessException>(() => scenario.Service.AddDocumentAsync(scenario.Registration.RegistrationId,
-            new DocumentInput { Version = 0, DocumentType = "BUSINESS_REGISTRATION_CERTIFICATE", FileName = "extra.pdf", ObjectKey = "new" }, default));
+            new DocumentInput { Version = 0, DocumentType = "EXTRA", FileName = "extra.pdf", ObjectKey = "new" }, default));
         Assert.Equal("REGISTRATION_DOCUMENT_COUNT_LIMIT", error.Code);
         Assert.Equal(20, scenario.Store.Entities.OfType<BusinessRegistrationDocument>().Count());
     }
@@ -44,15 +45,31 @@ public sealed class RegistrationResubmissionTests
     public async Task DocumentTotalLimitDoesNotAppendMetadata()
     {
         var scenario = new Scenario(BusinessRegistrationStatus.DRAFT);
+        scenario.Store.Add(new RegistrationDocumentType { DocumentTypeId=Guid.NewGuid(), Code="EXTRA", Name="Extra", Status=ActiveStatus.ACTIVE });
         scenario.Storage.Bytes = new byte[10 * 1024 * 1024];
         while (scenario.Store.Entities.OfType<BusinessRegistrationDocument>().Count() < 5)
             scenario.Store.Add(new BusinessRegistrationDocument { DocumentId = Guid.NewGuid(), RegistrationId = scenario.Registration.RegistrationId,
                 DocumentType = "BUSINESS_REGISTRATION_CERTIFICATE", ObjectKey = "test", FileName = "test.pdf" });
         var error = await Assert.ThrowsAsync<BusinessException>(() => scenario.Service.AddDocumentAsync(scenario.Registration.RegistrationId,
-            new DocumentInput { Version = 0, DocumentType = "BUSINESS_REGISTRATION_CERTIFICATE", FileName = "extra.pdf", ObjectKey = "new" }, default));
+            new DocumentInput { Version = 0, DocumentType = "EXTRA", FileName = "extra.pdf", ObjectKey = "new" }, default));
         Assert.Equal("REGISTRATION_DOCUMENT_TOTAL_LIMIT", error.Code);
         Assert.Equal(5, scenario.Store.Entities.OfType<BusinessRegistrationDocument>().Count());
     }
+    [Fact]
+    public async Task OneFilePerType_RejectsDuplicateAndAllowsUploadAfterExplicitDeletion()
+    {
+        var s = new Scenario(BusinessRegistrationStatus.DRAFT);
+        var old = s.Store.Entities.OfType<BusinessRegistrationDocument>().Single();
+        var error = await Assert.ThrowsAsync<BusinessException>(() => s.Service.AddDocumentAsync(s.Registration.RegistrationId,
+            new DocumentInput { Version=0, DocumentType=old.DocumentType, FileName="duplicate.pdf" }, default));
+        Assert.Equal("DOCUMENT_TYPE_ALREADY_UPLOADED", error.Code);
+        Assert.Single(s.Store.Entities.OfType<BusinessRegistrationDocument>());
+        await s.Service.DeleteDocumentAsync(s.Registration.RegistrationId, old.DocumentId, new VersionCommand {Version=s.Registration.Version}, default);
+        await s.Service.AddDocumentAsync(s.Registration.RegistrationId,
+            new DocumentInput {Version=s.Registration.Version, DocumentType=old.DocumentType, FileName="replacement.pdf"}, default);
+        Assert.Equal("replacement.pdf",s.Store.Entities.OfType<BusinessRegistrationDocument>().Single().FileName);
+    }
+
     private sealed class Scenario
     {
         public MemoryStore Store { get; } = new();

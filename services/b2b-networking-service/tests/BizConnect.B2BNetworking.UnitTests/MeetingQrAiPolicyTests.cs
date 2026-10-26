@@ -109,8 +109,9 @@ internal sealed class MeetingPolicies
         }
         // Stale Version: Does Not Overwrite Schedule Or Status
         {
-            var meeting = New(); meeting.Reschedule(meeting.CreatedByAccountId, 0, Now.AddHours(3), Now.AddHours(4), Now, []);
-            Assert.Throws<MeetingRuleViolation>(() => meeting.Reschedule(meeting.CreatedByAccountId, 0, Now.AddHours(5), Now.AddHours(6), Now, []));
+            var meeting = New(); var participants = new[] {MeetingParticipant.Invite(meeting.MeetingId, Guid.NewGuid(), meeting.CreatedByAccountId, Now)};
+            meeting.Reschedule(meeting.CreatedByAccountId, 0, Now.AddHours(3), Now.AddHours(4), Now, participants);
+            Assert.Throws<MeetingRuleViolation>(() => meeting.Reschedule(meeting.CreatedByAccountId, 0, Now.AddHours(5), Now.AddHours(6), Now, participants));
             Assert.Throws<MeetingRuleViolation>(() => meeting.Cancel(0)); Assert.Equal(Now.AddHours(3), meeting.StartsAt);
             Assert.Equal("PROPOSED", meeting.Status); Assert.Equal(1, meeting.Version);
         }

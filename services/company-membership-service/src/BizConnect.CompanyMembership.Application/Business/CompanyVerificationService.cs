@@ -67,9 +67,13 @@ public sealed class CompanyVerificationService(ICompanyStore store, IBusinessAct
             {
                 var (item, _) = await LoadOwnedAsync(companyId, caseId, version, ct);
                 Rules.Require(item.Status == VerificationCaseStatus.AWAITING_OWNER, 409, "VERIFICATION_CASE_NOT_EDITABLE");
+                // Submitted evidence stays in history; each new submission round accepts one file per type.
+                Rules.Require(await store.CountAsync<CompanyVerificationDocument>(x => x.CaseId == caseId && x.DocumentType == documentType
+                    && (item.SubmittedAt == null || x.UploadedAt > item.SubmittedAt), ct) == 0, 409, "DOCUMENT_TYPE_ALREADY_UPLOADED");
                 Rules.Require(await store.CountAsync<CompanyVerificationDocument>(x => x.CaseId == caseId, ct) < CompanyVerificationRules.MaximumDocuments,
                     409, "DOCUMENT_LIMIT_REACHED");
                 var now = clock.GetUtcNow();
+                if (item.SubmittedAt is { } submitted && now <= submitted) now = submitted.AddTicks(10);
                 var document = new CompanyVerificationDocument { DocumentId = Guid.NewGuid(), CaseId = caseId, DocumentType = documentType,
                     FileName = Path.GetFileName(fileName.Replace('\\', '/')), ObjectKey = stored.ObjectKey, ContentType = stored.ContentType,
                     ChecksumSha256 = stored.ChecksumSha256, UploadedAt = now };
@@ -136,7 +140,7 @@ public sealed class CompanyVerificationService(ICompanyStore store, IBusinessAct
             }
             var now = clock.GetUtcNow();
             Move(item, VerificationCaseStatus.SUBMITTED, null, now);
-            item.SubmittedAt = now;
+            item.SubmittedAt = documents.Select(x => x.UploadedAt).Append(now).Max();
             await store.SaveAsync(ct);
             return await ViewAsync(item, company, ct);
         }, ct);
@@ -453,7 +457,8 @@ public sealed class CompanyVerificationService(ICompanyStore store, IBusinessAct
         var names = catalog.ToDictionary(x => x.Code, x => x.Name);
         // A reverification accepts the requested types; a change request accepts any active type.
         var uploadable = catalog.Where(x => x.Status == ActiveStatus.ACTIVE && (item.Kind == VerificationCaseKind.CHANGE_REQUEST
-                || item.RequestedDocumentTypes.Contains(x.Code)))
+                || item.RequestedDocumentTypes.Contains(x.Code))
+                && !documents.Any(d => d.DocumentType == x.Code && (item.SubmittedAt == null || d.UploadedAt > item.SubmittedAt)))
             .OrderBy(x => x.Name).Select(x => new DocumentTypeRequirement(x.Code, x.Name)).ToArray();
         var history = (await store.ListAsync<CompanyVerificationHistory>(x => x.CaseId == item.CaseId, ct))
             .OrderBy(x => x.ChangedAt).ThenBy(x => x.HistoryId).ToArray();

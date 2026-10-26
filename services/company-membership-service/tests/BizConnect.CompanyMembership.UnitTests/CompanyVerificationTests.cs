@@ -12,6 +12,29 @@ public sealed class CompanyVerificationTests
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-10-26T03:00:00Z");
     private const string Certificate = "BUSINESS_REGISTRATION_CERTIFICATE";
 
+    [Fact]
+    public async Task EachRoundAcceptsOneFilePerType_WhileSubmittedEvidenceRemainsInHistory()
+    {
+        var s = new Scenario();
+        var view = await s.Service.CreateChangeRequestAsync(s.Company.CompanyId,
+            new ChangeRequestInput {Reason="Cập nhật tên pháp lý doanh nghiệp", LegalName="New legal name"}, default);
+        var id=view.Case.CaseId;
+        await s.UploadAsync(id);
+        Assert.Equal("DOCUMENT_TYPE_ALREADY_UPLOADED",(await Assert.ThrowsAsync<BusinessException>(()=>s.UploadAsync(id))).Code);
+        Assert.DoesNotContain((await s.Service.GetAsync(id,default)).UploadableDocuments,x=>x.Code==Certificate);
+        var draft=s.Store.Entities.OfType<CompanyVerificationDocument>().Single();
+        await s.Service.DeleteDocumentAsync(s.Company.CompanyId,id,draft.DocumentId,new VersionCommand {Version=s.V(id)},default);
+        await s.UploadAsync(id);
+        await s.Service.SubmitAsync(s.Company.CompanyId,id,new VersionCommand {Version=s.V(id)},default);
+        // Simulate the established return-to-owner state; preserve all submitted evidence.
+        var item=s.Store.Entities.OfType<CompanyVerificationCase>().Single();
+        item.Status=VerificationCaseStatus.AWAITING_OWNER;
+        s.Clock.Advance(TimeSpan.FromMinutes(1));
+        await s.UploadAsync(id);
+        Assert.Equal(2,s.Store.Entities.OfType<CompanyVerificationDocument>().Count());
+        Assert.Equal("DOCUMENT_TYPE_ALREADY_UPLOADED",(await Assert.ThrowsAsync<BusinessException>(()=>s.UploadAsync(id))).Code);
+    }
+
     [Theory][InlineData("1901234567")][InlineData("+84901234567")][InlineData("090-123-4567")]
     public async Task ChangeRequestStillAppliesThePhoneRule(string phone)
     {

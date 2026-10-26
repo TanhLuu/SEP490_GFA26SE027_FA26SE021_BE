@@ -79,10 +79,12 @@ public sealed class MeetingMutations(IMeetingRepository repository, IMeetingUnit
         return await uow.ExecuteAsync(async token =>
         {
             var meeting = await RequireMeetingAsync(r.CompanyId, r.MeetingId, token);
-            if (meeting.CreatedByAccountId != account) throw new RequestFailure(403, "MEETING_CREATOR_REQUIRED");
+            var participants = await repository.ParticipantsAsync(r.MeetingId, token);
+            if (!participants.Any(x => x.AccountId == account && x.CompanyId == r.CompanyId))
+                throw new RequestFailure(403, "MEETING_OWN_PARTICIPANT_REQUIRED");
             var oldStart = meeting.StartsAt; var oldEnd = meeting.EndsAt;
             meeting.Reschedule(account, r.ExpectedVersion, r.StartsAt, r.EndsAt, clock.UtcNow,
-                await repository.ParticipantsAsync(r.MeetingId, token));
+                participants);
             await RecordAsync(meeting, "RESCHEDULED",
                 $"Schedule changed from {oldStart:O}/{oldEnd:O} to {meeting.StartsAt:O}/{meeting.EndsAt:O}", account, token);
             return MeetingView.From(meeting);
