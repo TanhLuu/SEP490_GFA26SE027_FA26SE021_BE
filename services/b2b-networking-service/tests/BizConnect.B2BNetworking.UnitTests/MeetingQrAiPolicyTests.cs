@@ -133,81 +133,16 @@ internal sealed class MeetingPolicies
 
 internal sealed class BusinessCardPolicies
 {
-    internal async Task AssertAsync()
+    internal Task AssertAsync()
     {
-        // Token Security: Csprng Canonical256Bit Token Sha256And Hash Only Entity
-        {
-            var token = BusinessCardTokens.Generate(); var second = BusinessCardTokens.Generate();
-            Assert.Equal(43, token.Length); Assert.True(BusinessCardTokens.Valid(token)); Assert.NotEqual(token, second);
-            var hash = BusinessCardTokens.Hash(token); Assert.Equal(SHA256.HashData(Encoding.UTF8.GetBytes(token)), hash);
-            Assert.Equal(32, hash.Length); Assert.False(Encoding.UTF8.GetBytes(token).SequenceEqual(hash));
-            var card = BusinessCard.Issue(Guid.NewGuid(), Guid.NewGuid(), "Owner", null, hash, Now, null);
-            Assert.Equal(hash, card.QrTokenHash); Assert.NotSame(hash, card.QrTokenHash);
-            Assert.DoesNotContain(typeof(BusinessCard).GetProperties(), x => x.Name is "QrToken" or "Token" or "PlaintextToken");
-            foreach (var invalid in new[] { "", new string('x', 42), new string('x', 44), new string('!', 43) })
-                Assert.False(BusinessCardTokens.Valid(invalid));
-        }
-        // Card Lifecycle: Expiry Is Read Policy And Revoke Retains Canonical Metadata
-        {
-            var hash = BusinessCardTokens.Hash(BusinessCardTokens.Generate()); var expires = Now.AddHours(1);
-            var card = BusinessCard.Issue(Guid.NewGuid(), Guid.NewGuid(), " Owner ", " Director ", hash, Now, expires);
-            Assert.Equal("Owner", card.DisplayName); Assert.Equal("Director", card.PositionTitle);
-            Assert.True(card.IsUsable(Now)); Assert.False(card.IsUsable(expires)); Assert.Equal("ACTIVE", card.Status);
-            Assert.True(card.Revoke()); Assert.False(card.Revoke()); Assert.False(card.IsUsable(Now)); Assert.Equal("REVOKED", card.Status);
-            Assert.Throws<BusinessCardRuleViolation>(() => BusinessCard.Issue(Guid.NewGuid(), Guid.NewGuid(), "Owner", null, hash, Now, Now));
-            Assert.Throws<BusinessCardRuleViolation>(() => BusinessCard.Issue(Guid.NewGuid(), Guid.NewGuid(), new string('x', 151), null, hash, Now, null));
-        }
-        // Qr Resolver: Pure Safe Projection And Existing Visibility Policy
-        {
-            var token = BusinessCardTokens.Generate(); var company = Guid.NewGuid(); var repo = new CardRepository
-            {
-                Card = BusinessCard.Issue(company, Guid.NewGuid(), "Owner", "Director", BusinessCardTokens.Hash(token), Now, null),
-                Company = new CompanySearchProjection { CompanyId = company, DisplayName = "Public company", Status = "ACTIVE", LogoObjectKey = "secret-object-key" }
-            };
-            var resolver = new BusinessCardResolver(repo, new Clock(), new CardAuthority(repo), new AllowedB2BPackage());
-            var view = await resolver.ResolveAsync(token, default); Assert.Equal(company, view.CompanyId);
-            Assert.DoesNotContain(typeof(BusinessCardQrView).GetProperties(), x => x.Name is "OwnerAccountId" or "QrTokenHash" or "QrToken" or "LogoObjectKey");
-            repo.Company.Status = "SUSPENDED"; await Assert.ThrowsAsync<RequestFailure>(() => resolver.ResolveAsync(token, default));
-            Assert.Equal(0, repo.AddCalls);
-        }
-        // Qr Request: Direct Canonical Provenance No Self Connection And Starts Pending
-        {
-            var company = Guid.NewGuid(); var target = Guid.NewGuid(); var tenant = Guid.NewGuid();
-            Assert.Throws<NetworkingRuleViolation>(() => CompanyPair.Create(company, company));
-            NetworkingPolicy.Context(tenant, "DIRECT", null);
-            Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.Context(tenant, "QR", Guid.NewGuid()));
-            Assert.Throws<NetworkingRuleViolation>(() => NetworkingPolicy.Context(tenant, "DIRECT", Guid.NewGuid()));
-            var connection = Connection.Request(company, target, Now); Assert.Equal("PENDING", connection.Status); Assert.Null(connection.ConnectedAt);
-            Assert.Equal(CompanyPair.Create(company, target), CompanyPair.Create(target, company));
-        }
+        var company=Guid.NewGuid(); var target=Guid.NewGuid();
+        Assert.Equal(company,CompanyCardQr.Read(CompanyCardQr.For(company)));
+        Assert.Throws<NetworkingRuleViolation>(()=>CompanyPair.Create(company,company));
+        NetworkingPolicy.Context(Guid.NewGuid(),"DIRECT",null);
+        Assert.Throws<NetworkingRuleViolation>(()=>NetworkingPolicy.Context(Guid.NewGuid(),"QR",Guid.NewGuid()));
+        Assert.Equal("PENDING",Connection.Request(company,target,DateTimeOffset.UtcNow).Status);
+        return Task.CompletedTask;
     }
-
-    private static readonly DateTimeOffset Now = new(2026, 10, 7, 12, 0, 0, TimeSpan.Zero);
-
-    private sealed class Clock : IClock { public DateTimeOffset UtcNow => Now; }
-    private sealed class Actor(Guid company, string role = "BUSINESS_OWNER") : ICurrentActor
-    {
-        public Guid? AccountId => Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-        public Guid? CompanyId => company; public string? Role => role; public string? ScopeType => "COMPANY";
-        public Guid? TenantId => null; public IReadOnlySet<string> Permissions { get; } = new HashSet<string>();
-    }
-    private sealed class CardRepository : IBusinessCardRepository
-    {
-        public Task<BusinessCard?> ByIdAsync(Guid id, CancellationToken ct) => Task.FromResult(Card?.BusinessCardId == id ? Card : null);
-        public BusinessCard Card { get; set; } = null!; public CompanySearchProjection Company { get; set; } = null!;
-        public int AddCalls { get; private set; }
-        public Task<CompanySearchProjection?> CompanyAsync(Guid company, CancellationToken ct) => Task.FromResult<CompanySearchProjection?>(Company);
-        public Task<BusinessCard?> ByHashAsync(byte[] hash, CancellationToken ct) => Task.FromResult<BusinessCard?>(hash.SequenceEqual(Card.QrTokenHash) ? Card : null);
-        public void Add(BusinessCard card) { AddCalls++; throw new InvalidOperationException("Query attempted mutation"); }
-        public Task<BusinessCard?> OwnAsync(Guid company, Guid account, Guid id, CancellationToken ct) => throw new InvalidOperationException("Query attempted owner mutation path");
-        public Task<PagedResult<BusinessCardView>> OwnListAsync(Guid company, Guid account, int page, int size, CancellationToken ct) => throw new NotSupportedException();
-    }
-    private sealed class CardAuthority(CardRepository repo) : ICompanyAuthority
-    {
-        public Task<bool> RefreshAsync(Guid company, CancellationToken ct) => Task.FromResult(repo.Company?.CompanyId == company && repo.Company.Status == "ACTIVE");
-        public Task RefreshDirectoryAsync(CancellationToken ct) => Task.CompletedTask;
-    }
-
 }
 
 internal sealed class MatchingPolicies

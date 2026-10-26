@@ -1,44 +1,20 @@
-using System.Security.Cryptography;
-using System.Text;
-using BizConnect.B2BNetworking.Domain;
 namespace BizConnect.B2BNetworking.Application.BusinessCards;
 
-public static class BusinessCardTokens
+// A public routing identifier, never an authorization credential or a manually entered code.
+public static class CompanyCardQr
 {
-    public static string Generate() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-    public static byte[] Hash(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
-    public static bool Valid(string? token)
-    {
-        if (token is null || token.Length != 43 || token.Any(c => !(c is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or '-' or '_'))) return false;
-        // Reject alternate encodings of the final partial base64 group.
-        var bytes = Convert.FromBase64String(token.Replace('-', '+').Replace('_', '/') + "=");
-        return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_') == token;
-    }
+    private const string Prefix = "bizconnect:company:v1:";
+    public static string For(Guid company) => company != Guid.Empty ? Prefix + company.ToString("D") : throw new ArgumentException("Company is required.");
+    public static Guid? Read(string? value) => value is not null && value.StartsWith(Prefix, StringComparison.Ordinal)
+        && Guid.TryParseExact(value[Prefix.Length..], "D", out var company) && company != Guid.Empty
+        && value == For(company) ? company : null;
 }
-public sealed record BusinessCardView(Guid BusinessCardId, Guid CompanyId, string DisplayName, string? PositionTitle,
-    string Status, DateTimeOffset IssuedAt, DateTimeOffset? ExpiresAt)
+public sealed record BusinessCardIndustry(Guid IndustryId, string Name);
+public sealed record BusinessCardDetails(Guid CompanyId, string CompanyDisplayName, string? RepresentativeName,
+    string? LegalName, string? TaxId, string? Description, string? Email, string? Phone, string? Address,
+    DateOnly? FoundedDate, bool Verified, IReadOnlyList<BusinessCardIndustry> Industries);
+public sealed record PersonalBusinessCardView(BusinessCardDetails Details, string QrData);
+public interface IBusinessCardProfiles
 {
-    public static BusinessCardView From(BusinessCard x) => new(x.BusinessCardId, x.CompanyId, x.DisplayName, x.PositionTitle, x.Status, x.IssuedAt, x.ExpiresAt);
+    Task<BusinessCardDetails> ReadAsync(Guid company, bool own, CancellationToken ct);
 }
-public sealed record IssuedBusinessCardView(BusinessCardView Card, string QrToken);
-public sealed record BusinessCardQrView(Guid BusinessCardId, Guid CompanyId, string DisplayName, string? PositionTitle, string CompanyDisplayName);
-public interface IBusinessCardRepository
-{
-    Task<CompanySearchProjection?> CompanyAsync(Guid company, CancellationToken ct);
-    Task<BusinessCard?> OwnAsync(Guid company, Guid account, Guid id, CancellationToken ct);
-    Task<BusinessCard?> ByHashAsync(byte[] hash, CancellationToken ct);
-    Task<BusinessCard?> ByIdAsync(Guid id, CancellationToken ct);
-    void Add(BusinessCard card);
-    Task<PagedResult<BusinessCardView>> OwnListAsync(Guid company, Guid account, int page, int size, CancellationToken ct);
-}
-public interface IBusinessCardUnitOfWork { Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken ct); }
-public static class BusinessCardExecution
-{
-    public static async Task<T> RunAsync<T>(Func<Task<T>> operation)
-    {
-        try { return await operation(); }
-        catch (BusinessCardRuleViolation e) { throw new RequestFailure(400, e.Message); }
-    }
-}
-public sealed record BusinessCardChangedV1(Guid BusinessCardId, Guid CompanyId, string Status, DateTimeOffset IssuedAt, DateTimeOffset? ExpiresAt);
-

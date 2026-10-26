@@ -12,12 +12,8 @@ public static class MessagingPolicy
     {
         if (conversation != "ACTIVE" || connection != "CONNECTED") throw new MessagingRuleViolation("MESSAGING_RELATIONSHIP_NOT_ACTIVE", true);
     }
-    public static void Reply(Guid conversation, Guid? replyConversation)
-    {
-        if (replyConversation != conversation) throw new MessagingRuleViolation("MESSAGE_REPLY_NOT_VISIBLE");
-    }
-    public static bool IsUnread(Guid callerCompany, Guid senderCompany, DateTimeOffset? readAt, DateTimeOffset? deletedAt) =>
-        callerCompany != senderCompany && readAt is null && deletedAt is null;
+    public static bool IsUnread(Guid callerCompany, Guid senderCompany, DateTimeOffset? readAt) =>
+        callerCompany != senderCompany && readAt is null;
 }
 public sealed class Conversation
 {
@@ -53,19 +49,17 @@ public sealed class Message
 {
     private Message() { }
     public Guid MessageId { get; private set; }
+    public long Sequence { get; private set; }
     public Guid ConversationId { get; private set; }
     public Guid SenderAccountId { get; private set; }
     public Guid SenderCompanyId { get; private set; }
     public string MessageType { get; private set; } = "";
     public string? Content { get; private set; }
-    public Guid? ReplyToMessageId { get; private set; }
     public DateTimeOffset SentAt { get; private set; }
-    public DateTimeOffset? EditedAt { get; private set; }
-    public DateTimeOffset? DeletedAt { get; private set; }
     public static Message Send(Guid conversation, Guid account, Guid company, string type, string? content,
-        Guid? reply, int verifiedAttachmentCount, int contentLimit, DateTimeOffset now)
+        int verifiedAttachmentCount, int contentLimit, DateTimeOffset now)
     {
-        if (conversation == Guid.Empty || account == Guid.Empty || company == Guid.Empty || reply == Guid.Empty ||
+        if (conversation == Guid.Empty || account == Guid.Empty || company == Guid.Empty ||
             type is not ("TEXT" or "FILE") || contentLimit < 1 || content?.Length > contentLimit ||
             type == "TEXT" && (string.IsNullOrWhiteSpace(content) || verifiedAttachmentCount != 0) ||
             type == "FILE" && verifiedAttachmentCount < 1 ||
@@ -79,7 +73,6 @@ public sealed class Message
             SenderCompanyId = company,
             MessageType = type,
             Content = content,
-            ReplyToMessageId = reply,
             SentAt = now.ToUniversalTime()
         };
     }

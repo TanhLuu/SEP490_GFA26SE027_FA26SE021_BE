@@ -30,13 +30,12 @@ public sealed class MatchingTests
         {
             var connection = Connection.Request(s.Owner, s.Candidate, Now); connection.Transition(s.Candidate, "CONNECTED", 0, Now);
             var conversation = Conversation.Open(connection, s.Owner, Now);
-            var message = Message.Send(conversation.ConversationId, Guid.NewGuid(), s.Owner, "FILE", "private-message-marker", null, 1, 10000, Now);
+            var message = Message.Send(conversation.ConversationId, Guid.NewGuid(), s.Owner, "FILE", "private-message-marker", 1, 10000, Now);
             db.Connections.Add(connection); db.Conversations.Add(conversation); db.Messages.Add(message);
             db.MessageAttachments.Add(MessageAttachment.Create(message.MessageId, new("secret.txt", "private-attachment-key-marker", "text/plain", 1, new string('a', 64))));
             db.MessageReceipts.Add(MessageReceipt.Create(message.MessageId, Guid.NewGuid()));
             db.Meetings.Add(Meeting.Create(connection.ConnectionId, Guid.NewGuid(), "private-meeting-title-marker", "private-meeting-description-marker",
                 "ONLINE", null, "https://example.com/private-meeting-url-marker", Now.AddDays(1), Now.AddDays(1).AddHours(1), Now));
-            db.BusinessCards.Add(BusinessCard.Issue(s.Owner, Guid.NewGuid(), "private-card-name-marker", null, hash, Now, null));
             (await db.Companies.SingleAsync(x => x.CompanyId == s.Candidate)).LogoObjectKey = "private-logo-key-marker";
             await db.SaveChangesAsync();
         });
@@ -122,7 +121,6 @@ public sealed class MatchingTests
             int[] counts = [await db.Connections.CountAsync(), await db.ConnectionContexts.CountAsync(), await db.ConnectionHistories.CountAsync(),
                 await db.BusinessIntroductions.CountAsync(), await db.SavedPosts.CountAsync(),
                 await db.Meetings.CountAsync(), await db.MeetingParticipants.CountAsync(), await db.MeetingHistories.CountAsync(),
-                await db.BusinessCards.CountAsync(),
                 await db.BusinessNeeds.CountAsync(), await db.Outbox.CountAsync(), await db.Inbox.CountAsync()];
             result = JsonSerializer.Serialize(new
             {

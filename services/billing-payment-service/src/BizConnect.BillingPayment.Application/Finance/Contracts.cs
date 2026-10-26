@@ -5,7 +5,7 @@ namespace BizConnect.BillingPayment.Application.Finance;
 
 public sealed record TransactionView(Guid PaymentTransactionId, TransactionType TransactionType, decimal Amount,
     PaymentTransactionStatus Status, DateTimeOffset? OccurredAt, DateTimeOffset? VerifiedAt);
-public sealed record ReceiptView(Guid ReceiptId, Guid InvoiceId, Guid PaymentTransactionId, string ReceiptNumber, DateTimeOffset IssuedAt, string? ObjectKey);
+public sealed record ReceiptView(Guid ReceiptId, Guid InvoiceId, Guid PaymentTransactionId, string ReceiptNumber, DateTimeOffset IssuedAt);
 /// <summary>One payment attempt (checkout) on an invoice, including cancelled or failed ones; never provider secrets.</summary>
 public sealed record PaymentAttemptView(Guid PaymentIntentId, decimal Amount, PaymentIntentStatus Status, PaymentProvider Provider,
     string? ProviderReference, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? PaidAt,

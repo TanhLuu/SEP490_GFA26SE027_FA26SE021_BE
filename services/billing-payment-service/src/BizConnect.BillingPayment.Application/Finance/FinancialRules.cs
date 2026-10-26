@@ -19,5 +19,5 @@ public static class FinancialRules
             PaymentTransactionId = payment.PaymentTransactionId, ReceiptNumber = "RC-" + payment.PaymentTransactionId.ToString("N"),
             IssuedAt = issuedAt };
     }
-    public static ReceiptView View(Receipt r) => new(r.ReceiptId,r.InvoiceId,r.PaymentTransactionId,r.ReceiptNumber,r.IssuedAt,r.ObjectKey);
+    public static ReceiptView View(Receipt r) => new(r.ReceiptId,r.InvoiceId,r.PaymentTransactionId,r.ReceiptNumber,r.IssuedAt);
 }

@@ -320,7 +320,6 @@ async def networking(p,x,old,now):
         if any(c['column_name']=='ScoreKind' for c in p.schema['b2b_networking_db']['NeedRecommendationItem']['columns']):values['ScoreKind']='LEXICAL_FTS'
         a('b2b_networking_db','NeedRecommendationItem',**values)
         a('b2b_networking_db','NeedRecommendationFeedback',BusinessNeedId=need,RecommendedCompanyId=recommended,FirstRecommendedAt=now,SeenAt=now)
-        a('b2b_networking_db','BusinessCard',BusinessCardId=uid('business-card:'+str(i)),CompanyId=company,OwnerAccountId=m['owner'],DisplayName=ACCOUNTS[i+1][2],PositionTitle='Giám đốc',QrTokenHash=hashlib.sha256(os.urandom(32)).digest(),Status='REVOKED',IssuedAt=old,ExpiresAt=old+timedelta(days=1))
     a('b2b_networking_db','SavedPost',SavedPostId=uid('saved-post'),AccountId=owners[0],CompanyId=co[0],BusinessNeedId=x['needs'][1],SavedAt=now)
     connection=uid('connection');conversation=uid('conversation');first,second=sorted(co[:2],key=lambda c:c.int)
     a('b2b_networking_db','Connection',ConnectionId=connection,CompanyAId=first,CompanyBId=second,RequestedByCompanyId=co[0],Status='CONNECTED',RequestedAt=old+timedelta(days=10),ConnectedAt=old+timedelta(days=11),Version=1)
@@ -464,46 +463,11 @@ async def metrics(connections,plan,x,now):
     for code,db,query in stocks:await save(code,tenant,today,today+timedelta(days=1),await db.fetchval(query,tenant))
     return inserted
 
-def write_engagement_history(path,companies=400,windows=6,seed=20261021):
-    """Add a new explicitly synthetic cohort, never alter application data or old files."""
-    import csv
-    import random
-    codes=('OWNER_SIGNED_IN','EVENTS_ATTENDED','COMMUNITY_PARTICIPATIONS','B2B_POSTS_PUBLISHED','B2B_CONNECTIONS_MADE')
-    rng=random.Random(seed)
-    now=datetime.now(timezone.utc).replace(microsecond=0)
-    path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
-    fields=['company_key','window_end','label_observed_at','future_meaningful_count','future_opportunities','synthetic',*codes,*[code+'_available' for code in codes]]
-    with path.open('x',encoding='utf8',newline='') as output:
-        writer=csv.DictWriter(output,fieldnames=fields);writer.writeheader()
-        for company in range(companies):
-            propensity=rng.betavariate(1.3,1.3)
-            history=[]
-            for window in range(windows+1):
-                propensity=max(.01,min(.99,.86*propensity+.14*rng.random()+rng.gauss(0,.035)))
-                active=rng.random()<(.06+.9*propensity)
-                values=[int(rng.random()<(.3+.65*propensity))]
-                values += [rng.randint(1,cap) if active and rng.random()<(.15+.8*propensity) else 0 for cap in (4,6,5,4)]
-                history.append(values)
-            for window in range(windows):
-                end=now-timedelta(days=30*(windows-window))
-                row=dict(company_key=f'synthetic-company-{company:04d}',window_end=end.isoformat(),
-                    label_observed_at=(end+timedelta(days=30)).isoformat(),future_meaningful_count=sum(history[window+1][1:]),
-                    future_opportunities=20,synthetic='true')
-                row.update(zip(codes,history[window]));row.update({code+'_available':'true' for code in codes})
-                writer.writerow(row)
-    print(dumps({'mode':'SYNTHETIC_DEMO_ONLY','companies':companies,'rows':companies*windows,'database_writes':0}))
-
-
 async def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--engagement-history-csv',type=Path,help='Write synthetic engagement history only; no database access.')
     parser.add_argument('--storage-review',type=Path,help='Private storage handoff from Claude during G2.')
     parser.add_argument('--apply',action='store_true',help='Commit into the existing LOCAL databases.')
     options=parser.parse_args()
-    if options.engagement_history_csv:
-        if options.apply:raise RuntimeError('History CSV mode never applies database changes.')
-        write_engagement_history(options.engagement_history_csv)
-        return
     if os.environ.get('BIZCONNECT_ENVIRONMENT')!='Development':raise RuntimeError('Set BIZCONNECT_ENVIRONMENT=Development explicitly.')
     if not os.environ.get('BIZCONNECT_LOCAL_PG_PASSWORD'):raise RuntimeError('Set BIZCONNECT_LOCAL_PG_PASSWORD.')
     if not options.storage_review:raise RuntimeError('Storage handoff from Claude is required before database seeding during G2.')

@@ -80,13 +80,12 @@ public sealed class MessagingTests
             Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync(Access(pair.A, attachment.MessageAttachmentId))).StatusCode);
         }
         Assert.Single(file.Attachments); Assert.DoesNotContain("ObjectKey", JsonSerializer.Serialize(file));
-        var reply = await Read<MessageView>(await b.PostAsJsonAsync(Messages(pair.B, c.ConversationId), new SendMessageInput("TEXT", "Reply", text.MessageId)), HttpStatusCode.Created);
-        Assert.Equal(text.MessageId, reply.ReplyToMessageId);
+        var reply = await Read<MessageView>(await b.PostAsJsonAsync(Messages(pair.B, c.ConversationId), new SendMessageInput("TEXT", "Reply")), HttpStatusCode.Created);
+        Assert.Equal("Reply", reply.Content);
         // A separate conversation supplies an actual inaccessible reference, rather than only an unknown ID.
         var otherPair = await Connected(f); using var other = Client(f, otherPair.A);
         var otherChat = await Open(other, otherPair.A, otherPair.Connection.ConnectionId);
         var hidden = await Send(other, otherPair.A, otherChat.ConversationId, "Hidden");
-        Assert.Equal(HttpStatusCode.BadRequest, (await b.PostAsJsonAsync(Messages(pair.B, c.ConversationId), new SendMessageInput("TEXT", "Invalid", hidden.MessageId))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(Messages(otherPair.A, c.ConversationId))).StatusCode);
         Assert.Equal(3, (await b.GetFromJsonAsync<PagedResult<MessageView>>(Messages(pair.B, c.ConversationId)))!.TotalCount);
         Assert.Equal(2, (await b.GetFromJsonAsync<UnreadCountView>(Unread(pair.B)))!.Count);

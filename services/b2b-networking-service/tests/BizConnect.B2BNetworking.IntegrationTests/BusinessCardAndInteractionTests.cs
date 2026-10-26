@@ -25,7 +25,7 @@ public sealed class BusinessCardAndInteractionTests
             db.Meetings.Add(meeting); db.MeetingHistories.Add(MeetingHistory.Record(meeting.MeetingId, "CREATED", "Meeting created", p.OwnerA, now));
             db.BusinessIntroductions.Add(BusinessIntroduction.Send("BUSINESS", p.A, p.A, p.B, null, "private-introduction-marker", now));
             var conversation = Conversation.Open(await db.Connections.SingleAsync(), p.A, now); db.Conversations.Add(conversation);
-            db.Messages.Add(Message.Send(conversation.ConversationId, p.OwnerA, p.A, "TEXT", "private-chat-marker", null, 0, 10000, now));
+            db.Messages.Add(Message.Send(conversation.ConversationId, p.OwnerA, p.A, "TEXT", "private-chat-marker", 0, 10000, now));
             await db.SaveChangesAsync();
         });
         var before = await Counts(f);
@@ -38,49 +38,26 @@ public sealed class BusinessCardAndInteractionTests
     }
 
     [Fact]
-    public async Task BusinessCard_Qr_FullFlow_IssueResolveRevoke_NoSideEffects()
+    public async Task Fixed_company_QR_is_read_only_and_uses_public_contacts_with_normal_connection_authorization()
     {
-        var clock = new Clock(); await using var f = Factory(clock); await f.InitializeAsync(); var p = await Setup(f, false);
-        using var a = Client(f, p.A, p.OwnerA); using var b = Client(f, p.B, p.OwnerB); using var anonymous = f.CreateClient();
-        var issued = await Issue(b, p.B, clock.UtcNow.AddHours(1));
-        await f.InspectAsync(async db =>
-        {
-            var card = await db.BusinessCards.SingleAsync();
-            Assert.Equal(SHA256.HashData(Encoding.UTF8.GetBytes(issued.QrToken)), card.QrTokenHash);
-            Assert.False(card.QrTokenHash.SequenceEqual(Encoding.UTF8.GetBytes(issued.QrToken)));
-            Assert.All(await db.Outbox.ToListAsync(), x =>
-            {
-                Assert.DoesNotContain(issued.QrToken, x.Payload); Assert.DoesNotContain(Convert.ToBase64String(card.QrTokenHash), x.Payload);
-            });
-            Assert.Empty(await db.Connections.ToListAsync()); Assert.Empty(await db.Meetings.ToListAsync());
-        });
-        var before = await Counts(f);
-        using var resolved = await anonymous.PostAsJsonAsync("/api/b2b/business-cards/resolve", new { qrToken = issued.QrToken });
-        Assert.Equal(HttpStatusCode.OK, resolved.StatusCode);
-        var projection = (await resolved.Content.ReadFromJsonAsync<BusinessCardQrView>())!;
-        Assert.Equal(issued.Card.BusinessCardId, projection.BusinessCardId);
-        var json = await resolved.Content.ReadAsStringAsync();
-        using var document = JsonDocument.Parse(json);
-        Assert.Equal(new[] { "businessCardId", "companyDisplayName", "companyId", "displayName", "positionTitle" },
-            document.RootElement.EnumerateObject().Select(x => x.Name).Order());
-        foreach (var secret in new[] { issued.QrToken, "qrTokenHash", p.OwnerB.ToString(), "objectKey" }) Assert.DoesNotContain(secret, json);
-        Assert.Equal(before, await Counts(f));
-        var listed = await b.GetStringAsync($"{Root(p.B)}/business-cards");
-        Assert.DoesNotContain(issued.QrToken, listed); Assert.DoesNotContain("qrTokenHash", listed);
-        await Status(b, $"{Root(p.B)}/business-cards/connection-requests", new { qrToken = issued.QrToken, tenantId = p.Tenant }, HttpStatusCode.BadRequest);
-        var request = await Post<ConnectionView>(a, $"{Root(p.A)}/business-cards/connection-requests", new { qrToken = issued.QrToken, tenantId = p.Tenant }, HttpStatusCode.OK);
-        Assert.Equal("PENDING", request.Status); Assert.Null(request.ConnectedAt);
-        await f.InspectAsync(async db =>
-        {
-            var context = await db.ConnectionContexts.SingleAsync(); Assert.Equal("DIRECT", context.SourceType); Assert.Null(context.SourceRefId);
-            Assert.Empty(await db.Meetings.ToListAsync());
-        });
-        var scanBefore = await Counts(f); await Resolve(a, issued.QrToken); Assert.Equal(scanBefore, await Counts(f));
-        await Post<BusinessCardView>(b, $"{Root(p.B)}/business-cards/{issued.Card.BusinessCardId}/revoke", new { }, HttpStatusCode.OK);
-        await Status(anonymous, "/api/b2b/business-cards/resolve", new { qrToken = issued.QrToken }, HttpStatusCode.NotFound);
-        var expiring = await Issue(b, p.B, clock.UtcNow.AddMinutes(1));
-        await Resolve(anonymous, expiring.QrToken); clock.UtcNow = clock.UtcNow.AddMinutes(1);
-        await Status(anonymous, "/api/b2b/business-cards/resolve", new { qrToken = expiring.QrToken }, HttpStatusCode.NotFound);
+        await using var f=Factory();await f.InitializeAsync();var p=await Setup(f,false);
+        using var a=Client(f,p.A,p.OwnerA);using var b=Client(f,p.B,p.OwnerB);using var anonymous=f.CreateClient();
+        var before=await Counts(f);
+        var own=(await b.GetFromJsonAsync<PersonalBusinessCardView>($"{Root(p.B)}/business-cards/personal"))!;
+        var next=(await b.GetFromJsonAsync<PersonalBusinessCardView>($"{Root(p.B)}/business-cards/personal"))!;
+        Assert.Equal(own.QrData,next.QrData);Assert.Equal(CompanyCardQr.For(p.B),own.QrData);
+        Assert.Equal("private@example.test",own.Details.Email);
+        var scan=await Post<BusinessCardDetails>(anonymous,"/api/b2b/business-cards/resolve",new{qrData=own.QrData},HttpStatusCode.OK);
+        Assert.Equal(p.B,scan.CompanyId);Assert.Null(scan.Email);Assert.Null(scan.TaxId);Assert.NotEmpty(scan.Industries);
+        Assert.Equal(before,await Counts(f));
+        await Status(anonymous,"/api/b2b/business-cards/resolve",new{qrData="bc1.old-code"},HttpStatusCode.NotFound);
+        await Status(b,$"{Root(p.B)}/business-cards/connection-requests",new{qrData=own.QrData,tenantId=p.Tenant},HttpStatusCode.BadRequest);
+        var request=await Post<ConnectionView>(a,$"{Root(p.A)}/business-cards/connection-requests",new{qrData=own.QrData,tenantId=p.Tenant},HttpStatusCode.OK);
+        Assert.Equal("PENDING",request.Status);
+        await Status(b,$"{Root(p.B)}/business-cards",new{displayName="old issuance"},HttpStatusCode.NotFound);
+        await Status(b,$"{Root(p.B)}/business-cards/personal/rotate",new{},HttpStatusCode.NotFound);
+        using var admin=Client(f,p.B,p.OwnerB,"SUPER_ADMIN");
+        Assert.Equal(HttpStatusCode.Forbidden,(await admin.GetAsync($"{Root(p.B)}/business-cards/personal")).StatusCode);
     }
 
     private sealed class Clock : IClock { public DateTimeOffset UtcNow { get; set; } = new(2026, 10, 7, 12, 0, 0, TimeSpan.Zero); }
@@ -118,10 +95,6 @@ public sealed class BusinessCardAndInteractionTests
     {
         using var response = await client.PostAsJsonAsync(path, body); Assert.Equal(expected, response.StatusCode);
     }
-    private static Task<IssuedBusinessCardView> Issue(HttpClient client, Guid company, DateTimeOffset? expires = null) =>
-        Post<IssuedBusinessCardView>(client, $"{Root(company)}/business-cards", new { displayName = " Owner ", positionTitle = " Director ", expiresAt = expires });
-    private static Task<BusinessCardQrView> Resolve(HttpClient client, string token, Guid? tenant = null) =>
-        Post<BusinessCardQrView>(client, "/api/b2b/business-cards/resolve", new { qrToken = token, tenantId = tenant }, HttpStatusCode.OK);
     private static async Task<int[]> Counts(FoundationFactory f)
     {
         int[] result = [];

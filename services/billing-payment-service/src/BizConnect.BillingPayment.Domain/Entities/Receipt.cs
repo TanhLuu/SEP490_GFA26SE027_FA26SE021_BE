@@ -7,5 +7,4 @@ public sealed class Receipt
     public Guid PaymentTransactionId { get; set; }
     public string ReceiptNumber { get; set; } = string.Empty;
     public DateTimeOffset IssuedAt { get; set; }
-    public string? ObjectKey { get; set; }
 }

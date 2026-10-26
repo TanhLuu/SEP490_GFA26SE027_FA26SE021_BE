@@ -45,7 +45,7 @@ public sealed class ConnectionBlockPrivacyTests
             db.Connections.Add(connection);
             var conversation = Conversation.Open(connection, a, clock.UtcNow);
             db.Conversations.Add(conversation);
-            db.Messages.Add(Message.Send(conversation.ConversationId, accountA, a, "TEXT", "Existing private message", null, 0, 4000, clock.UtcNow));
+            db.Messages.Add(Message.Send(conversation.ConversationId, accountA, a, "TEXT", "Existing private message", 0, 4000, clock.UtcNow));
             db.ConnectionContexts.Add(ConnectionContext.Create(connection.ConnectionId, tenant, "DIRECT", null, clock.UtcNow));
             db.ConnectionHistories.Add(ConnectionHistory.Create(connection.ConnectionId, null, "PENDING", accountA, "An invitation", clock.UtcNow));
             db.ConnectionHistories.Add(ConnectionHistory.Create(connection.ConnectionId, "PENDING", "CONNECTED", accountB, null, clock.UtcNow));
@@ -277,7 +277,7 @@ public sealed class ConnectionBlockPrivacyTests
             db.Entry(connection).Property(c => c.Version).CurrentValue = 3;
             db.ConnectionHistories.Add(ConnectionHistory.Create(pair.Connection, "BLOCKED", "CONNECTED", pair.AccountA, null, clock.UtcNow));
             var chat = await db.Conversations.SingleAsync();
-            if (sentAfterOldUnblock) db.Messages.Add(Message.Send(chat.ConversationId, pair.AccountB, pair.B, "TEXT", "New activity", null, 0, 4000, clock.UtcNow));
+            if (sentAfterOldUnblock) db.Messages.Add(Message.Send(chat.ConversationId, pair.AccountB, pair.B, "TEXT", "New activity", 0, 4000, clock.UtcNow));
             clock.UtcNow = clock.UtcNow.AddSeconds(27);
             connection.Transition(pair.B, "CLOSED", 3, clock.UtcNow); chat.Close();
             db.ConnectionHistories.Add(ConnectionHistory.Create(pair.Connection, "CONNECTED", "CLOSED", pair.AccountB, null, clock.UtcNow.AddMilliseconds(8)));

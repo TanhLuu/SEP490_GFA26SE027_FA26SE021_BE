@@ -13,7 +13,6 @@ from app.application.features.integration.commands import (
     CreateConversationCommand,
     DeactivateConversationCommand,
     AnalyzeCommand,
-    AnalyzeRiskCommand,
 )
 from app.application.features.integration.handlers import (
     SyncAssociationProfileCommandHandler,
@@ -30,7 +29,6 @@ from app.application.features.integration.handlers import (
     CreateConversationCommandHandler,
     DeactivateConversationCommandHandler,
     AnalyzeCommandHandler,
-    AnalyzeRiskCommandHandler,
 )
 import asyncio
 import json
@@ -54,7 +52,6 @@ from app.services.context_ingestion import ContextIngestionService
 from app.services.errors import ExecutionError
 from app.schemas.company_membership import CompanyMembershipSnapshot
 from app.schemas.entitlement import EntitlementSnapshot
-from app.schemas.engagement_risk import EngagementRiskV2Body
 from app.schemas.association_knowledge import AssociationProfile
 
 DESCRIPTION = "Internal service-to-service: requires trusted-authority service JWT. Not for browser/frontend. Upstream owning service enforces end-user and tenant authorization."
@@ -247,15 +244,6 @@ async def analyze(body: EngagementBody, request: Request, call: Call):
     return response(request, call, {**jsonable_encoder(result), "subject_type":body.subject_type,
         "external_subject_id":body.external_subject_id, "subject_version":body.subject_version,
         "prompt_key":prompt.key, "prompt_version":prompt.version})
-
-
-@router.post("/engagement/risk/v2", description=DESCRIPTION + " Insights-only; engagement-risk-v3 scores applicable activity signals over thirty days; renewals and private communications are excluded. No LLM/provider/token charge.")
-async def analyze_risk_v2(body: EngagementRiskV2Body, request: Request, call: Call):
-    if call.tenant_id != str(body.tenant_id):
-        raise BoundaryError("AI_AUTH_CALLER_FORBIDDEN", 403)
-    result = await AnalyzeRiskCommandHandler(request.app.state.database, request.app.state.settings).handle(
-        AnalyzeRiskCommand(body, call.correlation_id, call.idempotency_key))
-    return response(request, call, result)
 
 
 @router.post('/assistant/limits')

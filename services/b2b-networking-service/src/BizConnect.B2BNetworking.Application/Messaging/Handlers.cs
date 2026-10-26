@@ -1,6 +1,11 @@
 using MediatR;
 namespace BizConnect.B2BNetworking.Application.Messaging;
 
+public sealed class ClearConversationHistoryHandler(MessagingMutations m) : IRequestHandler<ClearConversationHistoryCommand, ConversationHistoryClearedView>
+{
+    public Task<ConversationHistoryClearedView> Handle(ClearConversationHistoryCommand r, CancellationToken ct) => m.ClearAsync(r, ct);
+}
+
 public sealed class OpenConversationHandler(MessagingMutations m) : IRequestHandler<OpenConversationCommand, ConversationView>
 {
     public Task<ConversationView> Handle(OpenConversationCommand r, CancellationToken ct) => m.OpenAsync(r, ct);

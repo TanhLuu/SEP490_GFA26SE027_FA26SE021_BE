@@ -36,21 +36,15 @@ public sealed class MessagingTests
         // Message Types: Client Cannot Send System Empty Text Or Unattached File
         {
             var c = Guid.NewGuid(); var a = Guid.NewGuid(); var company = Guid.NewGuid();
-            var text = Message.Send(c, a, company, "TEXT", "Private text", null, 0, 20, Now);
-            Assert.Equal(a, text.SenderAccountId); Assert.Null(text.EditedAt); Assert.Null(text.DeletedAt);
-            Assert.Equal("FILE", Message.Send(c, a, company, "FILE", null, null, 1, 20, Now).MessageType);
+            var text = Message.Send(c, a, company, "TEXT", "Private text", 0, 20, Now);
+            Assert.Equal(a, text.SenderAccountId);
+            Assert.Equal("FILE", Message.Send(c, a, company, "FILE", null, 1, 20, Now).MessageType);
             foreach (var type in new[] { "SYSTEM", "UNKNOWN" })
-                Assert.Throws<MessagingRuleViolation>(() => Message.Send(c, a, company, type, "text", null, 0, 20, Now));
-            Assert.Throws<MessagingRuleViolation>(() => Message.Send(c, a, company, "TEXT", " ", null, 0, 20, Now));
-            Assert.Throws<MessagingRuleViolation>(() => Message.Send(c, a, company, "TEXT", new string('x', 21), null, 0, 20, Now));
-            Assert.Throws<MessagingRuleViolation>(() => Message.Send(c, a, company, "FILE", null, null, 0, 20, Now));
-            Assert.Throws<MessagingRuleViolation>(() => Message.Send(c, a, company, "TEXT", "text", null, 1, 20, Now));
-        }
-        // Reply: Must Belong To Same Conversation And Missing Is Rejected
-        {
-            var c = Guid.NewGuid(); MessagingPolicy.Reply(c, c);
-            Assert.Throws<MessagingRuleViolation>(() => MessagingPolicy.Reply(c, Guid.NewGuid()));
-            Assert.Throws<MessagingRuleViolation>(() => MessagingPolicy.Reply(c, null));
+                Assert.Throws<MessagingRuleViolation>(() => Message.Send(c, a, company, type, "text", 0, 20, Now));
+            Assert.Throws<MessagingRuleViolation>(() => Message.Send(c, a, company, "TEXT", " ", 0, 20, Now));
+            Assert.Throws<MessagingRuleViolation>(() => Message.Send(c, a, company, "TEXT", new string('x', 21), 0, 20, Now));
+            Assert.Throws<MessagingRuleViolation>(() => Message.Send(c, a, company, "FILE", null, 0, 20, Now));
+            Assert.Throws<MessagingRuleViolation>(() => Message.Send(c, a, company, "TEXT", "text", 1, 20, Now));
         }
         // Receipt: Idempotent Read Implies Delivery And Clock Regression Does Not Reverse Time
         {
@@ -65,10 +59,9 @@ public sealed class MessagingTests
         // Unread: Opposite Company No Own Read Receipt And Not Deleted
         {
             var company = Guid.NewGuid(); var other = Guid.NewGuid();
-            Assert.True(MessagingPolicy.IsUnread(company, other, null, null));
-            Assert.False(MessagingPolicy.IsUnread(company, company, null, null));
-            Assert.False(MessagingPolicy.IsUnread(company, other, Now, null));
-            Assert.False(MessagingPolicy.IsUnread(company, other, null, Now));
+            Assert.True(MessagingPolicy.IsUnread(company, other, null));
+            Assert.False(MessagingPolicy.IsUnread(company, company, null));
+            Assert.False(MessagingPolicy.IsUnread(company, other, Now));
         }
         // Private Auth: No Admin Tenant Or Wrong Company Bypass
         {

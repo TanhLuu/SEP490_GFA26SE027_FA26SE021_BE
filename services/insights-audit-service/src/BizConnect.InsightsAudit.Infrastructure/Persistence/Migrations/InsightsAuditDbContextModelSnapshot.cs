@@ -305,17 +305,9 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("context_json");
 
-                    b.Property<DateTimeOffset?>("MembershipEndsAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("membership_ends_at");
-
                     b.Property<Guid?>("MembershipId")
                         .HasColumnType("uuid")
                         .HasColumnName("membership_id");
-
-                    b.Property<bool>("Renewed")
-                        .HasColumnType("boolean")
-                        .HasColumnName("renewed");
 
                     b.Property<DateTimeOffset>("SourceCalculatedAt")
                         .HasColumnType("timestamp with time zone")

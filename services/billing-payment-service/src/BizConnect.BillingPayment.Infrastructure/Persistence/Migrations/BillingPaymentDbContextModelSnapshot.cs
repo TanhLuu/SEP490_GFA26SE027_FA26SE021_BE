@@ -877,11 +877,6 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("issued_at");
 
-                    b.Property<string>("ObjectKey")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("object_key");
-
                     b.Property<Guid>("PaymentTransactionId")
                         .HasColumnType("uuid")
                         .HasColumnName("payment_transaction_id");

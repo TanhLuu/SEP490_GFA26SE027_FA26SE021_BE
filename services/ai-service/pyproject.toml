@@ -33,7 +33,6 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.3,<10", "pytest-asyncio>=0.24,<2"]
-ml = ["scikit-learn>=1.7,<2"]
 
 [tool.setuptools.packages.find]
 include = ["app*"]

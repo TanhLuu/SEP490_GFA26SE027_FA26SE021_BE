@@ -6,7 +6,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Microsoft.AspNetCore.DataProtection;
 
 namespace BizConnect.B2BNetworking.Infrastructure;
 
@@ -26,12 +25,11 @@ public static class DependencyInjection
         var retryCooldown = configuration.GetValue<int?>("Networking:RetryCooldownSeconds") ?? 86400;
         if (retryCooldown is < 1 or > 604800) throw new InvalidOperationException("Networking retry cooldown must be between 1 and 604800 seconds.");
         services.AddSingleton(new Application.Networking.NetworkingOptions(retryCooldown));
-        var cardKeys = services.AddDataProtection().SetApplicationName("BizConnect.B2BNetworking");
-        if (configuration["BusinessCards:DataProtectionKeysPath"] is { Length: > 0 } cardKeyPath)
-            cardKeys.PersistKeysToFileSystem(new DirectoryInfo(cardKeyPath));
-        services.AddSingleton<Application.BusinessCards.IBusinessCardShareTokens, Integration.BusinessCardShareTokens>();
         services.AddHttpClient<Application.BusinessCards.IBusinessCardOwnerProfile, Integration.BusinessCardOwnerProfile>(client =>
             { client.Timeout = TimeSpan.FromSeconds(10); client.MaxResponseContentBufferSize = 65536; })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddHttpClient<Application.BusinessCards.IBusinessCardProfiles, Integration.BusinessCardProfiles>(client =>
+            { client.Timeout = TimeSpan.FromSeconds(10); client.MaxResponseContentBufferSize = 262144; })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddScoped<IProjectionRepository, ProjectionRepository>();
         services.AddScoped<IIntegrationEventProcessor, IntegrationEventProcessor>();
@@ -50,8 +48,6 @@ public static class DependencyInjection
         services.AddScoped<Application.Messaging.IMessagingUnitOfWork, MessagingUnitOfWork>();
         services.AddScoped<Application.Meetings.IMeetingRepository, MeetingRepository>();
         services.AddScoped<Application.Meetings.IMeetingUnitOfWork, MeetingUnitOfWork>();
-        services.AddScoped<Application.BusinessCards.IBusinessCardRepository, BusinessCardRepository>();
-        services.AddScoped<Application.BusinessCards.IBusinessCardUnitOfWork, BusinessCardUnitOfWork>();
         services.AddScoped<Application.Matching.IMatchingContextRepository, MatchingContextRepository>();
         services.AddSingleton<Matching.IAiCandidateSyncStore, Matching.DbAiCandidateSyncStore>();
         services.AddHttpClient<Application.Matching.IB2BMatchingAiClient, Matching.AiB2BMatchingClient>(client => client.Timeout = TimeSpan.FromSeconds(15))

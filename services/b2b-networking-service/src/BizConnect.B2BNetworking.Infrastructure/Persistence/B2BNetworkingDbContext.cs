@@ -22,12 +22,12 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
     public DbSet<ConnectionHistory> ConnectionHistories => Set<ConnectionHistory>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<Message> Messages => Set<Message>();
+    public DbSet<ConversationHistoryClear> ConversationHistoryClears => Set<ConversationHistoryClear>();
     public DbSet<MessageAttachment> MessageAttachments => Set<MessageAttachment>();
     public DbSet<MessageReceipt> MessageReceipts => Set<MessageReceipt>();
     public DbSet<Meeting> Meetings => Set<Meeting>();
     public DbSet<MeetingParticipant> MeetingParticipants => Set<MeetingParticipant>();
     public DbSet<MeetingHistory> MeetingHistories => Set<MeetingHistory>();
-    public DbSet<BusinessCard> BusinessCards => Set<BusinessCard>();
     public DbSet<NeedRecommendationSet> NeedRecommendationSets => Set<NeedRecommendationSet>();
     public DbSet<NeedRecommendationItem> NeedRecommendationItems => Set<NeedRecommendationItem>();
     public DbSet<NeedRecommendationFeedback> NeedRecommendationFeedback => Set<NeedRecommendationFeedback>();
@@ -41,7 +41,6 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
         NetworkingModel.Configure(modelBuilder);
         MessagingModel.Configure(modelBuilder);
         MeetingModel.Configure(modelBuilder);
-        BusinessCardModel.Configure(modelBuilder);
         RecommendationModel.Configure(modelBuilder);
     }
 }

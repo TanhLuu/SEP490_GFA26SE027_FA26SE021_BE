@@ -37,7 +37,7 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
             "CompanyCatalogItem.UnitId>MeasurementUnit.MeasurementUnitId",
             "ConnectionHistory.ConnectionId>Connection.ConnectionId", "Conversation.ConnectionId>Connection.ConnectionId", "Meeting.ConnectionId>Connection.ConnectionId",
             "MeetingHistory.MeetingId>Meeting.MeetingId", "MeetingParticipant.MeetingId>Meeting.MeetingId",
-            "Message.ConversationId>Conversation.ConversationId", "Message.ReplyToMessageId>Message.MessageId",
+            "Message.ConversationId>Conversation.ConversationId", "ConversationHistoryClear.ConversationId>Conversation.ConversationId",
             "MessageAttachment.MessageId>Message.MessageId", "MessageReceipt.MessageId>Message.MessageId",
             "NeedRecommendationFeedback.BusinessNeedId>BusinessNeed.BusinessNeedId",
             "NeedRecommendationFeedback.RecommendedCompanyId>CompanySearchProjection.CompanyId",
@@ -68,15 +68,18 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
         void Type(string table, string column, string type, string length = "") =>
             Assert.Contains(columns, x => x[0] == table && x[1] == column && x[2] == type && x[3] == length);
         foreach (var (table, column) in new[] { ("BusinessNeed","CreatedAt"), ("BusinessNeed","RequiredUntil"), ("Connection","RequestedAt"),
-            ("Message","SentAt"), ("Meeting","StartsAt"), ("BusinessCard","IssuedAt"), ("InboxMessage","OccurredAt"), ("OutboxMessage","OccurredAt") })
+            ("Message","SentAt"), ("Meeting","StartsAt"), ("InboxMessage","OccurredAt"), ("OutboxMessage","OccurredAt") })
             Type(table, column, "timestamp with time zone");
         Type("CompanySearchProjection", "CompanyId", "uuid"); Type("InboxMessage", "Payload", "jsonb"); Type("OutboxMessage", "Payload", "jsonb");
-        Type("BusinessCard", "QrTokenHash", "bytea"); Type("BusinessNeed", "Version", "bigint"); Type("CompanySearchProjection", "SourceVersion", "bigint");
+        Type("BusinessNeed", "Version", "bigint"); Type("CompanySearchProjection", "SourceVersion", "bigint");
         Type("MessageAttachment", "FileSizeBytes", "bigint"); Type("InboxMessage", "PayloadVersion", "integer"); Type("OutboxMessage", "RetryCount", "integer");
         foreach (var (table, column, length) in new[] { ("CompanySearchProjection","DisplayName","255"), ("BusinessNeed","Title","250"),
             ("Conversation","Status","20"), ("MessageAttachment","FileName","255"), ("Meeting","Title","250"),
-            ("Meeting","MeetingUrl","1000"), ("BusinessCard","DisplayName","150"), ("BusinessCard","PositionTitle","150") })
+            ("Meeting","MeetingUrl","1000") })
             Type(table, column, "character varying", length);
+        Assert.DoesNotContain(columns, x => x[0] == "BusinessCard");
+        Assert.DoesNotContain(columns, x => x[0] == "Message" && new[] { "EditedAt", "DeletedAt", "ReplyToMessageId" }.Contains(x[1]));
+        Type("Message", "Sequence", "bigint");
         var indexes = await Query(database, """
             SELECT t.relname,ic.relname,i.indisunique::text,i.indisprimary::text,string_agg(a.attname,',' ORDER BY key.ord)
             FROM pg_index i JOIN pg_class t ON t.oid=i.indrelid JOIN pg_namespace n ON n.oid=t.relnamespace
@@ -87,7 +90,7 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
         void Index(string table, string cols, bool unique = false) => Assert.Contains(indexes, x => x[0] == table && x[4] == cols && x[2] == unique.ToString().ToLowerInvariant());
         foreach (var (table, cols) in new[] { ("SavedPost","AccountId,CompanyId,BusinessNeedId"),
             ("Connection","CompanyAId,CompanyBId"), ("Conversation","ConnectionId"), ("MessageReceipt","MessageId,RecipientAccountId"),
-            ("MeetingParticipant","MeetingId,AccountId"), ("BusinessCard","QrTokenHash") })
+            ("MeetingParticipant","MeetingId,AccountId") })
             Index(table, cols, true);
         // Current canonical mappings deliberately use separate single-column indexes for these four tables.
         foreach (var (table, cols) in new[] {
@@ -99,9 +102,9 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
             JsonSerializer.Serialize(new { columns, indexes }, new JsonSerializerOptions { WriteIndented = true }));
     }
 
-    internal static readonly string[] Tables = ["AiCandidateSync", "BusinessCard", "BusinessIntroduction", "BusinessNeed", "BusinessNeedScope", "BusinessPostPolicy",
+    internal static readonly string[] Tables = ["AiCandidateSync", "BusinessIntroduction", "BusinessNeed", "BusinessNeedScope", "BusinessPostPolicy",
         "CompanyCatalogItem", "CompanyIndustryProjection", "CompanyMembershipProjection", "CompanySearchProjection",
-        "Connection", "ConnectionContext", "ConnectionHistory", "Conversation", "InboxMessage", "MeasurementUnit", "Meeting",
+        "Connection", "ConnectionContext", "ConnectionHistory", "Conversation", "ConversationHistoryClear", "InboxMessage", "MeasurementUnit", "Meeting",
         "MeetingHistory", "MeetingParticipant", "Message", "MessageAttachment", "MessageReceipt",
         "NeedRecommendationFeedback", "NeedRecommendationItem", "NeedRecommendationSet",
         "OutboxMessage", "SavedPost"];
@@ -112,7 +115,7 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
         "20261018085808_RemoveConnectionOutcomes", "20261018164845_AddBusinessNeedTradeDetailsAndMeasurementUnits",
         "20261019005338_SimplifyBusinessNeedForm", "20261019013601_AddBusinessPostExpiryPolicy",
         "20261020042857_PersistMatchedPostEvidence", "20261021110000_EnableTenantRowSecurity", "20261022041330_AddCompanyCatalog",
-        "20261025171700_DropUnusedInboxDiagnostics"];
+        "20261025171700_DropUnusedInboxDiagnostics", "20261026080148_RemoveUnusedBusinessCardPositionTitle", "20261026083609_RetireMessagePlaceholdersAndAddPersonalHistoryClear", "20261026135329_RetireIssuedBusinessCardsForFixedCompanyQr"];
     internal static async Task<List<string[]>> Query(PostgresDatabase database, string sql)
     {
         await using var c = await database.OpenAsync(); await using var cmd = new NpgsqlCommand(sql, c);

@@ -22,50 +22,6 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.BusinessCard", b =>
-                {
-                    b.Property<Guid>("BusinessCardId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("DisplayName")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
-
-                    b.Property<DateTimeOffset?>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset>("IssuedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("OwnerAccountId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("PositionTitle")
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
-
-                    b.Property<byte[]>("QrTokenHash")
-                        .IsRequired()
-                        .HasColumnType("bytea");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.HasKey("BusinessCardId");
-
-                    b.HasIndex("QrTokenHash")
-                        .IsUnique();
-
-                    b.ToTable("BusinessCard", (string)null);
-                });
-
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.BusinessIntroduction", b =>
                 {
                     b.Property<Guid>("IntroductionId")
@@ -545,6 +501,33 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("Conversation", (string)null);
                 });
 
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.ConversationHistoryClear", b =>
+                {
+                    b.Property<Guid>("RequestId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ClearedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ThroughSequence")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("RequestId");
+
+                    b.HasIndex("ConversationId");
+
+                    b.HasIndex("AccountId", "ConversationId", "ThroughSequence");
+
+                    b.ToTable("ConversationHistoryClear", (string)null);
+                });
+
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -767,19 +750,10 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTimeOffset?>("DeletedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset?>("EditedAt")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<string>("MessageType")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
-
-                    b.Property<Guid?>("ReplyToMessageId")
-                        .HasColumnType("uuid");
 
                     b.Property<Guid>("SenderAccountId")
                         .HasColumnType("uuid");
@@ -790,11 +764,17 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("SentAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<long>("Sequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Sequence"));
+
                     b.HasKey("MessageId");
 
-                    b.HasIndex("ReplyToMessageId");
-
                     b.HasIndex("ConversationId", "SentAt");
+
+                    b.HasIndex("ConversationId", "Sequence");
 
                     b.ToTable("Message", (string)null);
                 });
@@ -1148,6 +1128,15 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.ConversationHistoryClear", b =>
+                {
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Meeting", b =>
                 {
                     b.HasOne("BizConnect.B2BNetworking.Domain.Connection", null)
@@ -1182,11 +1171,6 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ConversationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-
-                    b.HasOne("BizConnect.B2BNetworking.Domain.Message", null)
-                        .WithMany()
-                        .HasForeignKey("ReplyToMessageId")
-                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.MessageAttachment", b =>

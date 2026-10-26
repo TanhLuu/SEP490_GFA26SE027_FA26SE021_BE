@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BizConnect.B2BNetworking.API.Controllers;
 
-public sealed record SendMessageInput([Required] string MessageType, string? Content = null,
-    Guid? ReplyToMessageId = null);
+public sealed record SendMessageInput([Required] string MessageType, string? Content = null);
+public sealed record ClearConversationHistoryInput(Guid ClientRequestId);
 public sealed class SendMessageFilesInput
 {
     public string? Content { get; set; }
@@ -17,6 +17,9 @@ public sealed class SendMessageFilesInput
 [ApiController, Authorize, Route("api/companies/{companyId:guid}/b2b")]
 public sealed class MessagingController(ISender sender) : ControllerBase
 {
+    [HttpPost("conversations/{conversationId:guid}/clear-history")]
+    public Task<ConversationHistoryClearedView> ClearHistory(Guid companyId, Guid conversationId, ClearConversationHistoryInput input, CancellationToken ct) =>
+        sender.Send(new ClearConversationHistoryCommand(companyId, conversationId, input.ClientRequestId), ct);
     [HttpPost("connections/{connectionId:guid}/conversation")]
     public Task<ConversationView> Open(Guid companyId, Guid connectionId, CancellationToken ct) =>
         sender.Send(new OpenConversationCommand(companyId, connectionId), ct);
@@ -32,7 +35,7 @@ public sealed class MessagingController(ISender sender) : ControllerBase
     [HttpPost("conversations/{conversationId:guid}/messages")]
     public async Task<ActionResult<MessageView>> Send(Guid companyId, Guid conversationId, SendMessageInput input, CancellationToken ct)
     {
-        var result = await sender.Send(new SendMessageCommand(companyId, conversationId, input.MessageType, input.Content, input.ReplyToMessageId), ct);
+        var result = await sender.Send(new SendMessageCommand(companyId, conversationId, input.MessageType, input.Content), ct);
         return StatusCode(StatusCodes.Status201Created, result);
     }
     [HttpPost("conversations/{conversationId:guid}/messages/{messageId:guid}/delivered")]

@@ -6,8 +6,9 @@ using MediatR;
 namespace BizConnect.B2BNetworking.Application.Messaging;
 
 public sealed record OpenConversationCommand(Guid CompanyId, Guid ConnectionId) : IRequest<ConversationView>;
+public sealed record ClearConversationHistoryCommand(Guid CompanyId, Guid ConversationId, Guid ClientRequestId) : IRequest<ConversationHistoryClearedView>;
 public sealed record SendMessageCommand(Guid CompanyId, Guid ConversationId, string MessageType, string? Content,
-    Guid? ReplyToMessageId = null, IReadOnlyList<MessageFileUpload>? Files = null) : IRequest<MessageView>;
+    IReadOnlyList<MessageFileUpload>? Files = null) : IRequest<MessageView>;
 public sealed record MarkMessageDeliveredCommand(Guid CompanyId, Guid ConversationId, Guid MessageId) : IRequest<ReceiptView>;
 public sealed record MarkMessageReadCommand(Guid CompanyId, Guid ConversationId, Guid MessageId) : IRequest<ReceiptView>;
 
@@ -35,7 +36,7 @@ public sealed class MessagingMutations(ICurrentActor actor, IMessagingRepository
         var uploads = r.Files ?? [];
         if (uploads.Count > limits.MaxAttachments)
             throw new RequestFailure(400, "INVALID_MESSAGE_ATTACHMENTS");
-        _ = Message.Send(r.ConversationId, account, r.CompanyId, r.MessageType, r.Content, r.ReplyToMessageId,
+        _ = Message.Send(r.ConversationId, account, r.CompanyId, r.MessageType, r.Content,
             uploads.Count, limits.MaxContentCharacters, clock.UtcNow);
         await LiveAsync(r.CompanyId, r.ConversationId, ct);
         var verified = new List<VerifiedAttachment>();
@@ -52,14 +53,10 @@ public sealed class MessagingMutations(ICurrentActor actor, IMessagingRepository
             }
             result = await unitOfWork.ExecuteAsync(async token =>
             {
+                await repository.LockConversationAsync(r.CompanyId, r.ConversationId, token);
                 var conversation = await LiveAsync(r.CompanyId, r.ConversationId, token); // Recheck local state after external verifier.
-                if (r.ReplyToMessageId.HasValue)
-                {
-                    var reply = await repository.GetMessageAsync(r.ConversationId, r.ReplyToMessageId.Value, token);
-                    MessagingPolicy.Reply(r.ConversationId, reply?.ConversationId);
-                }
                 var message = Message.Send(r.ConversationId, account, r.CompanyId, r.MessageType, r.Content,
-                    r.ReplyToMessageId, verified.Count, limits.MaxContentCharacters, clock.UtcNow);
+                    verified.Count, limits.MaxContentCharacters, clock.UtcNow);
                 repository.Add(message);
                 var files = verified.Select(x => MessageAttachment.Create(message.MessageId, x)).ToArray();
                 foreach (var file in files) repository.Add(file);
@@ -112,12 +109,36 @@ public sealed class MessagingMutations(ICurrentActor actor, IMessagingRepository
         return MessagingExecution.RunAsync(() => unitOfWork.ExecuteAsync(async token =>
         {
             _ = await repository.GetConversationAsync(company, conversation, token) ?? throw new RequestFailure(404, "CONVERSATION_NOT_FOUND");
-            var message = await repository.GetMessageAsync(conversation, messageId, token) ?? throw new RequestFailure(404, "MESSAGE_NOT_FOUND");
+            var message = await repository.GetMessageAsync(conversation, messageId, account, token) ?? throw new RequestFailure(404, "MESSAGE_NOT_FOUND");
             if (message.SenderCompanyId == company) throw new RequestFailure(403, "MESSAGE_RECIPIENT_REQUIRED");
             var receipt = await repository.GetReceiptAsync(messageId, account, token);
             if (receipt is null) { receipt = MessageReceipt.Create(messageId, account); repository.Add(receipt); }
             receipt.Acknowledge(read, clock.UtcNow);
             return new ReceiptView(receipt.DeliveredAt, receipt.ReadAt);
+        }, ct));
+    }
+
+    public Task<ConversationHistoryClearedView> ClearAsync(ClearConversationHistoryCommand r, CancellationToken ct)
+    {
+        var account = MessagingAuthorization.Owner(actor, r.CompanyId);
+        if (r.ClientRequestId == Guid.Empty) throw new RequestFailure(400, "CLIENT_REQUEST_ID_REQUIRED");
+        return MessagingExecution.RunAsync(() => unitOfWork.ExecuteAsync(async token =>
+        {
+            await repository.LockConversationAsync(r.CompanyId, r.ConversationId, token);
+            var previous = await repository.GetClearAsync(r.ClientRequestId, token);
+            if (previous is not null)
+            {
+                if (previous.AccountId != account || previous.ConversationId != r.ConversationId)
+                    throw new RequestFailure(409, "CONVERSATION_CLEAR_REQUEST_CONFLICT");
+                return new ConversationHistoryClearedView(previous.ConversationId, previous.ClearedAt);
+            }
+            var clear = new ConversationHistoryClear
+            {
+                RequestId = r.ClientRequestId, ConversationId = r.ConversationId, AccountId = account,
+                ThroughSequence = await repository.LatestSequenceAsync(r.ConversationId, token), ClearedAt = clock.UtcNow
+            };
+            repository.Add(clear);
+            return new ConversationHistoryClearedView(clear.ConversationId, clear.ClearedAt);
         }, ct));
     }
 }

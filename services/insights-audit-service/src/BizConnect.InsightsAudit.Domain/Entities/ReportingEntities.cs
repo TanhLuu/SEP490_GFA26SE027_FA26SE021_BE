@@ -45,8 +45,6 @@ public sealed class EngagementRiskProjection
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
     public Guid? MembershipId { get; set; }
-    public DateTimeOffset? MembershipEndsAt { get; set; }
-    public bool Renewed { get; set; }
     public DateTimeOffset SourceCalculatedAt { get; set; }
     public string? ContextJson { get; set; }
 }

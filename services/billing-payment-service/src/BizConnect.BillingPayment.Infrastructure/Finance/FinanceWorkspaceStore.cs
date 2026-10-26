@@ -85,7 +85,7 @@ public sealed class FinanceWorkspaceStore(BillingPaymentDbContext db) : IFinance
             .Select(t => new FinanceTransactionView(t.PaymentTransactionId, t.PaymentIntentId, t.ProviderTransactionId,
                 t.TransactionType, t.Status, t.Amount, t.OccurredAt, t.VerifiedAt, t.CreatedAt)).ToArrayAsync(ct);
         var receipts = await db.Receipts.AsNoTracking().Where(r => r.InvoiceId == id).OrderBy(r => r.IssuedAt).ThenBy(r => r.ReceiptId)
-            .Select(r => new ReceiptView(r.ReceiptId, r.InvoiceId, r.PaymentTransactionId, r.ReceiptNumber, r.IssuedAt, r.ObjectKey)).ToArrayAsync(ct);
+            .Select(r => new ReceiptView(r.ReceiptId, r.InvoiceId, r.PaymentTransactionId, r.ReceiptNumber, r.IssuedAt)).ToArrayAsync(ct);
         await snapshot.CommitAsync(ct);
         var attemptViews = attempts.Select(a => new FinanceAttemptView(a, a.Provider == PaymentProvider.PAYOS &&
             a.Status != PaymentIntentStatus.SUCCEEDED && a.ProviderReference is { Length: >= 1 and <= 16 } reference && reference.All(char.IsAsciiDigit))).ToArray();

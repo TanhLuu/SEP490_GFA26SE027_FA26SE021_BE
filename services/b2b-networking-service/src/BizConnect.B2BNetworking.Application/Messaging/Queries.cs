@@ -48,8 +48,8 @@ public sealed class GetAttachmentFileHandler(ICurrentActor actor, IMessagingRepo
 {
     public async Task<AttachmentFile> Handle(GetAttachmentFileQuery r, CancellationToken ct)
     {
-        MessagingAuthorization.Owner(actor, r.CompanyId);
-        var file = await repository.GetAccessibleAttachmentAsync(r.CompanyId, r.AttachmentId, ct)
+        var account = MessagingAuthorization.Owner(actor, r.CompanyId);
+        var file = await repository.GetAccessibleAttachmentAsync(r.CompanyId, account, r.AttachmentId, ct)
             ?? throw new RequestFailure(404, "ATTACHMENT_NOT_FOUND");
         var stream = await store.OpenAsync(new Domain.VerifiedAttachment(file.FileName, file.ObjectKey, file.ContentType,
             file.FileSizeBytes, file.ChecksumSha256), ct);

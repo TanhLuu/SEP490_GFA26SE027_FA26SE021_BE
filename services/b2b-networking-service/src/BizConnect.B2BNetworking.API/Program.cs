@@ -19,7 +19,6 @@ builder.Services.AddSwaggerGen(options =>
     options.SchemaFilter<BizConnect.B2BNetworking.API.NetworkingSchemaFilter>();
     options.SchemaFilter<BizConnect.B2BNetworking.API.MessagingSchemaFilter>();
     options.SchemaFilter<BizConnect.B2BNetworking.API.MeetingSchemaFilter>();
-    options.SchemaFilter<BizConnect.B2BNetworking.API.BusinessCardSchemaFilter>();
     options.SchemaFilter<BizConnect.B2BNetworking.API.MatchingSchemaFilter>();
     options.OperationFilter<BizConnect.B2BNetworking.API.MatchingOperationFilter>();
     options.OperationFilter<BizConnect.B2BNetworking.API.PaginationOperationFilter>();

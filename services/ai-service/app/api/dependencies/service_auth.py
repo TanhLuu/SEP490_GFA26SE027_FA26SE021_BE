@@ -103,7 +103,7 @@ async def require_service_call(request: Request, credentials: HTTPAuthorizationC
                         raise ValueError
             except (KeyError, ValueError, TypeError, AttributeError):
                 raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403) from None
-    if request.url.path in {"/internal/ai/engagement/risk/v2", "/internal/ai/engagement/analyze"}:
+    if request.url.path == "/internal/ai/engagement/analyze":
         import jwt
         from uuid import UUID
         kid = request.app.state.settings.insights_engagement_key_id
@@ -119,14 +119,6 @@ async def require_service_call(request: Request, credentials: HTTPAuthorizationC
                 raise ValueError("Invalid scope")
         except (KeyError, ValueError, TypeError, AttributeError):
             raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403) from None
-        if request.url.path == "/internal/ai/engagement/risk/v2" and "company_id" in claims:
-            try:
-                body = await request.json()
-                company = UUID(claims["company_id"])
-                if company.int == 0 or company != UUID(body["company_id"]):
-                    raise ValueError("Invalid company")
-            except (KeyError, ValueError, TypeError, AttributeError):
-                raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403) from None
         single_header(request, "Idempotency-Key", True)
     if request.url.path.startswith("/internal/ai/admin/"):
         require_admin_subject(request, subject)

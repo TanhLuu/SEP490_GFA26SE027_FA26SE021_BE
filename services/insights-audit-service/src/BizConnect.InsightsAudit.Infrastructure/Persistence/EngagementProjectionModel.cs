@@ -13,8 +13,6 @@ public static class EngagementProjectionModel
         risk.ToTable("EngagementRiskProjection", t => {
             t.HasCheckConstraint("ck_engagement_context", "context_json IS NULL OR (jsonb_typeof(context_json) = 'object' AND octet_length(context_json::text) <= 16384)");
         });
-        risk.Property(x => x.MembershipEndsAt).HasColumnName("membership_ends_at");
-        risk.Property(x => x.Renewed).HasColumnName("renewed");
 
     }
 }

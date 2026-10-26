@@ -33,3 +33,5 @@ Danh sách và chi tiết đọc trong PostgreSQL REPEATABLE READ để tránh g
 Một mục SA “Hóa đơn & thanh toán”, danh sách “Hóa đơn & giao dịch” dùng API mới; mở hóa đơn để xem toàn bộ hồ sơ. Trang và mục menu nhật ký riêng đã gỡ, URL `/admin/finance/transactions` chuyển sang `/admin/finance/invoices`. “Tổng thu hiệp hội” vẫn là phần báo cáo tổng hợp có drilldown, không phải danh sách giao dịch trùng.
 
 API cũ `/api/admin/billing/transactions` giữ đọc tương thích cho công cụ/consumer cũ, không còn là nguồn dữ liệu của trang Web. Không xóa Invoice, PaymentIntent, PaymentTransaction, Receipt hoặc dữ liệu lịch sử; không cần migration.
+
+Ngày 26/10/2026: ReceiptView gồm receiptId, invoiceId, paymentTransactionId, receiptNumber, issuedAt. Bỏ objectKey không có luồng tải biên lai trên giao diện; migration RemoveUnusedReceiptFileKey bỏ riêng Receipt.object_key. Không thay đổi tệp của tính năng khác hoặc dữ liệu thanh toán.

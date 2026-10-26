@@ -58,7 +58,7 @@ public sealed class FinancialLifecycleTests(PostgreSqlFixture fixture)
         Assert.All(bodies,x=>Assert.Equal(1,x.GetArrayLength()));
         Assert.Single(bodies.Select(x=>x[0].GetProperty("receiptId").GetGuid()).Distinct());
         await using var db=database.OpenContext();var receipt=Assert.Single(await db.Receipts.ToArrayAsync());
-        Assert.StartsWith("RC-",receipt.ReceiptNumber);Assert.Null(receipt.ObjectKey);
+        Assert.StartsWith("RC-",receipt.ReceiptNumber);
         await Expect(await payer.GetAsync("/api/billing/receipts/"+receipt.ReceiptId));
         await Expect(await payer.GetAsync("/api/billing/invoices/"+invoice.InvoiceId+"/receipts"));
         using var foreign=a.Client("bo");await Expect(await foreign.GetAsync("/api/billing/receipts/"+receipt.ReceiptId),HttpStatusCode.Forbidden);

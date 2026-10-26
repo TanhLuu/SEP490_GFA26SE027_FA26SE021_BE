@@ -63,7 +63,7 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
             x.Version, x.BlockedByCompanyId,
             db.Companies.Where(c => c.CompanyId == x.CompanyAId).Select(c => c.DisplayName).FirstOrDefault(),
             db.Companies.Where(c => c.CompanyId == x.CompanyBId).Select(c => c.DisplayName).FirstOrDefault(), null, null, null,
-            db.Messages.Where(m => m.DeletedAt == null && db.Conversations.Any(c => c.ConnectionId == x.ConnectionId && c.ConversationId == m.ConversationId))
+            db.Messages.Where(m => db.Conversations.Any(c => c.ConnectionId == x.ConnectionId && c.ConversationId == m.ConversationId))
                 .Select(m => (DateTimeOffset?)m.SentAt).Max());
     public Task<IntroductionView?> GetIntroductionViewAsync(Guid company, Guid id, CancellationToken ct) =>
         OwnIntroductions(company).Where(x => x.IntroductionId == id).Select(IntroductionProjection).SingleOrDefaultAsync(ct);
@@ -90,7 +90,7 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
                 (c.DisplayName.ToLower().Contains(term) || db.Industries.Any(i => i.CompanyId == c.CompanyId && i.IndustryName.ToLower().Contains(term)))));
         }
         var ordered = messaging
-            ? query.OrderByDescending(x => db.Messages.Where(m => m.DeletedAt == null && db.Conversations.Any(c => c.ConnectionId == x.ConnectionId && c.ConversationId == m.ConversationId))
+            ? query.OrderByDescending(x => db.Messages.Where(m => db.Conversations.Any(c => c.ConnectionId == x.ConnectionId && c.ConversationId == m.ConversationId))
                 .Select(m => (DateTimeOffset?)m.SentAt).Max() ?? x.ConnectedAt ?? x.RequestedAt).ThenBy(x => x.ConnectionId)
             : query.OrderByDescending(x => x.RequestedAt).ThenBy(x => x.ConnectionId);
         var result = await PageAsync(ordered.Select(ConnectionProjection), page, size, ct);

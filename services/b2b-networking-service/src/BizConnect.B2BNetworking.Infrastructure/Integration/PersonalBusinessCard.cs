@@ -4,27 +4,8 @@ using System.Net.Http.Json;
 using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Application.BusinessCards;
 using BizConnect.B2BNetworking.Domain;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 namespace BizConnect.B2BNetworking.Infrastructure.Integration;
-
-public sealed class BusinessCardShareTokens(IDataProtectionProvider provider) : IBusinessCardShareTokens
-{
-    private readonly IDataProtector protector = provider.CreateProtector("BizConnect.BusinessCard.Share.v1");
-    public string Protect(BusinessCard card) => "bc1." + protector.Protect($"{card.BusinessCardId:D}:{Convert.ToBase64String(card.QrTokenHash)}");
-    public BusinessCardShare? Read(string token)
-    {
-        if (token.Length > 2048 || !token.StartsWith("bc1.", StringComparison.Ordinal)) return null;
-        try
-        {
-            var parts = protector.Unprotect(token[4..]).Split(':');
-            if (parts.Length != 2 || !Guid.TryParseExact(parts[0], "D", out var id)) return null;
-            var hash = Convert.FromBase64String(parts[1]);
-            return hash.Length == 32 ? new(id, hash) : null;
-        }
-        catch (Exception e) when (e is CryptographicException or FormatException or ArgumentException) { return null; }
-    }
-}
 
 // Read the current user's IAM profile with their validated bearer, only at the configured IAM
 // authority. No caller-supplied account, name, company or URL is trusted as profile information.

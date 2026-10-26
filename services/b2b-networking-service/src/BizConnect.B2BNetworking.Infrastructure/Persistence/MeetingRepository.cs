@@ -5,7 +5,7 @@ using BizConnect.B2BNetworking.Application.Meetings;
 using Microsoft.EntityFrameworkCore;
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence;
 
-public sealed class MeetingRepository(B2BNetworkingDbContext db) : IMeetingRepository
+public sealed class MeetingRepository(B2BNetworkingDbContext db, ICompanyRepresentativeDirectory? representatives = null) : IMeetingRepository
 {
     public async Task<IReadOnlyList<Guid>> TenantContextsAsync(Guid connection, CancellationToken ct) =>
         await db.ConnectionContexts.AsNoTracking().Where(x => x.ConnectionId == connection && x.TenantId != null)
@@ -31,9 +31,19 @@ public sealed class MeetingRepository(B2BNetworkingDbContext db) : IMeetingRepos
         var participants = await db.MeetingParticipants.AsNoTracking().Where(x => x.MeetingId == id)
             .OrderBy(x => x.MeetingParticipantId).Select(x => new MeetingParticipantView(x.MeetingParticipantId, x.MeetingId,
                 x.CompanyId, x.AccountId, x.ResponseStatus, x.RespondedAt,
-                db.BusinessCards.Where(c => c.CompanyId == x.CompanyId && c.OwnerAccountId == x.AccountId && c.Status == "ACTIVE")
-                    .OrderByDescending(c => c.IssuedAt).Select(c => c.DisplayName).FirstOrDefault(),
+                null,
                 db.Companies.Where(c => c.CompanyId == x.CompanyId).Select(c => c.DisplayName).FirstOrDefault())).ToListAsync(ct);
+        if (representatives is not null)
+            foreach (var participantCompany in participants.Select(p => p.CompanyId).Distinct())
+            {
+                try
+                {
+                    var names = (await representatives.GetAsync(participantCompany, ct)).ToDictionary(p => p.AccountId, p => p.DisplayName);
+                    participants = participants.Select(p => p.CompanyId == participantCompany
+                        ? p with { AccountName = names.GetValueOrDefault(p.AccountId) } : p).ToList();
+                }
+                catch (RequestFailure e) when (e.Status == 503) { /* Preserve meeting access when the name authority is unavailable. */ }
+            }
         return new(meeting, participants);
     }
     public Task<PagedResult<MeetingView>> ListAsync(Guid company, string? status, DateTimeOffset? from, DateTimeOffset? to, int page, int size, CancellationToken ct)

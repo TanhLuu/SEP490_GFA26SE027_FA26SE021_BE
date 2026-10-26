@@ -27,7 +27,6 @@ INTERNAL_PATHS = {
     "/internal/ai/assistant/limits":"post",
     "/internal/ai/assistant/answer":"post", "/internal/ai/assistant/answer/stream":"post",
     "/internal/ai/engagement/analyze":"post",
-    "/internal/ai/engagement/risk/v2":"post",
 }
 
 ADMIN_PATHS = {

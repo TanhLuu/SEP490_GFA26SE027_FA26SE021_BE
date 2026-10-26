@@ -233,7 +233,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
             Guid id; await using (var db = database.Context())
             {
                 var cn = Assert.Single(await db.Conversations.ToListAsync()); id = cn.ConversationId;
-                db.Messages.Add(Message.Send(id, w.AccountA, w.A, "TEXT", "Generated private test text", null, 0, 10000, Now)); await db.SaveChangesAsync();
+                db.Messages.Add(Message.Send(id, w.AccountA, w.A, "TEXT", "Generated private test text", 0, 10000, Now)); await db.SaveChangesAsync();
             }
             using var allowed = await b.GetAsync($"{Root(w.B)}/conversations/{id}/messages"); Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
             var page = (await allowed.Content.ReadFromJsonAsync<PagedResult<Application.Messaging.MessageView>>())!; Assert.Single(page.Items);
@@ -247,7 +247,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
         // Message Receipt: Concurrent Delivered Read: Is Single Monotonic Row With Explicit Retry
         {
             await using var database = await fixture.DatabaseAsync(); var w = await Seed(database, true);
-            var conversation = Conversation.Open(w.Connection, w.A, Now); var message = Message.Send(conversation.ConversationId, w.AccountA, w.A, "TEXT", "Generated test text", null, 0, 10000, Now);
+            var conversation = Conversation.Open(w.Connection, w.A, Now); var message = Message.Send(conversation.ConversationId, w.AccountA, w.A, "TEXT", "Generated test text", 0, 10000, Now);
             await using (var db = database.Context()) { db.Conversations.Add(conversation); db.Messages.Add(message); await db.SaveChangesAsync(); }
             var gate = new SaveRaceGate(); var clock = new Clock(); await using var f = Factory(database, w, gate, clock); using var b = Client(f, w.B, w.AccountB);
             var path = $"{Root(w.B)}/conversations/{conversation.ConversationId}/messages/{message.MessageId}";
@@ -298,39 +298,14 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Postgres_QrHashJsonbAndTransactionalRollback_AreSafe()
+    public async Task Postgres_FixedCompanyQrJsonbAndTransactionalRollback_AreSafe()
     {
-        // Business Card: Bytea Unique And Token Lookup Revoked Expired And No Plaintext Persistence
+        // A company QR is deterministic and has no issued-card table to persist secrets in.
         {
-            await using var database = await fixture.DatabaseAsync(); var w = await Seed(database, true); var clock = new Clock();
-            await using var f = Factory(database, w, clock: clock); using var a = Client(f, w.A, w.AccountA); using var anonymous = f.CreateClient();
-            var card = await Ok<IssuedBusinessCardView>(a.PostAsJsonAsync(Root(w.A) + "/business-cards", new { displayName = "Verification owner", expiresAt = Now.AddHours(1) }), HttpStatusCode.Created);
-            var resolved = await Ok<BusinessCardQrView>(anonymous.PostAsJsonAsync("/api/b2b/business-cards/resolve", new { qrToken = card.QrToken }));
-            Assert.Equal(card.Card.BusinessCardId, resolved.BusinessCardId);
-            await using (var db = database.Context())
-            {
-                var stored = await db.BusinessCards.SingleAsync(); Assert.True(BusinessCardTokens.Hash(card.QrToken).SequenceEqual(stored.QrTokenHash));
-                Assert.DoesNotContain(await db.Outbox.ToListAsync(), x => x.Payload.Contains(card.QrToken));
-                Assert.DoesNotContain(await db.Inbox.ToListAsync(), x => x.Payload.Contains(card.QrToken));
-            }
-            // Actual hash bytes, duplicate write and sanitized Application mapping, followed by a fresh verification read.
-            await using (var duplicate = database.Context())
-            {
-                var uow = new BusinessCardUnitOfWork(duplicate);
-                var error = await Assert.ThrowsAsync<RequestFailure>(() => uow.ExecuteAsync(ct =>
-                {
-                    duplicate.BusinessCards.Add(BusinessCard.Issue(w.A, w.AccountA, "Duplicate", null, BusinessCardTokens.Hash(card.QrToken), Now, null)); return Task.FromResult(true);
-                }, default));
-                Assert.Equal(409, error.Status); Assert.Equal("BUSINESS_CARD_ISSUANCE_CONFLICT", error.Code);
-            }
-            clock.UtcNow = Now.AddHours(1);
-            using (var expired = await anonymous.PostAsJsonAsync("/api/b2b/business-cards/resolve", new { qrToken = card.QrToken })) Assert.Equal(HttpStatusCode.NotFound, expired.StatusCode);
-            clock.UtcNow = Now;
-            using (var revoked = await a.PostAsJsonAsync($"{Root(w.A)}/business-cards/{card.Card.BusinessCardId}/revoke", new { })) Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
-            using (var denied = await anonymous.PostAsJsonAsync("/api/b2b/business-cards/resolve", new { qrToken = card.QrToken })) Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
-            var columns = await PostgresCatalogTests.Query(database, "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='BusinessCard'");
-            Assert.DoesNotContain(columns, x => x[0] is "QrToken" or "PlaintextToken");
-            await using (var db = database.Context()) { Assert.Equal(1, await db.BusinessCards.CountAsync()); }
+            await using var database=await fixture.DatabaseAsync();
+            var columns=await PostgresCatalogTests.Query(database,"SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='BusinessCard'");
+            Assert.Empty(columns);
+            var company=Guid.NewGuid();Assert.Equal(company,CompanyCardQr.Read(CompanyCardQr.For(company)));
         }
         // Jsonb Timestamptz: Real Roundtrip And Meeting Card Outbox Atomicity
         {
@@ -367,13 +342,10 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
                     invitedParticipants = new[] { new { companyId = w.B, accountId = w.AccountB } }
                 });
                 Assert.Equal(HttpStatusCode.InternalServerError, meeting.StatusCode);
-                using var card = await a.PostAsJsonAsync(Root(w.A) + "/business-cards", new { displayName = "Verification owner" });
-                Assert.Equal(HttpStatusCode.InternalServerError, card.StatusCode);
             }
             await using (var db = database.Context())
             {
                 Assert.Empty(await db.Meetings.ToListAsync()); Assert.Empty(await db.MeetingParticipants.ToListAsync()); Assert.Empty(await db.MeetingHistories.ToListAsync());
-                Assert.Empty(await db.BusinessCards.ToListAsync());
                 Assert.Equal(1, await db.Outbox.CountAsync()); Assert.Equal(1, await db.Inbox.CountAsync()); Assert.Equal("PENDING", (await db.Outbox.SingleAsync()).Status);
             }
         }

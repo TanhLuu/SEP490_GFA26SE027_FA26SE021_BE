@@ -132,6 +132,10 @@ public sealed class FoundationFactory : WebApplicationFactory<Program>
                 services.RemoveAll<Application.Meetings.IMeetingParticipantVerifier>();
                 services.AddScoped<Application.Meetings.IMeetingParticipantVerifier, TestMeetingParticipantVerifier>();
             }
+            services.RemoveAll<Application.BusinessCards.IBusinessCardProfiles>();
+            services.AddScoped<Application.BusinessCards.IBusinessCardProfiles, TestCardProfiles>();
+            services.RemoveAll<Application.BusinessCards.IBusinessCardOwnerProfile>();
+            services.AddScoped<Application.BusinessCards.IBusinessCardOwnerProfile, TestCardOwnerProfile>();
             services.RemoveAll<Application.Messaging.IRealtimeMessagePublisher>();
             services.AddScoped<Application.Messaging.IRealtimeMessagePublisher, TestRealtimePublisher>();
 
@@ -252,15 +256,17 @@ public sealed class SqliteNeedModelCustomizer(ModelCustomizerDependencies depend
     public override void Customize(ModelBuilder modelBuilder, DbContext context)
     {
         base.Customize(modelBuilder, context);
+        // PostgreSQL owns the monotonic identity. SQLite is only a legacy HTTP test double;
+        // history-clear ordering/concurrency is verified against disposable PostgreSQL.
+        modelBuilder.Entity<Domain.Message>().Property(m => m.Sequence).ValueGeneratedNever();
         foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(x =>
             x.ClrType == typeof(Domain.MeasurementUnit) || x.ClrType == typeof(Domain.BusinessNeed) || x.ClrType == typeof(Domain.BusinessNeedScope) ||
             x.ClrType == typeof(Domain.SavedPost) || x.ClrType == typeof(Domain.BusinessIntroduction) ||
             x.ClrType == typeof(Domain.Connection) || x.ClrType == typeof(Domain.ConnectionContext) ||
             x.ClrType == typeof(Domain.ConnectionHistory) || x.ClrType == typeof(Domain.Conversation) ||
-            x.ClrType == typeof(Domain.Message) || x.ClrType == typeof(Domain.MessageReceipt) ||
+            x.ClrType == typeof(Domain.Message) || x.ClrType == typeof(Domain.MessageReceipt) || x.ClrType == typeof(Domain.ConversationHistoryClear) ||
             x.ClrType == typeof(Domain.Meeting) || x.ClrType == typeof(Domain.MeetingParticipant) ||
             x.ClrType == typeof(Domain.MeetingHistory) ||
-             x.ClrType == typeof(Domain.BusinessCard) ||
             x.ClrType == typeof(Domain.NeedRecommendationSet) ||
             x.ClrType == typeof(Domain.NeedRecommendationFeedback) || x.ClrType == typeof(Infrastructure.Persistence.AiCandidateSync)))
             foreach (var property in entity.GetProperties().Where(x =>
