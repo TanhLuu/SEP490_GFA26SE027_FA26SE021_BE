@@ -78,3 +78,28 @@ public enum PromotionDiscountType
     PERCENT,
     AMOUNT
 }
+
+/// <summary>Who opened a verification case: the owner asking to change verified details, or the platform asking for
+/// documents again.</summary>
+public enum VerificationCaseKind
+{
+    CHANGE_REQUEST,
+    REVERIFICATION
+}
+
+public enum VerificationCaseStatus
+{
+    AWAITING_OWNER,
+    SUBMITTED,
+    UNDER_REVIEW,
+    APPROVED,
+    REJECTED,
+    CANCELLED
+}
+
+/// <summary>REVERIFICATION only: NOTICE keeps the company active; SUSPEND stops its activity while the case is open.</summary>
+public enum VerificationSeverity
+{
+    NOTICE,
+    SUSPEND
+}

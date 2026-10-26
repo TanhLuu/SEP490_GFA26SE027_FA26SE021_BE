@@ -69,7 +69,7 @@ public sealed class TenantOperationsApiTests
         var support = await PostCreatedAsync<SupportRequestResponse>(
             tenantAdmin,
             $"/api/tenants/{setup.TenantId}/support-requests",
-            new CreateSupportRequest("TECHNICAL", "Need diagnostics", "Application is slow."));
+            new CreateSupportRequest("PLATFORM_TECHNICAL", "Need diagnostics", "Application is slow."));
         Assert.Empty(support.AccessGrants);
         var supportAccountId = Guid.NewGuid();
         var grant = await PostCreatedAsync<SupportAccessGrantResponse>(
@@ -102,7 +102,7 @@ public sealed class TenantOperationsApiTests
             admin, $"/api/admin/tenants/{setup.TenantId}/start-closing", new { })).Status);
         using var closingMutation = await tenantAdmin.PutAsJsonAsync(
             $"/api/tenants/{setup.TenantId}/profile",
-            new UpdateTenantProfileRequest("Blocked", null, null, null, null, null), JsonOptions);
+            new UpdateTenantProfileRequest("Blocked"), JsonOptions);
         Assert.Equal(HttpStatusCode.Conflict, closingMutation.StatusCode);
         var closingEntitlements = await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>(
             $"/api/tenants/{setup.TenantId}/entitlements", JsonOptions);
@@ -165,7 +165,8 @@ public sealed class TenantOperationsApiTests
         PlatformTenantWebApplicationFactory factory,
         HttpClient applicant,
         HttpClient admin,
-        bool featureEnabled = false)
+        bool featureEnabled = false,
+        bool withQuota = true)
     {
         var feature = await PostCreatedAsync<FeatureDefinitionResponse>(admin, "/api/admin/platform/features",
             new CreateFeatureDefinitionRequest("VOTING", "Voting", null, CatalogStatus.ACTIVE));
@@ -182,7 +183,7 @@ public sealed class TenantOperationsApiTests
                 BillingPeriod = BillingPeriod.MONTHLY,
                 EffectiveFrom = Now.AddDays(-1),
                 Features = featureEnabled ? [new CreatePlanVersionFeatureRequest(feature.FeatureId)] : [],
-                Quotas = [new CreatePlanVersionQuotaRequest(quota.QuotaId, 100m)]
+                Quotas = withQuota ? [new CreatePlanVersionQuotaRequest(quota.QuotaId, 100m)] : []
             });
         var approved = await EstablishedAssociationSeed.CreateAsync(factory, applicant, version.PlanVersionId, "Operations Association");
         await using (var paymentScope = factory.Services.CreateAsyncScope())

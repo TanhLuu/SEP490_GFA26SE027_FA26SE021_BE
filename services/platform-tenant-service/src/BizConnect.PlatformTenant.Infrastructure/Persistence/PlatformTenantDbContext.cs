@@ -49,6 +49,9 @@ public sealed class PlatformTenantDbContext(DbContextOptions<PlatformTenantDbCon
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
     public DbSet<TenantProfile> TenantProfiles => Set<TenantProfile>();
+    public DbSet<TenantChangeRequest> TenantChangeRequests => Set<TenantChangeRequest>();
+    public DbSet<TenantChangeAttachment> TenantChangeAttachments => Set<TenantChangeAttachment>();
+    public DbSet<TenantProfileChange> TenantProfileChanges => Set<TenantProfileChange>();
 
     public DbSet<TenantBranding> TenantBranding => Set<TenantBranding>();
     public DbSet<TenantLandingSettings> TenantLandingSettings => Set<TenantLandingSettings>();

@@ -49,7 +49,7 @@ public sealed class OperationalAccessTests
         Assert.Equal(HttpStatusCode.Conflict, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/feature-settings")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/settings")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await tenant.PutAsJsonAsync($"/api/tenants/{active.Tenant}/profile",
-            new UpdateTenantProfileRequest("Expired attempt", null, null, null, null, null), Json)).StatusCode);
+            new UpdateTenantProfileRequest("Expired attempt"), Json)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/subscriptions")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/support-requests/page")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await tenant.PostAsync($"/api/tenants/{active.Tenant}/exports", null)).StatusCode);

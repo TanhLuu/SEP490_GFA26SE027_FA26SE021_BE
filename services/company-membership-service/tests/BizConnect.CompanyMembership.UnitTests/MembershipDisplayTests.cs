@@ -17,7 +17,7 @@ public sealed class MembershipDisplayTests
         var store = new NameStore(); store.Rows.AddRange([company, unrelated, package]);
         var result = await new MembershipDisplayReader(store).MembersAsync(new([member, member], 2, 20, 42), default);
         Assert.Equal(2, result.Page); Assert.Equal(42, result.Total);
-        Assert.Equal(2, store.Queries.Count); // batch queries, not one query per row
+        Assert.Equal(3, store.Queries.Count); // batch queries (names, packages, reverification flags), not one query per row
         var first = result.Items[0]; Assert.Equal("Minh Phat", first.CompanyName); Assert.Equal("Annual partner", first.PackageName);
         var json = JsonSerializer.SerializeToElement(first, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         Assert.Equal(member.MembershipId, json.GetProperty("membershipId").GetGuid());

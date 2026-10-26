@@ -24,6 +24,8 @@ public static class InAppTopics
             [MembershipExpired] = ("Gói hội viên đã hết hạn", "company-membership-service"),
             // Platform-level (no tenant): the platform suspended or restored the company itself.
             ["COMPANY_STATUS_CHANGED"] = ("Trạng thái hoạt động của doanh nghiệp", "company-membership-service"),
+            // Platform-level: a verification case of the company needs the owner or was decided.
+            ["COMPANY_VERIFICATION_UPDATED"] = ("Xác minh hồ sơ doanh nghiệp", "company-membership-service"),
             [EventPublished] = ("Sự kiện mới của hiệp hội", "community-event-service"),
             ["VOTING_OPENED"] = ("Mời tham gia biểu quyết", "community-event-service"),
             ["VOTING_RESULTS_PUBLISHED"] = ("Đã công bố kết quả biểu quyết", "community-event-service"),

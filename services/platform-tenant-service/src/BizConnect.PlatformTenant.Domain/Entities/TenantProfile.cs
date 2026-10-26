@@ -84,4 +84,11 @@ public sealed class TenantProfile
         AddressText = ProfileValidation.Text(addressText, 500, nameof(AddressText));
         UpdatedAt = ProfileValidation.NextTimestamp(UpdatedAt, updatedAt);
     }
+
+    /// <summary>The description is the only value an association changes freely; the rest needs platform approval.</summary>
+    public void UpdateDescription(string? description, DateTimeOffset updatedAt)
+    {
+        Description = ProfileValidation.Text(description, 4000, nameof(Description), multiline: true);
+        UpdatedAt = ProfileValidation.NextTimestamp(UpdatedAt, updatedAt);
+    }
 }

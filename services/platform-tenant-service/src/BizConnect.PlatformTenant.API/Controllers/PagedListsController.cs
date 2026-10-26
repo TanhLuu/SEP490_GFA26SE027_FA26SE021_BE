@@ -40,6 +40,7 @@ public sealed class PagedListsController(IMediator mediator, ICurrentAccount acc
 
     [HttpGet("api/admin/support-requests/page")]
     [Authorize(Policy = AuthorizationPolicies.SuperAdminOnly)]
-    public async Task<ActionResult<PagedResponse<SupportRequestListItemResponse>>> AllSupport(CancellationToken ct, int page = 1, int pageSize = 20) =>
-        Ok(await mediator.Send(new CQRS.PagedLists.Queries.AllSupport.AllSupportQuery(null, page, pageSize), ct));
+    public async Task<ActionResult<PagedResponse<SupportRequestListItemResponse>>> AllSupport(CancellationToken ct, int page = 1, int pageSize = 20,
+        [FromQuery] SupportRequestFilter? filter = null) =>
+        Ok(await mediator.Send(new CQRS.PagedLists.Queries.AllSupport.AllSupportQuery(null, page, pageSize, filter), ct));
 }

@@ -40,7 +40,9 @@ public sealed class PersistenceWorkflows(DatabaseFixture f)
         await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(e with{Result="FAILURE"},default));
         var rejected=e with{EventId=Guid.NewGuid(),Action="Bearer private-token"};await Assert.ThrowsAsync<InsightsFailure>(()=>store.IngestAsync(rejected,default));
         var receipt=await db.Inbox.AsNoTracking().SingleAsync(x=>x.EventId==e.EventId);Assert.DoesNotContain("private-token",receipt.Payload);Assert.False(await db.Inbox.AnyAsync(x=>x.EventId==rejected.EventId));
-        Assert.Null((await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId)).Metadata);
+        var stored=await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.AuditEventId==e.EventId);
+        Assert.Equal(e.ActorId,stored.ActorId);Assert.Equal(e.ResourceId,stored.ResourceId);
+        Assert.Equal(e.Action,stored.Action);Assert.Equal(e.Result,stored.Result);
     }
     [Fact] public async Task Snapshots_RejectWrongOwnerAndCompareObservedPeriodsWithoutSummingGauges()
     {

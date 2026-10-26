@@ -33,7 +33,8 @@ public sealed class BusinessRulesTests
         Assert.Equal(400, Assert.Throws<BusinessException>(() => Rules.Version(3, null)).Status);
         Assert.Equal(409, Assert.Throws<BusinessException>(() => Rules.Version(3, 2)).Status);
         var ownerFields = typeof(ProfileInput).GetProperties().Select(x => x.Name).ToArray();
-        foreach (var field in new[] { "TaxId", "LegalName", "Status", "VerifiedAt", "CreatedAt", "UpdatedAt", "CompanyId" })
+        foreach (var field in new[] { "TaxId", "LegalName", "DisplayName", "Email", "Phone", "Address", "FoundedDate",
+            "Status", "VerifiedAt", "CreatedAt", "UpdatedAt", "CompanyId" })
             Assert.DoesNotContain(field, ownerFields);
     }
 }

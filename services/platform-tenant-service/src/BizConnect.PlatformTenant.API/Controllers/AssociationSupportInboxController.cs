@@ -6,8 +6,11 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [ApiController, Route("api/tenants/{tenantId:guid}/support-inbox")]
 [Authorize(Policy = AuthorizationPolicies.TenantScopedOperator)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AssociationSupportInboxController(AssociationSupportService service) : ControllerBase
+public sealed class AssociationSupportInboxController(AssociationSupportService service, SupportRoutingService routing) : ControllerBase
 {
+    [HttpGet("{requestId:guid}/context")]
+    public async Task<SupportHandlerContext> Context(Guid tenantId, Guid requestId, CancellationToken ct) =>
+        await routing.HandlerContextAsync(await service.GetAsync(tenantId, requestId, ct), ct);
     [HttpGet] public Task<BizConnect.PlatformTenant.Application.AssociationRegistrations.PagedResponse<BizConnect.PlatformTenant.Application.Abstractions.SupportRequestListItemResponse>> List(Guid tenantId, CancellationToken ct, int page=1, int pageSize=20) => service.ListAsync(tenantId,page,pageSize,ct);
     [HttpGet("{requestId:guid}")] public Task<SupportRequestResponse> Get(Guid tenantId, Guid requestId, CancellationToken ct) => service.GetAsync(tenantId,requestId,ct);
     [HttpGet("{requestId:guid}/messages")] public Task<SupportMessagePage> Messages(Guid tenantId, Guid requestId, CancellationToken ct, int page=1, int pageSize=20) => service.MessagesAsync(tenantId,requestId,page,pageSize,ct);

@@ -19,7 +19,6 @@ public static class ReportingModel
         auditEvent.Property(x => x.Result).HasColumnName("result").HasMaxLength(200).IsRequired();
         auditEvent.Property(x => x.IpAddress).HasColumnName("ip_address").HasMaxLength(200);
         auditEvent.Property(x => x.CorrelationId).HasColumnName("correlation_id");
-        auditEvent.Property(x => x.Metadata).HasColumnName("metadata").HasColumnType("jsonb");
         auditEvent.Property(x => x.OccurredAt).HasColumnName("occurred_at");
         auditEvent.Property(x => x.IngestedAt).HasColumnName("ingested_at");
         var metricDefinition = m.Entity<MetricDefinition>();

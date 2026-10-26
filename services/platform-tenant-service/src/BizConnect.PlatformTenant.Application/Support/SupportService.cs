@@ -8,12 +8,13 @@ public sealed class SupportService(
     ISupportRepository repository,
     ITenantAccessAuthorizer accessAuthorizer,
     ICurrentAccount currentAccount,
-    TimeProvider timeProvider, ISupportConversationRepository conversation) : ISupportService, ISupportAccessService
+    TimeProvider timeProvider, ISupportConversationRepository conversation, SupportRoutingService routing) : ISupportService, ISupportAccessService
 {
-    public Task<SupportRequestResponse> CreateAsync(Guid tenantId, CreateSupportRequest request, CancellationToken cancellationToken)
+    public async Task<SupportRequestResponse> CreateAsync(Guid tenantId, CreateSupportRequest request, CancellationToken cancellationToken)
     {
         accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.SupportCreate);
-        return repository.CreateAsync(tenantId, GetAccountId(), request, timeProvider.GetUtcNow(), cancellationToken);
+        request = await routing.ValidateTenantAsync(tenantId, request, cancellationToken);
+        return await repository.CreateAsync(tenantId, GetAccountId(), request, timeProvider.GetUtcNow(), cancellationToken);
     }
 
     public async Task<SupportRequestResponse> GetTenantRequestAsync(Guid tenantId, Guid requestId, CancellationToken cancellationToken)

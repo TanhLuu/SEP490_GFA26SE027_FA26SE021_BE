@@ -98,20 +98,31 @@ public sealed class CompanyProfileService(ICompanyStore store, IBusinessActor ac
             !(input.ShowEmail == true && string.IsNullOrWhiteSpace(company.Email)) &&
             !(input.ShowPhone == true && string.IsNullOrWhiteSpace(company.Phone)) &&
             !(input.ShowAddress == true && string.IsNullOrWhiteSpace(company.Address)), 400, "PUBLIC_PROFILE_FIELD_EMPTY");
+        var before = PublicSettings(company);
         company.PublicShowDescription = input.ShowDescription!.Value;
         company.PublicShowFoundedDate = input.ShowFoundedDate!.Value;
         company.PublicShowEmail = input.ShowEmail!.Value;
         company.PublicShowPhone = input.ShowPhone!.Value;
         company.PublicShowAddress = input.ShowAddress!.Value;
         company.PublicShowRepresentative = input.ShowRepresentative;
+        ProfileHistory.Record(store, id, "PUBLIC_SETTINGS", before, PublicSettings(company), "OWNER_EDIT", null, actor.AccountId, clock.GetUtcNow());
         return company;
     }, ct);
+    /// <summary>Which public fields are shown, as one comparable history value.</summary>
+    private static string PublicSettings(Company c) => string.Join(",", new[] { c.PublicShowDescription ? "DESCRIPTION" : null,
+        c.PublicShowFoundedDate ? "FOUNDED_DATE" : null, c.PublicShowEmail ? "EMAIL" : null, c.PublicShowPhone ? "PHONE" : null,
+        c.PublicShowAddress ? "ADDRESS" : null, c.PublicShowRepresentative ? "REPRESENTATIVE" : null }.Where(x => x is not null));
     public Task<Company> UpdateAsync(Guid id, ProfileInput input, CancellationToken ct) => WriteAsync(id, input.Version, async () =>
     {
         var company = Found(await store.FindAsync<Company>(x => x.CompanyId == id, ct));
-        // TaxId and LegalName deliberately have no owner request fields: re-verification is not defined.
-        CompanyProfileRules.Validate(input, clock);
-        RegistrationService.Apply(company, input);
+        // Identity and contact values change only through a verification case the platform approves.
+        CompanyProfileRules.ValidateFree(input.Description, input.LogoObjectKey);
+        var description = input.Description!.Trim();
+        var logo = string.IsNullOrWhiteSpace(input.LogoObjectKey) ? null : input.LogoObjectKey.Trim();
+        var now = clock.GetUtcNow();
+        ProfileHistory.Record(store, id, "DESCRIPTION", company.Description, description, "OWNER_EDIT", null, actor.AccountId, now);
+        ProfileHistory.Record(store, id, "LOGO", company.LogoObjectKey, logo, "OWNER_EDIT", null, actor.AccountId, now);
+        company.Description = description; company.LogoObjectKey = logo;
         return company;
     }, ct);
     public Task<CompanyIndustry> IndustryAsync(Guid companyId, Guid industryId, VersionCommand input, CancellationToken ct) =>
@@ -120,11 +131,21 @@ public sealed class CompanyProfileService(ICompanyStore store, IBusinessActor ac
             var industry = Found(await store.FindAsync<Industry>(x => x.IndustryId == industryId, ct));
             var row = await store.FindAsync<CompanyIndustry>(x => x.CompanyId == companyId && x.IndustryId == industryId, ct);
             Rules.Require(row is not null || industry.Status == ActiveStatus.ACTIVE, 409, "INDUSTRY_NOT_ACTIVE");
-            if (row is null) { row = new CompanyIndustry { CompanyId = companyId, IndustryId = industryId }; store.Add(row); }
+            if (row is null)
+            {
+                row = new CompanyIndustry { CompanyId = companyId, IndustryId = industryId }; store.Add(row);
+                ProfileHistory.Record(store, companyId, "INDUSTRY", null, industry.Name, "OWNER_EDIT", null, actor.AccountId, clock.GetUtcNow());
+            }
             return row;
         }, ct, industryCatalog: true);
     public Task<bool> UnassignIndustryAsync(Guid companyId, Guid industryId, VersionCommand input, CancellationToken ct) =>
-        WriteAsync(companyId, input.Version, async () => { store.Remove(Found(await store.FindAsync<CompanyIndustry>(x => x.CompanyId == companyId && x.IndustryId == industryId, ct))); return true; }, ct);
+        WriteAsync(companyId, input.Version, async () =>
+        {
+            store.Remove(Found(await store.FindAsync<CompanyIndustry>(x => x.CompanyId == companyId && x.IndustryId == industryId, ct)));
+            var industry = await store.FindAsync<Industry>(x => x.IndustryId == industryId, ct);
+            ProfileHistory.Record(store, companyId, "INDUSTRY", industry?.Name ?? industryId.ToString(), null, "OWNER_EDIT", null, actor.AccountId, clock.GetUtcNow());
+            return true;
+        }, ct);
     public async Task<IReadOnlyList<Industry>> IndustriesAsync(string? search, int page, int pageSize, CancellationToken ct)
     {
         await actor.ApplicantAsync(ct); Rules.Page(page, pageSize);

@@ -20,12 +20,8 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext,
 
     public async Task<TenantProfile> UpdateProfileAsync(
         Guid tenantId,
-        string displayName,
-        string? shortName,
         string? description,
-        string? contactEmail,
-        string? contactPhone,
-        string? addressText,
+        Guid actorId,
         DateTimeOffset updatedAt,
         DateTimeOffset? expectedUpdatedAt,
         CancellationToken cancellationToken)
@@ -36,14 +32,10 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext,
             ?? throw new NotFoundException($"TenantProfile for Tenant '{tenantId}' was not found.");
         if (expectedUpdatedAt is null || profile.UpdatedAt != expectedUpdatedAt.Value.ToUniversalTime())
             throw new ConflictException("Tenant profile changed; reload before saving.");
-        profile.Update(
-            displayName,
-            shortName,
-            description,
-            contactEmail,
-            contactPhone,
-            addressText,
-            updatedAt);
+        // Identity and contact values change only through a platform-approved change request.
+        var before = profile.Description;
+        profile.UpdateDescription(description, updatedAt);
+        Record(tenantId, "DESCRIPTION", before, profile.Description, actorId, updatedAt);
         await SaveAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return profile;
@@ -63,6 +55,7 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext,
         string? faviconObjectKey,
         string? primaryColor,
         string? secondaryColor,
+        Guid actorId,
         DateTimeOffset updatedAt,
         DateTimeOffset? expectedUpdatedAt,
         CancellationToken cancellationToken)
@@ -70,6 +63,7 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext,
         await using var transaction = await BeginWriteAsync(tenantId, cancellationToken);
         var tenant = await GetTenantAsync(tenantId, tracking: true, requireActive: true, cancellationToken);
         var branding = tenant.Branding;
+        var before = (branding?.LogoObjectKey, branding?.FaviconObjectKey, branding?.PrimaryColor, branding?.SecondaryColor);
         if (expectedUpdatedAt is null || (branding is null ? expectedUpdatedAt != DateTimeOffset.MinValue : branding.UpdatedAt != expectedUpdatedAt.Value.ToUniversalTime()))
             throw new ConflictException("Tenant branding changed; reload before saving.");
         if (branding is null)
@@ -93,9 +87,21 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext,
                 updatedAt);
         }
 
+        // Branding is free to change but every change is recorded.
+        Record(tenantId, "LOGO", before.Item1, branding.LogoObjectKey, actorId, updatedAt);
+        Record(tenantId, "FAVICON", before.Item2, branding.FaviconObjectKey, actorId, updatedAt);
+        Record(tenantId, "PRIMARY_COLOR", before.Item3, branding.PrimaryColor, actorId, updatedAt);
+        Record(tenantId, "SECONDARY_COLOR", before.Item4, branding.SecondaryColor, actorId, updatedAt);
         await SaveAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return branding;
+    }
+
+    private void Record(Guid tenantId, string field, string? oldValue, string? newValue, Guid actorId, DateTimeOffset at)
+    {
+        if (oldValue == newValue) return;
+        dbContext.TenantProfileChanges.Add(new TenantProfileChange { ChangeId = Guid.NewGuid(), TenantId = tenantId, Field = field,
+            OldValue = oldValue, NewValue = newValue, Source = "TENANT_EDIT", ChangedByAccountId = actorId, ChangedAt = at });
     }
 
     private async Task<Tenant> GetTenantAsync(

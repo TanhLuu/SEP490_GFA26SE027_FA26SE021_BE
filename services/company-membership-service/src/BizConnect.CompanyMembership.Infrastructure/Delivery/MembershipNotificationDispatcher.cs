@@ -100,10 +100,46 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
             "COMPANY", company.CompanyId, recipients), ct);
     }
 
+    private sealed record VerificationFact(Guid CaseId, Guid CompanyId, string Kind, string Action, string? Reason, DateTimeOffset? DueAt);
+
+    /// <summary>A verification case needs the owner or was decided: told to the company's approved owners (platform-level).</summary>
+    private async Task DeliverVerificationAsync(OutboxMessage message, CancellationToken ct)
+    {
+        var fact = JsonSerializer.Deserialize<VerificationFact>(message.Payload, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        if (fact is null || fact.CaseId == Guid.Empty || fact.CompanyId == Guid.Empty) throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+        var company = await db.Companies.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == fact.CompanyId, ct)
+            ?? throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+        var change = fact.Kind == nameof(VerificationCaseKind.CHANGE_REQUEST);
+        var due = fact.DueAt is { } at ? $" Hạn nộp: {MembershipNotifications.Display(at)}." : "";
+        var (title, body) = fact.Action switch
+        {
+            "REQUESTED" => ("Yêu cầu xác minh lại hồ sơ doanh nghiệp",
+                $"Quản trị nền tảng yêu cầu {company.DisplayName} nộp lại giấy tờ để xác minh.{due}"),
+            "MORE_INFO" => ("Hồ sơ cần bổ sung",
+                $"Quản trị nền tảng yêu cầu bổ sung {(change ? "yêu cầu thay đổi thông tin" : "hồ sơ xác minh lại")} của {company.DisplayName}.{(change ? "" : due)}"),
+            "DUE_SOON" => ("Sắp hết hạn nộp hồ sơ xác minh", $"Hồ sơ xác minh lại của {company.DisplayName} chưa được nộp.{due}"),
+            "APPROVED" => (change ? "Yêu cầu thay đổi thông tin đã được duyệt" : "Hồ sơ xác minh lại đã được chấp nhận",
+                change ? $"Thông tin mới của {company.DisplayName} đã được cập nhật." : $"Hồ sơ xác minh lại của {company.DisplayName} đã được chấp nhận."),
+            "REJECTED" => (change ? "Yêu cầu thay đổi thông tin không được duyệt" : "Hồ sơ xác minh lại không được chấp nhận",
+                $"Quản trị nền tảng đã từ chối {(change ? "yêu cầu thay đổi thông tin" : "hồ sơ xác minh lại")} của {company.DisplayName}."),
+            "CANCELLED" => ("Yêu cầu xác minh lại đã được rút", $"Quản trị nền tảng đã rút yêu cầu xác minh lại đối với {company.DisplayName}."),
+            _ => throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT")
+        };
+        if (!string.IsNullOrWhiteSpace(fact.Reason) && fact.Action is not "DUE_SOON") body += $" Nội dung: {Clip(fact.Reason, 500)}";
+        body = Clip(new string(body.Select(c => char.IsControl(c) && c != '\n' ? ' ' : c).ToArray()), 1999);
+        var recipients = await db.BusinessRegistrations.AsNoTracking()
+            .Where(x => x.CompanyId == company.CompanyId && x.Status == BusinessRegistrationStatus.APPROVED)
+            .Select(x => x.ApplicantAccountId).Distinct().ToArrayAsync(ct);
+        if (recipients.Length == 0) return;
+        await sender.SendInAppAsync(new InAppNotice(message.EventId, "COMPANY_VERIFICATION_UPDATED", null, title, body,
+            "COMPANY_VERIFICATION", fact.CaseId, recipients), ct);
+    }
+
     private async Task DeliverAsync(OutboxMessage message, CancellationToken ct)
     {
         if (message.PayloadVersion != 1) throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
         if (message.EventType == MembershipNotifications.CompanyStatusChanged) { await DeliverCompanyStatusAsync(message, ct); return; }
+        if (message.EventType == MembershipNotifications.VerificationUpdated) { await DeliverVerificationAsync(message, ct); return; }
         var fact = JsonSerializer.Deserialize<Fact>(message.Payload, new JsonSerializerOptions(JsonSerializerDefaults.Web))
             ?? throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
         if (fact.TenantId == Guid.Empty || fact.CompanyId == Guid.Empty) throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
@@ -216,6 +252,33 @@ public sealed class MembershipRenewalReminderScanner(CompanyMembershipDbContext 
     }
 }
 
+/// <summary>Reminds owners of a reverification still not submitted three days before its due date (once per due date).</summary>
+public sealed class VerificationDueScanner(CompanyMembershipDbContext db, TimeProvider clock)
+{
+    public static readonly TimeSpan Ahead = TimeSpan.FromDays(3);
+
+    public async Task<int> ScanAsync(CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var horizon = now + Ahead;
+        var due = await db.CompanyVerificationCases.AsNoTracking()
+            .Where(x => x.Kind == VerificationCaseKind.REVERIFICATION && x.Status == VerificationCaseStatus.AWAITING_OWNER
+                && x.DueAt != null && x.DueAt > now && x.DueAt <= horizon)
+            .OrderBy(x => x.DueAt).Take(500).ToListAsync(ct);
+        var queued = 0;
+        foreach (var item in due)
+        {
+            var fact = MembershipNotifications.Verification(item, "DUE_SOON", now, $"verification-due:{item.CaseId:D}:{item.DueAt!.Value.UtcTicks}");
+            queued += await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO public."OutboxMessage" (event_id, event_type, aggregate_type, aggregate_id, payload_version, payload, occurred_at, status, retry_count)
+                    VALUES ({fact.EventId}, {fact.EventType}, {fact.AggregateType}, {fact.AggregateId}, 1, CAST({fact.Payload} AS jsonb), {now}, 'PENDING', 0)
+                    ON CONFLICT (event_id) DO NOTHING
+                    """, ct);
+        }
+        return queued;
+    }
+}
+
 public sealed class MembershipNotificationWorker(IServiceScopeFactory scopes, IConfiguration configuration, TenantWorkScopes tenants,
     ILogger<MembershipNotificationWorker> logger) : BackgroundService
 {
@@ -237,6 +300,9 @@ public sealed class MembershipNotificationWorker(IServiceScopeFactory scopes, IC
                         await using var scanScope = scopes.CreateAsyncScope();
                         await scanScope.ServiceProvider.GetRequiredService<MembershipRenewalReminderScanner>().ScanAsync(stoppingToken);
                     }, () => logger.LogWarning("Renewal reminder scan failed for one association; the next scan retries."), stoppingToken);
+                    // Verification cases are platform-wide (public schema): one scan, not one per association.
+                    await using (var verificationScope = scopes.CreateAsyncScope())
+                        await verificationScope.ServiceProvider.GetRequiredService<VerificationDueScanner>().ScanAsync(stoppingToken);
                     lastScan = DateTimeOffset.UtcNow;
                 }
                 for (var i = 0; i < 20; i++)

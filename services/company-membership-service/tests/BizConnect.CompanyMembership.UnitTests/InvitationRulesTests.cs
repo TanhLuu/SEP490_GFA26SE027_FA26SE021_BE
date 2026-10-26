@@ -22,6 +22,7 @@ public sealed class InvitationRulesTests
         Assert.Equal(MembershipInvitationStatus.EXPIRED, InvitationRules.EffectiveStatus(invitation, now));
         foreach (var terminal in Enum.GetValues<MembershipInvitationStatus>().Where(x => x != MembershipInvitationStatus.PENDING))
         { invitation.Status = terminal; Assert.Equal(terminal, InvitationRules.EffectiveStatus(invitation, now)); }
+        Assert.Empty(typeof(InvitationCommand).GetProperties());
         Assert.DoesNotContain("InvitationId", typeof(ApplicationCreateInput).GetProperties().Select(x => x.Name));
         foreach (var forbidden in new[] { "InvitationId", "Status", "InvitedByAccountId", "RespondedByAccountId", "RespondedAt" })
             Assert.DoesNotContain(forbidden, typeof(InvitationCreateInput).GetProperties().Select(x => x.Name));

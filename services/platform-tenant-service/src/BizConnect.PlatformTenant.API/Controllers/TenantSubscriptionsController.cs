@@ -63,6 +63,10 @@ public sealed class TenantSubscriptionsController(IMediator mediator) : Controll
 [Authorize(Policy = AuthorizationPolicies.SuperAdminOnly)]
 public sealed class AdminSubscriptionsController(IMediator mediator) : ControllerBase
 {
+    [HttpGet("{subscriptionId:guid}")]
+    public async Task<ActionResult<SubscriptionResponse>> GetById(Guid tenantId, Guid subscriptionId, CancellationToken ct) =>
+        Ok(await mediator.Send(new CQRS.TenantSubscriptions.Queries.GetById.GetByIdQuery(tenantId, subscriptionId), ct));
+
     [HttpGet]
     public async Task<ActionResult<PagedResponse<SubscriptionResponse>>> GetAll(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20) =>
         Ok(await mediator.Send(new CQRS.AdminSubscriptions.Queries.GetAll.GetAllQuery(tenantId, page, pageSize), ct));

@@ -7,4 +7,4 @@ namespace BizConnect.PlatformTenant.Application.Features.PagedLists.Queries.AllS
 public sealed record AllSupportQuery(
     Guid? TenantId,
     int Page,
-    int PageSize) : IQuery<PagedResponse<SupportRequestListItemResponse>>;
+    int PageSize, SupportRequestFilter? Filter = null) : IQuery<PagedResponse<SupportRequestListItemResponse>>;

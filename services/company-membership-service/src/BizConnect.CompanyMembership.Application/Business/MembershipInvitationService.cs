@@ -8,7 +8,10 @@ public sealed class InvitationCreateInput
     public Guid CompanyId { get; init; }
     public DateTimeOffset? ExpiresAt { get; init; }
 }
-// No status, actor, version or other caller-controlled system field exists for invitation responses.
+/// No status, actor, version or other caller-controlled system field exists for invitation responses.
+// Intentionally empty, not dead code: binding the (optional) body to it with strict JSON rejects any field a caller
+// tries to set, such as respondedByAccountId or status (mass assignment).
+public sealed class InvitationCommand { }
 public sealed record MembershipInvitationView(MembershipInvitation Invitation, MembershipInvitationStatus EffectiveStatus,
     string? CompanyName = null);
 public sealed record InvitationAcceptanceView(MembershipInvitationView Invitation, MembershipApplicationView Application);

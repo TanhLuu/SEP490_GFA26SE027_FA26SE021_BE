@@ -9,7 +9,7 @@ namespace BizConnect.PlatformTenant.IntegrationTests;
 public sealed class SupportWorkflowDomainTests
 {
     private static readonly DateTimeOffset Now = new(2026,10,15,0,0,0,TimeSpan.Zero);
-    private static SupportRequest Ticket() => SupportRequest.Create(Guid.NewGuid(),Guid.NewGuid(),"TECHNICAL","Không mở được chức năng","Các bước tái hiện",Now);
+    private static SupportRequest Ticket() => SupportRequest.Create(Guid.NewGuid(),Guid.NewGuid(),"PLATFORM_TECHNICAL","Không mở được chức năng","Các bước tái hiện",Now);
     private static SupportRequest Resolved() { var request=Ticket();request.Start();request.Resolve(Now,"Đã khắc phục cấu hình và kiểm tra lại.");return request; }
     [Fact] public void Resolution_requires_acceptance_and_result()
     {

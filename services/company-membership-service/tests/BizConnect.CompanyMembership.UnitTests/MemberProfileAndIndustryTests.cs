@@ -85,7 +85,7 @@ public sealed class MemberProfileAndIndustryTests
         var profiles = new CompanyProfileService(store, actor, TimeProvider.System);
         Assert.Equal("Hồ sơ sai sự thật", (await profiles.GetAsync(company.CompanyId, default)).Company.StatusReason);
         Assert.Equal("COMPANY_NOT_ACTIVE", (await Assert.ThrowsAsync<BusinessException>(() => profiles.UpdateAsync(company.CompanyId,
-            new ProfileInput { DisplayName = "Tên mới", Version = 0 }, default))).Code);
+            new ProfileInput { Description = "Mô tả mới của doanh nghiệp", Version = 0 }, default))).Code);
         company.Status = CompanyStatus.DEACTIVATED;
         Assert.Equal("COMPANY_NOT_ACTIVE", (await Assert.ThrowsAsync<BusinessException>(() => profiles.GetAsync(company.CompanyId, default))).Code);
     }

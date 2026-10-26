@@ -27,15 +27,16 @@ public sealed class CompanyProfileTests(PostgreSqlFixture fixture)
         await using var api = new BusinessApi(database);
         var owner = api.Iam.Add(Guid.NewGuid(), role: "BUSINESS_OWNER", companyId: company.CompanyId);
         var path = "/api/companies/" + company.CompanyId;
-        var updated = await api.SendAsync(HttpMethod.Put, path, new { version = 0, displayName = "Updated profile", description = new string('c', 100), email = "private@example.test", phone = "0901234567", address = "Company address", foundedDate = "2019-01-01" }, owner, HttpStatusCode.OK);
+        var updated = await api.SendAsync(HttpMethod.Put, path, new { version = 0, description = new string('c', 100) }, owner, HttpStatusCode.OK);
         Assert.Contains(new string('c', 100), updated);
-        await api.SendAsync(HttpMethod.Put, path, new { email = "business@example.test", phone = "0901234567", address = "Registered address", foundedDate = "2019-01-01", description = "Business introduction", version = 0, displayName = "Stale" }, owner, HttpStatusCode.Conflict);
-        foreach (var blocked in new[] { "taxId", "legalName", "status", "verifiedAt" })
+        await api.SendAsync(HttpMethod.Put, path, new { description = "Business introduction", version = 0 }, owner, HttpStatusCode.Conflict);
+        // Verified values change only through a verification case: the profile endpoint rejects them like system fields.
+        foreach (var blocked in new[] { "taxId", "legalName", "displayName", "email", "phone", "address", "foundedDate", "status", "verifiedAt" })
         {
-            var input = new Dictionary<string, object?> { ["version"] = 1, ["displayName"] = "Spoof", [blocked] = "evil" };
+            var input = new Dictionary<string, object?> { ["version"] = 1, ["description"] = "Spoof description", [blocked] = "evil" };
             await api.SendAsync(HttpMethod.Put, path, input, owner, HttpStatusCode.BadRequest);
         }
-        await api.SendAsync(HttpMethod.Put, "/api/companies/" + other.CompanyId, new { email = "business@example.test", phone = "0901234567", address = "Registered address", foundedDate = "2019-01-01", description = "Business introduction", version = 0, displayName = "Steal" }, owner, HttpStatusCode.Forbidden);
+        await api.SendAsync(HttpMethod.Put, "/api/companies/" + other.CompanyId, new { description = "Business introduction", version = 0 }, owner, HttpStatusCode.Forbidden);
         await api.SendAsync(HttpMethod.Put, path + "/industries/" + Guid.NewGuid(), new { version = await Version(api, path, owner) }, owner, HttpStatusCode.NotFound);
         await api.SendAsync(HttpMethod.Put, path + "/industries/" + industry.IndustryId, new { version = await Version(api, path, owner) }, owner, HttpStatusCode.OK);
         Assert.Single((await api.GetAsync<OwnerProfile>(path, owner)).Industries);
@@ -45,9 +46,10 @@ public sealed class CompanyProfileTests(PostgreSqlFixture fixture)
         await api.SendAsync(HttpMethod.Delete, path + "/industries/" + industry.IndustryId, new { version = await Version(api, path, owner) }, owner, HttpStatusCode.NoContent);
         var final = await api.GetAsync<OwnerProfile>(path, owner);
         Assert.Equal("owner-tax", final.Company.TaxId); Assert.Equal("Immutable legal", final.Company.LegalName);
-        Assert.Equal("Updated profile", final.Company.DisplayName);
+        // Only the free values changed; the display name and contacts change only through an approved verification case.
+        Assert.Equal("Original", final.Company.DisplayName); Assert.Equal(new string('c', 100), final.Company.Description);
         Assert.Empty(final.Industries);
-        Assert.Equal("private@example.test", final.Company.Email); Assert.Equal("0901234567", final.Company.Phone); Assert.Equal("Company address", final.Company.Address);
+        Assert.Null(final.Company.Email); Assert.Null(final.Company.Phone); Assert.Null(final.Company.Address);
         await using var verify = database.OpenContext();
         Assert.Empty(await verify.Memberships.ToArrayAsync()); Assert.Empty(await verify.OutboxMessages.ToArrayAsync());
         Assert.Equal("Fixture industry", (await verify.Industries.SingleAsync()).Name);

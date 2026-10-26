@@ -102,6 +102,8 @@ public static class DependencyInjection
         services.AddScoped<BizConnect.PlatformTenant.Application.Support.IAssociationSupportInbox, AssociationSupportInbox>();
         services.AddScoped<ITenantActivationRepository, TenantActivationRepository>();
         services.AddScoped<ITenantWorkspaceRepository, TenantWorkspaceRepository>();
+        services.AddScoped<ITenantChangeRequestRepository, TenantChangeRequestRepository>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.Tenants.TenantChangeRequestService>();
         services.AddScoped<BizConnect.PlatformTenant.Application.TenantSites.ITenantSiteStore, TenantSiteStore>();
         services.AddSingleton<BizConnect.PlatformTenant.Application.TenantSites.ITenantSiteSettings, ConfiguredTenantSiteSettings>();
         services.AddScoped<ITenantOperationalGate, TenantOperationalGate>();

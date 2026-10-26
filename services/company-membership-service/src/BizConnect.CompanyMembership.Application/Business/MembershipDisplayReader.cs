@@ -3,7 +3,9 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Business;
 
-public sealed record MembershipSummary([property: JsonIgnore] Membership Record, string? CompanyName, string? PackageName = null)
+/// <summary>UnderReverification: the platform asked the company for documents again (no reason or documents are exposed).</summary>
+public sealed record MembershipSummary([property: JsonIgnore] Membership Record, string? CompanyName, string? PackageName = null,
+    bool UnderReverification = false)
 {
     public Guid MembershipId => Record.MembershipId;
     public Guid TenantId => Record.TenantId;
@@ -52,10 +54,16 @@ public sealed class MembershipDisplayReader(ICompanyStore store)
     }
     public async Task<MembershipPage<MembershipSummary>> MembersAsync(MembershipPage<Membership> page, CancellationToken ct)
     {
-        var names = await NamesAsync(page.Items.Select(x => x.CompanyId).Distinct().ToArray(),
+        var companies = page.Items.Select(x => x.CompanyId).Distinct().ToArray();
+        var names = await NamesAsync(companies,
             page.Items.Where(x => x.PackageId.HasValue).Select(x => x.PackageId!.Value).Distinct().ToArray(), ct);
+        var reverifying = companies.Length == 0 ? [] : (await store.ListAsync<CompanyVerificationCase>(x => companies.Contains(x.CompanyId)
+                && x.Kind == VerificationCaseKind.REVERIFICATION && (x.Status == VerificationCaseStatus.AWAITING_OWNER
+                    || x.Status == VerificationCaseStatus.SUBMITTED || x.Status == VerificationCaseStatus.UNDER_REVIEW), ct))
+            .Select(x => x.CompanyId).ToHashSet();
         return new(page.Items.Select(x => new MembershipSummary(x, names.Companies.GetValueOrDefault(x.CompanyId),
-            x.PackageId is { } id ? names.Packages.GetValueOrDefault(id) : null)).ToArray(), page.Page, page.PageSize, page.Total);
+            x.PackageId is { } id ? names.Packages.GetValueOrDefault(id) : null, reverifying.Contains(x.CompanyId))).ToArray(),
+            page.Page, page.PageSize, page.Total);
     }
     public async Task<MembershipSummary> MemberAsync(Membership member, CancellationToken ct) =>
         (await MembersAsync(new([member], 1, 1, 1), ct)).Items[0];

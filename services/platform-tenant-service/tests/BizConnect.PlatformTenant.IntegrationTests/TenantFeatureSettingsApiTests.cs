@@ -122,11 +122,11 @@ public sealed class TenantFeatureSettingsApiTests
         }
         (HttpMethod Method, string Path, object? Body, string Permission, HttpStatusCode Expected)[] operations =
         [
-            (HttpMethod.Put, "profile", new UpdateTenantProfileRequest("Updated", null, null, null, null, null, profileStamp),
+            (HttpMethod.Put, "profile", new UpdateTenantProfileRequest("Updated", profileStamp),
                 TenantPermissions.ProfileUpdate, HttpStatusCode.OK),
             (HttpMethod.Put, "branding", new UpdateTenantBrandingRequest(null, null, "#112233", "#445566", brandingStamp),
                 TenantPermissions.BrandingUpdate, HttpStatusCode.OK),
-            (HttpMethod.Post, "support-requests", new { category = "TECHNICAL", subject = "Help", description = "Details" },
+            (HttpMethod.Post, "support-requests", new { category = "PLATFORM_TECHNICAL", subject = "Help", description = "Details" },
                 TenantPermissions.SupportCreate, HttpStatusCode.Created),
             (HttpMethod.Post, "subscriptions/renew", new RenewSubscriptionRequest(planVersionId, subscriptionId),
                 TenantPermissions.SubscriptionManage, HttpStatusCode.Created)

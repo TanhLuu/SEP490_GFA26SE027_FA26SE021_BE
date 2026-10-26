@@ -82,7 +82,7 @@ public sealed class NotificationBrokerWorker(IServiceScopeFactory scopes, IConfi
             {
                 var input = envelope.Payload.Deserialize<InAppNotificationRequest>(Json) ?? throw new JsonException();
                 if (input.EventId != envelope.EventId || input.TenantId != envelope.TenantId ||
-                    envelope.TenantId is null && input.TopicCode != "COMPANY_STATUS_CHANGED") throw new JsonException();
+                    envelope.TenantId is null && input.TopicCode is not ("COMPANY_STATUS_CHANGED" or "COMPANY_VERIFICATION_UPDATED")) throw new JsonException();
                 await scope.ServiceProvider.GetRequiredService<InAppNotificationService>().CreateAsync(envelope.Producer, input, ct);
             }
             else if (envelope.Kind == "COMPANY_EMAIL" && envelope.Producer == "company-membership-service" && envelope.TenantId is not null)

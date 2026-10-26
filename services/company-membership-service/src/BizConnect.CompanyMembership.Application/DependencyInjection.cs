@@ -10,6 +10,7 @@ public static class DependencyInjection
         services.AddScoped<Business.RegistrationService>();
         services.AddScoped<Business.CompanyProfileService>();
         services.AddScoped<Business.CompanySuspensionService>();
+        services.AddScoped<Business.CompanyVerificationService>();
         services.AddScoped<Business.MembershipCatalogService>();
         services.AddScoped<Business.MembershipAllowanceService>();
         services.AddScoped<Business.AssociationKnowledgeService>();

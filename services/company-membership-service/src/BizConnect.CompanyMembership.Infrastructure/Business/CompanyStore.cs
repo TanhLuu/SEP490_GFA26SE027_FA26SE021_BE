@@ -240,6 +240,7 @@ public sealed class CompanyStore(CompanyMembershipDbContext db, TenantFanOut? fa
     private static BusinessException Map(PostgresException error) => error.SqlState switch
     {
         PostgresErrorCodes.UniqueViolation when error.ConstraintName == BusinessRegistrationConfiguration.ApplicantAccountIndex => new(409, "REGISTRATION_ALREADY_EXISTS"),
+        PostgresErrorCodes.UniqueViolation when error.ConstraintName == CompanyVerificationCaseConfiguration.OpenCaseIndex => new(409, "VERIFICATION_CASE_ALREADY_OPEN"),
         PostgresErrorCodes.UniqueViolation => new(409, "UNIQUE_CONFLICT"),
         PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected => new(409, "CONCURRENCY_CONFLICT"),
         PostgresErrorCodes.ForeignKeyViolation => new(409, "REFERENCE_CONFLICT"),
@@ -274,6 +275,46 @@ public sealed class CompanyStore(CompanyMembershipDbContext db, TenantFanOut? fa
         var index = CompanyPersonalData.Index(taxId);
         return db.Companies.AnyAsync(c => EF.Property<string>(c, CompanyPersonalData.TaxIdIndex) == index
             && (exceptCompanyId == null || c.CompanyId != exceptCompanyId), ct);
+    }
+
+    public async Task<VerificationCasePage> VerificationCasesAsync(VerificationCaseKind? kind, VerificationCaseStatus? status, bool overdue,
+        string? search, DateTimeOffset now, int page, int pageSize, CancellationToken ct, Guid? companyId = null, bool review = false)
+    {
+        Rules.Require(kind is null || Enum.IsDefined(kind.Value), 400, "INVALID_KIND");
+        Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
+        var open = CompanyVerificationRules.Open;
+        var query = from item in db.CompanyVerificationCases.AsNoTracking()
+                    join company in db.Companies.AsNoTracking() on item.CompanyId equals company.CompanyId
+                    select new { item, company };
+        if (kind is not null) query = query.Where(x => x.item.Kind == kind);
+        if (companyId is not null) query = query.Where(x => x.item.CompanyId == companyId);
+        // Without a status the queue shows open cases; one company's view shows its whole case history.
+        if (status is not null) query = query.Where(x => x.item.Status == status);
+        else if (companyId is null) query = query.Where(x => open.Contains(x.item.Status));
+        if (overdue) query = query.Where(x => x.item.Status == VerificationCaseStatus.AWAITING_OWNER && x.item.DueAt != null && x.item.DueAt <= now);
+        if (review)
+        {
+            var awaitingReview = CompanyVerificationRules.AwaitingReview;
+            query = query.Where(x => awaitingReview.Contains(x.item.Status));
+        }
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            // Tax ids are encrypted: an exact 10-digit search uses the blind index, names use a case-insensitive match.
+            var pattern = "%" + search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            var index = CompanyPersonalData.Index(search);
+            query = query.Where(x => EF.Functions.ILike(x.company.DisplayName, pattern, "\\") || EF.Functions.ILike(x.company.LegalName, pattern, "\\")
+                || EF.Property<string>(x.company, CompanyPersonalData.TaxIdIndex) == index);
+        }
+        var total = await query.CountAsync(ct);
+        // Cases waiting for a decision come first (oldest submission first), then the rest by latest activity.
+        var rows = await query
+            .OrderBy(x => x.item.Status == VerificationCaseStatus.SUBMITTED || x.item.Status == VerificationCaseStatus.UNDER_REVIEW ? 0 : 1)
+            .ThenBy(x => x.item.Status == VerificationCaseStatus.SUBMITTED || x.item.Status == VerificationCaseStatus.UNDER_REVIEW ? x.item.SubmittedAt : null)
+            .ThenByDescending(x => x.item.UpdatedAt).ThenBy(x => x.item.CaseId).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(x => new { x.item, x.company.DisplayName, x.company.LegalName }).ToArrayAsync(ct);
+        return new(rows.Select(x => new VerificationCaseItem(x.item.CaseId, x.item.CompanyId, x.DisplayName, x.LegalName, x.item.Kind, x.item.Status,
+            x.item.Severity, x.item.DueAt, CompanyVerificationRules.Overdue(x.item, now), x.item.SubmittedAt, x.item.CreatedAt, x.item.UpdatedAt,
+            CompanyVerificationRules.ProposedFields(x.item))).ToArray(), page, pageSize, total);
     }
 
     public async Task<AdminCompanyPage> VerifiedCompaniesAsync(CompanyStatus? status, string? search, int page, int pageSize, CancellationToken ct)

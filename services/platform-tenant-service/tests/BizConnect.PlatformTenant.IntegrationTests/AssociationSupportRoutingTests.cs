@@ -31,7 +31,7 @@ public sealed class AssociationSupportRoutingTests
         await db.SaveChangesAsync();
         var repository = new SupportRepository(db, NullLogger<SupportRepository>.Instance);
         var inbox = new AssociationSupportInbox(db); var conversation = new SupportConversationRepository(db);
-        var request = await repository.CreateForCompanyAsync(company,owner,new("MEMBERSHIP","Question","Details",receiver),now,default);
+        var request = await repository.CreateForCompanyAsync(company,owner,new("MEMBERSHIP_BENEFIT","Question","Details",receiver),now,default);
         Assert.Null(await repository.GetByIdAsync(request.SupportRequestId,default));
         Assert.Null(await repository.GetTenantRequestAsync(receiver,request.SupportRequestId,default));
         Assert.Null(await inbox.GetAsync(foreign,request.SupportRequestId,default));

@@ -1,5 +1,7 @@
 # Hỗ trợ Business: nơi nhận và hộp thư hiệp hội
 
+> Phân loại hiện dùng ENUM cố định và định tuyến theo trách nhiệm; xem [contract phân luồng](support-responsibility-routing.md). Không nhận phân loại tự nhập hoặc gửi nghiệp vụ hội viên sang SA.
+
 Gateway prefix `/platform-tenant`; mọi API xác minh live IAM.
 
 - Business GET `/api/companies/{companyId}/support-requests/recipients` trả `[{tenantId,displayName}]` dựa trên hồ sơ gia nhập và lịch sử hội viên do Company xác nhận, lọc hiệp hội ACTIVE/SUSPENDED.

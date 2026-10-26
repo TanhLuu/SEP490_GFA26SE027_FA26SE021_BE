@@ -10,8 +10,12 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [ApiController]
 [Route("api/tenants/{tenantId:guid}/support-requests")]
 [Authorize(Policy = AuthorizationPolicies.TenantScopedOperator)]
-public sealed class TenantSupportRequestsController(IMediator mediator, SupportConversationService conversation) : ControllerBase
+public sealed class TenantSupportRequestsController(IMediator mediator, SupportConversationService conversation, SupportRoutingService routing) : ControllerBase
 {
+    [HttpGet("options")]
+    public IReadOnlyList<SupportCategoryOption> Options(Guid tenantId) => routing.TenantOptions(tenantId);
+    [HttpGet("targets")]
+    public Task<SupportTargetPage> Targets(Guid tenantId, string category, CancellationToken ct, int page = 1) => routing.TenantTargetsAsync(tenantId, category, page, ct);
     [HttpGet("{requestId:guid}/messages")]
     public Task<SupportMessagePage> Messages(Guid tenantId, Guid requestId, CancellationToken ct, int page = 1, int pageSize = 20) => conversation.MessagesAsync(tenantId, requestId, page, pageSize, ct);
     [HttpPost("{requestId:guid}/messages")]

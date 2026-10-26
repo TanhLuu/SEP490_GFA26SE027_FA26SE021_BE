@@ -127,6 +127,7 @@ public static class DependencyInjection
                 provider.GetRequiredService<Delivery.NotificationBrokerPublisher>()));
         services.AddScoped<Delivery.MembershipNotificationDispatcher>();
         services.AddScoped<Delivery.MembershipRenewalReminderScanner>();
+        services.AddScoped<Delivery.VerificationDueScanner>();
         services.AddHostedService<Delivery.MembershipNotificationWorker>();
         services.AddScoped<Delivery.CompanyOwnerOutboxDispatcher>();
         services.AddHostedService<Delivery.CompanyOwnerOutboxWorker>();

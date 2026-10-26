@@ -13,7 +13,6 @@ public sealed class AuditEvent
     public string Result { get; set; } = "";
     public string? IpAddress { get; set; }
     public Guid? CorrelationId { get; set; }
-    public string? Metadata { get; set; }
     public DateTimeOffset OccurredAt { get; set; }
     public DateTimeOffset IngestedAt { get; set; }
 }

@@ -192,7 +192,7 @@ public sealed class TenantActivationApiTests
             JsonOptions);
         Assert.Equal(HttpStatusCode.OK, profileUpdate.StatusCode);
         var profile = await ReadAsync<TenantProfileResponse>(profileUpdate);
-        Assert.Equal("Activated Association", profile.DisplayName);
+        Assert.Equal("Activated Association", profile.Description);
 
         var brandingRequest = new UpdateTenantBrandingRequest(
             "tenant/logo.png",
@@ -285,14 +285,7 @@ public sealed class TenantActivationApiTests
         return await EstablishedAssociationSeed.CreateAsync(factory, applicant, version.PlanVersionId, "Activation Association" + suffix);
     }
 
-    private static UpdateTenantProfileRequest NewProfileRequest(string displayName) =>
-        new(
-            displayName,
-            "ACTIVE",
-            "Description",
-            "contact@example.com",
-            "0900000000",
-            "Ho Chi Minh City");
+    private static UpdateTenantProfileRequest NewProfileRequest(string description) => new(description);
 
     private static async Task<T> PostAndReadCreatedAsync<T>(
         HttpClient client,

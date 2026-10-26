@@ -718,9 +718,17 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("description");
 
+                    b.Property<DateTimeOffset?>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
                     b.Property<Guid?>("RecipientTenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("recipient_tenant_id");
+
+                    b.Property<Guid?>("RelatedObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("related_object_id");
 
                     b.Property<DateTimeOffset?>("ReminderSentAt")
                         .HasColumnType("timestamp with time zone")
@@ -742,6 +750,11 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("ResolvedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolved_at");
+
+                    b.Property<string>("SourceScreen")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("source_screen");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -783,6 +796,8 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
 
                     b.ToTable("support_requests", null, t =>
                         {
+                            t.HasCheckConstraint("ck_support_requests_category_route", "(tenant_id IS NOT NULL AND category IN ('ACCOUNT_ACCESS','ASSOCIATION_PROFILE','PLATFORM_SUBSCRIPTION','PLATFORM_SUBSCRIPTION_PAYMENT','PLATFORM_TECHNICAL','PLATFORM_OTHER')) OR (requester_company_id IS NOT NULL AND recipient_tenant_id IS NULL AND category IN ('ACCOUNT_ACCESS','COMPANY_PROFILE','COMPANY_REGISTRATION','PLATFORM_TECHNICAL','PLATFORM_OTHER')) OR (requester_company_id IS NOT NULL AND recipient_tenant_id IS NOT NULL AND category IN ('MEMBERSHIP_APPLICATION','MEMBERSHIP_RENEWAL','MEMBERSHIP_FEE_PAYMENT','MEMBERSHIP_BENEFIT','ASSOCIATION_EVENT','EVENT_FEE_PAYMENT','ASSOCIATION_TECHNICAL','ASSOCIATION_OTHER'))");
+
                             t.HasCheckConstraint("ck_support_requests_requester", "((tenant_id IS NULL) <> (requester_company_id IS NULL)) AND (recipient_tenant_id IS NULL OR requester_company_id IS NOT NULL)");
                         });
                 });
@@ -896,6 +911,154 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.ToTable("tenant_branding", (string)null);
                 });
 
+            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantChangeAttachment", b =>
+                {
+                    b.Property<Guid>("AttachmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attachment_id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("file_name");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<Guid>("UploadedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by_account_id");
+
+                    b.HasKey("AttachmentId");
+
+                    b.HasIndex("RequestId", "CreatedAt");
+
+                    b.ToTable("tenant_change_attachments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tenant_change_attachment_size", "octet_length(content) BETWEEN 12 AND 5242880");
+                        });
+                });
+
+            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantChangeRequest", b =>
+                {
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_account_id");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("decision_reason");
+
+                    b.Property<string>("ProposedAddressText")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("proposed_address_text");
+
+                    b.Property<string>("ProposedContactEmail")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("proposed_contact_email")
+                        .HasAnnotation("BizConnect:PersonalData", "platform.tenant.contact_email");
+
+                    b.Property<string>("ProposedContactPhone")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("proposed_contact_phone")
+                        .HasAnnotation("BizConnect:PersonalData", "platform.tenant.contact_phone");
+
+                    b.Property<string>("ProposedDisplayName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("proposed_display_name");
+
+                    b.Property<string>("ProposedLegalName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("proposed_legal_name");
+
+                    b.Property<string>("ProposedShortName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("proposed_short_name");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("RequestedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_account_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("RequestId");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tenant_change_requests_open")
+                        .HasFilter("status IN ('AWAITING_TENANT', 'SUBMITTED')");
+
+                    b.HasIndex("Status", "UpdatedAt");
+
+                    b.ToTable("tenant_change_requests", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tenant_change_request_status", "status IN ('AWAITING_TENANT', 'SUBMITTED', 'APPROVED', 'REJECTED', 'CANCELLED')");
+                        });
+                });
+
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantLandingSettings", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -992,6 +1155,60 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_tenant_profiles_address_length", "address_text IS NULL OR length(address_text) <= 500");
 
                             t.HasCheckConstraint("ck_tenant_profiles_description_length", "description IS NULL OR length(description) <= 4000");
+                        });
+                });
+
+            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantProfileChange", b =>
+                {
+                    b.Property<Guid>("ChangeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("change_id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<Guid>("ChangedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("changed_by_account_id");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("field");
+
+                    b.Property<string>("NewValue")
+                        .HasColumnType("text")
+                        .HasColumnName("new_value")
+                        .HasAnnotation("BizConnect:PersonalData", "platform.tenant.profile_change");
+
+                    b.Property<string>("OldValue")
+                        .HasColumnType("text")
+                        .HasColumnName("old_value")
+                        .HasAnnotation("BizConnect:PersonalData", "platform.tenant.profile_change");
+
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("source");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("ChangeId");
+
+                    b.HasIndex("TenantId", "ChangedAt");
+
+                    b.ToTable("tenant_profile_changes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tenant_profile_change_source", "source IN ('TENANT_EDIT', 'REQUEST_APPROVED')");
                         });
                 });
 
@@ -1295,6 +1512,24 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantChangeAttachment", b =>
+                {
+                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.TenantChangeRequest", null)
+                        .WithMany()
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantChangeRequest", b =>
+                {
+                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantLandingSettings", b =>
                 {
                     b.HasOne("BizConnect.PlatformTenant.Domain.Entities.Tenant", null)
@@ -1313,6 +1548,15 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantProfileChange", b =>
+                {
+                    b.HasOne("BizConnect.PlatformTenant.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantSetting", b =>

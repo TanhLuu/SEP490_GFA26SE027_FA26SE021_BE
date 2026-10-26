@@ -161,7 +161,7 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
                 var type = query["scopeType"].ToString();
                 Guid? scope = query.TryGetValue("scopeId", out var scopeText) && Guid.TryParse(scopeText.ToString(), out var selected) ? selected : null;
                 var allowed = type == "PLATFORM" ? user.Role == "SUPER_ADMIN" : user.Tenant == scope;
-                var roles = allowed && user.Role != "APPLICANT" ? new[] { new { code = user.Role, type = user.Role is "SUPER_ADMIN" or "ASSOCIATION_ADMIN" ? "SYSTEM" : "CUSTOM" } } : [];
+                var roles = allowed && user.Role != "APPLICANT" ? new[] { new { code = user.Role, type = user.Role is "SUPER_ADMIN" or "ASSOCIATION_ADMIN" or "BUSINESS_OWNER" ? "SYSTEM" : "CUSTOM" } } : [];
                 data = new { scopeType = type, scopeId = scope, roles, permissions = allowed ? user.Permissions : [], mfaVerified = true };
             }
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(data), System.Text.Encoding.UTF8, "application/json") });

@@ -19,7 +19,8 @@ public sealed class SupportRepository(
         if (tenant.Status is not (TenantStatus.ACTIVE or TenantStatus.SUSPENDED))
             throw new ConflictException($"Support requests cannot be created while Tenant status is {tenant.Status}.");
         if (request.RecipientTenantId is not null) throw new ApplicationValidationException("Association requests are sent to the platform.");
-        var entity = SupportRequest.Create(tenantId, requesterId, request.Category, request.Subject, request.Description, now);
+        var entity = SupportRequest.Create(tenantId, requesterId, request.Category, request.Subject, request.Description, now,
+            request.RelatedObjectId, request.SourceScreen, request.OccurredAt);
         dbContext.SupportRequests.Add(entity);
         SupportConversationRepository.AddActivity(dbContext, entity, requesterId, "AA", "CREATED", "Hiệp hội đã gửi yêu cầu hỗ trợ.", now);
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -28,7 +29,8 @@ public sealed class SupportRepository(
 
     public async Task<SupportRequestResponse> CreateForCompanyAsync(Guid companyId, Guid requesterId, CreateSupportRequest request, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var entity = SupportRequest.CreateForCompany(companyId, requesterId, request.Category, request.Subject, request.Description, now, request.RecipientTenantId);
+        var entity = SupportRequest.CreateForCompany(companyId, requesterId, request.Category, request.Subject, request.Description, now, request.RecipientTenantId,
+            request.RelatedObjectId, request.SourceScreen, request.OccurredAt);
         dbContext.SupportRequests.Add(entity);
         SupportConversationRepository.AddActivity(dbContext, entity, requesterId, "BUSINESS", "CREATED", "Doanh nghiệp đã gửi yêu cầu hỗ trợ.", now);
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -110,9 +112,10 @@ public sealed class SupportRepository(
     }
 
     internal static SupportRequestResponse Map(SupportRequest item) =>
-        new(item.SupportRequestId, item.TenantId, item.RequesterAccountId, item.Category, item.Subject, item.Description,
+        new(item.SupportRequestId, item.TenantId, item.RequesterAccountId, item.Category.ToString(), item.Subject, item.Description,
             item.Status, item.CreatedAt, item.ResolvedAt, item.AccessGrants.OrderBy(grant => grant.GrantedAt).Select(Map).ToArray(),
-            item.Version, item.ResolutionText, item.AutoCloseAt, item.ReminderSentAt, item.ClosedAt, item.ClosureReason, item.RequesterCompanyId, item.RecipientTenantId);
+            item.Version, item.ResolutionText, item.AutoCloseAt, item.ReminderSentAt, item.ClosedAt, item.ClosureReason, item.RequesterCompanyId, item.RecipientTenantId,
+            RelatedObjectId: item.RelatedObjectId, SourceScreen: item.SourceScreen, OccurredAt: item.OccurredAt);
     private static SupportAccessGrantResponse Map(SupportAccessGrant item) =>
         new(item.GrantId, item.SupportRequestId, item.GrantedToAccountId, item.ScopeCode, item.Reason, item.GrantedAt, item.ExpiresAt, item.RevokedAt);
 }

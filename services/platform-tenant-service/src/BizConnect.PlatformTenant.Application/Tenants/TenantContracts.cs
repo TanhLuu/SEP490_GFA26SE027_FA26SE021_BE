@@ -2,7 +2,8 @@ using BizConnect.PlatformTenant.Domain.Enums;
 
 namespace BizConnect.PlatformTenant.Application.Tenants;
 
-/// <summary>Subdomain: the association's portal address on BizConnect, assigned by Super Admin; read-only here.</summary>
+/// <summary>Subdomain: the association's portal address on BizConnect, assigned by Super Admin; read-only here.
+/// LegalName is shown read-only; it changes only through an approved change request.</summary>
 public sealed record TenantProfileResponse(
     string DisplayName,
     string? ShortName,
@@ -11,7 +12,8 @@ public sealed record TenantProfileResponse(
     string? ContactPhone,
     string? AddressText,
     DateTimeOffset UpdatedAt,
-    string? Subdomain);
+    string? Subdomain,
+    string? LegalName = null);
 
 public sealed record TenantBrandingResponse(
     string? LogoObjectKey,

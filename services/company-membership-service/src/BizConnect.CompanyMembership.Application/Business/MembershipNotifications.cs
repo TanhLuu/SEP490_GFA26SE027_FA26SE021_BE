@@ -20,7 +20,18 @@ public static class MembershipNotifications
     public const string JoinRejectedEvent = "company.membership.join_rejected.v1";
     public const string RenewalDue = "company.membership.renewal_due.v1";
     public const string CompanyStatusChanged = "company.status_changed.v1";
-    public static readonly string[] EventTypes = [Created, Activated, Expired, JoinRejectedEvent, RenewalDue, StatusChanged, CompanyStatusChanged];
+    public const string VerificationUpdated = "company.verification_updated.v1";
+    public static readonly string[] EventTypes = [Created, Activated, Expired, JoinRejectedEvent, RenewalDue, StatusChanged, CompanyStatusChanged, VerificationUpdated];
+
+    /// <summary>A verification case needs the owner's attention or was decided. Action: REQUESTED, MORE_INFO, APPROVED,
+    /// REJECTED, CANCELLED or DUE_SOON. A given key makes the message idempotent (scanner reminders).</summary>
+    public static OutboxMessage Verification(CompanyVerificationCase item, string action, DateTimeOffset at, string? key = null) => new()
+    {
+        EventId = key is null ? Guid.NewGuid() : DeterministicId(key), EventType = VerificationUpdated, AggregateType = "CompanyVerificationCase",
+        AggregateId = item.CaseId, PayloadVersion = 1, OccurredAt = at, Status = OutboxStatus.PENDING,
+        Payload = JsonSerializer.Serialize(new { item.CaseId, item.CompanyId, Kind = item.Kind.ToString(), Action = action,
+            Reason = item.DecisionReason, item.DueAt }, Json)
+    };
 
     /// <summary>The platform suspended or restored the company; told to its owners whatever association they belong to.</summary>
     public static OutboxMessage CompanyStatus(Company company, DateTimeOffset at) => new()

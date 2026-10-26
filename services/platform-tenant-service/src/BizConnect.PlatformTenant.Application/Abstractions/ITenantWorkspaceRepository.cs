@@ -8,12 +8,8 @@ public interface ITenantWorkspaceRepository
 
     Task<TenantProfile> UpdateProfileAsync(
         Guid tenantId,
-        string displayName,
-        string? shortName,
         string? description,
-        string? contactEmail,
-        string? contactPhone,
-        string? addressText,
+        Guid actorId,
         DateTimeOffset updatedAt,
         DateTimeOffset? expectedUpdatedAt,
         CancellationToken cancellationToken);
@@ -26,6 +22,7 @@ public interface ITenantWorkspaceRepository
         string? faviconObjectKey,
         string? primaryColor,
         string? secondaryColor,
+        Guid actorId,
         DateTimeOffset updatedAt,
         DateTimeOffset? expectedUpdatedAt,
         CancellationToken cancellationToken);

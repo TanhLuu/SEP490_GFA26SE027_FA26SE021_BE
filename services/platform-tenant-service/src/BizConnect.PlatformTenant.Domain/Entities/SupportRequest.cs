@@ -20,7 +20,10 @@ public sealed class SupportRequest
     public Guid? RecipientTenantId { get; private set; }
     public Tenant? RecipientTenant { get; private set; }
     public Guid RequesterAccountId { get; private set; }
-    public string Category { get; private set; } = string.Empty;
+    public SupportCategory Category { get; private set; }
+    public Guid? RelatedObjectId { get; private set; }
+    public string? SourceScreen { get; private set; }
+    public DateTimeOffset? OccurredAt { get; private set; }
     public string Subject { get; private set; } = string.Empty;
     public string Description { get; private set; } = string.Empty;
     public SupportRequestStatus Status { get; private set; }
@@ -42,16 +45,22 @@ public sealed class SupportRequest
         string? category,
         string? subject,
         string? description,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt, Guid? relatedObjectId = null, string? sourceScreen = null, DateTimeOffset? occurredAt = null)
     {
         Guard.NotEmpty(tenantId, nameof(TenantId));
         Guard.NotEmpty(requesterAccountId, nameof(RequesterAccountId));
+        var issue = SupportRouting.Parse(category);
+        SupportRouting.EnsureAllowed(issue, SupportChannel.AA_TO_SA);
+        ValidateContext(relatedObjectId, sourceScreen);
         return new SupportRequest
         {
             SupportRequestId = Guid.NewGuid(),
             TenantId = tenantId,
             RequesterAccountId = requesterAccountId,
-            Category = Guard.Required(category, 80, nameof(Category)),
+            Category = issue,
+            RelatedObjectId = relatedObjectId,
+            SourceScreen = sourceScreen?.Trim(),
+            OccurredAt = occurredAt?.ToUniversalTime(),
             Subject = Guard.Required(subject, 200, nameof(Subject)),
             Description = Guard.Required(description, 8000, nameof(Description)),
             Status = SupportRequestStatus.OPEN,
@@ -65,23 +74,36 @@ public sealed class SupportRequest
         string? category,
         string? subject,
         string? description,
-        DateTimeOffset createdAt, Guid? recipientTenantId = null)
+        DateTimeOffset createdAt, Guid? recipientTenantId = null, Guid? relatedObjectId = null, string? sourceScreen = null, DateTimeOffset? occurredAt = null)
     {
         Guard.NotEmpty(companyId, nameof(RequesterCompanyId));
         if (recipientTenantId == Guid.Empty) throw new ArgumentException("Invalid support recipient.");
         Guard.NotEmpty(requesterAccountId, nameof(RequesterAccountId));
+        var issue = SupportRouting.Parse(category);
+        SupportRouting.EnsureAllowed(issue, SupportRouting.Channel(companyId, recipientTenantId));
+        ValidateContext(relatedObjectId, sourceScreen);
         return new SupportRequest
         {
             SupportRequestId = Guid.NewGuid(),
             RequesterCompanyId = companyId,
             RecipientTenantId = recipientTenantId,
             RequesterAccountId = requesterAccountId,
-            Category = Guard.Required(category, 80, nameof(Category)),
+            Category = issue,
+            RelatedObjectId = relatedObjectId,
+            SourceScreen = sourceScreen?.Trim(),
+            OccurredAt = occurredAt?.ToUniversalTime(),
             Subject = Guard.Required(subject, 200, nameof(Subject)),
             Description = Guard.Required(description, 8000, nameof(Description)),
             Status = SupportRequestStatus.OPEN,
             CreatedAt = createdAt.ToUniversalTime()
         };
+    }
+
+    private static void ValidateContext(Guid? relatedObjectId, string? screen)
+    {
+        if (relatedObjectId == Guid.Empty) throw new DomainValidationException("Invalid related object.");
+        if (screen is { Length: > 200 } || screen?.Any(char.IsControl) == true)
+            throw new DomainValidationException("Source screen must be at most 200 characters.");
     }
 
     public bool Start()

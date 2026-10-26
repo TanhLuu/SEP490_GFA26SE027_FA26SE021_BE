@@ -111,7 +111,8 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
         "20261007092037_AddB2BMeetings", "20261007101307_AddOutcomesAndBusinessCards", "20261012143805_AddPartnerRecommendations", "20261012150105_AddRecommendationSeenAt", "20261012173929_AddRecommendationScoreKind", "20261013020501_MembershipPackagesCompatibility", "20261014184121_UnifyBusinessB2BPosts", "20261015030120_TrackBusinessNeedFirstPublication", "20261015032719_ExcludePrivateBusinessNeedPublication", "20261016053926_RemoveCompanyCapabilitiesAndPrimaryIndustry", "20261016075053_RemoveCompanyProfileVisibility", "20261017074438_AssociationOnlyBusinessPostsAndDelivery",
         "20261018085808_RemoveConnectionOutcomes", "20261018164845_AddBusinessNeedTradeDetailsAndMeasurementUnits",
         "20261019005338_SimplifyBusinessNeedForm", "20261019013601_AddBusinessPostExpiryPolicy",
-        "20261020042857_PersistMatchedPostEvidence", "20261021110000_EnableTenantRowSecurity", "20261022041330_AddCompanyCatalog"];
+        "20261020042857_PersistMatchedPostEvidence", "20261021110000_EnableTenantRowSecurity", "20261022041330_AddCompanyCatalog",
+        "20261025171700_DropUnusedInboxDiagnostics"];
     internal static async Task<List<string[]>> Query(PostgresDatabase database, string sql)
     {
         await using var c = await database.OpenAsync(); await using var cmd = new NpgsqlCommand(sql, c);

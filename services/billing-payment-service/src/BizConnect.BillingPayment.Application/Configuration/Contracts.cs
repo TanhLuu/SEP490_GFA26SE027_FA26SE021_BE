@@ -78,6 +78,9 @@ public sealed class TenantConfigurationUpdate
 public sealed record TenantConfigurationView(Guid TenantPaymentConfigurationId, Guid TenantId, Guid PaymentChannelId,
     DestinationType DestinationType, string DestinationReference, bool SecretReferenceConfigured,
     VerificationMethod VerificationMethod, bool IsDefault, ActiveStatus Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+// <summary>Intentionally empty, not dead code: binding the optional body of activate/deactivate/default to it with strict
+/// JSON rejects any caller-supplied field (mass assignment) instead of silently ignoring it.</summary>
+public sealed class ConfigurationCommand { }
 
 public interface IBillingConfigurationStore
 {

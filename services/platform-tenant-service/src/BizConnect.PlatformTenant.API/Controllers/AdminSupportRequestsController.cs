@@ -10,8 +10,14 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [ApiController]
 [Route("api/admin/support-requests")]
 [Authorize(Policy = AuthorizationPolicies.SuperAdminOnly)]
-public sealed class AdminSupportRequestsController(IMediator mediator, SupportConversationService conversation) : ControllerBase
+public sealed class AdminSupportRequestsController(IMediator mediator, SupportConversationService conversation, SupportRoutingService routing) : ControllerBase
 {
+    [HttpGet("options")]
+    public IEnumerable<SupportCategoryOption> Options() => SupportIssueCatalog.Options(false).Concat(SupportIssueCatalog.Options(true))
+        .Where(item => item.Channel != BizConnect.PlatformTenant.Domain.Enums.SupportChannel.BUSINESS_TO_AA).DistinctBy(item => item.Code);
+    [HttpGet("{requestId:guid}/context")]
+    public async Task<SupportHandlerContext> Context(Guid requestId, CancellationToken ct) =>
+        await routing.HandlerContextAsync(await mediator.Send(new CQRS.AdminSupportRequests.Queries.GetById.GetByIdQuery(requestId), ct), ct);
     [HttpGet("{requestId:guid}")]
     public async Task<ActionResult<SupportRequestResponse>> GetById(Guid requestId, CancellationToken cancellationToken) =>
         Ok(await mediator.Send(new CQRS.AdminSupportRequests.Queries.GetById.GetByIdQuery(requestId), cancellationToken));

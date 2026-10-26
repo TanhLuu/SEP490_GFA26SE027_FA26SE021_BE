@@ -9,7 +9,7 @@ namespace BizConnect.PlatformTenant.Application.Support;
 /// images as association requests, scoped to the company IAM confirmed for this request instead of a tenant.
 /// </summary>
 public sealed class CompanySupportService(ISupportRepository requests, ISupportConversationRepository conversation,
-    IPlatformListQueries lists, ICurrentAccount account, TimeProvider clock, ICompanySupportRelations relations, IAssociationSupportInbox inbox)
+    IPlatformListQueries lists, ICurrentAccount account, TimeProvider clock, ICompanySupportRelations relations, IAssociationSupportInbox inbox, SupportRoutingService routing)
 {
     private Guid Owner(Guid companyId)
     {
@@ -34,8 +34,7 @@ public sealed class CompanySupportService(ISupportRepository requests, ISupportC
     public async Task<SupportRequestResponse> CreateAsync(Guid companyId, CreateSupportRequest request, CancellationToken ct)
     {
         var owner = Owner(companyId);
-        if (request.RecipientTenantId is { } tenant && !(await RecipientsAsync(companyId, ct)).Any(x => x.TenantId == tenant))
-            throw new ForbiddenException("The company has no support relationship with this association.");
+        request = await routing.ValidateCompanyAsync(companyId, request, ct);
         return await requests.CreateForCompanyAsync(companyId, owner, request, clock.GetUtcNow(), ct);
     }
 

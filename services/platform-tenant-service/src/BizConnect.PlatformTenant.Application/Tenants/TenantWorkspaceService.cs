@@ -8,8 +8,11 @@ public sealed class TenantWorkspaceService(
     ITenantWorkspaceRepository repository,
     ITenantAccessAuthorizer accessAuthorizer,
     TimeProvider timeProvider,
-    ITenantOperationalGate operationalGate) : ITenantWorkspaceService
+    ITenantOperationalGate operationalGate,
+    ICurrentAccount account) : ITenantWorkspaceService
 {
+    private Guid Actor => account.AccountId ?? throw new ForbiddenException("An authenticated account is required.");
+
     public async Task<TenantProfileResponse> GetProfileAsync(
         Guid tenantId,
         CancellationToken cancellationToken)
@@ -30,12 +33,8 @@ public sealed class TenantWorkspaceService(
         await operationalGate.EnsureAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
         var profile = await repository.UpdateProfileAsync(
             tenantId,
-            request.DisplayName,
-            request.ShortName,
             request.Description,
-            request.ContactEmail,
-            request.ContactPhone,
-            request.AddressText,
+            Actor,
             timeProvider.GetUtcNow(),
             request.ExpectedUpdatedAt,
             cancellationToken);
@@ -67,6 +66,7 @@ public sealed class TenantWorkspaceService(
             request.FaviconObjectKey,
             request.PrimaryColor,
             request.SecondaryColor,
+            Actor,
             timeProvider.GetUtcNow(),
             request.ExpectedUpdatedAt,
             cancellationToken);
@@ -84,7 +84,8 @@ public sealed class TenantWorkspaceService(
             profile.AddressText,
             profile.UpdatedAt,
             // Loaded with its tenant, so the subdomain comes from the same row.
-            profile.Tenant?.Subdomain);
+            profile.Tenant?.Subdomain,
+            profile.Tenant?.LegalName);
 
     private static void ValidateColor(string? value, string name)
     {

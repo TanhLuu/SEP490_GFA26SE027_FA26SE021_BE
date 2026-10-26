@@ -12,8 +12,13 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [Route("api/companies/{companyId:guid}/support-requests")]
 [Authorize(Policy = AuthorizationPolicies.Authenticated)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class CompanySupportRequestsController(CompanySupportService support) : ControllerBase
+public sealed class CompanySupportRequestsController(CompanySupportService support, SupportRoutingService routing) : ControllerBase
 {
+    [HttpGet("options")]
+    public IReadOnlyList<SupportCategoryOption> Options(Guid companyId) => routing.CompanyOptions(companyId);
+    [HttpGet("targets")]
+    public Task<SupportTargetPage> Targets(Guid companyId, string category, CancellationToken ct, Guid? recipientTenantId = null, int page = 1) =>
+        routing.CompanyTargetsAsync(companyId, category, recipientTenantId, page, ct);
     [HttpGet]
     public Task<PagedResponse<SupportRequestListItemResponse>> List(Guid companyId, CancellationToken ct, int page = 1, int pageSize = 20) =>
         support.ListAsync(companyId, page, pageSize, ct);

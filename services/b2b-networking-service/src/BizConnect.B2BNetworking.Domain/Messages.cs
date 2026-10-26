@@ -13,8 +13,6 @@ public sealed class InboxMessage
     public DateTimeOffset ReceivedAt { get; set; }
     public DateTimeOffset? ProcessedAt { get; set; }
     public string Status { get; set; } = "PENDING";
-    public int RetryCount { get; set; }
-    public string? LastError { get; set; }
 }
 
 public sealed class OutboxMessage

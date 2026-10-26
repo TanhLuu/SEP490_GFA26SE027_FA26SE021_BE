@@ -10,5 +10,4 @@ public sealed class NotificationPreference
     public NotificationChannel Channel { get; set; }
     // Mandatory-topic enforcement belongs to later delivery evaluation, not destructive preference rewriting.
     public bool IsEnabled { get; set; } = true;
-    public DateTimeOffset UpdatedAt { get; set; }
 }

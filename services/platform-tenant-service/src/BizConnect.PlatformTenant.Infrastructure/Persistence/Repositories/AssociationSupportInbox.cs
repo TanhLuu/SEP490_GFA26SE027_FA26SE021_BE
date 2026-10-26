@@ -26,7 +26,7 @@ public sealed class AssociationSupportInbox(PlatformTenantDbContext db) : IAssoc
         var query = db.SupportRequests.AsNoTracking().Where(x => x.RecipientTenantId == tenantId);
         var total = await query.CountAsync(ct);
         var items = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.SupportRequestId).Skip((page-1)*size).Take(size)
-            .Select(x => new SupportRequestListItemResponse(x.SupportRequestId, x.TenantId, x.Category, x.Subject, x.Status, x.CreatedAt, x.ResolvedAt, x.RequesterCompanyId, x.RecipientTenantId, null)).ToArrayAsync(ct);
+            .Select(x => new SupportRequestListItemResponse(x.SupportRequestId, x.TenantId, x.Category.ToString(), x.Subject, x.Status, x.CreatedAt, x.ResolvedAt, x.RequesterCompanyId, x.RecipientTenantId, null)).ToArrayAsync(ct);
         return new(items, page, size, total, (int)Math.Ceiling(total/(double)size));
     }
 }

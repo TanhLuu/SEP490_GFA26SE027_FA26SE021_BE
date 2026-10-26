@@ -193,6 +193,8 @@ public sealed class AdminCompanyTests
         Assert.Equal(company.Email, profile.Company.Email); Assert.Equal(company.Address, profile.Company.Address);
         Assert.Null(profile.Company.Phone); Assert.Null(profile.Company.FoundedDate);
         Assert.Equal(1, store.Writes);
+        var recorded = Assert.Single(store.Added.OfType<CompanyProfileChange>());
+        Assert.Equal(("PUBLIC_SETTINGS", "DESCRIPTION,EMAIL,ADDRESS"), (recorded.Field, recorded.NewValue));
         await service.UpdatePublicSettingsAsync(id, new() { Version = company.Version, ShowDescription = false, ShowFoundedDate = false,
             ShowEmail = false, ShowPhone = false, ShowAddress = false }, default);
         profile = await service.PublicAsync(id, default);
@@ -277,7 +279,8 @@ public sealed class AdminCompanyTests
             Read(Rows.OfType<T>().SingleOrDefault(p.Compile()));
         public Task<IReadOnlyList<T>> ListAsync<T>(Expression<Func<T, bool>> p, CancellationToken ct) where T : class =>
             Read<IReadOnlyList<T>>(Rows.OfType<T>().Where(p.Compile()).ToArray());
-        public void Add<T>(T row) where T : class => throw new NotSupportedException();
+        public List<object> Added { get; } = [];
+        public void Add<T>(T row) where T : class => Added.Add(row);
         public void Remove<T>(T row) where T : class => throw new NotSupportedException();
         public void Touch(IVersionedEntity row) { row.Version++; }
         public Task SaveAsync(CancellationToken ct) { Writes++; return Task.CompletedTask; }

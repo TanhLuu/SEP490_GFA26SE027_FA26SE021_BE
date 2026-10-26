@@ -444,10 +444,6 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                         .HasColumnType("uuid")
                         .HasColumnName("notification_topic_id");
 
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
                     b.HasKey("NotificationPreferenceId");
 
                     b.HasIndex("NotificationTopicId");

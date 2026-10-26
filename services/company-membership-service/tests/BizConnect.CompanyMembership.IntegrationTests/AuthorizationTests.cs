@@ -49,7 +49,7 @@ public sealed class AuthorizationTests(PostgreSqlFixture fixture)
             await api.SendAsync(HttpMethod.Post, "/api/admin/business-registrations/" + Guid.NewGuid() + "/start-review", new { version = 0 }, token, HttpStatusCode.Forbidden);
         }
         await api.GetAsync<OwnerProfile>(path, owner);
-        await api.SendAsync(HttpMethod.Put,path,new {version=0,displayName="No write",description=new string('x',4001)},owner,HttpStatusCode.BadRequest);
+        await api.SendAsync(HttpMethod.Put,path,new {version=0,description=new string('x',4001)},owner,HttpStatusCode.BadRequest);
         var beforeInvalid = api.Iam.Calls.Count;
         await api.SendAsync(HttpMethod.Get, path, null, owner[..^4]+"AAAA", HttpStatusCode.Unauthorized);
         Assert.Equal(beforeInvalid,api.Iam.Calls.Count); // Local invalid signature never reaches IAM.
@@ -65,7 +65,7 @@ public sealed class AuthorizationTests(PostgreSqlFixture fixture)
         await api.SendAsync(HttpMethod.Get, "/api/companies/" + otherId, null, owner, HttpStatusCode.Forbidden);
         foreach (var token in new[] { admin, aa, custom, applicant })
             // A complete, valid profile: the ownership refusal is decided after model validation.
-            await api.SendAsync(HttpMethod.Put, path, new { version = 0, displayName = "Denied", email = "business@example.test", phone = "0901234567", address = "Registered address", foundedDate = "2019-01-01", description = "Business introduction" }, token, HttpStatusCode.Forbidden);
+            await api.SendAsync(HttpMethod.Put, path, new { version = 0, description = "Business introduction" }, token, HttpStatusCode.Forbidden);
         Assert.Contains(api.Iam.Calls, c => c == "/api/accounts/me/permissions?scopeType=COMPANY&scopeId=" + companyId);
         Assert.Contains(api.Iam.Calls, c => c == "/api/accounts/me/permissions?scopeType=PLATFORM");
         api.Iam.InvalidScope = true;
@@ -130,7 +130,12 @@ public sealed class AuthorizationTests(PostgreSqlFixture fixture)
             Assert.DoesNotContain("outbox", path.Name, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("inbox", path.Name, StringComparison.OrdinalIgnoreCase);
         }
-        Assert.DoesNotContain(paths.EnumerateObject(), p => p.Name.Contains("change-requests", StringComparison.Ordinal) || p.Name.EndsWith("/expire", StringComparison.Ordinal));
+        Assert.DoesNotContain(paths.EnumerateObject(), p => p.Name.EndsWith("/expire", StringComparison.Ordinal));
+        // Verified values change only through platform-reviewed verification cases; every such route requires a bearer token.
+        foreach (var (route, method) in new[] { ("/api/companies/{companyId}/change-requests", "post"),
+            ("/api/companies/{companyId}/verification-cases/{caseId}/submit", "post"), ("/api/admin/verification-cases", "get"),
+            ("/api/admin/companies/{companyId}/reverification", "post") })
+            Assert.True(paths.GetProperty(route).GetProperty(method).TryGetProperty("security", out _), route);
         Assert.True(paths.GetProperty("/api/business-registrations").GetProperty("post").TryGetProperty("security", out _));
         Assert.False(paths.GetProperty("/api/companies/{companyId}/public-profile").GetProperty("get").TryGetProperty("security", out _));
     }

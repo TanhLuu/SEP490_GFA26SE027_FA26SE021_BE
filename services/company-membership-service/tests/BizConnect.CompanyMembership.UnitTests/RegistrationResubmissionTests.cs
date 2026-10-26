@@ -407,15 +407,12 @@ public sealed class RegistrationResubmissionTests
         }
     }
 
-    [Theory][InlineData("1901234567")][InlineData("+84901234567")][InlineData("090-123-4567")]
-    public async Task ApprovedCompanyCannotBypassThePhoneRuleThroughProfileUpdate(string phone)
+    [Fact]
+    public void ApprovedCompanyCannotChangeVerifiedValuesThroughProfileUpdate()
     {
-        var s=new Scenario(BusinessRegistrationStatus.APPROVED);s.Company.Status=CompanyStatus.ACTIVE;
-        var profile=new CompanyProfileService(s.Store,s.Actor,new Clock());
-        var error=await Assert.ThrowsAsync<BusinessException>(()=>profile.UpdateAsync(s.Company.CompanyId,
-            new ProfileInput{Version=0,DisplayName=s.Company.DisplayName,Email=s.Company.Email,Phone=phone,
-                Address=s.Company.Address,FoundedDate=s.Company.FoundedDate,Description=s.Company.Description},default));
-        Assert.Equal("COMPANY_PHONE_INVALID",error.Code);Assert.Equal("0901234567",s.Company.Phone);
+        // Identity and contact values change only through a verification case the platform approves.
+        var fields=typeof(ProfileInput).GetProperties().Select(x=>x.Name).Order().ToArray();
+        Assert.Equal(new[]{"Description","LogoObjectKey","Version"},fields);
     }
 
     [Fact]
@@ -474,11 +471,10 @@ public sealed class RegistrationResubmissionTests
         s.Company.Status = CompanyStatus.ACTIVE;
         var profile = new CompanyProfileService(s.Store, s.Actor, new Clock());
         var error = await Assert.ThrowsAsync<BusinessException>(() => profile.UpdateAsync(s.Company.CompanyId,
-            new ProfileInput { Version = 0, DisplayName = "Changed display", Email = " ", Phone = s.Company.Phone,
-                Address = s.Company.Address, FoundedDate = s.Company.FoundedDate, Description = s.Company.Description }, default));
-        Assert.Equal("COMPANY_EMAIL_REQUIRED", error.Code);
-        Assert.Equal("business@example.test", s.Company.Email);
-        Assert.Equal("Business", s.Company.DisplayName);
+            new ProfileInput { Version = 0, Description = "   " }, default));
+        Assert.Equal("COMPANY_DESCRIPTION_REQUIRED", error.Code);
+        Assert.Equal("Business description", s.Company.Description);
+        Assert.Empty(s.Store.Entities.OfType<CompanyProfileChange>());
     }
 
     [Theory]

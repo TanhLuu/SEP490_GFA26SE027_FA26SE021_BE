@@ -74,6 +74,14 @@ public sealed class Tenant
         return tenant;
     }
 
+    /// <summary>Applies a legal name the platform approved on a change request.</summary>
+    public void ChangeLegalName(string? legalName, DateTimeOffset changedAt)
+    {
+        LegalName = Guard.Required(legalName, 255, nameof(LegalName));
+        UpdatedAt = changedAt.ToUniversalTime();
+        Version++;
+    }
+
     /// <summary>The association has finished provisioning and is currently active.</summary>
     public bool CanManageSubdomain() => Status == TenantStatus.ACTIVE && ProvisionedAt is not null && ActivatedAt is not null;
 

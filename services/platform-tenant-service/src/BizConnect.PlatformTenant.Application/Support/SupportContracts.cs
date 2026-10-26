@@ -14,7 +14,8 @@ public static class SupportAccessScopes
 public sealed record CreateSupportRequest(
     string Category,
     string Subject,
-    string Description, Guid? RecipientTenantId = null);
+    string Description, Guid? RecipientTenantId = null, Guid? RelatedObjectId = null,
+    string? SourceScreen = null, DateTimeOffset? OccurredAt = null);
 
 public sealed record CreateSupportAccessGrantRequest(
     Guid GrantedToAccountId,
@@ -45,7 +46,12 @@ public sealed record SupportRequestResponse(
     IReadOnlyCollection<SupportAccessGrantResponse> AccessGrants,
     long Version = 0, string? ResolutionText = null, DateTimeOffset? AutoCloseAt = null,
     DateTimeOffset? ReminderSentAt = null, DateTimeOffset? ClosedAt = null, string? ClosureReason = null,
-    Guid? RequesterCompanyId = null, Guid? RecipientTenantId = null, string? RecipientName = null);
+    Guid? RequesterCompanyId = null, Guid? RecipientTenantId = null, string? RecipientName = null,
+    Guid? RelatedObjectId = null, string? SourceScreen = null, DateTimeOffset? OccurredAt = null)
+{
+    public SupportChannel Channel => SupportRouting.Channel(RequesterCompanyId, RecipientTenantId);
+    public string CategoryLabel => SupportIssueCatalog.Label(Category);
+};
 
 public sealed record SupportReplyInput(Guid ClientRequestId, long Version, string Body, IReadOnlyList<Guid>? AttachmentIds = null);
 public sealed record SupportConfirmInput(Guid ClientRequestId, long Version);

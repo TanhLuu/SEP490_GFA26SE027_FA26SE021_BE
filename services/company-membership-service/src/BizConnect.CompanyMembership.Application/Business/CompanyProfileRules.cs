@@ -22,30 +22,45 @@ public static class CompanyProfileRules
     }
     public static void Validate(ProfileFields input, TimeProvider clock)
     {
-        Text(input.DisplayName, "DISPLAY_NAME", 2, 255);
-        Text(input.Email, "EMAIL", 3, 320);
-        var email = input.Email!.Trim();
+        ValidateVerified(input.DisplayName, input.Email, input.Phone, input.Address, input.FoundedDate, clock);
+        ValidateFree(input.Description, input.LogoObjectKey);
+    }
+    /// <summary>Values the owner may change freely (they are only recorded in the profile history).</summary>
+    public static void ValidateFree(string? description, string? logoObjectKey)
+    {
+        Text(description, "DESCRIPTION", 10, 4000, multiline: true);
+        Rules.Require(logoObjectKey is null || logoObjectKey.Trim().Length <= 500,
+            400, "COMPANY_LOGO_REFERENCE_INVALID");
+    }
+    /// <summary>Legal identity: only the platform changes it, on an approved change request.</summary>
+    public static void ValidateLegal(string? legalName, string? taxId)
+    {
+        Text(legalName, "LEGAL_NAME", 2, 255);
+        Rules.Require(!string.IsNullOrWhiteSpace(taxId), 400, "COMPANY_TAX_ID_REQUIRED");
+        Rules.Require(Tax.IsMatch(taxId!.Trim()), 400, "COMPANY_TAX_ID_INVALID");
+    }
+    /// <summary>Identity and contact values the platform verifies before they change.</summary>
+    public static void ValidateVerified(string? displayName, string? emailValue, string? phone, string? address, DateOnly? foundedDate, TimeProvider clock)
+    {
+        Text(displayName, "DISPLAY_NAME", 2, 255);
+        Text(emailValue, "EMAIL", 3, 320);
+        var email = emailValue!.Trim();
         Rules.Require(new EmailAddressAttribute().IsValid(email) && MailAddress.TryCreate(email, out var parsed)
             && string.Equals(parsed.Address, email, StringComparison.OrdinalIgnoreCase)
             && parsed.Host.Contains('.'), 400, "COMPANY_EMAIL_INVALID");
-        Text(input.Phone, "PHONE", 10, 10);
-        Rules.Require(Phone.IsMatch(PhoneNumber(input.Phone)), 400, "COMPANY_PHONE_INVALID");
-        Text(input.Address, "ADDRESS", 5, 500);
-        Rules.Require(input.FoundedDate is not null, 400, "COMPANY_FOUNDED_DATE_REQUIRED");
+        Text(phone, "PHONE", 10, 10);
+        Rules.Require(Phone.IsMatch(PhoneNumber(phone)), 400, "COMPANY_PHONE_INVALID");
+        Text(address, "ADDRESS", 5, 500);
+        Rules.Require(foundedDate is not null, 400, "COMPANY_FOUNDED_DATE_REQUIRED");
         // BizConnect's Vietnamese business date is independent of the server's operating-system timezone.
         var today = DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(TimeSpan.FromHours(7)).DateTime);
-        Rules.Require(input.FoundedDate >= new DateOnly(1900, 1, 1) && input.FoundedDate <= today,
+        Rules.Require(foundedDate >= new DateOnly(1900, 1, 1) && foundedDate <= today,
             400, "COMPANY_FOUNDED_DATE_INVALID");
-        Text(input.Description, "DESCRIPTION", 10, 4000, multiline: true);
-        Rules.Require(input.LogoObjectKey is null || input.LogoObjectKey.Trim().Length <= 500,
-            400, "COMPANY_LOGO_REFERENCE_INVALID");
     }
     public static void Validate(RegistrationInput input, TimeProvider clock)
     {
         Validate((ProfileFields)input, clock);
-        Text(input.LegalName, "LEGAL_NAME", 2, 255);
-        Rules.Require(!string.IsNullOrWhiteSpace(input.TaxId), 400, "COMPANY_TAX_ID_REQUIRED");
-        Rules.Require(Tax.IsMatch(input.TaxId.Trim()), 400, "COMPANY_TAX_ID_INVALID");
+        ValidateLegal(input.LegalName, input.TaxId);
     }
     public static void Validate(Company company, TimeProvider clock) => Validate(new RegistrationInput
     {

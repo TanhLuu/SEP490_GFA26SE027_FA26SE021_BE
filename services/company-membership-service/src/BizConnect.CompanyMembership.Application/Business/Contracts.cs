@@ -71,6 +71,26 @@ public interface ICompanyStore
     Task<MembershipPage<T>> PageAsync<T>(Expression<Func<T, bool>> predicate, Expression<Func<T, Guid>> order, int page, int size, CancellationToken ct) where T : class;
     Task<RegistrationPage> RegistrationsAsync(BusinessRegistrationStatus? status, string? search, int page, int pageSize, CancellationToken ct);
     Task<MyRegistrationPage> MyRegistrationsAsync(Guid applicantAccountId, BusinessRegistrationStatus? status, int page, int pageSize, CancellationToken ct);
+    /// <summary>Platform verification queue. No status: every open case (every case of one company when it is given).
+    /// Search: company name, or an exact tax id. Review: only cases the owner has submitted for a decision.</summary>
+    async Task<VerificationCasePage> VerificationCasesAsync(VerificationCaseKind? kind, VerificationCaseStatus? status, bool overdue, string? search,
+        DateTimeOffset now, int page, int pageSize, CancellationToken ct, Guid? companyId = null, bool review = false)
+    {
+        var cases = await ListAsync<CompanyVerificationCase>(x => companyId == null || x.CompanyId == companyId, ct);
+        var ids = cases.Select(x => x.CompanyId).Distinct().ToArray();
+        var companies = (await ListAsync<Company>(x => ids.Contains(x.CompanyId), ct)).ToDictionary(x => x.CompanyId);
+        var rows = cases.Where(x => (kind == null || x.Kind == kind)
+                && (status == null ? companyId != null || CompanyVerificationRules.IsOpen(x.Status) : x.Status == status)
+                && (!overdue || CompanyVerificationRules.Overdue(x, now)) && companies.ContainsKey(x.CompanyId)
+                && (!review || CompanyVerificationRules.AwaitingReview.Contains(x.Status))
+                && (string.IsNullOrWhiteSpace(search) || companies[x.CompanyId].DisplayName.Contains(search, StringComparison.OrdinalIgnoreCase)
+                    || companies[x.CompanyId].LegalName.Contains(search, StringComparison.OrdinalIgnoreCase) || companies[x.CompanyId].TaxId == search))
+            .OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.CaseId).ToArray();
+        return new(rows.Skip((page - 1) * pageSize).Take(pageSize).Select(x => new VerificationCaseItem(x.CaseId, x.CompanyId,
+            companies[x.CompanyId].DisplayName, companies[x.CompanyId].LegalName, x.Kind, x.Status, x.Severity, x.DueAt,
+            CompanyVerificationRules.Overdue(x, now), x.SubmittedAt, x.CreatedAt, x.UpdatedAt, CompanyVerificationRules.ProposedFields(x)))
+            .ToArray(), page, pageSize, rows.Length);
+    }
     Task<AdminCompanyPage> VerifiedCompaniesAsync(CompanyStatus? status, string? search, int page, int pageSize, CancellationToken ct);
     Task<IReadOnlyList<Industry>> IndustriesAsync(string? search, int page, int pageSize, CancellationToken ct);
     Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct);
@@ -100,7 +120,12 @@ public sealed class RegistrationInput : ProfileFields
     public long? CompanyVersion { get; init; }
     [MaxLength(20)] public Guid[]? IndustryIds { get; init; }
 }
-public sealed class ProfileInput : ProfileFields { [Required, Range(0, long.MaxValue)] public long? Version { get; init; } }
+/// <summary>The values an owner changes freely. Identity and contact values change only through a verification case.</summary>
+public sealed class ProfileInput : VersionCommand
+{
+    [Required, StringLength(4000, MinimumLength = 10)] public string? Description { get; init; }
+    [StringLength(500)] public string? LogoObjectKey { get; init; }
+}
 public sealed class PublicProfileSettingsInput : VersionCommand
 {
     [Required] public bool? ShowDescription { get; init; }

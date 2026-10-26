@@ -12,7 +12,8 @@ public class CompanyMembershipDbContext : DbContext
     public static readonly Type[] SharedEntities =
     [
         typeof(Company), typeof(CompanyIndustry), typeof(Industry), typeof(BusinessRegistration), typeof(BusinessRegistrationDocument),
-        typeof(BusinessRegistrationHistory), typeof(RegistrationDocumentType), 
+        typeof(BusinessRegistrationHistory), typeof(RegistrationDocumentType),
+        typeof(CompanyVerificationCase), typeof(CompanyVerificationDocument), typeof(CompanyVerificationHistory), typeof(CompanyProfileChange),
         typeof(AssociationAiPolicy), typeof(InboxMessage), typeof(OutboxMessage)
     ];
 
@@ -26,6 +27,10 @@ public class CompanyMembershipDbContext : DbContext
     public DbSet<BusinessRegistration> BusinessRegistrations => Set<BusinessRegistration>();
     public DbSet<BusinessRegistrationDocument> BusinessRegistrationDocuments => Set<BusinessRegistrationDocument>();
     public DbSet<BusinessRegistrationHistory> BusinessRegistrationHistories => Set<BusinessRegistrationHistory>();
+    public DbSet<CompanyVerificationCase> CompanyVerificationCases => Set<CompanyVerificationCase>();
+    public DbSet<CompanyVerificationDocument> CompanyVerificationDocuments => Set<CompanyVerificationDocument>();
+    public DbSet<CompanyVerificationHistory> CompanyVerificationHistories => Set<CompanyVerificationHistory>();
+    public DbSet<CompanyProfileChange> CompanyProfileChanges => Set<CompanyProfileChange>();
     public DbSet<MembershipPackageVersion> MembershipPackageVersions => Set<MembershipPackageVersion>();
     public DbSet<MembershipPackageSubscription> MembershipPackageSubscriptions => Set<MembershipPackageSubscription>();
     public DbSet<MembershipPackage> MembershipPackages => Set<MembershipPackage>();

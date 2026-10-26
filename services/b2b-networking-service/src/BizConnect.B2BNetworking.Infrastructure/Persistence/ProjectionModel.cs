@@ -32,8 +32,6 @@ public static class ProjectionModel
         inbox.Property(x => x.AggregateType).HasMaxLength(100);
         inbox.Property(x => x.Payload).HasColumnType("jsonb").IsRequired();
         inbox.Property(x => x.Status).HasMaxLength(20).IsRequired();
-        inbox.Property(x => x.RetryCount).HasDefaultValue(0);
-        inbox.Property(x => x.LastError).HasColumnType("text");
         inbox.HasIndex(x => x.Status);
         inbox.HasIndex(x => x.ReceivedAt);
         var outbox = model.Entity<OutboxMessage>();

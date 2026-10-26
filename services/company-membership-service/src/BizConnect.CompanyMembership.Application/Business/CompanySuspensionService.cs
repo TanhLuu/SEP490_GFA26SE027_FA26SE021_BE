@@ -23,8 +23,7 @@ public sealed class CompanySuspensionService(ICompanyStore store, IBusinessActor
         return await store.SerializedAsync(companyId, async () =>
         {
             var company = await LoadAsync(companyId, input, ct);
-            Rules.Require(company.Status == CompanyStatus.ACTIVE, 409, "INVALID_COMPANY_TRANSITION");
-            Apply(company, CompanyStatus.SUSPENDED, reason);
+            SuspendLoaded(company, reason);
             await store.SaveAsync(ct);
             return company;
         }, ct);
@@ -37,13 +36,26 @@ public sealed class CompanySuspensionService(ICompanyStore store, IBusinessActor
         return await store.SerializedAsync(companyId, async () =>
         {
             var company = await LoadAsync(companyId, input, ct);
-            Rules.Require(company.Status == CompanyStatus.SUSPENDED, 409, "INVALID_COMPANY_TRANSITION");
-            Apply(company, CompanyStatus.ACTIVE, reason);
-            // Only local changes are committed here. Billing reads the committed company status for new payments.
-            await billing.ActivateDeferredAsync(companyId, ct);
+            await RestoreLoadedAsync(company, reason, ct);
             await store.SaveAsync(ct);
             return company;
         }, ct);
+    }
+
+    /// <summary>Suspends a company already loaded inside the caller's serialized transaction (verification cases).</summary>
+    internal void SuspendLoaded(Company company, string reason)
+    {
+        Rules.Require(company.Status == CompanyStatus.ACTIVE, 409, "INVALID_COMPANY_TRANSITION");
+        Apply(company, CompanyStatus.SUSPENDED, reason);
+    }
+
+    /// <summary>Restores a company already loaded inside the caller's serialized transaction.</summary>
+    internal async Task RestoreLoadedAsync(Company company, string reason, CancellationToken ct)
+    {
+        Rules.Require(company.Status == CompanyStatus.SUSPENDED, 409, "INVALID_COMPANY_TRANSITION");
+        Apply(company, CompanyStatus.ACTIVE, reason);
+        // Only local changes are committed here. Billing reads the committed company status for new payments.
+        await billing.ActivateDeferredAsync(company.CompanyId, ct);
     }
 
     private static string Reason(string? value)
